@@ -1,0 +1,7 @@
+<svg width="64" height="58" viewBox="0 0 64 58" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="avatar-pm">
+<g id="cursor"><path d="M1 1V21L6.5 16L10.5 24.5L14 23L10 14.5H17.5L1 1Z" fill="#2B2116" stroke-width="1.8" stroke-linejoin="round" stroke="#FFFDF8"/></g>
+<circle id="badge" cx="40" cy="38" r="16.75" fill="#FFFDF8" stroke-width="2.5" stroke="#2B2116"/>
+<text id="initials" fill="#2B2116" font-family="Spline Sans Mono" font-size="13" font-weight="600" text-anchor="middle" x="40" y="42.7">PM</text>
+</g>
+</svg>

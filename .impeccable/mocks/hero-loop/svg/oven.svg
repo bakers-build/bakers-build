@@ -1,0 +1,25 @@
+<svg width="229" height="226" viewBox="0 0 229 226" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="oven">
+<path id="top" d="M77.96 2.25L226.91 88.25L150.7 132.25L1.75 46.25L77.96 2.25Z" fill="#FFFDF8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke="#2B2116"/>
+<path id="side" d="M1.75 138.25L150.7 224.25V132.25L1.75 46.25V138.25Z" fill="#FFFDF8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke="#2B2116"/>
+<path id="exit" d="M150.702 224.25L226.912 180.25V88.25L150.702 132.25V224.25ZM160.232 218.75L217.382 185.75V121.75L160.232 154.75V218.75Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FFFDF8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke="#2B2116"/>
+<path id="window" d="M20.802 125.25L86.622 163.25V121.25L20.802 83.25V125.25Z" fill="#2B2116" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke="#2B2116"/>
+<path id="prompt" d="M30.328 99.75L38.988 114.75L30.328 119.75M44.188 128.75L56.308 135.75" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#FFFDF8"/>
+<g id="oven/face">
+<circle cx="107.402" cy="141.25" r="6.25" fill="#FFFDF8" stroke-width="2.5" stroke="#2B2116"/>
+<circle cx="109.402" cy="143.25" r="3" fill="#2B2116"/>
+<circle cx="126.454" cy="152.25" r="6.25" fill="#FFFDF8" stroke-width="2.5" stroke="#2B2116"/>
+<circle cx="128.454" cy="154.25" r="3" fill="#2B2116"/>
+<path d="M111.732 159.75L113.252 162.16L114.762 164.33L116.282 166.07L117.792 167.25L119.312 167.82L120.822 167.83L122.342 167.41L123.852 166.75" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke="#2B2116"/>
+</g>
+<g id="oven/steam">
+<path id="oven/steam-1" d="M92.33 33.25L93.86 31.25L95.16 29.25L96.03 27.25L96.33 25.25L96.03 23.25L95.16 21.25L93.86 19.25L92.33 17.25L90.8 15.25L89.5 13.25L88.63 11.25L88.33 9.25L88.63 7.25L89.5 5.25L90.8 3.25L92.33 1.25" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke="#2B2116"/>
+<path id="oven/steam-2" d="M114.33 33.25L115.86 31.25L117.16 29.25L118.03 27.25L118.33 25.25L118.03 23.25L117.16 21.25L115.86 19.25L114.33 17.25L112.8 15.25L111.5 13.25L110.63 11.25L110.33 9.25L110.63 7.25L111.5 5.25L112.8 3.25L114.33 1.25" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke="#2B2116"/>
+<path id="oven/steam-3" d="M136.33 33.25L137.86 31.25L139.16 29.25L140.03 27.25L140.33 25.25L140.03 23.25L139.16 21.25L137.86 19.25L136.33 17.25L134.8 15.25L133.5 13.25L132.63 11.25L132.33 9.25L132.63 7.25L133.5 5.25L134.8 3.25L136.33 1.25" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke="#2B2116"/>
+</g>
+<circle id="oven/led" cx="97.01" cy="115.25" r="3.5" fill="#F3CE3A" stroke-width="2" stroke="#2B2116"/>
+<g id="seal" transform="translate(128.5 185.9) scale(0.77)">
+<use href="seal.svg#seal"/>
+</g>
+</g>
+</svg>
