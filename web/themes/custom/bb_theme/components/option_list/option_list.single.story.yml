@@ -1,6 +1,5 @@
 component: bb_theme:option_list
 name: Single
-variant: single
 props:
   name: priority
   multiple: false

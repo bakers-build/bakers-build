@@ -436,8 +436,6 @@ scenes:
         slots:
           mark:
             component: bb_theme:brand
-            props:
-              size: compact
           content: $content
   - name: onboarding
     group: Shell
@@ -457,8 +455,6 @@ scenes:
         slots:
           mark:
             component: bb_theme:brand
-            props:
-              size: compact
           content: $content
   - name: team-create-action
     group: Shell

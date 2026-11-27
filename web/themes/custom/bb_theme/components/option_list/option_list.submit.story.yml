@@ -38,7 +38,6 @@
 # the browser suite is what observes it.
 component: bb_theme:option_list
 name: Submit
-variant: submit
 props:
   name: role
   multiple: false

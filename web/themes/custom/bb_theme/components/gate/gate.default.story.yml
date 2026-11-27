@@ -9,8 +9,6 @@ slots:
   mark:
     - type: component
       component: bb_theme:brand
-      props:
-        size: compact
   content:
     - type: component
       component: bb_theme:list

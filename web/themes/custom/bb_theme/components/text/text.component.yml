@@ -24,7 +24,6 @@ props:
         - p
         - span
         - h1
-        - h2
       title: Element
       description: The HTML element. Ignored when `href` is set. Default `p`.
       default: p

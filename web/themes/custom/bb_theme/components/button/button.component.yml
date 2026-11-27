@@ -24,7 +24,6 @@ props:
       enum:
         - button
         - submit
-        - reset
     disabled:
       type: boolean
       title: Disabled

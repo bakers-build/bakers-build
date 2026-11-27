@@ -361,7 +361,10 @@ DELETED_ALLOWLIST=''
 # `list_cell` is one value in a region with its caption and fallback, which a
 # slot of field output cannot carry. `list` hands them through its `rows` slot.
 # Data Display (snake_case). 72 + 2 = 74.
-TARGET_COMPONENT_COUNT=74
+# 73, also BAKERS-365: `stat-series` is deleted. A `series` figure renders
+# through `stat-comparison` since BB-481's shared axis, so nothing in Drupal
+# placed the bar strip any more. 74 - 1 = 73.
+TARGET_COMPONENT_COUNT=73
 
 # The three containers and the props that make them containers (D2).
 CONTAINER_COMPONENTS='table list form'

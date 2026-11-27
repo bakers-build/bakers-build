@@ -3,23 +3,14 @@ $schema: >-
 name: Brand
 status: stable
 group: Shell
-description: bakers.build login heading with the logo and wordmark.
+description: >-
+  The bakers.build logo with wordmark: the 200px mark at the top left of the
+  gate's band, so a gate page's message rather than its mark is the dominant
+  element. It is a plain image, leaving the screen its h1; its width comes
+  from `component.brand.compact.width` and does not follow the layout density.
 props:
   type: object
-  properties:
-    size:
-      type: string
-      enum:
-        - default
-        - compact
-      title: Size
-      description: >-
-        `default` is the full mark onboarding uses. `compact` is the 200px mark
-        at the top left of the gate's band, so a gate page's message rather than its mark is
-        the dominant element. The compact mark is a plain image, leaving the
-        screen its h1; its width comes from `component.brand.compact.width` and
-        does not follow the layout density.
-      default: default
+  properties: {}
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

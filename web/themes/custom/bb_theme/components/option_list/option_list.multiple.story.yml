@@ -1,6 +1,5 @@
 component: bb_theme:option_list
 name: Multiple
-variant: multiple
 props:
   name: labels
   multiple: true
