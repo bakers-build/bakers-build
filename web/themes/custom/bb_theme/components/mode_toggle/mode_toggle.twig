@@ -1,9 +1,9 @@
-{# The native popover owns dismissal, Escape and focus return. The mode lives on html; js/skin.src.js keeps the choice. #}
-{% set initial = mode|default('system') in ['light', 'dark'] ? mode : 'system' %}
+{# The native popover owns dismissal, Escape and focus return. The mode lives on html; js/skin.src.js keeps the choice.
+   The server renders System checked; Alpine reads the stored choice. #}
 {# The panel opens beside its button: up from the rail's footer (start), or down from a page corner (end). #}
 {% set panel_position = align|default('start') == 'end' ? 'right-4 top-14' : 'left-4 bottom-12' %}
 <div{{ (attributes ?: create_attribute()).addClass(['inline-flex', 'shrink-0']) }}
-  x-data="{ choice: '{{ initial }}' }"
+  x-data="{ choice: 'system' }"
   x-init="if (window.bakersModeChoice) choice = window.bakersModeChoice()"
   @bakers-appearance.window="if ($event.detail.choice) choice = $event.detail.choice"
   x-id="['appearance']">
@@ -20,7 +20,7 @@
       <legend class="mb-inline p-0 text-label">Appearance</legend>
       {% for value, title in { light: 'Light', dark: 'Dark', system: 'System' } %}
         <label class="flex items-center gap-inline text-body cursor-pointer">
-          <input type="radio" value="{{ value }}" :name="$id('appearance') + '-choice'"{% if value == initial %} checked{% endif %}
+          <input type="radio" value="{{ value }}" :name="$id('appearance') + '-choice'"{% if value == 'system' %} checked{% endif %}
             :checked="choice === '{{ value }}'" @change="window.bakersSetMode('{{ value }}')"
             class="m-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
           <span>{{ title }}</span>

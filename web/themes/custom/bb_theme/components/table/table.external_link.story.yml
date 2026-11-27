@@ -1,7 +1,6 @@
 component: bb_theme:table
 name: External link
 props:
-  variant: ''
   columns:
     - key: service
       label: Service

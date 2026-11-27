@@ -6,4 +6,3 @@ props:
   workspace_color: running
   workspace_picture: /themes/custom/bb_theme/logo.svg
   multiple: false
-  collapsed: false

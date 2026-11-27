@@ -3,17 +3,13 @@
    The tone accent is applied to the VALUE only, and the label repeats in text what the accent
    suggests, so nothing here is carried by colour alone (C2). #}
 {% set tone_map = {
-  'running': 'text-state-running-ink',
   'attention': 'text-state-attention-ink',
   'muted': 'text-text-faint'
 } %}
-{% set compact = size|default('default') == 'compact' %}
 {% set kpi = size|default('default') == 'kpi' %}
 {% set tile_classes = kpi
   ? ['stat-tile', 'flex', 'flex-col', 'gap-1.5', 'p-group', 'bg-surface', 'border', 'border-border-2', 'rounded-sm', 'min-w-0']
-  : (compact
-    ? ['stat-tile', 'flex', 'flex-col', 'gap-inline-xs', 'px-inline', 'py-inline-xs', 'bg-surface-2', 'border', 'border-border-2', 'rounded-sm', 'min-w-16']
-    : ['stat-tile', 'flex', 'flex-col', 'gap-inline-xs', 'px-stack', 'py-stack', 'bg-surface-2', 'border', 'border-border-2', 'rounded-sm', 'min-w-[120px]']) %}
+  : ['stat-tile', 'flex', 'flex-col', 'gap-inline-xs', 'px-stack', 'py-stack', 'bg-surface-2', 'border', 'border-border-2', 'rounded-sm', 'min-w-[120px]'] %}
 {# The accessible name says what the tile shows, comparison included: "42 Closed tickets, vs. Q3 2026: 37, +14 %". #}
 {% set tile_name = value ~ ' ' ~ label ~ (comparison ? ', ' ~ comparison.label ~ ': ' ~ comparison.value ~ ', ' ~ comparison.delta : '') %}
 {# Shared by the info and the exact-value disclosure: shown while hovered or focused, dismissed with
@@ -83,7 +79,7 @@
       <span class="stat-tile__source text-data text-text-faint font-mono break-words">{{ source }}</span>
     {% endif %}
   {% else %}
-  <span class="stat-tile__value {{ compact ? 'text-body-strong' : 'text-stat-value' }} {{ tone_map[tone]|default('text-title') }}">{{ value }}</span>
+  <span class="stat-tile__value text-stat-value {{ tone_map[tone]|default('text-title') }}">{{ value }}</span>
   <span class="stat-tile__label text-label text-text-light">{{ label }}</span>
   {# The chip is neutral for every direction: the tile cannot know whether up is good. The delta
      text names the change, so the arrow is never the only carrier of meaning. #}

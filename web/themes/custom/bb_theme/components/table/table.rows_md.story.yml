@@ -1,7 +1,6 @@
 component: bb_theme:table
 name: Dense rows
 props:
-  variant: ''
   row_height: md
   columns:
     - key: project

@@ -75,10 +75,6 @@ third_party_settings:
                                                   body:
                                                     source_id: 'field_property:bb_term:description:value'
                                                     source: {  }
-                                                  size:
-                                                    source_id: select
-                                                    source:
-                                                      value: default
                                                   clamp:
                                                     source_id: checkbox
                                                     source:

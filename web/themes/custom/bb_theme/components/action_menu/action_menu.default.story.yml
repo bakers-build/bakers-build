@@ -2,7 +2,6 @@ component: bb_theme:action_menu
 name: Default
 props:
   label: Actions for service-ci-1a2b3c4d
-  align: start
   open: true
   items:
     - label: Create API key

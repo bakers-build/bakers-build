@@ -1794,7 +1794,6 @@ scenes:
                   - component: bb_theme:text
                     props:
                       text: Week total 5:45
-                      align: end
                   - component: bb_theme:table
                     props:
                       columns:

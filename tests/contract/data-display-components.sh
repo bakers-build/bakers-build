@@ -932,8 +932,7 @@ check "B2 the theme ships exactly the target inventory of components" b2_the_com
 # D2 — `table` takes over the two things the rows held. `headers` is gone because a header without a
 # key cannot be keyed against a cell (F4), and `head`/`body` are gone because a slot is how the old
 # architecture injected a RENDERED row: keeping it would keep the escape hatch that produced the
-# three-headers-over-nine-cells defect. `empty` survives, for the collapsed variant's confirmation
-# strip.
+# three-headers-over-nine-cells defect.
 b3_the_container_contracts() {
   python3 - "$COMPONENTS" <<'PY'
 import os

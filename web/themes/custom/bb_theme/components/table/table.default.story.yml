@@ -1,7 +1,6 @@
 component: bb_theme:table
 name: Default
 props:
-  variant: ''
   columns:
     - key: phase
       label: ''

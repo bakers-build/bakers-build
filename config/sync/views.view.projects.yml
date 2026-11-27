@@ -438,7 +438,8 @@ display:
         display_builder:
           profile: default
           sources:
-            - source_id: component
+            -
+              source_id: component
               source:
                 component:
                   component_id: 'bb_theme:zone'
@@ -447,10 +448,12 @@ display:
                   slots:
                     content:
                       sources:
-                        - source_id: view_rows
+                        -
+                          source_id: view_rows
                           source: {  }
                           node_id: projects_rows
-                        - source_id: view_pager
+                        -
+                          source_id: view_pager
                           source: {  }
                           node_id: projects_pager
               node_id: projects_canvas
@@ -626,7 +629,8 @@ display:
         display_builder:
           profile: default
           sources:
-            - source_id: component
+            -
+              source_id: component
               source:
                 component:
                   component_id: 'bb_theme:canvas'
@@ -635,11 +639,13 @@ display:
                   slots:
                     main:
                       sources:
-                        - source_id: block
+                        -
+                          source_id: block
                           source:
                             plugin_id: system_messages_block
                           node_id: projects_workspace_list_messages
-                        - source_id: component
+                        -
+                          source_id: component
                           source:
                             component:
                               component_id: 'bb_theme:zone'
@@ -648,7 +654,8 @@ display:
                               slots:
                                 content:
                                   sources:
-                                    - source_id: component
+                                    -
+                                      source_id: component
                                       source:
                                         component:
                                           component_id: 'bb_theme:filters'
@@ -665,17 +672,21 @@ display:
                                           slots:
                                             controls:
                                               sources:
-                                                - source_id: bb_view_search
+                                                -
+                                                  source_id: bb_view_search
                                                   source: {  }
                                                   node_id: projects_workspace_list_search
                                       node_id: projects_workspace_list_toolbar
-                                    - source_id: view_rows
+                                    -
+                                      source_id: view_rows
                                       source: {  }
                                       node_id: projects_list_rows
-                                    - source_id: view_pager
+                                    -
+                                      source_id: view_pager
                                       source: {  }
                                       node_id: projects_list_pager
-                                    - source_id: view_exposed
+                                    -
+                                      source_id: view_exposed
                                       source: {  }
                                       node_id: projects_list_exposed
                           node_id: projects_list_zone

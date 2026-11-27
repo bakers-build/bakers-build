@@ -440,8 +440,7 @@ scenes:
       (`/oauth/device?done=confirmed`, DeviceVerificationForm). A `zone` with
       `align: center` holds an h2 at the h3 step, a faint sentence and the one
       way on. The prefilled device code on the confirm step is a `text` span at
-      the h3 step with `tracking: widest`, because a reader compares it
-      character by character with the terminal.
+      the h3 step.
 
 
       THE MESSAGE OUTRANKS THE MARK. The title reads at the 24px `display` role
@@ -629,7 +628,6 @@ scenes:
                             text: ABCD-EFGH
                             as: span
                             size: section-title
-                            tracking: widest
                   - component: bb_theme:text
                     props:
                       text: bakers.build CLI wants to sign in

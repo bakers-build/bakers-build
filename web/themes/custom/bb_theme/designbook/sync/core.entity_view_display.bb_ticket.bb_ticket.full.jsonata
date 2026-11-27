@@ -125,12 +125,6 @@
                               "source_id": "field_property:bb_ticket:description:processed",
                               "source": {}
                             },
-                            "size": {
-                              "source_id": "select",
-                              "source": {
-                                "value": "default"
-                              }
-                            },
                             "label": {
                               "source_id": "token",
                               "source": {

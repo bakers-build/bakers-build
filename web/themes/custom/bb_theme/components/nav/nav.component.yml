@@ -139,21 +139,13 @@ props:
           below:
             type: array
             title: Children
-    collapsed:
-      type: boolean
-      title: Collapsed
-      description: >-
-        Icon-only rendering: labels, row actions and dot menus are hidden. Link
-        rows stay as their icons, a group heading that carries an icon stays as
-        that icon, and team rows stay as their marks. A heading without an icon
-        is hidden.
     expanded:
       type: boolean
       title: Sub-navigation disclosed
       description: >-
-        Coarse default for every disclosure. Defaults to true for the
-        settings_open variant; an entry in the active trail is disclosed
-        regardless, and a per-entry open wins over both.
+        Coarse default for every disclosure. Defaults to false; an entry in
+        the active trail is disclosed regardless, and a per-entry open wins over
+        both.
     id:
       type: string
       title: Id
@@ -165,11 +157,6 @@ variants:
   main:
     title: Main
     description: The navigation with the Settings sub-navigation closed.
-  settings_open:
-    title: Settings open
-    description: >-
-      The same tree with every sub-navigation disclosed, so the opened state is
-      verifiable.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

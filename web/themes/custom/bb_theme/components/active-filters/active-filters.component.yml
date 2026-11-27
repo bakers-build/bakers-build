@@ -91,10 +91,8 @@ description: >-
   generated story, so a story that omits `variant` renders the FIRST DECLARED
   VARIANT rather than the default one — measured: before `variant: ""` was added
   below, `active-filters--default` rendered the bare `chips_only` strip with no
-  wrapper and no meta line. The same behaviour already breaks `table--default`,
-  `table--delivery` and `table--unassigned`, which is where it was first seen;
-  `table--bare` is the one table story that escapes it, and it escapes by
-  carrying `variant: ""` exactly as these do. It is a prop in the STORY and not
+  wrapper and no meta line. The same behaviour once broke the `table` stories,
+  which is where it was first seen. It is a prop in the STORY and not
   in the component: the SDC schema forbids a `variant` prop under `props:` while
   `variants:` is populated, and this is the story's arg rather than the
   component's contract. THE DEFAULT STORY EXERCISES THE THREE OPERATOR CASES the

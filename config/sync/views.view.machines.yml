@@ -132,7 +132,8 @@ display:
         display_builder:
           profile: default
           sources:
-            - source_id: component
+            -
+              source_id: component
               source:
                 component:
                   component_id: 'bb_theme:zone'
@@ -145,16 +146,19 @@ display:
                   slots:
                     heading:
                       sources:
-                        - source_id: textfield
+                        -
+                          source_id: textfield
                           source:
                             value: Conductors
                           node_id: machines_heading
                     content:
                       sources:
-                        - source_id: view_rows
+                        -
+                          source_id: view_rows
                           source: {  }
                           node_id: machines_rows
-                        - source_id: view_pager
+                        -
+                          source_id: view_pager
                           source: {  }
                           node_id: machines_pager
               node_id: machines_zone
@@ -319,7 +323,8 @@ display:
         display_builder:
           profile: default
           sources:
-            - source_id: component
+            -
+              source_id: component
               source:
                 component:
                   component_id: 'bb_theme:canvas'
@@ -328,7 +333,8 @@ display:
                   slots:
                     main:
                       sources:
-                        - source_id: component
+                        -
+                          source_id: component
                           source:
                             component:
                               component_id: 'bb_theme:zone'
@@ -341,7 +347,8 @@ display:
                               slots:
                                 content:
                                   sources:
-                                    - source_id: component
+                                    -
+                                      source_id: component
                                       source:
                                         component:
                                           component_id: 'bb_theme:filters'
@@ -358,17 +365,21 @@ display:
                                           slots:
                                             controls:
                                               sources:
-                                                - source_id: bb_view_search
+                                                -
+                                                  source_id: bb_view_search
                                                   source: {  }
                                                   node_id: machines_user_list_search
                                       node_id: machines_user_list_toolbar
-                                    - source_id: view_rows
+                                    -
+                                      source_id: view_rows
                                       source: {  }
                                       node_id: machines_list_rows
-                                    - source_id: view_pager
+                                    -
+                                      source_id: view_pager
                                       source: {  }
                                       node_id: machines_list_pager
-                                    - source_id: view_exposed
+                                    -
+                                      source_id: view_exposed
                                       source: {  }
                                       node_id: machines_list_exposed
                           node_id: machines_list_zone

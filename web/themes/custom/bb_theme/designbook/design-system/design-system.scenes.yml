@@ -144,7 +144,6 @@ scenes:
           sidebar:
             component: bb_theme:sidebar
             props:
-              collapsed: false
               label: Workspace navigation
             slots:
               workspace:
@@ -154,7 +153,6 @@ scenes:
                   workspace_initials: KT
                   workspace_color: running
                   multiple: true
-                  collapsed: false
                   workspace_picture: /themes/custom/bb_theme/logo.svg
                 slots:
                   workspace_panel:
@@ -232,7 +230,6 @@ scenes:
                     size: md
                 - component: bb_theme:mode_toggle
                   props:
-                    mode: light
                     label: Choose appearance
           content: $content
           footer:
@@ -265,36 +262,35 @@ scenes:
       contract, so the rail never has to know what the navigation is made of.
 
       BB-503: there is no top bar to keep unchanged any more. The account
-      switcher at the rail head renders its `collapsed` variant here — the mark
-      alone, label and chevron dropped, the same way the retired workspace
-      switcher reduced to its mark. The signed-in account at the rail foot
-      reduces to its mark the same way. Content, status bar and overlay boundary
-      are unchanged. Its `content` is the same `$content` injection point the
-      expanded shell carries: this is the collapsed state of the ONE shell, not
-      a second one.
+      switcher at the rail head reduces to the mark alone, label and chevron
+      dropped, the same way the retired workspace switcher reduced to its mark.
+      The signed-in account at the rail foot reduces to its mark the same way.
+      Content, status bar and overlay boundary are unchanged. Its `content` is
+      the same `$content` injection point the expanded shell carries: this is
+      the collapsed state of the ONE shell, not a second one.
+
+      The collapse is client state: the rail toggle sets
+      `html[data-sidebar-collapsed]` in the browser, and the server always
+      renders the expanded markup, so this scene renders that markup too.
     items:
       - component: bb_theme:shell
         slots:
           sidebar:
             component: bb_theme:sidebar
             props:
-              collapsed: true
               label: Workspace navigation
             slots:
               workspace:
                 component: bb_theme:account_switcher
                 props:
-                  variant: collapsed
                   workspace_label: keytec
                   workspace_initials: KT
                   workspace_color: running
                   multiple: true
-                  collapsed: true
               navigation:
                 component: bb_theme:nav
                 props:
                   variant: main
-                  collapsed: true
                   label: Primary
                   items:
                     - title: My work
@@ -346,7 +342,6 @@ scenes:
                     size: md
                 - component: bb_theme:mode_toggle
                   props:
-                    mode: light
                     label: Choose appearance
           content: $content
           footer:
@@ -464,7 +459,6 @@ scenes:
           sidebar:
             component: bb_theme:sidebar
             props:
-              collapsed: false
               label: Workspace navigation
             slots:
               navigation:
@@ -495,7 +489,6 @@ scenes:
           sidebar:
             component: bb_theme:sidebar
             props:
-              collapsed: false
               label: Account navigation
             slots:
               workspace:
@@ -505,7 +498,6 @@ scenes:
                   workspace_initials: ''
                   workspace_color: running
                   multiple: true
-                  collapsed: false
                 slots:
                   workspace_panel:
                     - component: bb_theme:menu_item
@@ -569,7 +561,6 @@ scenes:
                     size: md
                 - component: bb_theme:mode_toggle
                   props:
-                    mode: light
                     label: Choose appearance
           content: $content
           footer:

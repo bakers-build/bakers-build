@@ -31,19 +31,6 @@ props:
       type: boolean
       title: Icon only
       description: Render the icon alone and move the label into aria-label.
-    tone:
-      type: string
-      enum:
-        - wait
-        - attention
-        - running
-        - critical
-        - idle
-      title: Tone
-      description: >-
-        Optional fill from the badge token vocabulary, for a control that is
-        also a labelled state (Board work-state and priority chips). When set it
-        replaces the variant colours. The label still names the value.
     pressed:
       type: boolean
       title: Pressed

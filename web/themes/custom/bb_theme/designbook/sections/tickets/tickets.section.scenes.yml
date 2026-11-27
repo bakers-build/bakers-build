@@ -1158,7 +1158,6 @@ scenes:
                   - component: bb_theme:text
                     props:
                       text: Week total 4:30
-                      align: end
                   - component: bb_theme:table
                     props:
                       columns:
@@ -2134,7 +2133,6 @@ scenes:
                             body: >-
                               <p>Map the bb_ticket full view mode in
                               Designbook.</p>
-                            size: default
                             clamp: true
                             label: Description
                 inspector:
@@ -2221,7 +2219,6 @@ scenes:
                             body: >-
                               <p>Map the bb_ticket full view mode in
                               Designbook.</p>
-                            size: default
                             clamp: true
                             label: Description
                 inspector:
@@ -2346,7 +2343,6 @@ scenes:
                             body: >-
                               <p>Map the bb_ticket full view mode in
                               Designbook.</p>
-                            size: default
                             clamp: true
                             label: Description
                 inspector:
@@ -2462,7 +2458,6 @@ scenes:
                             body: >-
                               <p>Map the bb_ticket full view mode in
                               Designbook.</p>
-                            size: default
                             clamp: true
                             label: Description
                 inspector:

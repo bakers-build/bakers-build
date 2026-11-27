@@ -18,15 +18,14 @@
    the deleted sidebar.js did with classList.toggle. #}
 {% set rail_id = id|default('bakers-sidebar') %}
 {% set body_id = rail_id ~ '-body' %}
-{% set is_collapsed = collapsed|default(false) or variant == 'collapsed' %}
 <aside{{ (attributes ?: create_attribute()).addClass([
     'group', 'relative', 'overflow-visible', 'flex', 'flex-col', 'shrink-0', 'h-shell-height', 'min-h-0',
     'bg-app', 'border-r', 'border-b', 'border-border', 'text-text',
-    is_collapsed ? 'w-14 is-collapsed' : 'w-58',
+    'w-58',
   ]) }}
   id="{{ rail_id }}"
   data-sidebar
-  x-data="{ railOpen: $persist({{ is_collapsed ? 'false' : 'true' }} && window.matchMedia('(min-width: 768px)').matches).as('bakers.sidebar'), open: false, wide: () => window.matchMedia('(min-width: 768px)').matches }"
+  x-data="{ railOpen: $persist(window.matchMedia('(min-width: 768px)').matches).as('bakers.sidebar'), open: false, wide: () => window.matchMedia('(min-width: 768px)').matches }"
   x-init="open = railOpen && wide(); if (!open) document.documentElement.setAttribute('data-sidebar-collapsed', '')"
   :class="{ 'w-58': open, 'w-14': !open, 'is-collapsed': !open }"
   aria-label="{{ label|default('Workspace navigation') }}">
@@ -37,8 +36,8 @@
     class="absolute top-2 right-0 translate-x-1/2 z-10 inline-grid place-items-center w-7 h-7 max-md:min-h-touch max-md:min-w-touch shrink-0 rounded-full bg-surface-2 border border-border text-text-faint cursor-pointer transition-colors duration-fast hover:bg-surface-3 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
     data-sidebar-toggle
     aria-controls="{{ body_id }}"
-    aria-expanded="{{ is_collapsed ? 'false' : 'true' }}"
-    aria-label="{{ is_collapsed ? 'Expand sidebar' : 'Collapse sidebar' }}"
+    aria-expanded="true"
+    aria-label="Collapse sidebar"
     @click="open = !open; if (wide()) railOpen = open; document.documentElement.toggleAttribute('data-sidebar-collapsed', !open)"
     :aria-expanded="open ? 'true' : 'false'"
     :aria-label="open ? 'Collapse sidebar' : 'Expand sidebar'">
@@ -56,6 +55,6 @@
     {# Identity and the mode toggle are expanded-only: a 56px rail has no
        room for a named account plus an appearance control beside the nav icons.
        `justify-between` pins the appearance control to the right edge at full width. #}
-    <div class="flex shrink-0 items-center justify-between gap-inline px-stack py-stack border-t border-border-2" data-collapse-hidden{% if is_collapsed %} hidden{% endif %}>{% block actions %}{{ actions }}{% endblock %}</div>
+    <div class="flex shrink-0 items-center justify-between gap-inline px-stack py-stack border-t border-border-2" data-collapse-hidden>{% block actions %}{{ actions }}{% endblock %}</div>
   {% endif %}
 </aside>

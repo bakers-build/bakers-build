@@ -1,7 +1,5 @@
 component: bb_theme:sidebar
 name: Default
-props:
-  collapsed: false
 slots:
   navigation:
     - type: component

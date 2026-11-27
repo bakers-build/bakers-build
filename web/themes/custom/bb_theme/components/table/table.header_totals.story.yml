@@ -1,7 +1,6 @@
 component: bb_theme:table
 name: Header totals
 props:
-  variant: ''
   row_height: md
   columns:
     - key: label
