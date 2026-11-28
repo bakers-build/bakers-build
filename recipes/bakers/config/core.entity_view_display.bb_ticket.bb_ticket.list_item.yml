@@ -20,7 +20,7 @@ third_party_settings:
         source_id: component
         source:
           component:
-            component_id: 'bb_theme:list_item'
+            component_id: 'bb_theme:list-item'
             variant_id: null
             props:
               accent:
@@ -34,7 +34,7 @@ third_party_settings:
                     source_id: component
                     source:
                       component:
-                        component_id: 'bb_theme:list_cell'
+                        component_id: 'bb_theme:list-cell'
                         variant_id: null
                         props:
                           key:
@@ -64,7 +64,7 @@ third_party_settings:
                     source_id: component
                     source:
                       component:
-                        component_id: 'bb_theme:list_cell'
+                        component_id: 'bb_theme:list-cell'
                         variant_id: null
                         props:
                           key:
@@ -97,7 +97,7 @@ third_party_settings:
                     source_id: component
                     source:
                       component:
-                        component_id: 'bb_theme:list_cell'
+                        component_id: 'bb_theme:list-cell'
                         variant_id: null
                         props:
                           key:
@@ -127,7 +127,7 @@ third_party_settings:
                     source_id: component
                     source:
                       component:
-                        component_id: 'bb_theme:list_cell'
+                        component_id: 'bb_theme:list-cell'
                         variant_id: null
                         props:
                           key:
@@ -155,7 +155,7 @@ third_party_settings:
                     source_id: component
                     source:
                       component:
-                        component_id: 'bb_theme:list_cell'
+                        component_id: 'bb_theme:list-cell'
                         variant_id: null
                         props:
                           key:
@@ -188,7 +188,7 @@ third_party_settings:
                     source_id: component
                     source:
                       component:
-                        component_id: 'bb_theme:list_cell'
+                        component_id: 'bb_theme:list-cell'
                         variant_id: null
                         props:
                           key:
@@ -220,7 +220,7 @@ third_party_settings:
                     source_id: component
                     source:
                       component:
-                        component_id: 'bb_theme:list_cell'
+                        component_id: 'bb_theme:list-cell'
                         variant_id: null
                         props:
                           key:
@@ -248,7 +248,7 @@ third_party_settings:
                     source_id: component
                     source:
                       component:
-                        component_id: 'bb_theme:list_cell'
+                        component_id: 'bb_theme:list-cell'
                         variant_id: null
                         props:
                           key:
@@ -276,7 +276,7 @@ third_party_settings:
                     source_id: component
                     source:
                       component:
-                        component_id: 'bb_theme:list_cell'
+                        component_id: 'bb_theme:list-cell'
                         variant_id: null
                         props:
                           key:
@@ -306,7 +306,7 @@ third_party_settings:
                     source_id: component
                     source:
                       component:
-                        component_id: 'bb_theme:list_cell'
+                        component_id: 'bb_theme:list-cell'
                         variant_id: null
                         props:
                           key:

@@ -354,13 +354,13 @@ DELETED_ALLOWLIST=''
 # textarea or multiple select the form still submits. No component drew
 # removable values in a text field: `property_pill` picks from a fixed set.
 # Form (snake_case). 71 + 1 = 72.
-# 74 SINCE BAKERS-365: `list_item` and `list_cell`. A listing row is now its
+# 74 SINCE BAKERS-365: `list-item` and `list-cell`. A listing row is now its
 # entity rendered in a row view mode, so the row needs a component a field can
-# be bound to: `list_item` is the one `<li>` (moved out of `list.twig`, whose
+# be bound to: `list-item` is the one `<li>` (moved out of `list.twig`, whose
 # patterned items render through it too) with one slot per region, and
-# `list_cell` is one value in a region with its caption and fallback, which a
+# `list-cell` is one value in a region with its caption and fallback, which a
 # slot of field output cannot carry. `list` hands them through its `rows` slot.
-# Data Display (snake_case). 72 + 2 = 74.
+# Data Display (kebab-case). 72 + 2 = 74.
 # 73, also BAKERS-365: `stat-series` is deleted. A `series` figure renders
 # through `stat-comparison` since BB-481's shared axis, so nothing in Drupal
 # placed the bar strip any more. 74 - 1 = 73.
@@ -1196,9 +1196,10 @@ for path in mappings:
     src = open(path).read()
     # BB-592 moved the four main listings to patterned `list` rows: such a mapping emits `items`
     # keyed by the `pattern` regions instead of a column set. The Project Board mapping emits
-    # `columns` of cards. Every other view mapping is a table.
+    # `columns` of cards. Every other view mapping is a table. BAKERS-365: a listing whose rows are
+    # entities in a row view mode fills `list`'s `rows` slot instead of `items`.
     if ':list"' in src:
-        required = ('"items"', '"pattern"')
+        required = ('"rows"',) if '"rows"' in src else ('"items"', '"pattern"')
     elif ':board"' in src:
         required = ('"columns"',)
     else:

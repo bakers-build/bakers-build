@@ -5,11 +5,11 @@ props:
 slots:
   rows:
     - type: "component"
-      component: "bb_theme:list_item"
+      component: "bb_theme:list-item"
       slots:
         avatar:
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "icon"
             slots:
@@ -24,7 +24,7 @@ slots:
                     image_fit: "contain"
         headline:
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "label"
               primary: true
@@ -36,7 +36,7 @@ slots:
                     text: "Ports"
                     as: "span"
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "name"
             slots:
@@ -48,7 +48,7 @@ slots:
                     as: "span"
         meta:
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "versions"
               caption: "Versions"
@@ -60,7 +60,7 @@ slots:
                     text: "1.2.3, 1.1.0"
                     as: "span"
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "contract"
               caption: "Contract"
@@ -73,7 +73,7 @@ slots:
                     as: "span"
         right:
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "conductors"
               align: "end"
@@ -86,7 +86,7 @@ slots:
                     tone: "running"
                     dot: true
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "conductors_2"
               align: "end"
@@ -99,11 +99,11 @@ slots:
                     tone: "offline"
                     dot: true
     - type: "component"
-      component: "bb_theme:list_item"
+      component: "bb_theme:list-item"
       slots:
         avatar:
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "icon"
             slots:
@@ -118,7 +118,7 @@ slots:
                     image_fit: "contain"
         headline:
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "label"
               primary: true
@@ -130,7 +130,7 @@ slots:
                     text: "Bare"
                     as: "span"
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "name"
             slots:
@@ -142,7 +142,7 @@ slots:
                     as: "span"
         meta:
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "versions"
               caption: "Versions"
@@ -154,7 +154,7 @@ slots:
                     text: "1.0.0"
                     as: "span"
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "contract"
               caption: "Contract"
@@ -167,7 +167,7 @@ slots:
                     as: "span"
         right:
           - type: "component"
-            component: "bb_theme:list_cell"
+            component: "bb_theme:list-cell"
             props:
               key: "conductors"
               align: "end"

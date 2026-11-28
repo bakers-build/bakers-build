@@ -1,11 +1,11 @@
-component: "bb_theme:list_item"
+component: "bb_theme:list-item"
 name: "Attention"
 props:
   accent: "attention"
 slots:
   headline:
     - type: "component"
-      component: "bb_theme:list_cell"
+      component: "bb_theme:list-cell"
       props:
         key: "title"
         primary: true
@@ -18,7 +18,7 @@ slots:
               as: "span"
   meta:
     - type: "component"
-      component: "bb_theme:list_cell"
+      component: "bb_theme:list-cell"
       props:
         key: "identifier"
       slots:
@@ -29,7 +29,7 @@ slots:
               text: "BAKERS-365"
               as: "span"
     - type: "component"
-      component: "bb_theme:list_cell"
+      component: "bb_theme:list-cell"
       props:
         key: "created"
         caption: "Created"
@@ -42,7 +42,7 @@ slots:
               as: "span"
   right:
     - type: "component"
-      component: "bb_theme:list_cell"
+      component: "bb_theme:list-cell"
       props:
         key: "assignee"
         align: "end"

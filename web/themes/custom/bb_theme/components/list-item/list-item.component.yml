@@ -9,7 +9,7 @@ description: >-
   line, an optional `description` line, and a compact right-hand column of
   `right` cells over a faint `right_meta` caption line that flows beneath the
   left block on a narrow viewport. It is one `<li>` and lives in `list`'s
-  `rows` slot. Each region is a slot of `list_cell` values in display order;
+  `rows` slot. Each region is a slot of `list-cell` values in display order;
   an empty cell renders nothing and a region whose cells are all empty is
   omitted, so an optional fact leaves no gap. A row of one or two left lines
   sits tight at least one list row high. A row whose headline carries a link

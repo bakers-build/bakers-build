@@ -4,7 +4,7 @@ status: "stable"
 group: "Data Display"
 provider: "bb_theme"
 description: >-
-  One value of a listing row (`list_item`): a field's rendered output in its
+  One value of a listing row (`list-item`): a field's rendered output in its
   `value` slot, with an optional faint caption before it ("Versions",
   "Owner"), because a row has no header to say what a value is. A cell whose
   value renders nothing (no text and no control or image) renders nothing at

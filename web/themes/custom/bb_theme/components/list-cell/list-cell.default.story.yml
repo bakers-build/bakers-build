@@ -1,4 +1,4 @@
-component: "bb_theme:list_cell"
+component: "bb_theme:list-cell"
 name: "Default"
 props:
   key: "versions"

@@ -30,10 +30,10 @@
    items and the cells are identical in both, which is exactly why this is `layout`
    and not a second component.
 
-   `pattern` IS THE LISTING ROW. With it, an item is one `list_item` row — a
+   `pattern` IS THE LISTING ROW. With it, an item is one `list-item` row — a
    headline line and a meta line on the left, one compact column on the right —
    and the prop names which cell keys fill which region. Listings themselves
-   hand finished `list_item` rows to the `rows` slot instead (an entity in its
+   hand finished `list-item` rows to the `rows` slot instead (an entity in its
    row view mode), so both paths draw the same row from one template.
    Without `pattern` and `rows`, the cell flow below is exactly what it was. #}
 {% import 'bb_theme:table' as cells %}
@@ -81,7 +81,7 @@
   : (cards
   ? ['group', 'relative', 'flex', 'items-center', 'flex-wrap', 'gap-x-stack', 'gap-y-inline-xs', 'min-h-row', 'pl-stack', 'pr-inline', roomy ? 'py-stack' : 'py-inline', 'bg-surface-2', 'border', 'border-border-2', 'rounded-xs', 'transition-colors', 'duration-fast', 'hover:bg-surface-3']
   : ['group', 'relative', 'flex', 'items-center', 'flex-wrap', 'gap-stack', 'pl-stack', 'pr-inline', 'py-inline', 'border-b', 'border-border-2', 'last:border-b-0', 'transition-colors', 'duration-fast', 'hover:bg-surface']) %}
-{#- `rows` IS THE LISTING'S OWN SLOT: rendered rows (`list_item`, one entity each
+{#- `rows` IS THE LISTING'S OWN SLOT: rendered rows (`list-item`, one entity each
     in Drupal's row view mode) go into the list as they are. It wins over `items`. #}
 {% if rows is not empty %}
   <ul{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-col', 'list-none', 'p-0', 'm-0', 'gap-0']) }} role="list">
@@ -91,8 +91,8 @@
   <ul{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-col', 'list-none', 'p-0', 'm-0', cards ? (roomy ? 'gap-stack' : 'gap-inline') : 'gap-0']) }} role="list">
     {% for item in items %}
       {% if pattern %}
-        {#- A PATTERNED ITEM IS A `list_item` ROW: each region's present cells, in
-            the pattern's order, become `list_cell`s in that region's slot, so the
+        {#- A PATTERNED ITEM IS A `list-item` ROW: each region's present cells, in
+            the pattern's order, become `list-cell`s in that region's slot, so the
             row markup has one home for these items and for entity rows. The
             headline's first present cell carries the row's link. -#}
         {% set captions = pattern.captions|default({}) %}
@@ -102,7 +102,7 @@
           {%- set region_markup -%}
             {%- for key in pattern[region]|default([]) -%}
               {%- if item.cells[key]|default(null) -%}
-                {{- include('bb_theme:list_cell', {
+                {{- include('bb_theme:list-cell', {
                   key: key,
                   caption: captions[key]|default(''),
                   align: region in ['right', 'right_meta'] ? 'end' : 'start',
@@ -115,7 +115,7 @@
           {%- endset -%}
           {% set slots = slots|merge({ (region): region_markup }) %}
         {% endfor %}
-        {{ include('bb_theme:list_item', slots|merge(item.accent ? { accent: item.accent } : {})|merge(item.url ? { url: item.url } : {}), with_context = false) }}
+        {{ include('bb_theme:list-item', slots|merge(item.accent ? { accent: item.accent } : {})|merge(item.url ? { url: item.url } : {}), with_context = false) }}
       {% else %}
       {% set item_classes = item_base %}
       {% if item.accent in ['wait', 'critical'] %}
