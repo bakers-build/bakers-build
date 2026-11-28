@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
+use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\FieldableEntityInterface;
@@ -94,7 +95,7 @@ final class BbFieldSource extends SourcePluginBase {
     try {
       $entity = $this->getContextValue('entity');
     }
-    catch (\Exception) {
+    catch (ContextException) {
       return NULL;
     }
     $field = (string) $this->getSetting('field');
@@ -102,7 +103,10 @@ final class BbFieldSource extends SourcePluginBase {
       return NULL;
     }
     $items = $entity->get($field);
-    return $items->access('view') ? $items : NULL;
+    // Allowed or not, the answer varies like the access result does.
+    $access = $items->access('view', NULL, TRUE);
+    $this->addCacheableDependency($access);
+    return $access->isAllowed() ? $items : NULL;
   }
 
   /**
