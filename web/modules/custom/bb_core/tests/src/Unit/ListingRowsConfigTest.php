@@ -47,7 +47,7 @@ final class ListingRowsConfigTest extends UnitTestCase {
       'project_tickets' => ['bb_ticket', 'list_item', 'bb_rows'],
       'team_tickets' => ['bb_ticket', 'list_item', 'bb_rows'],
     ],
-    'project_board' => ['default' => ['bb_ticket', 'board_card', 'bb_board']],
+    // The project board keeps its field rows for now.
   ];
 
   /**
