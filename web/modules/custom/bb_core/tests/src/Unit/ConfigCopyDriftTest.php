@@ -89,12 +89,14 @@ final class ConfigCopyDriftTest extends UnitTestCase {
     'simple_oauth.oauth2_scope.bb_session_create_bb_team',
     'simple_oauth.oauth2_scope.bb_session_create_bb_term',
     'simple_oauth.oauth2_scope.bb_session_create_bb_ticket',
+    'simple_oauth.oauth2_scope.bb_session_create_bb_webhook',
     'simple_oauth.oauth2_scope.bb_session_edit_bb_project',
     'simple_oauth.oauth2_scope.bb_session_register_bakers_conductor',
     'simple_oauth.oauth2_scope.bb_session_update_any_bb_group',
     'simple_oauth.oauth2_scope.bb_session_update_any_bb_term',
     'simple_oauth.oauth2_scope.bb_session_update_any_bb_ticket',
     'simple_oauth.oauth2_scope.bb_session_update_any_bb_workspace',
+    'simple_oauth.oauth2_scope.bb_session_update_bb_webhook',
     'simple_oauth.oauth2_scope.bb_session_update_own_bb_machine',
     'simple_oauth.oauth2_scope.bb_session_update_own_bb_project',
     'simple_oauth.oauth2_scope.bb_session_use_text_format_bb_rich',
@@ -109,6 +111,7 @@ final class ConfigCopyDriftTest extends UnitTestCase {
     'simple_oauth.oauth2_scope.bb_session_view_bb_team',
     'simple_oauth.oauth2_scope.bb_session_view_bb_term',
     'simple_oauth.oauth2_scope.bb_session_view_bb_ticket',
+    'simple_oauth.oauth2_scope.bb_session_view_bb_webhook',
     'simple_oauth.oauth2_scope.bb_session_view_bb_workspace',
     'simple_oauth.oauth2_scope.bb_session_write_bakers_via_session_scope',
   ];
@@ -259,12 +262,13 @@ final class ConfigCopyDriftTest extends UnitTestCase {
     'crop.type.bb_avatar',
     'core.entity_view_display.user.user.compact',
     'core.entity_form_display.user.user.default',
-    // The project, group and workspace forms crop their image too, and that
-    // widget is bb_image's, which bb_core does not depend on.
+    // The project, group, team and workspace forms crop their image too, and
+    // that widget is bb_image's, which bb_core does not depend on.
     'core.entity_form_display.bb_project.bb_project.settings',
     'core.entity_form_display.bb_group.bb_group.create',
     'core.entity_form_display.bb_group.bb_group.settings',
     'core.entity_form_display.bb_workspace.bb_workspace.settings',
+    'core.entity_form_display.bb_team.bb_team.settings',
     // Machine and conductor Settings, beside the other Settings displays.
     'core.entity_form_display.bb_machine.bb_machine.settings',
     'core.entity_form_display.bb_conductor.bb_conductor.settings',
@@ -365,7 +369,6 @@ final class ConfigCopyDriftTest extends UnitTestCase {
     'core.entity_form_mode.bb_group.create',
     'core.entity_form_mode.bb_group.settings',
     'core.entity_form_mode.bb_team.settings',
-    'core.entity_form_display.bb_team.bb_team.settings',
     'core.entity_form_mode.bb_project.settings',
     'core.entity_form_mode.bb_ticket.create',
     'core.entity_form_display.bb_ticket.bb_ticket.create',
