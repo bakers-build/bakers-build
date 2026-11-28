@@ -33,7 +33,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'bakers_ticket_search',
   label: new TranslatableMarkup('Search tickets'),
-  description: new TranslatableMarkup('Finds up to 50 readable tickets whose title or description contains the query, or whose branch is exactly branch_name, newest first, optionally within one project. Each row names its branch, base branch and parent. Or, instead of query and branch_name (never together), filters and facets: filters narrow the rows (all must hold) and facets count the matching tickets per conductor, project, state or attention, in all readable projects unless project is given; the response then adds total and facets. Needs me: filters {attention: [review, plan_ready, question], conductor_owner: "me", closed: false}, facets [project, attention].'),
+  description: new TranslatableMarkup('Finds up to 50 readable tickets whose title or description contains the query, or whose branch is exactly branch_name, newest first, optionally within one project. Each row names its branch, base branch and parent. Or, instead of query and branch_name (never together), filters and facets: filters narrow the rows (all must hold) and facets count the matching tickets per value, as the ticket list does, in all readable projects unless project is given; the response then adds total and facets. Needs me: filters {attention: [review, plan_ready, question], conductor_owner: ["<your user UUID from bakers_user_read>"], closed: false}, facets [project, attention].'),
   operation: ToolOperation::Read,
   permission: 'view bb_ticket',
   input_definitions: [
@@ -57,7 +57,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
     'filters' => new MapInputDefinition(
       label: new TranslatableMarkup('Filters'),
-      description: new TranslatableMarkup('Narrow the rows and counts; every given key must hold. Not with query or branch_name. An empty list or an unknown value is refused.'),
+      description: new TranslatableMarkup('Narrow the rows and counts; every given key must hold, any value within a key matches. Keys, each a list: assignee, owner, conductor_owner (user UUIDs); group, project, team, template, label, conductor (UUIDs); state, workflow (ids); priority (1, 2, 3); parent (ticket identifiers); attention (review, plan_ready, question). Booleans: closed, frozen. A null value counts as absent. Not with query or branch_name. An empty list, an unknown value or a UUID that does not exist is refused.'),
       required: FALSE,
       property_definitions: [
         'conductor' => new ListInputDefinition(
@@ -70,11 +70,115 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
             description: new TranslatableMarkup('One conductor UUID.'),
           ),
         ),
-        'conductor_owner' => new InputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Conductor owner'),
-          description: new TranslatableMarkup('Only "me": tickets on conductors the signed-in user owns.'),
+        'assignee' => new ListInputDefinition(
+          label: new TranslatableMarkup('Assignees'),
+          description: new TranslatableMarkup('Assignee user UUIDs; any matches.'),
           required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Assignees'),
+            description: new TranslatableMarkup('One user UUID.'),
+          ),
+        ),
+        'owner' => new ListInputDefinition(
+          label: new TranslatableMarkup('Owners'),
+          description: new TranslatableMarkup('User UUIDs of the ticket’s owner (not the conductor’s, see conductor_owner); any matches.'),
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Owners'),
+            description: new TranslatableMarkup('One user UUID.'),
+          ),
+        ),
+        'group' => new ListInputDefinition(
+          label: new TranslatableMarkup('Groups'),
+          description: new TranslatableMarkup('Group (workspace group) UUIDs; any matches.'),
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Groups'),
+            description: new TranslatableMarkup('One group UUID.'),
+          ),
+        ),
+        'label' => new ListInputDefinition(
+          label: new TranslatableMarkup('Labels'),
+          description: new TranslatableMarkup('Label term UUIDs; a ticket with any of them matches.'),
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Labels'),
+            description: new TranslatableMarkup('One label term UUID.'),
+          ),
+        ),
+        'priority' => new ListInputDefinition(
+          label: new TranslatableMarkup('Priorities'),
+          description: new TranslatableMarkup('Priority ids 1 (High), 2 (Medium) or 3 (Low); any matches.'),
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Priorities'),
+            description: new TranslatableMarkup('One priority id.'),
+          ),
+        ),
+        'project' => new ListInputDefinition(
+          label: new TranslatableMarkup('Projects'),
+          description: new TranslatableMarkup('Project UUIDs; any matches. ANDs with the top-level project.'),
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Projects'),
+            description: new TranslatableMarkup('One project UUID.'),
+          ),
+        ),
+        'template' => new ListInputDefinition(
+          label: new TranslatableMarkup('Templates'),
+          description: new TranslatableMarkup('Ticket template UUIDs; any matches.'),
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Templates'),
+            description: new TranslatableMarkup('One template UUID.'),
+          ),
+        ),
+        'team' => new ListInputDefinition(
+          label: new TranslatableMarkup('Teams'),
+          description: new TranslatableMarkup('Team UUIDs of the ticket’s project; any matches.'),
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Teams'),
+            description: new TranslatableMarkup('One team UUID.'),
+          ),
+        ),
+        'parent' => new ListInputDefinition(
+          label: new TranslatableMarkup('Parents'),
+          description: new TranslatableMarkup('Parent ticket identifiers, e.g. BAKERS-12; any matches.'),
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Parents'),
+            description: new TranslatableMarkup('One ticket identifier.'),
+          ),
+        ),
+        'workflow' => new ListInputDefinition(
+          label: new TranslatableMarkup('Workflows'),
+          description: new TranslatableMarkup('Workflow ids, e.g. bb_work; any matches.'),
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Workflows'),
+            description: new TranslatableMarkup('One workflow id.'),
+          ),
+        ),
+        'conductor_owner' => new ListInputDefinition(
+          label: new TranslatableMarkup('Conductor owners'),
+          description: new TranslatableMarkup('User UUIDs of the conductor’s owner (not the ticket’s, see owner); a ticket on a conductor of any of them matches. Your own UUID comes from bakers_user_read.'),
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Conductor owners'),
+            description: new TranslatableMarkup('One user UUID.'),
+          ),
         ),
         'state' => new ListInputDefinition(
           label: new TranslatableMarkup('States'),
@@ -112,12 +216,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
     'facets' => new ListInputDefinition(
       label: new TranslatableMarkup('Facets'),
-      description: new TranslatableMarkup('Count the matching tickets per conductor, project, state or attention. Not with query or branch_name.'),
+      description: new TranslatableMarkup('Count the matching tickets per value of each named facet: assignee, owner, group, label, priority, project, template, team, state, parent, workflow, conductor, conductor_owner or attention. Not with query or branch_name.'),
       required: FALSE,
       item_definition: new InputDefinition(
         data_type: 'string',
         label: new TranslatableMarkup('Facet'),
-        description: new TranslatableMarkup('conductor, project, state or attention.'),
+        description: new TranslatableMarkup('One of assignee, owner, group, label, priority, project, template, team, state, parent, workflow, conductor, conductor_owner or attention.'),
       ),
     ),
   ],
@@ -179,7 +283,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
     'facets' => new MapOutputDefinition(
       label: new TranslatableMarkup('Facets'),
-      description: new TranslatableMarkup('With facets: per asked facet, buckets {value, label, count}, most tickets first; conductor buckets add owner {uuid, name} and machine {uuid, name}, each null when gone or absent. Values are UUIDs for conductor and project, ids for state and attention. A ticket without a conductor or attention forms no bucket.'),
+      description: new TranslatableMarkup('With facets: per asked facet, buckets {value, label, count}, most tickets first; conductor buckets add owner {uuid, name} and machine {uuid, name}, each null when gone or absent. Values are as the filters take them (UUIDs, ids, priority 1-3, parent identifiers), so a bucket value can be passed back as a filter. A ticket without a value (no assignee, parent, conductor or attention) forms no bucket.'),
       required: FALSE,
     ),
   ],

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Ticket;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Plugin\facets\processor\TicketParentLabelProcessor;
 use Drupal\bb_core\Workflow\TypeWorkflows;
 use Drupal\search_api\Query\ResultSetInterface;
 
@@ -20,13 +22,28 @@ use Drupal\search_api\Query\ResultSetInterface;
 final class TicketFacetSearch {
 
   /**
-   * Facet names and the index field each counts.
+   * Filter and facet names: the index field and the kind of value.
+   *
+   * The kind is an entity type (values are UUIDs), 'options' (ids with
+   * labels) or 'parent' (ticket identifiers). The names follow the URL
+   * identifiers of the ticket view; conductor_owner is the conductor's
+   * owner, owner the ticket's.
    */
-  private const FACETS = [
-    'conductor' => 'conductor_id',
-    'project' => 'project_id',
-    'state' => 'state',
-    'attention' => 'attention',
+  private const NAMES = [
+    'assignee' => ['assignee_user_id', 'user'],
+    'owner' => ['owner_user_id', 'user'],
+    'group' => ['group_id', 'bb_group'],
+    'label' => ['labels', 'bb_term'],
+    'priority' => ['priority', 'options'],
+    'project' => ['project_id', 'bb_project'],
+    'template' => ['template_id', 'bb_ticket_template'],
+    'team' => ['project_team_ids', 'bb_team'],
+    'state' => ['state', 'options'],
+    'parent' => ['parent_identifier', 'parent'],
+    'workflow' => ['workflow', 'options'],
+    'conductor' => ['conductor_id', 'bb_conductor'],
+    'conductor_owner' => ['conductor_owner_user_id', 'user'],
+    'attention' => ['attention', 'options'],
   ];
 
   /**
@@ -45,6 +62,7 @@ final class TicketFacetSearch {
 
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly EntityFieldManagerInterface $entityFieldManager,
   ) {
   }
 
@@ -52,14 +70,14 @@ final class TicketFacetSearch {
    * Runs one filtered, faceted index query.
    *
    * @param array<string, mixed> $filters
-   *   Keys conductor (UUIDs), conductor_owner ("me"), state and attention
-   *   (lists, any matches), closed and frozen (booleans); all must hold.
+   *   Keys from self::NAMES (lists, any matches) and closed and frozen
+   *   (booleans); all must hold. A NULL value counts as absent.
    * @param list<string> $facets
-   *   Facet names from self::FACETS.
+   *   Facet names from self::NAMES.
    * @param int|null $projectId
    *   A readable project to stay within, or NULL for all readable ones.
    * @param \Drupal\Core\Session\AccountInterface $account
-   *   The account behind "me" and the conductor read check.
+   *   The account behind the conductor read check.
    *
    * @return array{ids: list<int>, total: int, facets: array<string, list<array<string, mixed>>>}
    *   Ticket ids newest first, the match count and the buckets per facet.
@@ -68,9 +86,9 @@ final class TicketFacetSearch {
    *   On an unknown or empty filter, value or facet.
    */
   public function search(array $filters, array $facets, ?int $projectId, AccountInterface $account): array {
-    $unknown = array_diff($facets, array_keys(self::FACETS));
+    $unknown = array_diff($facets, array_keys(self::NAMES));
     if ($unknown) {
-      throw new \InvalidArgumentException(sprintf('Unknown facet %s; use %s.', implode(', ', $unknown), implode(', ', array_keys(self::FACETS))));
+      throw new \InvalidArgumentException(sprintf('Unknown facet %s; use %s.', implode(', ', $unknown), implode(', ', array_keys(self::NAMES))));
     }
     $index = $this->entityTypeManager->getStorage('search_api_index')->load('bb_tickets');
     if ($index === NULL) {
@@ -85,7 +103,7 @@ final class TicketFacetSearch {
     }
     if ($facets) {
       $query->setOption('search_api_facets', array_map(static fn (string $facet): array => [
-        'field' => self::FACETS[$facet],
+        'field' => self::NAMES[$facet][0],
         'limit' => 0,
         'min_count' => 1,
         'missing' => FALSE,
@@ -136,39 +154,80 @@ final class TicketFacetSearch {
    * @param array<string, mixed> $filters
    *   The filters.
    * @param \Drupal\Core\Session\AccountInterface $account
-   *   The account behind "me".
+   *   The account behind the conductor read check.
    *
    * @return list<array{string, mixed, string}>
    *   Field, value and operator per condition.
    */
   private function conditions(array $filters, AccountInterface $account): array {
     $conditions = [];
-    foreach ($filters as $key => $value) {
-      $conditions[] = match ($key) {
-        'conductor' => ['conductor_id', $this->conductorIds($this->list($key, $value), $account), 'IN'],
-        'conductor_owner' => $value === 'me'
-          ? ['conductor_owner_user_id', (int) $account->id(), '=']
-          : throw new \InvalidArgumentException(sprintf('conductor_owner takes only "me", not "%s".', is_scalar($value) ? $value : gettype($value))),
-        'state' => ['state', $this->known($key, $this->list($key, $value), self::states()), 'IN'],
-        'attention' => ['attention', $this->known($key, $this->list($key, $value), array_keys(self::ATTENTION)), 'IN'],
+    foreach (array_filter($filters, static fn ($value): bool => $value !== NULL) as $key => $value) {
+      if ($key === 'closed' || $key === 'frozen') {
         // The database backend stores booleans as 0 and 1.
-        'closed', 'frozen' => is_bool($value)
+        $conditions[] = is_bool($value)
           ? [$key, (int) $value, '=']
-          : throw new \InvalidArgumentException(sprintf('%s takes true or false.', $key)),
-        default => throw new \InvalidArgumentException(sprintf('Unknown filter %s; use conductor, conductor_owner, state, attention, closed or frozen.', $key)),
+          : throw new \InvalidArgumentException(sprintf('%s takes true or false.', $key));
+        continue;
+      }
+      if (!isset(self::NAMES[$key])) {
+        throw new \InvalidArgumentException(sprintf('Unknown filter %s; use %s, closed or frozen.', $key, implode(', ', array_keys(self::NAMES))));
+      }
+      [$field, $kind] = self::NAMES[$key];
+      $values = $this->list($key, $value);
+      $ids = match ($kind) {
+        'parent' => $values,
+        'options' => $this->known($key, $values, array_map('strval', array_keys($this->options($key)))),
+        'bb_conductor' => $this->conductorIds($values, $account),
+        default => $this->entityIds($key, $kind, $values),
       };
+      $conditions[] = [$field, $ids, 'IN'];
     }
     return $conditions;
   }
 
   /**
-   * The workflow state ids.
+   * The labels of an options name, keyed by value.
    *
-   * @return list<string>
-   *   State ids.
+   * @return array<int|string, string>
+   *   Labels by value.
    */
-  private static function states(): array {
-    return array_map('strval', array_keys(TypeWorkflows::ticketStateOptions()));
+  private function options(string $name): array {
+    return match ($name) {
+      'state' => TypeWorkflows::ticketStateOptions(),
+      'workflow' => TypeWorkflows::ticketWorkflowOptions(),
+      'priority' => $this->entityFieldManager->getBaseFieldDefinitions('bb_ticket')['priority']->getSetting('allowed_values'),
+      'attention' => self::ATTENTION,
+      default => [],
+    };
+  }
+
+  /**
+   * Entity ids for UUIDs that exist; labels must be terms of label.
+   *
+   * Existence is all that is checked: the read scope narrows the tickets
+   * anyway, so a filter on an unreadable entity counts nothing.
+   *
+   * @param string $key
+   *   The filter name.
+   * @param string $type
+   *   The entity type.
+   * @param list<string> $uuids
+   *   The UUIDs.
+   *
+   * @return list<int>
+   *   Entity ids.
+   */
+  private function entityIds(string $key, string $type, array $uuids): array {
+    $properties = ['uuid' => $uuids] + ($type === 'bb_term' ? ['vid' => 'label'] : []);
+    $found = [];
+    foreach ($this->entityTypeManager->getStorage($type)->loadByProperties($properties) as $entity) {
+      $found[$entity->uuid()] = (int) $entity->id();
+    }
+    $missing = array_diff($uuids, array_keys($found));
+    if ($missing) {
+      throw new \InvalidArgumentException(sprintf('No %s %s.', $key, implode(', ', $missing)));
+    }
+    return array_values($found);
   }
 
   /**
@@ -244,12 +303,12 @@ final class TicketFacetSearch {
    *   One bucket per value.
    */
   private function buckets(string $facet, array $counts): array {
-    $buckets = match ($facet) {
-      'conductor' => $this->conductorBuckets($counts),
-      'project' => $this->entityBuckets('bb_project', $counts),
-      'state' => $this->labelBuckets(TypeWorkflows::ticketStateOptions(), $counts),
-      'attention' => $this->labelBuckets(self::ATTENTION, $counts),
-      default => [],
+    $kind = self::NAMES[$facet][1];
+    $buckets = match ($kind) {
+      'bb_conductor' => $this->conductorBuckets($counts),
+      'options' => $this->labelBuckets($this->options($facet), $counts),
+      'parent' => $this->labelBuckets(TicketParentLabelProcessor::labels($this->entityTypeManager, array_map('strval', array_keys($counts))), $counts),
+      default => $this->entityBuckets($kind, $counts),
     };
     usort($buckets, static fn (array $a, array $b): int => [$b['count'], $a['label']] <=> [$a['count'], $b['label']]);
     return $buckets;
@@ -258,7 +317,7 @@ final class TicketFacetSearch {
   /**
    * Buckets labelled from a fixed list.
    *
-   * @param array<string, string> $labels
+   * @param array<int|string, string> $labels
    *   Labels by value.
    * @param array<string, int> $counts
    *   Counts by value.

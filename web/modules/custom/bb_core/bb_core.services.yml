@@ -436,7 +436,7 @@ services:
     alias: bb_core.project_health
   bb_core.ticket_facet_search:
     class: Drupal\bb_core\Ticket\TicketFacetSearch
-    arguments: ['@entity_type.manager']
+    arguments: ['@entity_type.manager', '@entity_field.manager']
   Drupal\bb_core\Ticket\TicketFacetSearch:
     alias: bb_core.ticket_facet_search
   # Request-cached counts of referencing entities (a project's tickets, a

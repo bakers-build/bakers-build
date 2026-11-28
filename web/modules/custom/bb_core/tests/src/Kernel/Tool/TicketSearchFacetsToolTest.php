@@ -21,6 +21,12 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * P1/C3 review; t4 P2/C2 review; t5 P2/C2 working; t6 P1 without conductor
  * review; t7 P3/C4 review; t8 P1/C1 closed from review, which cancels it; t9
  * P2/C2 working frozen with Question.
+ *
+ * View fields: every ticket is owned by the actor except t3 (other). A
+ * ticket on a conductor is assigned to its owner, except t4, assigned to
+ * helper: the actor has t1, t2, t5, t8, t9 and other has t3. t1 has priority
+ * High, labels Bug and Docs, template T1 and parent t2; t3 also has parent
+ * t2; t4 has priority Medium and label Bug.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -36,6 +42,15 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'link', 'text', 'filter', 'search_api', 'search_api_db',
     'bb_core', 'tool',
+  ];
+
+  /**
+   * Every facet name, as the error for an unknown facet lists them.
+   */
+  private const NAMES = [
+    'assignee', 'owner', 'group', 'label', 'priority', 'project', 'template',
+    'team', 'state', 'parent', 'workflow', 'conductor', 'conductor_owner',
+    'attention',
   ];
 
   /**
@@ -70,12 +85,30 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
   private ContentEntityInterface $other;
 
   /**
+   * The assignee of t4.
+   */
+  private ContentEntityInterface $helper;
+
+  /**
+   * The template of t1.
+   */
+  private ContentEntityInterface $template;
+
+  /**
+   * Label terms by name: Bug, Docs, Question.
+   *
+   * @var array<string, \Drupal\Core\Entity\ContentEntityInterface>
+   */
+  private array $labels = [];
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('search_api_task');
     $this->installEntitySchema('bb_machine');
+    $this->installEntitySchema('bb_ticket_template');
     $this->installSchema('search_api', ['search_api_item']);
     $this->installConfig(['search_api']);
     $this->container->get('config.installer')
@@ -118,7 +151,36 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
     $this->tickets['t8'] = $this->placed('t8', 'p1', 'c1', 'review');
     $this->tickets['t8']->set('closed', TRUE)->save();
     $this->tickets['t9'] = $this->placed('t9', 'p2', 'c2', 'working');
-    $this->tickets['t9']->set('labels', [$this->term('label', 'Question')->id()])->setFrozen(TRUE)->save();
+    foreach (['Bug', 'Docs', 'Question'] as $name) {
+      $this->labels[$name] = $this->term('label', $name);
+    }
+    $this->tickets['t9']->set('labels', [$this->labels['Question']->id()])->setFrozen(TRUE)->save();
+
+    $this->helper = $this->account('helper', ['skill_user']);
+    $template = $etm->getStorage('bb_ticket_template')->create([
+      'name' => 'T1',
+      'enabled' => TRUE,
+      'title_pattern' => 'Ticket',
+      'description' => ['value' => 'Body', 'format' => 'bb_rich'],
+      'workflow' => 'bb_work',
+      'target_state' => 'qualification',
+      'project_id' => $this->projects['p1']->id(),
+      'owner_user_id' => $this->actor->id(),
+    ]);
+    assert($template instanceof ContentEntityInterface);
+    $template->save();
+    $this->template = $template;
+    $this->tickets['t1']->set('assignee_user_id', $this->actor->id())
+      ->set('priority', 1)
+      ->set('labels', [$this->labels['Bug']->id(), $this->labels['Docs']->id()])
+      ->set('template_id', $template->id())
+      ->set('parent_id', $this->tickets['t2']->id())
+      ->save();
+    $this->tickets['t3']->set('owner_user_id', $this->other->id())->set('parent_id', $this->tickets['t2']->id())->save();
+    $this->tickets['t4']->set('assignee_user_id', $this->helper->id())
+      ->set('priority', 2)
+      ->set('labels', [$this->labels['Bug']->id()])
+      ->save();
 
     $this->container->get('search_api.post_request_indexing')->destruct();
     $this->container->get('bb_core.workspace_read_scope')->reset();
@@ -131,7 +193,7 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
     $out = $this->search([
       'filters' => [
         'attention' => ['review', 'plan_ready', 'question'],
-        'conductor_owner' => 'me',
+        'conductor_owner' => [$this->actor->uuid()],
         'closed' => FALSE,
       ],
       'facets' => ['project', 'attention'],
@@ -183,7 +245,7 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
    */
   public function testStateFacetUsesWorkflowLabels(): void {
     $labels = TypeWorkflows::ticketStateOptions();
-    $out = $this->search(['filters' => ['conductor_owner' => 'me'], 'facets' => ['state']]);
+    $out = $this->search(['filters' => ['conductor_owner' => [$this->actor->uuid()]], 'facets' => ['state']]);
     self::assertSame(6, $out['total']);
     self::assertSame([
       ['value' => 'review', 'label' => $labels['review'], 'count' => 2],
@@ -215,6 +277,14 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
     self::assertSame(4, $out['total']);
     self::assertNotContains($this->projects['p3']->uuid(), array_column($out['facets']['project'], 'value'));
     self::assertNotContains($this->conductors['c4']->uuid(), array_column($out['facets']['conductor'], 'value'));
+    $p3 = $this->projects['p3'];
+    $p3Team = $p3->get('teams')->entity->uuid();
+    $out = $this->search(['facets' => self::NAMES]);
+    self::assertSame(8, $out['total']);
+    foreach ([$p3->uuid(), $p3->get('group_id')->entity->uuid(), $p3Team] as $hidden) {
+      self::assertStringNotContainsString($hidden, (string) json_encode($out['facets']));
+    }
+    self::assertSame(0, $this->search(['filters' => ['team' => [$p3Team]]])['total']);
 
     $this->container->get('current_user')->setAccount($this->account('nobody', ['skill_user']));
     $out = $this->search(['filters' => ['state' => ['review']], 'facets' => ['project', 'conductor']]);
@@ -228,13 +298,22 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
    */
   public function testRejectsBadFiltersAndFacets(): void {
     $unknown = '00000000-0000-4000-8000-000000000000';
+    $type = $this->term('type', 'Feature');
     $cases = [
       [['query' => 'x', 'filters' => ['closed' => FALSE]], ['query', 'filters']],
       [['branch_name' => 'feat/x', 'facets' => ['state']], ['branch_name', 'facets']],
       [['query' => 'x', 'facets' => []], ['query', 'facets']],
       [['branch_name' => 'feat/x', 'filters' => []], ['branch_name', 'filters']],
-      [['filters' => ['conductor_owner' => 'you']], ['conductor_owner']],
-      [['facets' => ['assignee']], ['assignee']],
+      [['filters' => ['conductor_owner' => 'me']], ['conductor_owner']],
+      [['facets' => ['bogus']], ['bogus', ...self::NAMES]],
+      [['filters' => ['priority' => ['4']]], ['priority', '4']],
+      [['filters' => ['workflow' => ['nope']]], ['workflow', 'nope']],
+      [['filters' => ['assignee' => [$unknown]]], ['assignee', $unknown]],
+      [['filters' => ['conductor_owner' => [$unknown]]], ['conductor_owner', $unknown]],
+      [['filters' => ['team' => [$unknown]]], ['team', $unknown]],
+      [['filters' => ['template' => [$unknown]]], ['template', $unknown]],
+      [['filters' => ['label' => [$type->uuid()]]], ['label', $type->uuid()]],
+      [['filters' => ['label' => []]], ['label']],
       [['filters' => ['conductor' => [$unknown]]], [$unknown]],
       [['filters' => ['conductor' => [$this->conductors['c4']->uuid()]]], [$this->conductors['c4']->uuid()]],
       [['filters' => ['state' => []]], ['state']],
@@ -249,6 +328,117 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
         self::assertStringContainsString($text, (string) $result->getMessage(), $case);
       }
     }
+  }
+
+  /**
+   * The view facets count readable tickets with the view's labels.
+   */
+  public function testViewFacetsCountAndLabel(): void {
+    $p1 = $this->projects['p1'];
+    $p2 = $this->projects['p2'];
+    $viewOnly = array_diff(self::NAMES, ['state', 'conductor', 'conductor_owner', 'attention']);
+    $out = $this->search(['facets' => array_values($viewOnly)]);
+    self::assertSame(8, $out['total']);
+    self::assertSame([
+      $this->bucket($this->actor->uuid(), 'actor', 5),
+      $this->bucket($this->helper->uuid(), 'helper', 1),
+      $this->bucket($this->other->uuid(), 'other', 1),
+    ], $out['facets']['assignee']);
+    self::assertSame([
+      $this->bucket($this->actor->uuid(), 'actor', 7),
+      $this->bucket($this->other->uuid(), 'other', 1),
+    ], $out['facets']['owner']);
+    self::assertSame([
+      $this->bucket($p1->get('group_id')->entity->uuid(), 'tool-group', 5),
+      $this->bucket($p2->get('group_id')->entity->uuid(), 'second-project-group', 3),
+    ], $out['facets']['group']);
+    self::assertSame([
+      $this->bucket($this->labels['Bug']->uuid(), 'Bug', 2),
+      $this->bucket($this->labels['Docs']->uuid(), 'Docs', 1),
+      $this->bucket($this->labels['Question']->uuid(), 'Question', 1),
+    ], $out['facets']['label']);
+    self::assertSame([
+      $this->bucket('1', 'High', 1),
+      $this->bucket('2', 'Medium', 1),
+    ], $out['facets']['priority']);
+    self::assertSame([
+      $this->bucket($p1->uuid(), 'tool-project', 5),
+      $this->bucket($p2->uuid(), 'second-project', 3),
+    ], $out['facets']['project']);
+    self::assertSame([$this->bucket($this->template->uuid(), 'T1', 1)], $out['facets']['template']);
+    self::assertSame([
+      $this->bucket($p1->get('teams')->entity->uuid(), 'tool-team', 5),
+      $this->bucket($p2->get('teams')->entity->uuid(), 'second-project-team', 3),
+    ], $out['facets']['team']);
+    self::assertSame([$this->bucket('bb_work', TypeWorkflows::ticketWorkflowOptions()['bb_work'], 8)], $out['facets']['workflow']);
+    $parent = $this->tickets['t2']->getIdentifier();
+    self::assertSame([$this->bucket($parent, $parent . ' · t2', 2)], $out['facets']['parent']);
+
+    // A user deleted after indexing drops its bucket, never fails.
+    $this->helper->delete();
+    $out = $this->search(['facets' => ['assignee']]);
+    self::assertSame([
+      $this->bucket($this->actor->uuid(), 'actor', 5),
+      $this->bucket($this->other->uuid(), 'other', 1),
+    ], $out['facets']['assignee']);
+  }
+
+  /**
+   * Each view filter narrows the total; values within one key match either.
+   */
+  public function testViewFiltersNarrow(): void {
+    $p2 = $this->projects['p2'];
+    $bug = $this->labels['Bug']->uuid();
+    $cases = [
+      [['assignee' => [$this->helper->uuid()]], 1],
+      [['assignee' => [$this->actor->uuid(), $this->helper->uuid()]], 6],
+      [['owner' => [$this->other->uuid()]], 1],
+      [['group' => [$p2->get('group_id')->entity->uuid()]], 3],
+      [['label' => [$bug]], 2],
+      // t1 has both labels and counts once.
+      [['label' => [$bug, $this->labels['Docs']->uuid()]], 2],
+      [['label' => [$bug, $this->labels['Question']->uuid()]], 3],
+      [['priority' => [1]], 1],
+      [['priority' => ['1', '2']], 2],
+      [['project' => [$p2->uuid()]], 3],
+      [['template' => [$this->template->uuid()]], 1],
+      [['team' => [$p2->get('teams')->entity->uuid()]], 3],
+      [['state' => ['working']], 2],
+      [['parent' => [$this->tickets['t2']->getIdentifier()]], 2],
+      [['parent' => ['NOPE-1']], 0],
+      [['workflow' => ['bb_work']], 8],
+      [['conductor' => [$this->conductors['c2']->uuid()]], 3],
+      [['conductor_owner' => [$this->other->uuid()]], 1],
+      [['attention' => ['question']], 1],
+    ];
+    foreach ($cases as [$filters, $total]) {
+      self::assertSame($total, $this->search(['filters' => $filters])['total'], (string) json_encode($filters));
+    }
+  }
+
+  /**
+   * Conductor owner buckets name the owner; the filter takes user UUIDs.
+   */
+  public function testConductorOwnerFacet(): void {
+    $out = $this->search(['facets' => ['conductor_owner']]);
+    self::assertSame([
+      $this->bucket($this->actor->uuid(), 'actor', 6),
+      $this->bucket($this->other->uuid(), 'other', 1),
+    ], $out['facets']['conductor_owner']);
+    $out = $this->search(['filters' => ['conductor_owner' => [$this->other->uuid()]]]);
+    self::assertSame(['t3'], array_column($out['tickets'], 'title'));
+    self::assertSame(1, $out['total']);
+  }
+
+  /**
+   * A null filter value counts as absent.
+   */
+  public function testNullFilterMeansAbsent(): void {
+    // Equal, not same: the empty facets map is an object per call.
+    self::assertEquals(
+      $this->search(['filters' => ['state' => ['review']]]),
+      $this->search(['filters' => ['closed' => NULL, 'state' => ['review']]]),
+    );
   }
 
   /**
@@ -272,6 +462,16 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
    */
   private function search(array $values): array {
     return $this->outputs($this->runTool('bakers_ticket_search', $values));
+  }
+
+  /**
+   * A plain bucket.
+   *
+   * @return array{value: string, label: string, count: int}
+   *   The bucket.
+   */
+  private function bucket(string $value, string $label, int $count): array {
+    return ['value' => $value, 'label' => $label, 'count' => $count];
   }
 
   /**
