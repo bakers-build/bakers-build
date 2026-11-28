@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useRoute } from 'vitepress'
+import { COPY } from '../landing/copy'
 import { consentOpen, initConsent, setConsent } from './consent'
 
 // Only the landing page has a German version; every other page is English.
 const route = useRoute()
 const de = computed(() => /^\/de(\/|$)/.test(route.path))
-const t = computed(() =>
-  de.value
-    ? { label: 'Cookie-Einwilligung', text: 'Dürfen wir mit Google Analytics messen, wie diese Seite genutzt wird? Ohne deine Zustimmung wird nichts geladen.', accept: 'Akzeptieren', decline: 'Ablehnen' }
-    : { label: 'Cookie consent', text: 'May we use Google Analytics to measure how this site is used? Nothing loads without your consent.', accept: 'Accept', decline: 'Decline' },
-)
+const t = computed(() => COPY[de.value ? 'de' : 'en'].consent)
 
 onMounted(initConsent)
 </script>

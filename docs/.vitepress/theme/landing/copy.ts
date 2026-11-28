@@ -97,6 +97,13 @@ const en = {
     text: 'Sign up, create your workspace and invite your team.',
   },
   footer: ['Open source', 'Docs', 'GitHub', 'Cookie settings'],
+  // The analytics consent banner on every page; docs pages always use the English set.
+  consent: {
+    label: 'Cookie consent',
+    text: 'May we use Google Analytics to measure how this site is used? Analytics loads only with your consent.',
+    accept: 'Accept',
+    decline: 'Decline',
+  },
 }
 
 export type Copy = typeof en
@@ -183,6 +190,12 @@ const de: Copy = {
     text: 'Melde dich an, leg deinen Workspace an und lade dein Team ein.',
   },
   footer: ['Open Source', 'Docs', 'GitHub', 'Cookie-Einstellungen'],
+  consent: {
+    label: 'Cookie-Einwilligung',
+    text: 'Dürfen wir mit Google Analytics messen, wie diese Seite genutzt wird? Analytics wird nur mit deiner Zustimmung geladen.',
+    accept: 'Akzeptieren',
+    decline: 'Ablehnen',
+  },
 }
 
 export const COPY = { en, de }

@@ -684,7 +684,7 @@ html:not(.landing-page) .doc-tile:focus-visible {
 }
 
 /* "Cookie settings" below each doc page (theme/index.ts, doc-after slot). */
-.bb-cookie-settings {
+html:not(.landing-page) .bb-cookie-settings {
   margin-top: 32px;
   font-size: 13px;
   color: var(--vp-c-text-2);
