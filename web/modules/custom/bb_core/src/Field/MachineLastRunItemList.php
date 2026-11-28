@@ -6,38 +6,35 @@ namespace Drupal\bb_core\Field;
 
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Field\FieldItemList;
-use Drupal\Core\TypedData\ComputedItemListTrait;
 
 /**
  * A machine's last run: the latest heartbeat of its conductors.
  *
  * Empty while no conductor on the machine has reported.
  */
-final class MachineLastRunItemList extends FieldItemList implements CacheableDependencyInterface {
+final class MachineLastRunItemList extends FieldItemList implements CacheableDependencyInterface, PageComputedItemListInterface {
 
-  use ComputedItemListTrait;
+  use PageComputedItemListTrait;
 
   /**
    * {@inheritdoc}
    */
-  protected function computeValue(): void {
-    $machine = $this->getEntity();
-    if ($machine->isNew()) {
-      return;
-    }
+  public static function valuesFor(array $entities, string $field_name): array {
     // The heartbeat is a fact about the machine the reader already sees; the
     // conductors behind it are not listed.
-    $result = \Drupal::entityTypeManager()->getStorage('bb_conductor')
+    $results = \Drupal::entityTypeManager()->getStorage('bb_conductor')
       ->getAggregateQuery()
       ->accessCheck(FALSE)
-      ->condition('machine', $machine->id())
+      ->condition('machine', array_keys($entities), 'IN')
       ->condition('last_seen', 0, '>')
+      ->groupBy('machine')
       ->aggregate('last_seen', 'MAX')
       ->execute();
-    $latest = (int) ($result[0]['last_seen_max'] ?? 0);
-    if ($latest > 0) {
-      $this->list[0] = $this->createItem(0, $latest);
+    $values = array_fill_keys(array_keys($entities), NULL);
+    foreach ($results as $result) {
+      $values[$result['machine']] = (int) $result['last_seen_max'];
     }
+    return $values;
   }
 
   /**

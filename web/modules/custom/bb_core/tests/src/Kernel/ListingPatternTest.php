@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Database\Database;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\file\Entity\File;
 use Drupal\bb_core\Reference\ReferenceCounter;
@@ -148,6 +149,27 @@ final class ListingPatternTest extends KernelTestBase {
       $plural($before['conductor'] + 1, '1 open ticket with a conductor', '@count open tickets with a conductor'),
       $plural($before['closed'] + 2, '1 closed ticket', '@count closed tickets'),
     ], $titles);
+  }
+
+  /**
+   * A page of projects counts its tickets once per count, not once per row.
+   */
+  public function testProjectCountsAreOneQueryPerCountForThePage(): void {
+    $this->createEntity('bb_project', [
+      'name' => 'Second project',
+      'key' => 'SECOND',
+      'group_id' => $this->fixture('a', 'bb_group')->id(),
+    ]);
+    $view = $this->executed('projects');
+    self::assertGreaterThan(1, count($view->result), 'One row cannot show a per-row query.');
+
+    Database::startLog('project-counts');
+    $this->renderView($view);
+    $counts = array_filter(
+      Database::getLog('project-counts'),
+      static fn (array $entry): bool => str_contains($entry['query'], 'COUNT(') && str_contains($entry['query'], 'project_id'),
+    );
+    self::assertCount(3, $counts, 'Open, conductor and closed tickets are one query each.');
   }
 
   /**

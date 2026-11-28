@@ -6,7 +6,6 @@ namespace Drupal\bb_core\Field;
 
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Field\FieldItemList;
-use Drupal\Core\TypedData\ComputedItemListTrait;
 use Drupal\bb_core\Run\RunSummary;
 
 /**
@@ -15,22 +14,19 @@ use Drupal\bb_core\Run\RunSummary;
  * Empty for a ticket without visible runs, so its row stays quiet; the
  * `bb_run_summary` formatter adds the newest run's state and time.
  */
-final class RunSummaryItemList extends FieldItemList implements CacheableDependencyInterface {
+final class RunSummaryItemList extends FieldItemList implements CacheableDependencyInterface, PageComputedItemListInterface {
 
-  use ComputedItemListTrait;
+  use PageComputedItemListTrait;
 
   /**
    * {@inheritdoc}
    */
-  protected function computeValue(): void {
-    $ticket = $this->getEntity();
-    if ($ticket->isNew()) {
-      return;
+  public static function valuesFor(array $entities, string $field_name): array {
+    $values = [];
+    foreach (\Drupal::service('bb_core.ticket_run_summary')->forTickets(array_keys($entities)) as $id => $summary) {
+      $values[$id] = $summary->count > 0 ? $summary->count : NULL;
     }
-    $count = \Drupal::service('bb_core.ticket_run_summary')->forTicket($ticket->id())->count ?? 0;
-    if ($count > 0) {
-      $this->list[0] = $this->createItem(0, $count);
-    }
+    return $values;
   }
 
   /**

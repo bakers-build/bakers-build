@@ -6,7 +6,6 @@ namespace Drupal\bb_core\Field;
 
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Field\FieldItemList;
-use Drupal\Core\TypedData\ComputedItemListTrait;
 
 /**
  * How many entities reference this one, as the reader may see them.
@@ -15,9 +14,9 @@ use Drupal\Core\TypedData\ComputedItemListTrait;
  * named per field in COUNTS (see ReferenceCounter::count()). A listing row
  * shows the number with the `bb_integer_badge` formatter.
  */
-final class ReferenceCountItemList extends FieldItemList implements CacheableDependencyInterface {
+final class ReferenceCountItemList extends FieldItemList implements CacheableDependencyInterface, PageComputedItemListInterface {
 
-  use ComputedItemListTrait;
+  use PageComputedItemListTrait;
 
   /**
    * Counted entity type, reference field and conditions per host field.
@@ -36,16 +35,13 @@ final class ReferenceCountItemList extends FieldItemList implements CacheableDep
   /**
    * {@inheritdoc}
    */
-  protected function computeValue(): void {
-    $entity = $this->getEntity();
-    if ($entity->isNew()) {
-      return;
+  public static function valuesFor(array $entities, string $field_name): array {
+    $first = reset($entities);
+    if ($first === FALSE) {
+      return [];
     }
-    [$type, $field, $conditions] = $this->countDefinition();
-    // shortcut: one query per row, as UI Patterns renders each row's field on
-    // its own; batch through ReferenceCounter when a listing gets slow.
-    $counts = \Drupal::service('bb_core.reference_counter')->count($type, $field, [$entity->id()], $conditions);
-    $this->list[0] = $this->createItem(0, $counts[$entity->id()] ?? 0);
+    [$type, $field, $conditions] = self::COUNTS[$first->getEntityTypeId() . '.' . $field_name];
+    return \Drupal::service('bb_core.reference_counter')->count($type, $field, array_keys($entities), $conditions);
   }
 
   /**
@@ -61,7 +57,7 @@ final class ReferenceCountItemList extends FieldItemList implements CacheableDep
    */
   public function getCacheTags(): array {
     // Any counted entity saved anywhere must recount.
-    return array_values(\Drupal::entityTypeManager()->getDefinition($this->countDefinition()[0])->getListCacheTags());
+    return array_values(\Drupal::entityTypeManager()->getDefinition(self::COUNTS[$this->getEntity()->getEntityTypeId() . '.' . $this->getName()][0])->getListCacheTags());
   }
 
   /**
@@ -69,16 +65,6 @@ final class ReferenceCountItemList extends FieldItemList implements CacheableDep
    */
   public function getCacheMaxAge(): int {
     return -1;
-  }
-
-  /**
-   * This field's count definition.
-   *
-   * @return array{string, string, array<string, mixed>}
-   *   Counted entity type, reference field and conditions.
-   */
-  private function countDefinition(): array {
-    return self::COUNTS[$this->getEntity()->getEntityTypeId() . '.' . $this->getName()];
   }
 
 }

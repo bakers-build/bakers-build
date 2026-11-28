@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Database\Database;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
@@ -258,6 +259,39 @@ final class MachineUserListingTest extends KernelTestBase {
     self::assertStringContainsString('lead', $right_meta);
     self::assertStringContainsString('Last run', $right_meta);
     self::assertMatchesRegularExpression('/\\d+ \\w+ ago/', $right_meta);
+  }
+
+  /**
+   * A page of machines reads every last run in one query.
+   */
+  public function testLastRunsAreOneQueryForThePage(): void {
+    $this->installShippedView('views.view.machines');
+    $this->create('bb_conductor', [
+      'conductor_id' => 'foreign-node',
+      'label' => 'Foreign node',
+      'machine' => $this->foreign->id(),
+      'owner_user_id' => $this->accounts['lead']->id(),
+      'last_seen' => $this->container->get('datetime.time')->getRequestTime() - 3600,
+    ]);
+    $this->container->get('account_switcher')->switchTo($this->accounts['lead']);
+
+    $view = Views::getView('machines');
+    $view->setDisplay('user_list');
+    $view->setArguments([(string) $this->accounts['lead']->id()]);
+    $view->preExecute();
+    $view->execute();
+    self::assertCount(2, $view->result);
+
+    Database::startLog('last-runs');
+    $view->style_plugin->preRender($view->result);
+    $build = $view->style_plugin->render();
+    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    $maxima = array_filter(
+      Database::getLog('last-runs'),
+      static fn (array $entry): bool => str_contains($entry['query'], 'MAX(') && str_contains($entry['query'], 'last_seen'),
+    );
+    self::assertCount(1, $maxima);
+    self::assertSame(2, substr_count($html, 'Last run'));
   }
 
   /**

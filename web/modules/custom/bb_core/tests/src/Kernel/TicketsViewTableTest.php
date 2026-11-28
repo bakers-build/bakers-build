@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Database\Database;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -339,6 +340,38 @@ final class TicketsViewTableTest extends KernelTestBase {
       $this->itemOf($html, $without),
       'A ticket without runs shows neither count nor state.',
     );
+  }
+
+  /**
+   * A page of tickets reads every run summary in one query.
+   */
+  public function testTheRunsSummariesAreOneQueryForThePage(): void {
+    $conductor = $this->createEntity('bb_conductor', [
+      'label' => 'batch-conductor',
+      'project_id' => $this->fixture('a', 'bb_project')->id(),
+      'owner_user_id' => $this->reader->id(),
+    ]);
+    foreach (['working', 'plan', 'review'] as $state) {
+      $ticket = $this->ticket(['state' => $state]);
+      $this->createEntity('bb_run', [
+        'ticket_id' => $ticket->id(),
+        'conductor_id' => $conductor->id(),
+        'owner_user_id' => $this->reader->id(),
+        'state' => 'done',
+      ]);
+    }
+    $this->ticket(['state' => 'plan']);
+    $view = $this->executed();
+    self::assertGreaterThan(3, count($view->result));
+
+    Database::startLog('run-summaries');
+    $html = $this->renderList($view);
+    $summaries = array_filter(
+      Database::getLog('run-summaries'),
+      static fn (array $entry): bool => str_contains($entry['query'], 'bb_run') && str_contains($entry['query'], 'COUNT('),
+    );
+    self::assertCount(1, $summaries);
+    self::assertSame(3, substr_count($html, 'data-cell="run_summary"'));
   }
 
   /**

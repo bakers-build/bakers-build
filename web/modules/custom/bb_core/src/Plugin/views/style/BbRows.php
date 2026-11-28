@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\views\style;
 
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\bb_core\Field\PageComputedItemListInterface;
 use Drupal\views\Attribute\ViewsStyle;
 use Drupal\views\Plugin\views\style\StylePluginBase;
 
@@ -49,6 +51,37 @@ final class BbRows extends StylePluginBase {
    */
   public function usesFields(): bool {
     return TRUE;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Computes the page's batched computed fields before any row renders, so a
+   * row reads its value instead of querying for it.
+   */
+  public function preRender($result): void {
+    parent::preRender($result);
+    $by_type = [];
+    foreach ($result as $row) {
+      // A Search API row carries its loaded object; an SQL row its entity.
+      $entity = isset($row->_object) ? $row->_object->getValue() : ($row->_entity ?? NULL);
+      if ($entity instanceof FieldableEntityInterface && !$entity->isNew()) {
+        $by_type[$entity->getEntityTypeId()][$entity->id()] = $entity;
+      }
+    }
+    foreach ($by_type as $entities) {
+      foreach (reset($entities)->getFieldDefinitions() as $name => $definition) {
+        $class = $definition->getClass();
+        if (!is_subclass_of($class, PageComputedItemListInterface::class)) {
+          continue;
+        }
+        foreach ($class::valuesFor($entities, $name) as $id => $value) {
+          if (isset($entities[$id])) {
+            $entities[$id]->get($name)->setValue($value);
+          }
+        }
+      }
+    }
   }
 
 }
