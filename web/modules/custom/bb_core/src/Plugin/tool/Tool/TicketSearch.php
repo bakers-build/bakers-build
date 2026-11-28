@@ -76,7 +76,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
-            label: new TranslatableMarkup('Assignees'),
+            label: new TranslatableMarkup('Assignee'),
             description: new TranslatableMarkup('One user UUID.'),
           ),
         ),
@@ -86,7 +86,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
-            label: new TranslatableMarkup('Owners'),
+            label: new TranslatableMarkup('Owner'),
             description: new TranslatableMarkup('One user UUID.'),
           ),
         ),
@@ -96,7 +96,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
-            label: new TranslatableMarkup('Groups'),
+            label: new TranslatableMarkup('Group'),
             description: new TranslatableMarkup('One group UUID.'),
           ),
         ),
@@ -106,7 +106,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
-            label: new TranslatableMarkup('Labels'),
+            label: new TranslatableMarkup('Label'),
             description: new TranslatableMarkup('One label term UUID.'),
           ),
         ),
@@ -116,7 +116,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
-            label: new TranslatableMarkup('Priorities'),
+            label: new TranslatableMarkup('Priority'),
             description: new TranslatableMarkup('One priority id.'),
           ),
         ),
@@ -126,7 +126,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
-            label: new TranslatableMarkup('Projects'),
+            label: new TranslatableMarkup('Project'),
             description: new TranslatableMarkup('One project UUID.'),
           ),
         ),
@@ -136,7 +136,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
-            label: new TranslatableMarkup('Templates'),
+            label: new TranslatableMarkup('Template'),
             description: new TranslatableMarkup('One template UUID.'),
           ),
         ),
@@ -146,7 +146,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
-            label: new TranslatableMarkup('Teams'),
+            label: new TranslatableMarkup('Team'),
             description: new TranslatableMarkup('One team UUID.'),
           ),
         ),
@@ -156,7 +156,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
-            label: new TranslatableMarkup('Parents'),
+            label: new TranslatableMarkup('Parent'),
             description: new TranslatableMarkup('One ticket identifier.'),
           ),
         ),
@@ -166,7 +166,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
-            label: new TranslatableMarkup('Workflows'),
+            label: new TranslatableMarkup('Workflow'),
             description: new TranslatableMarkup('One workflow id.'),
           ),
         ),
@@ -176,7 +176,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
-            label: new TranslatableMarkup('Conductor owners'),
+            label: new TranslatableMarkup('Conductor owner'),
             description: new TranslatableMarkup('One user UUID.'),
           ),
         ),
