@@ -351,8 +351,9 @@ final class TicketsViewTableTest extends KernelTestBase {
       'project_id' => $this->fixture('a', 'bb_project')->id(),
       'owner_user_id' => $this->reader->id(),
     ]);
+    $with = [];
     foreach (['working', 'plan', 'review'] as $state) {
-      $ticket = $this->ticket(['state' => $state]);
+      $with[] = $ticket = $this->ticket(['state' => $state]);
       $this->createEntity('bb_run', [
         'ticket_id' => $ticket->id(),
         'conductor_id' => $conductor->id(),
@@ -360,7 +361,7 @@ final class TicketsViewTableTest extends KernelTestBase {
         'state' => 'done',
       ]);
     }
-    $this->ticket(['state' => 'plan']);
+    $without = $this->ticket(['state' => 'plan']);
     $view = $this->executed();
     self::assertGreaterThan(3, count($view->result));
 
@@ -371,7 +372,10 @@ final class TicketsViewTableTest extends KernelTestBase {
       static fn (array $entry): bool => str_contains($entry['query'], 'bb_run') && str_contains($entry['query'], 'COUNT('),
     );
     self::assertCount(1, $summaries);
-    self::assertSame(3, substr_count($html, 'data-cell="run_summary"'));
+    foreach ($with as $ticket) {
+      self::assertStringContainsString('data-cell="run_summary"', $this->itemOf($html, $ticket));
+    }
+    self::assertStringNotContainsString('data-cell="run_summary"', $this->itemOf($html, $without));
   }
 
   /**
