@@ -306,6 +306,7 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
       [['branch_name' => 'feat/x', 'filters' => []], ['branch_name', 'filters']],
       [['filters' => ['conductor_owner' => 'me']], ['conductor_owner']],
       [['facets' => ['bogus']], ['bogus', ...self::NAMES]],
+      [['filters' => ['bogus' => ['x']]], ['bogus', ...self::NAMES]],
       [['filters' => ['priority' => ['4']]], ['priority', '4']],
       [['filters' => ['workflow' => ['nope']]], ['workflow', 'nope']],
       [['filters' => ['assignee' => [$unknown]]], ['assignee', $unknown]],
