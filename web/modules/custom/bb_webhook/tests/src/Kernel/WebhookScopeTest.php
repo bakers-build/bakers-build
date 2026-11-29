@@ -20,7 +20,7 @@ final class WebhookScopeTest extends WebhookKernelTestBase {
 
   private const IMMUTABLE = 'The scope of a webhook cannot be changed.';
 
-  private const HTTPS = 'The URL must start with https://.';
+  private const SCHEME = 'The URL must start with http:// or https://.';
 
   /**
    * A webhook with neither project nor group is the workspace's.
@@ -88,10 +88,19 @@ final class WebhookScopeTest extends WebhookKernelTestBase {
   }
 
   /**
-   * Only HTTPS endpoints are accepted.
+   * Plain http endpoints are accepted, for test environments.
    */
-  public function testHttpUrlRejected(): void {
-    $this->assertContains(self::HTTPS, $this->violations($this->newWebhook('a', ['url' => 'http://hooks.example.com/in'])));
+  public function testHttpUrlAccepted(): void {
+    $this->assertSame([], $this->violations($this->newWebhook('a', ['url' => 'http://hooks.example.com/in'])));
+  }
+
+  /**
+   * Any other scheme, or none, is refused.
+   */
+  public function testOtherSchemeRefused(): void {
+    foreach (['ftp://hooks.example.com/in', 'hooks.example.com/in'] as $url) {
+      $this->assertContains(self::SCHEME, $this->violations($this->newWebhook('a', ['url' => $url])), $url);
+    }
   }
 
   /**

@@ -13,6 +13,7 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Psr\Http\Message\RequestInterface;
@@ -177,8 +178,9 @@ final class WebhookDeliveryTest extends WebhookKernelTestBase {
   /**
    * The POST carries the event headers and a verifiable signature.
    */
-  public function testPostCarriesSignedHeaders(): void {
-    $webhook = $this->saved();
+  #[DataProvider('endpoints')]
+  public function testPostCarriesSignedHeaders(string $url): void {
+    $webhook = $this->saved(['url' => $url]);
     $this->recordActivity();
     $this->responses->append(new Response(204));
     $this->drain();
@@ -202,6 +204,19 @@ final class WebhookDeliveryTest extends WebhookKernelTestBase {
     $this->assertSame('plan', $payload['previous_state']);
     $this->assertSame('working', $payload['new_state']);
     $this->assertSame($this->leads['a']->uuid(), $payload['actor']);
+  }
+
+  /**
+   * Endpoints of both accepted schemes.
+   *
+   * @return array<string, array{string}>
+   *   The endpoint URLs.
+   */
+  public static function endpoints(): array {
+    return [
+      'https' => ['https://hooks.example.com/a'],
+      'http' => ['http://hooks.example.com/a'],
+    ];
   }
 
   /**
