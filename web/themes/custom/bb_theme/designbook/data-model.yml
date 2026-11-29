@@ -567,6 +567,12 @@ content:
         list_item:
           builder: entity-binding
           label: List item
+        list_item_board:
+          builder: entity-binding
+          label: Board list item
+        list_item_machine:
+          builder: entity-binding
+          label: Machine list item
       fields:
         created:
           type: datetime
@@ -736,6 +742,51 @@ content:
             Design-only. Not a Drupal field: the bb_status_badge
             formatter keys the tone on the status (online running, offline
             offline). Present so the badge component has a prop.
+          required: false
+          multiple: false
+          computed: true
+          readonly: true
+        open_tickets:
+          type: integer
+          title: Open tickets
+          description: >-
+            The conductor's open tickets, counted for the page in one query.
+            The board row shows it as a ticket badge ("5 open tickets") and
+            renders nothing for none.
+          required: false
+          multiple: false
+          computed: true
+          readonly: true
+        open_tickets_label:
+          type: string
+          title: Open tickets label
+          description: >-
+            Design-only. Not a Drupal field: the bb_integer_badge formatter
+            words the count ("1 open ticket", "5 open tickets"). Present so the
+            badge component has a label prop.
+          required: false
+          multiple: false
+          computed: true
+          readonly: true
+        node_load_share:
+          type: integer
+          title: Load share
+          description: >-
+            Design-only. Not a Drupal field: the bb_conductor_utilization
+            formatter fills the meter to current / max parallel runs, 0 to
+            100, and omits it when the capacity is unknown. Present so the
+            meter component has a prop.
+          required: false
+          multiple: false
+          computed: true
+          readonly: true
+        project_label:
+          type: string
+          title: Project name
+          description: >-
+            Design-only. Not a Drupal field: the entity_reference_label
+            formatter prints the project's name, unlinked, in the machine row.
+            Present so the row has the text.
           required: false
           multiple: false
           computed: true
@@ -2645,9 +2696,16 @@ config:
         user_list:
           plugin: page
           path: /user/%user/conductors
+        board:
+          plugin: block
+        machine_conductors:
+          plugin: block
       view_modes:
         default:
           builder: list-binding
+        board:
+          builder: list-binding
+          label: Board
       fields:
         rows:
           type: view_rows

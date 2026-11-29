@@ -1,0 +1,5 @@
+component: bb_theme:meter
+name: Default
+props:
+  label: 2 / 3 parallel runs
+  share: 67

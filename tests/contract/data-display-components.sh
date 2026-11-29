@@ -364,7 +364,11 @@ DELETED_ALLOWLIST=''
 # 73, also BAKERS-365: `stat-series` is deleted. A `series` figure renders
 # through `stat-comparison` since BB-481's shared axis, so nothing in Drupal
 # placed the bar strip any more. 74 - 1 = 73.
-TARGET_COMPONENT_COUNT=73
+# 74, also BAKERS-365: `meter`, one load against a capacity. It was the
+# `meter` cell kind inside `table.twig`; the Board's active conductors are now
+# list rows, and a row's field binds to a component, not to a table cell. The
+# table's meter cell renders through it. Data Display (single word). 73 + 1 = 74.
+TARGET_COMPONENT_COUNT=74
 
 # The three containers and the props that make them containers (D2).
 CONTAINER_COMPONENTS='table list form'

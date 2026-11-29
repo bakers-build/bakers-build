@@ -1,0 +1,15 @@
+(
+  /* THE BOARD ROW (views.view.conductors, display board): name, status, open tickets, the load meter and the last heartbeat. */
+  $fields := $;
+  [
+    {
+      "component": "bb_theme:list-item",
+      "slots": {
+        "headline": { "component": "bb_theme:list-cell", "props": { "key": "label", "primary": true, "fallback": "(unnamed)" }, "slots": { "value": $fields.label } },
+        "meta": { "component": "bb_theme:list-cell", "props": { "key": "status" }, "slots": { "value": { "component": "bb_theme:badge", "props": { "dot": true, "tone": $fields.status_tone, "label": $fields.status_label } } } },
+        "right": [{ "component": "bb_theme:list-cell", "props": { "key": "open_tickets", "align": "end" }, "slots": { "value": { "component": "bb_theme:badge", "props": { "icon": "ticket", "tone": "neutral", "label": $fields.open_tickets_label } } } }, { "component": "bb_theme:list-cell", "props": { "key": "utilization", "align": "end" }, "slots": { "value": { "component": "bb_theme:meter", "props": { "share": $fields.node_load_share, "label": $fields.node_load_label } } } }],
+        "right_meta": { "component": "bb_theme:list-cell", "props": { "key": "last_seen", "caption": "Last heartbeat" }, "slots": { "value": $fields.last_seen } }
+      }
+    }
+  ]
+)
