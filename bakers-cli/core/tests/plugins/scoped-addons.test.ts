@@ -128,7 +128,7 @@ describe('scopeAddons', () => {
     expect(result.addons[1]?.scope).toBe('project');
   });
 
-  it('machine with replaces project with', async () => {
+  it('machine with wins key by key over project with', async () => {
     const spec = addon('both.js', REMOTE);
     const { addons } = await scopeAddons([
       project([{ use: spec, with: { a: 1, b: 2 } }]),
@@ -136,7 +136,12 @@ describe('scopeAddons', () => {
     ]);
     expect(addons).toHaveLength(1);
     expect(addons[0]?.scope).toBe('machine');
-    expect(withOf(addons[0]!.entry)).toEqual({ a: 9 });
+    expect(withOf(addons[0]!.entry)).toEqual({ a: 9, b: 2 });
+    // Both scopes' with stay readable for the options report.
+    expect(addons[0]?.layers).toEqual([
+      { scope: 'project', value: { a: 1, b: 2 } },
+      { scope: 'machine', value: { a: 9 } },
+    ]);
   });
 
   it('project with is kept when machine has none', async () => {
@@ -149,16 +154,16 @@ describe('scopeAddons', () => {
     expect(withOf(addons[0]!.entry)).toEqual({ a: 1 });
   });
 
-  it('mergeWith decides when exported', async () => {
+  it('an exported mergeWith is ignored: one rule for every addon', async () => {
     const spec = addon(
       'merge.js',
-      `${REMOTE}\nexport const mergeWith = (p, m) => ({ ...p, ...m });`,
+      `${REMOTE}\nexport const mergeWith = () => ({ custom: true });`,
     );
     const { addons } = await scopeAddons([
-      machine([{ use: spec, with: { a: 9 } }]),
-      project([{ use: spec, with: { a: 1, b: 2 } }]),
+      machine([{ use: spec, with: { list: ['$inherit', 'm'] } }]),
+      project([{ use: spec, with: { list: ['p'], b: 2 } }]),
     ]);
-    expect(withOf(addons[0]!.entry)).toEqual({ a: 9, b: 2 });
+    expect(withOf(addons[0]!.entry)).toEqual({ list: ['p', 'm'], b: 2 });
   });
 
   it('undeclared scope is reported and not loaded', async () => {

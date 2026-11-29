@@ -33,12 +33,9 @@ it('hands the shared clone option to the workspace only when set', async () => {
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
   );
-  expect(Object.keys(schema.properties).sort()).toEqual([
-    'readPaths',
-    'shared',
-  ]);
-  expect(schema.properties.shared).toMatchObject({
-    type: 'boolean',
-    default: false,
-  });
+  expect(Object.keys(schema.properties).sort()).toEqual(['readPaths']);
+  // `shared` is the runtime slot's key (options.slots.runtime).
+  expect(schema.$ref).toBe(
+    'https://bakers.build/schema/runtime-options.schema.json',
+  );
 });

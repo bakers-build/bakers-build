@@ -27,9 +27,16 @@ describe('runtime-docker preset', () => {
       'image',
       'mounts',
       'network',
-      'shared',
     ]);
-    expect(schema.properties.shared).toMatchObject({
+    // `shared` is the runtime slot's key (options.slots.runtime).
+    expect(schema.$ref).toBe(
+      'https://bakers.build/schema/runtime-options.schema.json',
+    );
+    const { coreSchemaPath } = await import('@bakers-build/core');
+    const slot = JSON.parse(
+      readFileSync(coreSchemaPath('runtime-options.schema.json'), 'utf8'),
+    );
+    expect(slot.properties.shared).toMatchObject({
       type: 'boolean',
       default: false,
     });

@@ -250,3 +250,67 @@ describe('addon options: checked offline from the package schema', () => {
     ).toEqual(['unknown_key agents.catalog[0].with.modle']);
   });
 });
+
+describe('the options block: checked against the slot and addon schemas', () => {
+  it('reports unknown slot and addon keys; aliases wait for the load', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bb-options-block-'));
+    const dir = join(root, 'node_modules', '@fx', 'paths');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({
+        name: '@fx/paths',
+        exports: { './options.schema.json': './options.schema.json' },
+      }),
+    );
+    writeFileSync(
+      join(dir, 'options.schema.json'),
+      JSON.stringify({
+        $id: 'https://bakers.build/schema/fx-options-paths/options.schema.json',
+        type: 'object',
+        properties: {
+          paths: { type: 'array', items: { type: 'string', pattern: '^/' } },
+        },
+        additionalProperties: false,
+      }),
+    );
+    const problems = checkConfigText(
+      'project',
+      `export default {
+  project: { name: 'demo' },
+  options: {
+    slots: {
+      agent: { permissions: 'sandbox', modle: 'x' },
+      runtime: { shared: 'yes' },
+      executor: {},
+    },
+    addons: {
+      '@fx/paths': { paths: ['$inherit', '/srv/a'], path: [] },
+      '@fx/missing': { a: 1 },
+    },
+    aliases: { 'runtime:docker': { anything: 1 } },
+  },
+};`,
+      { bases: [pathToFileURL(`${root}/`).href] },
+    );
+    expect(codes(problems)).toEqual([
+      'invalid_value options.slots.runtime.shared',
+      'options_not_checked options.addons.@fx/missing',
+      'unknown_key options.addons.@fx/paths.path',
+      'unknown_key options.slots.agent.modle',
+      'unknown_key options.slots.executor',
+    ]);
+  });
+
+  it('accepts a machine options block and rejects a malformed alias', () => {
+    expect(
+      codes(
+        checkConfigText(
+          'machine',
+          `export default { machine_id: 'm', label: 'l',
+  options: { aliases: { 'runtime:docker': {}, docker: {} } } };`,
+        ),
+      ),
+    ).toEqual(['invalid_value options.aliases']);
+  });
+});

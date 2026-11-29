@@ -6,6 +6,26 @@ import { assertValidConfig } from '../src/index.js';
 const project = { project: { name: 'p' }, states: ['todo'] };
 const machine = { machine_id: 'm', label: 'M' };
 
+/** A runtime addon's options validator; its schema $refs the runtime slot's. */
+const runtimeValidator = (addon: string) =>
+  new Ajv2020({ strict: false })
+    .addSchema(
+      JSON.parse(
+        readFileSync(
+          new URL('../schema/runtime-options.schema.json', import.meta.url),
+          'utf8',
+        ),
+      ),
+    )
+    .compile(
+      JSON.parse(
+        readFileSync(
+          new URL(`../../addons/${addon}/options.schema.json`, import.meta.url),
+          'utf8',
+        ),
+      ),
+    );
+
 describe('runtime.read_only', () => {
   it('lists protected paths in the project config', () => {
     expect(() =>
@@ -84,14 +104,7 @@ it.each([
   'workspace-git',
   'herdr',
 ])('%s validates the shared option', (addon) => {
-  const validate = new Ajv2020({ strict: false }).compile(
-    JSON.parse(
-      readFileSync(
-        new URL(`../../addons/${addon}/options.schema.json`, import.meta.url),
-        'utf8',
-      ),
-    ),
-  );
+  const validate = runtimeValidator(addon);
   expect(validate({ shared: true })).toBe(true);
   expect(validate({ shared: 'yes' })).toBe(false);
 });
@@ -100,13 +113,6 @@ it.each([
   'runtime-docker',
   'runtime-bwrap',
 ])('%s no longer takes a read_only list', (addon) => {
-  const validate = new Ajv2020({ strict: false }).compile(
-    JSON.parse(
-      readFileSync(
-        new URL(`../../addons/${addon}/options.schema.json`, import.meta.url),
-        'utf8',
-      ),
-    ),
-  );
+  const validate = runtimeValidator(addon);
   expect(validate({ read_only: ['.ddev'] })).toBe(false);
 });

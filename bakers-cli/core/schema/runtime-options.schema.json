@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bakers.build/schema/runtime-options.schema.json",
+  "title": "Options every runtime takes",
+  "description": "The runtime slot's keys: `options.slots.runtime` sets them for every runtime addon. Composed by each runtime addon's options.schema.json, which adds its own keys and rejects unknown ones with unevaluatedProperties: false.",
+  "type": "object",
+  "properties": {
+    "shared": {
+      "type": "boolean",
+      "default": false,
+      "description": "Run clones borrow the parent repository's objects (git clone --shared) instead of copying them, for every workspace addon. Faster and smaller, but never prune or repack the parent with -d while a run is open."
+    }
+  }
+}

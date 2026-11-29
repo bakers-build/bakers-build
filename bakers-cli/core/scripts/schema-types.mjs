@@ -12,8 +12,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const schemaDir = join(root, 'schema');
 const out = join(root, 'src', 'config-types.generated.ts');
 const files = ['project', 'machine', 'connection'];
+// The slot schemas the file schemas $ref; no interface of their own.
+const slotSchemas = ['harness-options', 'runtime-options'];
 const schemas = Object.fromEntries(
-  files.map((name) => [
+  [...files, ...slotSchemas].map((name) => [
     `${name}.schema.json`,
     JSON.parse(readFileSync(join(schemaDir, `${name}.schema.json`), 'utf8')),
   ]),

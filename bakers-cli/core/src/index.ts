@@ -65,7 +65,9 @@ export {
   skipTrivia,
 } from './cli/config-source.js';
 export {
+  addonOptionKeys,
   addonOptionProblems,
+  addonOptionsSchemaProblems,
   assertValidConfig,
   type ConfigKind,
   checkConfigText,
@@ -224,6 +226,13 @@ export { bumpUiRefresh, UI_REFRESH_FILE } from './core/ui-refresh.js';
 // (`@bakers-build/addon-remote-drupal`, `@bakers-build/addon-workspace-git`,
 // `@bakers-build/addon-auth-basic`, `@bakers-build/addon-fake`). `loadInstructions` moved to
 // `@bakers-build/addon-workspace-git`. Core ships NO plugin implementations.
+export {
+  INHERIT,
+  type LayeredOptions,
+  type LostOption,
+  layerOptions,
+  type OptionLevel,
+} from './plugins/addon-options.js';
 export {
   AddonUnresolvedError,
   discoverAddons,

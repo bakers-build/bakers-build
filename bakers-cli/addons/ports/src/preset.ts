@@ -33,12 +33,9 @@ export const inbox: Preset['inbox'] = {
   bindings: { tunnel: { tool: 'ports_up', args: {} } },
 };
 
-// Configurable on either level; the machine entry's with wins.
+// Configurable on either level; the entries' with merge key by key, the
+// machine winning, and services merge by key; options.schema.json describes them.
 export const scopes: BbPreset['scopes'] = ['machine', 'project'];
-
-// Merge the entry's own settings across scopes (services, all_node, transport);
-// options.schema.json describes them.
-export { mergeWith } from './service-config.js';
 
 // Agent tools the conductor serves to every run (and the CLI calls through
 // it): the conductor is the only writer of the tunnel routes.

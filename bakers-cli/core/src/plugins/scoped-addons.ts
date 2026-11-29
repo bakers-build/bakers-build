@@ -3,8 +3,8 @@
 // The addon decides where it may be listed (its preset's `scopes`, default
 // both); an entry in a scope it does not declare is reported and not loaded.
 // The same addon (resolved module + alias) in both scopes becomes one entry
-// at the machine position, and the machine `with` wins — whole, unless the
-// addon exports its own `mergeWith`. Machine entries come first, so the
+// at the machine position; its `with` merges key by key, the machine winning
+// (`layerOptions`). Machine entries come first, so the
 // broadest scope keeps its position (the `bakers ui` tab order).
 
 import { existsSync } from 'node:fs';
@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findConfigProjectBbDir, homeBbDir } from '../cli/bakers-dir.js';
 import type { ConductorLogger } from '../core/logger.js';
+import { layerOptions } from './addon-options.js';
 import {
   AddonUnresolvedError,
   discoverAddons,
@@ -46,6 +47,8 @@ export interface EffectiveAddon {
   key: string;
   /** The preset that brought this addon into the scope. */
   via?: string;
+  /** Each scope's own `with`, weakest first, when both scopes list it. */
+  layers?: { scope: AddonScope; value: unknown }[];
 }
 
 /** An entry listed in a scope its addon does not declare. */
@@ -182,14 +185,18 @@ export async function scopeAddons(
         }
         return;
       }
-      const project = entryWith(entry);
-      const machine = entryWith(winner.entry);
-      const merged = loaded.preset.mergeWith
-        ? loaded.preset.mergeWith(project, machine)
-        : machine !== undefined
-          ? machine
-          : project;
-      addons[at] = { ...winner, entry: withReplaced(winner.entry, merged) };
+      const layers = [
+        { scope: input.scope, value: entryWith(entry) },
+        { scope: winner.scope, value: entryWith(winner.entry) },
+      ];
+      const { value } = layerOptions(
+        layers.map((l) => ({ level: l.scope, value: l.value })),
+      );
+      addons[at] = {
+        ...winner,
+        entry: withReplaced(winner.entry, value),
+        layers,
+      };
       return;
     }
     effectiveAt.set(match, addons.length);

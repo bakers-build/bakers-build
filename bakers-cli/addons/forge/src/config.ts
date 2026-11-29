@@ -25,13 +25,6 @@ const DEFAULT_RULE: MergeRule = { method: 'squash', delete_source: true };
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** The machine wins key by key (a machine `backend` replaces the project's). */
-export function mergeWith(project: unknown, machine: unknown): unknown {
-  if (!isObject(machine)) return machine === undefined ? project : machine;
-  if (!isObject(project)) return machine;
-  return { ...project, ...machine };
-}
-
 /** The rule for merging into `base`: `merge[base]`, else `merge['*']`, else squash and delete. */
 export function mergeRule(settings: unknown, base: string): MergeRule {
   const merge =

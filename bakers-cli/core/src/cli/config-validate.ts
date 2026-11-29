@@ -61,6 +61,7 @@ export function configAjv(): Ajv2020 {
     'machine.schema.json',
     'connection.schema.json',
     'harness-options.schema.json',
+    'runtime-options.schema.json',
   ])
     ajv.addSchema(readSchema(name));
   ajvInstance = ajv;
@@ -415,9 +416,61 @@ function addonOptionsValidator(
   return existing ?? ajv.compile(schema);
 }
 
+/** `value` without the `'$inherit'` list markers, which every list item pattern allows. */
+function withoutInherit(value: unknown): unknown {
+  if (Array.isArray(value))
+    return value.filter((v) => v !== '$inherit').map(withoutInherit);
+  if (typeof value !== 'object' || value === null) return value;
+  if (Object.getPrototypeOf(value) !== Object.prototype) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [k, withoutInherit(v)]),
+  );
+}
+
+/**
+ * Problems of one addon's options against its shipped `options.schema.json`
+ * (`'$inherit'` markers allowed); undefined when it ships none resolvable
+ * from `bases`. Keys are relative to the options.
+ */
+export function addonOptionsSchemaProblems(
+  spec: string,
+  value: unknown,
+  bases: string[],
+): SchemaProblem[] | undefined {
+  let validate: ValidateFunction | undefined;
+  try {
+    validate = addonOptionsValidator(spec, bases);
+  } catch {
+    validate = undefined;
+  }
+  if (!validate) return undefined;
+  validate(withoutInherit(withoutUndefined(value)));
+  return problemsOf(validate.errors ?? []);
+}
+
+/** The keys an addon's options schema declares, `$ref`'d slot keys included; undefined without a schema. */
+export function addonOptionKeys(
+  spec: string,
+  bases: string[],
+): Set<string> | undefined {
+  const path = resolveModuleEslintStyle(`${spec}/options.schema.json`, bases);
+  if (!path) return undefined;
+  const keys = new Set<string>();
+  const collect = (schema: { properties?: object; $ref?: string }) => {
+    for (const key of Object.keys(schema.properties ?? {})) keys.add(key);
+    const ref = schema.$ref
+      ? configAjv().getSchema(schema.$ref)?.schema
+      : undefined;
+    if (ref && typeof ref === 'object') collect(ref as typeof schema);
+  };
+  collect(JSON.parse(readFileSync(path, 'utf8')));
+  return keys;
+}
+
 /**
  * Check each literal `with` of the `addons[]` entries (and, on a machine, the
- * `agents.catalog[]` entries) against the addon's own options schema. Addon
+ * `agents.catalog[]` entries) and each `options.addons` value against the
+ * addon's own options schema; `options.slots` is the file schema's. Addon
  * code never runs; an addon without a schema leaves its options not checked.
  */
 export function addonOptionProblems(
@@ -425,7 +478,12 @@ export function addonOptionProblems(
   parsed: Pick<StaticConfig, 'value' | 'computed'>,
   bases: string[],
 ): SchemaProblem[] {
-  const entries: { key: string; spec: unknown; options: unknown }[] = [];
+  const entries: {
+    key: string;
+    spec: unknown;
+    options: unknown;
+    own?: boolean;
+  }[] = [];
   const list = (key: string, specKey: string) => {
     const items = key
       .split('.')
@@ -449,20 +507,26 @@ export function addonOptionProblems(
   if (kind !== 'connection') list('addons', 'use');
   if (kind === 'machine') list('agents.catalog', 'harness');
   const problems: SchemaProblem[] = [];
-  for (const { key, spec, options } of entries) {
-    const withKey = `${key}.with`;
+  const optionAddons = (
+    parsed.value.options as { addons?: unknown } | undefined
+  )?.addons;
+  if (
+    kind !== 'connection' &&
+    optionAddons &&
+    typeof optionAddons === 'object' &&
+    !parsed.computed.has('options.addons')
+  )
+    for (const [spec, options] of Object.entries(optionAddons))
+      entries.push({ key: `options.addons.${spec}`, spec, options, own: true });
+  for (const { key, spec, options, own } of entries) {
+    const withKey = own ? key : `${key}.with`;
     if (
       typeof spec !== 'string' ||
       [...parsed.computed].some((c) => c === withKey || under(withKey, c))
     )
       continue;
-    let validate: ValidateFunction | undefined;
-    try {
-      validate = addonOptionsValidator(spec, bases);
-    } catch {
-      validate = undefined;
-    }
-    if (!validate) {
+    const found = addonOptionsSchemaProblems(spec, options, bases);
+    if (!found) {
       problems.push({
         key: withKey,
         code: 'options_not_checked',
@@ -471,8 +535,7 @@ export function addonOptionProblems(
       });
       continue;
     }
-    validate(withoutUndefined(options));
-    for (const problem of problemsOf(validate.errors ?? []))
+    for (const problem of found)
       problems.push({
         ...problem,
         key: problem.key ? `${withKey}.${problem.key}` : withKey,
