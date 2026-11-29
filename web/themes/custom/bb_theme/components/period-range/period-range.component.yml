@@ -83,19 +83,6 @@ props:
         required:
           - name
           - value
-    open:
-      type: string
-      enum:
-        - none
-        - kind
-        - picker
-        - from
-        - to
-      default: none
-      title: Initially open popover
-      description: >-
-        Which popover renders open on first paint; stories use it to show a
-        picker. Runtime state after that.
   required:
     - kind
   additionalProperties: false

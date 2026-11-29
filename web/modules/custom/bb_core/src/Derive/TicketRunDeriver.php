@@ -188,7 +188,7 @@ final class TicketRunDeriver {
   }
 
   /**
-   * Derived status (matches bb_theme:ticket-row `status` enum).
+   * Derived status of a ticket from its runs.
    *
    * The bb_run workflow only distinguishes claimed/running (active) from the
    * terminal states, and the ticket workflows no longer carry a human-input

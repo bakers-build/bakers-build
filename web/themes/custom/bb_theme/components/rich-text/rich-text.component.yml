@@ -51,17 +51,6 @@ props:
         With the requirement gone the template renders nothing at all for an
         empty body, and the calling `zone` drops itself when its content comes
         back empty. Measured: `/bakers/ticket/GL-E2E-DROPSH` 500 → 200.
-    size:
-      type: string
-      enum:
-        - default
-        - compact
-      title: Density
-      description: >-
-        `default` is the rhythm of a body that is the subject of its region.
-        `compact` tightens the space between blocks and the table cell padding,
-        for a body that is one item of a listing; typography, colours and
-        semantics are identical in both.
     clamp:
       type: boolean
       title: Clamp a long body

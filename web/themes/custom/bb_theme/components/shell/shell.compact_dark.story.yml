@@ -17,8 +17,6 @@ slots:
   sidebar:
     - type: component
       component: bb_theme:sidebar
-      props:
-        collapsed: false
       slots:
         workspace:
           - type: component
@@ -28,7 +26,6 @@ slots:
               workspace_initials: KT
               workspace_color: running
               multiple: true
-              collapsed: false
         navigation:
           - type: component
             component: bb_theme:nav
@@ -82,7 +79,6 @@ slots:
           - type: component
             component: bb_theme:mode_toggle
             props:
-              mode: dark
               label: Choose appearance
   content:
     - type: element

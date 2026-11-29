@@ -51,7 +51,6 @@ props:
       type: string
       enum:
         - neutral
-        - running
         - attention
         - muted
       title: Tone
@@ -64,16 +63,13 @@ props:
       type: string
       enum:
         - default
-        - compact
         - kpi
       title: Size
       description: >-
-        `default` is the dashboard tile. `compact` is the same figure at the
-        density of an inspector row — smaller type and padding — for a count
-        that sits beside a description rather than filling a dashboard band.
-        `kpi` is the Insights answer-strip tile: the label with its info trigger
-        on top, the value with its unit, the comparison chip with the previous
-        value, and the detail line; the source moves into the info disclosure.
+        `default` is the dashboard tile. `kpi` is the Insights answer-strip
+        tile: the label with its info trigger on top, the value with its unit,
+        the comparison chip with the previous value, and the detail line; the
+        source moves into the info disclosure.
       default: default
     comparison:
       type: object

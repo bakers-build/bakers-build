@@ -11,17 +11,6 @@ provider: bb_theme
 props:
   type: object
   properties:
-    mode:
-      type: string
-      enum:
-        - light
-        - dark
-        - system
-      title: Mode
-      description: >-
-        Choice checked before the runtime reads the stored one, for static
-        rendering only -- the runtime source of truth is js/skin.src.js, which
-        sets html[data-mode].
     align:
       type: string
       enum:

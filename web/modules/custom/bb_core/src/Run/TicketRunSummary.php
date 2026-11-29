@@ -71,6 +71,9 @@ final class TicketRunSummary {
       }
       $at = (int) $newest[$id]['created'];
       $summaries[$id] = new RunSummary($count, (string) $newest[$id]['state'], $at, $this->date->time($at));
+      // A visible run answers forTicket() too: a listing row's formatter
+      // reads it there after the page computed it here.
+      $this->memo[$this->currentUser->id() . ':' . $id] = $summaries[$id];
     }
     return $summaries;
   }

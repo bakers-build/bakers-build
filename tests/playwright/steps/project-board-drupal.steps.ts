@@ -165,16 +165,17 @@ Then('the Active conductors are {string}', async ({ page }, note: string) => {
   await expect(active(page).getByText(note, { exact: true })).toBeVisible();
 });
 
-// Exactly these rows; each listed column is read under its header.
+// Exactly these rows; each listed column is read from its row cell.
+const ACTIVE_CONDUCTOR_CELLS: Record<string, string> = { 'active tickets': 'open_tickets', load: 'utilization' };
+
 Then('the Active conductors list:', async ({ page }, table: DataTable) => {
-  const conductors = active(page).getByRole('table').filter({ has: active(page).getByRole('columnheader', { name: 'Load' }) });
-  const headers = (await conductors.getByRole('columnheader').allInnerTexts()).map((header) => header.trim().toLowerCase());
+  const rows = active(page).locator('li[data-list-item]');
   const expected = table.hashes();
-  await expect(conductors.locator('tbody tr')).toHaveCount(expected.length);
+  await expect(rows).toHaveCount(expected.length);
   for (const { conductor, ...cells } of expected) {
-    const row = conductors.locator('tbody tr').filter({ has: active(page).getByRole('link', { name: conductor, exact: true }) });
-    for (const [header, value] of Object.entries(cells)) {
-      await expect(row.getByRole('cell').nth(headers.indexOf(header)), `${conductor} ${header}`).toHaveText(value);
+    const row = rows.filter({ has: page.getByRole('link', { name: conductor, exact: true }) });
+    for (const [column, value] of Object.entries(cells)) {
+      await expect(row.locator(`[data-cell="${ACTIVE_CONDUCTOR_CELLS[column]}"]`), `${conductor} ${column}`).toHaveText(value);
     }
   }
 });

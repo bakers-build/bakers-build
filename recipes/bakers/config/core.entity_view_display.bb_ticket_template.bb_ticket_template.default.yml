@@ -67,10 +67,6 @@ third_party_settings:
                                       body:
                                         source_id: 'field_property:bb_ticket_template:description:processed'
                                         source: {  }
-                                      size:
-                                        source_id: select
-                                        source:
-                                          value: default
                                       clamp:
                                         source_id: checkbox
                                         source:

@@ -1,0 +1,211 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - core.entity_view_mode.bb_conductor.list_item_board
+  module:
+    - bb_core
+    - display_builder
+third_party_settings:
+  display_builder:
+    profile: default
+    sources:
+      -
+        source_id: component
+        source:
+          component:
+            component_id: 'bb_theme:list-item'
+            variant_id: null
+            props: {  }
+            slots:
+              headline:
+                sources:
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: label
+                          fallback:
+                            source_id: textfield
+                            source:
+                              value: (unnamed)
+                          primary:
+                            source_id: checkbox
+                            source:
+                              value: true
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: entity_field
+                                source:
+                                  derivable_context: 'field:bb_conductor:bb_conductor:label'
+                                  'field:bb_conductor:bb_conductor:label':
+                                    value:
+                                      sources:
+                                        -
+                                          source_id: 'field_formatter:bb_conductor:bb_conductor:label'
+                                          source:
+                                            type: string
+                                            settings:
+                                              link_to_entity: true
+                                            third_party_settings: {  }
+                    node_id: list_item_board_label
+              meta:
+                sources:
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: status
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: entity_field
+                                source:
+                                  derivable_context: 'field:bb_conductor:bb_conductor:status'
+                                  'field:bb_conductor:bb_conductor:status':
+                                    value:
+                                      sources:
+                                        -
+                                          source_id: 'field_formatter:bb_conductor:bb_conductor:status'
+                                          source:
+                                            type: bb_status_badge
+                                            settings: {  }
+                                            third_party_settings: {  }
+                    node_id: list_item_board_status
+              right:
+                sources:
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: open_tickets
+                          align:
+                            source_id: select
+                            source:
+                              value: end
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: entity_field
+                                source:
+                                  derivable_context: 'field:bb_conductor:bb_conductor:open_tickets'
+                                  'field:bb_conductor:bb_conductor:open_tickets':
+                                    value:
+                                      sources:
+                                        -
+                                          source_id: 'field_formatter:bb_conductor:bb_conductor:open_tickets'
+                                          source:
+                                            type: bb_integer_badge
+                                            settings:
+                                              icon: ticket
+                                              tone: neutral
+                                              singular: '1 open ticket'
+                                              plural: '@count open tickets'
+                                            third_party_settings: {  }
+                    node_id: list_item_board_open_tickets
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: utilization
+                          align:
+                            source_id: select
+                            source:
+                              value: end
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: entity_field
+                                source:
+                                  derivable_context: 'field:bb_conductor:bb_conductor:node_load_label'
+                                  'field:bb_conductor:bb_conductor:node_load_label':
+                                    value:
+                                      sources:
+                                        -
+                                          source_id: 'field_formatter:bb_conductor:bb_conductor:node_load_label'
+                                          source:
+                                            type: bb_conductor_utilization
+                                            settings: {  }
+                                            third_party_settings: {  }
+                    node_id: list_item_board_utilization
+              right_meta:
+                sources:
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: last_seen
+                          caption:
+                            source_id: textfield
+                            source:
+                              value: 'Last heartbeat'
+                          fallback:
+                            source_id: textfield
+                            source:
+                              value: Never
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: entity_field
+                                source:
+                                  derivable_context: 'field:bb_conductor:bb_conductor:last_seen'
+                                  'field:bb_conductor:bb_conductor:last_seen':
+                                    value:
+                                      sources:
+                                        -
+                                          source_id: 'field_formatter:bb_conductor:bb_conductor:last_seen'
+                                          source:
+                                            type: bb_time
+                                            settings:
+                                              date_only: false
+                                            third_party_settings: {  }
+                    node_id: list_item_board_last_seen
+        node_id: bb_conductor_list_item_board
+id: bb_conductor.bb_conductor.list_item_board
+targetEntityType: bb_conductor
+bundle: bb_conductor
+mode: list_item_board
+content: {  }
+hidden:
+  active: true
+  last_seen_label: true
+  node_load_label: true
+  node_states_label: true
+  node_status: true
+  search_api_excerpt: true

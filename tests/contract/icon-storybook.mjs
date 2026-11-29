@@ -34,9 +34,7 @@ assert.ok(/id="team"/.test(sprite), 'built sprite contains symbol id=team')
 const escaped = env.render('icon', { name: '"><script>alert(1)</script>', attributes })
 assert.ok(!escaped.includes('<script>'))
 assert.ok(escaped.includes('&lt;script&gt;'))
-for (const size of ['default', 'compact']) {
-  const brandHtml = env.render('brand', { size, attributes })
-  assert.ok(brandHtml.includes('src="/themes/custom/bb_theme/logo-wordmark.svg"'), `brand ${size} renders logo-wordmark.svg`)
-  assert.ok(brandHtml.includes('alt="bakers.build"'), `brand ${size} names bakers.build`)
-}
+const brandHtml = env.render('brand', { attributes })
+assert.ok(brandHtml.includes('src="/themes/custom/bb_theme/logo-wordmark.svg"'), 'brand renders logo-wordmark.svg')
+assert.ok(brandHtml.includes('alt="bakers.build"'), 'brand names bakers.build')
 console.log('PASS: Storybook icon rendering, size, attributes and escaping.')

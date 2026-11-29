@@ -17,8 +17,7 @@ description: >-
   through `click_sort_column` on the field, so the affordance belongs to the
   header — it never belonged to a row. `rows` is a PROP and not a slot because a
   cell is plain data: a slot is how the previous architecture injected an
-  already-rendered row, and the one slot left here is the collapsed variant's
-  confirmation strip. A cell is rendered by the `cell()` macro this template
+  already-rendered row. A cell is rendered by the `cell()` macro this template
   declares, which `list` imports, so a badge in a table cell and a badge in a
   list item are one code path and not two that agree. THE MACRO IS ALSO
   REACHABLE FROM PHP by component id, which is what lets a Drupal field
@@ -142,13 +141,11 @@ props:
       enum:
         - default
         - md
-        - lg
       title: Row height
       description: >-
         Height of a single-line body row. `default` is the `row` token (34px)
         every table has had; `md` is the dense data-table row (36px) of a
-        timesheet such as My time; `lg` is the roomy row (44px) of a people
-        table such as Members. Cozy density adds 6px to each. Absent means
+        timesheet such as My time. Cozy density adds 6px to each. Absent means
         `default`, so no existing table changes.
     rows:
       type: array
@@ -803,19 +800,6 @@ props:
                     A `meter` cell: the filled share of the bar, 0 to 100,
                     computed by the caller. Absent, the cell shows its label
                     alone (faint): an unknown capacity is not zero.
-slots:
-  empty:
-    title: Empty
-    description: >-
-      Collapsed/empty confirmation content (collapsed variant) — the ONE
-      surviving slot. The strip is a sentence a screen writes, not a value a
-      listing carries.
-variants:
-  collapsed:
-    title: Collapsed
-    description: >-
-      All-green confirmation strip shown instead of rows when nothing needs
-      attention.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

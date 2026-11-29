@@ -31,6 +31,8 @@ use Drupal\bb_core\Field\PersonMarkItemList;
 use Drupal\bb_core\Field\RecipientProfileItemList;
 use Drupal\bb_core\Field\RunDurationItemList;
 use Drupal\bb_core\Field\SinceLabelItemList;
+use Drupal\bb_core\Field\RowAccentItemList;
+use Drupal\bb_core\Field\RunSummaryItemList;
 use Drupal\bb_core\Field\StallReasonItemList;
 use Drupal\bb_core\Field\StateFlowItemList;
 use Drupal\bb_core\Field\TicketUrlItemList;
@@ -154,85 +156,6 @@ final class EntitySchemaHooks {
         no-match message when exposed filters are selected.'),
       'area' => ['id' => 'bb_contextual_empty'],
     ];
-
-    // Counts of what references a project, a group or a conductor, for their
-    // listings: a small icon badge each, with a tooltip saying what is counted.
-    $open = ['closed' => 0];
-    foreach ([
-      [
-        'bb_project', 'open_tickets', 'Open tickets', 'bb_ticket', 'project_id', $open,
-        'ticket', 'neutral', '1 open ticket', '@count open tickets',
-      ],
-      [
-        'bb_project', 'conductor_tickets', 'Open tickets with a conductor', 'bb_ticket', 'project_id',
-        $open + ['conductor_id' => ['operator' => 'IS NOT NULL']], 'conductor', 'lease',
-        '1 open ticket with a conductor', '@count open tickets with a conductor',
-      ],
-      [
-        'bb_conductor', 'open_tickets', 'Open tickets', 'bb_ticket', 'conductor_id', $open,
-        'ticket', 'neutral', '1 open ticket', '@count open tickets',
-      ],
-      [
-        'bb_project', 'closed_tickets', 'Closed tickets', 'bb_ticket', 'project_id', ['closed' => 1],
-        'check', 'neutral', '1 closed ticket', '@count closed tickets',
-      ],
-      [
-        'bb_group', 'projects', 'Projects', 'bb_project', 'group_id', [],
-        'project', 'neutral', '1 project', '@count projects',
-      ],
-    ] as [$table, $key, $title, $entity_type, $field, $conditions, $icon, $tone, $singular, $plural]) {
-      if (isset($data[$table])) {
-        $data[$table][$key] = [
-          'title' => $title,
-          'help' => new TranslatableMarkup('How many entities reference this one.'),
-          'field' => [
-            'id' => 'bb_reference_count',
-            'count_entity_type' => $entity_type,
-            'count_field' => $field,
-            'conditions' => $conditions,
-            'icon' => $icon,
-            'tone' => $tone,
-            'singular' => $singular,
-            'plural' => $plural,
-          ],
-        ];
-      }
-    }
-
-    // Ticket-list runs summary: occupancy is the conductor rail; this is how
-    // often the ticket has already run and how its newest run ended. A ticket
-    // without runs stays quiet. The field lives on the Search API table the
-    // tickets view uses.
-    if (isset($data['search_api_index_bb_tickets'])) {
-      $data['search_api_index_bb_tickets']['run_summary'] = [
-        'title' => 'Runs',
-        'help' => new TranslatableMarkup('How many runs the ticket has, and the state and time of the newest.'),
-        'field' => [
-          'id' => 'bb_run_summary',
-        ],
-      ];
-      $data['search_api_index_bb_tickets']['stall_reason'] = [
-        'title' => 'Stall reason',
-        'help' => new TranslatableMarkup('Why this ticket is standing still: frozen, blocked, no conductor, conductor no access, or failing.'),
-        'field' => [
-          'id' => 'bb_stall_reason',
-        ],
-      ];
-    }
-
-    // Latest conductor heartbeat on a machine, for the listing caption.
-    if (isset($data['bb_machine'])) {
-      $data['bb_machine']['last_run'] = [
-        'title' => new TranslatableMarkup('Last run'),
-        'help' => new TranslatableMarkup('The latest last_seen of conductors on this machine.'),
-        'field' => [
-          'id' => 'bb_related_max_timestamp',
-          'related_entity_type' => 'bb_conductor',
-          'related_field' => 'machine',
-          'timestamp_field' => 'last_seen',
-        ],
-      ];
-    }
 
     // Core's combined-fields filter, with the LIKE escape clause it drops.
     if (isset($data['views']['combine']['filter'])) {
@@ -510,6 +433,18 @@ final class EntitySchemaHooks {
         ->setComputed(TRUE)
         ->setClass(StallReasonItemList::class)
         ->setDisplayConfigurable('view', TRUE);
+      // The listing row's status rail and run summary; per reader, so not in
+      // JSON:API.
+      $fields['row_accent'] = BaseFieldDefinition::create('string')
+        ->setLabel(new TranslatableMarkup('Row accent'))
+        ->setComputed(TRUE)
+        ->setClass(RowAccentItemList::class)
+        ->setInternal(TRUE);
+      $fields['run_summary'] = BaseFieldDefinition::create('integer')
+        ->setLabel(new TranslatableMarkup('Runs'))
+        ->setComputed(TRUE)
+        ->setClass(RunSummaryItemList::class)
+        ->setInternal(TRUE);
       $fields['claim_machine'] = BaseFieldDefinition::create('string')
         ->setLabel(new TranslatableMarkup('Claim machine'))
         ->setComputed(TRUE)

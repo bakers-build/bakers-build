@@ -1,7 +1,7 @@
 {#
 /**
  * @file
- * A conductor's load as the table's meter cell, with its machine-readable level.
+ * A conductor's load as a meter, with its machine-readable level.
  *
  * Available variables:
  * - label: Load text, e.g. "2 / 4 parallel runs" or "Unknown capacity".
@@ -10,5 +10,4 @@
  *   is unknown or zero.
  */
 #}
-{% import 'bb_theme:table' as cells %}
-<span data-utilization="{{ level }}">{{ cells.cell({ kind: 'meter', label: label, share: share }) }}</span>
+{{ include('bb_theme:meter', { label: label, attributes: create_attribute({ 'data-utilization': level }) }|merge(share is null ? {} : { share: share }), with_context = false) }}

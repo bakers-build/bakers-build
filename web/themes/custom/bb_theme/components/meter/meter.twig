@@ -1,0 +1,11 @@
+{# One load against a capacity: a bar filled to the caller's `share` and the
+   caller's words for it. Without a share the words stand alone and faint - an
+   unknown capacity is not zero. #}
+<span{{ (attributes ?: create_attribute()).addClass(['inline-flex', 'items-center', 'gap-inline']) }}>
+  {%- if share is defined and share is not null -%}
+  <svg class="block h-2 w-30 shrink-0 rounded-full overflow-hidden" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="100" height="6" class="fill-surface-3"></rect><rect width="{{ share }}" height="6" class="fill-state-running"></rect></svg>
+  <span class="text-meta text-text">{{ label }}</span>
+  {%- else -%}
+  <span class="text-meta text-text-light">{{ label }}</span>
+  {%- endif -%}
+</span>

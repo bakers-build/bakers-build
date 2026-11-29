@@ -1,7 +1,6 @@
 component: bb_theme:table
 name: Bare cells
 props:
-  variant: ''
   columns:
     - key: state
       label: State

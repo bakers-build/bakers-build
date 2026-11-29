@@ -110,6 +110,10 @@ final class PageDescriptionContractTest extends KernelTestBase {
     $this->installConfig(['system', 'search_api']);
     $this->container->get('config.installer')
       ->installOptionalConfig(NULL, ['module' => 'bb_core']);
+    // The runs view renders Search API rows of the recipe's runs index.
+    $this->installEntitySchema('bb_run');
+    $this->installSchema('search_api', ['search_api_item']);
+    $this->installShippedIndex('search_api.index.bb_runs');
     foreach (self::shellViews() as $view) {
       $this->installShippedView($view);
     }

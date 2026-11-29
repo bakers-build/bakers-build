@@ -26,15 +26,21 @@ extensions:
 # Backend command strings consumed by the `sync-to` workflow (sync concern).
 # bakers keeps its config-sync dir at <repo>/config/sync (settings.php:
 # $settings['config_sync_directory'] = '../config/sync', relative to the web
-# docroot). drush runs inside the ddev web container, which mounts the repo
-# root at /var/www/html — so the container-side sync source is
+# docroot). Designbook runs inside the ddev web container (provision_exec
+# designbook), which mounts the repo root at /var/www/html — so the container-side sync source is
 # /var/www/html/config/sync (NOT web/sites/default/files/sync).
 backend_cmd:
   # resolve-filter: append a config name → exit 0 iff it already exists (drop it).
-  exists_cmd: ddev drush config:get
+  exists_cmd: drush config:get
   # transform prepare: append a config name → JSON Schema on stdout.
-  schema_cmd: ddev drush designbook:config-schema
+  schema_cmd: drush designbook:config-schema
   # transform (currently unused) / future: append config name + yaml path.
-  validate_cmd: ddev drush designbook:config-validate
+  validate_cmd: drush designbook:config-validate
   # sync stage: run as-is to import the host config/sync into the live site.
-  import: ddev drush config:import --partial -y --source=/var/www/html/config/sync
+  import: drush config:import --partial -y --source=/var/www/html/config/sync
+# Captures of Drupal observe a persona through its stored browser state; the
+# wrapper writes it with `provision_exec designbook session <persona>`.
+sessions:
+  admin: designbook/sessions/admin.json
+  north-lead: designbook/sessions/north-lead.json
+  north-guest: designbook/sessions/north-guest.json

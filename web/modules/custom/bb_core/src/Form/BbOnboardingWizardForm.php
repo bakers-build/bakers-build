@@ -31,7 +31,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  *
  * The project page is optional.
  *
- * The template composes `bb_theme:onboarding` from `#bb_copy` and the
+ * The template composes `bb_theme:gate` from `#bb_copy` and the
  * fields, so heading, copy and inputs swap as one HTMX fragment. The step
  * lives in Form API state, with one resumable integer in core user.data.
  * Finish, Create your first workspace, and Set up later are the only writes of
@@ -220,7 +220,7 @@ final class BbOnboardingWizardForm extends FormBase {
 
     // THE COPY IS THE STEP'S, so it is built here and handed to the chrome by
     // the presenter template as props. It travels in the same fragment the
-    // fields do; `bb_theme:onboarding` renders it and owns the frame.
+    // fields do; `bb_theme:gate` renders it and owns the frame.
     $form['#bb_copy'] = $this->copyForStep($step) + [
       'progress' => $this->progressText($step),
       'steps' => $this->stepList($step),

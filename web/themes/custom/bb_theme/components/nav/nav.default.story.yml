@@ -38,5 +38,4 @@ props:
       icon: settings
       in_active_trail: false
       below: []
-  collapsed: false
   expanded: false
