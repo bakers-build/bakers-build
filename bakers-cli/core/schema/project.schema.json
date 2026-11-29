@@ -251,11 +251,11 @@
           "description": "Keys every addon of a slot takes whose schema has the key.",
           "properties": {
             "agent": {
-              "$ref": "harness-options.schema.json",
+              "$ref": "harness-options.schema.json#",
               "unevaluatedProperties": false
             },
             "runtime": {
-              "$ref": "runtime-options.schema.json",
+              "$ref": "runtime-options.schema.json#",
               "unevaluatedProperties": false
             }
           },

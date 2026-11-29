@@ -18,8 +18,9 @@ No file overlays another.
 
 - **Connection:** `--config`, `--connection`, `BAKERS_CONFIG`, `BAKERS_CONNECTION`, then defaults; the first match wins ([selection](/configuration/connection#which-connection-is-used)).
 - **Project:** one file is evaluated; a variant is complete, never an overlay.
-- **Addons:** machine entries precede project entries. Same package and alias combine; machine `with` wins. The machine `executor` beats the project's; explicit slots beat addons ([contracts](/addons/build/addon-api-reference#how-discovery-works)).
-- **Permissions:** harness default, project, machine, harness entry, key by key ([shared settings](/provision/security/shared-settings)).
+- **Addons:** machine entries precede project entries. Same package and alias combine. The machine `executor` beats the project's; explicit slots beat addons ([contracts](/addons/build/addon-api-reference#how-discovery-works)).
+- **Addon options:** slot, addon and alias levels in both files, merged key by key; a key the machine sets wins ([addon options](/configuration/addon-options)).
+- **Permissions:** the agent slot of the same rule: harness default, project, machine, harness entry, key by key ([shared settings](/provision/security/shared-settings)).
 - **Agents:** machine catalog and routes; labels can override ([precedence](/agents/agent-policy-reference#which-agent-runs-a-state)).
 
 ## Example

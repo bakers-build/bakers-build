@@ -26,6 +26,8 @@ permissions: {
 - Veto a project grant on your machine: `trusted_commands: []`, or a list without `'$inherit'`, in `machine.config.js`.
 - A harness entry's list without `'$inherit'` replaces everything below it, so existing entries behave as before.
 
+The block is the agent slot of the [addon options](/configuration/addon-options).
+
 Only `mode` and those three lists can be shared; `network`, `mcp_servers`, `config` and `env_deny` stay per entry, and any other key fails loading with the file named. The shared `mode` takes `sandbox`, `system` or the [bypass mode](/provision/security/execution#modes); `custom` needs a harness entry's `config`.
 
 Shared lists apply only while an agent's effective mode is `sandbox`. A shared value a harness cannot express is skipped with the warning `<harness>: <layer> permissions.sandbox.<key> is not applied` (see the table).
@@ -40,8 +42,6 @@ Shared lists apply only while an agent's effective mode is `sandbox`. A shared v
 | OpenCode | Ignored; entry defaults to `system` | Ignored | Ignored | `sandbox` and `custom` rejected |
 | Pi | Ignored; entry defaults to `system` | Ignored | Ignored | `sandbox` and the bypass mode rejected; `custom` accepts explicit extensions |
 | Kimi | No permissions integration | Not applied | Not applied | No Bakers sandbox policy |
-
-Full mode and option details remain in [Run security](/provision/security/execution#modes).
 
 `bakers agents` prints each alias's effective `permissions`: the `mode` and its source, every list entry with its source (`default`, `project`, `machine`, `agent`), the `removed` defaults and the shared keys `not_applied` with the reason.
 

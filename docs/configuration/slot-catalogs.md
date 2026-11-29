@@ -15,6 +15,8 @@ runtime: {
 },
 ```
 
+A catalog entry's `with` is the machine alias level of the [addon options](/configuration/addon-options): `options` blocks in either file add slot, addon and alias values beneath it, while a key the entry sets, such as `box`'s `image`, stays the machine's.
+
 The runtime catalog holds the built-in `system` entry (the host, a reserved alias that does not isolate), the runtime a top-level addon supplies (the **preset**, under its id) and your `catalog` entries; an alias equal to the preset id replaces it. A machine with no runtime runs on `system`, which the run note records.
 
 ## Which entry runs a ticket

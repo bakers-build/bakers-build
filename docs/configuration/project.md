@@ -55,6 +55,7 @@ The file carries no identity and is identical for everyone. bakers derives the c
 | `permissions` | Run permissions for every agent of every machine that runs this project. The machine's own block and a harness entry replace it key by key; `'$inherit'` keeps the layer below. A block that loosens the sandbox gives anyone who can push here more rights on those machines and warns at every load. See [Shared run security](/provision/security/shared-settings). |
 | `permissions.mode` | `sandbox`, `system` or `yolo`. |
 | `permissions.sandbox`, `permissions.sandbox.deny_read`, `permissions.sandbox.allow_write`, `permissions.sandbox.trusted_commands` | The `sandbox` block and its lists. |
+| `options`, `options.slots`, `options.slots.agent`, `options.slots.runtime`, `options.slots.agent.args`, `options.slots.agent.model`, `options.slots.agent.effort`, `options.slots.agent.permissions`, `options.slots.agent.sandbox`, `options.slots.agent.sandbox.trusted_commands`, `options.slots.agent.sandbox.deny_read`, `options.slots.agent.sandbox.allow_write`, `options.slots.agent.sandbox.network`, `options.slots.agent.sandbox.mcp_servers`, `options.slots.agent.config`, `options.slots.agent.env_deny`, `options.slots.runtime.shared`, `options.addons`, `options.aliases` | Options of active addons by slot, addon and alias; see [Addon options](/configuration/addon-options). |
 | `select_agent` | Deprecated, warns at load. Function `(candidates, ticket) => candidate` replacing the agent choice; use the machine's `agents.select`. |
 
 Unknown keys fail.

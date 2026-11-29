@@ -175,6 +175,7 @@ export const SIDEBAR = {
       ["Machine", "/configuration/machine"],
       ["Project", "/configuration/project"],
       ["Slot catalogs", "/configuration/slot-catalogs"],
+      ["Addon options", "/configuration/addon-options"],
       ["Lifecycle hooks", "/configuration/project/hooks"],
       ["Conductors and variants", "/configuration/project/conductors-and-variants"],
     ]),
