@@ -197,6 +197,25 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
   }
 
   /**
+   * A conductor that never sent a heartbeat reads "Never" on both lists.
+   */
+  public function testLastHeartbeatReadsNeverWithoutHeartbeat(): void {
+    $machine = $this->create('bb_machine', [
+      'name' => 'Host',
+      'host_key' => 'host-never',
+      'owner_user_id' => $this->member->id(),
+      'max_parallel' => 1,
+      'current_load' => 0,
+    ]);
+    $this->conductor('Alpha', $this->project, ['machine' => $machine->id()]);
+
+    foreach (['board' => $this->project->id(), 'machine_conductors' => $machine->id()] as $display => $argument) {
+      $cell = $this->cell('Alpha', 'last_seen', $display, (string) $argument);
+      self::assertSame('Last heartbeat Never', preg_replace('/\s+/', ' ', trim($cell->text())), $display);
+    }
+  }
+
+  /**
    * Active tickets count the conductor's open tickets only.
    */
   public function testActiveTicketsCountOpenTicketsOfTheConductor(): void {
@@ -221,10 +240,10 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
   }
 
   /**
-   * Renders the board display for the project; the list is its only content.
+   * Renders a display for its argument, by default the project's board.
    */
-  private function table(): Crawler {
-    $build = Views::getView('conductors')->executeDisplay('board', [(string) $this->project->id()]);
+  private function table(string $display = 'board', ?string $argument = NULL): Crawler {
+    $build = Views::getView('conductors')->executeDisplay($display, [$argument ?? (string) $this->project->id()]);
     $html = $build === NULL ? '' : (string) $this->container->get('renderer')->renderInIsolation($build);
     return new Crawler($html);
   }
@@ -242,8 +261,8 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
   /**
    * One cell of the named conductor's row, by its cell key.
    */
-  private function cell(string $name, string $key): Crawler {
-    $row = $this->table()->filter('li[data-list-item]')->reduce(static fn (Crawler $row): bool => trim($row->filter('[data-cell="label"]')->text()) === $name);
+  private function cell(string $name, string $key, string $display = 'board', ?string $argument = NULL): Crawler {
+    $row = $this->table($display, $argument)->filter('li[data-list-item]')->reduce(static fn (Crawler $row): bool => trim($row->filter('[data-cell="label"]')->text()) === $name);
     self::assertCount(1, $row, "No single row is named $name.");
     $cell = $row->filter("[data-cell=\"$key\"]");
     self::assertCount(1, $cell, "The $name row has no $key cell.");

@@ -2712,7 +2712,8 @@ config:
           title: Rows
           description: >-
             bb_conductor records the View lists; Drupal renders each row as the
-            conductor in its `list_item` view mode.
+            conductor in its `list_item` view mode, on the Board in
+            `list_item_board` and on a machine page in `list_item_machine`.
           required: true
           multiple: true
         items_per_page:
