@@ -19,6 +19,20 @@
   last_seen: '2026-06-30T09:15:00+00:00'
   lease_expires_at: '2026-06-30T09:20:00+00:00'
   active: false
+  reported_load: 1
+  owner_label: Christian Wiedemann
+  status_label: Online
+  status_tone: running
+  last_seen_formatted: 1 minute ago
+  open_tickets: 5
+  open_tickets_label: 5 open tickets
+  node_load_label: 1 / 2 parallel runs
+  node_load_share: 50
+  project_label: bakers.build Platform
+  label_formatted: >-
+    <a
+    href="/?path=/story/designbook-sections-projects-scenes--conductor-detail-overview">cw
+    · framework</a>
   __designbook:
     section: conductors
 - id: '2'
@@ -40,5 +54,50 @@
   last_seen: '2026-06-29T17:40:00+00:00'
   lease_expires_at: '2026-06-29T17:45:00+00:00'
   active: true
+  reported_load: 0
+  owner_label: Marieke van Dijk
+  status_label: Offline
+  status_tone: offline
+  last_seen_formatted: 17 hours ago
+  open_tickets: 1
+  open_tickets_label: 1 open ticket
+  node_load_label: 0 / 1 parallel runs
+  node_load_share: 0
+  project_label: Northwind Shop
+  label_formatted: >-
+    <a
+    href="/?path=/story/designbook-sections-projects-scenes--conductor-detail-overview">mvd
+    · shop</a>
+  __designbook:
+    section: conductors
+- id: '3'
+  created: '2026-06-02T09:00:00+00:00'
+  changed: '2026-06-30T09:13:00+00:00'
+  machine_id: sg-design
+  conductor_name: design
+  label: sg · design
+  owner_user_id: '1'
+  status: online
+  project_id: '1'
+  states:
+    - working
+  workspace_root: /home/sg/projects/bakers
+  max_parallel: 0
+  current_load: 0
+  last_pid: 77120
+  last_seen: '2026-06-30T09:13:00+00:00'
+  lease_expires_at: '2026-06-30T09:18:00+00:00'
+  active: true
+  reported_load: 0
+  owner_label: Christian Wiedemann
+  status_label: Online
+  status_tone: running
+  last_seen_formatted: 3 minutes ago
+  node_load_label: Unknown capacity
+  project_label: bakers.build Platform
+  label_formatted: >-
+    <a
+    href="/?path=/story/designbook-sections-projects-scenes--conductor-detail-overview">sg
+    · design</a>
   __designbook:
     section: conductors

@@ -29,11 +29,7 @@ placements:
       component:
         component_id: 'bb_theme:brand'
         variant_id: null
-        props:
-          size:
-            source_id: select
-            source:
-              value: compact
+        props: {  }
         slots: {  }
     data: {  }
   gate_messages:

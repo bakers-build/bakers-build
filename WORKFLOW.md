@@ -16,7 +16,9 @@ Designbook CLI) and `playground-ticket`; there is no free command. Designbook wo
 through `provision_exec('designbook', …)`; the host only edits files. A Designbook skill's
 `npx storybook-addon-designbook …`, `_debo …` or `storybook start` means that key, never a host
 process. Its plan, task-list and result files live under `web/themes/custom/bb_theme/designbook/`,
-paths relative to the theme, because the container does not see a host scratch directory. `ddev_status`/`ddev_start` replace
+paths relative to the theme, because the container does not see a host scratch directory. Captures of
+Drupal (`sync-verify`'s actual side) name `<persona>@<path>` as their target after
+`provision_exec('designbook', ['session', <persona>])`; the key's other forms are listed in `.bakers/provision.sh`. `ddev_status`/`ddev_start` replace
 project inspection and startup. Provisioning profiles use the fixed, protected `.bakers/provision.sh`
 entry point; their implementation is read from that file on each call.
 Under an isolating runtime (`BAKERS_RUNTIME_ISOLATES=1`) the run installs and builds itself:
@@ -26,7 +28,8 @@ installs the `bakers-cli` and `docs` dependencies first, and `provision_up('deps
 alone for work that needs no site. A site profile's initialization installs and builds
 `web/themes/custom/bb_theme`. A docs preview for functional checks or manual review starts with
 `provision_up('docs-preview')`, which builds and serves `docs/`, and is shared with `ports_up docs`;
-never run `vitepress preview` in a run. The Playwright suite and `playwright-cli` run through
+never run `vitepress preview` in a run. Storybook started with `provision_exec('designbook', ['start'])`
+serves at `https://<project>.ddev.site:6007` and is shared with `ports_up storybook`. The Playwright suite and `playwright-cli` run through
 `provision_exec('playwright', …)` and `provision_exec('playwright-cli', …)`. A server an agent starts in the
 sandbox, such as Storybook, is reachable only within that same command. Skill and conductor
 behavior is tested in the playground workspace that `.bakers/scripts/setup-test-project.sh` sets up; a

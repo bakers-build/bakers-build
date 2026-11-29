@@ -1,7 +1,6 @@
 component: bb_theme:table
 name: Timesheet
 props:
-  variant: ''
   columns:
     - key: label
       label: Project

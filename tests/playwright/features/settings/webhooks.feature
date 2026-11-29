@@ -39,11 +39,22 @@ Feature: Admins manage webhooks of a project, a group and the workspace
       | group     | API home          | e2e-group-hook     |
       | workspace | bakers            | e2e-workspace-hook |
 
-  Scenario: An http address is refused
+  Scenario: A lead creates an http webhook
     Given I am logged in as the account "north-lead"
     When I open the Webhooks tab of the project "Template fixtures"
     And I create the webhook "e2e-http-hook" for "http://hooks.example.com/plain"
-    Then the page shows "The URL must start with https://."
+    Then the signing secret is shown once in a copy field
+    When I open the Webhooks tab of the project "Template fixtures"
+    And I open the webhook "e2e-http-hook" in the dialog
+    And I delete the webhook
+    And I open the Webhooks tab of the project "Template fixtures"
+    Then the page does not show "e2e-http-hook"
+
+  Scenario: An ftp address is refused
+    Given I am logged in as the account "north-lead"
+    When I open the Webhooks tab of the project "Template fixtures"
+    And I create the webhook "e2e-ftp-hook" for "ftp://hooks.example.com/plain"
+    Then the page shows "The URL must start with http:// or https://."
 
   Scenario Outline: <account> cannot open the webhooks of Northside
     Given I am logged in as the account "<account>"

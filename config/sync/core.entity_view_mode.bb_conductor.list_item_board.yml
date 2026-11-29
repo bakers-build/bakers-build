@@ -1,0 +1,11 @@
+uuid: 125d83df-9de7-4854-a7af-507f008f4f4d
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_conductor.list_item_board
+label: Board list item
+description: One row of the active conductors below the project Board.
+targetEntityType: bb_conductor
+cache: true

@@ -9,10 +9,7 @@
    button would out-shout the screen it sits on, and an intervention is
    exceptional, not dominant.
 
-   `tone` tints a control with the same token pairs as `badge` (wait, attention,
-   running, critical, idle). Board filter chips use it so several selected chips
-   stay distinguishable; the label still names the value, colour is not the
-   only signal. An icon-only control sets `icon_only`, which moves the
+   An icon-only control sets `icon_only`, which moves the
    label into `aria-label` so the control keeps an accessible name. #}
 {% set is_link = href is defined and href %}
 {% set tag = is_link ? 'a' : 'button' %}
@@ -22,13 +19,6 @@
   'ghost': ['bg-transparent', 'text-text-light', 'border', 'border-transparent', 'hover:bg-surface-3', 'hover:text-text'],
   'danger': ['bg-transparent', 'text-state-unassigned-ink', 'border', 'border-state-unassigned', 'hover:bg-state-unassigned-tint'],
 } %}
-{% set tone_classes = {
-  'wait': ['bg-state-unassigned-tint', 'text-state-unassigned-ink', 'border', 'border-state-unassigned', 'hover:opacity-90'],
-  'critical': ['bg-state-unassigned-tint', 'text-state-unassigned-ink', 'border', 'border-state-unassigned', 'hover:opacity-90'],
-  'attention': ['bg-state-attention-tint', 'text-state-attention-ink', 'border', 'border-state-attention-mark', 'hover:opacity-90'],
-  'running': ['bg-state-running-tint', 'text-state-running-ink', 'border', 'border-state-running', 'hover:opacity-90'],
-  'idle': ['bg-surface-3', 'text-text-light', 'border', 'border-border', 'hover:bg-surface-2'],
-} %}
 {#- A TOGGLE says whether it is on. `pressed` makes the control a toggle: a
     button carries aria-pressed, a link (a filter that navigates) carries
     aria-current="true" while it is on, because a link cannot be pressed. On,
@@ -36,8 +26,7 @@
     state is never colour alone, the attribute names it. -#}
 {% set is_toggle = pressed is defined and pressed is not null %}
 {% set is_on = is_toggle and pressed %}
-{% set tone_key = tone|default('') %}
-{% set color_classes = tone_classes[tone_key]|default(is_on ? variant_classes['primary'] : (variant_classes[variant|default('primary')]|default(variant_classes['primary']))) %}
+{% set color_classes = is_on ? variant_classes['primary'] : (variant_classes[variant|default('primary')]|default(variant_classes['primary'])) %}
 {% set is_icon_only = icon_only|default(false) %}
 {# The `[&.htmx-request]` utilities are a spinner while htmx.org marks this
    control busy; an icon-only control shows it in place of its icon, so the

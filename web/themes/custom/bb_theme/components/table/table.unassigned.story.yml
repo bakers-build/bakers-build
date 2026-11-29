@@ -7,11 +7,6 @@
 # gives the warning the `-ink` colour it needs to stay legible on that tint: the raw hue measures
 # 2.76:1 there against criterion 10's 4.5:1. That decision moved out of a row template and into the
 # one tint table `badge` owns — it is not re-derived here.
-#
-# KNOWN LIMITATION, pre-existing and not this ticket's to fix: `storybook-addon-sdc` has applied the
-# component's declared `collapsed` variant to every story of `table`, so the rows may not be visible
-# in a browser at all. It was recorded on this story before the rewrite and is recorded again rather
-# than quietly dropped; the fixture is the correct composition either way.
 component: bb_theme:table
 name: Unassigned
 props:

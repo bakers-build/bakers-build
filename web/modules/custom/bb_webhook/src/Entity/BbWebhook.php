@@ -54,7 +54,6 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
     'delete-form' => '/_workspace/{bb_workspace}/webhook/{bb_webhook}/delete',
   ],
   admin_permission: 'administer bakers',
-  internal: TRUE,
   base_table: 'bb_webhook',
   constraints: [
     'Callback' => ['callback' => [self::class, 'validateScope']],
@@ -62,6 +61,9 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
   additional: [
     // Read by bb_core's workspace resolver and rank fence.
     'bb_workspace_path' => ['workspace_id'],
+    // Lets JSON:API filter webhooks, e.g. by group; query access still bounds
+    // the rows.
+    'bb_jsonapi_filter_scope' => TRUE,
   ],
 )]
 final class BbWebhook extends BbContentEntityBase implements BbWebhookInterface {
@@ -132,11 +134,11 @@ final class BbWebhook extends BbContentEntityBase implements BbWebhookInterface 
       ->setDisplayConfigurable('view', TRUE);
     $fields['url'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('URL'))
-      ->setDescription(new TranslatableMarkup('The HTTPS endpoint that receives the signed POST.'))
+      ->setDescription(new TranslatableMarkup('The http:// or https:// endpoint that receives the signed POST.'))
       ->setRequired(TRUE)
       ->setSetting('max_length', 2048)
       ->addPropertyConstraints('value', [
-        'Regex' => ['pattern' => '#^https://#', 'message' => 'The URL must start with https://.'],
+        'Regex' => ['pattern' => '#^https?://#', 'message' => 'The URL must start with http:// or https://.'],
       ])
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayConfigurable('view', TRUE);

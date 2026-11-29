@@ -1,6 +1,5 @@
 component: bb_theme:option_list
 name: Auto apply
-variant: form
 props:
   multiple: true
   input_type: checkbox

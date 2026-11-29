@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Database\Database;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -85,7 +86,8 @@ final class TicketsViewTableTest extends KernelTestBase {
     // `views.view.tickets` will not INSTALL at all: `ConfigSchemaChecker`
     // rejects `display_extenders.display_builder` as "missing schema", and
     // strict config schema is on by default in every Kernel test.
-    'display_builder', 'ui_patterns_views', 'display_builder_views',
+    'display_builder', 'ui_patterns_views', 'ui_patterns_field', 'display_builder_views',
+    'display_builder_entity_view',
     'bb_core',
   ];
 
@@ -341,6 +343,42 @@ final class TicketsViewTableTest extends KernelTestBase {
   }
 
   /**
+   * A page of tickets reads every run summary in one query.
+   */
+  public function testTheRunsSummariesAreOneQueryForThePage(): void {
+    $conductor = $this->createEntity('bb_conductor', [
+      'label' => 'batch-conductor',
+      'project_id' => $this->fixture('a', 'bb_project')->id(),
+      'owner_user_id' => $this->reader->id(),
+    ]);
+    $with = [];
+    foreach (['working', 'plan', 'review'] as $state) {
+      $with[] = $ticket = $this->ticket(['state' => $state]);
+      $this->createEntity('bb_run', [
+        'ticket_id' => $ticket->id(),
+        'conductor_id' => $conductor->id(),
+        'owner_user_id' => $this->reader->id(),
+        'state' => 'done',
+      ]);
+    }
+    $without = $this->ticket(['state' => 'plan']);
+    $view = $this->executed();
+    self::assertGreaterThan(3, count($view->result));
+
+    Database::startLog('run-summaries');
+    $html = $this->renderList($view);
+    $summaries = array_filter(
+      Database::getLog('run-summaries'),
+      static fn (array $entry): bool => str_contains($entry['query'], 'bb_run') && str_contains($entry['query'], 'COUNT('),
+    );
+    self::assertCount(1, $summaries);
+    foreach ($with as $ticket) {
+      self::assertStringContainsString('data-cell="run_summary"', $this->itemOf($html, $ticket));
+    }
+    self::assertStringNotContainsString('data-cell="run_summary"', $this->itemOf($html, $without));
+  }
+
+  /**
    * The occupancy rail is never the wait accent; a finished row has no stall.
    */
   public function testNoItemIsTinted(): void {
@@ -558,6 +596,10 @@ final class TicketsViewTableTest extends KernelTestBase {
       foreach ($view->field as $field) {
         $field->preRender($view->result);
       }
+      // Entity rows are built in pre-render, as View::render() does; a
+      // refused query never initialised the style.
+      $view->initStyle();
+      $view->style_plugin->preRender($view->result);
       $build = $view->style_plugin->render();
       return (string) $this->container->get('renderer')->renderInIsolation($build);
     }

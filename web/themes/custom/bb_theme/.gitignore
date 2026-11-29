@@ -30,3 +30,7 @@ designbook/verify-diffs/
 # Sealed ephemeral workflow plans. They are a single run's scaffolding and are
 # deleted when it finishes; two of them reached a commit before this line did.
 designbook/plans/.ephemeral/
+# Signed-in browser states (session cookies) and long command output from the
+# `provision_exec designbook` wrapper: per-site runtime, never committed.
+designbook/sessions/
+designbook/out/

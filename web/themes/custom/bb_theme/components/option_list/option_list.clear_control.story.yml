@@ -1,6 +1,5 @@
 component: bb_theme:option_list
 name: Clear control
-variant: clear_control
 props:
   name: conductor
   multiple: false

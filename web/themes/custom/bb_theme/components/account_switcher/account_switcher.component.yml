@@ -46,10 +46,6 @@ props:
         button and panel; false renders a plain label with no chevron and no
         panel. Default true.
       default: true
-    collapsed:
-      type: boolean
-      title: Collapsed
-      description: Show the mark only — the rail is collapsed.
     id:
       type: string
       title: Id
@@ -60,12 +56,6 @@ slots:
   workspace_panel:
     title: Workspace panel
     description: The disclosed workspace list.
-variants:
-  collapsed:
-    title: Collapsed
-    description: >-
-      Icon-only: the workspace mark alone, label and chevron dropped, for the
-      56px rail.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

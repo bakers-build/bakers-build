@@ -11,7 +11,8 @@ slots:
     - type: component
       component: bb_theme:form_check
       props:
-        type: checkbox
+        attributes:
+          type: checkbox
         id: edit-has-children
         name: has_children
         value: '1'

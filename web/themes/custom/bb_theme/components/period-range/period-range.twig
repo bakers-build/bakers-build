@@ -8,14 +8,12 @@
    (Storybook) the control only updates in place. The hidden inputs carry the
    initial values so the form is correct before Alpine starts. #}
 {% set prefix = name|default('filter') %}
-{% set initial_open = open is empty or open == 'none' ? null : open %}
 {% set config = {
   kind: kind,
   date: date|default(null),
   start: start|default(null),
   end: end|default(null),
   today: today|default(null),
-  open: initial_open,
   submit: action is not empty,
 } %}
 {% set focus_ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring' %}

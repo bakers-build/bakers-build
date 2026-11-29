@@ -10,12 +10,6 @@ provider: bb_theme
 props:
   type: object
   properties:
-    type:
-      type: string
-      title: HTML input type
-      enum:
-        - checkbox
-        - radio
     name:
       type: string
       title: Name attribute

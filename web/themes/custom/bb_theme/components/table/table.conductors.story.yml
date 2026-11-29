@@ -1,7 +1,6 @@
 component: bb_theme:table
 name: Conductors
 props:
-  variant: ''
   columns:
     - key: conductor
       label: Conductor

@@ -395,15 +395,9 @@ final class ProjectCreateActionTest extends KernelTestBase {
         ];
         $html = (string) $this->container->get('renderer')->renderInIsolation($icon);
         self::assertStringContainsString('sprite.svg?v=' . $token . '#plus', $html);
-        foreach (['default', 'compact'] as $size) {
-          $brand = [
-            '#type' => 'component',
-            '#component' => 'bb_theme:brand',
-            '#props' => ['size' => $size],
-          ];
-          $html = (string) $this->container->get('renderer')->renderInIsolation($brand);
-          self::assertStringContainsString('/themes/custom/bb_theme/logo-wordmark.svg?v=' . $token . '"', $html);
-        }
+        $brand = ['#type' => 'component', '#component' => 'bb_theme:brand'];
+        $html = (string) $this->container->get('renderer')->renderInIsolation($brand);
+        self::assertStringContainsString('/themes/custom/bb_theme/logo-wordmark.svg?v=' . $token . '"', $html);
       }
     }
   }

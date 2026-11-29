@@ -50,17 +50,6 @@ props:
               for behavior wiring such as the htmx attributes that open the
               action's dialog or confirmation in the overlay. Not a styling
               channel: no class or style. The menu keeps href and role.
-    align:
-      type: string
-      title: Align
-      enum:
-        - start
-        - end
-      default: end
-      description: >-
-        Which edge of the trigger the panel lines up with: end for a menu at the
-        end of a header or grid row (it opens inward), start for one at the
-        start.
     open:
       type: boolean
       title: Open

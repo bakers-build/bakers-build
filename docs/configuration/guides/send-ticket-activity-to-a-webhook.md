@@ -1,8 +1,8 @@
 # Send ticket activity to a webhook
 
-Point an HTTPS endpoint at a project, a group or a whole workspace. Every ticket activity in that scope is POSTed to it as signed JSON.
+Point an `http://` or `https://` endpoint at a project, a group or a whole workspace. Every ticket activity in that scope is POSTed to it as signed JSON.
 
-**You need:** the Admin rank in the workspace ([ranks](/provision/security/access-and-data)), and an HTTPS endpoint that answers with a 2xx status.
+**You need:** the Admin rank in the workspace ([ranks](/provision/security/access-and-data)), and an `http://` or `https://` endpoint that answers with a 2xx status. Prefer `https://`: over `http://` the payload and its signature travel unencrypted.
 
 1. Open the scope's **Webhooks** tab:
 
@@ -12,7 +12,7 @@ Point an HTTPS endpoint at a project, a group or a whole workspace. Every ticket
    | Group | The group, then **Webhooks** | Tickets of every project in the group |
    | Workspace | **Settings**, then **Webhooks** | Every ticket of the workspace |
 
-2. Choose **Create webhook**, enter a **Name** and the **URL** (`https://` only), keep **Enabled** ticked, and save.
+2. Choose **Create webhook**, enter a **Name** and the **URL** (`http://` or `https://`), keep **Enabled** ticked, and save.
 
 3. Copy the **signing secret** with its copy button, then choose **Done**. It is shown only this once.
 
