@@ -18,7 +18,7 @@ starting each run in a container at host paths. Machine scope:
 
 <!-- @options @bakers-build/addon-runtime-docker -->
 
-A project sets `image` in its [`options` block](/configuration/addon-options); keys set in `machine.config.js` win:
+A project sets `image` via [`options`](/configuration/addon-options); machine keys win:
 
 ```js
 // .bakers/project.config.js
@@ -52,7 +52,7 @@ See [prerequisites](/provision/security/shared-settings#verify). Cleanup removes
 Commit inside the run: only checked commits come back, as
 [isolated Git delivery](/provision/security/shared-settings#isolated-git-delivery) describes.
 
-The DDEV web container is as untrusted as the run. See [residual risks](/provision/security/shared-settings#isolated-git-delivery).
+The DDEV web container is as untrusted as the run; bakers checks only a host command's entry point. See [residual risks](/provision/security/shared-settings#isolated-git-delivery).
 
 ## Allowlist mode
 

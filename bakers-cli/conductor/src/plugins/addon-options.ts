@@ -60,6 +60,8 @@ export interface OptionTarget {
 const PERMISSION_KEYS = ['permissions', 'sandbox'];
 /** Agent keys that would loosen a run from the repository; machine only. */
 const MACHINE_ONLY_AGENT_KEYS = ['config', 'env_deny'];
+/** The sandbox lists the shared layers carry; other sandbox keys are the agent's own. */
+const SHARED_SANDBOX_KEYS = ['deny_read', 'allow_write', 'trusted_commands'];
 const SCOPES: OptionScope[] = ['project', 'machine'];
 
 const isValues = (value: unknown): value is Values =>
@@ -69,6 +71,19 @@ const pick = (value: unknown, keep: (key: string) => boolean) =>
   isValues(value)
     ? Object.fromEntries(Object.entries(value).filter(([key]) => keep(key)))
     : undefined;
+
+/** A level's part for the shared permission layers, or the agent's own rest. */
+const permissionPart = (value: unknown, shared: boolean) => {
+  if (!isValues(value)) return undefined;
+  const part = pick(value, (k) => PERMISSION_KEYS.includes(k) === shared) ?? {};
+  const sandbox = pick(
+    value.sandbox,
+    (k) => SHARED_SANDBOX_KEYS.includes(k) === shared,
+  );
+  if (sandbox && Object.keys(sandbox).length > 0) part.sandbox = sandbox;
+  else if (shared) delete part.sandbox;
+  return part;
+};
 
 const at = (value: unknown, path: string): unknown =>
   path
@@ -243,18 +258,25 @@ export class AddonOptions {
   } {
     const levels = this.levels(target);
     const project = levels.filter((l) => l.level.startsWith('project '));
-    for (const { value } of project)
-      for (const key of MACHINE_ONLY_AGENT_KEYS)
-        if (isValues(value) && value[key] !== undefined)
-          throw new Error(
-            `${this.scopes.project.path}: options for ${target.spec}: ${key} may be set only in ~/.bakers/machine.config.js`,
-          );
+    for (const { value } of project) {
+      const own = permissionPart(value, false);
+      const keys = [
+        ...MACHINE_ONLY_AGENT_KEYS.filter((key) => own?.[key] !== undefined),
+        ...Object.keys(pick(own?.sandbox, () => true) ?? {}).map(
+          (key) => `sandbox.${key}`,
+        ),
+      ];
+      if (keys.length > 0)
+        throw new Error(
+          `${this.scopes.project.path}: options for ${target.spec}: ${keys[0]} may be set only in ~/.bakers/machine.config.js`,
+        );
+    }
     const machineSlot = levels.filter((l) => l.level === 'machine slot');
     const shared = (scope: OptionScope, scoped: OptionLevel[]) => {
       const value = layerOptions(
         scoped.map((l) => ({
           ...l,
-          value: pick(l.value, (k) => PERMISSION_KEYS.includes(k)),
+          value: permissionPart(l.value, true),
         })),
       ).value;
       if (!isValues(value) || Object.keys(value).length === 0) return undefined;
@@ -276,7 +298,7 @@ export class AddonOptions {
     };
     const own = (l: OptionLevel) => ({
       ...l,
-      value: pick(l.value, (k) => !PERMISSION_KEYS.includes(k)),
+      value: permissionPart(l.value, false),
     });
     return {
       options: layerOptions([

@@ -670,4 +670,27 @@ export const runtimes = (acc, options) => [...acc, {
         permissions(alias)?.sandbox.trusted_commands.entries,
       ).toContainEqual({ value: 'make', source: 'project' });
   });
+
+  it('a machine slot sandbox.network reaches the agent; a project one is machine only', async () => {
+    machineWith(
+      "options: { slots: { agent: { permissions: 'sandbox', sandbox: { network: ['api.example.com'], trusted_commands: ['$inherit', 'make'] } } } },",
+    );
+    const cfg = await loadConductorConfig(writeProject(projectConfig()));
+    const codex = cfg.agents.find((c) => c.alias === 'codex')?.agent;
+    const agent = (await codex?.createAgent({} as never)) as unknown as {
+      security: { sandbox: { network: string[] } };
+    };
+    expect(agent.security.sandbox.network).toEqual(['api.example.com']);
+    expect(
+      codex?.permissions?.sandbox.trusted_commands.entries.map((e) => e.value),
+    ).toContain('make');
+
+    machineWith();
+    const project = projectWith(
+      "{ slots: { agent: { sandbox: { network: ['*'] } } } }",
+    );
+    await expect(loadConductorConfig(project)).rejects.toThrow(
+      `${project}: options for @bakers-build/addon-codex: sandbox.network may be set only in ~/.bakers/machine.config.js`,
+    );
+  });
 });

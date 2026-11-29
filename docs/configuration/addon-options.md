@@ -60,7 +60,7 @@ They keep working and take a level:
 | `with` of any other entry in `addons[]` | That file's addon level. An addon in both files merges its two `with` key by key. |
 | `agents.catalog[].with`, `runtime.catalog[].with` | Machine alias level; a catalog entry replaces a same-named alias whole and does not inherit the `addons[]` entry's `with`. |
 
-Agent permissions keep their own rules on top: from the project and the machine slot only `permissions` (`sandbox`, `system` or the bypass mode) and the `deny_read`, `allow_write` and `trusted_commands` lists are shared, apply only in `sandbox` mode and are skipped with a warning where a harness cannot express them; `config` and `env_deny` are machine only. See [Configure agent permissions](/provision/security/shared-settings).
+Agent permissions keep their own rules on top: from the project and the machine slot only `permissions` (`sandbox`, `system` or the bypass mode) and the `deny_read`, `allow_write` and `trusted_commands` lists are shared, apply only in `sandbox` mode and are skipped with a warning where a harness cannot express them; `network`, `mcp_servers`, `config` and `env_deny` are machine only: a project value fails loading. See [Configure agent permissions](/provision/security/shared-settings).
 
 A `model` at slot or addon level replaces Claude's four aliases with one custom candidate, as `with.model` does; set a model per alias with `aliases['agent:<alias>']`.
 

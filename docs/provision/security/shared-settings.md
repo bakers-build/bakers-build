@@ -28,7 +28,7 @@ permissions: {
 
 The block is the agent slot of the [addon options](/configuration/addon-options).
 
-Only `mode` and those three lists can be shared; `network`, `mcp_servers`, `config` and `env_deny` stay per entry, and any other key fails loading with the file named. The shared `mode` takes `sandbox`, `system` or the [bypass mode](/provision/security/execution#modes); `custom` needs a harness entry's `config`.
+Only `mode` and those three lists are shared; `network`, `mcp_servers`, `config` and `env_deny` are machine only, and any other key fails loading with the file named. The shared `mode` takes `sandbox`, `system` or the [bypass mode](/provision/security/execution#modes); `custom` needs a harness entry's `config`.
 
 Shared lists apply only while an agent's effective mode is `sandbox`. A shared value a harness cannot express is skipped with the warning `<harness>: <layer> permissions.sandbox.<key> is not applied` (see the table).
 
