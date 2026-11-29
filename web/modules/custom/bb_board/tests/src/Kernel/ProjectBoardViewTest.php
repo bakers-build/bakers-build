@@ -42,7 +42,9 @@ final class ProjectBoardViewTest extends KernelTestBase {
     'better_exposed_filters', 'facets', 'facets_exposed_filters',
     'display_builder', 'ui_patterns', 'ui_patterns_views',
     'display_builder_views',
-    // The conductors block below the columns.
+    // The conductors block below the columns, rows in its list view mode.
+    'display_builder_entity_view', 'ui_patterns_field',
+    'ui_patterns_field_formatters', 'island', 'markdown_easy',
     'block', 'path_alias',
     'bb_core', 'bb_board',
   ];
@@ -482,7 +484,7 @@ final class ProjectBoardViewTest extends KernelTestBase {
     $filtered = $this->page(['priority' => ['1']]);
 
     $active = [(string) $this->fixture('a', 'bb_conductor')->label()];
-    self::assertMatchesRegularExpression('/Active conductors not affected by ticket filters Conductor/', $this->text($plain));
+    self::assertMatchesRegularExpression('/Active conductors not affected by ticket filters ' . preg_quote($active[0], '/') . '/', $this->text($plain));
     $heading = (new Crawler($plain))->filter('h2[data-zone-heading]')->reduce(static fn (Crawler $h2): bool => trim($h2->text()) === 'Active conductors');
     $note = $heading->nextAll()->filter('p')->each(static fn (Crawler $p): string => trim($p->text()));
     self::assertSame(['not affected by ticket filters'], $note, 'The note is the zone description.');
@@ -577,14 +579,14 @@ final class ProjectBoardViewTest extends KernelTestBase {
   }
 
   /**
-   * The conductor names in the page's conductors table, in order.
+   * The conductor names in the page's conductors list, in order.
    *
    * @return list<string>
    *   One name per row.
    */
   private function conductorNames(string $html): array {
-    return (new Crawler($html))->filter('tbody tr')->each(
-      static fn (Crawler $row): string => trim($row->filter('td, th')->first()->text()),
+    return (new Crawler($html))->filter('li[data-list-item]')->each(
+      static fn (Crawler $row): string => trim($row->filter('[data-cell="label"]')->text()),
     );
   }
 
