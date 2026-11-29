@@ -278,6 +278,29 @@ describe('readEffectiveAddon', () => {
     expect(withOf(found!.entry)).toEqual({ a: 1 });
   });
 
+  it("layers both files' options blocks with the entries; the block alone activates nothing", async () => {
+    const spec = addon('both.js', REMOTE);
+    const other = addon('other.js', REMOTE);
+    const home = join(machineDir, 'home');
+    mkdirSync(join(home, '.bakers'), { recursive: true });
+    const options = (value: object) =>
+      `options: { addons: ${JSON.stringify({ [spec]: value, [other]: value })} }`;
+    writeFileSync(
+      join(home, '.bakers', 'machine.config.js'),
+      `export default { addons: [{ use: ${JSON.stringify(spec)}, with: { a: 9 } }], ${options({ c: 3 })} };`,
+    );
+    mkdirSync(join(projectDir, '.bakers'));
+    const projectPath = join(projectDir, '.bakers', 'project.config.js');
+    writeFileSync(
+      projectPath,
+      `export default { ${options({ a: 1, b: 2 })} };`,
+    );
+    const read = (name: string) =>
+      readEffectiveAddon(name, { cwd: projectDir, home, projectPath });
+    expect(withOf((await read(spec))!.entry)).toEqual({ a: 9, b: 2, c: 3 });
+    expect(await read(other)).toBeUndefined();
+  });
+
   it('returns undefined when no scope lists the addon', async () => {
     const found = await readEffectiveAddon('@nope/x', {
       cwd: projectDir,

@@ -6,13 +6,17 @@ import {
   assertSchemaVersion,
   assertValidConfig,
   type BbConnectionConfig,
+  type DiscoveredContributions,
   discoverAddons,
   discoverScoped,
+  type EffectiveAddon,
   findDefaultExportObject,
+  loadAddonPreset,
   loadRunClone,
   type MachineContext,
   machineContextPath,
   matchDelimiter,
+  normalizeEntry,
   readMachineContext,
   resolveConductorSlots,
   resolveModuleEslintStyle,
@@ -22,6 +26,12 @@ import {
   stemForConfigFile,
 } from '@bakers-build/core';
 import { readBbProjectSelection } from './cli/project-context.js';
+import {
+  AddonOptions,
+  type OptionSlot,
+  type OptionsBlock,
+  type OptionTarget,
+} from './plugins/addon-options.js';
 import {
   SHARED_SECURITY_KEY,
   type SharedLayer,
@@ -138,11 +148,13 @@ function sharedSecurityOf(
 
 /**
  * One warning per way the committed project config loosens the agent sandbox,
- * so a grant pushed to the repository is never silent on the machine.
+ * so a grant pushed to the repository is never silent on the machine. `seen`
+ * keeps one line per grant across the agents.
  */
 function warnProjectLoosening(
   path: string,
   project: SharedSecurity | undefined,
+  seen: Set<string>,
 ): void {
   const grants: string[] = [];
   if (project?.mode !== undefined && project.mode !== 'sandbox')
@@ -156,10 +168,12 @@ function warnProjectLoosening(
     grants.push(
       "sandbox.deny_read without '$inherit' drops the harness defaults",
     );
-  for (const grant of grants)
-    console.warn(
-      `warning: ${path} permissions ${grant} — the committed project config loosens the agent sandbox on every machine that runs it; see bakers agents`,
-    );
+  for (const grant of grants) {
+    const line = `warning: ${path} permissions ${grant} — the committed project config loosens the agent sandbox on every machine that runs it; see bakers agents`;
+    if (seen.has(line)) continue;
+    seen.add(line);
+    console.warn(line);
+  }
 }
 
 /** One warning per shared sandbox key a harness cannot express. */
@@ -181,6 +195,7 @@ type RawConfig = {
   select_agent?: unknown;
   addons?: unknown;
   permissions?: unknown;
+  options?: OptionsBlock;
   runtime?: unknown;
   server?: unknown;
   executor?: unknown;
@@ -404,13 +419,19 @@ export function singleEntryCatalog<P extends { id: string }>(
 /**
  * The runtime catalog: built-in `system` (the host), the addon runtime as the
  * preset under its id, then the machine entries (an alias equal to the preset
- * id replaces it). The project only restricts it and names its default.
+ * id replaces it). The project only restricts it and names its default. Each
+ * entry's options come from `optionsFor` (its `with` is machine alias level).
  */
 async function loadRuntimeCatalog(
   preset: RuntimePlugin | undefined,
   machine: MachineContext['runtime'],
   project: { enabled?: string[]; default?: string } | undefined,
   bases: string[],
+  optionsFor: (entry: {
+    use: string;
+    alias: string;
+    with?: unknown;
+  }) => unknown,
 ): Promise<SlotCatalog<RuntimePlugin>> {
   const entries: Record<string, RuntimePlugin> = { system: hostRuntime };
   if (preset) entries[preset.id] = preset;
@@ -419,12 +440,13 @@ async function loadRuntimeCatalog(
       throw new Error(
         "runtime catalog: alias 'system' is reserved for the built-in host runtime",
       );
+    const options = optionsFor(entry);
     const found = narrowConductorContributions(
       await discoverAddons(
         [
           {
             use: entry.use,
-            ...(entry.with !== undefined ? { with: entry.with } : {}),
+            ...(options !== undefined ? { with: options } : {}),
           },
         ],
         'conductor',
@@ -587,15 +609,30 @@ export async function loadConductorConfig(
     pathToFileURL(`${process.cwd()}/`).href,
     import.meta.url,
   ];
-  const sharedSecurity: {
-    project: SharedSecurity | undefined;
-    machine: SharedSecurity | undefined;
-  } = {
+  const sharedSecurity = {
     project: sharedSecurityOf(config, 'project', configPath),
     machine: sharedSecurityOf(machineCtx, 'machine', machineContextPath()),
   };
-  warnProjectLoosening(configPath, sharedSecurity.project);
-  const agentGlobals = { [SHARED_SECURITY_KEY]: sharedSecurity };
+  // One layering rule for every addon's options: the `options` blocks, the
+  // `permissions` blocks and the entries' `with` (AddonOptions).
+  const addonOptions = new AddonOptions({
+    project: {
+      path: configPath,
+      ...(config.options ? { options: config.options } : {}),
+      ...(sharedSecurity.project
+        ? { permissions: sharedSecurity.project }
+        : {}),
+    },
+    machine: {
+      path: machineContextPath(),
+      ...(machineCtx.options
+        ? { options: machineCtx.options as OptionsBlock }
+        : {}),
+      ...(sharedSecurity.machine
+        ? { permissions: sharedSecurity.machine }
+        : {}),
+    },
+  });
   const { addons: effectiveAddons } = await scopeAddons([
     {
       scope: 'machine',
@@ -610,20 +647,120 @@ export async function loadConductorConfig(
       bases: addonBases,
     },
   ]);
+  // The slot each addon fills; options name only active addons.
+  const slotOf = new Map<EffectiveAddon, OptionSlot | undefined>();
+  const active = new Map<string, string[]>();
+  for (const addon of effectiveAddons) {
+    // A retired entry keeps its spec as key; discovery warns and skips it.
+    if (!isAbsolute(addon.key)) continue;
+    const { spec } = normalizeEntry(addon.entry);
+    const { preset } = await loadAddonPreset(spec, addon.bases);
+    slotOf.set(
+      addon,
+      typeof preset.agents === 'function'
+        ? 'agent'
+        : typeof preset.runtimes === 'function'
+          ? 'runtime'
+          : undefined,
+    );
+    if (!active.has(spec)) active.set(spec, addon.bases);
+  }
+  for (const entry of machineCtx.runtime?.catalog ?? [])
+    if (!active.has(entry.use)) active.set(entry.use, machineBases);
+  addonOptions.checkAddons(active);
+  const targetOf = (addon: EffectiveAddon, alias?: string): OptionTarget => {
+    const slot = slotOf.get(addon);
+    return {
+      spec: normalizeEntry(addon.entry).spec,
+      bases: addon.bases,
+      ...(slot ? { slot } : {}),
+      ...(alias !== undefined ? { alias } : {}),
+      entries: addon.layers ?? [
+        { scope: addon.scope, value: normalizeEntry(addon.entry).opts },
+      ],
+    };
+  };
+  /** `entry` carrying `options` as its `with`. */
+  const withOptions = (entry: AddonEntry, options: unknown): AddonEntry => {
+    const { with: _with, ...rest } =
+      typeof entry === 'string' ? { use: entry } : entry;
+    return options === undefined ? rest : { ...rest, with: options };
+  };
+  // Every `slot:alias` an `options.aliases` key may name, with its addon.
+  const aliasTargets = new Map<string, { spec: string; bases: string[] }>();
+  const presetAddons = effectiveAddons.filter(
+    (addon) => slotOf.get(addon) !== 'agent',
+  );
+  for (const addon of presetAddons)
+    if (slotOf.has(addon) && !slotOf.get(addon))
+      addonOptions.record(targetOf(addon));
+  // Agents are discovered per entry below, each alias with its own options.
+  const PRESET_KEYS: Array<keyof DiscoveredContributions> = [
+    'servers',
+    'executors',
+    'worktrees',
+    'hooks',
+    'runtimes',
+    'addonInbox',
+    'addonTools',
+  ];
   const discovered = narrowConductorContributions(
-    await discoverScoped(effectiveAddons, 'conductor', { agentGlobals }),
+    await discoverScoped(
+      presetAddons.map((addon) => ({
+        ...addon,
+        entry: withOptions(addon.entry, addonOptions.resolve(targetOf(addon))),
+      })),
+      'conductor',
+      { only: PRESET_KEYS },
+    ),
   );
   const wired = resolveConductorSlots(discovered);
+  // The addon runtime is the last runtime addon's (resolveConductorSlots);
+  // its alias is its id, known once it is built.
+  let presetRuntime = wired.runtime;
+  const runtimeAddon = effectiveAddons
+    .filter((addon) => slotOf.get(addon) === 'runtime')
+    .at(-1);
+  if (presetRuntime && runtimeAddon) {
+    const target = targetOf(runtimeAddon, presetRuntime.id);
+    aliasTargets.set(`runtime:${presetRuntime.id}`, target);
+    addonOptions.record(target);
+    if (addonOptions.hasAlias('runtime', presetRuntime.id))
+      presetRuntime =
+        narrowConductorContributions(
+          await discoverAddons(
+            [withOptions(runtimeAddon.entry, addonOptions.resolve(target))],
+            'conductor',
+            target.bases,
+            { only: ['runtimes'], expandNested: false },
+          ),
+        ).runtimes.at(-1) ?? presetRuntime;
+  }
   // The schema has checked the shape; the list is the project's alone.
   const projectRuntime = config.runtime as
     | { read_only?: string[]; enabled?: string[]; default?: string }
     | undefined;
   const readOnly = projectRuntime?.read_only;
   const runtimes = await loadRuntimeCatalog(
-    wired.runtime,
+    presetRuntime,
     machineCtx.runtime,
     projectRuntime,
     machineBases,
+    (entry) => {
+      const target: OptionTarget = {
+        spec: entry.use,
+        bases: machineBases,
+        slot: 'runtime',
+        alias: entry.alias,
+        entries:
+          entry.with !== undefined
+            ? [{ scope: 'machine', value: entry.with }]
+            : [],
+      };
+      aliasTargets.set(`runtime:${entry.alias}`, target);
+      addonOptions.record(target);
+      return addonOptions.resolve(target);
+    },
   ).catch((error: Error) => {
     throw new Error(`${configPath}: ${error.message}`);
   });
@@ -742,7 +879,52 @@ export async function loadConductorConfig(
         candidate.alias === undefined || last.get(candidate.alias) === index,
     );
   };
-  let candidates = dedupeCandidates(wired.agents);
+  const seenLoosening = new Set<string>();
+  /** The candidates `entry` publishes with the options of `target`. */
+  const discoverAgents = async (
+    entry: AddonEntry,
+    target: OptionTarget,
+  ): Promise<AgentCandidate[]> => {
+    const { options, shared } = addonOptions.agent(target);
+    warnProjectLoosening(configPath, shared.project, seenLoosening);
+    return narrowConductorContributions(
+      await discoverAddons(
+        [withOptions(entry, options)],
+        'conductor',
+        target.bases,
+        {
+          only: ['agents'],
+          expandNested: false,
+          agentGlobals: { [SHARED_SECURITY_KEY]: shared },
+        },
+      ),
+    ).agents;
+  };
+  const aliasOf = (candidate: AgentCandidate) =>
+    candidate.alias ?? candidate.agent.id;
+  /** Record an agent instance; its addon is what `agent:<alias>` options name. */
+  const recordAgent = (target: OptionTarget, alias: string) => {
+    aliasTargets.set(`agent:${alias}`, target);
+    addonOptions.record({ ...target, alias });
+  };
+  const addonAgents: AgentCandidate[] = [];
+  for (const addon of effectiveAddons) {
+    if (slotOf.get(addon) !== 'agent') continue;
+    const target = targetOf(addon);
+    for (const candidate of await discoverAgents(addon.entry, target)) {
+      const alias = aliasOf(candidate);
+      recordAgent(target, alias);
+      // An alias with options of its own is built again with them.
+      addonAgents.push(
+        addonOptions.hasAlias('agent', alias)
+          ? ((await discoverAgents(addon.entry, { ...target, alias })).find(
+              (again) => aliasOf(again) === alias,
+            ) ?? candidate)
+          : candidate,
+      );
+    }
+  }
+  let candidates = dedupeCandidates(addonAgents);
   const catalog = policy?.catalog;
   if (catalog !== undefined && !Array.isArray(catalog))
     throw new Error('agents.catalog must be an array');
@@ -759,24 +941,30 @@ export async function loadConductorConfig(
       (typeof entry.alias !== 'string' || !entry.alias.trim())
     )
       throw new Error(`agents.catalog[${index}].alias must be non-empty`);
-    const contribution = narrowConductorContributions(
-      await discoverAddons(
-        [
-          {
-            use: harness,
-            ...(entry.with !== undefined ? { with: entry.with } : {}),
-          },
-        ],
-        'conductor',
-        machineBases,
-        { only: ['agents'], agentGlobals },
-      ),
-    ).agents;
     const alias =
       typeof entry.alias === 'string' ? entry.alias.trim() : undefined;
+    // The catalog entry's `with` is machine alias level; it does not inherit
+    // the addons[] entry's.
+    const target: OptionTarget = {
+      spec: harness,
+      bases: machineBases,
+      slot: 'agent',
+      ...(alias ? { alias } : {}),
+      entries:
+        entry.with !== undefined
+          ? [{ scope: 'machine', value: entry.with }]
+          : [],
+    };
+    let contribution = await discoverAgents({ use: harness }, target);
     if (!alias && contribution.length > 1)
       throw new Error(
         `agents.catalog[${index}] harness '${harness}' publishes multiple candidates; name an alias`,
+      );
+    const published = contribution[0]?.alias;
+    if (!alias && published && addonOptions.hasAlias('agent', published))
+      contribution = await discoverAgents(
+        { use: harness },
+        { ...target, alias: published },
       );
     const selected = alias
       ? (contribution.find((candidate) => candidate.alias === alias) ??
@@ -791,6 +979,7 @@ export async function loadConductorConfig(
       throw new Error(
         `agents.catalog[${index}] resolves a candidate without an alias`,
       );
+    recordAgent(target, overlaid.alias);
     const existing = candidates.findIndex(
       (candidate) => candidate.alias === overlaid.alias,
     );
@@ -811,6 +1000,8 @@ export async function loadConductorConfig(
   const declaredAliases = candidates.map(
     (candidate) => candidate.alias as string,
   );
+  // Every alias is declared now (before agents.enabled/disabled filter them).
+  addonOptions.checkAliases(aliasTargets);
   const readAliasList = (key: 'enabled' | 'disabled'): string[] => {
     const value = policy?.[key];
     if (value === undefined) return [];
@@ -882,6 +1073,9 @@ export async function loadConductorConfig(
     ...(remote ? { remote } : {}),
     slot_sources: slotSources,
     slot_packages: slotPackages,
+    ...(addonOptions.report.length > 0
+      ? { addon_options: addonOptions.report }
+      : {}),
     executor,
     agents: candidates,
     enabled_agents: enabledAgents,

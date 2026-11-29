@@ -8,6 +8,7 @@ import type { AgentRoutes } from '@bakers-build/core';
 import type { DropSHPlugin } from 'dropsh/plugin';
 import type { ResolvedBbProjectContext } from './bakers-project-context.js';
 import type { BbProjectSelection } from './cli/project-context.js';
+import type { AddonOptionsReport } from './plugins/addon-options.js';
 import type { MarketplaceDeclaration } from './plugins/agent-home.js';
 import type { HookListener } from './plugins/executor.js';
 import type { LoadedInbox } from './plugins/message.js';
@@ -106,6 +107,8 @@ export interface ConductorSettings {
   slot_sources?: Partial<SlotSources>;
   /** The package each slot named with `use`; addon-discovered slots have none. */
   slot_packages?: Partial<Record<keyof SlotSources, string>>;
+  /** Each addon instance's effective options with their levels, for `bakers conductor check`. */
+  addon_options?: AddonOptionsReport[];
 }
 
 /** Where a resolved server, executor or worktree plugin came from. */

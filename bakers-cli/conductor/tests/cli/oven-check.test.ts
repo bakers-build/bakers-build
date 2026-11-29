@@ -135,6 +135,45 @@ describe('bakers conductor check / start sandbox report', () => {
     ]);
   });
 
+  it('check prints the options of each addon instance with levels and lost project values', async () => {
+    await buildConductorProgram({
+      remote: new FakeBbRemote(),
+      config: {
+        ...makeConfig(),
+        addon_options: [
+          {
+            addon: '@bakers-build/addon-runtime-docker',
+            alias: 'runtime:docker',
+            values: [
+              { path: 'image', value: 'm:1', level: 'machine alias' },
+              { path: 'mounts', value: ['/srv/a'], level: 'project addon' },
+              { path: 'network', value: 'host', level: 'default' },
+            ],
+            lost: [
+              {
+                path: 'image',
+                value: 'p:1',
+                level: 'project addon',
+                by: 'machine alias',
+              },
+            ],
+          },
+          { addon: '@bakers-build/addon-forge', values: [], lost: [] },
+        ],
+      },
+      agents: [agent('codex', { ok: true })],
+    }).parseAsync(['conductor', 'check'], { from: 'user' });
+    expect(out).toEqual([
+      ...SLOTS,
+      'options @bakers-build/addon-runtime-docker (runtime:docker):',
+      '  image = "m:1" (machine alias)',
+      '  mounts = ["/srv/a"] (project addon)',
+      '  network = "host" (default)',
+      '  lost: image = "p:1" (project addon), machine alias wins',
+      'codex: sandbox ok',
+    ]);
+  });
+
   it('start warns about the sandbox and still launches the conductor', async () => {
     const spawner = fakeSpawn();
     await run(

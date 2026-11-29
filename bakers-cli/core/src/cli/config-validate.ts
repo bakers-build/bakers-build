@@ -448,16 +448,23 @@ export function addonOptionsSchemaProblems(
   return problemsOf(validate.errors ?? []);
 }
 
-/** The keys an addon's options schema declares, `$ref`'d slot keys included; undefined without a schema. */
+/**
+ * The keys an addon's options schema declares, `$ref`'d slot keys included,
+ * each with its schema `default` (undefined when none); undefined without a schema.
+ */
 export function addonOptionKeys(
   spec: string,
   bases: string[],
-): Set<string> | undefined {
+): Map<string, unknown> | undefined {
   const path = resolveModuleEslintStyle(`${spec}/options.schema.json`, bases);
   if (!path) return undefined;
-  const keys = new Set<string>();
-  const collect = (schema: { properties?: object; $ref?: string }) => {
-    for (const key of Object.keys(schema.properties ?? {})) keys.add(key);
+  const keys = new Map<string, unknown>();
+  const collect = (schema: {
+    properties?: Record<string, { default?: unknown }>;
+    $ref?: string;
+  }) => {
+    for (const [key, property] of Object.entries(schema.properties ?? {}))
+      if (!keys.has(key)) keys.set(key, property?.default);
     const ref = schema.$ref
       ? configAjv().getSchema(schema.$ref)?.schema
       : undefined;

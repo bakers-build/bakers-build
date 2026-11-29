@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findConfigProjectBbDir, homeBbDir } from '../cli/bakers-dir.js';
 import type { ConductorLogger } from '../core/logger.js';
-import { layerOptions } from './addon-options.js';
+import { layerOptions, type OptionLevel } from './addon-options.js';
 import {
   AddonUnresolvedError,
   discoverAddons,
@@ -252,23 +252,40 @@ export function projectConductorConfigPath(
   return existsSync(path) ? path : undefined;
 }
 
-/** A config file's `addons[]`, or `[]` when the file is absent or broken. */
-export async function readConfigAddons(path: string): Promise<AddonEntry[]> {
-  if (!existsSync(path)) return [];
+/** A config file's default export, or `{}` when the file is absent or broken. */
+async function readConfigFile(path: string): Promise<Record<string, unknown>> {
+  if (!existsSync(path)) return {};
   try {
     // Cache-bust so a re-read within one process sees an edited file.
     const mod = await import(`${pathToFileURL(path).href}?t=${Date.now()}`);
-    const addons = (mod.default as { addons?: unknown } | undefined)?.addons;
-    return Array.isArray(addons) ? (addons as AddonEntry[]) : [];
+    return typeof mod.default === 'object' && mod.default !== null
+      ? (mod.default as Record<string, unknown>)
+      : {};
   } catch {
-    return [];
+    return {};
   }
+}
+
+/** A config file's `addons[]`, or `[]` when the file is absent or broken. */
+export async function readConfigAddons(path: string): Promise<AddonEntry[]> {
+  const { addons } = await readConfigFile(path);
+  return Array.isArray(addons) ? (addons as AddonEntry[]) : [];
+}
+
+/** A config file's `options.addons[spec]`, if any. */
+async function readAddonOptions(path: string, spec: string): Promise<unknown> {
+  const { options } = await readConfigFile(path);
+  const addons = (options as { addons?: Record<string, unknown> } | undefined)
+    ?.addons;
+  return addons?.[spec];
 }
 
 /**
  * The effective entry for one addon package from `machine.config.js` and the
- * nearest project `.bakers/project.config.js` above `cwd` (or `projectPath`).
- * `bases` are appended to each scope's own (e.g. the caller's install).
+ * nearest project `.bakers/project.config.js` above `cwd` (or `projectPath`),
+ * its `with` layered with each file's `options.addons` value (project entry,
+ * project options, machine entry, machine options). The options block alone
+ * activates nothing. `bases` are appended to each scope's own (e.g. the caller's install).
  */
 export async function readEffectiveAddon(
   spec: string,
@@ -303,7 +320,22 @@ export async function readEffectiveAddon(
       (e) => (typeof e === 'string' ? e : e?.use) === spec,
     );
   const { addons } = await scopeAddons(inputs, { unresolved: 'skip' });
-  return addons.find((a) => normalizeEntry(a.entry).spec === spec);
+  const found = addons.find((a) => normalizeEntry(a.entry).spec === spec);
+  if (!found) return undefined;
+  const levels: OptionLevel[] = [];
+  for (const input of [...inputs].reverse()) {
+    const own = found.layers
+      ? found.layers.find((l) => l.scope === input.scope)?.value
+      : found.scope === input.scope
+        ? entryWith(found.entry)
+        : undefined;
+    levels.push(
+      { level: input.scope, value: own },
+      { level: input.scope, value: await readAddonOptions(input.path, spec) },
+    );
+  }
+  const { value } = layerOptions(levels);
+  return { ...found, entry: withReplaced(found.entry, value) };
 }
 
 /** Preset declarations used by synchronous config planning; no accumulators run. */

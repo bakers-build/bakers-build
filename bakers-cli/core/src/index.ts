@@ -237,6 +237,7 @@ export {
   AddonUnresolvedError,
   discoverAddons,
   loadAddonPreset,
+  normalizeEntry,
   type ResolvedConductorSlots,
   resolveConductorSlots,
 } from './plugins/discover-addons.js';
