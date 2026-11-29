@@ -31,6 +31,8 @@ final class ListingRowsConfigTest extends UnitTestCase {
       'default' => ['bb_conductor', 'list_item', 'bb_rows'],
       'project_list' => ['bb_conductor', 'list_item', 'bb_rows'],
       'user_list' => ['bb_conductor', 'list_item', 'bb_rows'],
+      'board' => ['bb_conductor', 'list_item_board', 'bb_rows'],
+      'machine_conductors' => ['bb_conductor', 'list_item_machine', 'bb_rows'],
     ],
     'conductor_tickets' => ['default' => ['bb_ticket', 'list_item_compact', 'bb_rows']],
     'groups' => ['default' => ['bb_group', 'list_item', 'bb_rows']],

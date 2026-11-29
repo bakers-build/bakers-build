@@ -157,50 +157,6 @@ final class EntitySchemaHooks {
       'area' => ['id' => 'bb_contextual_empty'],
     ];
 
-    // Counts of what references a project, a group or a conductor, for their
-    // listings: a small icon badge each, with a tooltip saying what is counted.
-    $open = ['closed' => 0];
-    foreach ([
-      [
-        'bb_project', 'open_tickets', 'Open tickets', 'bb_ticket', 'project_id', $open,
-        'ticket', 'neutral', '1 open ticket', '@count open tickets',
-      ],
-      [
-        'bb_project', 'conductor_tickets', 'Open tickets with a conductor', 'bb_ticket', 'project_id',
-        $open + ['conductor_id' => ['operator' => 'IS NOT NULL']], 'conductor', 'lease',
-        '1 open ticket with a conductor', '@count open tickets with a conductor',
-      ],
-      [
-        'bb_conductor', 'open_tickets', 'Open tickets', 'bb_ticket', 'conductor_id', $open,
-        'ticket', 'neutral', '1 open ticket', '@count open tickets',
-      ],
-      [
-        'bb_project', 'closed_tickets', 'Closed tickets', 'bb_ticket', 'project_id', ['closed' => 1],
-        'check', 'neutral', '1 closed ticket', '@count closed tickets',
-      ],
-      [
-        'bb_group', 'projects', 'Projects', 'bb_project', 'group_id', [],
-        'project', 'neutral', '1 project', '@count projects',
-      ],
-    ] as [$table, $key, $title, $entity_type, $field, $conditions, $icon, $tone, $singular, $plural]) {
-      if (isset($data[$table])) {
-        $data[$table][$key] = [
-          'title' => $title,
-          'help' => new TranslatableMarkup('How many entities reference this one.'),
-          'field' => [
-            'id' => 'bb_reference_count',
-            'count_entity_type' => $entity_type,
-            'count_field' => $field,
-            'conditions' => $conditions,
-            'icon' => $icon,
-            'tone' => $tone,
-            'singular' => $singular,
-            'plural' => $plural,
-          ],
-        ];
-      }
-    }
-
     // Core's combined-fields filter, with the LIKE escape clause it drops.
     if (isset($data['views']['combine']['filter'])) {
       $data['views']['combine']['filter']['id'] = 'bb_combine';

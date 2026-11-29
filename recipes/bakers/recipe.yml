@@ -550,6 +550,8 @@ config:
       - core.entity_view_mode.bb_machine.list_item
       - core.entity_view_mode.bb_conductor.list_item
       - core.entity_view_mode.bb_ticket.list_item_compact
+      - core.entity_view_mode.bb_conductor.list_item_board
+      - core.entity_view_mode.bb_conductor.list_item_machine
       - core.entity_view_mode.bb_run.list_item
       - core.entity_view_mode.bb_ticket.list_item
       # The project detail's Overview body (BB-628); its display ships in

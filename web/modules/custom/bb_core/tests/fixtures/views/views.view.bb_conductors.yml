@@ -93,19 +93,6 @@ display:
           group_rows: true
           multi_type: separator
           separator: ', '
-        utilization:
-          id: utilization
-          table: bb_conductor
-          field: utilization
-          relationship: none
-          group_type: group
-          admin_label: ''
-          plugin_id: bb_conductor_utilization
-          label: Load
-          exclude: false
-          alter:
-            alter_text: false
-          element_label_colon: true
         last_seen:
           id: last_seen
           table: bb_conductor
@@ -224,7 +211,6 @@ display:
             owner_user_id: owner_user_id
             label: label
             status: status
-            utilization: utilization
             last_seen: last_seen
             operations: operations
           default: label
@@ -245,12 +231,6 @@ display:
             status:
               sortable: true
               default_sort_order: asc
-              align: ''
-              separator: ''
-              empty_column: false
-              responsive: ''
-            utilization:
-              sortable: false
               align: ''
               separator: ''
               empty_column: false

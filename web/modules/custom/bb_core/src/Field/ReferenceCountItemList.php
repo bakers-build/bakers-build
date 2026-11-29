@@ -30,6 +30,7 @@ final class ReferenceCountItemList extends FieldItemList implements CacheableDep
       ['closed' => 0, 'conductor_id' => ['operator' => 'IS NOT NULL']],
     ],
     'bb_project.closed_tickets' => ['bb_ticket', 'project_id', ['closed' => 1]],
+    'bb_conductor.open_tickets' => ['bb_ticket', 'conductor_id', ['closed' => 0]],
   ];
 
   /**
