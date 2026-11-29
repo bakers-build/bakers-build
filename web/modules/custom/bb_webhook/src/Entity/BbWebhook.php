@@ -134,11 +134,11 @@ final class BbWebhook extends BbContentEntityBase implements BbWebhookInterface 
       ->setDisplayConfigurable('view', TRUE);
     $fields['url'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('URL'))
-      ->setDescription(new TranslatableMarkup('The HTTPS endpoint that receives the signed POST.'))
+      ->setDescription(new TranslatableMarkup('The http:// or https:// endpoint that receives the signed POST.'))
       ->setRequired(TRUE)
       ->setSetting('max_length', 2048)
       ->addPropertyConstraints('value', [
-        'Regex' => ['pattern' => '#^https://#', 'message' => 'The URL must start with https://.'],
+        'Regex' => ['pattern' => '#^https?://#', 'message' => 'The URL must start with http:// or https://.'],
       ])
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayConfigurable('view', TRUE);

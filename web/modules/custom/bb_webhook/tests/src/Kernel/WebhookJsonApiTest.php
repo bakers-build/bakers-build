@@ -88,6 +88,17 @@ final class WebhookJsonApiTest extends WebhookKernelTestBase {
   }
 
   /**
+   * A plain http endpoint is created and stored as sent.
+   */
+  public function testCreateWithHttpUrl(): void {
+    $document = $this->createDocument('a', 'plain-hook');
+    $document['data']['attributes']['url'] = 'http://hooks.example.com/plain-hook';
+    [$status, $document] = $this->jsonApi('POST', self::PATH, $this->uid1Token('a'), $document);
+    self::assertSame(201, $status, (string) json_encode($document['errors'] ?? []));
+    self::assertSame('http://hooks.example.com/plain-hook', $this->reload($document['data']['id'])->getUrl());
+  }
+
+  /**
    * Name, URL, secret and enabled change; the scope does not.
    */
   public function testPatchEditableAndScopeImmutable(): void {

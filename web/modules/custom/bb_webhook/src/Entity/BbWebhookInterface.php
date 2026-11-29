@@ -7,7 +7,7 @@ namespace Drupal\bb_webhook\Entity;
 use Drupal\bb_core\Entity\BbContentEntityInterface;
 
 /**
- * A signed HTTPS endpoint for the ticket activities of one scope.
+ * A signed HTTP(S) endpoint for the ticket activities of one scope.
  *
  * The scope is a project (`project_id`), a group (`group_id`) or, with
  * neither, the workspace (`workspace_id`, always set). It never changes after
@@ -16,7 +16,7 @@ use Drupal\bb_core\Entity\BbContentEntityInterface;
 interface BbWebhookInterface extends BbContentEntityInterface {
 
   /**
-   * The endpoint, always `https://`.
+   * The endpoint, `http://` or `https://`.
    */
   public function getUrl(): string;
 
