@@ -182,6 +182,15 @@ describe('runtime-docker wrap', () => {
     await expect(rt.wrap(launch())).rejects.toThrow(/fake hint/);
   });
 
+  it('runs the operator image', async () => {
+    const out = await dockerRuntime(
+      { image: 'ghcr.io/acme/php:8.3' },
+      deps(),
+    ).wrap(launch());
+    expect(out.command).toMatch(/^'?docker'? 'run'/);
+    expect(out.command).toContain("'ghcr.io/acme/php:8.3'");
+  });
+
   it('requires installation metadata only for the default image', async () => {
     await expect(
       dockerRuntime({}, deps()).wrap(launch({ installCommand: undefined })),

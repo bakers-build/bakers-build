@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bakers.build/schema/runtime-options.schema.json",
+  "title": "Runtime slot keys",
+  "description": "The keys the `runtime` block of machine.config.js and project.config.js sets for every runtime addon that reads them. A runtime addon's options.schema.json declares the keys it reads by $ref.",
+  "type": "object",
+  "properties": {
+    "image": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Your container image, used for every agent and never built. Default: the shipped image, built on first use."
+    },
+    "shared": {
+      "type": "boolean",
+      "default": false,
+      "description": "Run clones borrow the parent repository's objects (git clone --shared) instead of copying them, for every workspace addon. Faster and smaller, but never prune or repack the parent with -d while a run is open."
+    }
+  }
+}

@@ -184,6 +184,10 @@ export async function scopeAddons(
       }
       const project = entryWith(entry);
       const machine = entryWith(winner.entry);
+      if (loaded.preset.mergeWith)
+        warn(
+          `warning: '${spec}' is listed in both ${winner.path} and ${input.path}; merging their with through the addon's mergeWith is deprecated and will be removed — set each option in one file`,
+        );
       const merged = loaded.preset.mergeWith
         ? loaded.preset.mergeWith(project, machine)
         : machine !== undefined

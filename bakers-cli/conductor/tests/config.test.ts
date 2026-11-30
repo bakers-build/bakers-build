@@ -1927,9 +1927,9 @@ export default {
     );
   });
 
+  // `agents` is the project's agent slot block now (slot keys only).
   it.each([
     'agent',
-    'agents',
     'default_agent',
     'agent_routes',
   ])('rejects the old project key %s as an unknown key', async (key) => {

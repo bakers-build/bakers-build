@@ -106,6 +106,21 @@ export interface ConductorSettings {
   slot_sources?: Partial<SlotSources>;
   /** The package each slot named with `use`; addon-discovered slots have none. */
   slot_packages?: Partial<Record<keyof SlotSources, string>>;
+  /** Each slot key's value, its source and the addons that read it (`bakers conductor check`). */
+  slot_options?: SlotKeyReport[];
+  /** Project slot values the machine's `allow` does not list. */
+  slot_options_rejected?: { slot: OptionSlot; key: string; value: unknown }[];
+}
+
+export type OptionSlot = 'agent' | 'runtime';
+
+export interface SlotKeyReport {
+  slot: OptionSlot;
+  key: string;
+  value: unknown;
+  source: 'machine' | 'project' | 'default';
+  /** The active addons whose options schema declares the key. */
+  readers: string[];
 }
 
 /** Where a resolved server, executor or worktree plugin came from. */
