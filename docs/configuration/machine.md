@@ -33,20 +33,21 @@ export default {
 | `label` | Required display name for people, never a key. `bakers init` asks for it (default: the short hostname, used without a prompt when there is no terminal) or takes `--label`. It names the machine on the server when the machine first registers, and a machine still named after its `machine_id` on its next start; rename it there afterwards. |
 | `addons` | This host's addons: a package name or `{ use, alias?, with? }`, the same shape as the project's `addons`. Agent harnesses go here as agent candidates; with none, the catalog is empty and the conductor fails to load. Any addon whose page allows the machine file may go here too, for example `@bakers-build/addon-bakers-ui-artifacts` or `@bakers-build/addon-ports`. An entry in a file its addon does not allow is not loaded. `with` is checked against the addon's options schema. See [Configure addons](/addons/configure-addons). |
 | `addons[].use`, `addons[].alias`, `addons[].with`, `addons[].priority` | An entry's package name, its alias, its options (`with`) and an optional `priority` function. |
-| `agents` | Object, described [below](#agents). An array is invalid. |
+| `agents` | Object, [below](#agents); not an array. |
 | `agents.catalog` | Extra aliases `{ harness, alias?, with? }` built from installed harnesses. |
 | `agents.catalog[].harness`, `agents.catalog[].alias`, `agents.catalog[].with` | The installed harness package, the alias it is offered as, and its options. |
-| `agents.enabled` | Aliases to keep; omitted keeps all. |
+| `agents.enabled` | Aliases to keep (default all). |
 | `agents.disabled` | Aliases to drop. |
 | `agents.routes` | Named routes from workflow states (or `'*'`) to aliases. |
 | `agents.routes.default` | The automatic route, applied without a route label. `agents.routes.default['*']` is the default agent; without it the first enabled alias is. |
 | `agents.select` | Optional function `(candidates, ticket) => alias`; see [Slot catalogs](/configuration/slot-catalogs). |
-| `runtime` | Optional; the keys below only. Without a catalog, `addons[]` is the preset. |
+| `runtime` | Optional. Without a catalog, `addons[]` is the preset. |
 | `runtime.catalog`, `runtime.catalog[].alias`, `runtime.catalog[].use`, `runtime.catalog[].with` | Entries `{ alias, use, with? }`. |
 | `runtime.routes` | Named routes, as for agents. |
 | `runtime.select` | Optional function `(candidates, ticket) => alias`. |
 | `runtime.allow_unsandboxed` | Boolean, default `false`. |
-| `agents.<key>`, `runtime.<key>`, `agents.allow`, `runtime.allow` | [Slot keys](/configuration/slot-catalogs#slot-keys), and those a project may change. |
+| `agents.args`, `agents.model`, `agents.effort`, `agents.permissions`, `agents.sandbox`, `agents.sandbox.trusted_commands`, `agents.sandbox.deny_read`, `agents.sandbox.allow_write`, `agents.sandbox.network`, `agents.sandbox.mcp_servers`, `agents.config`, `agents.env_deny`, `runtime.image`, `runtime.shared` | [Slot keys](/configuration/slot-catalogs#slot-keys). |
+| `agents.allow`, `runtime.allow` | Keys a project may change. |
 | `tunnel` | Optional literal boolean, default `false`. See [below](#preview-link-tunnels). |
 | `connection_url` | Optional SSH or HTTPS address of this host, or `null` to clear the saved one. See [below](#connection-address). |
 | `permissions` | Deprecated (warns); use `agents.permissions`. Run permissions for every agent on this host, layered as [Shared run security](/provision/security/shared-settings) describes. |
