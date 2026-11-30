@@ -348,7 +348,34 @@ When('I open the first submission entry details', async ({ page }) => {
 });
 
 Then('the submission total is {string}', async ({ page }, total: string) => {
-  await expect(page.getByRole('table').getByRole('row').last().getByRole('cell').last()).toHaveText(total);
+  // The value, not the column label a stacked cell also carries.
+  await expect(page.getByRole('table').getByRole('row').last().getByRole('cell').last().locator('[data-sheet-sum]')).toHaveText(total);
+});
+
+Then('every submission time and total is on screen and uncovered', async ({ page }) => {
+  const values = page.locator('form [data-sheet-sum], form input[aria-label="Duration (hours:minutes)"]');
+  expect(await values.count()).toBeGreaterThan(0);
+  for (const value of await values.all()) {
+    // Scroll the page vertically only: reaching a value sideways is the failure.
+    const hidden = await value.evaluate((el) => {
+      window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - window.innerHeight / 2);
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height) return 'has no size';
+      if (box.left < 0 || box.right > window.innerWidth) return `ends outside the viewport (${box.left}–${box.right})`;
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return top && el.contains(top) ? '' : `is covered by ${top?.tagName}`;
+    });
+    expect(hidden, await value.evaluate((el) => el.outerHTML.slice(0, 120))).toBe('');
+  }
+});
+
+Then('every submission entry title is on screen', async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  for (const title of await page.locator('[data-submission-entry] > summary').all()) {
+    const box = await title.boundingBox();
+    expect(box !== null && box.width > 0 && box.x >= 0 && box.x + box.width <= width).toBe(true);
+  }
+  expect(await page.locator('[data-submission-entry] > summary').count()).toBeGreaterThan(0);
 });
 
 When('I save the submission', async ({ page }) => {
