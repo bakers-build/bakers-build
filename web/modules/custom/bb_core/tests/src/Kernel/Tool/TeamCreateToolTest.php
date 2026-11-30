@@ -53,6 +53,7 @@ final class TeamCreateToolTest extends BakersToolTestBase {
     $this->container->get('current_user')->setAccount($service);
     $team = $this->createTeam('Automation');
     self::assertSame($service->id(), $team->get('owner_user_id')->target_id);
+    self::assertTrue($this->container->get('og.membership_manager')->isMember($team, (int) $service->id()));
   }
 
   /**
