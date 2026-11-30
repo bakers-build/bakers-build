@@ -506,7 +506,7 @@
     label. The opaque sticky header column would otherwise cover the values
     of a table that scrolls inside its container. `thead` stays for assistive
     technology; empty cells disappear. #}
-{% set stack_cell = stack ? 'max-lg:h-auto max-lg:py-inline-xs max-lg:border-b-0 max-lg:empty:hidden' : '' %}
+{% set stack_cell = stack ? 'max-lg:h-auto max-lg:py-inline max-lg:border-b-0 max-lg:empty:hidden' : '' %}
 {% set stack_row_header = stack ? 'max-lg:relative max-lg:basis-full max-lg:whitespace-normal' : '' %}
 {% set stack_value = stack ? 'max-lg:inline-flex max-lg:items-baseline max-lg:gap-inline-xs' : '' %}
 {% set table_attributes = (attributes ?: create_attribute()).addClass(['w-full', 'border-collapse', 'text-body']).addClass(stack ? ['max-lg:block'] : []) %}
@@ -564,7 +564,7 @@
     {% for row in rows %}
       {% set row_classes = ['group', 'transition-colors', 'duration-fast', 'hover:bg-app'] %}
       {% if row.accent in ['wait', 'critical'] %}{% set row_classes = row_classes|merge(['bg-state-unassigned-tint']) %}{% endif %}
-      {% if stack %}{% set row_classes = row_classes|merge(['max-lg:flex', 'max-lg:flex-wrap', 'max-lg:items-baseline', 'max-lg:border-b', 'max-lg:border-border-2']) %}{% endif %}
+      {% if stack %}{% set row_classes = row_classes|merge(['max-lg:flex', 'max-lg:flex-wrap', 'max-lg:items-baseline', 'max-lg:py-inline-xs', 'max-lg:border-b', 'max-lg:border-border-2']) %}{% endif %}
       <tr data-table-row class="{{ row_classes|join(' ') }}"{% if row.url %} data-row-url="{{ row.url }}"{% endif %}>
         {% for column in columns %}
           {%- set c = row.cells[column.key]|default(null) -%}
