@@ -20,7 +20,7 @@ bakers tools [<global options>] [<wire name>] [--schema] [--data <json|@file>] [
 | `bakers tools <wire name> --data '<json>'` | Call it with inline JSON arguments |
 | `bakers tools <wire name> --param key=value` | Set one argument; repeatable, and wins over the same key in `--data` |
 
-Prefer `--data @file` for anything beyond a one-word value, so Markdown bodies survive without shell quoting.
+Use `--data @file` beyond one-word values; it avoids shell quoting.
 
 ## Global options
 
@@ -61,6 +61,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_group_list` | `workspace`; optional `group` | A workspace's groups, or one group's subgroups |
 | `bakers_group_create` | `workspace`, `name`; optional `description` | Create a group |
 | `bakers_team_list` | `workspace` | A workspace's teams |
+| `bakers_team_create` | `workspace`, `name` | Create a team |
 | `bakers_team_members` | `team` | A team's members and roles |
 | `bakers_project_list` | optional `workspace`, `group`, `query` | Projects you can reach, with `key` and `uuid` |
 | `bakers_project_read` | `project` (prefix or UUID) | One project: group, teams, repository, coder configuration, environments |
