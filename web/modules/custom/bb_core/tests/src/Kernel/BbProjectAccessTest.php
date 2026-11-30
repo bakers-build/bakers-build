@@ -56,7 +56,7 @@ final class BbProjectAccessTest extends KernelTestBase {
    */
   public function testGranularProjectAccess(): void {
     $project = \Drupal::entityTypeManager()->getStorage('bb_project')
-      ->create(['name' => 'p1']);
+      ->create(['name' => 'p1', 'teams' => [1]]);
     $this->assertInstanceOf(ContentEntityInterface::class, $project);
     $project->save();
 

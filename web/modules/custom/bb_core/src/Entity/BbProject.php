@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\EntityViewBuilder;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\bb_core\Field\ReferenceCountItemList;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\views\EntityViewsData;
 use Drupal\bb_core\Access\BbProjectAccessControlHandler;
@@ -310,6 +311,13 @@ final class BbProject extends BbContentEntityBase implements BbProjectInterface,
    */
   public function isPrivate(): bool {
     return $this->get('teams')->isEmpty();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function isPrivateFrom(AccountInterface $account): bool {
+    return $this->isPrivate() && (int) $this->getOwnerId() !== (int) $account->id();
   }
 
   /**

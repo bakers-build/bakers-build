@@ -13,7 +13,6 @@ use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\user\EntityOwnerInterface;
 
 /**
@@ -233,11 +232,6 @@ final class BbRankEntityFence {
    */
   private function ownedWorkspace(array $groups, EntityInterface $entity, string $operation, AccountInterface $account): ?EntityInterface {
     if ($operation !== 'delete' || !in_array($entity->getEntityTypeId(), ['bb_project', 'bb_group'], TRUE) || $account->isAnonymous()) {
-      return NULL;
-    }
-    // Another user's private project is not the workspace owner's to delete.
-    if ($entity instanceof BbProjectInterface && $entity->isPrivate()
-      && $entity instanceof EntityOwnerInterface && (int) $entity->getOwnerId() !== (int) $account->id()) {
       return NULL;
     }
     foreach ($groups as $group) {

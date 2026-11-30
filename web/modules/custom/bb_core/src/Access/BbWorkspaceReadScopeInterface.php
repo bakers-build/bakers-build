@@ -113,11 +113,8 @@ interface BbWorkspaceReadScopeInterface {
    *   A bb_project entity query.
    * @param \Drupal\Core\Session\AccountInterface $account
    *   The reading account, whose own private projects stay in.
-   *
-   * @return \Drupal\Core\Entity\Query\QueryInterface
-   *   The same query.
    */
-  public function excludeOthersPrivateProjects(QueryInterface $query, AccountInterface $account): QueryInterface;
+  public function excludeOthersPrivateProjects(QueryInterface $query, AccountInterface $account): void;
 
   /**
    * Whether the account bypasses the read scope for an entity type.

@@ -9,7 +9,6 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\og\MembershipManagerInterface;
-use Drupal\user\EntityOwnerInterface;
 
 /**
  * Decides whether a filter entity lies in a workspace, project or user scope.
@@ -62,9 +61,7 @@ final class WorkspaceFilterScope {
    * Whether a project is private to another user than the current one.
    */
   private function isOthersPrivate(EntityInterface $project): bool {
-    return $project instanceof BbProjectInterface && $project->isPrivate()
-      && $project instanceof EntityOwnerInterface
-      && (int) $project->getOwnerId() !== (int) $this->currentUser->id();
+    return $project instanceof BbProjectInterface && $project->isPrivateFrom($this->currentUser);
   }
 
   /**

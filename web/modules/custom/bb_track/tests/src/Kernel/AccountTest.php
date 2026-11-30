@@ -30,7 +30,7 @@ final class AccountTest extends WorkTimeTestBase {
     // A team without the peer: the lead sees the project, the peer does not.
     $team = $types->getStorage('bb_team')->create([
       'name' => 'Lead crew',
-      'workspace_id' => $this->project->get('group_id')->entity->get('workspace_id')->target_id,
+      'workspace_id' => $this->fixtureWorkspace()->id(),
       'owner_user_id' => $this->project->get('owner_user_id')->target_id,
     ]);
     $team->save();

@@ -29,6 +29,11 @@ final class BbProjectAccessControlHandler extends EntityAccessControlHandler {
     if (!$parent->isNeutral()) {
       return $parent;
     }
+    if ($entity instanceof BbProjectInterface && $entity->isPrivateFrom($account)) {
+      // Wins over every grant, the fence's workspace-owner delete included.
+      return AccessResult::forbidden("A private project is only its creator's.")
+        ->cachePerUser()->addCacheableDependency($entity);
+    }
     if ($operation === 'delete') {
       // A workspace lead deletes any project, others their own; the
       // workspace owner's delete is added by BbRankEntityFence.
@@ -55,8 +60,7 @@ final class BbProjectAccessControlHandler extends EntityAccessControlHandler {
     $result = parent::checkFieldAccess($operation, $field_definition, $account, $items);
     $project = $items?->getEntity();
     if ($operation === 'edit' && $field_definition->getName() === 'teams' && $project !== NULL && !$project->isNew()) {
-      $own_private = $project instanceof BbProjectInterface && $project->isPrivate()
-        && $project instanceof EntityOwnerInterface && (int) $project->getOwnerId() === (int) $account->id();
+      $own_private = $project instanceof BbProjectInterface && $project->isPrivate() && !$project->isPrivateFrom($account);
       return AccessResult::forbiddenIf(
         !$own_private && !$account->hasPermission('administer bakers') && !$account->hasPermission('edit bb_project'),
         'Only a project editor changes its teams.',

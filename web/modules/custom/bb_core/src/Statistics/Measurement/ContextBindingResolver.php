@@ -143,7 +143,8 @@ final class ContextBindingResolver {
     $query = $this->entityTypeManager->getStorage('bb_project')->getQuery()
       ->accessCheck(FALSE)
       ->condition('group_id.entity.workspace_id', $context->id());
-    $ids = $this->readScope->excludeOthersPrivateProjects($query, $this->currentUser)->execute();
+    $this->readScope->excludeOthersPrivateProjects($query, $this->currentUser);
+    $ids = $query->execute();
     return array_map('intval', array_values($ids));
   }
 

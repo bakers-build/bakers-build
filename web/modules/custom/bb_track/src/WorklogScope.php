@@ -232,7 +232,8 @@ final class WorklogScope {
     $query = $this->entityTypeManager->getStorage('bb_project')->getQuery()
       ->accessCheck(FALSE)
       ->condition('group_id.entity.workspace_id', $workspace_id);
-    $ids = $this->readScope->excludeOthersPrivateProjects($query, $account)->execute();
+    $this->readScope->excludeOthersPrivateProjects($query, $account);
+    $ids = $query->execute();
     return array_map('intval', array_values($ids));
   }
 

@@ -187,8 +187,8 @@ final class BbWorkspaceReadScope implements BbWorkspaceReadScopeInterface {
   /**
    * {@inheritdoc}
    */
-  public function excludeOthersPrivateProjects(QueryInterface $query, AccountInterface $account): QueryInterface {
-    return $query->condition($query->orConditionGroup()
+  public function excludeOthersPrivateProjects(QueryInterface $query, AccountInterface $account): void {
+    $query->condition($query->orConditionGroup()
       ->exists(self::PROJECT_TEAMS_FIELD)
       ->condition('owner_user_id', (int) $account->id()));
   }
@@ -281,7 +281,8 @@ final class BbWorkspaceReadScope implements BbWorkspaceReadScopeInterface {
     $query = $this->entityTypeManager->getStorage('bb_project')->getQuery()
       ->accessCheck(FALSE)
       ->condition(self::PROJECT_WORKSPACE_CONDITION, $workspace_ids, 'IN');
-    return $this->normalise($this->excludeOthersPrivateProjects($query, $account)->execute());
+    $this->excludeOthersPrivateProjects($query, $account);
+    return $this->normalise($query->execute());
   }
 
   /**

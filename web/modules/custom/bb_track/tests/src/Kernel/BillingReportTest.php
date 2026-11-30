@@ -175,7 +175,8 @@ final class BillingReportTest extends WorkTimeTestBase {
    * Another user's private project never shows up.
    */
   public function testOthersPrivateProjectIsExcluded(): void {
-    $stranger = $this->container->get('entity_type.manager')->getStorage('user')->create(['name' => 'stranger', 'status' => 1]);
+    $stranger = $this->container->get('entity_type.manager')->getStorage('user')
+      ->create(['name' => 'stranger', 'status' => 1]);
     $stranger->save();
     $private = $this->project('Secret', 'SECRET');
     $private->set('owner_user_id', $stranger->id())->save();

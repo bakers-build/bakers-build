@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Entity;
 
+use Drupal\Core\Session\AccountInterface;
+
 /**
  * Defines the interface for bakers.build project entities.
  *
@@ -76,6 +78,17 @@ interface BbProjectInterface extends BbContentEntityInterface {
    *   TRUE when the project has no team.
    */
   public function isPrivate(): bool;
+
+  /**
+   * Returns whether this project is private to someone other than the account.
+   *
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The reading account.
+   *
+   * @return bool
+   *   TRUE when the project has no team and another user owns it.
+   */
+  public function isPrivateFrom(AccountInterface $account): bool;
 
   /**
    * Draws and reserves the next running ticket number for this project.
