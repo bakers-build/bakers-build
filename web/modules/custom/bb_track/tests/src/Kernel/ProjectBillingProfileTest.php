@@ -83,6 +83,8 @@ final class ProjectBillingProfileTest extends WorkTimeTestBase {
       'key' => strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $name), 0, 6)),
       'group_id' => $this->project->get('group_id')->target_id,
       'owner_user_id' => $this->project->get('owner_user_id')->target_id,
+      // A team, so the project is not private to whoever saved it.
+      'teams' => $this->project->get('teams')->getValue(),
     ]);
     $project->save();
     assert($project instanceof BbProjectInterface);

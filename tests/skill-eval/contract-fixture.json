@@ -495,7 +495,7 @@
     {
       "name": "tool_api__bakers_project_create",
       "title": "Create a project",
-      "description": "Creates a project in a group for one or more teams of the same workspace; the key derives from the name and the ticket counter starts at 1. Returns the saved project.",
+      "description": "Creates a project in a group for teams of the same workspace, or a private project without teams; the key derives from the name and the ticket counter starts at 1. Returns the saved project.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -513,7 +513,7 @@
           },
           "teams": {
             "type": "array",
-            "description": "UUIDs of the teams the project belongs to, at least one, all of the group’s workspace.",
+            "description": "UUIDs of the teams the project belongs to, all of the group’s workspace; none makes the project private to you.",
             "items": {
               "type": "string",
               "minLength": 1,
@@ -590,8 +590,7 @@
         "additionalProperties": false,
         "required": [
           "group",
-          "name",
-          "teams"
+          "name"
         ]
       },
       "outputSchema": {

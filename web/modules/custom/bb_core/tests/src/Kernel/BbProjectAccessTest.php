@@ -40,6 +40,7 @@ final class BbProjectAccessTest extends KernelTestBase {
     $this->installEntitySchema('user');
     $this->installEntitySchema('og_membership');
     $this->installEntitySchema('bb_project');
+    $this->installEntitySchema('bb_team');
     $this->installConfig(['user']);
     // Pre-create uid=1 so subsequent createUser() calls do not receive uid=1
     // (which bypasses all access checks in Drupal).
@@ -55,7 +56,7 @@ final class BbProjectAccessTest extends KernelTestBase {
    */
   public function testGranularProjectAccess(): void {
     $project = \Drupal::entityTypeManager()->getStorage('bb_project')
-      ->create(['name' => 'p1']);
+      ->create(['name' => 'p1', 'teams' => [1]]);
     $this->assertInstanceOf(ContentEntityInterface::class, $project);
     $project->save();
 
@@ -100,7 +101,7 @@ final class BbProjectAccessTest extends KernelTestBase {
     $this->assertInstanceOf(UserInterface::class, $owner);
     $this->assertInstanceOf(UserInterface::class, $editor);
     $project = \Drupal::entityTypeManager()->getStorage('bb_project')
-      ->create(['name' => 'owned', 'owner_user_id' => $owner->id()]);
+      ->create(['name' => 'owned', 'owner_user_id' => $owner->id(), 'teams' => [1]]);
     $this->assertInstanceOf(ContentEntityInterface::class, $project);
     $project->save();
 
@@ -123,6 +124,25 @@ final class BbProjectAccessTest extends KernelTestBase {
     $new = \Drupal::entityTypeManager()->getStorage('bb_project')->create(['name' => 'new']);
     $this->assertInstanceOf(ContentEntityInterface::class, $new);
     $this->assertTrue($new->get('teams')->access('edit', $owner), 'a creator still picks the teams of a new project');
+  }
+
+  /**
+   * The owner of a private project shares it, or makes it private again.
+   *
+   * Only while it has no team; another `update own` holder still cannot.
+   */
+  public function testOwnerEditsTheTeamsOfTheirPrivateProject(): void {
+    $owner = $this->createUser(['update own bb_project']);
+    $other = $this->createUser(['update own bb_project']);
+    $this->assertInstanceOf(UserInterface::class, $owner);
+    $this->assertInstanceOf(UserInterface::class, $other);
+    $project = \Drupal::entityTypeManager()->getStorage('bb_project')
+      ->create(['name' => 'private', 'owner_user_id' => $owner->id()]);
+    $this->assertInstanceOf(ContentEntityInterface::class, $project);
+    $project->save();
+
+    $this->assertTrue($project->get('teams')->access('edit', $owner));
+    $this->assertFalse($project->get('teams')->access('edit', $other));
   }
 
 }

@@ -94,6 +94,7 @@ final class WorkspaceReadScopeServiceTest extends KernelTestBase {
     $second = $this->createEntity('bb_project', [
       'name' => 'project-a-2',
       'group_id' => $this->fixture('a', 'bb_group')->id(),
+      'teams' => [$this->fixture('a', 'bb_team')->id()],
     ]);
 
     $expected = [

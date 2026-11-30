@@ -45,7 +45,7 @@ final class StockQueryAccessMirrorTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group',
-      'bb_project', 'bb_conductor',
+      'bb_team', 'bb_project', 'bb_conductor',
       'bb_ticket', 'bb_run', 'bb_comment', 'bb_environment', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
@@ -100,8 +100,12 @@ final class StockQueryAccessMirrorTest extends KernelTestBase {
     $group = $entity_type_manager->getStorage('bb_group')
       ->create(['name' => 'g', 'workspace_id' => $workspace->id()]);
     $group->save();
+    // A team, so the project is not private to whoever saved it.
+    $team = $entity_type_manager->getStorage('bb_team')
+      ->create(['name' => 't', 'workspace_id' => $workspace->id()]);
+    $team->save();
     $project = $entity_type_manager->getStorage('bb_project')
-      ->create(['name' => 'p', 'group_id' => $group->id()]);
+      ->create(['name' => 'p', 'group_id' => $group->id(), 'teams' => [$team->id()]]);
     $project->save();
     $cases = [
       'bb_ticket' => ['title' => 't', 'project_id' => $project->id()],

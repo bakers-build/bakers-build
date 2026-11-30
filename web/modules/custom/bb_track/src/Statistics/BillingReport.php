@@ -7,7 +7,9 @@ namespace Drupal\bb_track\Statistics;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Plugin\Field\FieldFormatter\PersonIdentityTrait;
 use Drupal\bb_core\Statistics\Period\PeriodRange;
@@ -43,6 +45,8 @@ final class BillingReport {
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly WorkAssignments $assignments,
+    private readonly BbWorkspaceReadScopeInterface $readScope,
+    private readonly AccountInterface $currentUser,
   ) {}
 
   /**
@@ -125,6 +129,7 @@ final class BillingReport {
     $query = $this->entityTypeManager->getStorage('bb_project')->getQuery()
       ->accessCheck(FALSE)
       ->condition('group_id.entity.workspace_id', $workspace->id());
+    $this->readScope->excludeOthersPrivateProjects($query, $this->currentUser);
     if ($selected !== []) {
       $query->condition('id', $selected, 'IN');
     }

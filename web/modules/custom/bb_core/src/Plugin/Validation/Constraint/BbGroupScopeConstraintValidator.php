@@ -13,6 +13,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
 use Drupal\bb_core\Access\BbRankEntityFence;
 use Drupal\bb_core\Access\BbWorkspaceReadScope;
+use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\og\MembershipManagerInterface;
 use Drupal\og\OgMembershipInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -89,6 +90,8 @@ final class BbGroupScopeConstraintValidator extends ConstraintValidator implemen
       return;
     }
 
+    $this->validatePrivateProject($value, $constraint);
+
     foreach ($value as $delta => $item) {
       $target = $item->entity ?? NULL;
       if ($target instanceof EntityInterface
@@ -97,6 +100,22 @@ final class BbGroupScopeConstraintValidator extends ConstraintValidator implemen
           ->atPath((string) $delta)
           ->addViolation();
       }
+    }
+  }
+
+  /**
+   * Checks a private project, which names no team, against its group.
+   *
+   * @param \Drupal\Core\Field\FieldItemListInterface $value
+   *   The anchor items.
+   * @param \Drupal\bb_core\Plugin\Validation\Constraint\BbGroupScopeConstraint $constraint
+   *   The constraint.
+   */
+  private function validatePrivateProject(FieldItemListInterface $value, BbGroupScopeConstraint $constraint): void {
+    $project = $value->getEntity();
+    $group = $project instanceof BbProjectInterface && $value->isEmpty() ? $project->getGroup() : NULL;
+    if ($group !== NULL && !$this->fence->mayCreateIn($this->currentUser, 'bb_project', $group)) {
+      $this->context->buildViolation($constraint->message)->addViolation();
     }
   }
 

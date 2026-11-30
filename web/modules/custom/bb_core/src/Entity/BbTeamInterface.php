@@ -8,8 +8,9 @@ namespace Drupal\bb_core\Entity;
  * Defines the interface for bakers.build team entities.
  *
  * A team is a workspace-scoped crew that cuts across customer projects and
- * is their structural parent: a project belongs to at least one team, and
- * team membership decides which projects an account sees. Permissions still
+ * is their structural parent: a project belongs to any number of teams (none
+ * makes it private to its owner), and team membership decides which projects
+ * an account sees. Permissions still
  * come from the workspace rank.
  */
 interface BbTeamInterface extends BbContentEntityInterface {

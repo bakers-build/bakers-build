@@ -154,15 +154,20 @@ final class ConductorOverviewTest extends KernelTestBase {
       'name' => 'bakers.build group',
       'workspace_id' => $this->home->id(),
     ]);
+    // Teams, so the projects are not private to whoever saved them.
+    $home_team = $this->create('bb_team', ['name' => 'Home team', 'workspace_id' => $this->home->id()]);
+    $other_team = $this->create('bb_team', ['name' => 'Other team', 'workspace_id' => $this->other->id()]);
     $this->homeProject = $this->create('bb_project', [
       'name' => 'bakers.build',
       'key' => 'BB',
       'group_id' => $home_group->id(),
+      'teams' => [$home_team->id()],
     ]);
     $this->extraProject = $this->create('bb_project', [
       'name' => 'Extra',
       'key' => 'XTRA',
       'group_id' => $home_group->id(),
+      'teams' => [$home_team->id()],
     ]);
     $other_group = $this->create('bb_group', [
       'name' => 'Other group',
@@ -172,6 +177,7 @@ final class ConductorOverviewTest extends KernelTestBase {
       'name' => 'Other',
       'key' => 'OTHR',
       'group_id' => $other_group->id(),
+      'teams' => [$other_team->id()],
     ]);
 
     foreach (['lead', 'contributor', 'guest'] as $rank) {

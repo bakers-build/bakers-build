@@ -28,7 +28,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_project_create',
   label: new TranslatableMarkup('Create a project'),
-  description: new TranslatableMarkup('Creates a project in a group for one or more teams of the same workspace; the identifier prefix (key) derives from the name and the ticket counter starts at 1. Returns the saved project.'),
+  description: new TranslatableMarkup('Creates a project in a group for teams of the same workspace, or a private project without teams; the identifier prefix (key) derives from the name and the ticket counter starts at 1. Returns the saved project.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   permission: 'view bb_project',
@@ -47,7 +47,8 @@ use Drupal\tool\TypedData\OutputDefinition;
     ),
     'teams' => new ListInputDefinition(
       label: new TranslatableMarkup('Teams'),
-      description: new TranslatableMarkup('UUIDs of the teams the project belongs to, at least one, all of the group’s workspace.'),
+      description: new TranslatableMarkup('UUIDs of the teams the project belongs to, all of the group’s workspace; none makes the project private to you.'),
+      required: FALSE,
       item_definition: new InputDefinition(
         data_type: 'string',
         label: new TranslatableMarkup('Team'),

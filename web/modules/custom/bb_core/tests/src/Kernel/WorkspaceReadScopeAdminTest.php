@@ -63,6 +63,8 @@ final class WorkspaceReadScopeAdminTest extends KernelTestBase {
     $second = $this->createEntity('bb_project', [
       'name' => 'project-a-2',
       'group_id' => $this->fixture('a', 'bb_group')->id(),
+      // A team, so the project is not private to whoever saved it.
+      'teams' => [$this->fixture('a', 'bb_team')->id()],
     ]);
     $this->secondProjectId = (int) $second->id();
     $this->createEntity('bb_ticket', [

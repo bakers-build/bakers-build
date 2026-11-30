@@ -1343,6 +1343,13 @@ final class WorklogOverviewTest extends KernelTestBase {
    * Creates a project in a group.
    */
   private function createProject(string $key, BbGroupInterface $group): BbProjectInterface {
+    // A team, so the project is not private to the world owner.
+    $team = $this->container->get('entity_type.manager')->getStorage('bb_team')->create([
+      'name' => $key . ' crew',
+      'workspace_id' => $group->get('workspace_id')->target_id,
+      'owner_user_id' => $this->worldOwner->id(),
+    ]);
+    $team->save();
     $project = $this->container->get('entity_type.manager')
       ->getStorage('bb_project')
       ->create([
@@ -1350,6 +1357,7 @@ final class WorklogOverviewTest extends KernelTestBase {
         'key' => $key,
         'owner_user_id' => $this->worldOwner->id(),
         'group_id' => $group->id(),
+        'teams' => [$team->id()],
       ]);
     $project->save();
     self::assertInstanceOf(BbProjectInterface::class, $project);

@@ -136,11 +136,19 @@ final class WorklogJsonApiTest extends KernelTestBase {
     $group->save();
     self::assertInstanceOf(BbGroupInterface::class, $group);
 
+    $team = $storage->getStorage('bb_team')->create([
+      'name' => 'Team P',
+      'workspace_id' => $this->workspace->id(),
+      'owner_user_id' => $this->worldOwner->id(),
+    ]);
+    $team->save();
     $project = $storage->getStorage('bb_project')->create([
       'name' => 'PRJP',
       'key' => 'PRJP',
       'owner_user_id' => $this->worldOwner->id(),
       'group_id' => $group->id(),
+      // A team, so the project is not private to whoever saved it.
+      'teams' => [$team->id()],
     ]);
     $project->save();
     self::assertInstanceOf(BbProjectInterface::class, $project);

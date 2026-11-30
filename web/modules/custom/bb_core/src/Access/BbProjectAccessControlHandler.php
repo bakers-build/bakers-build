@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\user\EntityOwnerInterface;
 
 /**
@@ -27,6 +28,11 @@ final class BbProjectAccessControlHandler extends EntityAccessControlHandler {
     $parent = parent::checkAccess($entity, $operation, $account);
     if (!$parent->isNeutral()) {
       return $parent;
+    }
+    if ($entity instanceof BbProjectInterface && $entity->isPrivateFrom($account)) {
+      // Wins over every grant, the fence's workspace-owner delete included.
+      return AccessResult::forbidden("A private project is only its creator's.")
+        ->cachePerUser()->addCacheableDependency($entity);
     }
     if ($operation === 'delete') {
       // A workspace lead deletes any project, others their own; the
@@ -46,16 +52,19 @@ final class BbProjectAccessControlHandler extends EntityAccessControlHandler {
    *
    * An owner editing through `update own bb_project` cannot change a saved
    * project's teams, or removing their own team would lock them out; only an
-   * `edit bb_project` holder moves them. Group and owner are already
+   * `edit bb_project` holder moves them. The owner of a private project (no
+   * team) may share it, as nobody else can. Group and owner are already
    * server-maintained on saved rows (AccessFenceHooks::SAVED_ROW_EDITABLE).
    */
   protected function checkFieldAccess($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL): AccessResultInterface {
     $result = parent::checkFieldAccess($operation, $field_definition, $account, $items);
-    if ($operation === 'edit' && $field_definition->getName() === 'teams' && $items !== NULL && !$items->getEntity()->isNew()) {
+    $project = $items?->getEntity();
+    if ($operation === 'edit' && $field_definition->getName() === 'teams' && $project !== NULL && !$project->isNew()) {
+      $own_private = $project instanceof BbProjectInterface && $project->isPrivate() && !$project->isPrivateFrom($account);
       return AccessResult::forbiddenIf(
-        !$account->hasPermission('administer bakers') && !$account->hasPermission('edit bb_project'),
+        !$own_private && !$account->hasPermission('administer bakers') && !$account->hasPermission('edit bb_project'),
         'Only a project editor changes its teams.',
-      )->cachePerPermissions()->orIf($result);
+      )->cachePerPermissions()->cachePerUser()->addCacheableDependency($project)->orIf($result);
     }
     return $result;
   }

@@ -128,15 +128,28 @@ final class BbPageHeaderDescriptionSource extends SourcePluginBase {
   /**
    * {@inheritdoc}
    *
-   * A slot gets a ticket's sub-line with its time element; a string prop gets
-   * the plain text, which Twig escapes.
+   * A slot gets a ticket's sub-line with its time element, or a private
+   * project's caption with its badge; a string prop gets the plain text, which
+   * Twig escapes.
    */
   public function getValue(?PropTypeInterface $prop_type = NULL): mixed {
     if ($prop_type?->getPluginId() !== 'slot') {
       return $this->getPropValue();
     }
     $ticket = $this->ticketForSubline();
-    return $ticket === NULL ? [] : BbTicketDetailHeaderSource::sublineElement($ticket);
+    if ($ticket !== NULL) {
+      return BbTicketDetailHeaderSource::sublineElement($ticket);
+    }
+    $project = $this->routeMatch->getParameter('bb_project');
+    if ($this->routeMatch->getRouteName() === 'entity.bb_project.canonical'
+      && $project instanceof BbProjectInterface && $project->isPrivate()) {
+      // A private project adds its "Private" badge to the caption.
+      return [
+        ['#plain_text' => $this->projectSubline($project)],
+        $project->get('visibility')->view(['type' => 'bb_status_badge', 'label' => 'hidden']),
+      ];
+    }
+    return [];
   }
 
   /**

@@ -86,7 +86,8 @@ final class CommentTicketEditAccessExemptionTest extends KernelTestBase {
   public function testLeadWithUpdateAccessMayCommentWithoutActiveRun(): void {
     $lead = $this->createSessionActor('workspace-lead');
     $workspace = $this->createWorkspace('tenant-a');
-    $project = $this->createProject('below-a', $workspace);
+    // A team, so the project is not private to whoever saved it.
+    $project = $this->createProject('below-a', $workspace, $this->createTeam('below-a-team', $workspace));
     $this->addMembership($workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $ticket = $this->createTicket('GL-466-b', $project);

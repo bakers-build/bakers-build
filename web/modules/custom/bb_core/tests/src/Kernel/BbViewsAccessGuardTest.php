@@ -79,7 +79,7 @@ final class BbViewsAccessGuardTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     foreach ([
-      'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_project',
+      'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team', 'bb_project',
       'bb_conductor', 'bb_ticket',
       'bb_run', 'bb_comment', 'bb_environment', 'bb_term',
     ] as $type) {
@@ -189,8 +189,12 @@ final class BbViewsAccessGuardTest extends KernelTestBase {
       $group = $storage->getStorage('bb_group')
         ->create(['name' => 'g', 'workspace_id' => $this->workspace()->id()]);
       $group->save();
+      // A team, so the project is not private to whoever saved it.
+      $team = $storage->getStorage('bb_team')
+        ->create(['name' => 't', 'workspace_id' => $this->workspace()->id()]);
+      $team->save();
       $project = $storage->getStorage('bb_project')
-        ->create(['name' => 'p', 'group_id' => $group->id()]);
+        ->create(['name' => 'p', 'group_id' => $group->id(), 'teams' => [$team->id()]]);
       $project->save();
       $this->assertInstanceOf(ContentEntityInterface::class, $project);
       $this->sharedProject = $project;
