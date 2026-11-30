@@ -367,7 +367,7 @@ final class ServiceAccountHooks {
    *   Role IDs assigned on the membership.
    */
   private function assertTeamWriteByWorkspaceAdministrator(OgMembershipInterface $membership, UserInterface $account, array $roleIds): void {
-    if ($membership->isSyncing() || $this->currentUser->isAnonymous()) {
+    if ($membership->isSyncing() || $this->currentUser->isAnonymous() || $this->isOwnTeamJoin($membership, $account)) {
       return;
     }
     $original = $membership->isNew() ? NULL : $membership->getOriginal();
@@ -382,6 +382,22 @@ final class ServiceAccountHooks {
     if ($this->serviceAccountManager->workspace($account)?->access('update', $this->currentUser) !== TRUE) {
       throw new EntityStorageException("Only the service account's workspace administrator may add it to a team or change its team rank.");
     }
+  }
+
+  /**
+   * Whether the account itself joins a team it owns, as OG's owner membership.
+   *
+   * @param \Drupal\og\OgMembershipInterface $membership
+   *   The team membership being saved.
+   * @param \Drupal\user\UserInterface $account
+   *   The service account owning it.
+   */
+  private function isOwnTeamJoin(OgMembershipInterface $membership, UserInterface $account): bool {
+    $team = $membership->getGroup();
+    return $membership->isNew()
+      && (int) $this->currentUser->id() === (int) $account->id()
+      && $team instanceof BbTeamInterface
+      && (int) $team->get('owner_user_id')->target_id === (int) $account->id();
   }
 
   /**

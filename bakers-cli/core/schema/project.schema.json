@@ -22,9 +22,7 @@
           "description": "Team workspace the project belongs to."
         }
       },
-      "required": [
-        "name"
-      ],
+      "required": ["name"],
       "additionalProperties": false
     },
     "permissions": {
@@ -196,11 +194,7 @@
             }
           }
         },
-        "required": [
-          "url",
-          "ref",
-          "plugins"
-        ],
+        "required": ["url", "ref", "plugins"],
         "additionalProperties": false
       }
     },
@@ -210,11 +204,15 @@
     },
     "runtime": {
       "$ref": "#/$defs/runtime"
+    },
+    "agents": {
+      "type": "object",
+      "description": "Agent slot keys for every agent addon; a value applies only for a key in the machine's agents.allow.",
+      "$ref": "harness-options.schema.json",
+      "unevaluatedProperties": false
     }
   },
-  "required": [
-    "project"
-  ],
+  "required": ["project"],
   "additionalProperties": false,
   "$defs": {
     "nonempty": {
@@ -227,11 +225,7 @@
       "description": "Shared run permissions for every agent.",
       "properties": {
         "mode": {
-          "enum": [
-            "sandbox",
-            "system",
-            "yolo"
-          ]
+          "enum": ["sandbox", "system", "yolo"]
         },
         "sandbox": {
           "type": "object",
@@ -281,9 +275,7 @@
             "function": true
           }
         },
-        "required": [
-          "use"
-        ],
+        "required": ["use"],
         "additionalProperties": false
       }
     },
@@ -291,9 +283,7 @@
       "description": "{ use, export?, with? }, or a constructed plugin carrying its kind.",
       "if": {
         "type": "object",
-        "required": [
-          "kind"
-        ]
+        "required": ["kind"]
       },
       "then": {
         "type": "object"
@@ -311,14 +301,13 @@
             "description": "Options passed to the factory."
           }
         },
-        "required": [
-          "use"
-        ],
+        "required": ["use"],
         "additionalProperties": false
       }
     },
     "runtime": {
       "type": "object",
+      "$ref": "runtime-options.schema.json",
       "properties": {
         "enabled": {
           "type": "array",
@@ -340,8 +329,8 @@
           }
         }
       },
-      "additionalProperties": false,
-      "description": "The project's runtime restrictions and protected paths."
+      "unevaluatedProperties": false,
+      "description": "The project's runtime restrictions, protected paths and runtime slot keys; a slot key applies only when the machine's runtime.allow lists it."
     }
   }
 }

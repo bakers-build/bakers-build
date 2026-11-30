@@ -37,8 +37,8 @@ it('hands the shared clone option to the workspace only when set', async () => {
     'readPaths',
     'shared',
   ]);
-  expect(schema.properties.shared).toMatchObject({
-    type: 'boolean',
-    default: false,
-  });
+  // Bubblewrap reads the runtime slot's `shared` only, not its `image`.
+  expect(schema.properties.shared.$ref).toBe(
+    'https://bakers.build/schema/runtime-options.schema.json#/properties/shared',
+  );
 });

@@ -135,6 +135,41 @@ describe('bakers conductor check / start sandbox report', () => {
     ]);
   });
 
+  it('check prints each slot key with its source and readers, and rejected project values', async () => {
+    await run(
+      ['check'],
+      [agent('claude', { ok: true })],
+      undefined,
+      undefined,
+      {
+        slot_options: [
+          {
+            slot: 'runtime',
+            key: 'image',
+            value: 'ghcr.io/acme/php:8.3',
+            source: 'project',
+            readers: ['@bakers-build/addon-runtime-docker'],
+          },
+          {
+            slot: 'runtime',
+            key: 'shared',
+            value: false,
+            source: 'default',
+            readers: [],
+          },
+        ],
+        slot_options_rejected: [{ slot: 'agent', key: 'model', value: 'x' }],
+      },
+    );
+    expect(out).toEqual([
+      ...SLOTS,
+      'runtime.image = "ghcr.io/acme/php:8.3" (project) — read by @bakers-build/addon-runtime-docker',
+      'runtime.shared = false (default) — read by none',
+      'rejected: project agents.model = "x" (not in agents.allow)',
+      'claude: sandbox ok',
+    ]);
+  });
+
   it('start warns about the sandbox and still launches the conductor', async () => {
     const spawner = fakeSpawn();
     await run(
@@ -151,10 +186,11 @@ describe('bakers conductor check / start sandbox report', () => {
     agents: ResolvedAgent[],
     spawner = fakeSpawn(),
     runtime?: RuntimePlugin,
+    extra: Partial<ConductorFileConfig> = {},
   ): Promise<void> {
     await buildConductorProgram({
       remote: new FakeBbRemote(),
-      config: { ...makeConfig(), ...(runtime ? { runtime } : {}) },
+      config: { ...makeConfig(), ...(runtime ? { runtime } : {}), ...extra },
       agents,
       spawnConductor: spawner,
       sleep: async () => {},

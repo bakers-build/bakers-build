@@ -521,6 +521,16 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
       `${slot}: ${packages[slot] ?? plugin.id}${source ? ` (${source})` : ''}`,
     );
   }
+  // A key the machine leaves to the project is the repository's to choose.
+  const block = (slot: string) => (slot === 'agent' ? 'agents' : slot);
+  for (const { slot, key, value, source, readers } of config.slot_options ?? [])
+    console.log(
+      `${block(slot)}.${key} = ${JSON.stringify(value)} (${source}) — read by ${readers.join(', ') || 'none'}`,
+    );
+  for (const { slot, key, value } of config.slot_options_rejected ?? [])
+    console.log(
+      `rejected: project ${block(slot)}.${key} = ${JSON.stringify(value)} (not in ${block(slot)}.allow)`,
+    );
   const warning = runtimeSandboxWarning(config.runtime?.id);
   if (warning) console.warn(`warning: ${warning}`);
   for (const agent of deps.agents ?? (await selectAgents(config))) {
