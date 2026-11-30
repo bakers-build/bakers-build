@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Access;
 
+use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Session\AccountInterface;
 
 /**
@@ -101,6 +102,22 @@ interface BbWorkspaceReadScopeInterface {
    *   The account to forget, or NULL for every account.
    */
   public function reset(?int $uid = NULL): void;
+
+  /**
+   * Leaves other users' private projects out of a bb_project query.
+   *
+   * For the queries that skip access, such as reports: only the creator sees
+   * a private project.
+   *
+   * @param \Drupal\Core\Entity\Query\QueryInterface $query
+   *   A bb_project entity query.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The reading account, whose own private projects stay in.
+   *
+   * @return \Drupal\Core\Entity\Query\QueryInterface
+   *   The same query.
+   */
+  public function excludeOthersPrivateProjects(QueryInterface $query, AccountInterface $account): QueryInterface;
 
   /**
    * Whether the account bypasses the read scope for an entity type.

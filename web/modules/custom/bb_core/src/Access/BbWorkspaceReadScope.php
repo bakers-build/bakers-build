@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Access;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\og\MembershipManagerInterface;
 use Drupal\og\OgMembershipInterface;
@@ -120,7 +121,7 @@ final class BbWorkspaceReadScope implements BbWorkspaceReadScopeInterface {
     }
     $this->workspaceProjects[$uid] = $this->normalise(array_merge(
       $this->projectIds($account),
-      $this->projectsOfWorkspaces($this->workspaceIds($account), $uid),
+      $this->projectsOfWorkspaces($this->workspaceIds($account), $account),
     ));
     return $this->workspaceProjects[$uid];
   }
@@ -181,6 +182,15 @@ final class BbWorkspaceReadScope implements BbWorkspaceReadScopeInterface {
       $permission = 'administer ' . $entity_type_id;
     }
     return $account->hasPermission($permission);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function excludeOthersPrivateProjects(QueryInterface $query, AccountInterface $account): QueryInterface {
+    return $query->condition($query->orConditionGroup()
+      ->exists(self::PROJECT_TEAMS_FIELD)
+      ->condition('owner_user_id', (int) $account->id()));
   }
 
   /**
@@ -258,24 +268,20 @@ final class BbWorkspaceReadScope implements BbWorkspaceReadScopeInterface {
    *
    * @param array<int> $workspace_ids
    *   The workspaces whose projects to resolve.
-   * @param int $uid
-   *   The reading user, whose own private projects stay in.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The reading account, whose own private projects stay in.
    *
    * @return array<int>
    *   The project ids.
    */
-  private function projectsOfWorkspaces(array $workspace_ids, int $uid): array {
+  private function projectsOfWorkspaces(array $workspace_ids, AccountInterface $account): array {
     if ($workspace_ids === []) {
       return [];
     }
     $query = $this->entityTypeManager->getStorage('bb_project')->getQuery()
       ->accessCheck(FALSE)
       ->condition(self::PROJECT_WORKSPACE_CONDITION, $workspace_ids, 'IN');
-    $query->condition($query->orConditionGroup()
-      ->exists(self::PROJECT_TEAMS_FIELD)
-      ->condition('owner_user_id', $uid));
-    $ids = $query->execute();
-    return $this->normalise($ids);
+    return $this->normalise($this->excludeOthersPrivateProjects($query, $account)->execute());
   }
 
   /**

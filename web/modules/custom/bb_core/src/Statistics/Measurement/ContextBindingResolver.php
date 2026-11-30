@@ -6,6 +6,8 @@ namespace Drupal\bb_core\Statistics\Measurement;
 
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 
 /**
@@ -15,6 +17,8 @@ final class ContextBindingResolver {
 
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly BbWorkspaceReadScopeInterface $readScope,
+    private readonly AccountInterface $currentUser,
   ) {}
 
   /**
@@ -127,7 +131,7 @@ final class ContextBindingResolver {
   }
 
   /**
-   * Resolves all projects in a workspace.
+   * Resolves all projects in a workspace, less other users' private ones.
    *
    * @return array<int>
    *   The project IDs.
@@ -136,10 +140,10 @@ final class ContextBindingResolver {
     if ($context->getEntityTypeId() !== 'bb_workspace') {
       throw new \InvalidArgumentException('The workspace_projects resolver requires a bb_workspace context.');
     }
-    $ids = $this->entityTypeManager->getStorage('bb_project')->getQuery()
+    $query = $this->entityTypeManager->getStorage('bb_project')->getQuery()
       ->accessCheck(FALSE)
-      ->condition('group_id.entity.workspace_id', $context->id())
-      ->execute();
+      ->condition('group_id.entity.workspace_id', $context->id());
+    $ids = $this->readScope->excludeOthersPrivateProjects($query, $this->currentUser)->execute();
     return array_map('intval', array_values($ids));
   }
 

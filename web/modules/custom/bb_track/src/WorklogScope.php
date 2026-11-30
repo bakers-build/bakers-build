@@ -8,6 +8,7 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
+use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_track\Entity\Worklog;
@@ -38,6 +39,7 @@ final class WorklogScope {
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly BbRankCapabilityInterface $rank,
+    private readonly BbWorkspaceReadScopeInterface $readScope,
   ) {}
 
   /**
@@ -181,7 +183,7 @@ final class WorklogScope {
       $scopes[] = [
         'team' => (int) $team->id(),
         'owners' => $this->activeMemberIds($team),
-        'projects' => $this->workspaceProjectIds((int) $team->get('workspace_id')->target_id),
+        'projects' => $this->workspaceProjectIds((int) $team->get('workspace_id')->target_id, $account),
       ];
     }
     return $scopes;
@@ -216,14 +218,21 @@ final class WorklogScope {
   /**
    * Project ids of a workspace, unfiltered by the caller's access.
    *
+   * Other users' private projects stay out: only their creator sees them.
+   *
+   * @param int $workspace_id
+   *   The workspace.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The reading account.
+   *
    * @return list<int>
    *   Project ids.
    */
-  public function workspaceProjectIds(int $workspace_id): array {
-    $ids = $this->entityTypeManager->getStorage('bb_project')->getQuery()
+  public function workspaceProjectIds(int $workspace_id, AccountInterface $account): array {
+    $query = $this->entityTypeManager->getStorage('bb_project')->getQuery()
       ->accessCheck(FALSE)
-      ->condition('group_id.entity.workspace_id', $workspace_id)
-      ->execute();
+      ->condition('group_id.entity.workspace_id', $workspace_id);
+    $ids = $this->readScope->excludeOthersPrivateProjects($query, $account)->execute();
     return array_map('intval', array_values($ids));
   }
 

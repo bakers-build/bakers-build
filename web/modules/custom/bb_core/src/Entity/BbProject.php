@@ -16,6 +16,7 @@ use Drupal\views\EntityViewsData;
 use Drupal\bb_core\Access\BbProjectAccessControlHandler;
 use Drupal\bb_core\Field\EnvironmentsItemList;
 use Drupal\bb_core\Field\OriginSourcesItemList;
+use Drupal\bb_core\Field\VisibilityItemList;
 use Drupal\entity\EntityPermissionProvider;
 use Drupal\bb_core\Routing\BbProjectRouteProvider;
 use Drupal\bb_core\Form\BbProjectCreateForm;
@@ -200,6 +201,14 @@ final class BbProject extends BbContentEntityBase implements BbProjectInterface,
     $fields['owner_user_id'] = static::ownerBaseFieldDefinition()
       ->setSetting('handler', 'bb_assignee_in_ticket_workspace')
       ->setRequired(TRUE);
+    // The "Private" badge of the listing row and the page header.
+    $fields['visibility'] = BaseFieldDefinition::create('list_string')
+      ->setLabel(new TranslatableMarkup('Visibility'))
+      ->setSetting('allowed_values', ['private' => 'Private'])
+      ->setComputed(TRUE)
+      ->setClass(VisibilityItemList::class)
+      ->setInternal(TRUE)
+      ->setDisplayConfigurable('view', TRUE);
     // The listing row's ticket counts.
     $fields['open_tickets'] = BaseFieldDefinition::create('integer')
       ->setLabel(new TranslatableMarkup('Open tickets'))

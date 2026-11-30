@@ -117,8 +117,8 @@
     ÜberführungsbauwerkinstandsetzungsdokumentationsverzeichnisnachtragÜberführungsbauwerkinstandsetzungsdokumentationsverzeichnisnachtragÜber
   key: ORE
   next_number: 4
-  teams:
-    - '1'
+  teams: []
+  visibility: private
   owner_user_id: '1'
   open_tickets: 2
   conductor_tickets: 1
