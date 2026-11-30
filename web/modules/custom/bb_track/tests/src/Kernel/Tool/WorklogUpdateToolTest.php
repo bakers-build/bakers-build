@@ -373,7 +373,10 @@ final class WorklogUpdateToolTest extends TimeToolTestBase {
     $workspace->save();
     $group = $types->getStorage('bb_group')->create(['name' => 'Other customer', 'workspace_id' => $workspace->id()] + $owner);
     $group->save();
-    $values = ['name' => 'Elsewhere', 'key' => 'ELSE', 'group_id' => $group->id()];
+    // A team, so the project is not private to the peer who owns it.
+    $team = $types->getStorage('bb_team')->create(['name' => 'Elsewhere crew', 'workspace_id' => $workspace->id()] + $owner);
+    $team->save();
+    $values = ['name' => 'Elsewhere', 'key' => 'ELSE', 'group_id' => $group->id(), 'teams' => [$team->id()]];
     $project = $types->getStorage('bb_project')->create($values + $owner);
     assert($project instanceof BbProjectInterface);
     $project->save();
