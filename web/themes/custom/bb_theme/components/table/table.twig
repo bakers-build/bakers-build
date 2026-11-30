@@ -501,7 +501,15 @@
     totals (`sums`) and the seconds it held; each total shows its base plus
     every change made into it. Unparsable text
     counts nothing, exactly as the server would refuse it. #}
-{% set table_attributes = (attributes ?: create_attribute()).addClass(['w-full', 'border-collapse', 'text-body']) %}
+{#- STACKED below `lg`: each row becomes a wrapping line, the row header on
+    its own line and no longer sticky, every value after it with its column
+    label. The opaque sticky header column would otherwise cover the values
+    of a table that scrolls inside its container. `thead` stays for assistive
+    technology; empty cells disappear. #}
+{% set stack_cell = stack ? 'max-lg:h-auto max-lg:py-inline max-lg:border-b-0 max-lg:empty:hidden' : '' %}
+{% set stack_row_header = stack ? 'max-lg:relative max-lg:basis-full max-lg:whitespace-normal' : '' %}
+{% set stack_value = stack ? 'max-lg:inline-flex max-lg:items-baseline max-lg:gap-inline-xs' : '' %}
+{% set table_attributes = (attributes ?: create_attribute()).addClass(['w-full', 'border-collapse', 'text-body']).addClass(stack ? ['max-lg:block'] : []) %}
 {% if live_sums %}
   {% set table_attributes = table_attributes
     .setAttribute('x-data', "{ secs(v) { const m = /^(\\d{1,6})(?::([0-5]\\d))?$/.exec((v || '').trim()); return m ? m[1] * 3600 + (m[2] || 0) * 60 : 0 }, recalc() { const t = {}; this.$root.querySelectorAll('[data-sheet-sums]').forEach((i) => { const d = this.secs(i.value) - Number(i.dataset.sheetStored || 0); i.dataset.sheetSums.split(' ').forEach((k) => { t[k] = (t[k] || 0) + d }) }); this.$root.querySelectorAll('[data-sheet-sum]').forEach((c) => { const s = Math.max(0, Number(c.dataset.sheetSeconds || 0) + (t[c.dataset.sheetSum] || 0)); c.textContent = Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') }) } }")
@@ -510,7 +518,7 @@
 {% endif %}
 <div class="overflow-x-auto max-w-full">
 <table{{ table_attributes }}>
-  <thead>
+  <thead{% if stack %} class="max-lg:sr-only"{% endif %}>
     {#- A SORTABLE HEADER CELL, shaped like Drupal's own `views-view-table`: the cell
         carries `aria-sort` and the label IS the link that re-sorts, with the
         indicator after it. That is the affordance a Drupal view's table row has —
@@ -547,7 +555,7 @@
       {% endfor %}
     </tr>
   </thead>
-  <tbody>
+  <tbody{% if stack %} class="max-lg:block"{% endif %}>
     {#- ITERATE THE COLUMNS, NOT THE CELLS. The order is the TABLE'S and a row
         does not get to choose one, so a cell for a column that does not exist is
         simply never reached and a column with no cell renders an empty `<td>`.
@@ -556,13 +564,14 @@
     {% for row in rows %}
       {% set row_classes = ['group', 'transition-colors', 'duration-fast', 'hover:bg-app'] %}
       {% if row.accent in ['wait', 'critical'] %}{% set row_classes = row_classes|merge(['bg-state-unassigned-tint']) %}{% endif %}
+      {% if stack %}{% set row_classes = row_classes|merge(['max-lg:flex', 'max-lg:flex-wrap', 'max-lg:items-baseline', 'max-lg:py-inline-xs', 'max-lg:border-b', 'max-lg:border-border-2']) %}{% endif %}
       <tr data-table-row class="{{ row_classes|join(' ') }}"{% if row.url %} data-row-url="{{ row.url }}"{% endif %}>
         {% for column in columns %}
           {%- set c = row.cells[column.key]|default(null) -%}
           {#- A row-header column names its row for assistive technology and
               stays at the left edge while the table scrolls sideways. #}
           {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
-          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} px-stack align-middle whitespace-nowrap border-b border-border-2 {{ loop.first ? 'relative pl-stack' : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal' : '' }}">
+          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} px-stack align-middle whitespace-nowrap border-b border-border-2 {{ loop.first ? 'relative pl-stack' : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header : stack_value }} {{ stack_cell }}">
             {%- if loop.first %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
             {%- if column.row_header and row.depth is defined -%}
               {#- A TREE ROW: indented one step per level, its disclosure a plain
@@ -582,7 +591,7 @@
                   {{ include('bb_theme:badge', { label: badge.label, tone: badge.tone|default('neutral') }, with_context = false) }}
                 {%- endfor -%}
               </span>
-            {%- elseif c %}{{ cells.cell(c) }}{% endif -%}
+            {%- elseif c %}{% if stack and not column.row_header %}<span class="lg:hidden text-label text-text-light" aria-hidden="true">{{ column.label }}</span>{% endif %}{{ cells.cell(c) }}{% endif -%}
           </{{ cell_tag }}>
         {% endfor %}
       </tr>
