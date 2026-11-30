@@ -67,6 +67,7 @@ export {
 export {
   addonOptionKeys,
   addonOptionProblems,
+  slotKeys,
   assertValidConfig,
   type ConfigKind,
   checkConfigText,
@@ -229,9 +230,17 @@ export {
   AddonUnresolvedError,
   discoverAddons,
   loadAddonPreset,
+  normalizeEntry,
   type ResolvedConductorSlots,
   resolveConductorSlots,
 } from './plugins/discover-addons.js';
+export {
+  type SlotOptions,
+  type SlotOptionsInput,
+  type SlotSource,
+  type SlotValues,
+  slotOptions,
+} from './plugins/slot-options.js';
 export {
   type AddonEntry,
   type AddonScope,

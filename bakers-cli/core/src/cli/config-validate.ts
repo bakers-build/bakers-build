@@ -416,6 +416,18 @@ function addonOptionsValidator(
   return existing ?? ajv.compile(schema);
 }
 
+/** A slot's keys, those of its schema in core, each with its `default`. */
+export function slotKeys(slot: 'agent' | 'runtime'): Map<string, unknown> {
+  const schema = readSchema(
+    slot === 'agent'
+      ? 'harness-options.schema.json'
+      : 'runtime-options.schema.json',
+  ) as { properties: Record<string, { default?: unknown }> };
+  return new Map(
+    Object.entries(schema.properties).map(([key, p]) => [key, p.default]),
+  );
+}
+
 /**
  * The keys an addon's options schema declares, a `$ref`'d slot schema's
  * included, each with its schema `default`; undefined without a schema.

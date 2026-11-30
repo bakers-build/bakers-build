@@ -429,3 +429,183 @@ export const runtimes = (acc) => [...acc, {
     expect(agent?.permissions?.not_applied).toEqual([]);
   });
 });
+
+describe('slot keys: machine value, project value only where allowed', () => {
+  // A runtime package beside the machine file that records the `with` it gets.
+  const runtimePackage = (
+    machine: string,
+    name: string,
+    id: string,
+    schema: object,
+  ) => {
+    const dir = join(dirname(machine), 'node_modules', '@fx', name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({
+        name: `@fx/${name}`,
+        type: 'module',
+        exports: {
+          './preset': './preset.js',
+          './options.schema.json': './options.schema.json',
+        },
+      }),
+    );
+    writeFileSync(
+      join(dir, 'preset.js'),
+      `export const scopes = ['machine'];
+export const runtimes = (acc, options) => [...acc, {
+  kind: 'runtime', id: '${id}', isolates: false, requiredModules: [], options,
+  createRuntime: async () => ({ id: '${id}', wrap: async (l) => l, cleanup: async () => {} }),
+}];`,
+    );
+    writeFileSync(join(dir, 'options.schema.json'), JSON.stringify(schema));
+  };
+  /** Reads every runtime slot key, like Docker. */
+  const PROBE = {
+    $ref: 'https://bakers.build/schema/runtime-options.schema.json',
+    type: 'object',
+    properties: { mounts: { type: 'array', items: { type: 'string' } } },
+    unevaluatedProperties: false,
+  };
+  /** Reads `shared` only, like Bubblewrap. */
+  const SHARED = {
+    type: 'object',
+    properties: {
+      shared: {
+        $ref: 'https://bakers.build/schema/runtime-options.schema.json#/properties/shared',
+      },
+    },
+    additionalProperties: false,
+  };
+  const machineWith = (extra = '', runtime = "'@fx/runtime-probe'") => {
+    const machine = writeMachine(`export default {
+      addons: ['@bakers-build/addon-codex', ${runtime}],
+      ${extra}
+    };`);
+    runtimePackage(machine, 'runtime-probe', 'probe', PROBE);
+    runtimePackage(machine, 'runtime-shared', 'shared', SHARED);
+    return machine;
+  };
+  const projectWith = (blocks = '') =>
+    writeProject(
+      projectConfig().replace(
+        "project: { name: 'bakers' },",
+        `project: { name: 'bakers' },\n  ${blocks}`,
+      ),
+    );
+  const optionsOf = (plugin: unknown) =>
+    (plugin as { options?: Record<string, unknown> } | undefined)?.options;
+
+  it('a project sets the image the machine allows, without listing the runtime', async () => {
+    machineWith("runtime: { image: 'base:1', allow: ['image'] },");
+    const cfg = await loadConductorConfig(
+      projectWith("runtime: { image: 'ghcr.io/acme/php:8.3' },"),
+    );
+    expect(optionsOf(cfg.runtime)).toEqual({ image: 'ghcr.io/acme/php:8.3' });
+    expect(cfg.slot_options).toContainEqual({
+      slot: 'runtime',
+      key: 'image',
+      value: 'ghcr.io/acme/php:8.3',
+      source: 'project',
+      readers: ['@fx/runtime-probe'],
+    });
+  });
+
+  it('reaches a runtime catalog entry, its allowed project key above its own with', async () => {
+    machineWith(`runtime: { allow: ['image'], catalog: [
+      { alias: 'php', use: '@fx/runtime-probe', with: { image: 'entry:1', mounts: ['/srv'] } },
+    ] },`);
+    const cfg = await loadConductorConfig(
+      projectWith("runtime: { image: 'ghcr.io/acme/php:8.3' },"),
+    );
+    expect(optionsOf(cfg.catalogs.runtime?.entries.php)).toEqual({
+      image: 'ghcr.io/acme/php:8.3',
+      mounts: ['/srv'],
+    });
+  });
+
+  it('keeps the machine value of a key the machine does not allow and reports the project value', async () => {
+    machineWith("runtime: { image: 'base:1' },");
+    const { warnings, result } = await captureWarnings(() =>
+      loadConductorConfig(projectWith("runtime: { image: 'php:8.3' },")),
+    );
+    expect(optionsOf(result.runtime)).toEqual({ image: 'base:1' });
+    const rejected = warnings.filter((w) => w.includes('runtime.image'));
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]).toContain('runtime.allow');
+    expect(result.slot_options_rejected).toEqual([
+      { slot: 'runtime', key: 'image', value: 'php:8.3' },
+    ]);
+  });
+
+  it('loads no addon from a slot block', async () => {
+    writeMachine(
+      "export default { addons: ['@bakers-build/addon-codex'], runtime: { allow: ['image'] } };",
+    );
+    const cfg = await loadConductorConfig(
+      projectWith("runtime: { image: 'php:8.3' },"),
+    );
+    expect(cfg.runtime).toBeUndefined();
+    expect(Object.keys(cfg.catalogs.runtime?.entries ?? {})).toEqual([
+      'system',
+    ]);
+    expect(cfg.slot_options).toContainEqual({
+      slot: 'runtime',
+      key: 'image',
+      value: 'php:8.3',
+      source: 'project',
+      readers: [],
+    });
+  });
+
+  it('gives shared to every runtime that reads it and image only to those that read it', async () => {
+    machineWith(`runtime: { image: 'base:1', shared: true, catalog: [
+      { alias: 'bw', use: '@fx/runtime-shared' },
+    ] },`);
+    const cfg = await loadConductorConfig(projectWith());
+    expect(optionsOf(cfg.runtime)).toEqual({ image: 'base:1', shared: true });
+    expect(optionsOf(cfg.catalogs.runtime?.entries.bw)).toEqual({ shared: true });
+  });
+
+  it('gives agent slot keys to every agent; a project key needs agents.allow', async () => {
+    writeMachine(`export default {
+      addons: ['@bakers-build/addon-claude'],
+      agents: { permissions: 'sandbox', allow: ['effort'],
+        catalog: [{ harness: '@bakers-build/addon-claude', alias: 'fable', with: { model: 'custom-model' } }] },
+    };`);
+    const { warnings, result } = await captureWarnings(() =>
+      loadConductorConfig(
+        projectWith("agents: { effort: 'high', permissions: 'yolo' },"),
+      ),
+    );
+    expect(result.agents.length).toBeGreaterThan(1);
+    expect(result.agents.map((c) => c.alias)).toContain('fable');
+    for (const { agent } of result.agents)
+      expect(agent.permissions?.mode.value).toBe('sandbox');
+    expect(
+      warnings.filter((w) => w.includes('agents.permissions')),
+    ).toHaveLength(1);
+    expect(result.slot_options).toContainEqual({
+      slot: 'agent',
+      key: 'effort',
+      value: 'high',
+      source: 'project',
+      readers: ['@bakers-build/addon-claude'],
+    });
+  });
+
+  it('warns that a top-level permissions block is deprecated', async () => {
+    writeMachine(
+      "export default { addons: ['@bakers-build/addon-codex'], permissions: { mode: 'sandbox' } };",
+    );
+    const { warnings } = await captureWarnings(() =>
+      loadConductorConfig(projectWith()),
+    );
+    expect(
+      warnings.filter(
+        (w) => w.includes('permissions') && w.includes('deprecated'),
+      ),
+    ).toHaveLength(1);
+  });
+});
