@@ -46,9 +46,10 @@ export default {
 | `runtime.routes` | Named routes, as for agents. |
 | `runtime.select` | Optional function `(candidates, ticket) => alias`. |
 | `runtime.allow_unsandboxed` | Boolean, default `false`. |
+| `agents.<key>`, `runtime.<key>`, `agents.allow`, `runtime.allow` | [Slot keys](/configuration/slot-catalogs#slot-keys), and those a project may change. |
 | `tunnel` | Optional literal boolean, default `false`. See [below](#preview-link-tunnels). |
 | `connection_url` | Optional SSH or HTTPS address of this host, or `null` to clear the saved one. See [below](#connection-address). |
-| `permissions` | Optional run permissions for every agent on this host. It replaces the project's block key by key, and a harness entry's `with` replaces both; `'$inherit'` keeps the layer below. See [Shared run security](/provision/security/shared-settings). |
+| `permissions` | Deprecated (warns); use `agents.permissions`. Run permissions for every agent on this host, layered as [Shared run security](/provision/security/shared-settings) describes. |
 | `permissions.mode` | `sandbox`, `system` or `yolo`. |
 | `permissions.sandbox`, `permissions.sandbox.deny_read`, `permissions.sandbox.allow_write`, `permissions.sandbox.trusted_commands` | The `sandbox` block and its lists. |
 | `executor` | Optional single executor slot `{ use, export?, with? }`, e.g. [herdr-core](/addons/herdr-core) or [Rex](/addons/rex), overriding every project executor on this machine; omitted uses the project's. Server and worktree stay project-owned. |
