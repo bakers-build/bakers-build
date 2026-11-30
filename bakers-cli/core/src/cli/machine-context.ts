@@ -59,8 +59,6 @@ export interface MachineContext {
   tunnel?: boolean;
   /** Shared run permissions for every agent; the conductor validates it. */
   permissions?: unknown;
-  /** Addon options by slot, addon and alias; the conductor resolves them. */
-  options?: unknown;
   /** Renamed to `permissions`; the conductor rejects it on load. */
   security?: unknown;
   /**

@@ -3,8 +3,8 @@
 // The addon decides where it may be listed (its preset's `scopes`, default
 // both); an entry in a scope it does not declare is reported and not loaded.
 // The same addon (resolved module + alias) in both scopes becomes one entry
-// at the machine position; its `with` merges key by key, the machine winning
-// (`layerOptions`). Machine entries come first, so the
+// at the machine position, and the machine `with` wins — whole, unless the
+// addon exports its own `mergeWith`. Machine entries come first, so the
 // broadest scope keeps its position (the `bakers ui` tab order).
 
 import { existsSync } from 'node:fs';
@@ -12,7 +12,6 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findConfigProjectBbDir, homeBbDir } from '../cli/bakers-dir.js';
 import type { ConductorLogger } from '../core/logger.js';
-import { layerOptions, type OptionLevel } from './addon-options.js';
 import {
   AddonUnresolvedError,
   discoverAddons,
@@ -47,8 +46,6 @@ export interface EffectiveAddon {
   key: string;
   /** The preset that brought this addon into the scope. */
   via?: string;
-  /** Each scope's own `with`, weakest first, when both scopes list it. */
-  layers?: { scope: AddonScope; value: unknown }[];
 }
 
 /** An entry listed in a scope its addon does not declare. */
@@ -185,18 +182,14 @@ export async function scopeAddons(
         }
         return;
       }
-      const layers = [
-        { scope: input.scope, value: entryWith(entry) },
-        { scope: winner.scope, value: entryWith(winner.entry) },
-      ];
-      const { value } = layerOptions(
-        layers.map((l) => ({ level: l.scope, value: l.value })),
-      );
-      addons[at] = {
-        ...winner,
-        entry: withReplaced(winner.entry, value),
-        layers,
-      };
+      const project = entryWith(entry);
+      const machine = entryWith(winner.entry);
+      const merged = loaded.preset.mergeWith
+        ? loaded.preset.mergeWith(project, machine)
+        : machine !== undefined
+          ? machine
+          : project;
+      addons[at] = { ...winner, entry: withReplaced(winner.entry, merged) };
       return;
     }
     effectiveAt.set(match, addons.length);
@@ -252,40 +245,23 @@ export function projectConductorConfigPath(
   return existsSync(path) ? path : undefined;
 }
 
-/** A config file's default export, or `{}` when the file is absent or broken. */
-async function readConfigFile(path: string): Promise<Record<string, unknown>> {
-  if (!existsSync(path)) return {};
+/** A config file's `addons[]`, or `[]` when the file is absent or broken. */
+export async function readConfigAddons(path: string): Promise<AddonEntry[]> {
+  if (!existsSync(path)) return [];
   try {
     // Cache-bust so a re-read within one process sees an edited file.
     const mod = await import(`${pathToFileURL(path).href}?t=${Date.now()}`);
-    return typeof mod.default === 'object' && mod.default !== null
-      ? (mod.default as Record<string, unknown>)
-      : {};
+    const addons = (mod.default as { addons?: unknown } | undefined)?.addons;
+    return Array.isArray(addons) ? (addons as AddonEntry[]) : [];
   } catch {
-    return {};
+    return [];
   }
-}
-
-/** A config file's `addons[]`, or `[]` when the file is absent or broken. */
-export async function readConfigAddons(path: string): Promise<AddonEntry[]> {
-  const { addons } = await readConfigFile(path);
-  return Array.isArray(addons) ? (addons as AddonEntry[]) : [];
-}
-
-/** A config file's `options.addons[spec]`, if any. */
-async function readAddonOptions(path: string, spec: string): Promise<unknown> {
-  const { options } = await readConfigFile(path);
-  const addons = (options as { addons?: Record<string, unknown> } | undefined)
-    ?.addons;
-  return addons?.[spec];
 }
 
 /**
  * The effective entry for one addon package from `machine.config.js` and the
- * nearest project `.bakers/project.config.js` above `cwd` (or `projectPath`),
- * its `with` layered with each file's `options.addons` value (project entry,
- * project options, machine entry, machine options). The options block alone
- * activates nothing. `bases` are appended to each scope's own (e.g. the caller's install).
+ * nearest project `.bakers/project.config.js` above `cwd` (or `projectPath`).
+ * `bases` are appended to each scope's own (e.g. the caller's install).
  */
 export async function readEffectiveAddon(
   spec: string,
@@ -320,22 +296,7 @@ export async function readEffectiveAddon(
       (e) => (typeof e === 'string' ? e : e?.use) === spec,
     );
   const { addons } = await scopeAddons(inputs, { unresolved: 'skip' });
-  const found = addons.find((a) => normalizeEntry(a.entry).spec === spec);
-  if (!found) return undefined;
-  const levels: OptionLevel[] = [];
-  for (const input of [...inputs].reverse()) {
-    const own = found.layers
-      ? found.layers.find((l) => l.scope === input.scope)?.value
-      : found.scope === input.scope
-        ? entryWith(found.entry)
-        : undefined;
-    levels.push(
-      { level: input.scope, value: own },
-      { level: input.scope, value: await readAddonOptions(input.path, spec) },
-    );
-  }
-  const { value } = layerOptions(levels);
-  return { ...found, entry: withReplaced(found.entry, value) };
+  return addons.find((a) => normalizeEntry(a.entry).spec === spec);
 }
 
 /** Preset declarations used by synchronous config planning; no accumulators run. */

@@ -17,9 +17,6 @@ Interactive conductor starts may offer to install a newer CLI and migrate config
 The prompt, cache window, rerun, and `--no-update-check` opt-out are in
 [Update bakers.build](../docs/configuration/machine/updates.md).
 
-Addon options layer over slot, addon and alias levels, project below machine, key by key; the
-`options` block sets them in either file. See [Addon options](../docs/configuration/addon-options.md).
-
 A project declares the agent plugins every run installs in `marketplaces`; see
 [Agent plugins](../docs/configuration/project.md#agent-plugins).
 

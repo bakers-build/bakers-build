@@ -73,19 +73,23 @@ Agent harnesses are machine-scoped. The machine `agents.catalog` entries select 
 
 ### Where an addon may be configured
 
-A preset may export `scopes`:
+A preset may export `scopes` and `mergeWith`:
 
 ```ts
 import type { BbPreset } from '@bakers-build/core';
 
 export const scopes: BbPreset['scopes'] = ['machine', 'project'];
+// Optional. Without it, a machine `with` replaces the project `with` whole.
+export const mergeWith: BbPreset['mergeWith'] = (project, machine) => ({
+  ...(project as object),
+  ...(machine as object),
+});
 ```
 
 | Export | Meaning |
 |---|---|
 | `scopes` | Any non-empty subset of `'machine'` (`~/.bakers/machine.config.js`) and `'project'` (`.bakers/project.config.js`). Absent means both. |
-
-An addon in both files gets one `with`, merged key by key with the `options` blocks under the [one rule](/configuration/addon-options#which-value-wins); `mergeWith` is ignored. A runtime addon's schema `$ref`s `runtime-options.schema.json`, as a harness's does `harness-options.schema.json`.
+| `mergeWith(project, machine)` | Called when the addon is listed in both files, `undefined` for a missing `with`; returns the entry's `with`. Absent: a given machine `with` replaces the project `with` whole, else the project `with` is used. |
 
 [Configure addons](/addons/configure-addons#which-file-takes-addons) lists the shipped declarations. An addon with hook listeners declares `['project']`, so no machine runs hooks for every project. Settings live only in the entry's `with`.
 

@@ -186,6 +186,12 @@ export interface BbPreset<O = unknown> {
 
   /** The config scopes this addon may be listed in; absent means both. */
   scopes?: AddonScope[];
+  /**
+   * Merge the entry's `with` when the addon is listed in both scopes (each
+   * argument `undefined` when that entry has none). Absent: the machine
+   * `with`, when given, replaces the project `with` whole.
+   */
+  mergeWith?: (project: unknown, machine: unknown) => unknown;
 
   // ── command surface (host) — descriptors only, never constructed plugins ──
   commands?: (

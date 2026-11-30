@@ -22,14 +22,13 @@
           "description": "Team workspace the project belongs to."
         }
       },
-      "required": ["name"],
+      "required": [
+        "name"
+      ],
       "additionalProperties": false
     },
     "permissions": {
       "$ref": "#/$defs/permissions"
-    },
-    "options": {
-      "$ref": "#/$defs/options"
     },
     "addons": {
       "type": "array",
@@ -197,7 +196,11 @@
             }
           }
         },
-        "required": ["url", "ref", "plugins"],
+        "required": [
+          "url",
+          "ref",
+          "plugins"
+        ],
         "additionalProperties": false
       }
     },
@@ -207,9 +210,17 @@
     },
     "runtime": {
       "$ref": "#/$defs/runtime"
+    },
+    "agents": {
+      "type": "object",
+      "description": "Agent slot keys for every agent addon; a value applies only for a key in the machine's agents.allow.",
+      "$ref": "harness-options.schema.json",
+      "unevaluatedProperties": false
     }
   },
-  "required": ["project"],
+  "required": [
+    "project"
+  ],
   "additionalProperties": false,
   "$defs": {
     "nonempty": {
@@ -222,7 +233,11 @@
       "description": "Shared run permissions for every agent.",
       "properties": {
         "mode": {
-          "enum": ["sandbox", "system", "yolo"]
+          "enum": [
+            "sandbox",
+            "system",
+            "yolo"
+          ]
         },
         "sandbox": {
           "type": "object",
@@ -238,45 +253,6 @@
             }
           },
           "additionalProperties": false
-        }
-      },
-      "additionalProperties": false
-    },
-    "options": {
-      "type": "object",
-      "description": "Options of the addons that are active, by level: slot, addon package, alias (`slot:alias`). Configures only: loads no addon and creates no alias. The machine wins every key it sets; within one file alias beats addon beats slot.",
-      "properties": {
-        "slots": {
-          "type": "object",
-          "description": "Keys every addon of a slot takes whose schema has the key.",
-          "properties": {
-            "agent": {
-              "$ref": "harness-options.schema.json#",
-              "unevaluatedProperties": false
-            },
-            "runtime": {
-              "$ref": "runtime-options.schema.json#",
-              "unevaluatedProperties": false
-            }
-          },
-          "additionalProperties": false
-        },
-        "addons": {
-          "type": "object",
-          "description": "By package name: that addon's options.schema.json keys.",
-          "additionalProperties": {
-            "type": "object"
-          }
-        },
-        "aliases": {
-          "type": "object",
-          "description": "By `agent:<alias>` or `runtime:<alias>`: the keys of the addon behind the alias.",
-          "propertyNames": {
-            "pattern": "^(agent|runtime):[^\\s:]+$"
-          },
-          "additionalProperties": {
-            "type": "object"
-          }
         }
       },
       "additionalProperties": false
@@ -311,7 +287,9 @@
             "function": true
           }
         },
-        "required": ["use"],
+        "required": [
+          "use"
+        ],
         "additionalProperties": false
       }
     },
@@ -319,7 +297,9 @@
       "description": "{ use, export?, with? }, or a constructed plugin carrying its kind.",
       "if": {
         "type": "object",
-        "required": ["kind"]
+        "required": [
+          "kind"
+        ]
       },
       "then": {
         "type": "object"
@@ -337,12 +317,15 @@
             "description": "Options passed to the factory."
           }
         },
-        "required": ["use"],
+        "required": [
+          "use"
+        ],
         "additionalProperties": false
       }
     },
     "runtime": {
       "type": "object",
+      "$ref": "runtime-options.schema.json",
       "properties": {
         "enabled": {
           "type": "array",
@@ -364,8 +347,8 @@
           }
         }
       },
-      "additionalProperties": false,
-      "description": "The project's runtime restrictions and protected paths."
+      "unevaluatedProperties": false,
+      "description": "The project's runtime restrictions, protected paths and runtime slot keys; a slot key applies only when the machine's runtime.allow lists it."
     }
   }
 }

@@ -115,7 +115,7 @@ export async function portsSettings(worktree: string): Promise<unknown> {
 
 /**
  * The effective `@bakers-build/addon-ports` entry's `with` for `worktree`, merged
- * key by key across both scopes (the machine wins). Undefined when neither
+ * by the preset's `mergeWith` (the machine wins). Undefined when neither
  * scope lists the addon. Throws for a malformed `with` in either scope.
  */
 export async function readPortsSettings(worktree: string): Promise<unknown> {

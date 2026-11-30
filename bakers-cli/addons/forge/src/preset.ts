@@ -6,9 +6,11 @@ import type { Preset } from '@bakers-build/conductor/contract';
 import type { BbPreset } from '@bakers-build/core';
 import { FORGE_TOOL_DEFINITIONS } from './tool-definitions.js';
 
-// Configurable on either level; the entries' with merge key by key, the
-// machine winning; options.schema.json describes them.
+// Configurable on either level; the machine entry's with wins.
 export const scopes: BbPreset['scopes'] = ['machine', 'project'];
+
+// Merge the entry's own settings across scopes; options.schema.json describes them.
+export { mergeWith } from './config.js';
 
 export const tools: Preset['tools'] = {
   contract: 1,

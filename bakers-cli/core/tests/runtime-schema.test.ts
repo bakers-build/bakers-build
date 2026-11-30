@@ -70,6 +70,83 @@ describe('runtime.read_only', () => {
   });
 });
 
+describe('slot keys', () => {
+  const valid = (kind: 'project' | 'machine', config: object) => () =>
+    assertValidConfig(
+      kind,
+      { ...(kind === 'project' ? project : machine), ...config },
+      'c',
+    );
+
+  it('takes the runtime and agent slot keys in both files', () => {
+    expect(
+      valid('project', { runtime: { image: 'php:8.3', shared: true } }),
+    ).not.toThrow();
+    expect(
+      valid('project', { agents: { effort: 'high', permissions: 'sandbox' } }),
+    ).not.toThrow();
+    expect(
+      valid('machine', {
+        runtime: { image: 'base:1', allow: ['image', 'shared'], catalog: [] },
+        agents: {
+          permissions: 'sandbox',
+          allow: ['effort'],
+          enabled: ['claude'],
+        },
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects an unknown slot key in either file and in allow', () => {
+    expect(valid('project', { runtime: { mounts: ['/x'] } })).toThrow(
+      /runtime/,
+    );
+    expect(valid('project', { agents: { modle: 'x' } })).toThrow(/agents/);
+    expect(valid('machine', { runtime: { network: 'host' } })).toThrow(
+      /runtime/,
+    );
+    expect(valid('machine', { agents: { modle: 'x' } })).toThrow(/agents/);
+    expect(valid('machine', { runtime: { allow: ['mounts'] } })).toThrow(
+      /allow/,
+    );
+    expect(valid('machine', { agents: { allow: ['catalog'] } })).toThrow(
+      /allow/,
+    );
+  });
+
+  it('keeps selection and allow machine-only', () => {
+    expect(valid('project', { agents: { catalog: [] } })).toThrow(/agents/);
+    expect(valid('project', { agents: { allow: ['model'] } })).toThrow(
+      /agents/,
+    );
+    expect(valid('project', { runtime: { allow: ['image'] } })).toThrow(
+      /runtime/,
+    );
+  });
+
+  it('lists every slot key in allow', () => {
+    const read = (name: string) =>
+      JSON.parse(
+        readFileSync(new URL(`../schema/${name}`, import.meta.url), 'utf8'),
+      );
+    const file = read('machine.schema.json').properties;
+    expect(file.runtime.properties.allow.items.enum).toEqual(
+      Object.keys(read('runtime-options.schema.json').properties),
+    );
+    expect(file.agents.properties.allow.items.enum).toEqual(
+      Object.keys(read('harness-options.schema.json').properties),
+    );
+  });
+
+  it('gives image to Docker only, shared to Docker and Bubblewrap', () => {
+    expect(
+      runtimeValidator('runtime-docker')({ image: 'php:8.3', shared: true }),
+    ).toBe(true);
+    expect(runtimeValidator('runtime-bwrap')({ shared: true })).toBe(true);
+    expect(runtimeValidator('runtime-bwrap')({ image: 'php:8.3' })).toBe(false);
+  });
+});
+
 describe('hooks.provision_exec', () => {
   it('accepts named commands and rejects anything else', () => {
     const withExec = (provision_exec: unknown) => ({

@@ -36,7 +36,7 @@ flowchart LR
 ## Configure and verify
 
 - `bakers agents` shows each agent's effective mode and rules.
-- `bakers conductor check` checks the sandbox prerequisites on this host and prints each addon's options with the level each value came from ([addon options](/configuration/addon-options)).
+- `bakers conductor check` checks the sandbox prerequisites on this host.
 
 ## Details
 

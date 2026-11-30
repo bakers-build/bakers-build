@@ -94,7 +94,8 @@ function isPresetShaped(mod: Record<string, unknown>): boolean {
   if (Array.isArray(mod.addons)) return true;
   if (typeof mod.inbox === 'object' && mod.inbox !== null) return true;
   if (typeof mod.tools === 'object' && mod.tools !== null) return true;
-  if (Array.isArray(mod.scopes)) return true;
+  if (Array.isArray(mod.scopes) || typeof mod.mergeWith === 'function')
+    return true;
   return PRESET_FUNCTION_KEYS.some((k) => typeof mod[k] === 'function');
 }
 

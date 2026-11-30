@@ -1,10 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bakers.build/schema/runtime-options.schema.json",
-  "title": "Options every runtime takes",
-  "description": "The runtime slot's keys: `options.slots.runtime` sets them for every runtime addon. Composed by each runtime addon's options.schema.json, which adds its own keys and rejects unknown ones with unevaluatedProperties: false.",
+  "title": "Runtime slot keys",
+  "description": "The keys the `runtime` block of machine.config.js and project.config.js sets for every runtime addon that reads them. A runtime addon's options.schema.json declares the keys it reads by $ref.",
   "type": "object",
   "properties": {
+    "image": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Your container image, used for every agent and never built. Default: the shipped image, built on first use."
+    },
     "shared": {
       "type": "boolean",
       "default": false,

@@ -31,7 +31,7 @@ addons: [
 
 The package must resolve from the configuration directory, working directory or CLI installation. Local paths resolve relative to the configuration file.
 
-**Machine/project precedence:** the same package and alias become one entry, and their `with` merge key by key: a key the machine sets wins, a key it omits keeps the project value. To set options of an addon the other file lists, such as the machine's Docker image from the project, use the [`options` block](/configuration/addon-options). Wrong-scope entries warn and do not load; online checks report an error. Missing machine packages warn and are skipped; missing project or connection packages fail loading.
+**Machine/project precedence:** the same package and alias become one entry. A machine `with` replaces the project `with` as a whole; absent machine options preserve project options. [Ports](/addons/ports-services#options) merges service rules by key. Wrong-scope entries warn and do not load; online checks report an error. Missing machine packages warn and are skipped; missing project or connection packages fail loading.
 
 UI entries layer in machine, connection, project order and deduplicate resolved modules. See the [API reference](/addons/build/addon-api-reference#addon-entry-fields) for aliases and author declarations.
 

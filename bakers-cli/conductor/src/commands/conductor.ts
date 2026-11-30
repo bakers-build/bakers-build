@@ -521,18 +521,6 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
       `${slot}: ${packages[slot] ?? plugin.id}${source ? ` (${source})` : ''}`,
     );
   }
-  // Each value's level, and every project value a machine level overrode:
-  // a key the machine leaves unset is the repository's to choose.
-  for (const { addon, alias, values, lost } of config.addon_options ?? []) {
-    if (values.length === 0 && lost.length === 0) continue;
-    console.log(`options ${addon}${alias ? ` (${alias})` : ''}:`);
-    for (const { path, value, level } of values)
-      console.log(`  ${path} = ${JSON.stringify(value)} (${level})`);
-    for (const { path, value, level, by } of lost)
-      console.log(
-        `  lost: ${path} = ${JSON.stringify(value)} (${level}), ${by} wins`,
-      );
-  }
   const warning = runtimeSandboxWarning(config.runtime?.id);
   if (warning) console.warn(`warning: ${warning}`);
   for (const agent of deps.agents ?? (await selectAgents(config))) {

@@ -43,6 +43,27 @@ export function duplicateServiceKey(value: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * The ports addon in both scopes: the machine wins. `services` merge per key
+ * (machine entries first); every other key is taken whole from the machine
+ * when it sets it, else from the project.
+ */
+export function mergeWith(project: unknown, machine: unknown): unknown {
+  if (!isObject(machine)) return machine === undefined ? project : machine;
+  if (!isObject(project)) return machine;
+  const merged: Record<string, unknown> = { ...project, ...machine };
+  const m = Array.isArray(machine.services) ? machine.services : undefined;
+  const p = Array.isArray(project.services) ? project.services : undefined;
+  if (m && p) {
+    const taken = new Set(m.map((e: { key?: unknown }) => e?.key));
+    merged.services = [
+      ...m,
+      ...p.filter((e: { key?: unknown }) => !taken.has(e?.key)),
+    ];
+  }
+  return merged;
+}
+
 /** The effective rules for a (checked) `with`: its services, then the
  *  default `storybook` unless an entry defines that key. */
 export function serviceRules(settings: unknown): ServiceRules {

@@ -23,8 +23,14 @@
     },
     "agents": {
       "type": "object",
-      "description": "Selection policy for the agents the addons contribute.",
+      "description": "Selection policy for the agents the addons contribute, and the agent slot keys every agent addon reads.",
+      "$ref": "harness-options.schema.json",
       "properties": {
+        "allow": {
+          "type": "array",
+          "description": "Agent slot keys the project's agents block may set; absent: none.",
+          "items": { "enum": ["args", "model", "effort", "permissions", "sandbox", "config", "env_deny"] }
+        },
         "catalog": {
           "type": "array",
           "description": "Extra agent variants built from installed harnesses.",
@@ -50,12 +56,18 @@
           "description": "Function (aliases, ticket) => alias replacing the default agent order."
         }
       },
-      "additionalProperties": false
+      "unevaluatedProperties": false
     },
     "runtime": {
       "type": "object",
-      "description": "Where agent runs start, chosen per ticket. Absent: the addon runtime, else the host (system).",
+      "description": "Where agent runs start, chosen per ticket. Absent: the addon runtime, else the host (system). Also the runtime slot keys every runtime addon reads.",
+      "$ref": "runtime-options.schema.json",
       "properties": {
+        "allow": {
+          "type": "array",
+          "description": "Runtime slot keys the project's runtime block may set; absent: none.",
+          "items": { "enum": ["image", "shared"] }
+        },
         "catalog": {
           "type": "array",
           "description": "Runtime entries; the alias system is the host and always present.",
@@ -83,7 +95,7 @@
           "description": "Let a runtime:<alias> label choose a runtime that does not isolate. Default false."
         }
       },
-      "additionalProperties": false
+      "unevaluatedProperties": false
     },
     "addons": {
       "type": "array",
@@ -95,7 +107,6 @@
       "description": "Share local preview links through bakers ports. Default false."
     },
     "permissions": { "$ref": "project.schema.json#/$defs/permissions" },
-    "options": { "$ref": "project.schema.json#/$defs/options" },
     "executor": {
       "$ref": "project.schema.json#/$defs/slot",
       "description": "This machine's executor; overrides every project's."

@@ -38,7 +38,23 @@ function type(node, file, depth) {
     return 'unknown';
   if (node.$ref) {
     const { node: target, file: next } = resolveRef(node.$ref, file);
-    return type(target, next, depth);
+    if (!node.properties) return type(target, next, depth);
+    // A block with keys of its own next to a slot schema: both sets of keys.
+    const inherited = Object.fromEntries(
+      Object.keys(target.properties ?? {}).map((name) => [
+        name,
+        {
+          $ref: `${next}#${(node.$ref.split('#')[1] ?? '').replace(/\/$/, '')}/properties/${name}`,
+          description: target.properties[name].description,
+        },
+      ]),
+    );
+    const { $ref: _ref, ...own } = node;
+    return objectType(
+      { ...own, properties: { ...inherited, ...node.properties } },
+      file,
+      depth,
+    );
   }
   if (node.function) return '(...args: never[]) => unknown';
   if (node.const !== undefined) return JSON.stringify(node.const);
