@@ -149,16 +149,22 @@ describe('scopeAddons', () => {
     expect(withOf(addons[0]!.entry)).toEqual({ a: 1 });
   });
 
-  it('mergeWith decides when exported', async () => {
+  it('mergeWith decides when exported, and warns that it is deprecated', async () => {
     const spec = addon(
       'merge.js',
       `${REMOTE}\nexport const mergeWith = (p, m) => ({ ...p, ...m });`,
     );
-    const { addons } = await scopeAddons([
-      machine([{ use: spec, with: { a: 9 } }]),
-      project([{ use: spec, with: { a: 1, b: 2 } }]),
-    ]);
+    const { addons } = await scopeAddons(
+      [
+        machine([{ use: spec, with: { a: 9 } }]),
+        project([{ use: spec, with: { a: 1, b: 2 } }]),
+      ],
+      { logger },
+    );
     expect(withOf(addons[0]!.entry)).toEqual({ a: 9, b: 2 });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain(spec);
+    expect(warnings[0]).toContain('deprecated');
   });
 
   it('undeclared scope is reported and not loaded', async () => {

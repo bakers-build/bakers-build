@@ -29,7 +29,17 @@
         "allow": {
           "type": "array",
           "description": "Agent slot keys the project's agents block may set; absent: none.",
-          "items": { "enum": ["args", "model", "effort", "permissions", "sandbox", "config", "env_deny"] }
+          "items": {
+            "enum": [
+              "args",
+              "model",
+              "effort",
+              "permissions",
+              "sandbox",
+              "config",
+              "env_deny"
+            ]
+          }
         },
         "catalog": {
           "type": "array",

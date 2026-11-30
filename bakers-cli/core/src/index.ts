@@ -67,7 +67,6 @@ export {
 export {
   addonOptionKeys,
   addonOptionProblems,
-  slotKeys,
   assertValidConfig,
   type ConfigKind,
   checkConfigText,
@@ -75,6 +74,7 @@ export {
   coreSchemaPath,
   type SchemaProblem,
   type StaticConfig,
+  slotKeys,
   staticConfig,
   validateConfig,
 } from './cli/config-validate.js';
@@ -235,13 +235,6 @@ export {
   resolveConductorSlots,
 } from './plugins/discover-addons.js';
 export {
-  type SlotOptions,
-  type SlotOptionsInput,
-  type SlotSource,
-  type SlotValues,
-  slotOptions,
-} from './plugins/slot-options.js';
-export {
   type AddonEntry,
   type AddonScope,
   type BbPreset,
@@ -265,3 +258,10 @@ export {
   readEffectiveAddon,
   scopeAddons,
 } from './plugins/scoped-addons.js';
+export {
+  type SlotOptions,
+  type SlotOptionsInput,
+  type SlotSource,
+  type SlotValues,
+  slotOptions,
+} from './plugins/slot-options.js';

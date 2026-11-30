@@ -565,7 +565,9 @@ export const runtimes = (acc, options) => [...acc, {
     ] },`);
     const cfg = await loadConductorConfig(projectWith());
     expect(optionsOf(cfg.runtime)).toEqual({ image: 'base:1', shared: true });
-    expect(optionsOf(cfg.catalogs.runtime?.entries.bw)).toEqual({ shared: true });
+    expect(optionsOf(cfg.catalogs.runtime?.entries.bw)).toEqual({
+      shared: true,
+    });
   });
 
   it('gives agent slot keys to every agent; a project key needs agents.allow', async () => {

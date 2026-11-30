@@ -22,9 +22,7 @@
           "description": "Team workspace the project belongs to."
         }
       },
-      "required": [
-        "name"
-      ],
+      "required": ["name"],
       "additionalProperties": false
     },
     "permissions": {
@@ -196,11 +194,7 @@
             }
           }
         },
-        "required": [
-          "url",
-          "ref",
-          "plugins"
-        ],
+        "required": ["url", "ref", "plugins"],
         "additionalProperties": false
       }
     },
@@ -218,9 +212,7 @@
       "unevaluatedProperties": false
     }
   },
-  "required": [
-    "project"
-  ],
+  "required": ["project"],
   "additionalProperties": false,
   "$defs": {
     "nonempty": {
@@ -233,11 +225,7 @@
       "description": "Shared run permissions for every agent.",
       "properties": {
         "mode": {
-          "enum": [
-            "sandbox",
-            "system",
-            "yolo"
-          ]
+          "enum": ["sandbox", "system", "yolo"]
         },
         "sandbox": {
           "type": "object",
@@ -287,9 +275,7 @@
             "function": true
           }
         },
-        "required": [
-          "use"
-        ],
+        "required": ["use"],
         "additionalProperties": false
       }
     },
@@ -297,9 +283,7 @@
       "description": "{ use, export?, with? }, or a constructed plugin carrying its kind.",
       "if": {
         "type": "object",
-        "required": [
-          "kind"
-        ]
+        "required": ["kind"]
       },
       "then": {
         "type": "object"
@@ -317,9 +301,7 @@
             "description": "Options passed to the factory."
           }
         },
-        "required": [
-          "use"
-        ],
+        "required": ["use"],
         "additionalProperties": false
       }
     },
