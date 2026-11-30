@@ -275,7 +275,13 @@ final class MachineOverviewTest extends KernelTestBase {
 
     $this->installShippedView('views.view.conductors');
     $group = $this->create('bb_group', ['name' => 'Core', 'workspace_id' => $this->home->id()]);
-    $project = $this->create('bb_project', ['name' => 'Platform', 'group_id' => $group->id()]);
+    // A team, so the project is not private to whoever saved it.
+    $team = $this->create('bb_team', ['name' => 'Core team', 'workspace_id' => $this->home->id()]);
+    $project = $this->create('bb_project', [
+      'name' => 'Platform',
+      'group_id' => $group->id(),
+      'teams' => [$team->id()],
+    ]);
     $conductor = [
       'project_id' => $project->id(),
       'owner_user_id' => $this->accounts['lead']->id(),

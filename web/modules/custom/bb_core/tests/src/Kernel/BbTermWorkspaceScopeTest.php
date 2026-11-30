@@ -52,6 +52,9 @@ final class BbTermWorkspaceScopeTest extends KernelTestBase {
     $this->installEntitySchema('og_membership');
     $this->installEntitySchema('bb_workspace');
     $this->installEntitySchema('bb_term');
+    // The read scope looks up the account's private projects.
+    $this->installEntitySchema('bb_group');
+    $this->installEntitySchema('bb_project');
     $this->installConfig(['user']);
     $this->installOgScopeFixture();
     BbVocabulary::create(['id' => 'label', 'label' => 'bakers.build labels'])->save();

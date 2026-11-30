@@ -272,30 +272,15 @@ final class ProjectCreateFormTest extends KernelTestBase {
   }
 
   /**
-   * AC2, spec D5: a teamless submit is refused, and the message names Teams.
-   *
-   * THE REFUSAL IS THE ENTITY'S AND THE WORDING IS THIS PRODUCT'S.
-   * `bb_project.teams` is `setRequired(TRUE)`, which on a multi-value field
-   * puts `NotNull` on the item list, so `ContentEntityForm::validateForm()`
-   * refuses an empty one with no code of ours. What IS ours is that the
-   * sentence carries the field's human name:
-   * `WidgetBase::flagErrors()` reports the raw constraint message — "This
-   * value should not be null." — with no field and no context, which is what
-   * an operator was shown before BB-420 Task 13.
-   *
-   * The error KEY stays the field name, which is what makes it field-level.
+   * A submit without a team saves a private project: only its creator sees it.
    */
-  public function testMissingTeamRefusalReachesTheFieldAndMessenger(): void {
-    $state = $this->submitExpectingRefusal([
+  public function testSubmitWithoutTeamSavesPrivateProject(): void {
+    $project = $this->submit([
       'name' => $this->line('Teamless'),
       'teams' => [],
     ]);
 
-    self::assertArrayHasKey('teams', $state->getErrors());
-    self::assertSame('Teams field is required.', (string) $state->getErrors()['teams']);
-    self::assertSame('Teams field is required.', (string) $state->getCompleteForm()['teams']['widget']['#errors']);
-    self::assertContains('Teams field is required.', array_map('strval', $this->container->get('messenger')->messagesByType('error')));
-    self::assertStringContainsString('data-option-picker-name="teams"', $this->renderControl($state, 'teams'));
+    self::assertTrue($project->isPrivate());
   }
 
   /**
@@ -303,7 +288,7 @@ final class ProjectCreateFormTest extends KernelTestBase {
    *
    * The inline-create half of AC3 is deliberately unmet (spec D7); this is the
    * half that holds. `group_id` is entity-required, so the refusal is the
-   * entity's for the same reason `teams` is.
+   * entity's, through `group_id`'s own required flag.
    */
   public function testSubmittingWithoutGroupIsRefusedAgainstTheGroupField(): void {
     $state = $this->submitExpectingRefusal([
@@ -322,10 +307,10 @@ final class ProjectCreateFormTest extends KernelTestBase {
     $state = $this->submitExpectingRefusal([
       'name' => $this->line('Typed and not thrown away'),
       'repository' => [['url' => 'https://gitlab.example.com/bakers/kept.git']],
-      'teams' => [],
+      'group_id' => NULL,
     ]);
 
-    self::assertArrayHasKey('teams', $state->getErrors());
+    self::assertArrayHasKey('group_id', $state->getErrors());
     self::assertSame('Typed and not thrown away', $this->typedValue($state, 'name'));
     self::assertSame('https://gitlab.example.com/bakers/kept.git', $this->typedValue($state, 'repository'));
   }
@@ -532,23 +517,6 @@ final class ProjectCreateFormTest extends KernelTestBase {
    */
   private function line(string $value): array {
     return [['value' => $value]];
-  }
-
-  /**
-   * One field's own control, rendered with no presenter template involved.
-   *
-   * @param \Drupal\Core\Form\FormStateInterface $state
-   *   The state a refusal was registered on.
-   * @param string $field
-   *   The field whose control to render.
-   */
-  private function renderControl(FormStateInterface $state, string $field): string {
-    $this->container->get('theme_installer')->install(['bb_theme']);
-    $this->config('system.theme')->set('default', 'bb_theme')->save();
-    $control = $state->getCompleteForm()[$field]['widget'] ?? NULL;
-    self::assertIsArray($control, sprintf('The "%s" widget rendered no control at all.', $field));
-
-    return (string) $this->container->get('renderer')->renderInIsolation($control);
   }
 
   /**
