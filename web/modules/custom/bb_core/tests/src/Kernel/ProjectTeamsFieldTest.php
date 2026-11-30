@@ -16,14 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * A project belongs to at least one team (BB-419 D1, D2).
- *
- * THE MINIMUM-ONE RULE IS `setRequired(TRUE)`, NOT A CUSTOM CONSTRAINT. On a
- * multi-value field `BaseFieldDefinition::setRequired()` puts `NotNull` on the
- * ITEM LIST, and core's validator violates on an empty list — which is exactly
- * "at least one value". Writing a constraint of our own would restate what the
- * field definition already says, and it would say it in a second place that can
- * drift.
+ * A project belongs to any number of teams; none makes it private.
  *
  * THE ASSERTION IS ON THE PROPERTY PATH, and that is the point rather than a
  * detail. `save()` does not validate in Drupal, so "saving a project without a
@@ -73,12 +66,10 @@ final class ProjectTeamsFieldTest extends KernelTestBase {
   }
 
   /**
-   * The field is an unlimited, required reference to bb_team.
+   * The field is an unlimited, optional reference to bb_team.
    *
-   * Every part of D1 in one place, because each of them is separately load
-   * bearing: the target type is what makes the reference a team, the
-   * cardinality is what makes a project able to belong to several, and
-   * `isRequired()` IS the minimum-one rule.
+   * The target type makes the reference a team, the cardinality lets a
+   * project belong to several, and optional lets it belong to none.
    */
   public function testTeamsFieldShape(): void {
     $definitions = $this->container->get('entity_field.manager')
@@ -95,7 +86,7 @@ final class ProjectTeamsFieldTest extends KernelTestBase {
       FieldStorageDefinitionInterface::CARDINALITY_UNLIMITED,
       $teams->getFieldStorageDefinition()->getCardinality(),
     );
-    self::assertTrue($teams->isRequired(), 'teams is required, which is the minimum-one rule');
+    self::assertFalse($teams->isRequired(), 'teams is optional: no team makes a private project');
     self::assertArrayHasKey(
       'BbWorkspaceScope',
       $teams->getConstraints(),
@@ -104,22 +95,19 @@ final class ProjectTeamsFieldTest extends KernelTestBase {
   }
 
   /**
-   * A project with no team reports a violation, and it is ON `teams`.
+   * A project with no team, a private project, validates cleanly.
    */
-  public function testEmptyTeamsViolatesOnTeams(): void {
+  public function testEmptyTeamsIsValid(): void {
     $project = $this->newProject([
       'name' => 'teamless',
       'group_id' => $this->fixture('b', 'bb_group')->id(),
     ]);
 
-    self::assertContains('teams', $this->violatingPaths($project, $this->actor));
+    self::assertSame([], $this->violatingPaths($project, $this->actor));
   }
 
   /**
    * A project naming a team in its own workspace validates cleanly.
-   *
-   * Asserted in its own right: a rule that rejected every project would
-   * satisfy the assertion above without being the rule anybody wanted.
    */
   public function testProjectNamingOneTeamValidates(): void {
     $project = $this->newProject([
@@ -195,12 +183,9 @@ final class ProjectTeamsFieldTest extends KernelTestBase {
    * discover: a comment that contradicts its function is worse than no comment,
    * because it is believed.
    *
-   * Truncating is the right answer for what the three callers ask, and the
-   * distinction it collapses is not one they depend on. The empty-list rule can
-   * only ever report on `teams` itself — `setRequired()` puts `NotNull` on the
-   * ITEM LIST, and an empty list has no delta 0 for a violation to land on — so
-   * that assertion is exact either way. The workspace-scope rule reports on a
-   * delta, and naming the field is precisely what that caller wants to assert.
+   * Truncating is the right answer for what the callers ask: the
+   * workspace-scope rule reports on a delta, and naming the field is precisely
+   * what that caller wants to assert.
    * What no caller wants is to spell out a delta index, which would make the
    * assertion depend on how many teams the fixture happened to name.
    *

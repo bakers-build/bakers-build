@@ -120,7 +120,7 @@ final class BbWorkspaceReadScope implements BbWorkspaceReadScopeInterface {
     }
     $this->workspaceProjects[$uid] = $this->normalise(array_merge(
       $this->projectIds($account),
-      $this->projectsOfWorkspaces($this->workspaceIds($account)),
+      $this->projectsOfWorkspaces($this->workspaceIds($account), $uid),
     ));
     return $this->workspaceProjects[$uid];
   }
@@ -230,10 +230,11 @@ final class BbWorkspaceReadScope implements BbWorkspaceReadScopeInterface {
       FALSE,
     );
     // Project access is the union of the projects of every team the account
-    // belongs to and every project of a workspace whose SEE_ALL role it holds.
+    // belongs to, its own private projects in its workspaces and every project
+    // of a workspace whose SEE_ALL role it holds, less others' private ones.
     $projects = array_merge(
       $this->projectsOfTeams($this->normalise($groups['bb_team'] ?? [])),
-      $this->projectsOfWorkspaces($this->normalise($see_all['bb_workspace'] ?? [])),
+      $this->workspaceProjectsOf($uid, $workspaces, $this->normalise($see_all['bb_workspace'] ?? [])),
     );
     $people = array_merge([$uid], $this->membersOfWorkspaces($workspaces));
 
@@ -248,6 +249,8 @@ final class BbWorkspaceReadScope implements BbWorkspaceReadScopeInterface {
   /**
    * Returns every project whose group belongs to one of the given workspaces.
    *
+   * Another user's private project (no team) is left out.
+   *
    * The chain is walked here once per request and only its result reaches the
    * filter; a traversing condition is mis-mapped by Views.
    * `accessCheck(FALSE)` because this resolves
@@ -255,19 +258,60 @@ final class BbWorkspaceReadScope implements BbWorkspaceReadScopeInterface {
    *
    * @param array<int> $workspace_ids
    *   The workspaces whose projects to resolve.
+   * @param int $uid
+   *   The reading user, whose own private projects stay in.
    *
    * @return array<int>
    *   The project ids.
    */
-  private function projectsOfWorkspaces(array $workspace_ids): array {
+  private function projectsOfWorkspaces(array $workspace_ids, int $uid): array {
     if ($workspace_ids === []) {
       return [];
     }
-    $ids = $this->entityTypeManager->getStorage('bb_project')->getQuery()
+    $query = $this->entityTypeManager->getStorage('bb_project')->getQuery()
       ->accessCheck(FALSE)
-      ->condition(self::PROJECT_WORKSPACE_CONDITION, $workspace_ids, 'IN')
-      ->execute();
+      ->condition(self::PROJECT_WORKSPACE_CONDITION, $workspace_ids, 'IN');
+    $query->condition($query->orConditionGroup()
+      ->exists(self::PROJECT_TEAMS_FIELD)
+      ->condition('owner_user_id', $uid));
+    $ids = $query->execute();
     return $this->normalise($ids);
+  }
+
+  /**
+   * Returns the projects a user reads through its workspace memberships.
+   *
+   * Every team project of a see-all workspace, and the user's own private
+   * projects in any workspace it belongs to. One query, so a resolution costs
+   * no more than before private projects existed. `accessCheck(FALSE)` for the
+   * same reason as ::projectsOfWorkspaces().
+   *
+   * @param int $uid
+   *   The reading user.
+   * @param array<int> $workspace_ids
+   *   The workspaces the user belongs to.
+   * @param array<int> $see_all_ids
+   *   The subset whose SEE_ALL role the user holds.
+   *
+   * @return array<int>
+   *   The project ids.
+   */
+  private function workspaceProjectsOf(int $uid, array $workspace_ids, array $see_all_ids): array {
+    if ($workspace_ids === []) {
+      return [];
+    }
+    $query = $this->entityTypeManager->getStorage('bb_project')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition(self::PROJECT_WORKSPACE_CONDITION, $workspace_ids, 'IN');
+    $reach = $query->orConditionGroup()->condition($query->andConditionGroup()
+      ->condition('owner_user_id', $uid)
+      ->notExists(self::PROJECT_TEAMS_FIELD));
+    if ($see_all_ids !== []) {
+      $reach->condition($query->andConditionGroup()
+        ->condition(self::PROJECT_WORKSPACE_CONDITION, $see_all_ids, 'IN')
+        ->exists(self::PROJECT_TEAMS_FIELD));
+    }
+    return $this->normalise($query->condition($reach)->execute());
   }
 
   /**

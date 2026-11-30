@@ -13,6 +13,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
 use Drupal\bb_core\Access\BbRankEntityFence;
 use Drupal\bb_core\Access\BbWorkspaceReadScope;
+use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\og\MembershipManagerInterface;
 use Drupal\og\OgMembershipInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -87,6 +88,12 @@ final class BbGroupScopeConstraintValidator extends ConstraintValidator implemen
     $permission = 'create ' . $entity_type_id;
     if ($this->capability->hasSiteWidePermission($this->currentUser, $permission)) {
       return;
+    }
+
+    // A private project names no team, so its group stands in as the anchor.
+    $group = $entity instanceof BbProjectInterface && $value->isEmpty() ? $entity->getGroup() : NULL;
+    if ($group !== NULL && !$this->fence->mayCreateIn($this->currentUser, $entity_type_id, $group)) {
+      $this->context->buildViolation($constraint->message)->addViolation();
     }
 
     foreach ($value as $delta => $item) {

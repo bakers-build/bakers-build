@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\tool\FormattedToolResultInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -63,6 +64,21 @@ final class ProjectCreateToolTest extends BakersToolTestBase {
   }
 
   /**
+   * Without teams the project is private: saved with no team.
+   */
+  public function testCreatesPrivateProjectWithoutTeams(): void {
+    $out = $this->outputs($this->runTool('bakers_project_create', [
+      'group' => $this->project->get('group_id')->entity->uuid(),
+      'name' => 'Mine',
+    ]));
+    self::assertSame([], $out['teams']);
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_project')->loadByProperties(['uuid' => $out['uuid']]);
+    $stored = reset($stored);
+    self::assertInstanceOf(BbProjectInterface::class, $stored);
+    self::assertTrue($stored->isPrivate());
+  }
+
+  /**
    * A team of another workspace is refused even when the actor belongs to it.
    */
   public function testRefusesTeamOfAnotherWorkspace(): void {
@@ -77,11 +93,10 @@ final class ProjectCreateToolTest extends BakersToolTestBase {
   }
 
   /**
-   * An outsider, empty teams and an invalid repository save nothing.
+   * An outsider, an unknown team and an invalid repository save nothing.
    */
   public function testRefusalsSaveNothing(): void {
     $this->assertFailure($this->create(['repository' => ['url' => 'not a url']]), 'repository');
-    $this->assertFailure($this->create(['teams' => []]), 'team');
     $unknown = '00000000-0000-4000-8000-000000000000';
     $this->assertFailure($this->create(['teams' => [$unknown]]), $unknown);
     $this->assertNothingSaved();

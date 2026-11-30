@@ -163,12 +163,11 @@ final class BbProject extends BbContentEntityBase implements BbProjectInterface,
       ->setLabel(new TranslatableMarkup('Coder config'));
     // `teams` carries access: a project is visible to the members of a team
     // named here (or a see-all workspace admin), and `create bb_project` is
-    // checked against these teams. Required enforces "at least one team";
-    // BbWorkspaceScope keeps every item inside the actor's tenancy.
+    // checked against these teams. No team makes the project private to its
+    // owner; BbWorkspaceScope keeps every item inside the actor's tenancy.
     $fields['teams'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Teams'))
-      ->setDescription(new TranslatableMarkup('The teams this project belongs to. A project belongs to at least one team; visibility and the right to create a project both flow from team membership.'))
-      ->setRequired(TRUE)
+      ->setDescription(new TranslatableMarkup('The teams this project belongs to. Visibility and the right to create a project flow from team membership. A project with no team is private: only its owner sees it.'))
       ->setSetting('target_type', 'bb_team')
       ->setSetting('handler', 'bb_in_entity_workspace')
       ->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED)
@@ -295,6 +294,13 @@ final class BbProject extends BbContentEntityBase implements BbProjectInterface,
     }
 
     return $teams;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function isPrivate(): bool {
+    return $this->get('teams')->isEmpty();
   }
 
   /**

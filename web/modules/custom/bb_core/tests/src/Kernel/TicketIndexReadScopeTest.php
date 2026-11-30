@@ -83,13 +83,7 @@ final class TicketIndexReadScopeTest extends KernelTestBase {
 
     $results = $this->queryAs($mine['account']);
 
-    // An item id is `entity:bb_ticket/<id>:<langcode>`, so the entity id is
-    // the part after the slash and before the colon. The plan's version
-    // stopped at the slash and compared `1:en` against `1`.
-    $ids = array_map(
-      static fn (string $item): string => explode(':', explode('/', $item)[1] ?? '')[0],
-      array_keys($results->getResultItems()),
-    );
+    $ids = $this->resultTicketIds($results);
 
     self::assertContains((string) $mine['ticket']->id(), $ids);
     self::assertNotContains(
@@ -97,6 +91,39 @@ final class TicketIndexReadScopeTest extends KernelTestBase {
       $ids,
       'A ticket of another workspace leaked into the result set.',
     );
+  }
+
+  /**
+   * Search hides a private project's ticket from all but its creator.
+   *
+   * The reader is a lead, who otherwise finds every ticket of the workspace.
+   */
+  public function testPrivateTicketIsFoundOnlyByItsCreator(): void {
+    $this->buildTwoWorkspaceWorld();
+    $creator = $this->createAccount('creator', ['view bb_ticket']);
+    $this->addMembership($this->fixture('a', 'bb_workspace'), $creator, ['member']);
+    $lead = $this->createAccount('lead', ['view bb_ticket']);
+    $this->addMembership($this->fixture('a', 'bb_workspace'), $lead, ['lead']);
+    $project = $this->createEntity('bb_project', [
+      'name' => 'private-a',
+      'group_id' => $this->fixture('a', 'bb_group')->id(),
+      'owner_user_id' => $creator->id(),
+    ]);
+    $private = $this->createEntity('bb_ticket', [
+      'identifier' => 'P-1',
+      'title' => 'private ticket',
+      'workflow' => 'bb_work',
+      'project_id' => $project->id(),
+      'owner_user_id' => $creator->id(),
+    ]);
+    $index = Index::load('bb_tickets');
+    self::assertNotNull($index);
+    self::assertSame(3, $index->indexItems());
+
+    $lead_ids = $this->resultTicketIds($this->queryAs($lead));
+    self::assertContains((string) $this->fixture('a', 'bb_ticket')->id(), $lead_ids);
+    self::assertNotContains((string) $private->id(), $lead_ids);
+    self::assertContains((string) $private->id(), $this->resultTicketIds($this->queryAs($creator)));
   }
 
   /**
@@ -166,6 +193,25 @@ final class TicketIndexReadScopeTest extends KernelTestBase {
       ['account' => $account, 'ticket' => $this->fixture('a', 'bb_ticket')],
       ['account' => $this->member('b'), 'ticket' => $this->fixture('b', 'bb_ticket')],
     ];
+  }
+
+  /**
+   * Returns the ticket ids of a result set.
+   *
+   * An item id is `entity:bb_ticket/<id>:<langcode>`, so the entity id is the
+   * part after the slash and before the colon.
+   *
+   * @param \Drupal\search_api\Query\ResultSetInterface $results
+   *   The result set.
+   *
+   * @return array<string>
+   *   The ticket ids.
+   */
+  private function resultTicketIds(ResultSetInterface $results): array {
+    return array_map(
+      static fn (string $item): string => explode(':', explode('/', $item)[1] ?? '')[0],
+      array_keys($results->getResultItems()),
+    );
   }
 
   /**
