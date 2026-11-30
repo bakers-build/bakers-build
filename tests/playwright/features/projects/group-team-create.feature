@@ -42,17 +42,20 @@ Feature: Creating groups and teams through one workspace dialog
     Given I am logged in as the account "fixture-south-creator"
     Then both create actions and direct routes are denied in "bakers"
 
-  # GROUP only, not team: the ticket's spec is explicit that "only admin may
-  # ... create a team" — `create bb_team` sits on the `lead` (admin) tier
-  # alone, so a contributor never sees that action at all. Measured: the
-  # first version of this scenario tried both types and the team example
-  # failed on a trigger link that was correctly never rendered.
-  Scenario: A local contributor creates a group too
+  Scenario Outline: A local contributor creates a <type> too
     Given I am logged in as the account "north-contributor"
-    When I open the "group" creation action in "bakers"
+    When I open the "<type>" creation action in "bakers"
     Then the shared creation dialog shows only its identity fields
-    When I create two "group" entries through the shared dialog
+    When I create two "<type>" entries through the shared dialog
     Then the created entries have the current owner and workspace
+    Examples:
+      | type  |
+      | group |
+      | team  |
+
+  Scenario: A workspace guest gets no create action
+    Given I am logged in as the account "north-guest"
+    Then both create actions and direct routes are denied in "bakers"
 
   # BB-462 F5: the confirmed test plan named this scenario as one that "must
   # change" — it assumed the revoked account would remain a `contributor` and

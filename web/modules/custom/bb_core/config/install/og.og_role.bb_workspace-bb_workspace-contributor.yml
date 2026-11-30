@@ -1,12 +1,12 @@
 # bakers.build workspace OG role: contributor, the base creation tier.
 #
 # OG ranks are additive and the implicit `member` role is empty, so every
-# right a working human needs is stated here, including `create bb_project`
-# and `create bb_group`. `claim bakers tickets` and `register bakers conductor`
-# let a conductor's owning user run it through their own rank. Creating a
+# right a working human needs is stated here, including `create bb_project`,
+# `create bb_group` and `create bb_team`. `claim bakers tickets` and
+# `register bakers conductor` let a conductor's owning user run it through their own rank. Creating a
 # project additionally requires this role within a team the project is placed
 # into; that fence lives in the group-scope constraint. `delete own` lets the
-# creator of a project or group delete it.
+# creator of a project, group or team delete it.
 #
 # Shipped in its saved form, key for key.
 langcode: en
@@ -28,10 +28,12 @@ permissions:
   - 'create bb_comment'
   - 'create bb_group'
   - 'create bb_project'
+  - 'create bb_team'
   - 'create bb_term'
   - 'create bb_ticket'
   - 'delete own bb_group'
   - 'delete own bb_project'
+  - 'delete own bb_team'
   - 'record own worklog'
   - 'register bakers conductor'
   - 'set runtime label on bb_ticket with own conductor'

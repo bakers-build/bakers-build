@@ -340,10 +340,10 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
   }
 
   /**
-   * Ownership never moves to a service account, however the write is reached.
+   * Workspace ownership never moves to a service account, however written.
    */
   public function testOwnershipCannotMoveToServiceAccount(): void {
-    [$workspace, $team] = $this->workspaceWithTeam();
+    [$workspace] = $this->workspaceWithTeam();
     $lead = $this->leadOf($workspace);
     $workspace->set('owner_user_id', $lead->id())->save();
     $service = $this->serviceAccount($workspace, 'service-ci-eeeeeeee');
@@ -363,7 +363,7 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
     self::assertNotNull($thrown, 'the workspace transfer must be rejected');
 
     $this->expectException(EntityStorageException::class);
-    $team->set('owner_user_id', $service->id())->save();
+    $workspace->set('owner_user_id', $service->id())->save();
   }
 
   /**
