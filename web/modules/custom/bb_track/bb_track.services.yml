@@ -36,7 +36,7 @@ services:
     arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records', '@bb_track.assignments', '@bb_track.target_options']
   bb_track.integrity:
     class: Drupal\bb_track\WorklogIntegrity
-    arguments: ['@bb_track.assignments', '@bb_track.activity_input', '@bb_track.week_sheet', '@bb_track.proposals']
+    arguments: ['@bb_track.assignments', '@bb_track.activity_input', '@bb_track.week_sheet', '@bb_track.proposals', '@entity_type.manager']
   Drupal\bb_track\Hook\WorkScheduleHooks:
     arguments: ['@bb_track.settings', '@entity_type.manager']
   Drupal\bb_track\Hook\ProjectBillingProfileHooks:

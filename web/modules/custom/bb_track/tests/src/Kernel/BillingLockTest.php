@@ -108,13 +108,24 @@ final class BillingLockTest extends TimeToolTestBase {
       ];
       $versions[(int) $row->id()] = $row->version();
     }
-    try {
-      $this->container->get('bb_track.proposals')->save($proposal, $changes, $versions);
-      self::fail('Proposal save not refused.');
-    }
-    catch (\DomainException) {
-    }
+    $this->assertBilledRefusal(fn() => $this->container->get('bb_track.proposals')->save($proposal, $changes, $versions));
     self::assertSame($before, $this->stored($booked));
+  }
+
+  /**
+   * A stale draft sheet in the memory cache does not hide a concurrent bill.
+   */
+  public function testGuardReadsTheSheetStateFresh(): void {
+    $entry = $this->ownWorklog('2026-08-04');
+    $draft = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_track_billing_sheet');
+    $stale = $storage->loadUnchanged($draft->id());
+    $this->sheets()->bill($draft, 'INV-1');
+    // Another request billed; this one still holds the draft in its cache.
+    $this->container->get('entity.memory_cache')->set('values:bb_track_billing_sheet:' . $draft->id(), $stale);
+    $before = $this->stored($entry);
+    $this->assertBilledRefusal(fn() => $this->load($entry)->set('description', 'Changed')->save());
+    self::assertSame($before, $this->stored($entry));
   }
 
   /**

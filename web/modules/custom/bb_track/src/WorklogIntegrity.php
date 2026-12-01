@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_track;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
@@ -21,6 +22,7 @@ final class WorklogIntegrity {
     private WorkActivityInput $input,
     private WeekSheet $weekSheet,
     private Proposals $proposals,
+    private EntityTypeManagerInterface $entityTypeManager,
   ) {}
 
   /**
@@ -58,7 +60,11 @@ final class WorklogIntegrity {
   private function guardBilling(Worklog $entry, ?Worklog $original, bool $deleting): void {
     $transition = $entry->billingTransition;
     $entry->billingTransition = FALSE;
-    $sheet = $original?->get('billing_sheet_id')->entity;
+    // Fresh read: the memory cache may hold a draft another request billed.
+    $sheet_id = $original?->get('billing_sheet_id')->target_id;
+    $sheet = $sheet_id
+      ? $this->entityTypeManager->getStorage('bb_track_billing_sheet')->loadUnchanged($sheet_id)
+      : NULL;
     if ($sheet instanceof BillingSheet && $sheet->get('state')->value === 'billed'
       && ($deleting || !$transition || $this->changedBesideSheet($entry, $original))) {
       throw new \DomainException('Billed time cannot change.');
