@@ -379,7 +379,13 @@ final class BillingSheetController implements ContainerInjectionInterface {
    *   The cell.
    */
   private function badge(string $state): array {
-    return ['kind' => 'badge', 'label' => ucfirst($state), 'tone' => self::TONES[$state] ?? 'neutral'];
+    $label = match ($state) {
+      'draft' => $this->t('Draft'),
+      'billed' => $this->t('Billed'),
+      'voided' => $this->t('Voided'),
+      default => $state,
+    };
+    return ['kind' => 'badge', 'label' => $label, 'tone' => self::TONES[$state] ?? 'neutral'];
   }
 
   /**

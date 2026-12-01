@@ -133,6 +133,8 @@ final class BillingSheetToolTest extends TimeToolTestBase {
    * Open, billed and all rows with person, ticket and sheet number, paged.
    */
   public function testWorklogBillingListFiltersAndPages(): void {
+    // Person names must be display names, not account names.
+    $this->enableModules(['bb_display_name_test']);
     $account = $this->account()->uuid();
     $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
       'title' => 'Fix it',
@@ -159,7 +161,7 @@ final class BillingSheetToolTest extends TimeToolTestBase {
     $only = $this->outputs($this->runTool('bakers_worklog_billing_list', $range + ['status' => 'billed']))['worklogs'];
     self::assertSame([$billed->uuid()], array_column($only, 'id'));
     self::assertSame($one->get('number')->value, $only[0]['sheet']);
-    self::assertSame(['uid' => (int) $this->peer->id(), 'name' => 'peer'], $only[0]['person']);
+    self::assertSame(['uid' => (int) $this->peer->id(), 'name' => 'Display peer'], $only[0]['person']);
     self::assertSame(['identifier' => $ticket->get('identifier')->value, 'title' => 'Fix it'], $only[0]['ticket']);
     self::assertSame('Fixing', $only[0]['description']);
     self::assertSame(3600, $only[0]['seconds']);

@@ -101,7 +101,7 @@ final class WorklogBillingList extends ToolBase {
         'id' => $entry->uuid(),
         'person' => [
           'uid' => (int) $entry->get('owner_user_id')->target_id,
-          'name' => $owner instanceof UserInterface ? $owner->getAccountName() : NULL,
+          'name' => $owner instanceof UserInterface ? $owner->getDisplayName() : NULL,
         ],
         'date' => $entry->get('work_date')->value,
         'ticket' => $ticket instanceof ContentEntityInterface ? [

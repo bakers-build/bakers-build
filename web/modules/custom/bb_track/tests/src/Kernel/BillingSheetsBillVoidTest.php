@@ -67,6 +67,22 @@ final class BillingSheetsBillVoidTest extends WorkTimeTestBase {
   }
 
   /**
+   * An edit committed while bill waited for the owner lock is in the snapshot.
+   */
+  public function testBillSnapshotsTheStoredWorklog(): void {
+    $entry = $this->worklog('2026-08-04', ['seconds' => 5400]);
+    $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    // A cached copy, then a concurrent edit straight to the database.
+    $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->load($entry->id());
+    $this->container->get('database')->update('bb_track_worklog')
+      ->fields(['duration_seconds' => 7200])
+      ->condition('id', $entry->id())
+      ->execute();
+    $read = $this->sheets()->read($this->sheets()->bill($sheet, 'INV-1'));
+    self::assertSame(7200, $read['totals']['seconds']);
+  }
+
+  /**
    * Void frees the worklogs of a draft or billed sheet for a new sheet.
    */
   public function testVoidFreesTheWorklogs(): void {

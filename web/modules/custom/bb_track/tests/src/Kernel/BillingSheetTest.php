@@ -50,12 +50,12 @@ final class BillingSheetTest extends WorkTimeTestBase {
   }
 
   /**
-   * Only a lead of the sheet's workspace views or updates it.
+   * Only a lead of the sheet's workspace views it; nobody updates it.
    */
   public function testAccessFollowsTheWorkspaceLead(): void {
     $sheet = $this->sheet();
     self::assertTrue($sheet->access('view', $this->employee));
-    self::assertTrue($sheet->access('update', $this->employee));
+    self::assertTrue($sheet->access('update', $this->employee, TRUE)->isForbidden(), 'Only the service writes a sheet.');
     self::assertFalse($sheet->access('view', $this->peer), 'A contributor is refused.');
     self::assertFalse($sheet->access('update', $this->peer));
     $member = $this->createUser([], 'plain-member');
@@ -84,6 +84,15 @@ final class BillingSheetTest extends WorkTimeTestBase {
     self::assertSame([(int) $sheet->id()], array_map('intval', $ids()));
     $this->container->get('current_user')->setAccount($this->peer);
     self::assertSame([], $ids());
+  }
+
+  /**
+   * JSON:API exposes no billing sheet resource; the service is the writer.
+   */
+  public function testJsonApiResourceTypeIsDisabled(): void {
+    $repository = $this->container->get('jsonapi.resource_type.repository');
+    self::assertTrue($repository->get('bb_track_billing_sheet', 'bb_track_billing_sheet')->isInternal());
+    self::assertFalse($repository->get('bb_track_worklog', 'bb_track_worklog')->isFieldEnabled('billing_sheet_id'));
   }
 
   /**

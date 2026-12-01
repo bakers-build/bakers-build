@@ -41,6 +41,8 @@ final class BillingReport {
   /**
    * Worklog states that count as billable time.
    */
+  // Sheets collect only recorded time, but approved time is unbilled billable
+  // time too, so it counts as open and Open + Billed stays equal to Hours.
   public const STATES = ['recorded', 'approved'];
 
   public function __construct(

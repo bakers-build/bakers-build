@@ -126,7 +126,7 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
       $cells = $table['rows'][0]['cells'];
       self::assertSame($sheet->get('number')->value, $cells['number']['value']);
       self::assertSame('/week/billing-sheets/' . $sheet->uuid(), $cells['number']['url']);
-      self::assertSame(['Draft', 'attention'], [$cells['state']['label'], $cells['state']['tone']]);
+      self::assertSame(['Draft', 'attention'], [(string) $cells['state']['label'], $cells['state']['tone']]);
       $shown = [$cells['hours']['value'], $cells['amount']['value'], $cells['period']['value']];
       self::assertSame(['1:00 h', '80.00 EUR', '2026-08-01 – 2026-08-31'], $shown);
     }
@@ -141,7 +141,7 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     self::assertSame($sheet->get('number')->value, $this->components($page, 'bb_theme:page_header')[0]['#props']['title']);
     $tables = $this->components($page, 'bb_theme:table');
     $values = static fn(array $table, string $key): array => array_column(array_column(array_column($table['#props']['rows'], 'cells'), $key), 'value');
-    self::assertContains('Draft', array_column(array_column(array_column($tables[0]['#props']['rows'], 'cells'), 'value'), 'label'));
+    self::assertContains('Draft', array_map('strval', array_column(array_column(array_column($tables[0]['#props']['rows'], 'cells'), 'value'), 'label')));
     self::assertSame(['Hours', 'People', 'Tickets', 'Rate per hour', 'Amount'], $values($tables[1], 'label'));
     self::assertSame(['1:00 h', '1', '0', '80.00 EUR', '80.00 EUR'], $values($tables[1], 'value'));
     self::assertSame(['2026-08-04'], $values($tables[2], 'date'));

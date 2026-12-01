@@ -498,7 +498,6 @@ final class BillingSheets {
     $storage = $this->entityTypeManager->getStorage('bb_track_worklog');
     $this->underOwnerLocks($ids, function () use ($storage, $ids, $sheet_id, $still_valid): void {
       // A worklog edit holds only its owner lock; recheck now that we do.
-      $storage->resetCache($ids);
       if (!$still_valid($ids)) {
         throw new \RuntimeException('Time data is being changed. Refresh and retry.');
       }
@@ -522,12 +521,18 @@ final class BillingSheets {
    *   The work.
    */
   private function underOwnerLocks(array $ids, callable $work): mixed {
+    $storage = $this->entityTypeManager->getStorage('bb_track_worklog');
     $owners = [];
-    foreach ($this->entityTypeManager->getStorage('bb_track_worklog')->loadMultiple($ids) as $entry) {
+    foreach ($storage->loadMultiple($ids) as $entry) {
       if ($entry instanceof Worklog) {
         $owners[(int) $entry->getOwnerId()] = TRUE;
       }
     }
+    // Copies loaded before the locks may miss an edit committed meanwhile.
+    $work = static function () use ($storage, $ids, $work): mixed {
+      $storage->resetCache($ids);
+      return $work();
+    };
     krsort($owners);
     foreach (array_keys($owners) as $owner) {
       $inner = $work;

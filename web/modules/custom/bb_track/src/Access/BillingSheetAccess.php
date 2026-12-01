@@ -42,6 +42,9 @@ final class BillingSheetAccess extends EntityAccessControlHandler implements Ent
     if ($operation === 'delete') {
       return AccessResult::forbidden('Billing sheets are never deleted.');
     }
+    if ($operation === 'update') {
+      return AccessResult::forbidden('Only the billing sheet service changes a sheet.');
+    }
     assert($entity instanceof BillingSheet);
     $workspace = $entity->get('workspace_id')->entity;
     return $this->result($workspace instanceof BbWorkspaceInterface && $this->sheets->mayManage($account, $workspace))
