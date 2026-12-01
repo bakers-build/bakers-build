@@ -9,8 +9,8 @@ Load `@bakers-build/bb-prepare-time` in every state: it is the method. The secti
 its questions and its report. The description supplies the inclusive date range and, optionally, a timezone, a total per
 day, and activities or notes. The **employee** is the ticket's assignee: a run whose own user is
 someone else proposes nothing and stops, naming both. Missing values fall back to the profile
-timezone and the work schedule. Ask only when no date range can be determined. Evidence the run
-cannot load stays unknown and is named; supplied activities still allocate. Proposed time stays
+timezone and the work schedule. Ask only when no date range can be determined. An isolated run cannot load
+the method's evidence: supplied activities still allocate, the rest stays unknown. Proposed time stays
 unbooked: the employee saves it at the review link.
 
 ## bb-gates
@@ -42,7 +42,9 @@ time in its own list. Its approval confirms the rows as the allocation.
 ### bb-phase-outtake
 
 The method's capacity row per day: schedule, recorded, existing proposed, new proposed and
-unallocated minutes, then the week totals. Evidence that could not be loaded is named as unknown.
+unallocated minutes, then the week totals. Evidence not loaded: lead *Problems* with **Time evidence
+is not readable in this isolated run: name the activities in the description, or run the ticket
+without isolation.**
 
 ## bb-state-working
 

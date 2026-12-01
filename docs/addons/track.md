@@ -30,7 +30,7 @@ A ticket can prepare your proposal. Create a ticket of type `chore`, assign it t
 2. **Open the link.** The result comment carries the review link, the entry count and the totals per day and week.
 3. **Save.** Closing the ticket books nothing; **Save time** does.
 
-The ticket must be assigned to the user its conductor runs as: a run for someone else proposes nothing. A run in a sandbox cannot read your work history, so it proposes only what the description names. Running the ticket again creates no second proposal.
+The ticket must be assigned to the user its conductor runs as: a run for someone else proposes nothing. A run in a sandbox cannot read your work history, so it proposes only what the description names and says so in its summary. Running the ticket again creates no second proposal.
 
 ## Good to know
 
