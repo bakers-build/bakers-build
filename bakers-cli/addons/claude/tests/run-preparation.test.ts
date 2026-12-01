@@ -113,3 +113,22 @@ it('takes the token from the secrets the conductor hands out', async () => {
   });
   expect(out.env.CLAUDE_CODE_OAUTH_TOKEN).toBe('from-file');
 });
+
+it('takes no credential from the conductor shell when no secrets are handed', async () => {
+  const { ClaudeAgent } = await import('../src/index.js');
+  const agent = new ClaudeAgent({}, root);
+  agent.configDir = source;
+  const saved = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+  process.env.CLAUDE_CODE_OAUTH_TOKEN = 'shell-token';
+  try {
+    const out = await agent.prepareRun({
+      homePath,
+      workspacePath: '/w/tree',
+      env: {},
+    });
+    expect(out.env.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
+  } finally {
+    if (saved === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
+    else process.env.CLAUDE_CODE_OAUTH_TOKEN = saved;
+  }
+});

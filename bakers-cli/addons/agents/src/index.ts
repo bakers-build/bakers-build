@@ -1,8 +1,10 @@
 import { loadConductorConfig } from '@bakers-build/conductor';
 import {
   type BbCommandPlugin,
-  loadSecretsFile,
+  layeredEnv,
+  loadEnvFiles,
   resolveConfigPath,
+  secretsFilePath,
 } from '@bakers-build/core';
 import { agentReport } from './agents.js';
 
@@ -19,12 +21,24 @@ const agentsCommand: BbCommandPlugin = {
         const config = await loadConductorConfig(
           resolveConfigPath(options.config),
         );
-        const file = loadSecretsFile();
-        const isSet = (name: string) =>
-          Boolean(process.env[name] || file[name]);
-        process.stdout.write(
-          `${JSON.stringify(agentReport(config, isSet), null, 2)}\n`,
-        );
+        const files = loadEnvFiles();
+        // No run here: the runtime level is the catalog default's file.
+        const runtime = config.catalogs?.runtime?.default ?? 'system';
+        const report = agentReport(config, {
+          sources: (c) =>
+            layeredEnv(
+              {
+                project: config.project,
+                runtime,
+                harness: c.agent.id,
+                alias: c.alias ?? c.agent.id,
+              },
+              files,
+            ).sources,
+          shell: process.env,
+          machineFile: secretsFilePath(),
+        });
+        process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
       });
   },
 };

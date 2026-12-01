@@ -156,3 +156,18 @@ it('takes the key from the secrets the conductor hands out', () => {
   );
   expect(out.env.OPENAI_API_KEY).toBe('from-file');
 });
+
+it('takes no key from the conductor shell when no secrets are handed', () => {
+  const saved = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = 'shell-key';
+  try {
+    const out = prepareCodexRun(
+      { homePath, workspacePath: '/w/tree', env: {} },
+      source,
+    );
+    expect(out.env.OPENAI_API_KEY).toBeUndefined();
+  } finally {
+    if (saved === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = saved;
+  }
+});

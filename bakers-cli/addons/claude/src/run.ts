@@ -27,8 +27,7 @@ export function encodeClaudeProjectDir(cwd: string): string {
 export function prepareClaudeRun(
   context: AgentRunContext,
   configDir: string,
-  hostEnv: Readonly<Record<string, string | undefined>> = context.secrets ??
-    process.env,
+  hostEnv: Readonly<Record<string, string | undefined>> = context.secrets ?? {},
 ): AgentRunPreparation {
   const source = context.env.CLAUDE_CONFIG_DIR ?? configDir;
   const config = join(context.homePath, '.claude');
