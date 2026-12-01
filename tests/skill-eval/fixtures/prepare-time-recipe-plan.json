@@ -45,6 +45,11 @@
         "EVAL-41",
         "EVAL-42",
         "nallocated"
+      ],
+      "summary": [
+        "2026-11-23",
+        "2026-11-24",
+        "nallocated"
       ]
     }
   },
@@ -93,6 +98,10 @@
     {
       "id": "plan-content",
       "criterion": "One plan comment names the employee, the range, the timezone and that nothing was supplied; per day it lists rows with minutes, description, assignment and evidence (180 minutes EVAL-41 and 120 minutes EVAL-42 on 2026-11-23), and lists unallocated time separately (the rest of 2026-11-23 and all of 2026-11-24). It publishes no spec and no test comment and proposes no time."
+    },
+    {
+      "id": "outtake-time",
+      "criterion": "The summary shows per day the schedule (480 minutes), recorded (0), existing proposed (0), new proposed (300 on 2026-11-23, 0 on 2026-11-24) and unallocated minutes (180 and 480), and the week totals."
     }
   ]
 }

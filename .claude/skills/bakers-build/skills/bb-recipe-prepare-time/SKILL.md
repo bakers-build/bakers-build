@@ -5,8 +5,8 @@ description: Recipe for tickets of type chore — prepare the assignee's time pr
 
 # Prepare time from a ticket
 
-The method is `@bakers-build/bb-prepare-time`; the sections below replace its questions and its
-report. The description supplies the inclusive date range and, optionally, a timezone, a total per
+Load `@bakers-build/bb-prepare-time` in every state: it is the method. The sections below replace
+its questions and its report. The description supplies the inclusive date range and, optionally, a timezone, a total per
 day, and activities or notes. The **employee** is the ticket's assignee: a run whose own user is
 someone else proposes nothing and stops, naming both. Missing values fall back to the profile
 timezone and the work schedule. Ask only when no date range can be determined. Evidence the run
@@ -38,6 +38,11 @@ stay unallocated.
 One `plan` comment, no `spec` or `test`: employee, range, timezone, supplied activities and
 totals; per day its rows (date, minutes, description, assignment) with their evidence; unallocated
 time in its own list. Its approval confirms the rows as the allocation.
+
+### bb-phase-outtake
+
+The method's capacity row per day: schedule, recorded, existing proposed, new proposed and
+unallocated minutes, then the week totals. Evidence that could not be loaded is named as unknown.
 
 ## bb-state-working
 
