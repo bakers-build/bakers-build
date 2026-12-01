@@ -209,7 +209,10 @@ describe('layered env files', () => {
   it('lets each level override the one before it, per variable', () => {
     const h = home();
     put(join(h, '.bakers/.bakers.env'), 'A=m\nB=m\nC=m\nD=m\nE=m\n');
-    put(join(h, '.bakers/envs/project/.bakers-bakers.env'), 'B=p\nC=p\nD=p\nE=p\n');
+    put(
+      join(h, '.bakers/envs/project/.bakers-bakers.env'),
+      'B=p\nC=p\nD=p\nE=p\n',
+    );
     put(join(h, '.bakers/envs/runtime/.bakers-system.env'), 'C=r\nD=r\nE=r\n');
     put(join(h, '.bakers/envs/agent/.bakers-claude.env'), 'D=h\nE=h\n');
     put(join(h, '.bakers/envs/agent/.bakers-opus.env'), 'E=a\n');
