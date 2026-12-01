@@ -77,7 +77,7 @@ if [ "${1:-}" = exec ]; then
       # The other reference commands need no browser:
       #   reference capture-location|publish|prelude|inspect|image|approval-write|approval-check <flag> <value>…
       # --reference takes <revision>; --owner and a JSON flag (--capture, --contract, --need, --scope)
-      # a theme-relative path, the JSON read here (capture-location reads its --capture file itself).
+      # a theme-relative path; the CLI reads --capture and --contract itself, the others are read here.
       # The browserless CLI and the static build run here too, so the host runs no Designbook:
       #   intake | plan | validate | instructions | compare-images <arg>…
       #   build   (storybook build into the theme's storybook-static/)
@@ -148,14 +148,15 @@ if [ "${1:-}" = exec ]; then
         reference)
           [ "$#" -ge 2 ] || usage
           case "$2" in capture-location|publish|prelude|inspect|image|approval-write|approval-check) ;; *) usage ;; esac
-          sub="$2"; args=(reference "$2"); shift 2
+          args=(reference "$2"); shift 2
           while [ "$#" -gt 0 ]; do
             [ "$#" -ge 2 ] || usage
             case "$1" in
-              --capture|--contract|--need|--scope)
-                relative "$2"; [[ "$2" == *.json ]] || refuse "$2"
-                # capture-location reads its --capture as a file; the others take the JSON itself.
-                if [ "$sub $1" = "capture-location --capture" ]; then args+=("$1" "$2"); else args+=("$1" "@json:$2"); fi ;;
+              # The CLI reads --capture and --contract from the file; --need and --scope take the JSON itself.
+              --capture|--contract)
+                relative "$2"; [[ "$2" == *.json ]] || refuse "$2"; args+=("$1" "$2") ;;
+              --need|--scope)
+                relative "$2"; [[ "$2" == *.json ]] || refuse "$2"; args+=("$1" "@json:$2") ;;
               --locator) [[ "$2" =~ $selector ]] || refuse "$2"; args+=("$1" "$2") ;;
               --note) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ .,:\;_()\'-]*$ ]] || refuse "$2"; args+=("$1" "$2") ;;
               --reference) revision "$2"; args+=("$1" "$ref") ;;

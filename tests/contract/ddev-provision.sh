@@ -292,10 +292,10 @@ dispatch exec designbook -- session north-lead
 dispatch exec designbook -- to need.json reference approval-check --reference 0123456789abcdef/fedcba9876543210 --need designbook/plans/x/need.json
 [ "$rc" = 0 ] || fail "exit $rc: $out"
 [ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 14 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright OUT=designbook/out/need.json bash .bakers/scripts/designbook-cli.sh reference approval-check --reference /var/www/html/web/themes/custom/bb_theme/designbook/references/0123456789abcdef/fedcba9876543210 --need @json:designbook/plans/x/need.json' ] || fail "calls: $(cat "$TRACE")"
-# capture-location reads its capture block from the file, so the path passes through unchanged.
-dispatch exec designbook -- reference capture-location --capture designbook/out/cap.json --workflow-id extract-reference
+# The CLI reads --capture and --contract from the file, so those paths pass through unchanged.
+dispatch exec designbook -- reference publish --capture designbook/out/cap.json --workflow-id extract-reference --owner designbook/plans/x/plan.md --contract designbook/out/contract.json
 [ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 13 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference capture-location --capture designbook/out/cap.json --workflow-id extract-reference' ] || fail "calls: $(cat "$TRACE")"
+[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 17 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference publish --capture designbook/out/cap.json --workflow-id extract-reference --owner /var/www/html/web/themes/custom/bb_theme/designbook/plans/x/plan.md --contract designbook/out/contract.json' ] || fail "calls: $(cat "$TRACE")"
 for args in 'nope' 'intake --config=x' 'intake x --config-dir y' 'plan build w --output /x' 'plan done ../../p --task t --data-file r' 'intake a;id' 'build x' 'compare-images --reference -x'; do
   # shellcheck disable=SC2086
   dispatch exec designbook -- $args
