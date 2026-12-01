@@ -349,14 +349,15 @@ Then(
 );
 
 // Every count is a badge with an icon whose title says what it counts, and the
-// date sits beneath the counts, right-aligned with them.
+// date sits beneath the counts, right-aligned with them. A private project's
+// "Private" badge is not a count.
 Then(
   'every row shows the counts {string} with an icon and beneath them {string}',
   async ({ page }, meanings: string, caption: string) => {
     const expected = meanings.split(' · ').map((meaning) => new RegExp(`^\\d+ ${meaning}$`));
     const rows = await page.locator(ROW).evaluateAll((items) =>
       items.map((item) => {
-        const badges = [...item.querySelectorAll('[data-list-region="right"] [data-component-id="bb_theme:badge"]')];
+        const badges = [...item.querySelectorAll('[data-list-region="right"] [data-cell]:not([data-cell="visibility"]) [data-component-id="bb_theme:badge"]')];
         const right = item.querySelector('[data-list-region="right"]')?.getBoundingClientRect();
         const below = item.querySelector('[data-list-region="right_meta"]');
         const box = below?.getBoundingClientRect();
