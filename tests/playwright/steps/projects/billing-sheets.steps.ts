@@ -72,6 +72,20 @@ Then('the billing sheet page shows the reference {string}', async ({ page }, ref
   await expect(page.getByText(reference).first()).toBeVisible();
 });
 
+Then('the billing sheet page shows the state {string}', async ({ page }, state: string) => {
+  await page.reload();
+  await expect(page.locator('[data-component-id="bb_theme:badge"]').getByText(state, { exact: true }).first()).toBeVisible();
+});
+
+Then('the billing report row {string} reads {string} under {string}', async ({ page }, row: string, value: string, column: string) => {
+  const table = page.getByRole('table');
+  const headers = (await table.getByRole('columnheader').allInnerTexts()).map((h) => h.trim());
+  const index = headers.indexOf(column);
+  expect(index, `No billing report column "${column}" in ${headers.join(', ')}`).toBeGreaterThan(-1);
+  const cells = table.getByRole('row').filter({ hasText: row }).last().locator('th, td');
+  await expect(cells.nth(index)).toContainText(value);
+});
+
 Then('the billing sheet page offers no {string} action', async ({ page }, action: string) => {
   await expect(page.getByRole('link', { name: action, exact: true })).toHaveCount(0);
 });

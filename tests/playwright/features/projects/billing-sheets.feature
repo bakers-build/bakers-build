@@ -16,6 +16,7 @@ Feature: Leads bill the open time of a billing account in billing sheets
     When I press "Bill" on the billing sheet and confirm with the reference "INV-418"
     Then the billing sheet is billed with the reference "INV-418"
     And the billing sheet page shows the reference "INV-418"
+    And the billing sheet page shows the state "Billed"
     And the billing sheet page offers no "Bill" action
 
   Scenario: A lead voids a billed sheet
@@ -25,6 +26,7 @@ Feature: Leads bill the open time of a billing account in billing sheets
     When I open that billing sheet
     And I press "Void" on the billing sheet and confirm
     Then the billing sheet is voided
+    And the billing sheet page shows the state "Voided"
     And the worklogs of project "Billing sheets world" are open again
 
   Scenario: Billed time is read-only for its author
@@ -52,5 +54,5 @@ Feature: Leads bill the open time of a billing account in billing sheets
     And the lead drafts a billing sheet of project "Billing sheets world" for "2026-12-08"
     And the lead bills that sheet as "INV-421"
     When I visit "/bakers/insights/billing"
-    Then the page shows "Open"
-    And the page shows "Billed"
+    Then the billing report row "Billing sheets world" reads "0.5 h" under "Open"
+    And the billing report row "Billing sheets world" reads "1.5 h" under "Billed"
