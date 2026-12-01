@@ -18,6 +18,8 @@ use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -171,6 +173,20 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     self::assertSame('voided', $this->reload($sheet)->get('state')->value);
     $form = $this->container->get('form_builder')->getForm(BillingSheetActionForm::class, $this->fixtureWorkspace(), $this->reload($sheet), 'void');
     self::assertFalse($form['actions']['submit']['#access'], 'Void is hidden when voided.');
+  }
+
+  /**
+   * The Bill and Void forms build on a dialog request (the form id is valid).
+   */
+  public function testActionFormBuildsOnDialogRequest(): void {
+    $sheet = $this->draft();
+    $request = Request::create('/', 'GET', ['_wrapper_format' => 'island_dialog']);
+    $request->setSession(new Session(new MockArraySessionStorage()));
+    $this->container->get('request_stack')->push($request);
+    foreach (['bill', 'void'] as $action) {
+      $form = $this->container->get('form_builder')->getForm(BillingSheetActionForm::class, $this->fixtureWorkspace(), $this->reload($sheet), $action);
+      self::assertNotEmpty($form['#after_build']);
+    }
   }
 
   /**

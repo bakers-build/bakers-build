@@ -54,7 +54,7 @@ final class BillingSheetActionForm extends ConfirmFormBase {
    * {@inheritdoc}
    */
   public function getFormId(): string {
-    return 'bb_track_billing_sheet_action';
+    return 'bb_track_billing_sheet_action_form';
   }
 
   /**
