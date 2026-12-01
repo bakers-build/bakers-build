@@ -31,6 +31,12 @@
 
 Under Account → **Schedule** you enter the hours you usually work on each weekday; `0:00` means a day off. Your agent uses them as a planning total when it prepares your time proposals (see [time evidence](/addons/track)). The optional proposal-day cap is the most time your agent should propose for one day. Nothing is booked, capped or enforced from these values, and only you can open the page.
 
+## Billing sheets
+
+Workspace leads group the recorded time of one billing account and period into a billing sheet, which they bill under Insights → **Billing sheets** or Project → Billing → **Billing sheets**.
+
+Entries in a billed sheet show a **billed · reference** badge and are locked: no edit, no delete, read-only week cells. Voiding the sheet releases them.
+
 ## Who sees what
 
 | Who | Sees your entries | Edits them |

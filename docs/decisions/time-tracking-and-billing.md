@@ -543,6 +543,13 @@ The first shipped slice does not implement the target model above. It does not r
 - The LP-to-Harvest quantity mapping, future leverage factor, and customer-facing wording remain
   adapter policy and are not encoded in the canonical phase-one domain.
 
+### Billing sheets
+
+A billing sheet groups the recorded worklogs of one billing account and period for one invoice in an external
+system. Its amount is computed from the account's rate or fixed fee. Marking a sheet billed stores the external
+invoice reference and locks its worklogs against change or deletion; voiding a sheet releases them. Workspace
+leads manage sheets.
+
 ### Service seams
 
 The design needs two high-level behavioral seams because weekly allocation and monthly commercial
