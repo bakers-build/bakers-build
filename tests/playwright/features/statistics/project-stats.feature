@@ -10,6 +10,7 @@ Feature: Project viewers read the Stats of a project
 
   Scenario: A workspace lead reads the project's figures
     Given I am logged in as the account "north-lead"
+    And the fixture dates follow today
     When I open the Stats of project "Statistics demo"
     Then the page shows "Throughput"
     And the page shows "Runs per ticket"
@@ -22,7 +23,8 @@ Feature: Project viewers read the Stats of a project
     Then the column "Closed" of the table "People" is sorted "descending"
 
   Scenario: Epic and person filters stay in the address and clear
-    Given the project "Statistics demo" has the epic "Stats epic" with the closed child "Stats epic child"
+    Given the fixture dates follow today
+    And the project "Statistics demo" has the epic "Stats epic" with the closed child "Stats epic child"
     And I am logged in as the account "north-lead"
     When I open the Stats of project "Statistics demo"
     And I note the value of the tile "Throughput"

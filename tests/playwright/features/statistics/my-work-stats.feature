@@ -9,6 +9,7 @@ Feature: Everyone reads their own figures on My work › Stats
 
   Scenario: A lead reads their own figures
     Given I am logged in as the account "north-lead"
+    And the fixture dates follow today
     When I visit My work tab "Insights"
     Then the page header describes the screen as "Your own figures in every workspace, always visible to you."
     And the page shows "Throughput"
