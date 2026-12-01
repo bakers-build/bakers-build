@@ -155,6 +155,21 @@ describe('ClaudeAgent.installPlugins', () => {
     expect(existsSync(join(root, 'home'))).toBe(false);
   });
 
+  it('ignores a shell token without handed secrets and names the env files generically', async () => {
+    const agent = await agentFor();
+    rmSync(join(user, '.claude', '.credentials.json'));
+    const saved = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+    process.env.CLAUDE_CODE_OAUTH_TOKEN = 'shell-token';
+    try {
+      await expect(
+        agent.installPlugins([probe], join(root, 'home')),
+      ).rejects.toThrow(/set in the shell or a bakers env file$/);
+    } finally {
+      if (saved === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
+      else process.env.CLAUDE_CODE_OAUTH_TOKEN = saved;
+    }
+  });
+
   it('logs in with an OAuth token from the secrets and makes no credential file', async () => {
     const agent = await agentFor();
     rmSync(join(user, '.claude', '.credentials.json'));
@@ -165,15 +180,6 @@ describe('ClaudeAgent.installPlugins', () => {
     expect(launch.home).toBe('built');
     expect(existsSync(join(home, '.credentials.json'))).toBe(false);
     expect(existsSync(join(user, '.claude', '.credentials.json'))).toBe(false);
-  });
-
-  it('accepts a token exported in the shell when no secrets are passed', async () => {
-    vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'shell-token');
-    const agent = await agentFor();
-    rmSync(join(user, '.claude', '.credentials.json'));
-    expect((await agent.installPlugins([probe], join(root, 'home'))).home).toBe(
-      'built',
-    );
   });
 
   it('approves an API key from the secrets in the home, so the run does not ask', async () => {

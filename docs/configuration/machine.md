@@ -114,12 +114,12 @@ export OPENAI_API_KEY='sk-...'
 | Rule | Behavior |
 |---|---|
 | Format | One `KEY=value` per line; a leading `export `, `#` comment lines and blank lines are allowed. A value in matching `'…'` or `"…"` loses the quotes. No expansion and no escapes: `$(…)`, backticks and `$VAR` stay literal text, and the file is never run as shell. |
-| Bad line | The start stops and names the line number, never its text. |
+| Bad line | The start stops and names the file and line number, never its text. |
 | Config files | Never in `process.env` while config files load: `process.env.X` in `machine.config.js` or `project.config.js` is `undefined`. |
 | Permissions | Only you may read it. A file group or others can read stops the start with `chmod 600 ~/.bakers/.bakers.env` as the fix. A missing file is no error. |
 | Shell wins | A variable exported in the shell that starts the conductor overrides the file, so `( . ~/.bakers/.backer.env; bakers conductor start )` keeps working. To switch, rename that file to `.bakers.env` and `chmod 600` it. |
-| Hand-out | A run receives a value only when its agent addon declares the variable. Every other value stays in the conductor, under every runtime, the host included. |
-| Redaction | Logs name the loaded variables, never values. `bakers agents` shows each declared variable as `set` or `unset`. |
+| Hand-out | A run receives a value from this file only when its agent addon declares the variable; the rest stays in the conductor. [Env files](/configuration/env-files) layer per-run values over it. |
+| Redaction | Logs and `bakers agents` name variables and their source file, never values. |
 | Change | A running conductor [restarts itself](/cli/conductor#restart-on-change) on every write, adopting its running sessions, and logs `secrets file changed; restarting conductor`. A file that fails to load restarts and stops nothing, also before a config or upgrade restart: the conductor logs the error with its fix and keeps its last good values. |
 
 | Addon | Declared variables |

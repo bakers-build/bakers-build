@@ -13,8 +13,6 @@ use Drupal\Core\Session\SessionManagerInterface;
 use Drupal\consumers\Entity\ConsumerInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
-use Drupal\bb_core\Members\MemberItemBuilder;
-use Drupal\bb_core\Members\MembershipWriter;
 use Drupal\og\OgMembershipInterface;
 use Drupal\og\OgRoleInterface;
 use Drupal\user\UserInterface;
@@ -50,7 +48,7 @@ final class ServiceAccountManager {
   /**
    * Team rank choices a service account's create form offers.
    */
-  private const array TEAM_ROLE_IDS = ['member', 'reporter'];
+  public const array TEAM_ROLE_IDS = ['member', 'reporter'];
 
   /**
    * Maximum attempts to generate a free username before giving up.
@@ -66,8 +64,8 @@ final class ServiceAccountManager {
     private readonly LockBackendInterface $lock,
     private readonly SessionManagerInterface $sessionManager,
     private readonly ApiKeyManager $apiKeyManager,
-    private readonly MembershipWriter $membershipWriter,
     private readonly AccountSwitcherInterface $accountSwitcher,
+    private readonly ServiceAccountProvisioner $provisioner,
   ) {}
 
   /**
@@ -182,13 +180,17 @@ final class ServiceAccountManager {
    * `ogMembershipPresave()` still rejects anything else as the fail-closed
    * layer, but validating here first gives the form a clean error instead
    * of an entity-storage exception. `$keyLabel` names the first key (e.g.
-   * "GitLab E2E"); empty falls back to the account name.
+   * "GitLab E2E"); empty falls back to the account name. `$provisioner`
+   * sets the immutable provisioner flag; only a workspace administrator may
+   * set it, so a provisioner's own bots never provision further bots.
    *
    * @return array{user: \Drupal\user\UserInterface, consumer: \Drupal\consumers\Entity\ConsumerInterface, secret: string}
    *   The created account, its first managed key, and the one-time secret.
    *
    * @throws \InvalidArgumentException
    *   When the name, a role choice, or the expiry date is invalid.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
   public function create(
     BbWorkspaceInterface $workspace,
@@ -199,8 +201,9 @@ final class ServiceAccountManager {
     string $expiryDate,
     AccountInterface $actor,
     string $keyLabel = '',
+    bool $provisioner = FALSE,
   ): array {
-    if (!$workspace->access('update', $actor)) {
+    if (!$this->provisioner->mayManage($workspace, $actor, NULL, $team) || ($provisioner && !$workspace->access('update', $actor))) {
       throw new \InvalidArgumentException('The acting account does not administer this workspace.');
     }
     if (!in_array($workspaceRoleId, self::WORKSPACE_ROLE_IDS, TRUE)) {
@@ -212,20 +215,14 @@ final class ServiceAccountManager {
     // FAILS CLOSED BEFORE ANY WRITE: a malformed/out-of-range expiry must
     // never leave a user and memberships behind with no key to show for it.
     $expires = $this->apiKeyManager->expiryTimestamp($expiryDate);
-    // Fail closed on missing role config: writeRole() would silently skip it.
-    if (!isset(MemberItemBuilder::assignableRoles($workspace)[$workspaceRoleId], MemberItemBuilder::assignableRoles($team)[$teamRoleId])) {
-      throw new \InvalidArgumentException('A service-account role is not configured on this site.');
-    }
 
     $transaction = $this->database->startTransaction();
     try {
-      $user = $this->createUser($name, $workspace);
+      $user = $this->createUser($name, $workspace, $actor, $provisioner);
 
-      $this->membershipWriter->add($workspace, $user->id());
-      $this->membershipWriter->writeRole($workspace, (int) $user->id(), $workspaceRoleId, MemberItemBuilder::assignableRoles($workspace));
-
-      $this->membershipWriter->add($team, $user->id());
-      $this->membershipWriter->writeRole($team, (int) $user->id(), $teamRoleId, MemberItemBuilder::assignableRoles($team));
+      // A missing role config throws here, and the rollback undoes the user.
+      $this->provisioner->grant($workspace, $user, $workspaceRoleId);
+      $this->provisioner->grant($team, $user, $teamRoleId);
 
       $issued = $this->asServiceUser($user, fn (): array => $this->apiKeyManager->create($user, $this->keyLabel($keyLabel, $user), $expires));
 
@@ -311,7 +308,10 @@ final class ServiceAccountManager {
   public function disable(UserInterface $user, AccountInterface $actor): void {
     $this->withUserLock((int) $user->id(), function () use ($user, $actor): void {
       $user = $this->reload($user);
-      $this->assertManageable($user, $actor);
+      // Disabling stays with the workspace administrator, never a provisioner.
+      if (!$this->assertManageable($user, $actor)->access('update', $actor)) {
+        throw new \InvalidArgumentException("The acting account does not administer this service account's workspace.");
+      }
 
       // IDEMPOTENT: a retry after a failed cleanup reaches here with the
       // account already blocked and only finishes the remaining work.
@@ -363,20 +363,23 @@ final class ServiceAccountManager {
   }
 
   /**
-   * Confirms the account is a service account the actor may administer.
+   * Confirms the account is a service account the actor may manage.
+   *
+   * @return \Drupal\bb_core\Entity\BbWorkspaceInterface
+   *   The account's workspace.
    *
    * @throws \InvalidArgumentException
    *   When either check fails.
    */
-  private function assertManageable(UserInterface $user, AccountInterface $actor): void {
-    $workspaceId = $this->workspaceId($user);
-    if ($workspaceId === NULL) {
+  private function assertManageable(UserInterface $user, AccountInterface $actor): BbWorkspaceInterface {
+    if (!$this->isServiceAccount($user)) {
       throw new \InvalidArgumentException('This account is not a service account.');
     }
-    $workspace = $this->entityTypeManager->getStorage('bb_workspace')->load($workspaceId);
-    if (!$workspace instanceof BbWorkspaceInterface || !$workspace->access('update', $actor)) {
+    $workspace = $this->workspace($user);
+    if (!$workspace instanceof BbWorkspaceInterface || !$this->provisioner->mayManage($workspace, $actor, $user)) {
       throw new \InvalidArgumentException("The acting account does not administer this service account's workspace.");
     }
+    return $workspace;
   }
 
   /**
@@ -458,8 +461,10 @@ final class ServiceAccountManager {
    *
    * @throws \InvalidArgumentException
    *   When `$name` yields no valid username stem.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function createUser(string $name, BbWorkspaceInterface $workspace): UserInterface {
+  private function createUser(string $name, BbWorkspaceInterface $workspace, AccountInterface $creator, bool $provisioner): UserInterface {
     $stem = $this->usernameStem($name);
     $storage = $this->entityTypeManager->getStorage('user');
 
@@ -478,6 +483,8 @@ final class ServiceAccountManager {
         'name' => $candidate,
         'status' => 1,
         self::MARKER_FIELD => $workspace->id(),
+        ServiceAccountProvisioner::PROVISIONER_FIELD => $provisioner,
+        ServiceAccountProvisioner::CREATOR_FIELD => $creator->id() ?: NULL,
       ]);
       assert($user instanceof UserInterface);
       try {
