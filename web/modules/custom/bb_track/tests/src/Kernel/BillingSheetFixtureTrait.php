@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_track\Kernel;
 
+use Drupal\Core\Database\Database;
+use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\bb_track\BillingSheets;
 use Drupal\bb_track\Entity\Account;
 use Drupal\bb_track\Entity\BillingSheet;
@@ -80,6 +82,27 @@ trait BillingSheetFixtureTrait {
     $ids = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->getQuery()->accessCheck(FALSE)
       ->condition('billing_sheet_id', $sheet->id())->sort('id')->execute();
     return array_map('intval', array_values($ids));
+  }
+
+  /**
+   * Holds a WorkTimeMutation lock the way a parallel request would.
+   *
+   * Needs the real 'lock' service, not the kernel test's null backend.
+   *
+   * @return callable
+   *   Releases the lock.
+   */
+  private function holdLockAsAnotherRequest(string $key): callable {
+    $database = $this->container->get('database');
+    if ($database->driver() === 'mysql') {
+      Database::addConnectionInfo('other_request', 'default', $database->getConnectionOptions());
+      $other = Database::getConnection('default', 'other_request');
+      self::assertSame(1, (int) $other->query('SELECT GET_LOCK(:key, 0)', [':key' => $key])->fetchField());
+      return static fn() => $other->query('SELECT RELEASE_LOCK(:key)', [':key' => $key]);
+    }
+    $other = new DatabaseLockBackend($database);
+    self::assertTrue($other->acquire($key));
+    return static fn() => $other->release($key);
   }
 
 }

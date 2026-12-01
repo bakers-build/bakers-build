@@ -720,6 +720,19 @@ final class WorklogOverviewTest extends KernelTestBase {
   }
 
   /**
+   * A reference with markup characters is escaped exactly once.
+   */
+  public function testBilledBadgeEscapesTheReferenceOnce(): void {
+    $billed = $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $this->putInSheet($billed, 'billed', 'A&B');
+    foreach (['week', 'day'] as $mode) {
+      $html = $this->renderView($this->overview($this->employee, ['mode' => $mode, 'date' => '2026-10-05']));
+      self::assertStringContainsString('billed · A&amp;B', $html, $mode);
+      self::assertStringNotContainsString('A&amp;amp;B', $html, $mode);
+    }
+  }
+
+  /**
    * The day list is tagged with its sheets (billing saves only the sheet).
    */
   public function testDayListCarriesTheSheetCacheTag(): void {

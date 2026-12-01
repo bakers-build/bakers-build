@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Form\FormState;
+use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Routing\RouteMatch;
 use Drupal\Tests\bb_core\Kernel\Statistics\InsightsFixtureTrait;
@@ -17,6 +19,7 @@ use Drupal\bb_track\Form\BillingSheetActionForm;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
@@ -31,6 +34,15 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
 
   use InsightsFixtureTrait;
   use BillingSheetFixtureTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function register(ContainerBuilder $container): void {
+    parent::register($container);
+    // A real lock, so a second holder can keep the account lock busy.
+    $container->register('lock', DatabaseLockBackend::class)->addArgument(new Reference('database'));
+  }
 
   /**
    * {@inheritdoc}
@@ -206,6 +218,24 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     $this->submit($sheet, 'bill', 'INV-1');
     self::assertSame('draft', $this->reload($sheet)->get('state')->value);
     self::assertNotEmpty($this->container->get('messenger')->messagesByType('error'));
+  }
+
+  /**
+   * A busy account lock shows as an error and leaves the sheet as it was.
+   */
+  public function testLockContentionShowsAsAnError(): void {
+    $sheet = $this->draft();
+    $release = $this->holdLockAsAnotherRequest('bb_track:account:' . $this->accountId);
+    try {
+      $this->submit($sheet, 'bill', 'INV-1');
+      $this->submit($sheet, 'void');
+    }
+    finally {
+      $release();
+    }
+    self::assertSame('draft', $this->reload($sheet)->get('state')->value);
+    $errors = array_map('strval', $this->container->get('messenger')->messagesByType('error'));
+    self::assertSame(['Time data is being changed. Refresh and retry.'], array_values(array_unique($errors)));
   }
 
   /**

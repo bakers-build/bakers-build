@@ -136,7 +136,7 @@ final class BillingSheetActionForm extends ConfirmFormBase {
       $this->sheets->void($sheet);
       $this->messenger()->addStatus($this->t('Billing sheet @number is void.', $args));
     }
-    catch (\InvalidArgumentException | \DomainException $error) {
+    catch (\InvalidArgumentException | \DomainException | \RuntimeException $error) {
       $this->messenger()->addError($error->getMessage());
       $form_state->setRebuild();
       return;

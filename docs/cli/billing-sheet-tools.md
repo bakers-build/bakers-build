@@ -1,6 +1,6 @@
 # Billing sheet tools
 
-The billing sheet tools are called like any other [bakers tool](/cli/tools#tools). All of them are for workspace leads; `bakers tools` lists them only for an identity that may call them.
+The billing sheet tools are called like any other [bakers tool](/cli/tools#tools). `bakers tools` lists them for every signed-in identity, but only workspace leads can use them; anyone else gets "not found".
 
 | Tool | Arguments | Result |
 |---|---|---|

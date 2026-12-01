@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_track\Entity;
 
+use Drupal\Component\Utility\Html;
 use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\Core\Entity\ContentEntityBase;
 use Drupal\Core\Entity\EntityChangedTrait;
@@ -156,7 +157,8 @@ final class Worklog extends ContentEntityBase implements EntityOwnerInterface {
     if (!$sheet instanceof BillingSheet || $sheet->get('state')->value !== 'billed') {
       return NULL;
     }
-    return (string) new TranslatableMarkup('billed · @reference', ['@reference' => $sheet->get('external_reference')->value]);
+    // Plain text: the template escapes it, so undo the placeholder's escaping.
+    return Html::decodeEntities((string) new TranslatableMarkup('billed · @reference', ['@reference' => $sheet->get('external_reference')->value]));
   }
 
   /**

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\Component\Datetime\TimeInterface;
-use Drupal\Core\Database\Database;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\bb_track\Entity\Account;
@@ -229,25 +228,6 @@ final class BillingSheetsCreateTest extends WorkTimeTestBase {
     }
     self::assertSame($sheets, $this->sheetCount());
     self::assertSame($before, $linked());
-  }
-
-  /**
-   * Holds a WorkTimeMutation lock the way a parallel request would.
-   *
-   * @return callable
-   *   Releases the lock.
-   */
-  private function holdLockAsAnotherRequest(string $key): callable {
-    $database = $this->container->get('database');
-    if ($database->driver() === 'mysql') {
-      Database::addConnectionInfo('other_request', 'default', $database->getConnectionOptions());
-      $other = Database::getConnection('default', 'other_request');
-      self::assertSame(1, (int) $other->query('SELECT GET_LOCK(:key, 0)', [':key' => $key])->fetchField());
-      return static fn() => $other->query('SELECT RELEASE_LOCK(:key)', [':key' => $key]);
-    }
-    $other = new DatabaseLockBackend($database);
-    self::assertTrue($other->acquire($key));
-    return static fn() => $other->release($key);
   }
 
 }
