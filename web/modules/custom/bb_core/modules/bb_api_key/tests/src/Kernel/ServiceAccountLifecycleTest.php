@@ -467,6 +467,7 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
       'team_id' => $this->team->id(),
       'expires' => $this->tomorrowPlus(10),
       'key_label' => '',
+      'provisioner' => 1,
     ];
     $usersBefore = $this->userCount();
 
@@ -481,6 +482,10 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
     self::assertSame($usersBefore + 1, $this->userCount());
     self::assertIsArray($results[1]);
     self::assertNull($results[2], 'the replay reveals no second secret');
+    $created = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => $results[1]['name']]);
+    $created = reset($created);
+    self::assertInstanceOf(UserInterface::class, $created);
+    self::assertTrue($this->container->get('bb_api_key.service_account_provisioner')->isProvisioner($created), 'the ticked box flags the account');
   }
 
   /**
@@ -493,8 +498,8 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
       $lock,
       $sessions,
       $this->container->get('bb_api_key.manager'),
-      $this->container->get('bb_core.membership_writer'),
       $this->container->get('account_switcher'),
+      $this->container->get('bb_api_key.service_account_provisioner'),
     );
   }
 

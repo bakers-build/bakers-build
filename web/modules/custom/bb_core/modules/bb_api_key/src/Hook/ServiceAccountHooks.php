@@ -16,6 +16,7 @@ use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\Session\SessionManagerInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_api_key\ServiceAccountManager;
+use Drupal\bb_api_key\ServiceAccountProvisioner;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\og\OgMembershipInterface;
@@ -55,6 +56,7 @@ final class ServiceAccountHooks {
     private readonly SessionManagerInterface $sessionManager,
     private readonly AccountProxyInterface $currentUser,
     private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly ServiceAccountProvisioner $provisioner,
   ) {}
 
   /**
@@ -83,6 +85,23 @@ final class ServiceAccountHooks {
       ->setRevisionable(FALSE)
       ->setDisplayConfigurable('view', FALSE)
       ->setDisplayConfigurable('form', FALSE);
+    $fields[ServiceAccountProvisioner::PROVISIONER_FIELD] = BaseFieldDefinition::create('boolean')
+      ->setLabel(new TranslatableMarkup('May provision service accounts'))
+      ->setDescription(new TranslatableMarkup('Lets a service account create bots in teams it owns and manage their keys. Immutable once set.'))
+      ->setDefaultValue(FALSE)
+      ->setTranslatable(FALSE)
+      ->setRevisionable(FALSE)
+      ->setDisplayConfigurable('view', FALSE)
+      ->setDisplayConfigurable('form', FALSE);
+    $fields[ServiceAccountProvisioner::CREATOR_FIELD] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Service account creator'))
+      ->setDescription(new TranslatableMarkup('The account that created this service account. Immutable once set.'))
+      ->setSetting('target_type', 'user')
+      ->setCardinality(1)
+      ->setTranslatable(FALSE)
+      ->setRevisionable(FALSE)
+      ->setDisplayConfigurable('view', FALSE)
+      ->setDisplayConfigurable('form', FALSE);
 
     return $fields;
   }
@@ -105,6 +124,7 @@ final class ServiceAccountHooks {
       if ($originalTarget !== $workspaceTarget) {
         throw new EntityStorageException('The service account workspace binding cannot be changed once set.');
       }
+      $this->assertProvisionerFieldsUnchanged($original, $user);
     }
 
     if ($workspaceTarget === NULL) {
@@ -134,6 +154,20 @@ final class ServiceAccountHooks {
     }
     if ($user->getRoles(TRUE) !== []) {
       throw new EntityStorageException('A service account cannot hold site-wide Drupal roles.');
+    }
+  }
+
+  /**
+   * Rejects a change of the provisioner flag or the creator.
+   *
+   * Without this, an account could PATCH the flag onto itself.
+   */
+  private function assertProvisionerFieldsUnchanged(UserInterface $original, UserInterface $user): void {
+    $flag = ServiceAccountProvisioner::PROVISIONER_FIELD;
+    // Cast: storage added by an update hook reads NULL where new rows hold 0.
+    if ((bool) $original->get($flag)->value !== (bool) $user->get($flag)->value
+      || $this->provisioner->creatorId($original) !== $this->provisioner->creatorId($user)) {
+      throw new EntityStorageException('The provisioner flag and the creator of a service account cannot be changed once set.');
     }
   }
 
@@ -353,9 +387,11 @@ final class ServiceAccountHooks {
   }
 
   /**
-   * Rejects a team join or rank change not made by the workspace admin.
+   * Rejects a team join or rank change `mayManage()` does not allow.
    *
-   * Team administration alone must not widen a service account's reach.
+   * Team administration alone must not widen a service account's reach:
+   * only the workspace admin, or the provisioner that created the account
+   * for a team it owns, may write it.
    * Anonymous writes pass: no route reaches a membership write anonymously,
    * so they come from CLI, install or other trusted system code.
    *
@@ -379,8 +415,10 @@ final class ServiceAccountHooks {
         return;
       }
     }
-    if ($this->serviceAccountManager->workspace($account)?->access('update', $this->currentUser) !== TRUE) {
-      throw new EntityStorageException("Only the service account's workspace administrator may add it to a team or change its team rank.");
+    $workspace = $this->serviceAccountManager->workspace($account);
+    $team = $membership->getGroup();
+    if (!$workspace instanceof BbWorkspaceInterface || !$team instanceof BbTeamInterface || !$this->provisioner->mayManage($workspace, $this->currentUser, $account, $team)) {
+      throw new EntityStorageException("Only the service account's workspace administrator may add it to a team or change its team rank; a provisioner may do so for bots it created, in teams it owns.");
     }
   }
 
