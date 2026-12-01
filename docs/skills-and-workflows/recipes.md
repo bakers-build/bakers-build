@@ -30,6 +30,16 @@ A shipped recipe names original skills from an external plugin. Add the recipe's
 | `bb-recipe-superpowers` | `superpowers` | `https://github.com/obra/superpowers.git` | `v7.0.0` | `{ url: 'https://github.com/obra/superpowers.git', ref: 'v7.0.0', plugins: ['superpowers'] }` |
 | `bb-recipe-ship`, `bb-recipe-verify`, `bb-recipe-prepare-time` | none | — | — | — |
 
+## Prepare time from a ticket
+
+A ticket can prepare your proposal. Create a ticket of type `chore`, assign it to yourself and name the date range in its description. A timezone, a total per day and activities or notes are optional; without them the run uses your profile timezone and your schedule. Qualification picks the recipe `prepare-time` and confirms only the date range.
+
+1. **Approve the plan.** It lists what your description supplied and the suggested rows per day with their evidence. Time nothing supports is listed as unallocated and is not proposed.
+2. **Open the link.** The result comment carries the review link, the entry count and the totals per day and week.
+3. **Save.** Closing the ticket books nothing; **Save time** does.
+
+The ticket must be assigned to the user its conductor runs as: a run for someone else proposes nothing. A run in a sandbox cannot read your work history, so it proposes only what the description names and says so in its summary. Running the ticket again creates no second proposal.
+
 ## Add your own recipe
 
 Start with the [skills installed for your agent](/skills-and-workflows/install-the-bakers-skills). Create a discoverable skill named `bb-recipe-<method>` in your repository or a plugin; for example, `.claude/skills/team/skills/bb-recipe-small-change/SKILL.md`.

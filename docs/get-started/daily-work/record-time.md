@@ -26,7 +26,7 @@ Create a `chore` ticket assigned to yourself:
 Prepare my time for 2026-11-23 to 2026-11-29.
 ```
 
-Approve its plan, open the result's link, save. [Details](/addons/track#prepare-time-from-a-ticket)
+Approve its plan, open the result's link, save. [Details](/skills-and-workflows/recipes#prepare-time-from-a-ticket)
 
 ## Where you see your time
 
