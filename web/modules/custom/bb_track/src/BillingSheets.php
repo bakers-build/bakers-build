@@ -499,7 +499,7 @@ final class BillingSheets {
     $this->underOwnerLocks($ids, function () use ($storage, $ids, $sheet_id, $still_valid): void {
       // A worklog edit holds only its owner lock; recheck now that we do.
       if (!$still_valid($ids)) {
-        throw new \RuntimeException('Time data is being changed. Refresh and retry.');
+        throw new LockContention();
       }
       foreach ($storage->loadMultiple($ids) as $entry) {
         assert($entry instanceof Worklog);

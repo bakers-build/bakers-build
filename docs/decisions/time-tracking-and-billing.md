@@ -548,7 +548,9 @@ The first shipped slice does not implement the target model above. It does not r
 A billing sheet groups the recorded worklogs of one billing account and period for one invoice in an external
 system. Its amount is computed from the account's rate or fixed fee. Marking a sheet billed stores the external
 invoice reference and locks its worklogs against change or deletion; voiding a sheet releases them. Workspace
-leads manage sheets.
+leads manage sheets. A sheet is never deleted, so its billing account, and with it the project, cannot be deleted
+either. The sheet lists are a controller rather than a View: hours and amount come from the billed snapshot or
+are computed live, not from a stored column.
 
 ### Service seams
 

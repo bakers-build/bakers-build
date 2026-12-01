@@ -47,11 +47,12 @@ function projectAccountRoute(name: string): string {
  * the seeded editors edit it and every run starts from its automatic default.
  * Saved through entity storage, not as an import, so the default is created.
  */
-Given('a fresh project {string} set up like {string}', async ({}, name: string, model: string) => {
+async function projectLike(name: string, model: string, fresh: boolean): Promise<void> {
   const created = await phpUnderLock(
     [
       '$storage = \\Drupal::entityTypeManager()->getStorage("bb_project");',
       `$old = $storage->loadByProperties(["name" => "${safe(name)}"]);`,
+      fresh ? '' : 'if ($old) { print current($old)->id(); return; }',
       // Its tickets go first: the recreated project reuses the key, so a
       // ticket left behind would share the new tickets' identifiers.
       '$tickets = \\Drupal::entityTypeManager()->getStorage("bb_ticket");',
@@ -66,6 +67,15 @@ Given('a fresh project {string} set up like {string}', async ({}, name: string, 
     ].join(' '),
   );
   expect(created, `The project "${name}" could not be created like "${model}"`).toMatch(/^\d+$/);
+}
+
+Given('a fresh project {string} set up like {string}', async ({}, name: string, model: string) => {
+  await projectLike(name, model, true);
+});
+
+// For a project whose billing sheets keep it: sheets are never deleted.
+Given('a project {string} set up like {string}', async ({}, name: string, model: string) => {
+  await projectLike(name, model, false);
 });
 
 Then(

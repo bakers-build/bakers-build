@@ -2,7 +2,7 @@
 Feature: Leads bill the open time of a billing account in billing sheets
 
   Background:
-    Given a fresh project "Billing sheets world" set up like "Time capture"
+    Given a project "Billing sheets world" set up like "Time capture"
     And "north-member" recorded "1:30" on "2026-12-08" for project "Billing sheets world" described as "Sheet bread"
     And "north-member" recorded "0:30" on "2026-12-09" for project "Billing sheets world" described as "Sheet cake"
 

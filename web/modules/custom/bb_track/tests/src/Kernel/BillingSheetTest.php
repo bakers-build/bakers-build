@@ -50,6 +50,24 @@ final class BillingSheetTest extends WorkTimeTestBase {
   }
 
   /**
+   * A sheet keeps its account, so its project cannot be deleted either.
+   */
+  public function testSheetBlocksDeletingItsProject(): void {
+    $sheet = $this->sheet();
+    $blockers = $this->container->get('bb_core.entity_delete_rules')->references($this->project)['block'];
+    self::assertSame(['bb_track_billing_sheet:' . $sheet->id()], array_map(fn($e) => $e->getEntityTypeId() . ':' . $e->id(), $blockers));
+    try {
+      $this->project->delete();
+      self::fail('The project was deleted.');
+    }
+    catch (EntityStorageException) {
+    }
+    $types = $this->container->get('entity_type.manager');
+    self::assertNotNull($types->getStorage('bb_project')->loadUnchanged($this->project->id()));
+    self::assertNotNull($types->getStorage('bb_track_account')->loadUnchanged($this->accountId));
+  }
+
+  /**
    * Only a lead of the sheet's workspace views it; nobody updates it.
    */
   public function testAccessFollowsTheWorkspaceLead(): void {

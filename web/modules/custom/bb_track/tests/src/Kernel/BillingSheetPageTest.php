@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\Database\DatabaseExceptionWrapper;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Lock\DatabaseLockBackend;
@@ -236,6 +237,21 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     self::assertSame('draft', $this->reload($sheet)->get('state')->value);
     $errors = array_map('strval', $this->container->get('messenger')->messagesByType('error'));
     self::assertSame(['Time data is being changed. Refresh and retry.'], array_values(array_unique($errors)));
+  }
+
+  /**
+   * A database error is not shown to the lead; it propagates to be logged.
+   */
+  public function testDatabaseErrorIsNotShownToTheLead(): void {
+    $sheet = $this->draft();
+    $this->container->get('database')->schema()->dropTable('bb_track_worklog');
+    try {
+      $this->submit($sheet, 'bill', 'INV-1');
+      self::fail('The database error was swallowed.');
+    }
+    catch (DatabaseExceptionWrapper) {
+    }
+    self::assertSame([], $this->container->get('messenger')->messagesByType('error'));
   }
 
   /**

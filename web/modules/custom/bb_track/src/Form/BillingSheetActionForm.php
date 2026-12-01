@@ -12,6 +12,7 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Form\DeleteDialogFormTrait;
 use Drupal\bb_track\BillingSheets;
 use Drupal\bb_track\Entity\BillingSheet;
+use Drupal\bb_track\LockContention;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -136,7 +137,7 @@ final class BillingSheetActionForm extends ConfirmFormBase {
       $this->sheets->void($sheet);
       $this->messenger()->addStatus($this->t('Billing sheet @number is void.', $args));
     }
-    catch (\InvalidArgumentException | \DomainException | \RuntimeException $error) {
+    catch (\InvalidArgumentException | \DomainException | LockContention $error) {
       $this->messenger()->addError($error->getMessage());
       $form_state->setRebuild();
       return;

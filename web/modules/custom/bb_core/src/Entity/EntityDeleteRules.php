@@ -75,6 +75,8 @@ final class EntityDeleteRules {
     ],
     'bb_track_account' => [
       [self::BLOCK, 'bb_track_worklog', 'account_id'],
+      // Sheets are never deleted, so their account stays too.
+      [self::BLOCK, 'bb_track_billing_sheet', 'account_id'],
     ],
     'bb_team' => [
       [self::SOLE, 'bb_project', 'teams'],
@@ -255,7 +257,37 @@ final class EntityDeleteRules {
         $matches[] = [$resolved, $referencing, $field];
       }
     }
-    return $matches;
+    return [...$matches, ...$this->cascadeBlockers($matches)];
+  }
+
+  /**
+   * What blocks a cascaded entity also blocks this delete, before any change.
+   *
+   * A blocker that this delete cascades itself goes with it and does not block.
+   *
+   * @param list<array{0: string, 1: \Drupal\Core\Entity\ContentEntityInterface, 2: string}> $matches
+   *   The entity's own matches.
+   *
+   * @return list<array{0: string, 1: \Drupal\Core\Entity\ContentEntityInterface, 2: string}>
+   *   The cascaded entities' blockers.
+   */
+  private function cascadeBlockers(array $matches): array {
+    $key = fn(EntityInterface $e): string => $e->getEntityTypeId() . ':' . $e->id();
+    $cascaded = [];
+    foreach ($matches as [$action, $referencing]) {
+      if ($action === self::CASCADE) {
+        $cascaded[$key($referencing)] = $referencing;
+      }
+    }
+    $blockers = [];
+    foreach ($cascaded as $referencing) {
+      foreach ($this->matches($referencing) as $match) {
+        if ($match[0] === self::BLOCK && !isset($cascaded[$key($match[1])])) {
+          $blockers[] = $match;
+        }
+      }
+    }
+    return $blockers;
   }
 
   /**
