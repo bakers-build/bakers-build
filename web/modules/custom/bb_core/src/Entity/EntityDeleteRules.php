@@ -229,15 +229,20 @@ final class EntityDeleteRules {
   /**
    * Loads every referencing entity per rule.
    *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity being deleted.
+   * @param list<array{0: string, 1: string, 2: string}>|null $rules
+   *   The rules to apply; NULL for all of the entity type.
+   *
    * @return list<array{0: string, 1: \Drupal\Core\Entity\ContentEntityInterface, 2: string}>
    *   One [action, referencing entity, field] per reference.
    */
-  private function matches(EntityInterface $entity): array {
+  private function matches(EntityInterface $entity, ?array $rules = NULL): array {
     $matches = [];
     if ($entity->id() === NULL) {
       return [];
     }
-    foreach (self::RULES[$entity->getEntityTypeId()] ?? [] as [$action, $type, $field]) {
+    foreach ($rules ?? self::RULES[$entity->getEntityTypeId()] ?? [] as [$action, $type, $field]) {
       if (!$this->fieldExists($type, $field)) {
         continue;
       }
@@ -281,7 +286,9 @@ final class EntityDeleteRules {
     }
     $blockers = [];
     foreach ($cascaded as $referencing) {
-      foreach ($this->matches($referencing) as $match) {
+      // Detach rules cannot block; skip loading what they would touch.
+      $rules = array_values(array_filter(self::RULES[$referencing->getEntityTypeId()] ?? [], fn(array $rule) => $rule[0] !== self::DETACH));
+      foreach ($this->matches($referencing, $rules) as $match) {
         if ($match[0] === self::BLOCK && !isset($cascaded[$key($match[1])])) {
           $blockers[] = $match;
         }
