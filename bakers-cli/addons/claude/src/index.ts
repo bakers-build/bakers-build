@@ -345,7 +345,7 @@ export class ClaudeAgent implements BbAgent {
   async installPlugins(
     marketplaces: readonly MarketplaceDeclaration[],
     home: string,
-    secrets: Readonly<Record<string, string | undefined>> = process.env,
+    secrets: Readonly<Record<string, string | undefined>> = {},
   ): Promise<PluginLaunch> {
     if (this.hostHome) return this.installIntoHost(marketplaces);
     const credentials = join(this.home, '.claude', '.credentials.json');
@@ -353,7 +353,7 @@ export class ClaudeAgent implements BbAgent {
     // The run gets the token through its env; the home then needs no credential file.
     if (!loginFile && !CLAUDE_SECRET_ENV.some((name) => secrets[name]))
       throw new Error(
-        `claude: no login for the agent home: no credential file at ${credentials} (a keychain login cannot be shared with an agent home), and neither CLAUDE_CODE_OAUTH_TOKEN nor ANTHROPIC_API_KEY is set in the shell or ~/.bakers/.bakers.env`,
+        `claude: no login for the agent home: no credential file at ${credentials} (a keychain login cannot be shared with an agent home), and neither CLAUDE_CODE_OAUTH_TOKEN nor ANTHROPIC_API_KEY is set in the shell or a bakers env file`,
       );
     const outcome = await ensureHome(home, async (dir) => {
       for (const { url, ref, plugins } of marketplaces) {

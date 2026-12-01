@@ -35,8 +35,11 @@ import { emptyAgentFootprint } from '@bakers-build/conductor/contract';
 import {
   type ConductorLogger,
   createRunClone,
+  type EnvFiles,
+  envsDir,
   loadRunClone,
   runCloneGitDir,
+  secretsFilePath,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
@@ -180,6 +183,7 @@ function setup(
   instructions: string | null = null,
   clones = true,
   secrets: Record<string, string> = {},
+  layers: EnvFiles = {},
 ) {
   const order: string[] = [];
   const runtime =
@@ -243,7 +247,7 @@ function setup(
     undefined,
     undefined,
     undefined,
-    secrets,
+    { [secretsFilePath()]: secrets, ...layers },
   );
   const run = async (inspect?: () => Promise<void>, endpointFile?: string) => {
     if (withTools) {
@@ -671,6 +675,117 @@ describe('secrets file hand-out', () => {
     const env = s.executor.started[0]?.env ?? {};
     expect(env.DECLARED_KEY).toBe('file-declared');
     expect(env).not.toHaveProperty('OTHER_KEY');
+  });
+});
+
+describe('layered env files hand-out', () => {
+  const machine = { DECLARED_KEY: 'machine-declared', MACHINE_ONLY: 'm-only' };
+  const level = (dir: string, key: string) =>
+    join(envsDir(), dir, `.bakers-${key}.env`);
+  const names = ['DECLARED_KEY', 'PROJECT_ONLY', 'MACHINE_ONLY'];
+  const saved: Record<string, string | undefined> = {};
+  beforeEach(() => {
+    for (const name of names) {
+      saved[name] = process.env[name];
+      delete process.env[name];
+    }
+  });
+  afterEach(() => {
+    for (const name of names)
+      if (saved[name] === undefined) delete process.env[name];
+      else process.env[name] = saved[name];
+  });
+
+  const isolated = (layers: EnvFiles, rec: Recorded) =>
+    setup(
+      recordingRuntime([], rec, {
+        prepareRun: async () => ({ homePath: '/private/run' }),
+      }),
+      false,
+      { secretEnv: ['DECLARED_KEY'] },
+      null,
+      true,
+      machine,
+      layers,
+    );
+
+  it('picks a declared name from the most specific matching file into secrets', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = isolated(
+      {
+        [level('project', 'bakers')]: { DECLARED_KEY: 'project' },
+        [level('runtime', 'recording')]: { DECLARED_KEY: 'runtime' },
+        [level('agent', 'claude')]: { DECLARED_KEY: 'harness' },
+        [level('agent', 'opus')]: { DECLARED_KEY: 'alias' },
+      },
+      rec,
+    );
+    await s.run();
+    expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'alias' });
+    expect(s.executor.started[0]?.env).not.toHaveProperty('DECLARED_KEY');
+  });
+
+  it('hands an undeclared name from a layered file to the run env, never a machine-only one', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = isolated(
+      { [level('project', 'bakers')]: { PROJECT_ONLY: 'p-only' } },
+      rec,
+    );
+    await s.run();
+    const env = s.executor.started[0]?.env ?? {};
+    expect(env.PROJECT_ONLY).toBe('p-only');
+    expect(env).not.toHaveProperty('MACHINE_ONLY');
+    expect(JSON.stringify(s.logs)).not.toContain('p-only');
+  });
+
+  it('ignores files of another project, runtime, harness or alias', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = isolated(
+      {
+        [level('project', 'other')]: { DECLARED_KEY: 'x', PROJECT_ONLY: 'x' },
+        [level('runtime', 'system')]: { PROJECT_ONLY: 'x' },
+        [level('agent', 'codex')]: { PROJECT_ONLY: 'x' },
+        [level('agent', 'sonnet')]: { PROJECT_ONLY: 'x' },
+      },
+      rec,
+    );
+    await s.run();
+    expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'machine-declared' });
+    expect(s.executor.started[0]?.env).not.toHaveProperty('PROJECT_ONLY');
+  });
+
+  it('lets a non-empty shell value win over every file, declared or not', async () => {
+    process.env.DECLARED_KEY = 'shell-declared';
+    process.env.PROJECT_ONLY = 'shell-project';
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = isolated(
+      {
+        [level('agent', 'opus')]: {
+          DECLARED_KEY: 'alias',
+          PROJECT_ONLY: 'alias',
+        },
+      },
+      rec,
+    );
+    await s.run();
+    expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'shell-declared' });
+    expect(s.executor.started[0]?.env?.PROJECT_ONLY).toBe('shell-project');
+  });
+
+  it('leaves a host run the shell value of an undeclared layered name', async () => {
+    process.env.PROJECT_ONLY = 'shell-project';
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup(
+      { ...recordingRuntime([], rec), isolates: false },
+      false,
+      { secretEnv: ['DECLARED_KEY'], prepareRun: undefined },
+      null,
+      true,
+      {},
+      { [level('project', 'bakers')]: { PROJECT_ONLY: 'p' } },
+    );
+    await s.run();
+    expect(s.executor.started[0]?.env).not.toHaveProperty('PROJECT_ONLY');
   });
 });
 

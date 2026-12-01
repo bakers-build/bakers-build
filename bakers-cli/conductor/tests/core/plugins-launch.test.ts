@@ -20,7 +20,7 @@ import type {
   WorktreeTeardown,
 } from '@bakers-build/conductor/contract';
 import { emptyAgentFootprint } from '@bakers-build/conductor/contract';
-import type { ConductorLogger } from '@bakers-build/core';
+import { type ConductorLogger, secretsFilePath } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
 import { homeKey, homePath } from '../../src/plugins/agent-home.js';
@@ -140,7 +140,7 @@ async function dispatch(
     undefined,
     undefined,
     undefined,
-    secrets,
+    { [secretsFilePath()]: secrets },
   );
   await conductor.start();
   await conductor.tick();
