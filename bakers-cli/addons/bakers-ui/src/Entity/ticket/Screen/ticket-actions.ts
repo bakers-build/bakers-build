@@ -36,7 +36,7 @@ export const cancelTicketRequest = (
 
 /**
  * Restart runs of one ticket, for the confirmation dialog: the site lists the
- * ticket's runs to restart, OK cancels them. Returns the ticket as read
+ * ticket's runs to restart, OK restarts the ticket. Returns the ticket as read
  * afterwards, so the detail repaints with its runs and derived_status.
  */
 export const restartTicketRequest = (
@@ -59,7 +59,7 @@ export const restartTicketRequest = (
         confirm: async (confirmContext, checked) => {
           await confirm(confirmContext, checked);
           const client = confirmContext.services?.client;
-          // The cancel landed; a failed re-read must not report it as failed.
+          // The restart landed; a failed re-read must not report it as failed.
           const document = client
             ? await loadTicketDetail(client, ticketId).catch(() => undefined)
             : undefined;

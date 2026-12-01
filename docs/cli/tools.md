@@ -85,11 +85,12 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_comment_create` | `ticket`, `type`, `body` | Create a comment |
 | `bakers_metric_write` | `ticket`, `name`, `rows`; optional `label` | Record a measurement ([Ticket metrics](/skills-and-workflows/ticket-metrics)) |
 | `bakers_run_cancel` | `ticket`, `machine_id` or `runs`, `reason` | Cancel a ticket's active runs, your machine's, or exactly the given `runs` (all or nothing) |
+| `bakers_ticket_restart` | `tickets`, `reason` | Restart tickets as they are now |
 | `bakers_inbox_send` | `ticket`, `message` (e.g. `ports.tunnel`); optional `payload` | Send an addon message to the ticket's conductor, under the same access and payload rules as the web UI, and wait up to 30 s. Returns `id`, `status` (`pending`, `running`, `done` or `failed`) and the Markdown answer `markdown`; `failed` is the addon's answer, a refusal is a tool error |
 | `bakers_inbox_read` | `message` (the UUID `bakers_inbox_send` returned) | The message's current `status` and `markdown`, without waiting |
 | `bakers_billing_sheet_*`, `bakers_worklog_billing_list` | | [Billing sheets](/cli/billing-sheet-tools) |
 
-The list printed by `bakers tools` is what your identity may call on this server; it can hold tools this table does not show. Type, recipe and label names are reused, or created in the ticket's workspace.
+`bakers tools` lists what your identity may call here, including tools this table omits. Type, recipe and label names are reused, or created in the ticket's workspace.
 
 ## Writing tickets and comments
 
