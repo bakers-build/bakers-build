@@ -206,6 +206,12 @@ export {
 } from './core/run-clone.js';
 export { cliRootOf } from './core/runtime-paths.js';
 export {
+  type EnvFiles,
+  type EnvKey,
+  envLayerPaths,
+  envsDir,
+  layeredEnv,
+  loadEnvFiles,
   loadSecretsFile,
   parseSecretsFile,
   pickSecrets,
