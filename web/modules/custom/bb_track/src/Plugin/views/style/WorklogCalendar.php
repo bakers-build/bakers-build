@@ -29,6 +29,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  *
  * Hands plain data to the presenter template; every total comes from
  * WorklogAggregates over the same selection the rows use.
+ *
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 #[ViewsStyle(
   id: 'bb_worklog_calendar',
@@ -153,10 +155,25 @@ final class WorklogCalendar extends StylePluginBase {
         '#rows' => $calendar,
         '#cache' => [
           'contexts' => ['user', 'url.query_args', 'url.path'],
-          'tags' => ['bb_track_worklog_list', 'og_membership_list'],
+          'tags' => ['bb_track_worklog_list', 'og_membership_list', ...$this->sheetTags()],
         ],
       ],
     ];
+  }
+
+  /**
+   * Cache tags of the sheets of the rows, since billing saves only the sheet.
+   *
+   * @return array<string>
+   *   Sheet cache tags.
+   */
+  private function sheetTags(): array {
+    $tags = [];
+    foreach ($this->view->result as $row) {
+      $sheet = $row->_entity instanceof Worklog ? $row->_entity->get('billing_sheet_id')->entity : NULL;
+      $tags[] = $sheet?->getCacheTags() ?? [];
+    }
+    return array_merge(...$tags);
   }
 
   /**

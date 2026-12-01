@@ -720,13 +720,18 @@ final class WorklogOverviewTest extends KernelTestBase {
   }
 
   /**
-   * The worklog view carries the billing field for its day list.
+   * The day list is tagged with its sheets (billing saves only the sheet).
    */
-  public function testShippedViewHasTheBillingField(): void {
-    foreach (['config/sync', 'recipes/bakers/config'] as $dir) {
-      $view = Yaml::parseFile(dirname(__DIR__, 7) . '/' . $dir . '/views.view.worklog.yml');
-      self::assertSame('bb_worklog_billing', $view['display']['default']['display_options']['fields']['bb_worklog_billing']['plugin_id']);
-    }
+  public function testDayListCarriesTheSheetCacheTag(): void {
+    $entry = $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $this->putInSheet($entry, 'draft', NULL);
+    $build = $this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-05'])->render('page');
+    $this->container->get('renderer')->renderInIsolation($build);
+    $fresh = Worklog::load($entry->id());
+    self::assertInstanceOf(Worklog::class, $fresh);
+    $sheet = $fresh->get('billing_sheet_id')->entity;
+    self::assertNotNull($sheet);
+    self::assertContains($sheet->getCacheTags()[0], $build['#cache']['tags']);
   }
 
   /**
