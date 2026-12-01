@@ -183,6 +183,7 @@ bb_track.workspace.billing_sheets:
     _controller: '\Drupal\bb_track\Controller\BillingSheetController::workspaceList'
     _title: 'Insights'
     _description: 'The billing sheets of this workspace.'
+  methods: [GET]
   requirements:
     _bb_workspace_permission: 'view bakers figure workspace_overview'
 
@@ -192,6 +193,7 @@ bb_track.project.billing_sheets:
     _controller: '\Drupal\bb_track\Controller\BillingSheetController::projectList'
     _title: 'Billing'
     _description: 'The billing sheets of this project.'
+  methods: [GET]
   requirements:
     _bb_workspace_permission: 'view bakers figure workspace_overview'
   options:
@@ -206,6 +208,7 @@ entity.bb_track_billing_sheet.canonical:
     _controller: '\Drupal\bb_track\Controller\BillingSheetController::detail'
     _title: 'Billing sheet'
     _description: 'The time, totals and budget of this billing sheet.'
+  methods: [GET]
   requirements:
     _bb_workspace_permission: 'view bakers figure workspace_overview'
   options:
@@ -219,6 +222,7 @@ bb_track.billing_sheet.bill:
   defaults:
     _form: '\Drupal\bb_track\Form\BillingSheetActionForm'
     _title: 'Bill this sheet'
+    _description: 'Bill this sheet under the reference of its invoice and lock its time.'
     action: bill
   requirements:
     _bb_workspace_permission: 'view bakers figure workspace_overview'
@@ -233,6 +237,7 @@ bb_track.billing_sheet.void:
   defaults:
     _form: '\Drupal\bb_track\Form\BillingSheetActionForm'
     _title: 'Void this sheet'
+    _description: 'Void this sheet so its time is open for billing again.'
     action: void
   requirements:
     _bb_workspace_permission: 'view bakers figure workspace_overview'

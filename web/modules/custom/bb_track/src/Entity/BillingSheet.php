@@ -23,7 +23,8 @@ use Drupal\user\EntityOwnerTrait;
 #[ContentEntityType(
   id: 'bb_track_billing_sheet',
   label: new TranslatableMarkup('Billing sheet'),
-  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'owner' => 'owner_user_id'],
+  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'label' => 'number', 'owner' => 'owner_user_id'],
+  label_count: ['singular' => '@count billing sheet', 'plural' => '@count billing sheets'],
   handlers: [
     'access' => BillingSheetAccess::class,
     'query_access' => BillingSheetQueryAccessHandler::class,

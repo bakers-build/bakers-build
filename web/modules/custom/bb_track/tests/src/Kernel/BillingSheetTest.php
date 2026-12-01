@@ -65,6 +65,9 @@ final class BillingSheetTest extends WorkTimeTestBase {
     $types = $this->container->get('entity_type.manager');
     self::assertNotNull($types->getStorage('bb_project')->loadUnchanged($this->project->id()));
     self::assertNotNull($types->getStorage('bb_track_account')->loadUnchanged($this->accountId));
+    // The delete form names the blocker by its number and counts sheets.
+    self::assertSame($sheet->get('number')->value, $sheet->label());
+    self::assertSame('2 billing sheets', (string) $sheet->getEntityType()->getCountLabel(2));
   }
 
   /**
