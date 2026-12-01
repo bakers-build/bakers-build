@@ -1,0 +1,9 @@
+fingerprint: ef42eeafc4d0f76f78a3e5c8b7e18a8bc3a19f4004a01c78fa8b5d9c94e5ea7b
+scope:
+  states:
+    - default
+  subjects:
+    - ticket-detail-long-handoff
+  views:
+    - desktop
+status: pending

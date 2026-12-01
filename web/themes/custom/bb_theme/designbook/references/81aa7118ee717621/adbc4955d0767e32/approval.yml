@@ -1,0 +1,9 @@
+fingerprint: a8df3dd85f76f936b620a7fb144880ed40dff91969bad496e882cd9a589b4203
+scope:
+  states:
+    - default
+  subjects:
+    - run-canonical
+  views:
+    - desktop
+status: pending

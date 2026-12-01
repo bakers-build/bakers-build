@@ -1,0 +1,9 @@
+fingerprint: ed77ce373f612b0b21b1a771236dd34dbc73f934a80bbad53a02f10f307b00aa
+scope:
+  states:
+    - default
+  subjects:
+    - ticket-create-empty
+  views:
+    - desktop
+status: pending

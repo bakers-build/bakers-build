@@ -1,0 +1,9 @@
+fingerprint: fb62eef9607df4c1721ff506531000bd69030b2293e2c4b6e3ed3e6dd585579a
+scope:
+  states:
+    - default
+  subjects:
+    - ticket-list-add-action
+  views:
+    - desktop
+status: pending

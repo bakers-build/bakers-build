@@ -1,0 +1,9 @@
+fingerprint: 08f041c9ed16cafedc87b55842b13783c0e34402e0958e5656f603b3ee5a1768
+scope:
+  states:
+    - default
+  subjects:
+    - ticket-create-unresolved-context
+  views:
+    - desktop
+status: pending

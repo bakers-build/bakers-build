@@ -1,0 +1,9 @@
+fingerprint: f9f86facf1e51ebd23e879a6a49c8153102dff3e50eb80ed3667934ba822906e
+scope:
+  states:
+    - default
+  subjects:
+    - ticket-detail-intervention-layout-cancel-dialog
+  views:
+    - desktop
+status: pending

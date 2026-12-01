@@ -1,0 +1,9 @@
+fingerprint: ace0afca035ad8d34c49db6873eed06977e6d58dcb51ea2ff5d774e6547543f0
+scope:
+  states:
+    - default
+  subjects:
+    - ticket-create-rejected
+  views:
+    - desktop
+status: pending

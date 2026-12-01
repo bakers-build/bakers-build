@@ -1,0 +1,9 @@
+fingerprint: 1bd004fd468a9a1a97ced5eaae819f57a386164c31fdd6da5a42618ca7ede81f
+scope:
+  states:
+    - default
+  subjects:
+    - ticket-detail-reviews-rejected
+  views:
+    - desktop
+status: pending
