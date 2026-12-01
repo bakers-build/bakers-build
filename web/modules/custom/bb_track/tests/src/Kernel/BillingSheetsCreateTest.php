@@ -66,6 +66,43 @@ final class BillingSheetsCreateTest extends WorkTimeTestBase {
   }
 
   /**
+   * A second workspace numbers from one again, and both sheets validate.
+   */
+  public function testNumbersAreUniquePerWorkspace(): void {
+    $types = $this->container->get('entity_type.manager');
+    $owner = $this->employee->id();
+    $workspace = $types->getStorage('bb_workspace')->create([
+      'name' => 'Second',
+      'slug' => 'second',
+      'owner_user_id' => $owner,
+    ]);
+    $workspace->save();
+    $group = $types->getStorage('bb_group')->create([
+      'name' => 'Second customer',
+      'workspace_id' => $workspace->id(),
+      'owner_user_id' => $owner,
+    ]);
+    $group->save();
+    $project = $types->getStorage('bb_project')->create([
+      'name' => 'Second',
+      'key' => 'SECOND',
+      'group_id' => $group->id(),
+      'owner_user_id' => $owner,
+    ]);
+    $project->save();
+    $other = $this->container->get('bb_track.assignments')->defaultAccount((int) $project->id());
+    assert($other instanceof Account);
+    $this->worklog('2026-08-10');
+    $this->worklog('2026-08-10', ['account_id' => $other->id(), 'project_id' => $project->id()]);
+    $first = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $second = $this->sheets()->create($other, '2026-08-01', '2026-08-31', NULL, NULL);
+    self::assertSame('BS-2027-0001', $first->get('number')->value);
+    self::assertSame('BS-2027-0001', $second->get('number')->value);
+    self::assertCount(0, $first->validate());
+    self::assertCount(0, $second->validate());
+  }
+
+  /**
    * Only open rows of the account and the inclusive period join the sheet.
    */
   public function testTakesOnlyOpenRowsOfTheAccountAndPeriod(): void {
@@ -95,6 +132,8 @@ final class BillingSheetsCreateTest extends WorkTimeTestBase {
     $outside = $this->worklog('2026-09-10');
     $this->assertRefused('No open worklog', fn() => $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL));
     $this->worklog('2026-08-10');
+    $of_other_account = $this->worklog('2026-08-10', ['account_id' => $this->otherAccount()->id()]);
+    $this->assertRefused('is not open', fn() => $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', [$of_other_account->uuid()], NULL));
     $this->assertRefused('is not open', fn() => $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', [$proposed->uuid()], NULL));
     $this->assertRefused('is not open', fn() => $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', [$outside->uuid()], NULL));
     $this->assertRefused('is not open', fn() => $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', ['no-such-uuid'], NULL));
@@ -189,7 +228,7 @@ final class BillingSheetsCreateTest extends WorkTimeTestBase {
    * @param string $date
    *   The work date.
    * @param array<string, mixed> $values
-   *   Overrides of `state`, `voided` or `account_id`.
+   *   Overrides of `state`, `voided`, `project_id` or `account_id`.
    */
   private function worklog(string $date, array $values = []): Worklog {
     $entry = Worklog::create([
@@ -199,7 +238,7 @@ final class BillingSheetsCreateTest extends WorkTimeTestBase {
       'duration_seconds' => 3600,
       'description' => 'Work',
       'state' => $values['state'] ?? 'recorded',
-      'project_id' => $this->project->id(),
+      'project_id' => $values['project_id'] ?? $this->project->id(),
       'account_id' => $values['account_id'] ?? $this->accountId,
     ]);
     assert($entry instanceof Worklog);

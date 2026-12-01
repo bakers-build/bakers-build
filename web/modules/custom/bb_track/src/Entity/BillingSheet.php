@@ -58,8 +58,7 @@ final class BillingSheet extends ContentEntityBase implements EntityOwnerInterfa
     $fields['account_id'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Billing account'))->setRequired(TRUE)->setSetting('target_type', 'bb_track_account');
     $fields['number'] = BaseFieldDefinition::create('string')
-      ->setLabel(new TranslatableMarkup('Number'))->setRequired(TRUE)->setSetting('max_length', 32)
-      ->addConstraint('UniqueField');
+      ->setLabel(new TranslatableMarkup('Number'))->setRequired(TRUE)->setSetting('max_length', 32);
     $fields['sequence'] = BaseFieldDefinition::create('integer')
       ->setLabel(new TranslatableMarkup('Sequence'))->setRequired(TRUE);
     $fields['period_from'] = BaseFieldDefinition::create('datetime')
