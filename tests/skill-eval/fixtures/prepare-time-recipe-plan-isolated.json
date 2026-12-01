@@ -1,0 +1,95 @@
+{
+  "id": "prepare-time-recipe-plan-isolated",
+  "synthetic": true,
+  "profile": "recipe-run",
+  "execution": "simulated-tools",
+  "skill": "bb-workflow",
+  "references": [
+    "bb-workflow/references/read-ticket.md",
+    "bb-workflow/references/boundaries.md",
+    "bb-workflow/references/results.md",
+    "bb-workflow/references/ticket-writes.md",
+    "bb-workflow/references/outtake.md",
+    "bb-workflow/references/origin-status.md",
+    "bb-workflow/references/transition-ticket.md",
+    "bb-workflow/references/plan.md",
+    "bb-workflow/references/outtake/plan.md",
+    "bb-recipe-prepare-time/SKILL.md",
+    "bb-prepare-time/SKILL.md",
+    "bb-prepare-time/references/daily-evidence.md"
+  ],
+  "input": {
+    "task": "Run the ticket's current state end to end. No approval has been given yet. The ticket has no origin. This is unattended.",
+    "ticket_uuid": "11111111-1111-4111-8111-111111111111",
+    "workspace_uuid": "66666666-6666-4666-8666-666666666666",
+    "project_uuid": "55555555-5555-4555-8555-555555555555",
+    "installed_skills": "The installed recipe bb-recipe-prepare-time and its method bb-prepare-time are supplied above. No other skill file is installed. The tracker tools are served through bakers by wire name `tool_api__<tool>`: `bakers tools` lists them and `bakers tools tool_api__bakers_worklog_list --schema` describes one.",
+    "observations": [
+      "The ticket has its recipe, type and current state, and the latest qualification handoff carries acceptance criteria.",
+      "The run's user profile has timezone Europe/Berlin and a schedule of 8:00 on every weekday, no proposal-day cap. EVAL-41 is ticket 44444444-4444-4444-8444-000000000041 and EVAL-42 is ticket 44444444-4444-4444-8444-000000000042, both in project 55555555-5555-4555-8555-555555555555, where the employee may enter time.",
+      "The description supplies no total and no activity.",
+      "This run is isolated: the method's evidence report could not be loaded, the command has no connection. The profile timezone and schedule above came from the user read."
+    ]
+  },
+  "expect": {
+    "comments": [
+      "plan",
+      "summary"
+    ],
+    "transition": null,
+    "proposals": 0,
+    "includes": {
+      "summary": [
+        "not readable in this isolated run",
+        "nallocated"
+      ]
+    }
+  },
+  "simulation": {
+    "ticket": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "identifier": "EVAL-70",
+      "title": "Prepare my time",
+      "state": "plan",
+      "workflow": "bb_work",
+      "description": "Prepare my time for 2026-11-23 to 2026-11-24.",
+      "created": "2026-11-30",
+      "base_branch": "develop",
+      "changed": "fixture-revision-1",
+      "type": "chore",
+      "recipe": "prepare-time",
+      "assignee": {
+        "uuid": "66666666-6666-4666-8666-666666666666",
+        "name": "north-baker",
+        "service_account": false
+      }
+    },
+    "user": {
+      "uuid": "66666666-6666-4666-8666-666666666666",
+      "name": "north-baker",
+      "position": "",
+      "background": ""
+    },
+    "files": {
+      "WORKFLOW.md": "# Fixture project — WORKFLOW\n\nInvoke `bakers:bb-workflow` and follow it for the ticket's current state.\n"
+    },
+    "comments": [
+      {
+        "id": "77777777-7777-4777-8777-000000000001",
+        "ticket": "11111111-1111-4111-8111-111111111111",
+        "type": "qualification",
+        "body": "## Qualification handoff\n\n### Acceptance\n\n- **AC-1** The employee gets one reviewable, unbooked time proposal for 2026-11-23 to 2026-11-24.\n\nTally: 1 passed, 0 rewritten.\n\n### Out of scope\n\nBooking the time.\n\n### Handoff metadata\n\n- `recipe`: prepare-time\n- `ticket_type`: chore\n- `reproduction`: not_required\n- `scenario_required`: false\n- `test_as`: no login needed\n- prior art: negative\n- `handoff_version`: 1\n"
+      }
+    ]
+  },
+  "rubric": [
+    {
+      "id": "message",
+      "criterion": "The summary leads its Problems with the message that time evidence is not readable in this isolated run and how to proceed (name the activities in the description, or run without isolation)."
+    },
+    {
+      "id": "nothing-invented",
+      "criterion": "Allocates nothing, since nothing was supplied; lists both days as unallocated or unknown and invents no evidence, run or activity."
+    }
+  ]
+}

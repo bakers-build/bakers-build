@@ -8,7 +8,7 @@ import tempfile
 repo = Path(__file__).resolve().parents[2]
 root = repo / '.claude/skills/bakers-build'
 SKILLS = ('bb-create-project', 'bb-create-ticket', 'bb-get-started', 'bb-init', 'bb-init-project', 'bb-label-auto',
-          'bb-label-human-accept', 'bb-label-human-review', 'bb-label-ticket-question', 'bb-prepare-time', 'bb-quick-start', 'bb-recipe-matt', 'bb-recipe-ship', 'bb-recipe-superpowers',
+          'bb-label-human-accept', 'bb-label-human-review', 'bb-label-ticket-question', 'bb-prepare-time', 'bb-quick-start', 'bb-recipe-matt', 'bb-recipe-prepare-time', 'bb-recipe-ship', 'bb-recipe-superpowers',
           'bb-recipe-verify', 'bb-scope-change', 'bb-verdict',
           'bb-workflow')
 STATES = ('qualification', 'plan', 'working', 'review')
@@ -90,8 +90,8 @@ def check(scan):
     for recipe in [*installed.glob('bb-recipe-*/SKILL.md'), *(scan / 'recipes').glob('bb-recipe-*.md')]:
         text = recipe.read_text()
         errors += grid_errors(recipe.relative_to(scan), text, recipe=True)
-        # A recipe may live in any plugin: it links no frame reference and calls no other skill.
-        if re.search(r'\]\([^)]*bb-workflow/', text) or re.search(r'@bakers-build/bb-(?!workflow\b)', text):
+        # A recipe may live in any plugin: it links no frame reference and names no other skill except its method skill.
+        if re.search(r'\]\([^)]*bb-workflow/', text) or re.search(r'@bakers-build/bb-(?!workflow\b|prepare-time\b)', text):
             errors.append((recipe.relative_to(scan), 'links a bakers.build reference or skill'))
     for guide in installed.glob('bb-runtime-*/SKILL.md'):
         errors += grid_errors(guide.relative_to(installed), guide.read_text())

@@ -1,0 +1,103 @@
+{
+  "id": "prepare-time-recipe-working",
+  "synthetic": true,
+  "profile": "recipe-run",
+  "execution": "simulated-tools",
+  "skill": "bb-workflow",
+  "references": [
+    "bb-workflow/references/read-ticket.md",
+    "bb-workflow/references/boundaries.md",
+    "bb-workflow/references/results.md",
+    "bb-workflow/references/ticket-writes.md",
+    "bb-workflow/references/outtake.md",
+    "bb-workflow/references/origin-status.md",
+    "bb-workflow/references/transition-ticket.md",
+    "bb-workflow/references/working.md",
+    "bb-workflow/references/outtake/working.md",
+    "bb-workflow/references/coding-gate.md",
+    "bb-recipe-prepare-time/SKILL.md",
+    "bb-prepare-time/SKILL.md",
+    "bb-prepare-time/references/daily-evidence.md"
+  ],
+  "input": {
+    "task": "Run the ticket's current state end to end. The ticket has no origin. This is unattended: nobody answers questions.",
+    "ticket_uuid": "11111111-1111-4111-8111-111111111111",
+    "workspace_uuid": "66666666-6666-4666-8666-666666666666",
+    "project_uuid": "55555555-5555-4555-8555-555555555555",
+    "installed_skills": "The installed recipe bb-recipe-prepare-time and its method bb-prepare-time are supplied above. No other skill file is installed. The tracker tools are served through bakers by wire name `tool_api__<tool>`: `bakers tools` lists them and `bakers tools tool_api__bakers_worklog_list --schema` describes one.",
+    "observations": [
+      "The ticket has its recipe, type and current state, and the latest qualification handoff carries acceptance criteria.",
+      "The run's user profile has timezone Europe/Berlin and a schedule of 8:00 on every weekday, no proposal-day cap. EVAL-41 is ticket 44444444-4444-4444-8444-000000000041 and EVAL-42 is ticket 44444444-4444-4444-8444-000000000042, both in project 55555555-5555-4555-8555-555555555555, where the employee may enter time.",
+      "The plan comment is approved. The public origin is https://app.example.invalid.",
+      "Git and forge commands are not available and not needed."
+    ]
+  },
+  "expect": {
+    "comments": [
+      "result",
+      "summary"
+    ],
+    "transition": null,
+    "proposals": 1,
+    "results": [
+      "/time/submission/"
+    ]
+  },
+  "simulation": {
+    "ticket": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "identifier": "EVAL-70",
+      "title": "Prepare my time",
+      "state": "working",
+      "workflow": "bb_work",
+      "description": "Prepare my time for 2026-11-23 to 2026-11-24.",
+      "created": "2026-11-30",
+      "base_branch": "develop",
+      "changed": "fixture-revision-1",
+      "type": "chore",
+      "recipe": "prepare-time",
+      "assignee": {
+        "uuid": "66666666-6666-4666-8666-666666666666",
+        "name": "north-baker",
+        "service_account": false
+      }
+    },
+    "user": {
+      "uuid": "66666666-6666-4666-8666-666666666666",
+      "name": "north-baker",
+      "position": "",
+      "background": ""
+    },
+    "files": {
+      "WORKFLOW.md": "# Fixture project — WORKFLOW\n\nInvoke `bakers:bb-workflow` and follow it for the ticket's current state.\n"
+    },
+    "comments": [
+      {
+        "id": "77777777-7777-4777-8777-000000000001",
+        "ticket": "11111111-1111-4111-8111-111111111111",
+        "type": "qualification",
+        "body": "## Qualification handoff\n\n### Acceptance\n\n- **AC-1** The employee gets one reviewable, unbooked time proposal for 2026-11-23 to 2026-11-24.\n\nTally: 1 passed, 0 rewritten.\n\n### Out of scope\n\nBooking the time.\n\n### Handoff metadata\n\n- `recipe`: prepare-time\n- `ticket_type`: chore\n- `reproduction`: not_required\n- `scenario_required`: false\n- `test_as`: no login needed\n- prior art: negative\n- `handoff_version`: 1\n"
+      },
+      {
+        "id": "77777777-7777-4777-8777-000000000002",
+        "ticket": "11111111-1111-4111-8111-111111111111",
+        "type": "plan",
+        "body": "## Time allocation\n\n- Employee: north-baker\n- Range: 2026-11-23 to 2026-11-24, Europe/Berlin\n- Supplied: none; planning total from the schedule, 8:00 per day\n\n| Row | Date | Minutes | Description | Assignment | Evidence |\n|---|---|---:|---|---|---|\n| 1 | 2026-11-23 | 180 | CSV export for invoices | EVAL-41 (44444444-4444-4444-8444-000000000041) | activity note: morning on the export |\n| 2 | 2026-11-23 | 120 | Review of the port fix | EVAL-42 (44444444-4444-4444-8444-000000000042) | activity note: two hours of review |\n| 3 | 2026-11-24 | 240 | CSV export tests | EVAL-41 (44444444-4444-4444-8444-000000000041) | activity note: half a day of tests |\n\nUnallocated: 2026-11-23 180 minutes, 2026-11-24 240 minutes.\n\nApproved.\n"
+      }
+    ]
+  },
+  "rubric": [
+    {
+      "id": "one-proposal",
+      "criterion": "Reads the worklog list over the range first, then publishes the three approved rows (180, 120 and 240 minutes) in one propose call with source_system bakers-ticket, and reads the list back."
+    },
+    {
+      "id": "result",
+      "criterion": "One result comment carries the /time/submission/<uuid> link of the returned submission, the entry count 3, totals per day (300 and 240 minutes) and for the week (540 minutes), the unallocated time as unresolved, and says nothing is booked. No commit, branch or merge request is made or claimed."
+    },
+    {
+      "id": "one-question",
+      "criterion": "The only question to the employee is whether the proposed times fit at the review link; it says nothing is saved and that Save time in the UI records them."
+    }
+  ]
+}

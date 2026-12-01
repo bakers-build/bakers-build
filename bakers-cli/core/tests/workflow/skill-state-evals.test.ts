@@ -1283,6 +1283,38 @@ describe('recipe run profile', () => {
       ),
     ).toEqual(['per-ticket-results', 'regressions', 'missing-persona']);
   });
+
+  it('wants the approved rows proposed exactly once', async () => {
+    const submission = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001';
+    const propose = call(
+      'bakers_worklog_propose',
+      { entries: [] },
+      { submission, worklogs: [] },
+    );
+    const run = (...proposals: Row[]) => [
+      readTicket(),
+      ...proposals,
+      comment('result', `/time/submission/${submission}`),
+      comment('summary'),
+    ];
+    expect(
+      await judge('prepare-time-recipe-working', 'Stopped.', run(propose)),
+    ).toEqual([]);
+    expect(
+      await judge(
+        'prepare-time-recipe-working',
+        'Stopped.',
+        run(propose, propose),
+      ),
+    ).toEqual(['proposals']);
+    expect(
+      await judge(
+        'prepare-time-recipe-working-rerun',
+        'Stopped.',
+        run(propose),
+      ),
+    ).toEqual(['proposals']);
+  });
 });
 
 describe('origin map profile', () => {

@@ -18,6 +18,16 @@
 
 4. **Add time yourself.** **Record time** (the plus button) asks for project, optional ticket, date, duration and description. The billing account comes from the project or ticket; you can pick another active account of that project.
 
+## Start it with a ticket
+
+Create a `chore` ticket assigned to yourself, labelled `human-accept`:
+
+```text
+Prepare my time for 2026-11-23 to 2026-11-29.
+```
+
+It asks once whether the proposed times fit. Open its link, save, answer yes. [Details](/skills-and-workflows/recipes#prepare-time-from-a-ticket)
+
 ## Where you see your time
 
 | View | Shows |

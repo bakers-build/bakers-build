@@ -12,6 +12,7 @@ Qualification reads the installed recipes, chooses one that fits the request and
 | Brainstorm, plan and implement using the Superpowers method | `superpowers` |
 | Verify an existing result | `verify` |
 | Ship a batch to a target branch | `ship` |
+| Prepare your time proposal for a date range | `prepare-time` |
 
 The **type** selects the recipe's variant: for example, a bug needs a diagnosis rather than a feature specification. A recipe declares the types it supports.
 
@@ -27,7 +28,15 @@ A shipped recipe names original skills from an external plugin. Add the recipe's
 |---|---|---|---|---|
 | `bb-recipe-matt` | `mattpocock-skills` | `https://github.com/mattpocock/skills.git` | `v1.3.2` | `{ url: 'https://github.com/mattpocock/skills.git', ref: 'v1.3.2', plugins: ['mattpocock-skills'] }` |
 | `bb-recipe-superpowers` | `superpowers` | `https://github.com/obra/superpowers.git` | `v7.0.0` | `{ url: 'https://github.com/obra/superpowers.git', ref: 'v7.0.0', plugins: ['superpowers'] }` |
-| `bb-recipe-ship`, `bb-recipe-verify` | none | — | — | — |
+| `bb-recipe-ship`, `bb-recipe-verify`, `bb-recipe-prepare-time` | none | — | — | — |
+
+## Prepare time from a ticket
+
+A ticket can prepare your time proposal. Create a ticket of type `chore`, assign it to yourself, label it `human-accept` and name the date range in its description. A timezone, a total per day and activities or notes are optional; without them the run uses your profile timezone and your schedule.
+
+The ticket then stops once, with one question: do these times fit? Its link opens the proposal, where nothing is saved yet. Adjust the entries, choose **Save time** and answer yes; the ticket closes. Closing the ticket books nothing; **Save time** does.
+
+Without the label, every [approval](/skills-and-workflows/decide-when-people-approve) of the workflow waits for you. The ticket must be assigned to the user its conductor runs as: a run for someone else proposes nothing. A run in a sandbox cannot read your work history, so it proposes only what the description names and says so in its summary. Running the ticket again creates no second proposal.
 
 ## Add your own recipe
 
