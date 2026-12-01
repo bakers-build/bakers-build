@@ -20,7 +20,7 @@ bakers tools [<global options>] [<wire name>] [--schema] [--data <json|@file>] [
 | `bakers tools <wire name> --data '<json>'` | Call it with inline JSON arguments |
 | `bakers tools <wire name> --param key=value` | Set one argument; repeatable, and wins over the same key in `--data` |
 
-Use `--data @file` beyond one-word values; it avoids shell quoting.
+Use `--data @file` beyond one-word values to avoid shell quoting.
 
 ## Global options
 
@@ -47,7 +47,7 @@ Results print to stdout as JSON, errors to stderr as structured JSON.
 | `5` | HTTP or protocol error (`E_HTTP`); `details.status` `0` means the response was lost | See the rule below |
 | `6` | Plugin error | Check the connection's `plugins` |
 
-**An uncertain write is not a failure.** A write that timed out or ended with exit `5` may have been applied. The CLI sends each call once; never resend it. Read the ticket back (`bakers_ticket_read`) or search for the object first, and act only on what the read shows. Likewise, a failed read or search proves no absence.
+**An uncertain write is not a failure.** A write that timed out or ended with exit `5` may have been applied. The CLI sends each call once; never resend it. Read the ticket back (`bakers_ticket_read`) or search for the object first, and act only on what it shows. Likewise, a failed read or search proves no absence.
 
 ## Tools
 
@@ -87,28 +87,23 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_run_cancel` | `ticket`, `machine_id` or `runs`, `reason` | Cancel a ticket's active runs, your machine's, or exactly the given `runs` (all or nothing) |
 | `bakers_inbox_send` | `ticket`, `message` (e.g. `ports.tunnel`); optional `payload` | Send an addon message to the ticket's conductor, under the same access and payload rules as the web UI, and wait up to 30 s. Returns `id`, `status` (`pending`, `running`, `done` or `failed`) and the Markdown answer `markdown`; `failed` is the addon's answer, a refusal is a tool error |
 | `bakers_inbox_read` | `message` (the UUID `bakers_inbox_send` returned) | The message's current `status` and `markdown`, without waiting |
+| `bakers_billing_sheet_*`, `bakers_worklog_billing_list` | see page | Billing sheets, workspace leads only: [Billing sheet tools](/cli/billing-sheet-tools) |
 
-```text
-# workspace leads only; arguments in /cli/billing-sheet-tools
-bakers_billing_sheet_create  bakers_billing_sheet_update  bakers_billing_sheet_read  bakers_billing_sheet_list
-bakers_billing_sheet_bill  bakers_billing_sheet_void  bakers_worklog_billing_list
-```
-
-The list printed by `bakers tools` is what your identity may call on this server; it can hold tools this table does not show. Type, recipe and label names are reused, or created in the ticket's workspace.
+`bakers tools` lists what your identity may call; it can hold tools this table does not show. Type, recipe and label names are reused, or created in the ticket's workspace.
 
 ## Writing tickets and comments
 
-`reviewers_add` and `reviewers_remove` take user UUIDs of active accounts eligible in the ticket’s workspace. Adding a present reviewer or removing an eligible account that is not a reviewer changes nothing. Unknown, blocked and ineligible accounts receive the same refusal; the whole update rolls back. A user in both lists is refused.
+`reviewers_add` and `reviewers_remove` take user UUIDs of active accounts eligible in the ticket’s workspace. Adding a present reviewer or removing an eligible account that is not a reviewer changes nothing. Unknown, blocked and ineligible accounts get the same refusal; the whole update rolls back. A user in both lists is refused.
 
-`links_add` takes `[{uri, title?}]`: an exact stored URI updates its title in place; omitted `title` preserves it and `""` clears it. A new URI appends a link; duplicate URIs collapse and the server derives their kind. `links_remove` takes exact URIs; absent URIs are ignored. A URI in both lists or an invalid link refuses the whole update. Omitted/null operation lists and `[]` are no-ops. There is no clear-all: remove each reviewer or URI explicitly.
+`links_add` takes `[{uri, title?}]`: an exact stored URI updates its title in place; omitted `title` preserves it and `""` clears it. A new URI appends a link; duplicate URIs collapse and the server derives their kind. `links_remove` takes exact URIs; absent URIs are ignored. A URI in both lists or an invalid link refuses the whole update. Omitted/null operation lists and `[]` are no-ops. There is no clear-all; remove each reviewer or URI explicitly.
 
 An added blocker (identifier or UUID) must be readable, open, in the same project and free of cycles, or the call stores nothing; removing a non-blocker is ignored. Read and update return readable `blocked_by: [{identifier, title, state}]`.
 
-Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: {uuid, name, mail} | null`; `mail` is null without permission to view that user’s mail. Unreadable ticket fields are not disclosed. Update also returns saved `links: [{uri, title}]`. Read/list return the canonical absolute `url` and stored `origin` (null when absent or not readable); these tools never write origin. Use update to maintain links without changing state; transition’s `links` attach links alongside a state change.
+Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: {uuid, name, mail} | null`; `mail` is null without permission to view it. Unreadable ticket fields are not disclosed. Update also returns saved `links: [{uri, title}]`. Read/list return the canonical absolute `url` and stored `origin` (null when absent or not readable); these tools never write origin. Update maintains links without a state change; transition’s `links` attach them alongside one.
 
-A state change is `bakers_ticket_transition`; the server maps the target state to an allowed transition and refuses an invalid one. Rich-text values, a ticket's `description` and a comment's `body`, are GitHub-flavored Markdown: pipe tables render as tables, and the separator colons (`:---`, `:---:`, `---:`) align a column left, center or right. Raw HTML, `<table>` included, is removed, so write tables in Markdown. `branch_name` on `bakers_ticket_create` makes a carrier ticket on a long-lived integration branch that its sub-tickets base on. Omitted, the server derives `feat/<identifier>-<title>`, and either way the value is frozen afterwards.
+`bakers_ticket_transition` changes state; the server maps the target state to an allowed transition and refuses an invalid one. Rich-text values, a ticket's `description` and a comment's `body`, are GitHub-flavored Markdown: pipe tables render as tables, and the separator colons (`:---`, `:---:`, `---:`) align a column left, center or right. Raw HTML, `<table>` included, is removed, so write tables in Markdown. `branch_name` on `bakers_ticket_create` makes a carrier ticket on a long-lived integration branch that its sub-tickets base on. Omitted, the server derives `feat/<identifier>-<title>`, and either way the value is frozen afterwards.
 
-The conventional comment types and who writes them are in [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments, such as submitted reviews that are not yet published.
+Conventional comment types and who writes them: [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments, such as submitted reviews that are not yet published.
 
 Anything without a tool, such as uploading a file or editing a ticket template, is done on the web application's own screens.
 
