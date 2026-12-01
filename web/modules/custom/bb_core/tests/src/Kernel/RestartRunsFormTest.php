@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Request;
  * The Restart runs confirmation on a machine, conductor or ticket.
  *
  * Opening writes nothing; OK cancels the runs of the checked tickets, and a
- * confirm whose ticket list went stale re-renders instead. Only the machine's
+ * confirm whose run list went stale re-renders instead. Only the machine's
  * owner reaches the machine and conductor dialogs; anyone else gets the
  * owner-mismatch 404.
  */
@@ -125,7 +125,7 @@ final class RestartRunsFormTest extends ClaimKernelTestBase {
   public function testConfirmCancelsCheckedTicketsAndStaleConfirmRerenders(): void {
     $first_ticket = $this->seedAssignedTicket('working');
     $first = $this->seedRun($first_ticket, 'working', 'running');
-    $covered = $this->coveredValue();
+    $covered = $this->coveredValue($this->machine);
     $second_ticket = $this->seedAssignedTicket('plan');
     $second = $this->seedRun($second_ticket, 'plan', 'claimed');
 
@@ -134,12 +134,12 @@ final class RestartRunsFormTest extends ClaimKernelTestBase {
     self::assertSame('claimed', $this->reloadRun($second)->getRunState());
     self::assertNotEmpty($this->container->get('messenger')->messagesByType('error'));
 
-    $this->confirm($this->machine, $this->coveredValue(), [$second_ticket]);
+    $this->confirm($this->machine, $this->coveredValue($this->machine), [$second_ticket]);
     self::assertSame('running', $this->reloadRun($first)->getRunState(), 'An unchecked ticket keeps its run.');
     self::assertSame('cancelled', $this->reloadRun($second)->getRunState());
     self::assertStringContainsString('cancelled by claim-base-owner: Restart runs (machine workstation)', (string) $this->reloadRun($second)->getErrorLog());
 
-    $this->confirm($this->machine, $this->coveredValue(), []);
+    $this->confirm($this->machine, $this->coveredValue($this->machine), []);
     self::assertSame('running', $this->reloadRun($first)->getRunState(), 'With none checked, OK cancels nothing.');
   }
 
@@ -156,7 +156,7 @@ final class RestartRunsFormTest extends ClaimKernelTestBase {
     self::assertStringContainsString('#' . $failed->id(), $this->question($form));
     self::assertSame(['bb_confirm' => 'OK'], $this->buttonLabels($form));
 
-    $this->confirm($ticket, (string) $ticket->id(), [$ticket]);
+    $this->confirm($ticket, $this->coveredValue($ticket), [$ticket]);
     self::assertSame('cancelled', $this->reloadRun($failed)->getRunState());
     self::assertStringContainsString('Restart runs (ticket ' . $ticket->getIdentifier() . ')', (string) $this->reloadRun($failed)->getErrorLog());
 
@@ -165,6 +165,25 @@ final class RestartRunsFormTest extends ClaimKernelTestBase {
     $ticket->save();
     $this->seedRun($ticket, 'plan', 'failed');
     self::assertSame([], $this->buttonLabels($this->form($ticket)), 'A frozen ticket is not restarted.');
+  }
+
+  /**
+   * A run swapped inside the same tickets is stale: nothing is cancelled.
+   */
+  public function testSwappedRunInTheSameTicketsCancelsNothing(): void {
+    $this->grantTicketEditing();
+    foreach (['machine', 'ticket'] as $level) {
+      $ticket = $this->seedAssignedTicket('plan');
+      $this->seedRun($ticket, 'plan', 'failed');
+      $target = $level === 'machine' ? $this->machine : $ticket;
+      $covered = $this->coveredValue($target);
+      $unseen = $this->seedRun($ticket, 'plan', 'claimed');
+      $this->container->get('messenger')->deleteAll();
+
+      $this->confirm($target, $covered, [$ticket]);
+      self::assertSame('claimed', $this->reloadRun($unseen)->getRunState(), "The $level dialog never showed this run.");
+      self::assertNotEmpty($this->container->get('messenger')->messagesByType('error'), "The $level dialog re-renders.");
+    }
   }
 
   /**
@@ -227,10 +246,10 @@ final class RestartRunsFormTest extends ClaimKernelTestBase {
   }
 
   /**
-   * The covered ticket ids as the form posts them back.
+   * The covered set a target's dialog shows and posts back.
    */
-  private function coveredValue(): string {
-    return implode(',', array_keys(TicketInterventions::byTicket(TicketInterventions::restartCoveredRuns($this->machine))));
+  private function coveredValue(ContentEntityInterface $target): string {
+    return (string) $this->form($target)['bb_covered']['#value'];
   }
 
   /**
@@ -239,7 +258,7 @@ final class RestartRunsFormTest extends ClaimKernelTestBase {
    * @param \Drupal\Core\Entity\ContentEntityInterface $target
    *   The machine, conductor or ticket.
    * @param string $covered
-   *   The ticket ids the dialog showed.
+   *   The covered set the dialog showed.
    * @param list<\Drupal\bb_core\Entity\BbTicketInterface|null> $checked
    *   The checked tickets.
    */

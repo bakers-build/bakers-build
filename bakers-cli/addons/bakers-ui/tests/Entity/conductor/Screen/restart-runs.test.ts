@@ -140,7 +140,7 @@ describe('restart runs dialog', () => {
     expect(site.cancels()).toEqual([]);
   });
 
-  it('a ticket list that changed since the dialog opened cancels nothing', async () => {
+  it('a stale OK cancels nothing and shows the fresh list; the next OK cancels its runs', async () => {
     let tickets = TICKETS.slice(0, 1);
     const site = siteWith(() => tickets);
     const { screen, context, shown } = await dialogFor(
@@ -151,7 +151,39 @@ describe('restart runs dialog', () => {
     screen.handleInput('enter', context);
     await settle();
     expect(site.cancels()).toEqual([]);
-    expect(shown()).toContain('changed');
+    expect(shown()).toContain('The runs changed since the dialog opened.');
+    expect(shown()).toContain('[x] BB-3 · Fix it · run #3 (failed)');
+    screen.handleInput('enter', context);
+    await settle();
+    expect(site.cancels()).toEqual([
+      [
+        'bakers_run_cancel',
+        { runs: ['r-1', 'r-3'], reason: 'Restart runs (machine workstation)' },
+      ],
+    ]);
+  });
+
+  it.each([
+    MACHINE,
+    { level: 'ticket', label: 'BB-1', args: { ticket: 'BB-1' } } as const,
+  ])('a run swapped inside the same tickets cancels nothing ($level)', async (target) => {
+    const shownTickets = TICKETS.slice(0, 1);
+    let tickets = shownTickets;
+    const site = siteWith(() => tickets);
+    const { screen, context, shown } = await dialogFor(
+      restartRunsRequest(target),
+      site.client,
+    );
+    tickets = [
+      {
+        ...shownTickets[0],
+        runs: [{ uuid: 'r-13', number: 13, state: 'claimed' }],
+      },
+    ];
+    screen.handleInput('enter', context);
+    await settle();
+    expect(site.cancels()).toEqual([]);
+    expect(shown()).toContain('run #13 (claimed)');
   });
 
   it("shows the server's refusal", async () => {
