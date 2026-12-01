@@ -110,6 +110,48 @@ final class TeamTimeStatusToolTest extends TimeToolTestBase {
   }
 
   /**
+   * Members, workspace leads, other teams' leads and unknown teams get nothing.
+   */
+  public function testNonLeadsAreRefused(): void {
+    $w = $this->world;
+    $this->addMembership($w['T2'], $w['M2'], ['lead']);
+    $this->container->get('bb_track.worklog_scope')->reset();
+    $range = ['from' => '2026-12-08', 'to' => '2026-12-08'];
+    $cases = [
+      ['M', $w['T1']->uuid()],
+      ['WL', $w['T1']->uuid()],
+      ['M2', $w['T1']->uuid()],
+      ['L', $w['T2']->uuid()],
+      ['L', '00000000-0000-4000-8000-000000000000'],
+      ['L', ''],
+    ];
+    foreach ($cases as [$user, $team]) {
+      $result = $this->statusAs($user, ['team' => $team] + $range);
+      $this->assertFailure($result, 'does not exist or you do not lead it');
+      self::assertArrayNotHasKey('members', $result->getContextValues());
+    }
+  }
+
+  /**
+   * Reversed, oversized, impossible and malformed ranges are refused.
+   */
+  public function testInvalidRanges(): void {
+    $team = $this->world['T1']->uuid();
+    foreach ([
+      ['2026-12-08', '2026-12-07'],
+      ['2026-12-01', '2027-01-01'],
+      ['2026-02-30', '2026-03-01'],
+      ['12/08/2026', '2026-12-09'],
+    ] as [$from, $to]) {
+      self::assertFalse($this->statusAs('L', ['team' => $team, 'from' => $from, 'to' => $to])->isSuccess(), "$from..$to");
+    }
+    $month = $this->outputs($this->statusAs('L', ['team' => $team, 'from' => '2026-12-01', 'to' => '2026-12-31']));
+    self::assertCount(31, $month['members'][0]['days']);
+    $day = $this->outputs($this->statusAs('L', ['team' => $team, 'from' => '2026-12-08', 'to' => '2026-12-08']));
+    self::assertCount(1, $day['members'][0]['days']);
+  }
+
+  /**
    * A team whose workspace has no projects lists members with zero totals.
    */
   public function testTeamWithoutProjects(): void {
