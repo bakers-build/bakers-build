@@ -30,13 +30,6 @@ export interface ConfirmPrompt {
   ) => Promise<unknown>;
 }
 
-/** A confirm that found its prompt stale: the dialog shows `prompt` instead. */
-export class StaleConfirm extends Error {
-  constructor(readonly prompt: ConfirmPrompt) {
-    super(prompt.detail ?? prompt.message);
-  }
-}
-
 /**
  * One confirmable action. The dialog knows no entity: each slice builds its
  * own request, so a shared screen never imports a slice.
@@ -236,13 +229,7 @@ export class ConfirmDialogScreen extends AsyncModalScreen<ConfirmPrompt> {
         else this.action = { type: 'back', result };
       })
       .catch((caught: unknown) => {
-        if (!(caught instanceof StaleConfirm)) {
-          this.message = serverMessage(caught);
-          return;
-        }
-        // The checklist resets itself for the new prompt.
-        this.replaceReady(caught.prompt);
-        this.focus = 0;
+        this.message = serverMessage(caught);
       })
       .finally(() => {
         this.submitting = false;

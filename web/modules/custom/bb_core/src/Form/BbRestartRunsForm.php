@@ -28,12 +28,11 @@ use Drupal\island\Form\WrappedDialogFormTrait;
 /**
  * Confirms Restart runs on a machine, one conductor or one ticket.
  *
- * A machine or conductor lists its covered tickets, all checked; OK cancels
- * the runs of the checked ones through
- * TicketInterventions::cancelSelectedRuns(), and each ticket gets one fresh
- * run. A ticket confirms its own runs. The posted run ids, checked or not,
- * must still be the covered set, else nothing is cancelled and the dialog
- * re-renders. Only the machine's owner reaches
+ * A machine or conductor lists its covered tickets, all checked; OK restarts
+ * the checked ones through TicketInterventions::restartTickets(), with their
+ * runs as they are at OK, and each ticket gets one fresh run. A ticket
+ * confirms its own runs. The posted tickets must still be the covered set,
+ * else the dialog re-renders. Only the machine's owner reaches
  * a machine or conductor; a ticket's editor reaches the ticket.
  */
 final class BbRestartRunsForm extends EntityForm {
@@ -110,8 +109,7 @@ final class BbRestartRunsForm extends EntityForm {
     $this->attachDialogHtmx($form);
 
     $available = $this->available($target);
-    $covered = $available ? $this->covered($target) : [];
-    $groups = TicketInterventions::byTicket($covered);
+    $groups = $available ? TicketInterventions::byTicket($this->covered($target)) : [];
     $form['question'] = [
       '#type' => 'component',
       '#component' => 'bb_theme:message',
@@ -146,9 +144,8 @@ final class BbRestartRunsForm extends EntityForm {
     if ($groups === []) {
       return $form;
     }
-    // The runs the person saw, checked or not; a different set at submit is
-    // stale.
-    $form['bb_covered'] = ['#type' => 'hidden', '#value' => implode(',', array_keys($covered))];
+    // The tickets the person saw; a different set at submit is stale.
+    $form['bb_covered'] = ['#type' => 'hidden', '#value' => implode(',', array_keys($groups))];
     $form['actions']['bb_confirm'] = [
       '#type' => 'submit',
       '#name' => 'bb_confirm',
@@ -219,17 +216,17 @@ final class BbRestartRunsForm extends EntityForm {
       $this->messenger()->addError($this->t('This action is not available.'));
       return;
     }
-    $covered = $this->covered($target);
-    if ((string) ($input['bb_covered'] ?? '') !== implode(',', array_keys($covered))) {
+    $groups = TicketInterventions::byTicket($this->covered($target));
+    if ((string) ($input['bb_covered'] ?? '') !== implode(',', array_keys($groups))) {
       $this->messenger()->addError($this->t('The runs changed since the dialog opened. Check the list again.'));
       $form_state->setRebuild();
       return;
     }
-    $groups = TicketInterventions::byTicket($covered);
     $checked = $target instanceof BbTicketInterface ? $groups : array_intersect_key($groups, array_filter((array) ($input['tickets'] ?? [])));
-    $runs = $checked === [] ? [] : array_replace(...array_values($checked));
+    $tickets = array_values(array_filter(array_map(static fn (array $runs) => reset($runs)->getTicket(), $checked)));
     try {
-      TicketInterventions::cancelSelectedRuns($runs, $this->currentUser(), TicketInterventions::restartReason($target));
+      $restarted = TicketInterventions::restartTickets($tickets, $this->currentUser(), TicketInterventions::restartReason($target));
+      $runs = $restarted === [] ? [] : array_replace(...array_values($restarted));
     }
     catch (\InvalidArgumentException) {
       $this->messenger()->addError($this->t('This action is not available.'));

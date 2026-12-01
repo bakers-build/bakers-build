@@ -419,6 +419,37 @@ final class TicketInterventions {
   }
 
   /**
+   * Restarts these tickets: cancels each one's restart set as it is now.
+   *
+   * All or nothing, through cancelSelectedRuns(); a closed or frozen ticket,
+   * or one with nothing to restart, is left out.
+   *
+   * @param list<\Drupal\bb_core\Entity\BbTicketInterface> $tickets
+   *   The tickets.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account restarting them.
+   * @param string $reason
+   *   Why their runs end.
+   *
+   * @return array<int|string, array<int|string, \Drupal\bb_core\Entity\BbRunInterface>>
+   *   The cancelled runs by ticket id; restarted tickets only.
+   *
+   * @throws \InvalidArgumentException
+   *   When one run may not be cancelled; no run changed.
+   */
+  public static function restartTickets(array $tickets, AccountInterface $account, string $reason): array {
+    $groups = [];
+    foreach ($tickets as $ticket) {
+      $runs = self::ticketRestartRuns($ticket);
+      if ($runs !== []) {
+        $groups[$ticket->id()] = $runs;
+      }
+    }
+    self::cancelSelectedRuns($groups === [] ? [] : array_replace(...array_values($groups)), $account, $reason);
+    return $groups;
+  }
+
+  /**
    * Cancels exactly these runs, or none when the account may not cancel one.
    *
    * Each run's error log gets `cancelled by <account>: <reason>`. The ticket
