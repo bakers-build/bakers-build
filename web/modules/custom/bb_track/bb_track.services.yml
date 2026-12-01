@@ -60,3 +60,6 @@ services:
   bb_track.billing_report_page:
     class: Drupal\bb_track\Statistics\BillingReportPage
     arguments: ['@bb_track.billing_report', '@bb_core.insights_filter_options', '@entity.repository', '@datetime.time', '@form_builder']
+  bb_track.billing_sheets:
+    class: Drupal\bb_track\BillingSheets
+    arguments: ['@bb_core.rank_capability', '%security.enable_super_user%']

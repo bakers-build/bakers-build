@@ -52,6 +52,11 @@ final class Worklog extends ContentEntityBase implements EntityOwnerInterface {
    */
   public ?string $expectedVersion = NULL;
 
+  /**
+   * Set only by the billing sheet service to change billing_sheet_id.
+   */
+  public bool $billingTransition = FALSE;
+
   use EntityChangedTrait;
   use EntityOwnerTrait;
 
@@ -136,6 +141,8 @@ final class Worklog extends ContentEntityBase implements EntityOwnerInterface {
       ->setLabel(new TranslatableMarkup('Original source measurements'));
     $fields['source_revision'] = BaseFieldDefinition::create('integer')
       ->setLabel(new TranslatableMarkup('Source revision'))->setDefaultValue(0);
+    $fields['billing_sheet_id'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Billing sheet'))->setSetting('target_type', 'bb_track_billing_sheet');
     $fields['voided'] = BaseFieldDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('Voided'))->setDefaultValue(FALSE);
     return $fields;
