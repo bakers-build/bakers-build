@@ -174,3 +174,70 @@ bb_track.workspace.insights_billing:
     _description: 'The billing report of this workspace.'
   requirements:
     _bb_workspace_permission: 'view bakers figure workspace_overview'
+
+# Billing sheets: the lead-only check of the billing report, so a lead
+# elsewhere meets the workspace boundary (404) and a member a 403.
+bb_track.workspace.billing_sheets:
+  path: '/_workspace/{bb_workspace}/insights/billing-sheets'
+  defaults:
+    _controller: '\Drupal\bb_track\Controller\BillingSheetController::workspaceList'
+    _title: 'Insights'
+    _description: 'The billing sheets of this workspace.'
+  requirements:
+    _bb_workspace_permission: 'view bakers figure workspace_overview'
+
+bb_track.project.billing_sheets:
+  path: '/_workspace/{bb_workspace}/project/{bb_project}/billing-sheets'
+  defaults:
+    _controller: '\Drupal\bb_track\Controller\BillingSheetController::projectList'
+    _title: 'Billing'
+    _description: 'The billing sheets of this project.'
+  requirements:
+    _bb_workspace_permission: 'view bakers figure workspace_overview'
+  options:
+    parameters:
+      bb_project:
+        type: entity:bb_project
+        converter: bb_core.paramconverter.entity_uuid
+
+entity.bb_track_billing_sheet.canonical:
+  path: '/_workspace/{bb_workspace}/billing-sheets/{bb_track_billing_sheet}'
+  defaults:
+    _controller: '\Drupal\bb_track\Controller\BillingSheetController::detail'
+    _title: 'Billing sheet'
+    _description: 'The time, totals and budget of this billing sheet.'
+  requirements:
+    _bb_workspace_permission: 'view bakers figure workspace_overview'
+  options:
+    parameters:
+      bb_track_billing_sheet:
+        type: entity:bb_track_billing_sheet
+        converter: bb_core.paramconverter.entity_uuid
+
+bb_track.billing_sheet.bill:
+  path: '/_workspace/{bb_workspace}/billing-sheets/{bb_track_billing_sheet}/bill'
+  defaults:
+    _form: '\Drupal\bb_track\Form\BillingSheetActionForm'
+    _title: 'Bill this sheet'
+    action: bill
+  requirements:
+    _bb_workspace_permission: 'view bakers figure workspace_overview'
+  options:
+    parameters:
+      bb_track_billing_sheet:
+        type: entity:bb_track_billing_sheet
+        converter: bb_core.paramconverter.entity_uuid
+
+bb_track.billing_sheet.void:
+  path: '/_workspace/{bb_workspace}/billing-sheets/{bb_track_billing_sheet}/void'
+  defaults:
+    _form: '\Drupal\bb_track\Form\BillingSheetActionForm'
+    _title: 'Void this sheet'
+    action: void
+  requirements:
+    _bb_workspace_permission: 'view bakers figure workspace_overview'
+  options:
+    parameters:
+      bb_track_billing_sheet:
+        type: entity:bb_track_billing_sheet
+        converter: bb_core.paramconverter.entity_uuid
