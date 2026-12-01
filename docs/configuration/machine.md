@@ -120,7 +120,7 @@ export OPENAI_API_KEY='sk-...'
 | Shell wins | A variable exported in the shell that starts the conductor overrides the file, so `( . ~/.bakers/.backer.env; bakers conductor start )` keeps working. To switch, rename that file to `.bakers.env` and `chmod 600` it. |
 | Hand-out | A run receives a value from this file only when its agent addon declares the variable; the rest stays in the conductor. [Env files](/configuration/env-files) layer per-run values over it. |
 | Redaction | Logs and `bakers agents` name variables and their source file, never values. |
-| Change | A running conductor [restarts itself](/cli/conductor#restart-on-change) on every write, adopting its running sessions, and logs `secrets file changed; restarting conductor`. A file that fails to load restarts and stops nothing, also before a config or upgrade restart: the conductor logs the error with its fix and keeps its last good values. |
+| Change | A running conductor [restarts itself](/cli/conductor#restart-on-change) on every write, once its active runs have ended, and logs `secrets file changed; restarting conductor`. A file that fails to load restarts and stops nothing, also before a config or upgrade restart: the conductor logs the error with its fix and keeps its last good values. |
 
 | Addon | Declared variables |
 |---|---|
