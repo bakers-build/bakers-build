@@ -149,6 +149,17 @@ final class Worklog extends ContentEntityBase implements EntityOwnerInterface {
   }
 
   /**
+   * The "billed · reference" label while the row is in a billed sheet.
+   */
+  public function billedLabel(): ?string {
+    $sheet = $this->get('billing_sheet_id')->entity;
+    if (!$sheet instanceof BillingSheet || $sheet->get('state')->value !== 'billed') {
+      return NULL;
+    }
+    return (string) new TranslatableMarkup('billed · @reference', ['@reference' => $sheet->get('external_reference')->value]);
+  }
+
+  /**
    * Original inputs stay attached when a suggestion becomes recorded work.
    */
   public function sources(): array {

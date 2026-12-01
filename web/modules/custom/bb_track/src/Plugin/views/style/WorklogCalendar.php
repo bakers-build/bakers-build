@@ -325,6 +325,10 @@ final class WorklogCalendar extends StylePluginBase {
       if ($entry->get('state')->value === 'proposed') {
         $cells['state'] = ['kind' => 'badge', 'label' => (string) $this->t('Proposed'), 'tone' => 'neutral'];
       }
+      $billed = $entry->billedLabel();
+      if ($billed !== NULL) {
+        $cells['state'] = ['kind' => 'badge', 'label' => $billed, 'tone' => 'neutral'];
+      }
       $owner = $entry->get('owner_user_id')->entity;
       if ($show_person && $owner instanceof UserInterface) {
         $cells['person'] = ['kind' => 'text', 'value' => (string) $owner->getDisplayName(), 'emphasis' => 'faint'];

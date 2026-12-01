@@ -23,7 +23,32 @@ display:
     position: 0
     display_options:
       title: 'My time'
-      fields: {  }
+      fields:
+        bb_worklog_billing:
+          id: bb_worklog_billing
+          table: bb_track_worklog
+          field: bb_worklog_billing
+          relationship: none
+          group_type: group
+          admin_label: ''
+          plugin_id: bb_worklog_billing
+          label: ''
+          exclude: false
+          alter:
+            alter_text: false
+            make_link: false
+            absolute: false
+            word_boundary: false
+            ellipsis: false
+            strip_tags: false
+            trim: false
+            html: false
+          element_label_colon: true
+          element_default_classes: true
+          empty: ''
+          hide_empty: false
+          empty_zero: false
+          hide_alter_empty: true
       pager:
         type: full
         options:

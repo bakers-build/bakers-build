@@ -13,6 +13,7 @@ use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\Form\WorklogWeekForm;
@@ -129,7 +130,7 @@ final class WorklogOverviewTest extends KernelTestBase {
       'bb_team',
       'bb_project',
       'bb_ticket',
-      'bb_track_submission', 'bb_track_account', 'bb_track_worklog',
+      'bb_track_submission', 'bb_track_account', 'bb_track_billing_sheet', 'bb_track_worklog',
     ] as $entity_type_id) {
       $this->installEntitySchema($entity_type_id);
     }
@@ -697,6 +698,35 @@ final class WorklogOverviewTest extends KernelTestBase {
       'date' => '2026-10-06',
     ]);
     self::assertSame('48:00', $this->total($view));
+  }
+
+  /**
+   * Billed rows show the badge and lock; drafts show none.
+   */
+  public function testBilledRowsShowTheBadgeAndLock(): void {
+    $billed = $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $draft = $this->createRecorded($this->employee, ['work_date' => '2026-10-06', 'duration_seconds' => 1800]);
+    $this->putInSheet($billed, 'billed', 'INV-7');
+    $this->putInSheet($draft, 'draft', NULL);
+    $week = $this->renderView($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05']));
+    self::assertStringContainsString('billed · INV-7', $week);
+    self::assertStringNotContainsString('name="cells[2026-10-05:' . $this->projectP->id() . ':0][duration]"', $week);
+    self::assertStringContainsString('name="cells[2026-10-06:' . $this->projectP->id() . ':0][duration]"', $week);
+    $day = $this->renderView($this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-05']));
+    self::assertStringContainsString('billed · INV-7', $day);
+    self::assertStringNotContainsString(Url::fromRoute('bb_track.worklog.edit', ['bb_track_worklog' => $billed->uuid()])->toString(), $day);
+    $draft_day = $this->renderView($this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-06']));
+    self::assertStringNotContainsString('billed', $draft_day);
+  }
+
+  /**
+   * The worklog view carries the billing field for its day list.
+   */
+  public function testShippedViewHasTheBillingField(): void {
+    foreach (['config/sync', 'recipes/bakers/config'] as $dir) {
+      $view = Yaml::parseFile(dirname(__DIR__, 7) . '/' . $dir . '/views.view.worklog.yml');
+      self::assertSame('bb_worklog_billing', $view['display']['default']['display_options']['fields']['bb_worklog_billing']['plugin_id']);
+    }
   }
 
   /**
@@ -1321,6 +1351,27 @@ final class WorklogOverviewTest extends KernelTestBase {
     LegacyWorklogFixture::save($entry);
     self::assertInstanceOf(Worklog::class, $entry);
     return $entry;
+  }
+
+  /**
+   * Puts a worklog in a sheet of the given state, as the billing service would.
+   */
+  private function putInSheet(Worklog $entry, string $state, ?string $reference): void {
+    $sheet = BillingSheet::create([
+      'workspace_id' => $this->workspace->id(),
+      'account_id' => 1,
+      'number' => 'BS-2026-' . $entry->id(),
+      'sequence' => $entry->id(),
+      'period_from' => '2026-10-01',
+      'period_to' => '2026-10-31',
+      'state' => $state,
+      'external_reference' => $reference,
+      'owner_user_id' => $this->employee->id(),
+    ]);
+    $sheet->save();
+    $this->container->get('database')->update('bb_track_worklog')
+      ->fields(['billing_sheet_id' => $sheet->id()])->condition('id', $entry->id())->execute();
+    $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache([$entry->id()]);
   }
 
   /**
