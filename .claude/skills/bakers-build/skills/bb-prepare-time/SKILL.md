@@ -46,8 +46,10 @@ Use employee authentication. Publish every resolved row in **one** `bakers_workl
 `account` where resolved. The result is a new proposed Submission and one Worklog per entry;
 proposed time is unbooked. A failing entry stores nothing and the message names it by position and
 `source_key`: correct that row and call again. An unknown tool means the server cannot take
-proposals: return the proposal in chat, make no writes, never book directly. After a timeout or
-lost response, reconcile with the readback below before any second call.
+proposals: return the proposal in chat, make no writes, never book directly. Before a repeated
+call (rerun, timeout, lost response), reconcile with the readback below: rows already `proposed`
+in one Submission are that proposal, so publish nothing and return its link; a partial match stops,
+naming the Submission to discard.
 
 Verify through `bakers_worklog_list` over the date range: the rows whose `submission_id` is the
 returned `submission` match the entry count and totals, each in state `proposed`. An empty page proves

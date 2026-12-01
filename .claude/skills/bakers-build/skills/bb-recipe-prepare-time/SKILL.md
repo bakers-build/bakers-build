@@ -46,18 +46,9 @@ ticket without isolation.**
 
 ### bb-phase-work
 
-A time proposal builds nothing: skip the remote base check. The approved rows are the newest
-approved `plan` comment's.
-
-1. Run the readback of the method's *Publish and link* over the range first.
-2. Every approved row already there as a `proposed` row of one Submission, matched by date,
-   duration and description: propose nothing, that Submission is the result.
-3. Only some rows there, or another proposal of this ticket still open: propose nothing; stop,
-   naming the Submission link to discard first.
-4. Otherwise run *Publish and link* with the approved rows: `source_system` `bakers-ticket`,
-   `source_key` `<identifier>:<work_date>:<row>`, `source_version` the plan comment's id.
-
-No approved rows: propose nothing and say so; there is no link.
+A time proposal builds nothing: skip the remote base check. Run the method's *Publish and link*
+with the rows of the newest approved `plan` comment; it reconciles a repeated run. No approved rows:
+propose nothing and say so.
 
 ### bb-phase-deliver
 
