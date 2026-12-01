@@ -20,19 +20,13 @@
 
 ## Start it with a ticket
 
-A ticket can prepare the proposal for you. Create a ticket of type `chore`, assign it to yourself and name the date range in its description:
+Create a `chore` ticket assigned to yourself:
 
 ```text
 Prepare my time for 2026-11-23 to 2026-11-29.
 ```
 
-A timezone, a total per day and activities or notes are optional; without them the run uses your profile timezone and your schedule. Qualification picks the recipe `prepare-time` and confirms only the date range.
-
-1. **Approve the plan.** It lists what your description supplied and the suggested rows per day with their evidence. Time nothing supports is listed as unallocated and is not proposed.
-2. **Open the link.** The result comment carries the review link, the entry count and the totals per day and week.
-3. **Save.** Closing the ticket books nothing; **Save time** does.
-
-The ticket must be assigned to the user its conductor runs as: a run for someone else proposes nothing. A run in a sandbox cannot read your work history, so it proposes only what the description names. Running the ticket again creates no second proposal.
+Approve its plan, open the result's link, save. [Details](/addons/track#prepare-time-from-a-ticket)
 
 ## Where you see your time
 
