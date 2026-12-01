@@ -300,6 +300,20 @@ describe('bakers conductor start --foreground self-restart', () => {
       expect(log()).not.toContain(NEW);
     });
 
+    it('ignores other files in the env folders, such as editor swap files', async () => {
+      const remote = new TickRemote();
+      const h = harness(remote, async () => undefined);
+      remote.onTick = (n) => {
+        if (n === 1) void h.change([`${layered()}.swp`]);
+        if (n === 3) process.emit('SIGTERM');
+      };
+
+      await h.run();
+
+      expect(h.execve).not.toHaveBeenCalled();
+      expect(h.checks).toBe(0);
+    });
+
     it('keeps serving on a layered file that fails to load, naming file and line, no value', async () => {
       const remote = new TickRemote();
       const h = harness(remote, async () => undefined);

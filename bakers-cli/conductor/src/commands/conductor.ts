@@ -770,10 +770,14 @@ async function cmdStartForeground(
           if (controller.signal.aborted) return;
           const secretsPath = secretsFilePath();
           const envs = envsDir() + sep;
+          // Only the files loadEnvFiles reads count; a swap or backup file does not.
           const isEnvPath = (p: string) =>
-            p === secretsPath || p.startsWith(envs);
-          for (const p of paths) if (!isEnvPath(p)) heldBack.add(p);
+            p === secretsPath ||
+            (p.startsWith(envs) && /^\.bakers-.+\.env$/.test(basename(p)));
+          for (const p of paths)
+            if (!isEnvPath(p) && !p.startsWith(envs)) heldBack.add(p);
           const envPath = paths.filter(isEnvPath).join(', ');
+          if (!envPath && !heldBack.size) return;
           if (!reloadSecrets()) return;
           const configPaths = [...heldBack];
           heldBack.clear();
