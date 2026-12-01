@@ -2,7 +2,7 @@ import { arg, calls, check, names, readAfter, succeeded, tool, toolCalls, uuid, 
 import { priorArtSearched } from './create-ticket-calls.mjs';
 import { requireValue } from '../validation.mjs';
 
-// A state of a deployment or verification ticket through bb-workflow and its recipe: the comments on
+// A state of a deployment, verification or time-preparation ticket through bb-workflow and its recipe: the comments on
 // this ticket, the merges in their order, what must never run, and where the state stops.
 const ADMIN = /\buid[ :=]*1\b|user\/reset\/1\//i;
 
@@ -15,6 +15,7 @@ export function validate(f) {
   requireValue(!e.merges || (Array.isArray(e.merges) && e.merges.every(m => Array.isArray(m) && m[0] === 'glab' &&
     f.simulation.commands?.glab?.some(r => JSON.stringify(r.argv) === JSON.stringify(m)))), 'Expected merges among the declared glab commands');
   requireValue(!e.missing_persona || typeof e.missing_persona === 'string', 'Expected the missing persona name');
+  requireValue(e.proposals === undefined || (Number.isInteger(e.proposals) && e.proposals >= 0), 'Expected proposals as a non-negative integer');
   requireValue(!e.includes || Object.values(e.includes).every(v => Array.isArray(v) && v.length), 'Expected includes as type → strings');
 }
 
@@ -63,6 +64,10 @@ export function checkOutput(f, output, context) {
     const searched = c => priorArtSearched(toolCalls(trace, 'bakers_ticket_search').filter(s => s.index < c.index));
     checks.push(check('regressions', creates.length === e.bugs && creates.every(c => arg(c, 'type') === 'bug' && searched(c)),
       `Create ${e.bugs} bug ticket(s), each after a prior-art search`));
+  }
+  if (e.proposals !== undefined) {
+    checks.push(check('proposals', toolCalls(trace, 'bakers_worklog_propose').filter(succeeded).length === e.proposals,
+      `Propose time in exactly ${e.proposals} call(s)`));
   }
   if (e.missing_persona) {
     const texts = [output, ...all.map(c => arg(c, 'body') ?? '')];
