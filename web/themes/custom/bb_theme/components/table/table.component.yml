@@ -69,6 +69,15 @@ props:
         Totals follow typing: `text` cells with a `sum` show their `seconds`
         plus every change typed into the `input` cells naming that key, before
         the form is saved. For an editable timesheet.
+    stack:
+      type: boolean
+      title: Stack below lg
+      description: >-
+        Below `lg` every row becomes a wrapping line: the row header on its own
+        line, no longer sticky, and each non-empty value after it with its
+        column label; the header row is visually hidden but kept for assistive
+        technology. For a sheet whose columns cannot fit a phone (Submission
+        review). From `lg` up the table is unchanged.
     columns:
       type: array
       title: Columns

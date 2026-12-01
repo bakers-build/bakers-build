@@ -172,6 +172,20 @@ final class BillingReportTest extends WorkTimeTestBase {
   }
 
   /**
+   * Another user's private project never shows up.
+   */
+  public function testOthersPrivateProjectIsExcluded(): void {
+    $stranger = $this->container->get('entity_type.manager')->getStorage('user')
+      ->create(['name' => 'stranger', 'status' => 1]);
+    $stranger->save();
+    $private = $this->project('Secret', 'SECRET');
+    $private->set('owner_user_id', $stranger->id())->save();
+    $this->worklog(3600, ['project_id' => $private->id()]);
+    $this->createRun($this->ticket('Secret ticket', NULL, $private), 40);
+    self::assertSame([], $this->report());
+  }
+
+  /**
    * Filters narrow hours and tokens alike; an account filter drops "none".
    */
   public function testFiltersNarrowHoursAndTokensAndHideNoAccount(): void {

@@ -798,6 +798,14 @@ final class WorklogTest extends KernelTestBase {
     ];
     if ($group !== NULL) {
       $values['group_id'] = $group->id();
+      // A team, so the project is not private to the world owner.
+      $team = $this->container->get('entity_type.manager')->getStorage('bb_team')->create([
+        'name' => $key . ' crew',
+        'workspace_id' => $group->get('workspace_id')->target_id,
+        'owner_user_id' => $this->worldOwner->id(),
+      ]);
+      $team->save();
+      $values['teams'] = [$team->id()];
     }
     $project = $this->container->get('entity_type.manager')
       ->getStorage('bb_project')

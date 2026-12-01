@@ -12,10 +12,11 @@ use Drupal\user\EntityOwnerInterface;
 use Drupal\user\UserInterface;
 
 /**
- * Keeps service accounts from owning a workspace or team.
+ * Keeps service accounts from owning a workspace.
  *
- * A group owner would get full access if `group_manager_full_access` were
- * on, so this fails closed however the owner write is reached.
+ * A workspace owner would get full access if `group_manager_full_access` were
+ * on, so this fails closed however the owner write is reached. Teams are
+ * exempt: a service account with the contributor rank creates and owns them.
  */
 final class ServiceAccountOwnerHooks {
 
@@ -28,12 +29,12 @@ final class ServiceAccountOwnerHooks {
    */
   #[Hook('entity_presave')]
   public function entityPresave(EntityInterface $entity): void {
-    if (!in_array($entity->getEntityTypeId(), ['bb_workspace', 'bb_team'], TRUE) || !$entity instanceof EntityOwnerInterface) {
+    if ($entity->getEntityTypeId() !== 'bb_workspace' || !$entity instanceof EntityOwnerInterface) {
       return;
     }
     $owner = $entity->getOwner();
     if ($owner instanceof UserInterface && $this->serviceAccountManager->isServiceAccount($owner)) {
-      throw new EntityStorageException('A service account cannot own a workspace or team.');
+      throw new EntityStorageException('A service account cannot own a workspace.');
     }
   }
 

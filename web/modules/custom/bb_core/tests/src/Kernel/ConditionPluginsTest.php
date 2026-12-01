@@ -61,7 +61,8 @@ final class ConditionPluginsTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    foreach (['user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_project'] as $type) {
+    // The read scope looks up the account's private projects (joins groups).
+    foreach (['user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_group', 'bb_project'] as $type) {
       $this->installEntitySchema($type);
     }
     $this->installConfig(['system', 'user']);
@@ -307,8 +308,6 @@ final class ConditionPluginsTest extends KernelTestBase {
    * action on a workspace-conditioned placement there needs the page query.
    */
   public function testActionOnAmbientWorkspacePlacementSeesThePageQuery(): void {
-    // The account page checks workspace read scope, which reads groups.
-    $this->installEntitySchema('bb_group');
     View::create([
       'id' => 'tickets',
       'label' => 'Ticket navigation',

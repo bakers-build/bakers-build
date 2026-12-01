@@ -6,6 +6,8 @@ namespace Drupal\bb_core\Statistics\Figure;
 
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\og\MembershipManagerInterface;
 
 /**
@@ -20,12 +22,14 @@ final class WorkspaceFilterScope {
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly ?MembershipManagerInterface $membershipManager,
+    private readonly AccountInterface $currentUser,
   ) {}
 
   /**
    * Whether a filter entity belongs to the scope.
    *
-   * In a workspace: its projects, teams and users. A user belongs as a member,
+   * In a workspace: its projects, less other users' private ones, its teams
+   * and users. A user belongs as a member,
    * or as the assignee of a ticket in one of the workspace's projects: figures
    * attribute to the current assignee, who may have left the workspace since.
    * In a project: its epics, and the assignees of its tickets. A user scope
@@ -44,12 +48,20 @@ final class WorkspaceFilterScope {
         && $this->matches('bb_ticket', 'project_id', $entity->id(), 'assignee_user_id', $scope);
     }
     return match ($entity->getEntityTypeId()) {
-      'bb_project' => $this->matches('bb_project', 'id', $entity->id(), 'group_id.entity.workspace_id', $scope),
+      'bb_project' => !$this->isOthersPrivate($entity)
+        && $this->matches('bb_project', 'id', $entity->id(), 'group_id.entity.workspace_id', $scope),
       'bb_team' => $this->matches('bb_team', 'id', $entity->id(), 'workspace_id', $scope),
       'user' => $this->membershipManager?->getMembership($scope, (int) $entity->id()) !== NULL
         || $this->matches('bb_ticket', 'assignee_user_id', $entity->id(), 'project_id.entity.group_id.entity.workspace_id', $scope),
       default => FALSE,
     };
+  }
+
+  /**
+   * Whether a project is private to another user than the current one.
+   */
+  private function isOthersPrivate(EntityInterface $project): bool {
+    return $project instanceof BbProjectInterface && $project->isPrivateFrom($this->currentUser);
   }
 
   /**

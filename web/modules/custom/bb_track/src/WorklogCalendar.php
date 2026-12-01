@@ -206,7 +206,7 @@ final class WorklogCalendar {
   private function contextScope(string $context, ?EntityInterface $subject, AccountInterface $viewer): array {
     $uid = (int) $viewer->id();
     $workspace_id = $this->workspaceId($context, $subject);
-    $workspace_projects = $workspace_id === NULL ? [] : $this->scope->workspaceProjectIds($workspace_id);
+    $workspace_projects = $workspace_id === NULL ? [] : $this->scope->workspaceProjectIds($workspace_id, $viewer);
     return match ($context) {
       'personal' => [
         'owners' => $subject instanceof UserInterface && (int) $subject->id() === $uid && $uid !== 0 ? [$uid] : [],

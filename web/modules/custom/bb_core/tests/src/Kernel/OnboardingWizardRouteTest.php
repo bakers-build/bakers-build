@@ -57,6 +57,9 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
     $this->installEntitySchema('og_membership');
     $this->installEntitySchema('bb_workspace');
     $this->installEntitySchema('bb_team');
+    // The read scope now queries projects for the account's private ones.
+    $this->installEntitySchema('bb_group');
+    $this->installEntitySchema('bb_project');
     $this->installEntitySchema('bb_invite');
     $this->installEntitySchema('bb_profile');
     $this->installSchema('user', ['users_data']);

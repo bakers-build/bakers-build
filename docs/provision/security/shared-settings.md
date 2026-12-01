@@ -7,7 +7,7 @@ description: Set the permissions mode, read-denied paths, writable paths and tru
 
 <span id="shared-run-security"></span>
 
-Configure [agent permissions](/provision/security/execution) with a top-level `permissions` block for the mode and supported lists. Choose [isolation](/agents/isolation-models) separately; this block selects no runtime. The block may appear in `~/.bakers/machine.config.js` and in the project's `.bakers/project.config.js` (or the selected variant `.bakers/project.<name>.config.js`):
+**Deprecated** (warns): prefer the [slot keys](/configuration/slot-catalogs#slot-keys) `agents.permissions` and `agents.sandbox`, which a project changes only through `agents.allow`. The top-level `permissions` block sets [agent permissions](/provision/security/execution); it selects no [isolation](/agents/isolation-models). It may appear in `~/.bakers/machine.config.js` and the project's `.bakers/project.config.js` (or variant):
 
 ```js
 permissions: {

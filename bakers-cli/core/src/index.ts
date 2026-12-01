@@ -65,6 +65,7 @@ export {
   skipTrivia,
 } from './cli/config-source.js';
 export {
+  addonOptionKeys,
   addonOptionProblems,
   assertValidConfig,
   type ConfigKind,
@@ -73,6 +74,7 @@ export {
   coreSchemaPath,
   type SchemaProblem,
   type StaticConfig,
+  slotKeys,
   staticConfig,
   validateConfig,
 } from './cli/config-validate.js';
@@ -228,6 +230,7 @@ export {
   AddonUnresolvedError,
   discoverAddons,
   loadAddonPreset,
+  normalizeEntry,
   type ResolvedConductorSlots,
   resolveConductorSlots,
 } from './plugins/discover-addons.js';
@@ -255,3 +258,10 @@ export {
   readEffectiveAddon,
   scopeAddons,
 } from './plugins/scoped-addons.js';
+export {
+  type SlotOptions,
+  type SlotOptionsInput,
+  type SlotSource,
+  type SlotValues,
+  slotOptions,
+} from './plugins/slot-options.js';

@@ -42,7 +42,7 @@ flowchart LR
 
 <DocTiles :tiles="[
   { title: 'Agent permissions', text: 'Modes, native sandbox prerequisites, read and write rules, network and MCP limits per harness.', link: '/provision/security/execution', icon: 'terminal', meta: 'Choose allowed actions →' },
-  { title: 'Configure permissions', text: 'Share one permissions block across agents in machine and project config, and see what each harness applies.', link: '/provision/security/shared-settings', icon: 'settings', meta: 'Configure →' },
+  { title: 'Configure permissions', text: 'Set permissions once for every agent in the machine agents block, decide what a project may change, and see what each harness applies.', link: '/provision/security/shared-settings', icon: 'settings', meta: 'Configure →' },
   { title: 'Isolation models', text: 'Compare sandboxes, runtimes, containers and VMs, with support by agent and platform and known limits.', link: '/agents/isolation-models', icon: 'layers', meta: 'Choose a boundary →' },
   { title: 'Tools and integrations', text: 'How the agent starts the app, runs checks, pushes and shares a preview without leaving its sandbox.', link: '/provision/tools-and-integrations', icon: 'plug', meta: 'Understand tools →' }
 ]" />

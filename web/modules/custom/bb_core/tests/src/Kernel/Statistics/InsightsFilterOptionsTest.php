@@ -79,6 +79,21 @@ final class InsightsFilterOptionsTest extends KernelTestBase {
   }
 
   /**
+   * Another user's private project is no option and adds no count.
+   */
+  public function testProjectOptionsLeaveOutOthersPrivateProjects(): void {
+    $atlas = $this->project('atlas', NULL, [$this->team('crew')]);
+    $hidden = $this->project('hidden');
+    $hidden->set('owner_user_id', $this->account('Bob')->id())->save();
+    $this->close($atlas, NULL, 1);
+    $this->close($hidden, NULL, 2);
+
+    self::assertSame([
+      ['value' => $atlas->uuid(), 'label' => 'atlas', 'count' => 1],
+    ], $this->options()->projects($this->north, []));
+  }
+
+  /**
    * A user's options are the projects of their closed tickets or runs.
    */
   public function testUserProjectOptionsAreMine(): void {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_api_key\Kernel;
 
 use Drupal\Component\Serialization\Yaml;
+use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
@@ -159,6 +160,54 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
     self::assertInstanceOf(OgMembershipInterface::class, $teamMembership);
     self::assertContains('bb_team-bb_team-reporter', $teamMembership->getRolesIds());
     self::assertCount(2, $teamMembership->getRolesIds(), 'exactly one explicit role, plus the implicit member rank');
+  }
+
+  /**
+   * A service account may own a team but never a workspace.
+   */
+  public function testServiceAccountOwnsTeamsButNoWorkspace(): void {
+    $account = $this->manager()->create($this->workspace, $this->team, 'owner-bot', 'contributor', 'reporter', $this->tomorrowPlus(10), $this->lead)['user'];
+    $entityTypeManager = $this->container->get('entity_type.manager');
+
+    $team = $entityTypeManager->getStorage('bb_team')->create([
+      'name' => 'Bot team',
+      'workspace_id' => $this->workspace->id(),
+      'owner_user_id' => $account->id(),
+    ]);
+    $team->save();
+    self::assertFalse($team->isNew());
+
+    $workspace = $entityTypeManager->getStorage('bb_workspace')->create([
+      'name' => 'Bot',
+      'slug' => 'bot',
+      'owner_user_id' => $account->id(),
+    ]);
+    $this->expectException(EntityStorageException::class);
+    $this->expectExceptionMessage('A service account cannot own a workspace.');
+    $workspace->save();
+  }
+
+  /**
+   * A service account cannot add itself to a team it does not own.
+   */
+  public function testServiceAccountCannotJoinForeignTeamItself(): void {
+    $account = $this->manager()->create($this->workspace, $this->team, 'joiner-bot', 'contributor', 'reporter', $this->tomorrowPlus(10), $this->lead)['user'];
+    $other = $this->container->get('entity_type.manager')->getStorage('bb_team')->create([
+      'name' => 'Other',
+      'workspace_id' => $this->workspace->id(),
+      'owner_user_id' => $this->lead->id(),
+    ]);
+    self::assertInstanceOf(BbTeamInterface::class, $other);
+    $other->save();
+    $this->setCurrentUser($account);
+
+    $this->expectException(EntityStorageException::class);
+    $this->expectExceptionMessage("Only the service account's workspace administrator may add it to a team");
+    OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
+      ->setOwner($account)
+      ->setGroup($other)
+      ->setState(OgMembershipInterface::STATE_ACTIVE)
+      ->save();
   }
 
   /**

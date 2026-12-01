@@ -243,6 +243,33 @@ final class GroupScopeConstraintTest extends KernelTestBase {
   }
 
   /**
+   * A private project (no team) is checked against the group's workspace.
+   *
+   * A contributor of the workspace may create one; a guest may not.
+   */
+  public function testPrivateProjectNeedsCreateInTheWorkspace(): void {
+    foreach (['contributor' => [], 'guest' => ['teams']] as $rank => $expected) {
+      $account = $this->createAccount("private-$rank");
+      $role = OgRole::load("bb_workspace-bb_workspace-$rank");
+      self::assertNotNull($role);
+      Og::createMembership($this->fixture('b', 'bb_workspace'), $account)
+        ->addRole($role)
+        ->setState(OgMembershipInterface::STATE_ACTIVE)
+        ->save();
+      $project = $this->container->get('entity_type.manager')
+        ->getStorage('bb_project')
+        ->create([
+          'name' => "private-$rank",
+          'group_id' => $this->fixture('b', 'bb_group')->id(),
+          'owner_user_id' => $account->id(),
+        ]);
+      self::assertInstanceOf(FieldableEntityInterface::class, $project);
+
+      self::assertSame($expected, $this->violationsAs($project, $account), $rank);
+    }
+  }
+
+  /**
    * A guest rank here plus a lead rank elsewhere grants no term create here.
    *
    * `create bb_term` is pooled across the actor's workspaces by the rank

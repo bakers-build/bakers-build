@@ -8,6 +8,7 @@
         "headline": { "component": "bb_theme:list-cell", "props": { "key": "name", "primary": true }, "slots": { "value": $fields.name } },
         "description": { "component": "bb_theme:list-cell", "props": { "key": "description" }, "slots": { "value": $fields.description } },
         "right": [
+          $fields.visibility = "private" ? { "component": "bb_theme:list-cell", "props": { "key": "visibility", "align": "end" }, "slots": { "value": { "component": "bb_theme:badge", "props": { "label": "Private", "tone": "neutral", "dot": true } } } },
           { "component": "bb_theme:list-cell", "props": { "key": "open_tickets", "align": "end", "fallback": "—" }, "slots": { "value": { "component": "bb_theme:badge", "props": { "icon": "ticket", "tone": "neutral", "label": $fields.open_tickets } } } },
           { "component": "bb_theme:list-cell", "props": { "key": "conductor_tickets", "align": "end", "fallback": "—" }, "slots": { "value": { "component": "bb_theme:badge", "props": { "icon": "conductor", "tone": "lease", "label": $fields.conductor_tickets } } } },
           { "component": "bb_theme:list-cell", "props": { "key": "closed_tickets", "align": "end", "fallback": "—" }, "slots": { "value": { "component": "bb_theme:badge", "props": { "icon": "check", "tone": "neutral", "label": $fields.closed_tickets } } } }

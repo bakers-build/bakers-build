@@ -171,11 +171,9 @@ trait WorkspaceReadScopeTestTrait {
       'workspace_id' => $workspace->id(),
       'owner_user_id' => $owner_id,
     ]);
-    // The project names this side's team: since BB-419 a project belongs to
-    // at least one team, so a teamless fixture would be a world no valid write
-    // could have produced. `save()` does not validate, so it would go in
-    // unnoticed and every test using this world would be asserting against a
-    // shape the product refuses.
+    // The project names this side's team: a teamless project is private to
+    // its owner, which the world owner is, so the members under test would see
+    // nothing.
     $project = $this->createEntity('bb_project', [
       'name' => "project-$side",
       'group_id' => $group->id(),

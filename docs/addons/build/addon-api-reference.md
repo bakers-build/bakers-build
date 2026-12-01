@@ -79,7 +79,7 @@ A preset may export `scopes` and `mergeWith`:
 import type { BbPreset } from '@bakers-build/core';
 
 export const scopes: BbPreset['scopes'] = ['machine', 'project'];
-// Optional. Without it, a machine `with` replaces the project `with` whole.
+// Deprecated. Without it, a machine `with` replaces the project `with` whole.
 export const mergeWith: BbPreset['mergeWith'] = (project, machine) => ({
   ...(project as object),
   ...(machine as object),
@@ -89,7 +89,7 @@ export const mergeWith: BbPreset['mergeWith'] = (project, machine) => ({
 | Export | Meaning |
 |---|---|
 | `scopes` | Any non-empty subset of `'machine'` (`~/.bakers/machine.config.js`) and `'project'` (`.bakers/project.config.js`). Absent means both. |
-| `mergeWith(project, machine)` | Called when the addon is listed in both files, `undefined` for a missing `with`; returns the entry's `with`. Absent: a given machine `with` replaces the project `with` whole, else the project `with` is used. |
+| `mergeWith(project, machine)` | Deprecated, warns; prefer [slot keys](/configuration/slot-catalogs#slot-keys). Gets both files' `with` (`undefined` when missing), returns the entry's. Absent: a machine `with` replaces the project's whole. |
 
 [Configure addons](/addons/configure-addons#which-file-takes-addons) lists the shipped declarations. An addon with hook listeners declares `['project']`, so no machine runs hooks for every project. Settings live only in the entry's `with`.
 

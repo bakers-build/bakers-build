@@ -61,6 +61,7 @@ export function configAjv(): Ajv2020 {
     'machine.schema.json',
     'connection.schema.json',
     'harness-options.schema.json',
+    'runtime-options.schema.json',
   ])
     ajv.addSchema(readSchema(name));
   ajvInstance = ajv;
@@ -413,6 +414,55 @@ function addonOptionsValidator(
   const ajv = configAjv();
   const existing = schema.$id ? ajv.getSchema(schema.$id) : undefined;
   return existing ?? ajv.compile(schema);
+}
+
+/** A slot's keys, those of its schema in core, each with its `default`. */
+export function slotKeys(slot: 'agent' | 'runtime'): Map<string, unknown> {
+  const schema = readSchema(
+    slot === 'agent'
+      ? 'harness-options.schema.json'
+      : 'runtime-options.schema.json',
+  ) as { properties: Record<string, { default?: unknown }> };
+  return new Map(
+    Object.entries(schema.properties).map(([key, p]) => [key, p.default]),
+  );
+}
+
+/**
+ * The keys an addon's options schema declares, a `$ref`'d slot schema's
+ * included, each with its schema `default`; undefined without a schema.
+ */
+export function addonOptionKeys(
+  spec: string,
+  bases: string[],
+): Map<string, unknown> | undefined {
+  const path = resolveModuleEslintStyle(`${spec}/options.schema.json`, bases);
+  if (!path) return undefined;
+  const keys = new Map<string, unknown>();
+  const collect = (schema: {
+    properties?: Record<string, { default?: unknown; $ref?: string }>;
+    $ref?: string;
+  }) => {
+    for (const [key, property] of Object.entries(schema.properties ?? {}))
+      if (!keys.has(key))
+        keys.set(
+          key,
+          property?.default ??
+            (property?.$ref
+              ? (
+                  configAjv().getSchema(property.$ref)?.schema as
+                    | { default?: unknown }
+                    | undefined
+                )?.default
+              : undefined),
+        );
+    const ref = schema.$ref
+      ? configAjv().getSchema(schema.$ref)?.schema
+      : undefined;
+    if (ref && typeof ref === 'object') collect(ref as typeof schema);
+  };
+  collect(JSON.parse(readFileSync(path, 'utf8')));
+  return keys;
 }
 
 /**

@@ -95,8 +95,20 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
 
     $workspace = $this->create('bb_workspace', ['name' => 'bakers.build', 'slug' => 'bakers']);
     $group = $this->create('bb_group', ['name' => 'Group', 'workspace_id' => $workspace->id()]);
-    $this->project = $this->create('bb_project', ['name' => 'Main', 'key' => 'BB', 'group_id' => $group->id()]);
-    $this->elsewhere = $this->create('bb_project', ['name' => 'Else', 'key' => 'ELSE', 'group_id' => $group->id()]);
+    // A team, so neither project is private to whoever saved it.
+    $team = $this->create('bb_team', ['name' => 'Crew', 'workspace_id' => $workspace->id()]);
+    $this->project = $this->create('bb_project', [
+      'name' => 'Main',
+      'key' => 'BB',
+      'group_id' => $group->id(),
+      'teams' => [$team->id()],
+    ]);
+    $this->elsewhere = $this->create('bb_project', [
+      'name' => 'Else',
+      'key' => 'ELSE',
+      'group_id' => $group->id(),
+      'teams' => [$team->id()],
+    ]);
 
     $this->member = $this->account('member');
     $this->addMembership($workspace, $this->member, ['lead']);

@@ -30,7 +30,7 @@ default:
       url: "https://gitlab.example.com/bakers/bakers"
       default_branch: "main"
   # BOTH crews, so the seeded world exhibits the MULTI-VALUE case (BB-419).
-  # A project belongs to at least one team; with every fixture at exactly one,
+  # With every fixture at exactly one team,
   # "unlimited cardinality" would be delivered and never demonstrated, and the
   # team's computed inverse would never be asked about a project it shares.
   teams:

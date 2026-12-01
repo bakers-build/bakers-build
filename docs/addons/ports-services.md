@@ -27,7 +27,7 @@ addons: [
 
 Storybook is a built-in entry (`key: 'storybook'`, `match: 'storybook'`, plus a static build found by its `index.json`); your own `storybook` entry replaces it. Several processes matching one entry get `<key>`, then `<key>-<port>`.
 
-With the entry in both files, the machine wins: `services` merge per key, `transport`, `claimers` and `all_node` come whole from the machine when it sets them. A project `all_node: true` applies to everyone in the repository unless their machine sets `all_node: false`.
+With the entry in both files, the machine wins (deprecated: it warns at every load): `services` merge per key, `transport`, `claimers` and `all_node` come whole from the machine when it sets them. A project `all_node: true` applies to everyone in the repository unless their machine sets `all_node: false`.
 
 ## Check it works
 

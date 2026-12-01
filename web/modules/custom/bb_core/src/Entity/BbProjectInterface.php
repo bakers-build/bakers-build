@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Entity;
 
+use Drupal\Core\Session\AccountInterface;
+
 /**
  * Defines the interface for bakers.build project entities.
  *
- * A project belongs to a group and to at least one team, and encapsulates the
- * source repositories and the coder configuration. It has no membership of
- * its own; visibility comes from its teams.
+ * A project belongs to a group and to any number of teams, and encapsulates
+ * the source repositories and the coder configuration. It has no membership of
+ * its own; visibility comes from its teams. A project with no team is private
+ * to its owner.
  */
 interface BbProjectInterface extends BbContentEntityInterface {
 
@@ -58,13 +61,34 @@ interface BbProjectInterface extends BbContentEntityInterface {
   /**
    * Returns the teams this project belongs to.
    *
-   * A project belongs to at least one team. The list is the stored side of
-   * the relationship; the inverse — a team's projects — is computed from it.
+   * The list is the stored side of the relationship; the inverse — a team's
+   * projects — is computed from it.
    *
    * @return array<\Drupal\bb_core\Entity\BbTeamInterface>
-   *   The referenced teams, in field order; empty only for an invalid project.
+   *   The referenced teams, in field order; empty for a private project.
    */
   public function getTeams(): array;
+
+  /**
+   * Returns whether this project is private.
+   *
+   * A private project names no team, so only its owner reads it.
+   *
+   * @return bool
+   *   TRUE when the project has no team.
+   */
+  public function isPrivate(): bool;
+
+  /**
+   * Returns whether this project is private to someone other than the account.
+   *
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The reading account.
+   *
+   * @return bool
+   *   TRUE when the project has no team and another user owns it.
+   */
+  public function isPrivateFrom(AccountInterface $account): bool;
 
   /**
    * Draws and reserves the next running ticket number for this project.

@@ -70,10 +70,14 @@ final class ProjectFavoriteToggleTest extends KernelTestBase {
     $this->workspace = $workspace;
     $group = $etm->getStorage('bb_group')->create(['name' => 'Platform Group', 'workspace_id' => $workspace->id()]);
     $group->save();
+    // A team, so the project is not private to whoever saved it.
+    $team = $etm->getStorage('bb_team')->create(['name' => 'Platform Team', 'workspace_id' => $workspace->id()]);
+    $team->save();
     $project = $etm->getStorage('bb_project')->create([
       'name' => 'Platform',
       'key' => 'PLAT',
       'group_id' => $group->id(),
+      'teams' => [$team->id()],
     ]);
     $project->save();
     self::assertInstanceOf(BbProjectInterface::class, $project);

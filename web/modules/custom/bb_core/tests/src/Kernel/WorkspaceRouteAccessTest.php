@@ -117,10 +117,16 @@ final class WorkspaceRouteAccessTest extends KernelTestBase {
       'name' => 'bakers.build group',
       'workspace_id' => $this->home->id(),
     ]);
+    $team = $this->create('bb_team', [
+      'name' => 'bakers.build team',
+      'workspace_id' => $this->home->id(),
+    ]);
     $this->project = $this->create('bb_project', [
       'name' => 'bakers.build',
       'key' => 'BB',
       'group_id' => $group->id(),
+      // A team, so the project is not private to whoever saved it.
+      'teams' => [$team->id()],
     ]);
     $this->ticket = $this->create('bb_ticket', [
       'title' => 'A workspace-scoped ticket',

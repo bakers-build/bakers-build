@@ -52,7 +52,8 @@ final class AccountWorkspaceContextTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    foreach (['user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_project'] as $type) {
+    // `bb_group`: the read scope now looks up a member's own private projects.
+    foreach (['user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_group', 'bb_project'] as $type) {
       $this->installEntitySchema($type);
     }
     $this->installConfig(['system', 'user']);

@@ -381,7 +381,14 @@ final class WorkspaceInsightsRouteTest extends KernelTestBase {
     $storage = $this->container->get('entity_type.manager');
     $group = $storage->getStorage('bb_group')->create(['name' => $name . '-group', 'workspace_id' => $workspace->id()]);
     $group->save();
-    $project = $storage->getStorage('bb_project')->create(['name' => $name, 'group_id' => $group->id()]);
+    // A team, so the project is not private to whoever saved it.
+    $team = $storage->getStorage('bb_team')->create(['name' => $name . '-team', 'workspace_id' => $workspace->id()]);
+    $team->save();
+    $project = $storage->getStorage('bb_project')->create([
+      'name' => $name,
+      'group_id' => $group->id(),
+      'teams' => [$team->id()],
+    ]);
     self::assertInstanceOf(BbProjectInterface::class, $project);
     $project->save();
     return $project;

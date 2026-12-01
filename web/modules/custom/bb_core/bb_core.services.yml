@@ -323,7 +323,7 @@ services:
     alias: bb_core.conductor_registrar
   bb_core.measurement_context_binding_resolver:
     class: Drupal\bb_core\Statistics\Measurement\ContextBindingResolver
-    arguments: ['@entity_type.manager']
+    arguments: ['@entity_type.manager', '@bb_core.workspace_read_scope', '@current_user']
 
   bb_core.measurement_query:
     class: Drupal\bb_core\Statistics\Measurement\MeasurementQuery
@@ -360,7 +360,7 @@ services:
 
   bb_core.workspace_filter_scope:
     class: Drupal\bb_core\Statistics\Figure\WorkspaceFilterScope
-    arguments: ['@entity_type.manager', '@?og.membership_manager']
+    arguments: ['@entity_type.manager', '@?og.membership_manager', '@current_user']
 
   bb_core.figure_filter_resolver:
     class: Drupal\bb_core\Statistics\Figure\FigureFilterResolver

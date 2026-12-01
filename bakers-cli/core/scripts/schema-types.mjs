@@ -12,8 +12,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const schemaDir = join(root, 'schema');
 const out = join(root, 'src', 'config-types.generated.ts');
 const files = ['project', 'machine', 'connection'];
+// The slot schemas the file schemas $ref; no interface of their own.
+const slotSchemas = ['harness-options', 'runtime-options'];
 const schemas = Object.fromEntries(
-  files.map((name) => [
+  [...files, ...slotSchemas].map((name) => [
     `${name}.schema.json`,
     JSON.parse(readFileSync(join(schemaDir, `${name}.schema.json`), 'utf8')),
   ]),
@@ -36,7 +38,23 @@ function type(node, file, depth) {
     return 'unknown';
   if (node.$ref) {
     const { node: target, file: next } = resolveRef(node.$ref, file);
-    return type(target, next, depth);
+    if (!node.properties) return type(target, next, depth);
+    // A block with keys of its own next to a slot schema: both sets of keys.
+    const inherited = Object.fromEntries(
+      Object.keys(target.properties ?? {}).map((name) => [
+        name,
+        {
+          $ref: `${next}#${(node.$ref.split('#')[1] ?? '').replace(/\/$/, '')}/properties/${name}`,
+          description: target.properties[name].description,
+        },
+      ]),
+    );
+    const { $ref: _ref, ...own } = node;
+    return objectType(
+      { ...own, properties: { ...inherited, ...node.properties } },
+      file,
+      depth,
+    );
   }
   if (node.function) return '(...args: never[]) => unknown';
   if (node.const !== undefined) return JSON.stringify(node.const);
