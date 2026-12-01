@@ -27,7 +27,15 @@ export const SITE_TOOLS: readonly string[] = [
   'bakers_user_search',
   'bakers_team_members',
   'bakers_conductor_list',
+  'bakers_worklog_list',
+  'bakers_worklog_propose',
 ];
+
+/** Site tools served only to a run whose ticket has this recipe. */
+const RECIPE_TOOLS: Readonly<Record<string, string>> = {
+  bakers_worklog_list: 'prepare-time',
+  bakers_worklog_propose: 'prepare-time',
+};
 
 /** The site tools that change a ticket; a successful call signals `bakers ui`. */
 export const SITE_WRITE_TOOLS: readonly string[] = [
@@ -48,8 +56,8 @@ export interface SiteTool {
 }
 
 export interface SiteToolProxy {
-  /** The allowlisted site tools; none while the site is unreachable. */
-  list(): Promise<SiteTool[]>;
+  /** The allowlisted site tools this run may call; none while the site is unreachable. */
+  list(binding: ToolBinding): Promise<SiteTool[]>;
   /** Forwards an allowed call; throws a refusal or the site's error text. */
   call(
     name: string,
@@ -63,11 +71,12 @@ export function siteToolProxy(
   logger?: ConductorLogger,
 ): SiteToolProxy {
   return {
-    async list() {
+    async list(binding) {
       try {
         return (await client.list()).flatMap((t) => {
           const name = t.name.slice(WIRE.length);
           if (!t.name.startsWith(WIRE) || !SITE_TOOLS.includes(name)) return [];
+          if (!servedTo(name, binding)) return [];
           return [
             {
               name,
@@ -94,6 +103,13 @@ export function siteToolProxy(
         throw new Error(
           `${name}: this run's ticket has no project, so it may call no site tool`,
         );
+      if (!servedTo(name, binding))
+        throw new Error(
+          `${name}: only a run whose ticket has recipe ${RECIPE_TOOLS[name]} may call it`,
+        );
+      // Time is the employee's own in every project: the site decides what they may enter.
+      if (name in RECIPE_TOOLS)
+        return { content: (await client.call(`${WIRE}${name}`, args)).content };
       const owners = ownersOf(binding, project);
       const ownerOf = async (kind: 'ticket' | 'project', ref: string) => {
         const key = `${kind}:${ref}`;
@@ -176,6 +192,11 @@ export function siteToolProxy(
       return { content: result.content };
     },
   };
+}
+
+function servedTo(name: string, binding: ToolBinding): boolean {
+  const recipe = RECIPE_TOOLS[name];
+  return recipe === undefined || binding.ticket?.recipe === recipe;
 }
 
 /** Reads and lookups that may name any project or workspace. */

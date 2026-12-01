@@ -71,6 +71,8 @@ See [UI actions and messages](/addons/build/messages). Local CLI access and tick
 
 The conductor also proxies the site's allowed ticket tools through the same server, using its own connection. The run holds no site credential. Reads, searches and lookups (`bakers_ticket_read`, `bakers_comment_read`, `bakers_ticket_search`, `bakers_ticket_list`, `bakers_project_read`, `bakers_label_list`, `bakers_conductor_list`) reach any project or workspace the conductor's user may read; the site decides, and its refusal reaches the run unchanged. A create may target another project the user may create in; its parent and blockers must belong to that project. The run may then update the tickets it created there, for example their labels, assignee and conductor, under that project's rules; the conductor remembers them until it restarts. Every other write stays in the run ticket's project: an update, classification, transition, comment, metric or cancellation naming another project's ticket is refused, and so are blockers and referenced tickets from another project.
 
+A run whose ticket has the recipe `prepare-time` also gets `bakers_worklog_list` and `bakers_worklog_propose`, to read and propose the time of the conductor's user in any project that user may enter time on; every other run neither lists them nor may call them.
+
 Missing project arguments on supported search/list/create calls mean the run's project. Missing workspace on label listing means that project's workspace. If the site cannot be reached, addon tools remain available and the next listing retries the site.
 
 The operator endpoint does not expose these site tools. Use the available tool listing and schema for exact arguments; see [the CLI reference](/cli/tools).
