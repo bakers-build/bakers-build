@@ -57,7 +57,8 @@ use Drupal\user\UserInterface;
           'workspace_role' => new OutputDefinition(
             data_type: 'string',
             label: new TranslatableMarkup('Workspace role'),
-            description: new TranslatableMarkup('guest, contributor or member.'),
+            description: new TranslatableMarkup('guest or contributor; null without a workspace rank.'),
+            nullable: TRUE,
           ),
           'teams' => new ListOutputDefinition(
             label: new TranslatableMarkup('Teams'),
@@ -124,7 +125,7 @@ final class ServiceAccountList extends ServiceAccountToolBase {
       'name' => $user->getAccountName(),
       'active' => $user->isActive(),
       'workspace' => (string) $workspace?->uuid(),
-      'workspace_role' => $workspace ? ($this->manager->roleName($workspace, $user) ?? 'member') : 'member',
+      'workspace_role' => $workspace ? $this->manager->roleName($workspace, $user) : NULL,
       'teams' => $this->teams($user),
       'keys' => $keys,
     ];

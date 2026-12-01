@@ -72,6 +72,29 @@ final class ServiceAccountKeyToolsTest extends ProvisionerToolTestBase {
   }
 
   /**
+   * A human contributor or an unflagged service account renews no bot key.
+   */
+  public function testRefusesCallersWithoutTheFlag(): void {
+    $bot = $this->outputs($this->runTool('bakers_service_account_create', [
+      'team' => $this->ownTeam->uuid(),
+      'name' => 'kept-bot',
+      'workspace_role' => 'guest',
+      'team_role' => 'member',
+    ]));
+    $botUser = $this->userByUuid($bot['uuid']);
+    $plain = $this->serviceAccount('plain', $this->ownTeam);
+    $refused = 'does not exist or you may not manage it';
+
+    foreach ([$this->actor, $plain] as $caller) {
+      $this->setCurrentUser($caller);
+      $this->assertFailure($this->runTool('bakers_service_account_key_issue', ['account' => $bot['uuid']]), $refused);
+      $revoke = ['account' => $bot['uuid'], 'key' => $bot['client_id']];
+      $this->assertFailure($this->runTool('bakers_service_account_key_revoke', $revoke), $refused);
+      self::assertSame([$bot['client_id']], $this->clientIds($botUser));
+    }
+  }
+
+  /**
    * A key of another account is not revoked through an own bot.
    */
   public function testRefusesForeignKeyOnOwnBot(): void {

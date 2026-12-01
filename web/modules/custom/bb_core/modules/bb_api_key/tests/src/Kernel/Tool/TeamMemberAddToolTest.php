@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_api_key\Kernel\Tool;
 
 use Drupal\bb_core\Entity\BbTeamInterface;
+use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\og\Og;
 use Drupal\tool\FormattedToolResultInterface;
 use Drupal\user\UserInterface;
@@ -72,6 +73,33 @@ final class TeamMemberAddToolTest extends ProvisionerToolTestBase {
       self::assertNull(Og::getMembership($second, $account));
     }
     self::assertNull(Og::getMembership($this->foreignTeam, $this->bot));
+  }
+
+  /**
+   * A team of another workspace is refused.
+   */
+  public function testRefusesTeamOfAnotherWorkspace(): void {
+    $this->setCurrentUser($this->lead);
+    $south = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->create([
+      'name' => 'Southside',
+      'slug' => 'southside',
+    ]);
+    assert($south instanceof BbWorkspaceInterface);
+    $south->save();
+    $southTeam = $this->team('South crew', $this->lead, $south);
+    $this->setCurrentUser($this->provisioner);
+    $this->assertFailure($this->add($southTeam, $this->bot, 'member'), self::REFUSED);
+    self::assertNull(Og::getMembership($southTeam, $this->bot));
+  }
+
+  /**
+   * A human contributor adds nobody to a team it owns.
+   */
+  public function testRefusesHumanContributor(): void {
+    $this->setCurrentUser($this->actor);
+    $humanTeam = $this->team('Human crew', $this->actor);
+    $this->assertFailure($this->add($humanTeam, $this->bot, 'member'), self::REFUSED);
+    self::assertNull(Og::getMembership($humanTeam, $this->bot));
   }
 
   /**

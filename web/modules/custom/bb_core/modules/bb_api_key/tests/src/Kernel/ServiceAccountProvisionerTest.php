@@ -97,6 +97,14 @@ final class ServiceAccountProvisionerTest extends ProvisionerToolTestBase {
   }
 
   /**
+   * The provisioner cannot take over a team it does not own.
+   */
+  public function testCannotTakeOverForeignTeam(): void {
+    // Entity update gates a JSON:API PATCH of `owner_user_id`.
+    self::assertFalse($this->foreignTeam->access('update', $this->provisioner));
+  }
+
+  /**
    * Disabling stays with the workspace administrator.
    */
   public function testProvisionerCannotDisable(): void {
