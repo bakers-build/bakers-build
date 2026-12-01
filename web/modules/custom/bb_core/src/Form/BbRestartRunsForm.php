@@ -200,7 +200,7 @@ final class BbRestartRunsForm extends EntityForm {
   }
 
   /**
-   * Cancels the runs of the checked tickets, when the list is still current.
+   * Restarts the checked tickets, when the list is still current.
    *
    * Form API submit handler; the form array is part of its signature.
    *

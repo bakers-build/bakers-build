@@ -54,20 +54,28 @@ final class TicketRestartToolTest extends BakersToolTestBase {
     $frozen->save();
     $frozen_run = $this->runOn($frozen, $conductor, 'running');
     $idle = $this->ticket('RST-3');
-    [$one, $two, $three] = [$ticket->getIdentifier(), $frozen->getIdentifier(), $idle->getIdentifier()];
+    $closed = $this->ticket('RST-7', ['closed' => TRUE]);
+    $closed_run = $this->runOn($closed, $conductor, 'running');
+    [$one, $two, $three, $four] = [
+      $ticket->getIdentifier(),
+      $frozen->getIdentifier(),
+      $idle->getIdentifier(),
+      $closed->getIdentifier(),
+    ];
 
     $outputs = $this->outputs($this->runTool('bakers_ticket_restart', [
-      'tickets' => [$one, $two, $three],
+      'tickets' => [$one, $two, $three, $four],
       'reason' => 'Restart runs (machine box-1)',
     ]));
 
     self::assertSame([$one], $outputs['restarted']);
     self::assertSame([['run' => $claimed->uuid(), 'ticket' => $one]], $outputs['cancelled']);
-    self::assertSame([$two, $three], $outputs['skipped']);
+    self::assertSame([$two, $three, $four], $outputs['skipped']);
     self::assertSame('cancelled', $this->reloadRun($claimed)->getRunState());
     self::assertStringContainsString('cancelled by actor: Restart runs (machine box-1)', (string) $this->reloadRun($claimed)->getErrorLog());
     self::assertSame('failed', $this->reloadRun($listed)->getRunState(), 'A superseded failed run is history.');
     self::assertSame('running', $this->reloadRun($frozen_run)->getRunState());
+    self::assertSame('running', $this->reloadRun($closed_run)->getRunState());
   }
 
   /**
