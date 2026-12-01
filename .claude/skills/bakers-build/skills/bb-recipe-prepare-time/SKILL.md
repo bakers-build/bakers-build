@@ -5,13 +5,13 @@ description: Recipe for tickets of type chore — prepare the assignee's time pr
 
 # Prepare time from a ticket
 
-Load `@bakers-build/bb-prepare-time` in every state: it is the method. The sections below replace
-its questions and its report. The description supplies the inclusive date range and, optionally, a timezone, a total per
-day, and activities or notes. The **employee** is the ticket's assignee: a run whose own user is
-someone else proposes nothing and stops, naming both. Missing values fall back to the profile
-timezone and the work schedule. Ask only when no date range can be determined. An isolated run cannot load
-the method's evidence: supplied activities still allocate, the rest stays unknown. Proposed time stays
-unbooked: the employee saves it at the review link.
+`@bakers-build/bb-prepare-time` is the method. Each slot names the part of it to run and what the
+ticket replaces; everything else is the method's.
+
+The ticket supplies the method's inputs: its description the inclusive date range and, optionally,
+a timezone, a total per day, and activities or notes; its assignee is the **employee**. A run whose
+own user is someone else proposes nothing and stops, naming both. Ask only when no date range can
+be determined; every other missing value takes the method's fallback.
 
 ## bb-gates
 
@@ -29,22 +29,20 @@ The criteria are the date range and a reviewable proposal for it. Confirm the da
 
 ### bb-phase-work
 
-Follow the method up to its consolidated question; the plan's approval answers it. Supplied
-activities and totals are allocations. Suggested shares carry their evidence. Unsupported shares
-stay unallocated.
+Run the method's *Resolve sources* and *Suggest, confirm, reconcile* up to the consolidated
+question. Leave it unasked: the plan's approval answers it. An isolated run cannot load the
+evidence; continue with what the description supplies.
 
 ### bb-phase-deliver
 
-One `plan` comment, no `spec` or `test`: employee, range, timezone, supplied activities and
-totals; per day its rows (date, minutes, description, assignment) with their evidence; unallocated
-time in its own list. Its approval confirms the rows as the allocation.
+One `plan` comment, no `spec` or `test`: the resolved inputs and the method's suggestion per day,
+its rows numbered, unallocated time in its own list. Its approval confirms the rows.
 
 ### bb-phase-outtake
 
-The method's capacity row per day: schedule, recorded, existing proposed, new proposed and
-unallocated minutes, then the week totals. Evidence not loaded: lead *Problems* with **Time evidence
-is not readable in this isolated run: name the activities in the description, or run the ticket
-without isolation.**
+The method's capacity rows and week totals. Evidence not loaded: lead *Problems* with **Time
+evidence is not readable in this isolated run: name the activities in the description, or run the
+ticket without isolation.**
 
 ## bb-state-working
 
@@ -53,21 +51,19 @@ without isolation.**
 A time proposal builds nothing: skip the remote base check. The approved rows are the newest
 approved `plan` comment's.
 
-1. Read `bakers_worklog_list` over the range to its last page.
+1. Run the readback of the method's *Publish and link* over the range first.
 2. Every approved row already there as a `proposed` row of one Submission, matched by date,
    duration and description: propose nothing, that Submission is the result.
 3. Only some rows there, or another proposal of this ticket still open: propose nothing; stop,
    naming the Submission link to discard first.
-4. Otherwise publish the approved rows in one `bakers_worklog_propose` call: `source_system`
-   `bakers-ticket`, `source_key` `<identifier>:<work_date>:<row>`, `source_version` the plan
-   comment's id. Then run the method's readback.
+4. Otherwise run *Publish and link* with the approved rows: `source_system` `bakers-ticket`,
+   `source_key` `<identifier>:<work_date>:<row>`, `source_version` the plan comment's id.
 
 No approved rows: propose nothing and say so; there is no link.
 
 ### bb-phase-deliver
 
-No commit and no merge request. One `result` comment: the `/time/submission/{uuid}` link, entry
-count, totals per day and per week, everything unresolved, and that nothing is booked.
+No commit and no merge request. One `result` comment: what *Publish and link* returns.
 
 ### bb-phase-transition
 
@@ -77,9 +73,9 @@ Review is mandatory.
 
 ### bb-phase-work
 
-No code review. The verdict is the link and the totals from a fresh readback. `OK` means the
-approved rows exist once, as one Submission of the employee; rows the employee edited or saved
-since stay `OK`.
+No code review. Repeat the readback of *Publish and link*; the verdict carries its link and
+totals. `OK` means the approved rows exist once, as one Submission of the employee; rows the
+employee edited or saved since stay `OK`.
 
 ### bb-phase-transition
 
