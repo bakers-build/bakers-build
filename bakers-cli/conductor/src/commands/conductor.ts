@@ -1,5 +1,6 @@
 import { execFile, spawnSync } from 'node:child_process';
-import { basename, dirname, join, resolve } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import {
@@ -16,16 +17,17 @@ import {
   defaultProcProbe,
   deriveCheckoutRoot,
   deriveConductorLiveness,
+  type EnvFiles,
+  envsDir,
   homeBbDir,
+  loadEnvFiles,
   loadReadyBbConnection,
-  loadSecretsFile,
   type ProcProbe,
   printVersionLine,
   readCliVersion,
   readMachineContext,
   resolveCliVersion,
   resolveConfigPath,
-  type Secrets,
   secretsFilePath,
   setDefaultCommandRunner,
   signalVerifiedProcess,
@@ -322,16 +324,20 @@ function logOptsOf(cmd: Command): LogOpts {
 
 /** Create the conductor logger (with CLI log overrides) and route all exec logging through it. */
 /**
- * `~/.bakers/.bakers.env`, or undefined after printing why it was refused and
- * setting exit 1. The log names the loaded keys, never their values.
+ * Every bakers env file, or undefined after printing why one was refused and
+ * setting exit 1. The log names each file's keys, never their values.
  */
-function loadSecretsOrFail(logger?: ConductorLogger): Secrets | undefined {
+function loadSecretsOrFail(logger?: ConductorLogger): EnvFiles | undefined {
   try {
-    const secrets = loadSecretsFile();
-    const names = Object.keys(secrets);
-    if (names.length)
-      logger?.info({ secrets: names }, `secrets file: ${names.join(', ')} set`);
-    return secrets;
+    const files = loadEnvFiles();
+    for (const [path, values] of Object.entries(files)) {
+      const names = Object.keys(values);
+      logger?.info(
+        { path, secrets: names },
+        `${path}: ${names.join(', ')} set`,
+      );
+    }
+    return files;
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
     process.exitCode = 1;
@@ -712,9 +718,9 @@ async function cmdStartForeground(
   let watcher: { close(): void } | undefined;
   const check = deps.checkConfig ?? defaultCheckConfig;
   // The restart re-runs loadSecretsOrFail, which exits on a bad file: check first.
-  const reloadSecrets = (): Secrets | undefined => {
+  const reloadSecrets = (): EnvFiles | undefined => {
     try {
-      return loadSecretsFile();
+      return loadEnvFiles();
     } catch (err) {
       logger.error(
         { path: secretsFilePath() },
@@ -743,6 +749,9 @@ async function cmdStartForeground(
   let lastRead: string | undefined;
   let settled: string | undefined; // the new version already handled or refused
   let busy = false;
+  // An unwatched missing folder would miss its first env file: create them.
+  for (const level of ['project', 'runtime', 'agent'])
+    mkdirSync(join(envsDir(), level), { recursive: true, mode: 0o700 });
   if (config.restart_on_change !== false && config.watch_paths) {
     if (!execve) {
       logger.warn(
@@ -751,13 +760,24 @@ async function cmdStartForeground(
       );
     } else {
       watcher = (deps.watchForRestart ?? watchForRestart)(
-        config.watch_paths,
+        {
+          ...config.watch_paths,
+          dirs: [...config.watch_paths.dirs, envsDir()],
+        },
         async (paths) => {
           // Changes after this batch was taken are lost when the watcher closes.
           const cut = Date.now();
           if (controller.signal.aborted) return;
           const secretsPath = secretsFilePath();
-          for (const p of paths) if (p !== secretsPath) heldBack.add(p);
+          const envs = envsDir() + sep;
+          // Only the files loadEnvFiles reads count; a swap or backup file does not.
+          const isEnvPath = (p: string) =>
+            p === secretsPath ||
+            (p.startsWith(envs) && /^\.bakers-.+\.env$/.test(basename(p)));
+          for (const p of paths)
+            if (!isEnvPath(p) && !p.startsWith(envs)) heldBack.add(p);
+          const envPath = paths.filter(isEnvPath).join(', ');
+          if (!envPath && !heldBack.size) return;
           if (!reloadSecrets()) return;
           const configPaths = [...heldBack];
           heldBack.clear();
@@ -767,22 +787,21 @@ async function cmdStartForeground(
               // A new CLI starts only after migrate and check: retry the upgrade on the next poll.
               settled = undefined;
               logger.info(
-                { path: secretsPath, to: read },
+                { path: envPath, to: read },
                 'secrets file changed; the pending CLI upgrade restarts the conductor',
               );
               return;
             }
             logger.info(
-              { path: secretsPath },
+              { path: envPath },
               'secrets file changed; restarting conductor',
             );
             restartNow(cut);
             return;
           }
-          const path = [
-            ...configPaths,
-            ...paths.filter((p) => p === secretsPath),
-          ].join(', ');
+          const path = [...configPaths, ...(envPath ? [envPath] : [])].join(
+            ', ',
+          );
           logger.info(
             { path },
             `restart_on_change: ${path} changed; checking config`,

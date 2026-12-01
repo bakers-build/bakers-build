@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -250,6 +251,105 @@ describe('bakers conductor start --foreground self-restart', () => {
     await second.run();
 
     expect(second.execve).toHaveBeenCalledTimes(1);
+  });
+
+  describe('when a layered env file changes', () => {
+    const layered = () =>
+      join(process.env.BAKERS_HOME as string, 'envs/project/.bakers-x.env');
+    function writeLayered(text: string, mode = 0o600): void {
+      writeFileSync(layered(), text);
+      chmodSync(layered(), mode);
+    }
+
+    it('creates the level folders private and watches them', async () => {
+      const remote = new TickRemote();
+      let watched: { files: string[]; dirs: string[] } | undefined;
+      const h = harness(remote, async () => undefined, {}, true, {
+        watchForRestart: (paths) => {
+          watched = paths;
+          return { close: () => {} };
+        },
+      });
+      remote.onTick = (n) => {
+        if (n === 1) process.emit('SIGTERM');
+      };
+
+      await h.run();
+
+      const envs = join(process.env.BAKERS_HOME as string, 'envs');
+      expect(watched?.dirs).toContain(envs);
+      for (const level of ['project', 'runtime', 'agent'])
+        expect(statSync(join(envs, level)).mode & 0o777).toBe(0o700);
+    });
+
+    it('restarts without a config check on a new or changed file, logging no value', async () => {
+      const remote = new TickRemote();
+      const h = harness(remote, async () => undefined);
+      remote.onTick = (n) => {
+        if (n === 1) {
+          writeLayered(`TOKEN=${NEW}\n`);
+          void h.change([layered()]);
+        }
+      };
+
+      await h.run();
+
+      expect(h.execve).toHaveBeenCalledTimes(1);
+      expect(h.checks).toBe(0);
+      expect(log()).toContain(layered());
+      expect(log()).not.toContain(NEW);
+    });
+
+    it('ignores other files in the env folders, such as editor swap files', async () => {
+      const remote = new TickRemote();
+      const h = harness(remote, async () => undefined);
+      remote.onTick = (n) => {
+        if (n === 1) void h.change([`${layered()}.swp`]);
+        if (n === 3) process.emit('SIGTERM');
+      };
+
+      await h.run();
+
+      expect(h.execve).not.toHaveBeenCalled();
+      expect(h.checks).toBe(0);
+    });
+
+    it('keeps serving on a layered file that fails to load, naming file and line, no value', async () => {
+      const remote = new TickRemote();
+      const h = harness(remote, async () => undefined);
+      remote.onTick = (n) => {
+        if (n === 1) {
+          writeLayered(`TOKEN ${NEW}\n`);
+          void h.change([layered()]);
+        }
+        if (n === 3) process.emit('SIGTERM');
+      };
+
+      await h.run();
+
+      expect(h.execve).not.toHaveBeenCalled();
+      expect(log()).toContain(
+        `${layered()}: line 1: expected KEY=value; keeping the running conductor on its last good secrets`,
+      );
+      expect(log()).not.toContain(NEW);
+    });
+
+    it('logs the names each file sets at start, never a value', async () => {
+      mkdirSync(join(process.env.BAKERS_HOME as string, 'envs/project'), {
+        recursive: true,
+      });
+      writeLayered(`TOKEN=${OLD}\nOTHER=${OLD}\n`);
+      const remote = new TickRemote();
+      const h = harness(remote, async () => undefined);
+      remote.onTick = (n) => {
+        if (n === 1) process.emit('SIGTERM');
+      };
+
+      await h.run();
+
+      expect(log()).toContain(`${layered()}: TOKEN, OTHER set`);
+      expect(log()).not.toContain(OLD);
+    });
   });
 
   describe('when the secrets file changes', () => {

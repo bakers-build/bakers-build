@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 // @ts-expect-error Release tooling is executable JavaScript.
-import { publishSet } from '../../../scripts/publish-set.mjs';
+import { publishSet, releaseVersion } from '../../../scripts/publish-set.mjs';
 
 it('resumes a partial upload without republishing immutable versions or advertising an incomplete set', async () => {
   const stored = new Map<string, string>();
@@ -104,4 +104,58 @@ it('moves a lower next along with a stable latest publish', async () => {
   tags.clear();
   await publishSet(pkg, '1.1.0', 'latest', registry('1.1.1-next.1'));
   expect(Object.fromEntries(tags)).toEqual({ latest: '1.1.0' });
+});
+
+it('re-allocates a next plan made stale by a stable release', async () => {
+  // A stable release published 0.18.0 and moved next to it after this next run planned 0.17.1-next.3.
+  const tags = new Map<string, string>([
+    ['latest', '0.18.0'],
+    ['next', '0.18.0'],
+  ]);
+  const registry = {
+    current: async (_name: string, tag: string) => tags.get(tag),
+    versions: async () => [
+      '0.17.0',
+      '0.17.1-next.1',
+      '0.17.1-next.2',
+      '0.18.0',
+    ],
+    integrity: async () => undefined,
+    publish: async () => {},
+    promote: async (_name: string, version: string, tag: string) =>
+      tags.set(tag, version),
+  };
+  const version = await releaseVersion(
+    '0.17.1-next.3',
+    'next',
+    ['pkg'],
+    registry,
+  );
+  expect(version).toBe('0.18.1-next.1');
+  await publishSet(
+    [{ name: 'pkg', integrity: 'sha512-local' }],
+    version,
+    'next',
+    registry,
+  );
+  expect(Object.fromEntries(tags)).toEqual({
+    latest: '0.18.0',
+    next: '0.18.1-next.1',
+  });
+});
+
+it('keeps a next plan that no stable release overtook, and every latest plan', async () => {
+  const registry = {
+    current: async (_name: string, tag: string) =>
+      tag === 'latest' ? '0.17.0' : '0.17.1-next.2',
+    versions: async () => {
+      throw new Error('versions must not be read for a fresh plan');
+    },
+  };
+  expect(await releaseVersion('0.17.1-next.3', 'next', ['pkg'], registry)).toBe(
+    '0.17.1-next.3',
+  );
+  expect(await releaseVersion('0.18.0', 'latest', ['pkg'], registry)).toBe(
+    '0.18.0',
+  );
 });

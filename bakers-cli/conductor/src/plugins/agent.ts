@@ -200,8 +200,8 @@ export interface AgentRuntimeInfo {
   readonly installCommand?: string;
   readonly modelApi?: AgentModelApi;
   /**
-   * Env names this agent's runs may receive from `~/.bakers/.bakers.env` or
-   * the conductor's shell; no other secrets-file value reaches a run.
+   * Env names this agent's runs receive from the bakers env files or the
+   * conductor's shell; an undeclared name in `~/.bakers/.bakers.env` never reaches a run.
    */
   readonly secretEnv?: readonly string[];
   /** The declared values the conductor hands this run; never logged. */

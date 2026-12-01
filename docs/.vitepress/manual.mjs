@@ -173,6 +173,7 @@ export const SIDEBAR = {
       ["Files and precedence", "/configuration/"],
       ["Connection", "/configuration/connection"],
       ["Machine", "/configuration/machine"],
+      ["Env files", "/configuration/env-files"],
       ["Project", "/configuration/project"],
       ["Slot catalogs", "/configuration/slot-catalogs"],
       ["Lifecycle hooks", "/configuration/project/hooks"],

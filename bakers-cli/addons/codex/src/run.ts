@@ -29,8 +29,7 @@ export const CODEX_SECRET_ENV = ['CODEX_API_KEY', 'OPENAI_API_KEY'] as const;
 export function prepareCodexRun(
   context: AgentRunContext,
   configDir: string,
-  hostEnv: Readonly<Record<string, string | undefined>> = context.secrets ??
-    process.env,
+  hostEnv: Readonly<Record<string, string | undefined>> = context.secrets ?? {},
 ): AgentRunPreparation {
   const source = context.env.CODEX_HOME ?? configDir;
   const home = join(context.homePath, '.codex');

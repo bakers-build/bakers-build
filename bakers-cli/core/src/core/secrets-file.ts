@@ -1,7 +1,7 @@
 // The machine's secrets file: `KEY=value` lines a conductor reads at start
 // and hands to a run only for names an agent declares. Parsed, never sourced.
 
-import { readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { homeBbDir } from '../cli/bakers-dir.js';
 
@@ -71,4 +71,78 @@ export function pickSecrets(
     if (value) picked[name] = value;
   }
   return picked;
+}
+
+/** A run's layer keys: its project name, runtime alias, agent harness id and agent alias. */
+export interface EnvKey {
+  project: string;
+  runtime: string;
+  harness: string;
+  alias: string;
+}
+
+/** Every loaded env file's values, by path. */
+export type EnvFiles = Readonly<Record<string, Secrets>>;
+
+const LEVELS = ['project', 'runtime', 'agent'] as const;
+
+/** `~/.bakers/envs`, home of the project, runtime and agent env files. */
+export function envsDir(home?: string): string {
+  return join(homeBbDir(home), 'envs');
+}
+
+/** The run's env files from general to specific; a later file wins per variable. */
+export function envLayerPaths(key: EnvKey, home?: string): string[] {
+  const dir = envsDir(home);
+  const file = (level: string, name: string) =>
+    name && !/[/\\]/.test(name)
+      ? [join(dir, level, `.bakers-${name}.env`)]
+      : [];
+  const paths = [
+    secretsFilePath(home),
+    ...file('project', key.project),
+    ...file('runtime', key.runtime),
+    ...file('agent', key.harness),
+    ...file('agent', key.alias),
+  ];
+  return [...new Set(paths)];
+}
+
+/** The machine file and every `.bakers-*.env` under `envs/`; throws on the first bad file. */
+export function loadEnvFiles(home?: string): EnvFiles {
+  const files: Record<string, Secrets> = {};
+  const add = (path: string) => {
+    const values = loadSecretsFile(path);
+    if (Object.keys(values).length) files[path] = values;
+  };
+  add(secretsFilePath(home));
+  for (const level of LEVELS) {
+    const dir = join(envsDir(home), level);
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      throw err;
+    }
+    for (const name of names.sort())
+      if (/^\.bakers-.+\.env$/.test(name)) add(join(dir, name));
+  }
+  return files;
+}
+
+/** A run's values over its layers, and per name the path of the file it came from. */
+export function layeredEnv(
+  key: EnvKey,
+  files: EnvFiles,
+  home?: string,
+): { values: Record<string, string>; sources: Record<string, string> } {
+  const values: Record<string, string> = {};
+  const sources: Record<string, string> = {};
+  for (const path of envLayerPaths(key, home))
+    for (const [name, value] of Object.entries(files[path] ?? {})) {
+      values[name] = value;
+      sources[name] = path;
+    }
+  return { values, sources };
 }

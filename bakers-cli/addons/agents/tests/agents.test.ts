@@ -151,7 +151,7 @@ describe('agent catalog report', () => {
 });
 
 describe('secret_env', () => {
-  it('names each declared variable and whether it is set, never its value', () => {
+  it('names each declared and handed-out variable with its source, never its value', () => {
     const plain = candidate('plain');
     const agent = candidate('fast');
     const catalog = {
@@ -164,11 +164,26 @@ describe('secret_env', () => {
       default_agent: 'fast',
       routes: {},
     };
-    const report = agentReport(catalog, (name) => name === 'TOKEN');
-    expect(report.agents[0]?.secret_env).toEqual({
-      TOKEN: 'set',
-      KEY: 'unset',
+    const report = agentReport(catalog, {
+      sources: (c) =>
+        c.alias === 'fast'
+          ? {
+              TOKEN: '/h/.bakers/.bakers.env',
+              MACHINE_ONLY: '/h/.bakers/.bakers.env',
+              PROJECT_ONLY: '/h/.bakers/envs/project/.bakers-p.env',
+              SHELL_TOO: '/h/.bakers/envs/agent/.bakers-fast.env',
+            }
+          : {},
+      shell: { SHELL_TOO: 'shell-value', KEY_UNUSED: 'x' },
+      machineFile: '/h/.bakers/.bakers.env',
     });
+    expect(report.agents[0]?.secret_env).toEqual({
+      TOKEN: '/h/.bakers/.bakers.env',
+      KEY: 'unset',
+      PROJECT_ONLY: '/h/.bakers/envs/project/.bakers-p.env',
+      SHELL_TOO: 'shell',
+    });
+    expect(JSON.stringify(report)).not.toContain('shell-value');
     expect(report.agents[1]).not.toHaveProperty('secret_env');
     expect(catalogReport(catalog).agents[0]).not.toHaveProperty('secret_env');
   });

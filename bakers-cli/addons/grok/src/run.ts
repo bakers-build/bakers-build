@@ -24,8 +24,7 @@ export const GROK_SECRET_ENV = ['XAI_API_KEY'] as const;
 export function prepareGrokRun(
   context: AgentRunContext,
   grokHome: string,
-  hostEnv: Readonly<Record<string, string | undefined>> = context.secrets ??
-    process.env,
+  hostEnv: Readonly<Record<string, string | undefined>> = context.secrets ?? {},
 ): AgentRunPreparation {
   const home = join(context.homePath, '.grok');
   mkdirSync(join(home, 'sessions'), { recursive: true });
