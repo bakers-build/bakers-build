@@ -8,10 +8,7 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Database\Database;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Lock\DatabaseLockBackend;
-use Drupal\bb_track\BillingSheets;
 use Drupal\bb_track\Entity\Account;
-use Drupal\bb_track\Entity\BillingSheet;
-use Drupal\bb_track\Entity\Worklog;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DependencyInjection\Reference;
@@ -22,6 +19,8 @@ use Symfony\Component\DependencyInjection\Reference;
 #[Group('bb_track')]
 #[RunTestsInSeparateProcesses]
 final class BillingSheetsCreateTest extends WorkTimeTestBase {
+
+  use BillingSheetFixtureTrait;
 
   /**
    * {@inheritdoc}
@@ -200,67 +199,10 @@ final class BillingSheetsCreateTest extends WorkTimeTestBase {
   }
 
   /**
-   * The service under test.
-   */
-  private function sheets(): BillingSheets {
-    return $this->container->get('bb_track.billing_sheets');
-  }
-
-  /**
-   * The fixture account, freshly loaded.
-   */
-  private function account(): Account {
-    $account = $this->container->get('entity_type.manager')->getStorage('bb_track_account')->loadUnchanged($this->accountId);
-    assert($account instanceof Account);
-    return $account;
-  }
-
-  /**
    * A second active account of the fixture project.
    */
   private function otherAccount(): Account {
     return $this->container->get('bb_track.assignments')->saveAccount((int) $this->project->id(), ['name' => 'Other work']);
-  }
-
-  /**
-   * Saves an hour of the peer on the fixture account.
-   *
-   * @param string $date
-   *   The work date.
-   * @param array<string, mixed> $values
-   *   Overrides of `state`, `voided`, `project_id` or `account_id`.
-   */
-  private function worklog(string $date, array $values = []): Worklog {
-    $entry = Worklog::create([
-      'owner_user_id' => $this->peer->id(),
-      'work_date' => $date,
-      'timezone' => 'UTC',
-      'duration_seconds' => 3600,
-      'description' => 'Work',
-      'state' => $values['state'] ?? 'recorded',
-      'project_id' => $values['project_id'] ?? $this->project->id(),
-      'account_id' => $values['account_id'] ?? $this->accountId,
-    ]);
-    assert($entry instanceof Worklog);
-    LegacyWorklogFixture::save($entry);
-    if (!empty($values['voided'])) {
-      $this->container->get('database')->update('bb_track_worklog')
-        ->fields(['voided' => 1])->condition('id', $entry->id())->execute();
-      $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache([$entry->id()]);
-    }
-    return $entry;
-  }
-
-  /**
-   * The worklog ids on the sheet, ascending.
-   *
-   * @return list<int>
-   *   The ids.
-   */
-  private function members(BillingSheet $sheet): array {
-    $ids = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->getQuery()->accessCheck(FALSE)
-      ->condition('billing_sheet_id', $sheet->id())->sort('id')->execute();
-    return array_map('intval', array_values($ids));
   }
 
   /**
