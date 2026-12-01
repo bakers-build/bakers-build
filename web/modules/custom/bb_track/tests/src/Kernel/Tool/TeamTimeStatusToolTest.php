@@ -76,6 +76,8 @@ final class TeamTimeStatusToolTest extends TimeToolTestBase {
       'submission_id' => $submission->id(),
     ]);
     $this->teamEntry('M', 'P1', ['work_date' => '2026-12-07', 'duration_seconds' => 500, 'voided' => TRUE]);
+    // Proposed time never counts as recorded, so L keeps no recorded date.
+    $this->teamEntry('L', 'P1', ['work_date' => '2026-12-07', 'duration_seconds' => 600, 'state' => 'proposed']);
     $blocked = $this->createUser([], 'blocked-account');
     self::assertInstanceOf(UserInterface::class, $blocked);
     $this->addMembership($w['T1'], $blocked);
@@ -102,6 +104,8 @@ final class TeamTimeStatusToolTest extends TimeToolTestBase {
     self::assertNull($l['last_recorded_date']);
     self::assertSame(0, $l['open_submissions']);
     self::assertSame([NULL, NULL], array_column($l['days'], 'schedule_seconds'));
+    self::assertSame([600, 0], array_column($l['days'], 'proposed_seconds'));
+    self::assertSame([0, 0], array_column($l['days'], 'recorded_seconds'));
     foreach ($outputs['members'] as $member) {
       self::assertSame(['uuid', 'name', 'full_name', 'open_submissions', 'last_recorded_date', 'days'], array_keys($member));
       foreach ($member['days'] as $day) {
