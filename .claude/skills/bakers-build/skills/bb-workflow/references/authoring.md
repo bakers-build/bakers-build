@@ -27,8 +27,8 @@ A recipe is one normal skill named `bb-recipe-<method>`, domain-free and runtime
   the state file's default. Approval, the coding gate, the verdict and readbacks stay; a transition
   slot only picks among the gate's destinations.
 - Name the method's original skills; leave domain, runtime and project commands to guides and
-  hints. A recipe may live in any plugin: it links no `bb-workflow` reference and calls no other
-  `@bakers-build/*` skill.
+  hints. A recipe may live in any plugin: it links no `bb-workflow` reference and names
+  `@bakers-build/*` skills only as method.
 
 ## Runtime guides
 
