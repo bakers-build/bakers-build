@@ -1,8 +1,8 @@
 # bakers tools
 
-`bakers tools` lists, describes and calls the bakers.build server's named tools over its MCP endpoint, bound to the same connection `bakers ui` uses. Agents with the bakers.build MCP connector call them natively, everyone else through `bakers tools`.
+`bakers tools` lists, describes and calls the bakers.build server's named tools over its MCP endpoint, bound to the same connection `bakers ui` uses. Every tracker operation an agent performs is one of these tools; agents with the bakers.build MCP connector call them natively, everyone else through `bakers tools`.
 
-Inside a conductor run (`BAKERS_CONDUCTOR_URL` and `BAKERS_CONDUCTOR_TOKEN` set), `bakers tools` calls the run's [`bakers` server](/addons/build/tools#site-tools) with the run token and needs no connection config. Name a tool plainly (`bakers_ticket_read`); the `tool_api__` wire name works too. Only reads, creates and updates of its new tickets leave the run's project.
+Inside a conductor run (`BAKERS_CONDUCTOR_URL` and `BAKERS_CONDUCTOR_TOKEN` set), `bakers tools` calls the run's [`bakers` server](/addons/build/tools#site-tools) with the run token and needs no connection config. Only reads, creates and updates of its new tickets leave the run's project. Name a tool plainly (`bakers_ticket_read`); the `tool_api__` wire name works too.
 
 `bakers info` prints project and workspace context.
 
@@ -47,7 +47,7 @@ Results print to stdout as JSON, errors to stderr as structured JSON.
 | `5` | HTTP or protocol error (`E_HTTP`); `details.status` `0` means the response was lost | See the rule below |
 | `6` | Plugin error | Check the connection's `plugins` |
 
-**An uncertain write is not a failure.** A write that timed out or ended with exit `5` may have been applied. The CLI sends each call once; never resend it. Read the ticket back (`bakers_ticket_read`) or search for the object first, and act only on what the read shows.
+**An uncertain write is not a failure.** A write that timed out or ended with exit `5` may have been applied. The CLI sends each call once; never resend it. Read the ticket back (`bakers_ticket_read`) or search for the object first, and act only on what the read shows. Likewise, a failed read or search proves no absence.
 
 ## Tools
 
@@ -71,7 +71,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_conductor_list` | `project` | A project's conductors and their status, with each conductor's `machine` (machine_id), `owner` and `assignment` |
 | `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid` | Machines you may view, with `machine_id`, `label`, `connection_url`, `max_parallel`, `current_load` and `assignment` |
 | `bakers_label_list` | `workspace`; optional `query` | A workspace's labels |
-| `bakers_ticket_read` | `ticket` (identifier or UUID); optional `newest` (default 2), `types` | A ticket with `url`, `origin`, `priority`, `reviewers` and `assignee` (see below), its `newest` comments per `types`, oldest first; `comment_facets` (per comment `type` and `author`: `count` and `newest` time of all readable comments); and `deployments` (each ship ticket carrying it, with `identifier` and `environments`) |
+| `bakers_ticket_read` | `ticket` (identifier or UUID); optional `newest` (default 2), `types` | A ticket with canonical absolute `url`, stored `origin`, `priority`, `reviewers` and `assignee` (see below), its `newest` comments per `types`, oldest first; `comment_facets`: per comment `type` and `author`, the `count` and `newest` time of all readable comments; and `deployments`: each ship ticket that carries it, with its `identifier` and `environments` |
 | `bakers_comment_read` | `ticket`; optional `ids`, `type`, `author` (lists), `newest` (per type when `type` is given) | A ticket's readable comments matching every given filter, oldest first; no filter returns all |
 | `bakers_ticket_search` | `query`, `branch_name` or `filters`/`facets`; optional `project` | Tickets by text, branch or [filters](/cli/ticket-search) |
 | `bakers_ticket_list` | `project` (UUID); `limit`, `offset`; optional `closed` (bool), `sort` (`id` or `-changed`) | Readable tickets, closed ones too, oldest first: `id` (UUID), `identifier`, `title`, `url`, `origin`, `state`, `links` (`uri`, `title`), `labels` (names), `frozen`, `frozen_at` (ISO 8601 or `null`), `parent` (UUID, `null` when unreadable), `closed`, `ticket_type`, `changed` and `active_run` (`id`, `state` or `null`) |
@@ -87,27 +87,26 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_run_cancel` | `ticket`, `machine_id` or `runs`, `reason` | Cancel a ticket's active runs, your machine's, or exactly the given `runs` (all or nothing) |
 | `bakers_inbox_send` | `ticket`, `message` (e.g. `ports.tunnel`); optional `payload` | Send an addon message to the ticket's conductor, under the same access and payload rules as the web UI, and wait up to 30 s. Returns `id`, `status` (`pending`, `running`, `done` or `failed`) and the Markdown answer `markdown`; `failed` is the addon's answer, a refusal is a tool error |
 | `bakers_inbox_read` | `message` (the UUID `bakers_inbox_send` returned) | The message's current `status` and `markdown`, without waiting |
-| `bakers_billing_sheet_create` | `account`, `from`, `to`; `worklogs`, `note` | Draft a billing sheet; workspace leads |
-| `bakers_billing_sheet_update` | `sheet`; `add`, `remove`, `note` | Change a draft |
-| `bakers_billing_sheet_read` | `sheet` | A sheet with totals and amount |
-| `bakers_billing_sheet_list` | `workspace`, `project` or `account`; `state`, `from`, `to`, `limit`, `offset` | Sheets you manage |
-| `bakers_billing_sheet_bill` | `sheet`, `external_reference` | Mark billed; locks its worklogs |
-| `bakers_billing_sheet_void` | `sheet` | Void and release the worklogs |
-| `bakers_worklog_billing_list` | `account`; `status` (`open`, `billed`, `all`), `from`, `to`, `limit`, `offset` | Account worklogs with sheet number |
+
+```text
+# workspace leads only; arguments in /cli/billing-sheet-tools
+bakers_billing_sheet_create  bakers_billing_sheet_update  bakers_billing_sheet_read  bakers_billing_sheet_list
+bakers_billing_sheet_bill  bakers_billing_sheet_void  bakers_worklog_billing_list
+```
 
 The list printed by `bakers tools` is what your identity may call on this server; it can hold tools this table does not show. Type, recipe and label names are reused, or created in the ticket's workspace.
 
 ## Writing tickets and comments
 
-`reviewers_add` and `reviewers_remove` take user UUIDs of active accounts eligible in the ticket’s workspace. Unknown, blocked and ineligible accounts receive the same refusal; the whole update rolls back. A user in both lists is refused.
+`reviewers_add` and `reviewers_remove` take user UUIDs of active accounts eligible in the ticket’s workspace. Adding a present reviewer or removing an eligible account that is not a reviewer changes nothing. Unknown, blocked and ineligible accounts receive the same refusal; the whole update rolls back. A user in both lists is refused.
 
-`links_add` takes `[{uri, title?}]`: an exact stored URI updates its title in place; omitted `title` preserves it and `""` clears it. A new URI appends a link; duplicate URIs collapse and the server derives their kind. `links_remove` takes exact URIs; absent URIs are ignored. A URI in both lists or an invalid link refuses the whole update. There is no clear-all: remove each reviewer or URI explicitly.
+`links_add` takes `[{uri, title?}]`: an exact stored URI updates its title in place; omitted `title` preserves it and `""` clears it. A new URI appends a link; duplicate URIs collapse and the server derives their kind. `links_remove` takes exact URIs; absent URIs are ignored. A URI in both lists or an invalid link refuses the whole update. Omitted/null operation lists and `[]` are no-ops. There is no clear-all: remove each reviewer or URI explicitly.
 
 An added blocker (identifier or UUID) must be readable, open, in the same project and free of cycles, or the call stores nothing; removing a non-blocker is ignored. Read and update return readable `blocked_by: [{identifier, title, state}]`.
 
-Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: {uuid, name, mail} | null`; `mail` is null without permission to view that user’s mail. Update also returns saved `links: [{uri, title}]`. Read/list return the canonical absolute `url` and stored `origin` (null when absent or not readable).
+Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: {uuid, name, mail} | null`; `mail` is null without permission to view that user’s mail. Unreadable ticket fields are not disclosed. Update also returns saved `links: [{uri, title}]`. Read/list return the canonical absolute `url` and stored `origin` (null when absent or not readable); these tools never write origin. Use update to maintain links without changing state; transition’s `links` attach links alongside a state change.
 
-A state change is `bakers_ticket_transition`; the server maps the target state to an allowed transition and refuses an invalid one. Rich-text values, a ticket's `description` and a comment's `body`, are GitHub-flavored Markdown: pipe tables render as tables, and the separator colons (`:---`, `:---:`, `---:`) align a column left, center or right. Raw HTML, `<table>` included, is removed, so write tables in Markdown. `branch_name` on `bakers_ticket_create` makes a carrier ticket on a long-lived integration branch that its sub-tickets base on.
+A state change is `bakers_ticket_transition`; the server maps the target state to an allowed transition and refuses an invalid one. Rich-text values, a ticket's `description` and a comment's `body`, are GitHub-flavored Markdown: pipe tables render as tables, and the separator colons (`:---`, `:---:`, `---:`) align a column left, center or right. Raw HTML, `<table>` included, is removed, so write tables in Markdown. `branch_name` on `bakers_ticket_create` makes a carrier ticket on a long-lived integration branch that its sub-tickets base on. Omitted, the server derives `feat/<identifier>-<title>`, and either way the value is frozen afterwards.
 
 The conventional comment types and who writes them are in [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments, such as submitted reviews that are not yet published.
 
