@@ -8,10 +8,8 @@ description: Recipe for tickets of type chore — prepare the assignee's time pr
 `@bakers-build/bb-prepare-time` is the method. Each slot names the part of it to run and what the
 ticket replaces; everything else is the method's.
 
-The ticket supplies the method's inputs: its description the inclusive date range and, optionally,
-a timezone, a total per day, and activities or notes; its assignee is the **employee**. A run whose
-own user is someone else proposes nothing and stops, naming both. Ask only when no date range can
-be determined; every other missing value takes the method's fallback.
+The **employee** is the ticket's assignee: a run whose own user is someone else proposes nothing
+and stops, naming both. Ask only for a missing date range.
 
 ## bb-gates
 
