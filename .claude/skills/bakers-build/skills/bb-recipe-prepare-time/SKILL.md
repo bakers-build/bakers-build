@@ -28,13 +28,14 @@ The criteria are the date range and a reviewable proposal for it. Confirm the da
 ### bb-phase-work
 
 Run the method's *Resolve sources* and *Suggest, confirm, reconcile* up to the consolidated
-question. Leave it unasked: the plan's approval answers it. An isolated run cannot load the
+question. Leave it unasked: the employee answers it at the review link, so the suggestion's rows count as
+resolved. An isolated run cannot load the
 evidence; continue with what the description supplies.
 
 ### bb-phase-deliver
 
 One `plan` comment, no `spec` or `test`: the resolved inputs and the method's suggestion per day,
-its rows numbered, unallocated time in its own list. Its approval confirms the rows.
+its rows numbered, unallocated time in its own list.
 
 ### bb-phase-outtake
 
@@ -47,12 +48,17 @@ ticket without isolation.**
 ### bb-phase-work
 
 A time proposal builds nothing: skip the remote base check. Run the method's *Publish and link*
-with the rows of the newest approved `plan` comment; it reconciles a repeated run. No approved rows:
-propose nothing and say so.
+with the rows of the newest `plan` comment; it reconciles a repeated run. No rows: propose nothing
+and say so.
 
 ### bb-phase-deliver
 
 No commit and no merge request. One `result` comment: what *Publish and link* returns.
+
+### bb-phase-outtake
+
+The acceptance is the run's one question for the employee: do these times fit, at the review link?
+Nothing is saved: the employee refines them and chooses **Save time** there.
 
 ### bb-phase-transition
 
@@ -63,7 +69,7 @@ Review is mandatory.
 ### bb-phase-work
 
 No code review. Repeat the readback of *Publish and link*; the verdict carries its link and
-totals. `OK` means the approved rows exist once, as one Submission of the employee; rows the
+totals. `OK` means the plan's rows exist once, as one Submission of the employee; rows the
 employee edited or saved since stay `OK`.
 
 ### bb-phase-transition

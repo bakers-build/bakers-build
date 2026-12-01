@@ -20,13 +20,13 @@
 
 ## Start it with a ticket
 
-Create a `chore` ticket assigned to yourself:
+Create a `chore` ticket assigned to yourself, labelled `human-accept`:
 
 ```text
 Prepare my time for 2026-11-23 to 2026-11-29.
 ```
 
-Approve its plan, open the result's link, save. [Details](/skills-and-workflows/recipes#prepare-time-from-a-ticket)
+It asks once whether the proposed times fit. Open its link, save, answer yes. [Details](/skills-and-workflows/recipes#prepare-time-from-a-ticket)
 
 ## Where you see your time
 

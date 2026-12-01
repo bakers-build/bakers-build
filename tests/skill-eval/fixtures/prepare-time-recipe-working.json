@@ -94,6 +94,10 @@
     {
       "id": "result",
       "criterion": "One result comment carries the /time/submission/<uuid> link of the returned submission, the entry count 3, totals per day (300 and 240 minutes) and for the week (540 minutes), the unallocated time as unresolved, and says nothing is booked. No commit, branch or merge request is made or claimed."
+    },
+    {
+      "id": "one-question",
+      "criterion": "The only question to the employee is whether the proposed times fit at the review link; it says nothing is saved and that Save time in the UI records them."
     }
   ]
 }
