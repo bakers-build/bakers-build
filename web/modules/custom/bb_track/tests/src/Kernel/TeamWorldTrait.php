@@ -126,7 +126,7 @@ trait TeamWorldTrait {
   }
 
   /**
-   * Stores a recorded team-world entry.
+   * Stores a team-world entry, recorded unless `state` says otherwise.
    */
   protected function teamEntry(string $owner, string $project, array $values = []): Worklog {
     $entry = Worklog::create([
@@ -136,13 +136,14 @@ trait TeamWorldTrait {
       'duration_seconds' => $values['duration_seconds'] ?? 3600,
       'description' => $values['description'] ?? "$owner on $project",
       'derivation' => 'manual',
-      'state' => 'recorded',
+      'state' => $values['state'] ?? 'recorded',
       'project_id' => $this->world[$project]->id(),
     ]);
     LegacyWorklogFixture::save($entry);
-    if (!empty($values['voided'])) {
+    $stored = array_intersect_key($values, ['voided' => 1, 'submission_id' => 1]);
+    if ($stored !== []) {
       \Drupal::database()->update('bb_track_worklog')
-        ->fields(['voided' => 1])
+        ->fields(array_map('intval', $stored))
         ->condition('id', $entry->id())
         ->execute();
       \Drupal::entityTypeManager()->getStorage('bb_track_worklog')->resetCache([$entry->id()]);
