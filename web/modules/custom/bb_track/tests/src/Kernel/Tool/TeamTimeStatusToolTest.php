@@ -81,7 +81,8 @@ final class TeamTimeStatusToolTest extends TimeToolTestBase {
     $this->addMembership($w['T1'], $blocked);
     $blocked->block()->save();
 
-    $outputs = $this->outputs($this->statusAs('L', ['team' => $w['T1']->uuid(), 'from' => '2026-12-07', 'to' => '2026-12-08']));
+    $range = ['from' => '2026-12-07', 'to' => '2026-12-08'];
+    $outputs = $this->outputs($this->statusAs('L', ['team' => $w['T1']->uuid()] + $range));
 
     self::assertSame(['members'], array_keys($outputs));
     self::assertSame(
@@ -175,7 +176,8 @@ final class TeamTimeStatusToolTest extends TimeToolTestBase {
     $this->addMembership($team, $w['M']);
     $this->container->get('bb_track.worklog_scope')->reset();
 
-    $outputs = $this->outputs($this->statusAs('L', ['team' => $team->uuid(), 'from' => '2026-12-08', 'to' => '2026-12-08']));
+    $range = ['from' => '2026-12-08', 'to' => '2026-12-08'];
+    $outputs = $this->outputs($this->statusAs('L', ['team' => $team->uuid()] + $range));
 
     self::assertSame([$w['L']->uuid(), $w['M']->uuid(), $w['O']->uuid()], array_column($outputs['members'], 'uuid'));
     foreach ($outputs['members'] as $member) {

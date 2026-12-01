@@ -185,7 +185,7 @@ final class TeamTimeStatus extends ToolBase {
    *   The range, in order.
    *
    * @return array{recorded: array<int, array<string, int>>, proposed: array<int, array<string, int>>, last: array<int, string>, open: array<int, int>}
-   *   Seconds per uid and date, last recorded date and open submissions per uid.
+   *   Seconds per uid and date, last recorded date, open submissions per uid.
    */
   private function totals(array $owners, array $projects, array $dates): array {
     $totals = ['recorded' => [], 'proposed' => [], 'last' => [], 'open' => []];
