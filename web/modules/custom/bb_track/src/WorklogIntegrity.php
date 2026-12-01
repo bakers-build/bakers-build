@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_track;
 
+use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
 
@@ -26,6 +27,7 @@ final class WorklogIntegrity {
    * Storage guard for all ordinary Worklog mutation paths.
    */
   public function guardWorklog(Worklog $entry, ?Worklog $original, bool $deleting): void {
+    $this->guardBilling($entry, $original, $deleting);
     foreach ([$this->input, $this->weekSheet, $this->proposals] as $operation) {
       if ($operation->mayPersist($entry)) {
         return;
@@ -44,6 +46,52 @@ final class WorklogIntegrity {
     if (!$deleting) {
       $this->validateEditableFields($entry, $original);
     }
+  }
+
+  /**
+   * Locks billed rows and keeps sheet membership to the billing service.
+   *
+   * Runs before the operation bypasses, so every writer is covered. The
+   * service's flag is one-shot and lets only billing_sheet_id change, which
+   * void needs on the rows of a billed sheet.
+   */
+  private function guardBilling(Worklog $entry, ?Worklog $original, bool $deleting): void {
+    $transition = $entry->billingTransition;
+    $entry->billingTransition = FALSE;
+    $sheet = $original?->get('billing_sheet_id')->entity;
+    if ($sheet instanceof BillingSheet && $sheet->get('state')->value === 'billed'
+      && ($deleting || !$transition || $this->changedBesideSheet($entry, $original))) {
+      throw new \DomainException('Billed time cannot change.');
+    }
+    if (!$deleting && !$transition) {
+      $this->guardMembership($entry, $original);
+    }
+  }
+
+  /**
+   * Refuses a membership change; drops a draft member moved to another account.
+   */
+  private function guardMembership(Worklog $entry, ?Worklog $original): void {
+    if ($entry->get('billing_sheet_id')->target_id != $original?->get('billing_sheet_id')->target_id) {
+      throw new \DomainException('Billing sheet membership changes only through its billing sheet.');
+    }
+    // A draft member moved to another account drops out of the draft.
+    if ($original && !$original->get('billing_sheet_id')->isEmpty() && $entry->get('account_id')->target_id != $original->get('account_id')->target_id) {
+      $entry->set('billing_sheet_id', NULL);
+    }
+  }
+
+  /**
+   * Whether a stored field other than billing_sheet_id changes.
+   */
+  private function changedBesideSheet(Worklog $entry, Worklog $original): bool {
+    foreach ($entry->getFieldDefinitions() as $name => $definition) {
+      if ($name !== 'billing_sheet_id' && !$definition->isComputed()
+        && $entry->get($name)->hasAffectingChanges($original->get($name)->filterEmptyItems(), $entry->language()->getId())) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**
