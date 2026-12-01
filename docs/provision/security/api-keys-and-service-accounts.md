@@ -61,7 +61,7 @@ Every request checks the key again, so revoking it cuts the client off on its ne
 
 ## Machine identities
 
-For automation managed by a workspace, an authorized workspace administrator can open **Service accounts** in workspace settings, create an account bound to that workspace and one team, and issue its key. The supported workspace ranks are Guest or Contributor, and team roles Member or Reporter. These accounts cannot sign in through the human login flow. Manage or disable them through the browser; a bearer key cannot administer identities. Disabling the account invalidates its access. A Reporter can create tickets in its team's projects without broader ticket-edit rights. A Contributor account can create teams, which it owns and joins; it never owns a workspace.
+For automation managed by a workspace, an authorized workspace administrator can open **Service accounts** in workspace settings, create an account bound to that workspace and one team, and issue its key. The supported workspace ranks are Guest or Contributor, and team roles Member or Reporter. These accounts cannot sign in through the human login flow. Manage or disable them through the browser; a bearer key administers identities only as a workspace administrator's key, or as a [provisioner](#provisioner-service-accounts) key for its own bots. Disabling the account invalidates its access. A Reporter can create tickets in its team's projects without broader ticket-edit rights. A Contributor account can create teams, which it owns and joins; it never owns a workspace.
 
 **Verify:** use the issued credentials for a read in the intended project and confirm an unrelated project is denied. Never test with an administrator's credentials in their place.
 
@@ -75,6 +75,33 @@ A conductor on a server can use a client-credentials connection issued by the in
 | Where configured | Your CI secrets, `~/.bakers/connections/<id>.js` | The worker's connection file |
 
 Setting up a worker with such a connection: [Set up a worker server](/provision/worker-server) and [Connections](/configuration/connection#client-credentials).
+
+### Provisioner service accounts
+
+A provisioning script can set up an organization with its own key instead of an administrator's. When creating a service account, the administrator ticks **May provision service accounts**. The box cannot be changed later: recreate the account to grant or remove the right.
+
+With its key, such a provisioner calls these [tools](/cli/tools#tools):
+
+| Tool | What it does |
+|---|---|
+| `bakers_team_create`, `bakers_group_create`, `bakers_project_create` | Create a team, a group and projects. Every Contributor may do this |
+| `bakers_service_account_create` | Create a bot in a team the provisioner owns, with its first key |
+| `bakers_team_member_add` | Add one of its bots to another team it owns, or change the bot's rank there |
+| `bakers_service_account_key_issue`, `bakers_service_account_key_revoke` | Renew a bot's key: issue a new one, then revoke the old one |
+| `bakers_service_account_list` | List its bots with their ranks, teams and keys, so a rerun reuses them |
+| `bakers_team_members` | Read a team's members, including its own owner membership |
+
+| Limit | Value |
+|---|---|
+| Bots | Bound to the provisioner's workspace; Guest or Contributor there; Member or Reporter in a team |
+| Teams | Only teams the provisioner created and owns |
+| Accounts | Only bots it created; never humans, other service accounts or itself |
+| Not allowed | Disabling bots, changing workspace ranks, owning or administering the workspace |
+| Further provisioning | Bots never carry the flag, so a bot cannot create bots |
+
+Secrets appear only in the results of `bakers_service_account_create` and `bakers_service_account_key_issue`.
+
+**Verify:** with the provisioner's credentials, `bakers_service_account_create` on a team it did not create is refused.
 
 ## Scopes and permissions
 

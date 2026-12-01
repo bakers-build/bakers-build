@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 final class TeamCreateToolTest extends BakersToolTestBase {
 
   use ForeignWorkspaceTrait;
+  use FullNameFieldTrait;
 
   /**
    * {@inheritdoc}
@@ -43,6 +44,7 @@ final class TeamCreateToolTest extends BakersToolTestBase {
    * A service account holding the contributor rank creates a team too.
    */
   public function testServiceAccountCreatesTeam(): void {
+    $this->installFullNameField();
     $service = $this->container->get('entity_type.manager')->getStorage('user')->create([
       'name' => 'service-ci-bbbbbbbb',
       'status' => 1,
@@ -54,6 +56,9 @@ final class TeamCreateToolTest extends BakersToolTestBase {
     $team = $this->createTeam('Automation');
     self::assertSame($service->id(), $team->get('owner_user_id')->target_id);
     self::assertTrue($this->container->get('og.membership_manager')->isMember($team, (int) $service->id()));
+    // It reads its own membership right away.
+    $members = $this->outputs($this->runTool('bakers_team_members', ['team' => $team->uuid()]))['members'];
+    self::assertSame(['service-ci-bbbbbbbb'], array_column($members, 'name'));
   }
 
   /**

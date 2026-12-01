@@ -1,0 +1,23 @@
+<?php
+
+/**
+ * @file
+ * Update hooks for bb_api_key.
+ */
+
+declare(strict_types=1);
+
+use Drupal\bb_api_key\ServiceAccountProvisioner;
+
+/**
+ * Installs the service-account provisioner flag and creator fields.
+ */
+function bb_api_key_update_11001(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('user');
+  foreach ([ServiceAccountProvisioner::PROVISIONER_FIELD, ServiceAccountProvisioner::CREATOR_FIELD] as $field) {
+    if ($manager->getFieldStorageDefinition($field, 'user') === NULL) {
+      $manager->installFieldStorageDefinition($field, 'user', 'bb_api_key', $definitions[$field]);
+    }
+  }
+}

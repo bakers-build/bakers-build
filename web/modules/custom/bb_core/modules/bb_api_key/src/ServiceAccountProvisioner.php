@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\bb_api_key;
+
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Entity\BbTeamInterface;
+use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Members\MemberItemBuilder;
+use Drupal\bb_core\Members\MembershipWriter;
+use Drupal\user\UserInterface;
+
+/**
+ * Who may manage which service accounts: the one rule every path asks.
+ *
+ * A workspace administrator manages every service account of the
+ * workspace. A service account carrying the admin-set provisioner flag
+ * manages only the bots it created, and only in teams it owns. The flag and
+ * the creator are immutable (`ServiceAccountHooks::userPresave()`), and
+ * `ServiceAccountManager::create()` lets only an administrator set the flag,
+ * so a bot never provisions further bots.
+ */
+final class ServiceAccountProvisioner {
+
+  /**
+   * The admin-set flag letting a service account provision its own bots.
+   */
+  public const string PROVISIONER_FIELD = 'bb_service_provisioner';
+
+  /**
+   * The account that created this service account.
+   */
+  public const string CREATOR_FIELD = 'bb_service_creator';
+
+  public function __construct(
+    private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly MembershipWriter $membershipWriter,
+  ) {}
+
+  /**
+   * Whether this service account carries the provisioner flag.
+   */
+  public function isProvisioner(UserInterface $user): bool {
+    return !$user->get(ServiceAccountManager::MARKER_FIELD)->isEmpty() && (bool) $user->get(self::PROVISIONER_FIELD)->value;
+  }
+
+  /**
+   * The uid of the account that created this service account, or NULL.
+   */
+  public function creatorId(UserInterface $user): ?int {
+    $field = $user->get(self::CREATOR_FIELD);
+    return $field->isEmpty() ? NULL : (int) $field->target_id;
+  }
+
+  /**
+   * Whether the actor may manage service accounts of this workspace.
+   *
+   * @param \Drupal\bb_core\Entity\BbWorkspaceInterface $workspace
+   *   The workspace the service account is (to be) bound to.
+   * @param \Drupal\Core\Session\AccountInterface $actor
+   *   The acting account.
+   * @param \Drupal\user\UserInterface|null $bot
+   *   The managed service account, or NULL when creating one.
+   * @param \Drupal\bb_core\Entity\BbTeamInterface|null $team
+   *   The team written to, or NULL when no team is involved.
+   */
+  public function mayManage(BbWorkspaceInterface $workspace, AccountInterface $actor, ?UserInterface $bot = NULL, ?BbTeamInterface $team = NULL): bool {
+    if ($workspace->access('update', $actor)) {
+      return TRUE;
+    }
+    $user = $this->entityTypeManager->getStorage('user')->load($actor->id());
+    if (!$user instanceof UserInterface || !$user->isActive() || !$this->isProvisioner($user)
+      || (int) $user->get(ServiceAccountManager::MARKER_FIELD)->target_id !== (int) $workspace->id()) {
+      return FALSE;
+    }
+    if ($bot !== NULL && $this->creatorId($bot) !== (int) $user->id()) {
+      return FALSE;
+    }
+    return $team === NULL || (
+      (int) $team->get('owner_user_id')->target_id === (int) $user->id()
+      && (int) $team->get('workspace_id')->target_id === (int) $workspace->id()
+    );
+  }
+
+  /**
+   * Adds a service account to a team at Member or Reporter, or re-ranks it.
+   *
+   * `ServiceAccountHooks::ogMembershipPresave()` enforces the same rule for
+   * every other write path.
+   *
+   * @throws \InvalidArgumentException
+   *   When the role is not member/reporter, or the actor may not manage this
+   *   service account in this team.
+   */
+  public function addToTeam(BbTeamInterface $team, UserInterface $user, string $teamRoleId, AccountInterface $actor): void {
+    if (!in_array($teamRoleId, ServiceAccountManager::TEAM_ROLE_IDS, TRUE)) {
+      throw new \InvalidArgumentException("'$teamRoleId' is not a team role a service account may hold.");
+    }
+    $workspace = $user->get(ServiceAccountManager::MARKER_FIELD)->entity;
+    if (!$workspace instanceof BbWorkspaceInterface || !$this->mayManage($workspace, $actor, $user, $team)) {
+      throw new \InvalidArgumentException('The acting account may not add this service account to this team.');
+    }
+    $this->grant($team, $user, $teamRoleId);
+  }
+
+  /**
+   * Makes the account a member of the group with the given bare role name.
+   *
+   * Callers check who may do this; `ogMembershipPresave()` still enforces
+   * the service-account allowlist on the write itself.
+   *
+   * @throws \InvalidArgumentException
+   *   When the role is not configured on this site; writeRole() would
+   *   silently skip it.
+   */
+  public function grant(ContentEntityInterface $group, UserInterface $user, string $roleId): void {
+    $roles = MemberItemBuilder::assignableRoles($group);
+    if (!isset($roles[$roleId])) {
+      throw new \InvalidArgumentException('A service-account role is not configured on this site.');
+    }
+    if ($this->membershipWriter->membershipOf($group, (int) $user->id()) === NULL) {
+      $this->membershipWriter->add($group, $user->id());
+    }
+    $this->membershipWriter->writeRole($group, (int) $user->id(), $roleId, $roles);
+  }
+
+  /**
+   * The service accounts this account created, oldest first.
+   *
+   * @return array<int, \Drupal\user\UserInterface>
+   *   The accounts, by uid.
+   */
+  public function createdBy(AccountInterface $creator): array {
+    $storage = $this->entityTypeManager->getStorage('user');
+    $ids = $storage->getQuery()
+      ->accessCheck(FALSE)
+      ->condition(self::CREATOR_FIELD, $creator->id())
+      ->condition(ServiceAccountManager::MARKER_FIELD, NULL, 'IS NOT NULL')
+      ->sort('uid')
+      ->execute();
+    return array_filter($storage->loadMultiple($ids), fn ($user): bool => $user instanceof UserInterface);
+  }
+
+}
