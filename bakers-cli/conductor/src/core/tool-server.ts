@@ -176,11 +176,13 @@ export async function startToolServer(
       { capabilities: { tools: {} } },
     );
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
-      tools: [...registry.list(), ...((await site?.list(binding)) ?? [])].map((t) => ({
-        name: t.name,
-        description: t.description,
-        inputSchema: t.inputSchema as { type: 'object' },
-      })),
+      tools: [...registry.list(), ...((await site?.list(binding)) ?? [])].map(
+        (t) => ({
+          name: t.name,
+          description: t.description,
+          inputSchema: t.inputSchema as { type: 'object' },
+        }),
+      ),
     }));
     server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
       try {
