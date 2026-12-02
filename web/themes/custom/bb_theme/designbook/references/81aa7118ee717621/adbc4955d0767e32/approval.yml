@@ -1,4 +1,6 @@
+decided_at: '2026-12-02T06:17:52.115Z'
 fingerprint: a8df3dd85f76f936b620a7fb144880ed40dff91969bad496e882cd9a589b4203
+note: Approved by cw in session; suitable as D7 regression baseline
 scope:
   states:
     - default
@@ -6,4 +8,4 @@ scope:
     - run-canonical
   views:
     - desktop
-status: pending
+status: approved

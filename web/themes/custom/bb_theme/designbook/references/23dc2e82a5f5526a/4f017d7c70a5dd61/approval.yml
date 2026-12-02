@@ -1,4 +1,6 @@
+decided_at: '2026-12-02T06:18:07.703Z'
 fingerprint: ace0afca035ad8d34c49db6873eed06977e6d58dcb51ea2ff5d774e6547543f0
+note: Approved by cw in session; suitable as D7 regression baseline
 scope:
   states:
     - default
@@ -6,4 +8,4 @@ scope:
     - ticket-create-rejected
   views:
     - desktop
-status: pending
+status: approved
