@@ -19,6 +19,11 @@ use Drupal\views\Plugin\views\query\Sql;
  * `ticket_id` by project ids. This turns such a condition into
  * `ticket_id IN (SELECT id FROM <target> WHERE project_id …)` first, so a
  * View over runs or comments gets the same scope as an entity query.
+ *
+ * Extends the entity module's @internal class: only mapConditions() differs,
+ * and entity's own hook resolves the service by that class name.
+ *
+ * @phpstan-ignore classExtendsInternalClass.classExtendsInternalClass
  */
 final class BbViewsQueryAlter extends ViewsQueryAlter {
 
