@@ -32,6 +32,10 @@ services:
     class: Drupal\bb_core\Routing\BbWorkspaceRouteSubscriber
     tags:
       - { name: event_subscriber }
+  bb_core.page_description_route_subscriber:
+    class: Drupal\bb_core\Routing\PageDescriptionRouteSubscriber
+    tags:
+      - { name: event_subscriber }
   bb_core.front_end_route_subscriber:
     class: Drupal\bb_core\Routing\FrontEndRouteSubscriber
     tags:
@@ -162,6 +166,10 @@ services:
   bb_core.ticket_search_filter_subscriber:
     class: Drupal\bb_core\EventSubscriber\TicketSearchFilterSubscriber
     arguments: ['@bb_core.ticket_search_resolver', '@entity.repository']
+    tags:
+      - { name: event_subscriber }
+  bb_core.ticket_etag_subscriber:
+    class: Drupal\bb_core\EventSubscriber\TicketEtagSubscriber
     tags:
       - { name: event_subscriber }
   bb_core.run_log_compression_subscriber:
@@ -315,7 +323,7 @@ services:
     alias: bb_core.conductor_registrar
   bb_core.measurement_context_binding_resolver:
     class: Drupal\bb_core\Statistics\Measurement\ContextBindingResolver
-    arguments: ['@entity_type.manager']
+    arguments: ['@entity_type.manager', '@bb_core.workspace_read_scope', '@current_user']
 
   bb_core.measurement_query:
     class: Drupal\bb_core\Statistics\Measurement\MeasurementQuery
@@ -352,7 +360,7 @@ services:
 
   bb_core.workspace_filter_scope:
     class: Drupal\bb_core\Statistics\Figure\WorkspaceFilterScope
-    arguments: ['@entity_type.manager', '@?og.membership_manager']
+    arguments: ['@entity_type.manager', '@?og.membership_manager', '@current_user']
 
   bb_core.figure_filter_resolver:
     class: Drupal\bb_core\Statistics\Figure\FigureFilterResolver
@@ -426,6 +434,11 @@ services:
     arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_health']
   Drupal\bb_core\Project\ProjectHealth:
     alias: bb_core.project_health
+  bb_core.ticket_facet_search:
+    class: Drupal\bb_core\Ticket\TicketFacetSearch
+    arguments: ['@entity_type.manager', '@entity_field.manager']
+  Drupal\bb_core\Ticket\TicketFacetSearch:
+    alias: bb_core.ticket_facet_search
   # Request-cached counts of referencing entities (a project's tickets, a
   # group's projects), shared by every listing that shows them.
   bb_core.reference_counter:

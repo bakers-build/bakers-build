@@ -16,9 +16,7 @@
    — `rendered` — carries markup a field formatter already produced, but it is
    still keyed against a column and still emits exactly one `<td>`. That is the
    whole difference from a slot, which would let a caller inject a `<td>` no
-   column asked for. The one slot left is `empty`, the collapsed variant's
-   confirmation strip — a sentence a screen writes, not a value a listing
-   carries.
+   column asked for.
 
    HOW A DRUPAL VIEW BINDS THIS, since that is now a real caller rather than a
    hypothetical — and the caller is EVERY table view in this theme, not one
@@ -433,17 +431,8 @@
       {%- endif -%}
     </span>
   {%- elseif c.kind == 'meter' -%}
-    {#- A load against a capacity: a bar filled to the caller's `share` (0 to
-        100) and the caller's words for it. Without a share the words stand
-        alone and faint - an unknown capacity is not zero. -#}
-    <span class="inline-flex items-center gap-inline">
-      {%- if c.share is defined and c.share is not null -%}
-      <svg class="block h-2 w-30 shrink-0 rounded-full overflow-hidden" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="100" height="6" class="fill-surface-3"></rect><rect width="{{ c.share }}" height="6" class="fill-state-running"></rect></svg>
-      <span class="text-meta text-text">{{ c.label }}</span>
-      {%- else -%}
-      <span class="text-meta text-text-light">{{ c.label }}</span>
-      {%- endif -%}
-    </span>
+    {#- A load against a capacity, drawn by `meter`. -#}
+    {{ include('bb_theme:meter', { label: c.label }|merge(c.share is defined and c.share is not null ? { share: c.share } : {}), with_context = false) }}
   {%- elseif c.kind == 'time' -%}
     {#- A point in time, already formatted by BbDate. #}
     {{ include('bb_theme:time', { label: c.label, datetime: c.datetime, title: c.title|default('') }, with_context = false) }}
@@ -488,123 +477,125 @@
   {%- endif -%}
 {% endmacro %}
 
-{% if variant == 'collapsed' %}
-  <div{{ (attributes ?: create_attribute()).addClass(['flex', 'items-center', 'gap-inline', 'p-stack', 'bg-surface-2', 'border', 'border-border-2', 'rounded-sm', 'text-text-light', 'text-data']) }}>
-    <span class="w-6 h-6 rounded-full bg-state-running-tint text-state-running-ink grid place-items-center shrink-0"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg></span>
-    {% if empty %}{{ empty }}{% else %}Nothing is waiting for a human — every run is running.{% endif %}
-  </div>
-{% else %}
-  {#- THE ROW ACCENT, and the two things it does. The leading rail is drawn on the
-      FIRST cell of the row with a pseudo-element, so it costs no `<td>` no column
-      asked for. `wait` and `critical` additionally tint the whole row: a listing
-      that needs a person is the one state the deleted row components made loud, and the tint
-      is what a `wait` badge's `-ink` colour is legible against — the raw hue
-      measures 2.76:1 there against the 4.5:1 the contrast criterion asks for. #}
-  {% set accent_map = {
-    'running': 'bg-state-running',
-    'attention': 'bg-state-attention-mark',
-    'wait': 'bg-state-unassigned',
-    'critical': 'bg-state-unassigned',
-    'idle': 'bg-transparent'
-  } %}
-  {% set rail_classes = ['absolute', 'left-0', 'top-2', 'bottom-2', 'w-1', 'rounded-xs'] %}
-  {#- Row height: the default padded row, or a fixed dense (`md`) or roomy (`lg`)
-      row whose content is centred without vertical padding, so the row is
-      exactly that height. #}
-  {% set row_height_map = { 'default': 'h-row py-stack', 'md': 'h-row-md py-0', 'lg': 'h-row-lg py-0' } %}
-  {% set row_height_class = row_height_map[row_height|default('default')]|default('h-row py-stack') %}
-  {#- LIVE SUMS: a timesheet's totals follow what the reader types, before the
-      save, and after a refused save already on render. Each input names its
-      totals (`sums`) and the seconds it held; each total shows its base plus
-      every change made into it. Unparsable text
-      counts nothing, exactly as the server would refuse it. #}
-  {% set table_attributes = (attributes ?: create_attribute()).addClass(['w-full', 'border-collapse', 'text-body']) %}
-  {% if live_sums %}
-    {% set table_attributes = table_attributes
-      .setAttribute('x-data', "{ secs(v) { const m = /^(\\d{1,6})(?::([0-5]\\d))?$/.exec((v || '').trim()); return m ? m[1] * 3600 + (m[2] || 0) * 60 : 0 }, recalc() { const t = {}; this.$root.querySelectorAll('[data-sheet-sums]').forEach((i) => { const d = this.secs(i.value) - Number(i.dataset.sheetStored || 0); i.dataset.sheetSums.split(' ').forEach((k) => { t[k] = (t[k] || 0) + d }) }); this.$root.querySelectorAll('[data-sheet-sum]').forEach((c) => { const s = Math.max(0, Number(c.dataset.sheetSeconds || 0) + (t[c.dataset.sheetSum] || 0)); c.textContent = Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') }) } }")
-      .setAttribute('x-init', 'recalc()')
-      .setAttribute('x-on:input', 'recalc()') %}
-  {% endif %}
-  <div class="overflow-x-auto max-w-full">
-  <table{{ table_attributes }}>
-    <thead>
-      {#- A SORTABLE HEADER CELL, shaped like Drupal's own `views-view-table`: the cell
-          carries `aria-sort` and the label IS the link that re-sorts, with the
-          indicator after it. That is the affordance a Drupal view's table row has —
-          a view declares `click_sort_column` on its fields and renders through this
-          component — and it is what separates a table from a list here: a list is
-          not a table, and a table without a sort is a list with lines.
+{#- THE ROW ACCENT, and the two things it does. The leading rail is drawn on the
+    FIRST cell of the row with a pseudo-element, so it costs no `<td>` no column
+    asked for. `wait` and `critical` additionally tint the whole row: a listing
+    that needs a person is the one state the deleted row components made loud, and the tint
+    is what a `wait` badge's `-ink` colour is legible against — the raw hue
+    measures 2.76:1 there against the 4.5:1 the contrast criterion asks for. #}
+{% set accent_map = {
+  'running': 'bg-state-running',
+  'attention': 'bg-state-attention-mark',
+  'wait': 'bg-state-unassigned',
+  'critical': 'bg-state-unassigned',
+  'idle': 'bg-transparent'
+} %}
+{% set rail_classes = ['absolute', 'left-0', 'top-2', 'bottom-2', 'w-1', 'rounded-xs'] %}
+{#- Row height: the default padded row, or a fixed dense (`md`) row whose
+    content is centred without vertical padding, so the row is exactly that
+    height. #}
+{% set row_height_map = { 'default': 'h-row py-stack', 'md': 'h-row-md py-0' } %}
+{% set row_height_class = row_height_map[row_height|default('default')]|default('h-row py-stack') %}
+{#- LIVE SUMS: a timesheet's totals follow what the reader types, before the
+    save, and after a refused save already on render. Each input names its
+    totals (`sums`) and the seconds it held; each total shows its base plus
+    every change made into it. Unparsable text
+    counts nothing, exactly as the server would refuse it. #}
+{#- STACKED below `lg`: each row becomes a wrapping line, the row header on
+    its own line and no longer sticky, every value after it with its column
+    label. The opaque sticky header column would otherwise cover the values
+    of a table that scrolls inside its container. `thead` stays for assistive
+    technology; empty cells disappear. #}
+{% set stack_cell = stack ? 'max-lg:h-auto max-lg:py-inline max-lg:border-b-0 max-lg:empty:hidden' : '' %}
+{% set stack_row_header = stack ? 'max-lg:relative max-lg:basis-full max-lg:whitespace-normal' : '' %}
+{% set stack_value = stack ? 'max-lg:inline-flex max-lg:items-baseline max-lg:gap-inline-xs' : '' %}
+{% set table_attributes = (attributes ?: create_attribute()).addClass(['w-full', 'border-collapse', 'text-body']).addClass(stack ? ['max-lg:block'] : []) %}
+{% if live_sums %}
+  {% set table_attributes = table_attributes
+    .setAttribute('x-data', "{ secs(v) { const m = /^(\\d{1,6})(?::([0-5]\\d))?$/.exec((v || '').trim()); return m ? m[1] * 3600 + (m[2] || 0) * 60 : 0 }, recalc() { const t = {}; this.$root.querySelectorAll('[data-sheet-sums]').forEach((i) => { const d = this.secs(i.value) - Number(i.dataset.sheetStored || 0); i.dataset.sheetSums.split(' ').forEach((k) => { t[k] = (t[k] || 0) + d }) }); this.$root.querySelectorAll('[data-sheet-sum]').forEach((c) => { const s = Math.max(0, Number(c.dataset.sheetSeconds || 0) + (t[c.dataset.sheetSum] || 0)); c.textContent = Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') }) } }")
+    .setAttribute('x-init', 'recalc()')
+    .setAttribute('x-on:input', 'recalc()') %}
+{% endif %}
+<div class="overflow-x-auto max-w-full">
+<table{{ table_attributes }}>
+  <thead{% if stack %} class="max-lg:sr-only"{% endif %}>
+    {#- A SORTABLE HEADER CELL, shaped like Drupal's own `views-view-table`: the cell
+        carries `aria-sort` and the label IS the link that re-sorts, with the
+        indicator after it. That is the affordance a Drupal view's table row has —
+        a view declares `click_sort_column` on its fields and renders through this
+        component — and it is what separates a table from a list here: a list is
+        not a table, and a table without a sort is a list with lines.
 
-          `sort` is ABSENT on a column that cannot be sorted, rather than `none`.
-          `none` means "sortable, not currently the sort column", so an absent value
-          renders plain text and no link — a header link that sorts nothing is worse
-          than no affordance, by the same rule the add action follows.
+        `sort` is ABSENT on a column that cannot be sorted, rather than `none`.
+        `none` means "sortable, not currently the sort column", so an absent value
+        renders plain text and no link — a header link that sorts nothing is worse
+        than no affordance, by the same rule the add action follows.
 
-          The indicator is `chevron-down` rotated for ascending rather than a second
-          symbol: the sprite ships no `chevron-up`, and `collapsible` already rotates
-          a chevron through a class for exactly this reason. It is `aria-hidden`
-          through the icon component, because `aria-sort` on the cell already says
-          what it shows. #}
-      {% set sort_aria = { 'asc': 'ascending', 'desc': 'descending', 'none': 'none' } %}
-      <tr>
+        The indicator is `chevron-down` rotated for ascending rather than a second
+        symbol: the sprite ships no `chevron-up`, and `collapsible` already rotates
+        a chevron through a class for exactly this reason. It is `aria-hidden`
+        through the icon component, because `aria-sort` on the cell already says
+        what it shows. #}
+    {% set sort_aria = { 'asc': 'ascending', 'desc': 'descending', 'none': 'none' } %}
+    <tr>
+      {% for column in columns %}
+        <th class="text-left text-label text-text-light bg-app px-stack py-stack border-b border-border-2 whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }}"
+          {%- if column.sort %} aria-sort="{{ sort_aria[column.sort]|default('none') }}"{% endif %}>
+          {%- if column.sort %}
+            <a data-table-sort class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
+              {{- column.label -}}
+              {%- if column.sort != 'none' %}
+                <span class="inline-flex {{ column.sort == 'asc' ? 'rotate-180' : '' }}">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'xs' }, with_context = false) }}</span>
+              {%- endif -%}
+            </a>
+          {%- else %}{{ column.label }}{% endif -%}
+          {#- The space keeps label and sublabel apart in the header's text. #}
+          {%- if column.sublabel %} <span class="block text-body-strong text-text">{{ column.sublabel }}</span>{% endif -%}
+        </th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody{% if stack %} class="max-lg:block"{% endif %}>
+    {#- ITERATE THE COLUMNS, NOT THE CELLS. The order is the TABLE'S and a row
+        does not get to choose one, so a cell for a column that does not exist is
+        simply never reached and a column with no cell renders an empty `<td>`.
+        That is the difference between a value in the wrong column and a value
+        that is absent, and it is the whole reason the cells are keyed. #}
+    {% for row in rows %}
+      {% set row_classes = ['group', 'transition-colors', 'duration-fast', 'hover:bg-app'] %}
+      {% if row.accent in ['wait', 'critical'] %}{% set row_classes = row_classes|merge(['bg-state-unassigned-tint']) %}{% endif %}
+      {% if stack %}{% set row_classes = row_classes|merge(['max-lg:flex', 'max-lg:flex-wrap', 'max-lg:items-baseline', 'max-lg:py-inline-xs', 'max-lg:border-b', 'max-lg:border-border-2']) %}{% endif %}
+      <tr data-table-row class="{{ row_classes|join(' ') }}"{% if row.url %} data-row-url="{{ row.url }}"{% endif %}>
         {% for column in columns %}
-          <th class="text-left text-label text-text-light bg-app px-stack py-stack border-b border-border-2 whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }}"
-            {%- if column.sort %} aria-sort="{{ sort_aria[column.sort]|default('none') }}"{% endif %}>
-            {%- if column.sort %}
-              <a data-table-sort class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
-                {{- column.label -}}
-                {%- if column.sort != 'none' %}
-                  <span class="inline-flex {{ column.sort == 'asc' ? 'rotate-180' : '' }}">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'xs' }, with_context = false) }}</span>
+          {%- set c = row.cells[column.key]|default(null) -%}
+          {#- A row-header column names its row for assistive technology and
+              stays at the left edge while the table scrolls sideways. #}
+          {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
+          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} px-stack align-middle whitespace-nowrap border-b border-border-2 {{ loop.first ? 'relative pl-stack' : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header : stack_value }} {{ stack_cell }}">
+            {%- if loop.first %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
+            {%- if column.row_header and row.depth is defined -%}
+              {#- A TREE ROW: indented one step per level, its disclosure a plain
+                  link that toggles the row (no script), and a slot of the same
+                  width on a row without children so names stay aligned. #}
+              {%- set indent_map = { 1: 'pl-gutter', 2: 'pl-12', 3: 'pl-18' } -%}
+              <span class="inline-flex items-center gap-inline {{ indent_map[row.depth]|default('') }}">
+                {%- if row.disclosure -%}
+                  <a data-table-disclosure class="inline-flex w-5 max-md:size-touch max-md:items-center justify-center text-text-light no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ row.disclosure.href }}" aria-expanded="{{ row.disclosure.expanded ? 'true' : 'false' }}" aria-label="{{ row.disclosure.expanded ? 'Collapse' : 'Expand' }} {{ c.value|default('') }}">
+                    <span class="inline-flex {{ row.disclosure.expanded ? '' : '-rotate-90' }}">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'xs' }, with_context = false) }}</span>
+                  </a>
+                {%- else -%}
+                  <span class="inline-flex w-5 max-md:w-touch" aria-hidden="true"></span>
                 {%- endif -%}
-              </a>
-            {%- else %}{{ column.label }}{% endif -%}
-            {#- The space keeps label and sublabel apart in the header's text. #}
-            {%- if column.sublabel %} <span class="block text-body-strong text-text">{{ column.sublabel }}</span>{% endif -%}
-          </th>
+                {%- if c %}{{ cells.cell(c) }}{% endif -%}
+                {%- for badge in row.badges|default([]) -%}
+                  {{ include('bb_theme:badge', { label: badge.label, tone: badge.tone|default('neutral') }, with_context = false) }}
+                {%- endfor -%}
+              </span>
+            {%- elseif c %}{% if stack and not column.row_header %}<span class="lg:hidden text-label text-text-light" aria-hidden="true">{{ column.label }}</span>{% endif %}{{ cells.cell(c) }}{% endif -%}
+          </{{ cell_tag }}>
         {% endfor %}
       </tr>
-    </thead>
-    <tbody>
-      {#- ITERATE THE COLUMNS, NOT THE CELLS. The order is the TABLE'S and a row
-          does not get to choose one, so a cell for a column that does not exist is
-          simply never reached and a column with no cell renders an empty `<td>`.
-          That is the difference between a value in the wrong column and a value
-          that is absent, and it is the whole reason the cells are keyed. #}
-      {% for row in rows %}
-        {% set row_classes = ['group', 'transition-colors', 'duration-fast', 'hover:bg-app'] %}
-        {% if row.accent in ['wait', 'critical'] %}{% set row_classes = row_classes|merge(['bg-state-unassigned-tint']) %}{% endif %}
-        <tr data-table-row class="{{ row_classes|join(' ') }}"{% if row.url %} data-row-url="{{ row.url }}"{% endif %}>
-          {% for column in columns %}
-            {%- set c = row.cells[column.key]|default(null) -%}
-            {#- A row-header column names its row for assistive technology and
-                stays at the left edge while the table scrolls sideways. #}
-            {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
-            <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} px-stack align-middle whitespace-nowrap border-b border-border-2 {{ loop.first ? 'relative pl-stack' : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal' : '' }}">
-              {%- if loop.first %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
-              {%- if column.row_header and row.depth is defined -%}
-                {#- A TREE ROW: indented one step per level, its disclosure a plain
-                    link that toggles the row (no script), and a slot of the same
-                    width on a row without children so names stay aligned. #}
-                {%- set indent_map = { 1: 'pl-gutter', 2: 'pl-12', 3: 'pl-18' } -%}
-                <span class="inline-flex items-center gap-inline {{ indent_map[row.depth]|default('') }}">
-                  {%- if row.disclosure -%}
-                    <a data-table-disclosure class="inline-flex w-5 max-md:size-touch max-md:items-center justify-center text-text-light no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ row.disclosure.href }}" aria-expanded="{{ row.disclosure.expanded ? 'true' : 'false' }}" aria-label="{{ row.disclosure.expanded ? 'Collapse' : 'Expand' }} {{ c.value|default('') }}">
-                      <span class="inline-flex {{ row.disclosure.expanded ? '' : '-rotate-90' }}">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'xs' }, with_context = false) }}</span>
-                    </a>
-                  {%- else -%}
-                    <span class="inline-flex w-5 max-md:w-touch" aria-hidden="true"></span>
-                  {%- endif -%}
-                  {%- if c %}{{ cells.cell(c) }}{% endif -%}
-                  {%- for badge in row.badges|default([]) -%}
-                    {{ include('bb_theme:badge', { label: badge.label, tone: badge.tone|default('neutral') }, with_context = false) }}
-                  {%- endfor -%}
-                </span>
-              {%- elseif c %}{{ cells.cell(c) }}{% endif -%}
-            </{{ cell_tag }}>
-          {% endfor %}
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  </div>
-{% endif %}
+    {% endfor %}
+  </tbody>
+</table>
+</div>

@@ -61,7 +61,6 @@ function fixture(options = {}) {
     env: {
       XDG_CACHE_HOME: join(root, 'cache'),
       HOME: join(root, 'home'),
-      MODEL_TOKEN: 'secret',
     },
     logger: { info() {}, warn() {}, error() {}, debug() {} },
     cliRoot: '/opt/cli',
@@ -70,6 +69,7 @@ function fixture(options = {}) {
   });
   const metadata = {
     installCommand: 'install-generic-agent',
+    secrets: { MODEL_TOKEN: 'secret' },
     modelApi: {
       target: 'https://api.example',
       baseUrlEnv: 'MODEL_URL',

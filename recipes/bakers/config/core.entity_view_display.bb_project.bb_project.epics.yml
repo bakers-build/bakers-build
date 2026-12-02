@@ -37,3 +37,4 @@ hidden:
   repository: true
   search_api_excerpt: true
   teams: true
+  visibility: true

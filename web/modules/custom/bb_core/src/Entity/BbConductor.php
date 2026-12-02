@@ -14,6 +14,7 @@ use Drupal\entity\EntityPermissionProvider;
 use Drupal\bb_core\Access\BbConductorAccessControlHandler;
 use Drupal\bb_core\Access\BbOwnerGrantQueryAccessHandler;
 use Drupal\bb_core\Field\ConductorAssignmentEffectiveItemList;
+use Drupal\bb_core\Field\ReferenceCountItemList;
 use Drupal\bb_core\Form\BbConductorActionForm;
 use Drupal\bb_core\Form\BbConductorForm;
 use Drupal\bb_core\Form\BbEntityDetailCardForm;
@@ -211,6 +212,13 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
       ->setDescription(new TranslatableMarkup('The assignment setting in force and its source.'))
       ->setComputed(TRUE)
       ->setClass(ConductorAssignmentEffectiveItemList::class);
+    // The Board row's active ticket count.
+    $fields['open_tickets'] = BaseFieldDefinition::create('integer')
+      ->setLabel(new TranslatableMarkup('Open tickets'))
+      ->setComputed(TRUE)
+      ->setClass(ReferenceCountItemList::class)
+      // Per reader, so not in JSON:API, which caches an entity for all.
+      ->setInternal(TRUE);
     return $fields;
   }
 

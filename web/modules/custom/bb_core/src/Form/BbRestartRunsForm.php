@@ -28,11 +28,11 @@ use Drupal\island\Form\WrappedDialogFormTrait;
 /**
  * Confirms Restart runs on a machine, one conductor or one ticket.
  *
- * A machine or conductor lists its covered tickets, all checked; OK cancels
- * the runs of the checked ones through
- * TicketInterventions::cancelSelectedRuns(), and each ticket gets one fresh
- * run. A ticket confirms its own runs. The posted tickets must still be the
- * covered set, else the dialog re-renders. Only the machine's owner reaches
+ * A machine or conductor lists its covered tickets, all checked; OK restarts
+ * the checked ones through TicketInterventions::restartTickets(), with their
+ * runs as they are at OK, and each ticket gets one fresh run. A ticket
+ * confirms its own runs. The posted tickets must still be the covered set,
+ * else the dialog re-renders. Only the machine's owner reaches
  * a machine or conductor; a ticket's editor reaches the ticket.
  */
 final class BbRestartRunsForm extends EntityForm {
@@ -200,7 +200,7 @@ final class BbRestartRunsForm extends EntityForm {
   }
 
   /**
-   * Cancels the runs of the checked tickets, when the list is still current.
+   * Restarts the checked tickets, when the list is still current.
    *
    * Form API submit handler; the form array is part of its signature.
    *
@@ -223,9 +223,10 @@ final class BbRestartRunsForm extends EntityForm {
       return;
     }
     $checked = $target instanceof BbTicketInterface ? $groups : array_intersect_key($groups, array_filter((array) ($input['tickets'] ?? [])));
-    $runs = $checked === [] ? [] : array_replace(...array_values($checked));
+    $tickets = array_values(array_filter(array_map(static fn (array $runs) => reset($runs)->getTicket(), $checked)));
     try {
-      TicketInterventions::cancelSelectedRuns($runs, $this->currentUser(), TicketInterventions::restartReason($target));
+      $restarted = TicketInterventions::restartTickets($tickets, $this->currentUser(), TicketInterventions::restartReason($target));
+      $runs = $restarted === [] ? [] : array_replace(...array_values($restarted));
     }
     catch (\InvalidArgumentException) {
       $this->messenger()->addError($this->t('This action is not available.'));

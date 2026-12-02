@@ -216,7 +216,7 @@ export function dockerRuntime(
       throw new Error(
         'runtime-docker: allowlist mode requires model API metadata',
       );
-    const source = agent.secrets ?? deps.env;
+    const source = agent.secrets ?? {};
     const credentials: Record<string, string> = {};
     for (const k of Object.keys(api?.auth ?? {}))
       if (source[k]) credentials[k] = source[k] as string;

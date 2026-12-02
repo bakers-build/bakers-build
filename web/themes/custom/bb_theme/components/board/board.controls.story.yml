@@ -248,7 +248,6 @@ slots:
           - type: component
             component: bb_theme:table
             props:
-              variant: ''
               columns:
                 - key: conductor
                   label: Conductor

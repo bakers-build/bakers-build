@@ -592,10 +592,17 @@ final class RankEntityAccessTest extends KernelTestBase {
       'workspace_id' => $workspace->id(),
       'owner_user_id' => $this->worldOwner->id(),
     ]);
+    // A team, so the project is not private to whoever saved it.
+    $team = $this->createEntity('bb_team', [
+      'name' => 'bob-team',
+      'workspace_id' => $workspace->id(),
+      'owner_user_id' => $this->worldOwner->id(),
+    ]);
     $project = $this->createEntity('bb_project', [
       'name' => 'bob-project',
       'group_id' => $group->id(),
       'owner_user_id' => $this->worldOwner->id(),
+      'teams' => [$team->id()],
     ]);
     $ticket = $this->createEntity('bb_ticket', [
       'identifier' => 'T-BOB',

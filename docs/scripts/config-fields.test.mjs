@@ -10,21 +10,19 @@ const PAGES = { connection: 'connection.md', machine: 'machine.md', project: 'pr
 const schemaFile = (name) => JSON.parse(readFileSync(new URL(name, SCHEMAS), 'utf8'))
 
 // Resolve `#/$defs/x` in the current file and `other.schema.json#/$defs/x` across files.
-function resolve(node, file) {
-  while (node.$ref) {
-    const [target, pointer] = node.$ref.split('#')
-    if (target) file = target
-    node = pointer.split('/').slice(1).reduce((value, key) => value[key], schemaFile(file))
-  }
-  return [node, file]
+function resolve(ref, file) {
+  const [target, pointer = ''] = ref.split('#')
+  if (target) file = target
+  return [pointer.split('/').slice(1).reduce((value, key) => value[key], schemaFile(file)), file]
 }
 
 // Every key path the schema allows (`a.b`, `list[].key`) and the paths that take any child key.
 function allowedPaths(kind) {
   const paths = new Set()
   const open = new Set()
-  const walk = (raw, file, prefix) => {
-    const [node, at] = resolve(raw, file)
+  const walk = (node, at, prefix) => {
+    // A `$ref` allows the target's keys, beside the node's own (a slot schema).
+    if (node.$ref) walk(...resolve(node.$ref, at), prefix)
     // An `if` schema allows the keys of both branches.
     const shapes = node.if ? [node.then, node.else].filter(Boolean) : [node]
     for (const shape of shapes) {

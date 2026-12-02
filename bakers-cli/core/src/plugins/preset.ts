@@ -190,6 +190,8 @@ export interface BbPreset<O = unknown> {
    * Merge the entry's `with` when the addon is listed in both scopes (each
    * argument `undefined` when that entry has none). Absent: the machine
    * `with`, when given, replaces the project `with` whole.
+   * @deprecated A merge warns at load; slot keys with the machine's `allow`
+   * replace it for agent and runtime options.
    */
   mergeWith?: (project: unknown, machine: unknown) => unknown;
 

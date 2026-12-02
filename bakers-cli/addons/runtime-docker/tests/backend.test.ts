@@ -110,6 +110,7 @@ const launch = (over: Record<string, unknown> = {}) => ({
   run: { uuid: 'r-uuid', id: 7 },
   harness: 'fake',
   ...agent(),
+  secrets: { MODEL_TOKEN: 'oauth' },
   homePath: join(
     cache,
     'bakers/runtime',
@@ -179,7 +180,16 @@ describe('runtime-docker wrap', () => {
 
   it('refuses without a model credential', async () => {
     const rt = dockerRuntime({}, deps({ env: { XDG_CACHE_HOME: cache } }));
-    await expect(rt.wrap(launch())).rejects.toThrow(/fake hint/);
+    await expect(rt.wrap(launch({ secrets: {} }))).rejects.toThrow(/fake hint/);
+  });
+
+  it('runs the operator image', async () => {
+    const out = await dockerRuntime(
+      { image: 'ghcr.io/acme/php:8.3' },
+      deps(),
+    ).wrap(launch());
+    expect(out.command).toMatch(/^'?docker'? 'run'/);
+    expect(out.command).toContain("'ghcr.io/acme/php:8.3'");
   });
 
   it('requires installation metadata only for the default image', async () => {
@@ -479,6 +489,15 @@ describe('runtime-docker allowlist mode', () => {
     ]);
     expect(out.env.MODEL_TOKEN).toBeUndefined();
     expect(out.command).toContain("'bb-runtime-aaa'");
+  });
+
+  it('takes no credential from the conductor env when no secrets are handed', async () => {
+    const rt = dockerRuntime(allowOpts, fakeDocker({ networks: new Set() }));
+    await rt.toolServerHosts?.();
+    rt.toolsUrl?.('http://127.0.0.1:4242');
+    await expect(rt.wrap(launch({ secrets: undefined }))).rejects.toThrow(
+      'fake hint: set MODEL_TOKEN',
+    );
   });
 
   it('hands the sidecar a file secret through the exec env, never argv', async () => {

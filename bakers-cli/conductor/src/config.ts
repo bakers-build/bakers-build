@@ -3,22 +3,27 @@ import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   type AddonEntry,
+  addonOptionKeys,
   assertSchemaVersion,
   assertValidConfig,
   type BbConnectionConfig,
   discoverAddons,
   discoverScoped,
   findDefaultExportObject,
+  loadAddonPreset,
   loadRunClone,
   type MachineContext,
   machineContextPath,
   matchDelimiter,
+  normalizeEntry,
   readMachineContext,
   resolveConductorSlots,
   resolveModuleEslintStyle,
   scanTopLevelProperties,
   scopeAddons,
   secretsFilePath,
+  slotKeys,
+  slotOptions,
   stemForConfigFile,
 } from '@bakers-build/core';
 import { readBbProjectSelection } from './cli/project-context.js';
@@ -55,6 +60,8 @@ import {
 import type {
   ConductorEngineConfig,
   ConductorFileConfig,
+  OptionSlot,
+  SlotKeyReport,
   SlotSources,
 } from './types.js';
 
@@ -162,6 +169,120 @@ function warnProjectLoosening(
     );
 }
 
+/** One deprecation warning per config file with a top-level `permissions` block. */
+function warnPermissionsDeprecated(path: string, block: unknown): void {
+  if (block !== undefined)
+    console.warn(
+      `warning: ${path}: the top-level permissions block is deprecated; set permissions and sandbox in the machine's agents block (a project's agents block applies only for keys in the machine's agents.allow). Until it is removed, a project permissions block still applies without agents.allow`,
+    );
+}
+
+const pick = (
+  block: unknown,
+  keys: Map<string, unknown>,
+): Record<string, unknown> | undefined =>
+  typeof block === 'object' && block !== null
+    ? Object.fromEntries(Object.entries(block).filter(([key]) => keys.has(key)))
+    : undefined;
+
+/**
+ * Slot keys (`agents` and `runtime` blocks) for the addon instances of each
+ * slot, the warnings for project values the machine's `allow` does not list,
+ * and the report `bakers conductor check` prints.
+ */
+function slotKeysOf(
+  machine: Pick<MachineContext, 'agents' | 'runtime'>,
+  project: RawConfig,
+  paths: { machine: string; project: string },
+) {
+  const blocks = {
+    agent: { name: 'agents', machine: machine.agents, project: project.agents },
+    runtime: {
+      name: 'runtime',
+      machine: machine.runtime,
+      project: project.runtime,
+    },
+  };
+  const keys = { agent: slotKeys('agent'), runtime: slotKeys('runtime') };
+  const readers = {
+    agent: new Map<string, Set<string>>(),
+    runtime: new Map<string, Set<string>>(),
+  };
+  const input = (slot: OptionSlot) => {
+    const { machine: m, project: p } = blocks[slot];
+    return {
+      machine: pick(m, keys[slot]),
+      project: pick(p, keys[slot]),
+      ...(m?.allow ? { allow: m.allow } : {}),
+    };
+  };
+  return {
+    /** The `with` of one instance of `slot`: its own `with` and the slot keys it reads. */
+    with(
+      slot: OptionSlot,
+      spec: string,
+      bases: string[],
+      own: unknown,
+    ): unknown {
+      const declared = addonOptionKeys(spec, bases);
+      // An agent addon without a schema still gets every agent key, so a
+      // machine `permissions` is never silently dropped.
+      const reads = [...keys[slot].keys()].filter((key) =>
+        declared ? declared.has(key) : slot === 'agent',
+      );
+      for (const key of reads) {
+        const set = readers[slot].get(key) ?? new Set<string>();
+        readers[slot].set(key, set.add(spec));
+      }
+      return slotOptions({ keys: reads, entry: own, ...input(slot) }).value;
+    },
+    /** Warn once per rejected project value; the per-key report. */
+    report() {
+      const values: SlotKeyReport[] = [];
+      const rejected: { slot: OptionSlot; key: string; value: unknown }[] = [];
+      for (const slot of ['agent', 'runtime'] as const) {
+        const view = slotOptions({
+          keys: [...keys[slot].keys()],
+          ...input(slot),
+        });
+        const { name } = blocks[slot];
+        for (const { key, value } of view.rejected) {
+          console.warn(
+            `warning: ${paths.project}: ${name}.${key} = ${JSON.stringify(value)} is not applied — ${paths.machine} ${name}.allow does not list ${key}`,
+          );
+          rejected.push({ slot, key, value });
+        }
+        for (const [key, fallback] of keys[slot]) {
+          const set = view.value?.[key];
+          const by = [...(readers[slot].get(key) ?? [])].sort();
+          if (set === undefined && (fallback === undefined || by.length === 0))
+            continue;
+          values.push({
+            slot,
+            key,
+            value: set ?? fallback,
+            source:
+              set === undefined
+                ? 'default'
+                : view.sources[key] === 'project'
+                  ? 'project'
+                  : 'machine',
+            readers: by,
+          });
+        }
+      }
+      return { values, rejected };
+    },
+  };
+}
+
+/** `entry` carrying `value` as its `with` (none when undefined). */
+function withReplaced(entry: AddonEntry, value: unknown): AddonEntry {
+  const { with: _with, ...rest } =
+    typeof entry === 'string' ? { use: entry } : entry;
+  return value === undefined ? rest : { ...rest, with: value };
+}
+
 /** One warning per shared sandbox key a harness cannot express. */
 function warnNotApplied(candidates: AgentCandidate[]): void {
   const seen = new Set<string>();
@@ -182,6 +303,7 @@ type RawConfig = {
   addons?: unknown;
   permissions?: unknown;
   runtime?: unknown;
+  agents?: Record<string, unknown>;
   server?: unknown;
   executor?: unknown;
   worktree?: unknown;
@@ -411,6 +533,8 @@ async function loadRuntimeCatalog(
   machine: MachineContext['runtime'],
   project: { enabled?: string[]; default?: string } | undefined,
   bases: string[],
+  /** An entry's `with` with the runtime slot keys it reads. */
+  slotWith: (use: string, own: unknown) => unknown,
 ): Promise<SlotCatalog<RuntimePlugin>> {
   const entries: Record<string, RuntimePlugin> = { system: hostRuntime };
   if (preset) entries[preset.id] = preset;
@@ -419,12 +543,13 @@ async function loadRuntimeCatalog(
       throw new Error(
         "runtime catalog: alias 'system' is reserved for the built-in host runtime",
       );
+    const options = slotWith(entry.use, entry.with);
     const found = narrowConductorContributions(
       await discoverAddons(
         [
           {
             use: entry.use,
-            ...(entry.with !== undefined ? { with: entry.with } : {}),
+            ...(options !== undefined ? { with: options } : {}),
           },
         ],
         'conductor',
@@ -595,6 +720,12 @@ export async function loadConductorConfig(
     machine: sharedSecurityOf(machineCtx, 'machine', machineContextPath()),
   };
   warnProjectLoosening(configPath, sharedSecurity.project);
+  warnPermissionsDeprecated(configPath, config.permissions);
+  warnPermissionsDeprecated(machineContextPath(), machineCtx.permissions);
+  const slotKeyOptions = slotKeysOf(machineCtx, config, {
+    machine: machineContextPath(),
+    project: configPath,
+  });
   const agentGlobals = { [SHARED_SECURITY_KEY]: sharedSecurity };
   const { addons: effectiveAddons } = await scopeAddons([
     {
@@ -610,8 +741,28 @@ export async function loadConductorConfig(
       bases: addonBases,
     },
   ]);
+  // Each agent and runtime addon gets the slot keys it reads in its `with`.
+  // shortcut: an addon a preset brings along nested gets none; pass them on
+  // when a bundle preset ships an agent or runtime.
+  const slotted = await Promise.all(
+    effectiveAddons.map(async (addon) => {
+      // A retired entry keeps its spec as key; discovery warns and skips it.
+      if (!isAbsolute(addon.key)) return addon;
+      const { spec, opts } = normalizeEntry(addon.entry);
+      const { preset } = await loadAddonPreset(spec, addon.bases);
+      const slot: OptionSlot | undefined =
+        typeof preset.agents === 'function'
+          ? 'agent'
+          : typeof preset.runtimes === 'function'
+            ? 'runtime'
+            : undefined;
+      if (!slot) return addon;
+      const options = slotKeyOptions.with(slot, spec, addon.bases, opts);
+      return { ...addon, entry: withReplaced(addon.entry, options) };
+    }),
+  );
   const discovered = narrowConductorContributions(
-    await discoverScoped(effectiveAddons, 'conductor', { agentGlobals }),
+    await discoverScoped(slotted, 'conductor', { agentGlobals }),
   );
   const wired = resolveConductorSlots(discovered);
   // The schema has checked the shape; the list is the project's alone.
@@ -624,6 +775,7 @@ export async function loadConductorConfig(
     machineCtx.runtime,
     projectRuntime,
     machineBases,
+    (use, own) => slotKeyOptions.with('runtime', use, machineBases, own),
   ).catch((error: Error) => {
     throw new Error(`${configPath}: ${error.message}`);
   });
@@ -759,12 +911,18 @@ export async function loadConductorConfig(
       (typeof entry.alias !== 'string' || !entry.alias.trim())
     )
       throw new Error(`agents.catalog[${index}].alias must be non-empty`);
+    const options = slotKeyOptions.with(
+      'agent',
+      harness,
+      machineBases,
+      entry.with,
+    );
     const contribution = narrowConductorContributions(
       await discoverAddons(
         [
           {
             use: harness,
-            ...(entry.with !== undefined ? { with: entry.with } : {}),
+            ...(options !== undefined ? { with: options } : {}),
           },
         ],
         'conductor',
@@ -878,10 +1036,15 @@ export async function loadConductorConfig(
     console.warn(
       "select_agent in the project config is deprecated; the machine config's select replaces it.",
     );
+  const slotReport = slotKeyOptions.report();
   return {
     ...(remote ? { remote } : {}),
     slot_sources: slotSources,
     slot_packages: slotPackages,
+    slot_options: slotReport.values,
+    ...(slotReport.rejected.length > 0
+      ? { slot_options_rejected: slotReport.rejected }
+      : {}),
     executor,
     agents: candidates,
     enabled_agents: enabledAgents,

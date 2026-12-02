@@ -196,6 +196,13 @@ final class ServiceAccountCreateForm extends WrappedDialogFormBase {
       '#required' => TRUE,
       '#picker_region' => 'lines',
     ];
+    $form['provisioner'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('May provision service accounts'),
+      '#description' => $this->t('Lets this account create service accounts in teams it owns, add them to those teams and manage their keys through the bakers tools. Cannot be changed later.'),
+      '#default_value' => FALSE,
+      '#picker_region' => 'lines',
+    ];
     $form['actions'] = [
       '#type' => 'actions',
       'cancel' => [
@@ -279,6 +286,7 @@ final class ServiceAccountCreateForm extends WrappedDialogFormBase {
           (string) $form_state->getValue('expires'),
           $this->currentUserProxy,
           (string) $form_state->getValue('key_label'),
+          (bool) $form_state->getValue('provisioner'),
         );
       }
       catch (\Throwable $error) {

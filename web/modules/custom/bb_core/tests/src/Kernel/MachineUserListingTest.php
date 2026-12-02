@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Database\Database;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
@@ -243,6 +244,8 @@ final class MachineUserListingTest extends KernelTestBase {
     $view->setArguments([(string) $this->accounts['lead']->id()]);
     $view->preExecute();
     $view->execute();
+    // Entity rows are built in pre-render, as View::render() does.
+    $view->style_plugin->preRender($view->result);
     $build = $view->style_plugin->render();
     $html = (string) $this->container->get('renderer')->renderInIsolation($build);
     $item = $this->itemNamed($html, 'Alpha');
@@ -259,14 +262,48 @@ final class MachineUserListingTest extends KernelTestBase {
   }
 
   /**
+   * A page of machines reads every last run in one query.
+   */
+  public function testLastRunsAreOneQueryForThePage(): void {
+    $this->installShippedView('views.view.machines');
+    $this->create('bb_conductor', [
+      'conductor_id' => 'foreign-node',
+      'label' => 'Foreign node',
+      'machine' => $this->foreign->id(),
+      'owner_user_id' => $this->accounts['lead']->id(),
+      'last_seen' => $this->container->get('datetime.time')->getRequestTime() - 3600,
+    ]);
+    $this->container->get('account_switcher')->switchTo($this->accounts['lead']);
+
+    $view = Views::getView('machines');
+    $view->setDisplay('user_list');
+    $view->setArguments([(string) $this->accounts['lead']->id()]);
+    $view->preExecute();
+    $view->execute();
+    self::assertCount(2, $view->result);
+
+    Database::startLog('last-runs');
+    $view->style_plugin->preRender($view->result);
+    $build = $view->style_plugin->render();
+    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    $maxima = array_filter(
+      Database::getLog('last-runs'),
+      static fn (array $entry): bool => str_contains($entry['query'], 'MAX(') && str_contains($entry['query'], 'last_seen'),
+    );
+    self::assertCount(1, $maxima);
+    self::assertSame(2, substr_count($html, 'Last run'));
+  }
+
+  /**
    * The listing name field links to the product canonical.
    */
   public function testListingNameLinksToTheEntity(): void {
     $this->installShippedView('views.view.machines');
-    $view = $this->container->get('entity_type.manager')->getStorage('view')->load('machines');
-    self::assertNotNull($view);
-    $fields = $view->get('display')['default']['display_options']['fields'];
-    self::assertTrue($fields['name']['settings']['link_to_entity']);
+    // The row is the machine in its list-item display.
+    $display = $this->container->get('entity_type.manager')->getStorage('entity_view_display')->load('bb_machine.bb_machine.list_item');
+    self::assertNotNull($display);
+    $name = $display->getThirdPartySetting('display_builder', 'sources')[0]['source']['component']['slots']['headline']['sources'][0]['source']['component']['slots']['value']['sources'][0]['source']['field:bb_machine:bb_machine:name']['value']['sources'][0]['source'];
+    self::assertTrue($name['settings']['link_to_entity']);
   }
 
   /**

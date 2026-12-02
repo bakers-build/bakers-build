@@ -1,7 +1,8 @@
 component: bb_theme:form_check
 name: Radio
 props:
-  type: radio
+  attributes:
+    type: radio
   id: edit-density-compact
   name: density
   value: compact

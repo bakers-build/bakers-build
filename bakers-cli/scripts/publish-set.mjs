@@ -1,5 +1,24 @@
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-const { valid, gt } = createRequire(new URL('../core/package.json', import.meta.url))('semver');
+const { valid, gt, parse } = createRequire(new URL('../core/package.json', import.meta.url))('semver');
+
+// A stable release on main can publish and move next while a next run waits to publish its plan;
+// only then is the plan re-allocated, so a rerun otherwise resumes the same immutable version.
+export async function releaseVersion(version, channel, names, registry) {
+  if (channel !== 'next') return version;
+  let stale = false;
+  for (const name of names) {
+    const latest = await registry.current(name, 'latest');
+    if (valid(latest) && gt(latest, version)) stale = true;
+  }
+  if (!stale) return version;
+  const versions = [];
+  for (const name of names) versions.push(...(await registry.versions(name)));
+  const { major, minor, patch } = parse(version);
+  return execFileSync(process.execPath, [new URL('./next-version.mjs', import.meta.url).pathname, `${major}.${minor}.${patch}`], {
+    input: JSON.stringify(versions), encoding: 'utf8',
+  }).trim();
+}
 
 export async function publishSet(packages, version, channel, registry) {
   if (!valid(version) || !['next', 'latest'].includes(channel) || packages.length === 0)

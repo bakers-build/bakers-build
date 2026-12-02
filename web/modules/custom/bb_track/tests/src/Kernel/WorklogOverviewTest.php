@@ -13,6 +13,7 @@ use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\Form\WorklogWeekForm;
@@ -129,7 +130,7 @@ final class WorklogOverviewTest extends KernelTestBase {
       'bb_team',
       'bb_project',
       'bb_ticket',
-      'bb_track_submission', 'bb_track_account', 'bb_track_worklog',
+      'bb_track_submission', 'bb_track_account', 'bb_track_billing_sheet', 'bb_track_worklog',
     ] as $entity_type_id) {
       $this->installEntitySchema($entity_type_id);
     }
@@ -697,6 +698,53 @@ final class WorklogOverviewTest extends KernelTestBase {
       'date' => '2026-10-06',
     ]);
     self::assertSame('48:00', $this->total($view));
+  }
+
+  /**
+   * Billed rows show the badge and lock; drafts show none.
+   */
+  public function testBilledRowsShowTheBadgeAndLock(): void {
+    $billed = $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $draft = $this->createRecorded($this->employee, ['work_date' => '2026-10-06', 'duration_seconds' => 1800]);
+    $this->putInSheet($billed, 'billed', 'INV-7');
+    $this->putInSheet($draft, 'draft', NULL);
+    $week = $this->renderView($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05']));
+    self::assertStringContainsString('billed · INV-7', $week);
+    self::assertStringNotContainsString('name="cells[2026-10-05:' . $this->projectP->id() . ':0][duration]"', $week);
+    self::assertStringContainsString('name="cells[2026-10-06:' . $this->projectP->id() . ':0][duration]"', $week);
+    $day = $this->renderView($this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-05']));
+    self::assertStringContainsString('billed · INV-7', $day);
+    self::assertStringNotContainsString(Url::fromRoute('bb_track.worklog.edit', ['bb_track_worklog' => $billed->uuid()])->toString(), $day);
+    $draft_day = $this->renderView($this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-06']));
+    self::assertStringNotContainsString('billed', $draft_day);
+  }
+
+  /**
+   * A reference with markup characters is escaped exactly once.
+   */
+  public function testBilledBadgeEscapesTheReferenceOnce(): void {
+    $billed = $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $this->putInSheet($billed, 'billed', 'A&B');
+    foreach (['week', 'day'] as $mode) {
+      $html = $this->renderView($this->overview($this->employee, ['mode' => $mode, 'date' => '2026-10-05']));
+      self::assertStringContainsString('billed · A&amp;B', $html, $mode);
+      self::assertStringNotContainsString('A&amp;amp;B', $html, $mode);
+    }
+  }
+
+  /**
+   * The day list is tagged with its sheets (billing saves only the sheet).
+   */
+  public function testDayListCarriesTheSheetCacheTag(): void {
+    $entry = $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $this->putInSheet($entry, 'draft', NULL);
+    $build = $this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-05'])->render('page');
+    $this->container->get('renderer')->renderInIsolation($build);
+    $fresh = Worklog::load($entry->id());
+    self::assertInstanceOf(Worklog::class, $fresh);
+    $sheet = $fresh->get('billing_sheet_id')->entity;
+    self::assertNotNull($sheet);
+    self::assertContains($sheet->getCacheTags()[0], $build['#cache']['tags']);
   }
 
   /**
@@ -1324,6 +1372,27 @@ final class WorklogOverviewTest extends KernelTestBase {
   }
 
   /**
+   * Puts a worklog in a sheet of the given state, as the billing service would.
+   */
+  private function putInSheet(Worklog $entry, string $state, ?string $reference): void {
+    $sheet = BillingSheet::create([
+      'workspace_id' => $this->workspace->id(),
+      'account_id' => 1,
+      'number' => 'BS-2026-' . $entry->id(),
+      'sequence' => $entry->id(),
+      'period_from' => '2026-10-01',
+      'period_to' => '2026-10-31',
+      'state' => $state,
+      'external_reference' => $reference,
+      'owner_user_id' => $this->employee->id(),
+    ]);
+    $sheet->save();
+    $this->container->get('database')->update('bb_track_worklog')
+      ->fields(['billing_sheet_id' => $sheet->id()])->condition('id', $entry->id())->execute();
+    $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache([$entry->id()]);
+  }
+
+  /**
    * Creates a group in a workspace.
    */
   private function createGroup(string $name, ?BbWorkspaceInterface $workspace = NULL): BbGroupInterface {
@@ -1343,6 +1412,13 @@ final class WorklogOverviewTest extends KernelTestBase {
    * Creates a project in a group.
    */
   private function createProject(string $key, BbGroupInterface $group): BbProjectInterface {
+    // A team, so the project is not private to the world owner.
+    $team = $this->container->get('entity_type.manager')->getStorage('bb_team')->create([
+      'name' => $key . ' crew',
+      'workspace_id' => $group->get('workspace_id')->target_id,
+      'owner_user_id' => $this->worldOwner->id(),
+    ]);
+    $team->save();
     $project = $this->container->get('entity_type.manager')
       ->getStorage('bb_project')
       ->create([
@@ -1350,6 +1426,7 @@ final class WorklogOverviewTest extends KernelTestBase {
         'key' => $key,
         'owner_user_id' => $this->worldOwner->id(),
         'group_id' => $group->id(),
+        'teams' => [$team->id()],
       ]);
     $project->save();
     self::assertInstanceOf(BbProjectInterface::class, $project);

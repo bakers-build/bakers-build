@@ -16,6 +16,8 @@ export type AgentRoutes = Record<string, Record<string, string>>;
 
 /** Optional host-local overlays and selection policy for addon-derived agents. */
 export interface MachineAgentPolicy {
+  /** Agent slot keys the project's `agents` block may set. */
+  allow?: string[];
   catalog?: MachineAgentEntry[];
   enabled?: string[];
   disabled?: string[];
@@ -26,6 +28,8 @@ export interface MachineAgentPolicy {
 
 /** Where runs start: runtime entries chosen per ticket. */
 export interface MachineRuntimePolicy {
+  /** Runtime slot keys the project's `runtime` block may set. */
+  allow?: string[];
   catalog?: { alias: string; use: string; with?: unknown }[];
   routes?: AgentRoutes;
   /** `(aliases, ticket) => alias`; replaces the default runtime order. */

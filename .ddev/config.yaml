@@ -17,6 +17,12 @@ web_environment:
   - KEYTEC_REGISTRY_WRITE_TOKEN=
 omit_containers: [ddev-ssh-agent]
 corepack_enable: true
+# Storybook (`provision_exec designbook start`) at https://<project>.ddev.site:6007.
+web_extra_exposed_ports:
+  - name: storybook
+    container_port: 6006
+    http_port: 6005
+    https_port: 6007
 
 # Key features of DDEV's config.yaml:
 

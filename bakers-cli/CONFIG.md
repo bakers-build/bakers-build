@@ -17,13 +17,19 @@ Interactive conductor starts may offer to install a newer CLI and migrate config
 The prompt, cache window, rerun, and `--no-update-check` opt-out are in
 [Update bakers.build](../docs/configuration/machine/updates.md).
 
+Slot keys: the machine's `agents` and `runtime` blocks set options such as `permissions` or the
+Docker `image` for every addon of that slot that reads them. A project's blocks of the same name
+apply only for keys in the machine's `agents.allow` or `runtime.allow`. The top-level `permissions`
+block and a preset `mergeWith` are deprecated. See
+[Slot keys](../docs/configuration/slot-catalogs.md#slot-keys).
+
 A project declares the agent plugins every run installs in `marketplaces`; see
 [Agent plugins](../docs/configuration/project.md#agent-plugins).
 
 Conductor lifecycle hooks, including `on_freeze` and `on_resume`, are in
-[Hooks](../docs/provision/hooks.md).
+[Hooks](../docs/provision/add-lifecycle-hooks.md).
 
-[Command reference](../docs/configuration/clients/cli.md) · [Addon contracts](../docs/addons/build/contracts.md)
+[Command reference](../docs/configuration/clients/cli.md) · [Addon contracts](../docs/addons/build/addon-api-reference.md)
 
 Grok uses the Grok CLI's default model unless explicitly pinned. Configure the pin in
-`machine.config.js`; see [Harnesses](../docs/agents/reference.md#harnesses).
+`machine.config.js`; see [Harnesses](../docs/agents/agent-policy-reference.md#harnesses).

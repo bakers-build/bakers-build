@@ -1,0 +1,4 @@
+component: bb_theme:meter
+name: Unknown
+props:
+  label: Unknown capacity

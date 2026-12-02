@@ -244,7 +244,14 @@ final class CompositeStatisticsResourceTest extends KernelTestBase {
     foreach (['north' => $north, 'south' => $south] as $name => $workspace) {
       $group = $storage->getStorage('bb_group')->create(['name' => $name, 'workspace_id' => $workspace->id()]);
       $group->save();
-      $projects[$name] = $storage->getStorage('bb_project')->create(['name' => $name, 'group_id' => $group->id()]);
+      // A team, so the project is not private to whoever saved it.
+      $team = $storage->getStorage('bb_team')->create(['name' => $name, 'workspace_id' => $workspace->id()]);
+      $team->save();
+      $projects[$name] = $storage->getStorage('bb_project')->create([
+        'name' => $name,
+        'group_id' => $group->id(),
+        'teams' => [$team->id()],
+      ]);
       $projects[$name]->save();
     }
     $account = $this->account('workspace-reader', ['view bakers figure workspace_closed']);

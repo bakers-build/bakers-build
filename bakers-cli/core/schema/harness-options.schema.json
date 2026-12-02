@@ -22,12 +22,7 @@
       "description": "Reasoning effort the agent runs at."
     },
     "permissions": {
-      "enum": [
-        "sandbox",
-        "system",
-        "yolo",
-        "custom"
-      ],
+      "enum": ["sandbox", "system", "yolo", "custom"],
       "description": "Permission mode: how strictly a run starts; see the addon's Security section.",
       "default": "system"
     },

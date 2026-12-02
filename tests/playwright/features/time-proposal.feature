@@ -91,6 +91,19 @@ Feature: AI proposals are reviewed before anything is booked
     And the proposal is "draft"
     And the submission total is "1:15"
 
+  Scenario: Every submission time stays visible on a phone
+    Given I use a phone-sized screen
+    And the AI proposes "1:00" on "2027-10-04" and "0:30" on "2027-10-05" for project "Time capture"
+    When I open the submission canonical
+    Then the page does not scroll sideways
+    And every submission time and total is on screen and uncovered
+    And every submission entry title is on screen
+    When I change the first submission entry to "0:45" described as "Reviewed on a phone"
+    Then the submission total is "1:15"
+    When I save the submission
+    Then the page shows "2 entries recorded"
+    And the submission total is "1:15"
+
   Scenario: A stale submission form cannot overwrite a concurrent correction
     Given the AI proposes "1:00" on "2027-02-01" and "0:30" on "2027-02-15" for project "Time capture"
     When I open the submission canonical

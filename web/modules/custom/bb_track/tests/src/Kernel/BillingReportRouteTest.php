@@ -92,12 +92,12 @@ final class BillingReportRouteTest extends WorkTimeTestBase {
   }
 
   /**
-   * The Insights tabs read Overview, then Billing report.
+   * The Insights tabs read Overview, Billing report, then Billing sheets.
    */
   public function testTabSitsAfterOverview(): void {
     $tasks = $this->container->get('plugin.manager.menu.local_task')->getLocalTasksForRoute(self::ROUTE)[0];
     uasort($tasks, static fn($left, $right): int => $left->getWeight() <=> $right->getWeight());
-    self::assertSame(['Overview', 'Billing report'], array_values(array_map(static fn($task): string => (string) $task->getTitle(), $tasks)));
+    self::assertSame(['Overview', 'Billing report', 'Billing sheets'], array_values(array_map(static fn($task): string => (string) $task->getTitle(), $tasks)));
   }
 
   /**

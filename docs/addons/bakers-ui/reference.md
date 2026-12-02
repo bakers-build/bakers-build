@@ -49,7 +49,7 @@ Navigation has six tab scopes. Tabbed screens show the bar for their current sco
 
 **A list only opens.** `Enter` (or a click) opens the row's own detail; no key acts on a row. The ticket **Addons** tab is the exception.
 
-Run detail has no bar; `Esc` returns to the preceding screen. An addon places a tab with `weight` or `before`/`after` anchors: see [Adding a screen as a tab](/addons/bakers-ui/tabs) and [Addons](/addons/configure).
+Run detail has no bar; `Esc` returns to the preceding screen. An addon places a tab with `weight` or `before`/`after` anchors: see [Adding a screen as a tab](/addons/bakers-ui/tabs) and [Addons](/addons/configure-addons).
 
 **Every bar is drawn in the same row**, under the header box, and is clickable where it is drawn and only at its own level: on root **Projects** a click at the column where the project bar's `Runs` would sit is inert, because that bar is not there. On the ticket screen the same column may fall inside ` Runs `, opening that tab, but still reaches no project screen. Workspace Member **Overview** shows the person's username, position and About me.
 
@@ -96,7 +96,7 @@ Each cancel or restart asks first in the same confirmation dialog. Its buttons *
 | `r` restart runs | Overview, Planning and History of an open ticket that is not frozen | Cancels the ticket's `claimed` or `running` runs and its newest run when that failed; the dialog names them, or says there is no run to restart. |
 | `r` restart runs | Overview of a machine you own, or of its conductor | Lists the tickets with such runs, all checked, frozen ones left out; OK cancels the runs of the checked tickets, noting `cancelled by <you>: Restart runs (<level> <name>)` in the error log, and each ticket gets one fresh run. Offline, cleanup and fresh runs follow its next start. |
 
-Every cancel and restart goes through the site tools `bakers_run_list` (`restartable`) and `bakers_run_cancel`. If the tickets changed since the dialog opened, OK cancels nothing and asks you to open it again.
+The dialogs list through `bakers_run_list` (`restartable`); Cancel run uses `bakers_run_cancel`, Restart runs `bakers_ticket_restart`, which restarts the checked tickets as they are at OK.
 
 ## The conductor sections
 

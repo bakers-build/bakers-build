@@ -5,7 +5,6 @@ props:
   workspace_initials: KT
   workspace_color: running
   multiple: true
-  collapsed: false
 slots:
   workspace_panel:
     - type: element

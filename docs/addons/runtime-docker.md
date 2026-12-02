@@ -1,6 +1,6 @@
 # Docker runtime
 
-**Experimental**, unreleased on `next` (13 November 2026). Review [limits](/agents/isolation#experimental-runtimes-known-limits).
+**Experimental**, unreleased on `next` (13 November 2026). Review [limits](/agents/isolation-models#experimental-runtimes-known-limits).
 
 `@bakers-build/addon-runtime-docker` fills the [`runtime` slot](/addons/slots#runtime-where-a-run-starts),
 starting each run in a container at host paths. Machine scope:
@@ -11,12 +11,19 @@ starting each run in a container at host paths. Machine scope:
 
 ## Before the first run
 
-- The agent declares `installCommand`; its first run builds the versioned image. `with.image` supplies an installed agent instead.
+- `image` ([slot key](/configuration/slot-catalogs#slot-keys)) supplies an installed agent; otherwise the first run builds one from `installCommand`.
 - Set the agent credential in the [secrets file](/configuration/machine#secrets-file): Claude uses `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. A container cannot use the host login.
 
 ## Options
 
 <!-- @options @bakers-build/addon-runtime-docker -->
+
+```js
+// ~/.bakers/machine.config.js
+runtime: { image: 'ghcr.io/acme/base:1', allow: ['image'] },
+// .bakers/project.config.js
+runtime: { image: 'ghcr.io/acme/php:8.3' },
+```
 
 ## What a run sees
 

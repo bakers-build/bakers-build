@@ -10,11 +10,14 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\EntityViewBuilder;
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\bb_core\Field\ReferenceCountItemList;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\views\EntityViewsData;
 use Drupal\bb_core\Access\BbProjectAccessControlHandler;
 use Drupal\bb_core\Field\EnvironmentsItemList;
 use Drupal\bb_core\Field\OriginSourcesItemList;
+use Drupal\bb_core\Field\VisibilityItemList;
 use Drupal\entity\EntityPermissionProvider;
 use Drupal\bb_core\Routing\BbProjectRouteProvider;
 use Drupal\bb_core\Form\BbProjectCreateForm;
@@ -162,12 +165,11 @@ final class BbProject extends BbContentEntityBase implements BbProjectInterface,
       ->setLabel(new TranslatableMarkup('Coder config'));
     // `teams` carries access: a project is visible to the members of a team
     // named here (or a see-all workspace admin), and `create bb_project` is
-    // checked against these teams. Required enforces "at least one team";
-    // BbWorkspaceScope keeps every item inside the actor's tenancy.
+    // checked against these teams. No team makes the project private to its
+    // owner; BbWorkspaceScope keeps every item inside the actor's tenancy.
     $fields['teams'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Teams'))
-      ->setDescription(new TranslatableMarkup('The teams this project belongs to. A project belongs to at least one team; visibility and the right to create a project both flow from team membership.'))
-      ->setRequired(TRUE)
+      ->setDescription(new TranslatableMarkup('The teams this project belongs to. Visibility and the right to create a project flow from team membership. A project with no team is private: only its owner sees it.'))
       ->setSetting('target_type', 'bb_team')
       ->setSetting('handler', 'bb_in_entity_workspace')
       ->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED)
@@ -200,6 +202,33 @@ final class BbProject extends BbContentEntityBase implements BbProjectInterface,
     $fields['owner_user_id'] = static::ownerBaseFieldDefinition()
       ->setSetting('handler', 'bb_assignee_in_ticket_workspace')
       ->setRequired(TRUE);
+    // The "Private" badge of the listing row and the page header.
+    $fields['visibility'] = BaseFieldDefinition::create('list_string')
+      ->setLabel(new TranslatableMarkup('Visibility'))
+      ->setSetting('allowed_values', ['private' => 'Private'])
+      ->setComputed(TRUE)
+      ->setClass(VisibilityItemList::class)
+      ->setInternal(TRUE)
+      ->setDisplayConfigurable('view', TRUE);
+    // The listing row's ticket counts.
+    $fields['open_tickets'] = BaseFieldDefinition::create('integer')
+      ->setLabel(new TranslatableMarkup('Open tickets'))
+      ->setComputed(TRUE)
+      ->setClass(ReferenceCountItemList::class)
+      // Per reader, so not in JSON:API, which caches an entity for all.
+      ->setInternal(TRUE);
+    $fields['conductor_tickets'] = BaseFieldDefinition::create('integer')
+      ->setLabel(new TranslatableMarkup('Open tickets with a conductor'))
+      ->setComputed(TRUE)
+      ->setClass(ReferenceCountItemList::class)
+      // Per reader, so not in JSON:API, which caches an entity for all.
+      ->setInternal(TRUE);
+    $fields['closed_tickets'] = BaseFieldDefinition::create('integer')
+      ->setLabel(new TranslatableMarkup('Closed tickets'))
+      ->setComputed(TRUE)
+      ->setClass(ReferenceCountItemList::class)
+      // Per reader, so not in JSON:API, which caches an entity for all.
+      ->setInternal(TRUE);
 
     return $fields;
   }
@@ -275,6 +304,20 @@ final class BbProject extends BbContentEntityBase implements BbProjectInterface,
     }
 
     return $teams;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function isPrivate(): bool {
+    return $this->get('teams')->isEmpty();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function isPrivateFrom(AccountInterface $account): bool {
+    return $this->isPrivate() && (int) $this->getOwnerId() !== (int) $account->id();
   }
 
   /**

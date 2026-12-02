@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * The "Active conductors" table below the project Board.
+ * The "Active conductors" list below the project Board.
  *
  * BAKERS-55 AC-19: `view.conductors.board` lists the project's active
  * conductors with their open tickets and load, ignoring the Board's filters;
@@ -53,7 +53,7 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
   private ContentEntityInterface $elsewhere;
 
   /**
-   * The workspace member who views the table.
+   * The workspace member who views the list.
    */
   private UserInterface $member;
 
@@ -95,8 +95,20 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
 
     $workspace = $this->create('bb_workspace', ['name' => 'bakers.build', 'slug' => 'bakers']);
     $group = $this->create('bb_group', ['name' => 'Group', 'workspace_id' => $workspace->id()]);
-    $this->project = $this->create('bb_project', ['name' => 'Main', 'key' => 'BB', 'group_id' => $group->id()]);
-    $this->elsewhere = $this->create('bb_project', ['name' => 'Else', 'key' => 'ELSE', 'group_id' => $group->id()]);
+    // A team, so neither project is private to whoever saved it.
+    $team = $this->create('bb_team', ['name' => 'Crew', 'workspace_id' => $workspace->id()]);
+    $this->project = $this->create('bb_project', [
+      'name' => 'Main',
+      'key' => 'BB',
+      'group_id' => $group->id(),
+      'teams' => [$team->id()],
+    ]);
+    $this->elsewhere = $this->create('bb_project', [
+      'name' => 'Else',
+      'key' => 'ELSE',
+      'group_id' => $group->id(),
+      'teams' => [$team->id()],
+    ]);
 
     $this->member = $this->account('member');
     $this->addMembership($workspace, $this->member, ['lead']);
@@ -146,7 +158,7 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
   public function testLoadReadsUnknownCapacityWithoutMachine(): void {
     $this->conductor('Alpha', $this->project, ['reported_load' => 2]);
 
-    $load = $this->cell('Alpha', 'Load');
+    $load = $this->cell('Alpha', 'utilization');
 
     self::assertSame('Unknown capacity', trim($load->text()));
     self::assertCount(1, $load->filter('[data-utilization="unknown"]'));
@@ -167,14 +179,14 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
     ]);
     $this->conductor('Alpha', $this->project, ['machine' => $machine->id()]);
 
-    $load = $this->cell('Alpha', 'Load');
+    $load = $this->cell('Alpha', 'utilization');
 
     self::assertSame('0 / 0 parallel runs', trim($load->text()));
     self::assertCount(0, $load->filter('meter, svg'), 'No bar without a capacity.');
   }
 
   /**
-   * With a machine, Load is the table's meter cell: a bar and its words.
+   * With a machine, Load is the row's meter cell: a bar and its words.
    */
   public function testLoadShowsParallelRunsWithMachine(): void {
     $machine = $this->create('bb_machine', [
@@ -186,7 +198,7 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
     ]);
     $this->conductor('Alpha', $this->project, ['machine' => $machine->id()]);
 
-    $load = $this->cell('Alpha', 'Load');
+    $load = $this->cell('Alpha', 'utilization');
 
     self::assertSame('2 / 3 parallel runs', trim($load->text()));
     self::assertCount(1, $load->filter('[data-utilization="partial"]'));
@@ -194,6 +206,25 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
     $bar = $load->filter('svg[aria-hidden="true"] rect');
     self::assertCount(2, $bar, 'The track and the filled share.');
     self::assertSame('67', $bar->eq(1)->attr('width'));
+  }
+
+  /**
+   * A conductor that never sent a heartbeat reads "Never" on both lists.
+   */
+  public function testLastHeartbeatReadsNeverWithoutHeartbeat(): void {
+    $machine = $this->create('bb_machine', [
+      'name' => 'Host',
+      'host_key' => 'host-never',
+      'owner_user_id' => $this->member->id(),
+      'max_parallel' => 1,
+      'current_load' => 0,
+    ]);
+    $this->conductor('Alpha', $this->project, ['machine' => $machine->id()]);
+
+    foreach (['board' => $this->project->id(), 'machine_conductors' => $machine->id()] as $display => $argument) {
+      $cell = $this->cell('Alpha', 'last_seen', $display, (string) $argument);
+      self::assertSame('Last heartbeat Never', preg_replace('/\s+/', ' ', trim($cell->text())), $display);
+    }
   }
 
   /**
@@ -206,8 +237,8 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
     $this->ticket($alpha, FALSE);
     $this->ticket($alpha, TRUE);
 
-    self::assertSame('2', trim($this->cell('Alpha', 'Active tickets')->text()));
-    self::assertSame('0', trim($this->cell('Beta', 'Active tickets')->text()));
+    self::assertSame('2', trim($this->cell('Alpha', 'open_tickets')->text()));
+    self::assertSame('0', trim($this->cell('Beta', 'open_tickets')->text()));
   }
 
   /**
@@ -221,35 +252,33 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
   }
 
   /**
-   * Renders the board display for the project; the table is its only content.
+   * Renders a display for its argument, by default the project's board.
    */
-  private function table(): Crawler {
-    $build = Views::getView('conductors')->executeDisplay('board', [(string) $this->project->id()]);
+  private function table(string $display = 'board', ?string $argument = NULL): Crawler {
+    $build = Views::getView('conductors')->executeDisplay($display, [$argument ?? (string) $this->project->id()]);
     $html = $build === NULL ? '' : (string) $this->container->get('renderer')->renderInIsolation($build);
     return new Crawler($html);
   }
 
   /**
-   * The conductor names of the rows, from the first column.
+   * The conductor names of the rows, from their label cells.
    *
    * @return list<string>
    *   One name per row.
    */
   private function names(): array {
-    return $this->table()->filter('tbody tr')->each(static fn (Crawler $row): string => trim($row->filter('td')->first()->text()));
+    return $this->table()->filter('li[data-list-item]')->each(static fn (Crawler $row): string => trim($row->filter('[data-cell="label"]')->text()));
   }
 
   /**
-   * One cell of the named conductor's row, by its column header.
+   * One cell of the named conductor's row, by its cell key.
    */
-  private function cell(string $name, string $column): Crawler {
-    $table = $this->table();
-    $headers = $table->filter('thead th')->each(static fn (Crawler $th): string => trim($th->text()));
-    $index = array_search($column, $headers, TRUE);
-    self::assertIsInt($index, "No $column column in " . implode(', ', $headers));
-    $row = $table->filter('tbody tr')->reduce(static fn (Crawler $row): bool => trim($row->filter('td')->first()->text()) === $name);
+  private function cell(string $name, string $key, string $display = 'board', ?string $argument = NULL): Crawler {
+    $row = $this->table($display, $argument)->filter('li[data-list-item]')->reduce(static fn (Crawler $row): bool => trim($row->filter('[data-cell="label"]')->text()) === $name);
     self::assertCount(1, $row, "No single row is named $name.");
-    return $row->filter('td')->eq($index);
+    $cell = $row->filter("[data-cell=\"$key\"]");
+    self::assertCount(1, $cell, "The $name row has no $key cell.");
+    return $cell;
   }
 
   /**

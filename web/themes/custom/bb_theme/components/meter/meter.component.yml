@@ -1,0 +1,32 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Meter
+status: stable
+group: Data Display
+description: >-
+  One load against a capacity: a bar filled to the caller's `share` (0 to 100)
+  and the caller's words for it ("2 / 4 parallel runs"). Without a share the
+  words stand alone and faint, because an unknown capacity is not zero. The bar
+  is decorative; the label says the load in text. A `table` meter cell and a
+  listing row's load render through it.
+provider: bb_theme
+props:
+  type: object
+  properties:
+    label:
+      type: string
+      title: Label
+      description: The load in words, such as "2 / 4 parallel runs" or "Unknown capacity".
+    share:
+      type: integer
+      title: Filled share
+      description: >-
+        0 to 100, computed by the caller. Omitted when the capacity is unknown
+        or zero.
+      minimum: 0
+      maximum: 100
+  required:
+    - label
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true

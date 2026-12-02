@@ -21,7 +21,7 @@ Feature: Creating a project from the projects screen
 
   WHAT IT FOUND ON ITS FIRST RUN, which is the case for a browser gate made
   rather than argued. All three scenarios were RED against the trigger exactly
-  as delivered: `ProjectCreateActionSource` declared
+  as delivered: the project trigger (then `ProjectCreateActionSource`) declared
   `hx-select="form#bakers-project-create"` — reasoning copied from the ticket
   trigger, where the hull genuinely IS inside the form — so the swap discarded
   the generic hull that WRAPS this form. Measured in Chromium: the shell overlay
@@ -107,13 +107,13 @@ Feature: Creating a project from the projects screen
     And the list edge has not moved since the last frame check
     And the listing sits in a single content frame
 
-  # AC 2, spec D5. The refusal is the ENTITY's — `bb_project.teams` is
-  # `setRequired(TRUE)` since BB-419, which on a multi-value field puts
-  # `NotNull` on the item list — and the only thing this product owns is the
-  # wording: the refusal reaches the widget through core's own
-  # `WidgetBase::flagErrors()` path, and `PickerWidget` prefixes its own human
-  # label, so the sentence reads `Teams: This value should not be null.` instead
-  # of the bare constraint message an operator was shown before BB-420 Task 13.
+  # AC 2, spec D5. The refusal is the ENTITY's — `bb_project.group_id` is
+  # required — and the only thing this product owns is the wording: the
+  # refusal reaches the widget through core's own `WidgetBase::flagErrors()`
+  # path, and `PickerWidget` prefixes its own human label, so the sentence reads
+  # `Group: This value should not be null.` instead of the bare constraint
+  # message. A project without a team is no refusal: it is private
+  # (features/projects/private-project.feature).
   #
   # Observed HERE and not only in `ProjectCreateFormTest`, because the kernel
   # test reads `$form_state->getErrors()` and this scenario reads what an
@@ -121,14 +121,13 @@ Feature: Creating a project from the projects screen
   # `message` slot, with the dialog still on screen and the typed name still in
   # its field. Those three facts are one round trip through htmx that no PHP
   # test performs.
-  Scenario: A project without a team is refused against the team field
+  Scenario: A project without a group is refused against the group field
     When I open the create-project dialog
-    And I fill in "Teamless" as the project name
-    And I pick the group "Bread"
+    And I fill in "Groupless" as the project name
     And I submit the create-project dialog
     Then the dialog is still open
-    And the message names the "Teams" field
-    And the project name still reads "Teamless"
+    And the message names the "Group" field
+    And the project name still reads "Groupless"
 
   # AC 4 AND AC 2's SECOND HALF, and this scenario is the gap that let the
   # delivery ship green. Eight gates were green at the delivery commit while
@@ -179,7 +178,7 @@ Feature: Creating a project from the projects screen
     And I fill in "Recovered" as the project name
     And I submit the create-project dialog
     Then the dialog is still open
-    And the "Teams" field is blamed for the refusal
+    And the "Group" field is blamed for the refusal
     And the project name still reads "Recovered"
     And the create-project dialog is still operable
     When I pick the group "Bread"

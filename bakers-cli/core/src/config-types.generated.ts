@@ -100,12 +100,48 @@ export interface ProjectConfig {
   /** Function choosing the agent for a ticket; replaces the shipped selection. */
   select_agent?: (...args: never[]) => unknown;
   runtime?: {
+    /** Your container image, used for every agent and never built. Default: the shipped image, built on first use. */
+    image?: string;
+    /** Run clones borrow the parent repository's objects (git clone --shared) instead of copying them, for every workspace addon. Faster and smaller, but never prune or repack the parent with -d while a run is open. */
+    shared?: boolean;
     /** Machine runtime aliases this project may use; absent allows all. */
     enabled?: Array<string>;
     /** Runtime alias for tickets no label or machine route places. */
     default?: string;
     /** Under an isolating runtime: worktree-relative paths the run sees read-only and may not change in a commit. Host commands must start in one of them. .bakers is always protected. */
     read_only?: Array<string>;
+  };
+  /** Agent slot keys for every agent addon; a value applies only for a key in the machine's agents.allow. */
+  agents?: {
+    /** Extra command-line arguments appended to the agent launch, each shell-quoted. */
+    args?: Array<string>;
+    /** Model the agent runs. */
+    model?: string;
+    /** Reasoning effort the agent runs at. */
+    effort?: string;
+    /** Permission mode: how strictly a run starts; see the addon's Security section. */
+    permissions?: "sandbox" | "system" | "yolo" | "custom";
+    /** Sandbox lists; only valid with `permissions: 'sandbox'`. Each key set replaces its default; lists are not merged. */
+    sandbox?: {
+      /** Commands that run outside the sandbox. */
+      trusted_commands?: Array<string>;
+      /** Paths the agent may not read. */
+      deny_read?: Array<string>;
+      /** Paths the agent may write besides the worktree and the temporary directory. */
+      allow_write?: Array<string>;
+      /** Hosts the agent may reach; `*` allows every host. */
+      network?: Array<string>;
+      /** MCP servers of a sandboxed run, in the agent's own shape; the `bakers` server is always added. */
+      mcp_servers?: {
+        [key: string]: unknown;
+      };
+    };
+    /** The agent's own permission configuration; required with, and only valid with, `permissions: 'custom'`. */
+    config?: {
+      [key: string]: unknown;
+    };
+    /** Ticket environment variable names (`*` globs) removed from the run environment; replaces the default list. */
+    env_deny?: Array<string>;
   };
 }
 
@@ -119,8 +155,39 @@ export interface MachineConfig {
   label: string;
   /** Public SSH or HTTPS connection address; null clears it at the next conductor start. */
   connection_url?: string | null;
-  /** Selection policy for the agents the addons contribute. */
+  /** Selection policy for the agents the addons contribute, and the agent slot keys every agent addon reads. */
   agents?: {
+    /** Extra command-line arguments appended to the agent launch, each shell-quoted. */
+    args?: Array<string>;
+    /** Model the agent runs. */
+    model?: string;
+    /** Reasoning effort the agent runs at. */
+    effort?: string;
+    /** Permission mode: how strictly a run starts; see the addon's Security section. */
+    permissions?: "sandbox" | "system" | "yolo" | "custom";
+    /** Sandbox lists; only valid with `permissions: 'sandbox'`. Each key set replaces its default; lists are not merged. */
+    sandbox?: {
+      /** Commands that run outside the sandbox. */
+      trusted_commands?: Array<string>;
+      /** Paths the agent may not read. */
+      deny_read?: Array<string>;
+      /** Paths the agent may write besides the worktree and the temporary directory. */
+      allow_write?: Array<string>;
+      /** Hosts the agent may reach; `*` allows every host. */
+      network?: Array<string>;
+      /** MCP servers of a sandboxed run, in the agent's own shape; the `bakers` server is always added. */
+      mcp_servers?: {
+        [key: string]: unknown;
+      };
+    };
+    /** The agent's own permission configuration; required with, and only valid with, `permissions: 'custom'`. */
+    config?: {
+      [key: string]: unknown;
+    };
+    /** Ticket environment variable names (`*` globs) removed from the run environment; replaces the default list. */
+    env_deny?: Array<string>;
+    /** Agent slot keys the project's agents block may set; absent: none. */
+    allow?: Array<"args" | "model" | "effort" | "permissions" | "sandbox" | "config" | "env_deny">;
     /** Extra agent variants built from installed harnesses. */
     catalog?: Array<{
       harness: string;
@@ -139,8 +206,14 @@ export interface MachineConfig {
     /** Function (aliases, ticket) => alias replacing the default agent order. */
     select?: (...args: never[]) => unknown;
   };
-  /** Where agent runs start, chosen per ticket. Absent: the addon runtime, else the host (system). */
+  /** Where agent runs start, chosen per ticket. Absent: the addon runtime, else the host (system). Also the runtime slot keys every runtime addon reads. */
   runtime?: {
+    /** Your container image, used for every agent and never built. Default: the shipped image, built on first use. */
+    image?: string;
+    /** Run clones borrow the parent repository's objects (git clone --shared) instead of copying them, for every workspace addon. Faster and smaller, but never prune or repack the parent with -d while a run is open. */
+    shared?: boolean;
+    /** Runtime slot keys the project's runtime block may set; absent: none. */
+    allow?: Array<"image" | "shared">;
     /** Runtime entries; the alias system is the host and always present. */
     catalog?: Array<{
       alias: string;

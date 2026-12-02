@@ -7,8 +7,7 @@ props:
   # spreads them into every generated story, so a story that omits `variant`
   # renders the FIRST DECLARED variant instead of the default one. With
   # `chips_only` declared, this story rendered nothing at all: that variant
-  # emits only chip sentences, and this story has no facets. The same behaviour
-  # already breaks `table--default`, `table--delivery` and `table--unassigned`.
+  # emits only chip sentences, and this story has no facets.
   #
   # THIS KEY IS THE ONE HAND EDIT IN BB-413, and it is stated rather than
   # hidden. WORKFLOW.md binds every story to `designbook:debo`, and `debo`'s

@@ -474,13 +474,11 @@ final class WorklogWeekForm extends FormBase {
     $typed = $posted['duration'] ?? NULL;
     $label = (new \DateTimeImmutable($date))->format('D d') . ' · ' . $this->rowLabel($row_key);
     $sum = array_sum(array_map(static fn (Worklog $entry): int => (int) $entry->get('duration_seconds')->value, $entries));
-    if (count($entries) > 1) {
-      return $this->multiEntryCell($date, $row_key, $sum, count($entries));
+    $locked = $this->lockedCell($entries, $date, $row_key, $sum);
+    if ($locked !== NULL) {
+      return $locked;
     }
     $entry = $entries[0] ?? NULL;
-    if ($entry instanceof Worklog && $entry->get('state')->value === 'approved') {
-      return ['kind' => 'text', 'value' => WorklogFormLayout::formatDuration($sum)];
-    }
     $cell = [
       'kind' => 'input',
       'name' => 'cells[' . $key . '][duration]',
@@ -503,6 +501,34 @@ final class WorklogWeekForm extends FormBase {
       }
     }
     return $cell;
+  }
+
+  /**
+   * The read-only cell of several, billed or approved entries, else NULL.
+   *
+   * @param list<\Drupal\bb_track\Entity\Worklog> $entries
+   *   Live entries of the cell.
+   * @param string $date
+   *   Y-m-d.
+   * @param string $row_key
+   *   The "project:ticket" row key.
+   * @param int $sum
+   *   Seconds of the cell.
+   *
+   * @return array<string, mixed>|null
+   *   Cell of bb_theme:table.
+   */
+  private function lockedCell(array $entries, string $date, string $row_key, int $sum): ?array {
+    if (count($entries) > 1) {
+      return $this->multiEntryCell($date, $row_key, $sum, count($entries));
+    }
+    $entry = $entries[0] ?? NULL;
+    $duration = WorklogFormLayout::formatDuration($sum);
+    $billed = $entry?->billedLabel();
+    if ($billed !== NULL) {
+      return ['kind' => 'badge', 'label' => $billed, 'tone' => 'neutral', 'suffix' => $duration];
+    }
+    return $entry?->get('state')->value === 'approved' ? ['kind' => 'text', 'value' => $duration] : NULL;
   }
 
   /**

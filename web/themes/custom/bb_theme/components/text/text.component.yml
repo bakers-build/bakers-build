@@ -24,7 +24,6 @@ props:
         - p
         - span
         - h1
-        - h2
       title: Element
       description: The HTML element. Ignored when `href` is set. Default `p`.
       default: p
@@ -58,17 +57,8 @@ props:
       enum:
         - start
         - center
-        - end
       title: Alignment
       default: start
-    tracking:
-      type: string
-      enum:
-        - normal
-        - widest
-      title: Letter spacing
-      description: '`widest` spaces a code a reader copies character by character.'
-      default: normal
     href:
       type: string
       title: Link URL

@@ -113,13 +113,18 @@ final class ConductorActivityFeedTest extends KernelTestBase {
       'name' => 'bakers.build group',
       'workspace_id' => $this->home->id(),
     ]);
+    // Teams, so no project is private to whoever saved it.
+    $home_team = $this->create('bb_team', ['name' => 'Home crew', 'workspace_id' => $this->home->id()]);
+    $other_team = $this->create('bb_team', ['name' => 'Other crew', 'workspace_id' => $this->other->id()]);
     $this->homeProject = $this->create('bb_project', [
       'name' => 'bakers.build',
+      'teams' => [$home_team->id()],
       'key' => 'BB',
       'group_id' => $home_group->id(),
     ]);
     $this->extraProject = $this->create('bb_project', [
       'name' => 'Extra',
+      'teams' => [$home_team->id()],
       'key' => 'XTRA',
       'group_id' => $home_group->id(),
     ]);
@@ -130,6 +135,7 @@ final class ConductorActivityFeedTest extends KernelTestBase {
     $this->otherProject = $this->create('bb_project', [
       'name' => 'Other',
       'key' => 'OTHR',
+      'teams' => [$other_team->id()],
       'group_id' => $other_group->id(),
     ]);
 

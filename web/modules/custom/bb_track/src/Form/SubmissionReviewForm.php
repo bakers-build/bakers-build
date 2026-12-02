@@ -196,7 +196,7 @@ final class SubmissionReviewForm extends FormBase implements TrustedCallbackInte
     $element['sheet'] = [
       '#type' => 'component',
       '#component' => 'bb_theme:table',
-      '#props' => ['variant' => '', 'live_sums' => TRUE, 'columns' => $columns, 'rows' => $rows],
+      '#props' => ['live_sums' => TRUE, 'stack' => TRUE, 'columns' => $columns, 'rows' => $rows],
     ];
     return $element;
   }

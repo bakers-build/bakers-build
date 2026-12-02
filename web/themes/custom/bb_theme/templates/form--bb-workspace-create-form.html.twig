@@ -17,7 +17,7 @@
 {% set page %}{{ include('bb_theme:gate', {
   title: 'Create a workspace'|t,
   title_in_band: true,
-  mark: include('bb_theme:brand', {size: 'compact'}, with_context = false),
+  mark: include('bb_theme:brand', {}, with_context = false),
   content: parts,
 }, with_context = false) }}{% endset %}
 {{ include('bb_theme:gate_form', {attributes: attributes, content: page}, with_context = false) }}

@@ -886,7 +886,7 @@ scenes:
                               url: >-
                                 /?path=/story/designbook-sections-my-work-scenes--my-time
                               active: true
-                            - label: Stats
+                            - label: Insights
                               url: >-
                                 /?path=/story/designbook-sections-my-work-scenes--stats
                               active: false
@@ -1102,7 +1102,7 @@ scenes:
                               url: >-
                                 /?path=/story/designbook-sections-my-work-scenes--my-time
                               active: true
-                            - label: Stats
+                            - label: Insights
                               url: >-
                                 /?path=/story/designbook-sections-my-work-scenes--stats
                               active: false
@@ -1158,7 +1158,6 @@ scenes:
                   - component: bb_theme:text
                     props:
                       text: Week total 4:30
-                      align: end
                   - component: bb_theme:table
                     props:
                       columns:
@@ -1315,7 +1314,7 @@ scenes:
                               url: >-
                                 /?path=/story/designbook-sections-my-work-scenes--my-time
                               active: true
-                            - label: Stats
+                            - label: Insights
                               url: >-
                                 /?path=/story/designbook-sections-my-work-scenes--stats
                               active: false
@@ -2134,7 +2133,6 @@ scenes:
                             body: >-
                               <p>Map the bb_ticket full view mode in
                               Designbook.</p>
-                            size: default
                             clamp: true
                             label: Description
                 inspector:
@@ -2221,7 +2219,6 @@ scenes:
                             body: >-
                               <p>Map the bb_ticket full view mode in
                               Designbook.</p>
-                            size: default
                             clamp: true
                             label: Description
                 inspector:
@@ -2346,7 +2343,6 @@ scenes:
                             body: >-
                               <p>Map the bb_ticket full view mode in
                               Designbook.</p>
-                            size: default
                             clamp: true
                             label: Description
                 inspector:
@@ -2462,7 +2458,6 @@ scenes:
                             body: >-
                               <p>Map the bb_ticket full view mode in
                               Designbook.</p>
-                            size: default
                             clamp: true
                             label: Description
                 inspector:
@@ -5707,7 +5702,7 @@ scenes:
                               url: >-
                                 /?path=/story/designbook-sections-my-work-scenes--ticket-list
                               active: false
-                            - label: Stats
+                            - label: Insights
                               url: >-
                                 /?path=/story/designbook-sections-projects-scenes--project-detail-stats
                               active: false
@@ -7094,8 +7089,8 @@ scenes:
       rendered as markup.
 
       Every figure keeps the shape its `display` kind declares, and each kind is
-      one component — `stat-windows` for three trailing totals, `stat-series`
-      for the daily strip, `stat-ratio` for a derived quotient, `stat-breakdown`
+      one component — `stat-windows` for three trailing totals, `stat-comparison`
+      for the daily series, `stat-ratio` for a derived quotient, `stat-breakdown`
       for a per-axis split. Four strict schemas rather than one lax one, because
       an invalid SDC prop is dropped silently and a figure that arrives without
       its data must fail visibly instead of rendering an empty box.
@@ -7135,7 +7130,7 @@ scenes:
                               url: >-
                                 /?path=/story/designbook-sections-my-work-scenes--my-time
                               active: false
-                            - label: Stats
+                            - label: Insights
                               url: >-
                                 /?path=/story/designbook-sections-my-work-scenes--stats
                               active: true
@@ -7170,32 +7165,6 @@ scenes:
                                 value: '25'
                               - label: Last 30 days
                                 value: '116'
-                        - component: bb_theme:stat-series
-                          props:
-                            label: My closed tickets, daily
-                            source: bb_ticket.closed_date
-                            days:
-                              - date: '2026-09-11'
-                                label: Fri
-                                count: 2
-                              - date: '2026-09-12'
-                                label: Sat
-                                count: 0
-                              - date: '2026-09-13'
-                                label: Sun
-                                count: 1
-                              - date: '2026-09-14'
-                                label: Mon
-                                count: 5
-                              - date: '2026-09-15'
-                                label: Tue
-                                count: 4
-                              - date: '2026-09-16'
-                                label: Wed
-                                count: 7
-                              - date: '2026-09-17'
-                                label: Thu
-                                count: 3
                         - component: bb_theme:stat-ratio
                           props:
                             label: Closed per run

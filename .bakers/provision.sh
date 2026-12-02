@@ -66,43 +66,122 @@ if [ "${1:-}" = exec ]; then
       # Designbook's Storybook daemon, story check and browser captures in the web container, with
       # the image's Chromium (.ddev/web-build/Dockerfile.playwright):
       #   start | stop | status | check <story-id>
-      #   save <revision> <story-id> <state> <prelude|none>
-      #   capture-image <revision> <story-id> <view> <subject> <state> <width> <prelude|none> [<selector>]
+      #   session <persona>   (signs the persona in; designbook.config.yml `sessions:` names the file)
+      #   save <revision> <target> <state> <prelude|none>
+      #   capture-image <revision> <target> <view> <subject> <state> <width> <prelude|none> [<selector>]
+      #   capture-file <revision> <path> <target>
       # <revision> is <id>/<rev> under designbook/references, <prelude> a file in designbook/preludes,
-      # the PNG <view>--<subject>--<state>.png. The other reference commands need no browser.
+      # the PNG <view>--<subject>--<state>.png. A <target> is a story id, or <session>@<path>: a
+      # Drupal path rendered at http://localhost in this container and observed as that session
+      # (`anonymous` signs nobody in); `storybook@<path>` is a Storybook file.
+      # The other reference commands need no browser:
+      #   reference capture-location|publish|prelude|inspect|image|approval-write|approval-check <flag> <value>…
+      # --reference takes <revision>; --owner and a JSON flag (--capture, --contract, --need, --scope)
+      # a theme-relative path, the JSON read here.
+      # The browserless CLI and the static build run here too, so the host runs no Designbook:
+      #   intake | plan | validate | instructions | compare-images <arg>…
+      #   build   (storybook build into the theme's storybook-static/)
+      # Their arguments are flags from a fixed list or values that pass `safe` without a `..`
+      # segment, paths relative to the theme; --config*, --output and --flag=value are refused.
+      # `to <name>.json|.txt <command…>` writes a command's stdout to designbook/out/<name> and prints
+      # that path, for output longer than a run's tool shows.
       [ "$#" -ge 1 ] || usage
       book=/var/www/html/web/themes/custom/bb_theme/designbook
+      out=
+      if [ "$1" = to ]; then
+        [ "$#" -ge 3 ] && [[ "$2" =~ ^[a-z0-9][a-z0-9.-]*\.(json|txt)$ ]] || usage
+        out="designbook/out/$2"; shift 2
+      fi
       refuse() { echo "Refused argument: $1" >&2; exit 1; }
       story() { echo "http://localhost:6006/iframe.html?id=$1&viewMode=story"; }
       revision() { [[ "$1" =~ ^[0-9a-f]{16}/[0-9a-f]{16}$ ]] || refuse "$1"; ref="$book/references/$1"; }
+      relative() { safe "$1"; [[ "/$1/" != */../* ]] || refuse "$1"; }
+      session=(--session anonymous)
+      target() {
+        if [[ "$1" =~ ^([a-z][a-z0-9-]*)@(/[A-Za-z0-9_./%=+,:@-]*)$ ]]; then
+          [[ "${BASH_REMATCH[2]}/" != */../* ]] || refuse "$1"
+          if [ "${BASH_REMATCH[1]}" = storybook ]; then
+            url="http://localhost:6006${BASH_REMATCH[2]}"
+          else
+            url="http://localhost${BASH_REMATCH[2]}"; session=(--session "${BASH_REMATCH[1]}")
+          fi
+        else
+          [[ "$1" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || refuse "$1"; url="$(story "$1")"
+        fi
+      }
       preludes=()
       prelude() {
         [ "$1" = none ] && return
         [[ "$1" =~ ^[A-Za-z0-9_-]+\.mjs$ ]] || refuse "$1"
         preludes=(--prelude "$book/preludes/$1")
       }
+      # A CSS selector may carry spaces, combinators and brackets, never a leading '-'.
+      selector='^[A-Za-z.#*[][][A-Za-z0-9_ .#*>+~:,()="'\''-]*$'
       case "$1" in
         start) [ "$#" = 1 ] || usage; set -- storybook start --port 6006 --force ;;
         stop|status) [ "$#" = 1 ] || usage; set -- storybook "$1" ;;
         check) [ "$#" = 2 ] || usage; safe "$2"; set -- storybook check "$(story "$2")" ;;
+        session)
+          [ "$#" = 2 ] && [[ "$2" =~ ^[a-z][a-z0-9-]*$ ]] && [ "$2" != anonymous ] || usage
+          web env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash -c \
+            'cd web/themes/custom/bb_theme && node /var/www/html/.bakers/scripts/designbook-session.mjs "$(drush uli --name "$1" --uri http://localhost --no-browser)" "designbook/sessions/$1.json"' \
+            session "$2"
+          ;;
         save)
           [ "$#" = 5 ] || usage
-          safe "${@:2}"; revision "$2"; prelude "$5"
-          set -- reference save --reference "$ref" --url "$(story "$3")" --state "$4" "${preludes[@]}"
+          safe "$4" "$5"; revision "$2"; target "$3"; prelude "$5"
+          set -- reference save --reference "$ref" --url "$url" --state "$4" "${session[@]}" "${preludes[@]}"
           ;;
         capture-image)
           [ "$#" -ge 8 ] && [ "$#" -le 9 ] || usage
-          safe "${@:2:7}"; revision "$2"; prelude "$8"
+          safe "${@:4:5}"; revision "$2"; target "$3"; prelude "$8"
           [[ "$7" =~ ^[0-9]+$ ]] || refuse "$7"
-          # A CSS selector may carry spaces, combinators and brackets, never a leading '-'.
-          selector='^[A-Za-z.#*[][][A-Za-z0-9_ .#*>+~:,()="'\''-]*$'
           [ "$#" = 8 ] || [[ "$9" =~ $selector ]] || refuse "$9"
-          set -- reference capture-image --reference "$ref" --path "$4--$5--$6.png" --url "$(story "$3")" \
-            --width "$7" --view "$4" --state "$6" --selector "${9:-}" "${preludes[@]}"
+          set -- reference capture-image --reference "$ref" --path "$4--$5--$6.png" --url "$url" \
+            --width "$7" --view "$4" --state "$6" --selector "${9:-}" "${session[@]}" "${preludes[@]}"
+          ;;
+        capture-file)
+          [ "$#" = 4 ] || usage
+          revision "$2"; relative "$3"; target "$4"
+          set -- reference capture-file --reference "$ref" --path "$3" --url "$url" "${session[@]}"
+          ;;
+        reference)
+          [ "$#" -ge 2 ] || usage
+          case "$2" in capture-location|publish|prelude|inspect|image|approval-write|approval-check) ;; *) usage ;; esac
+          args=(reference "$2"); shift 2
+          while [ "$#" -gt 0 ]; do
+            [ "$#" -ge 2 ] || usage
+            case "$1" in
+              --capture|--contract|--need|--scope)
+                relative "$2"; [[ "$2" == *.json ]] || refuse "$2"; args+=("$1" "@json:$2") ;;
+              --locator) [[ "$2" =~ $selector ]] || refuse "$2"; args+=("$1" "$2") ;;
+              --note) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ .,:\;_()\'-]*$ ]] || refuse "$2"; args+=("$1" "$2") ;;
+              --reference) revision "$2"; args+=("$1" "$ref") ;;
+              --owner) relative "$2"; args+=("$1" "${book%/designbook}/$2") ;;
+              --path) relative "$2"; args+=("$1" "$2") ;;
+              --workflow-id|--state|--view|--subject|--status|--locator-kind|--depth|--limit) safe "$2"; args+=("$1" "$2") ;;
+              *) refuse "$1" ;;
+            esac
+            shift 2
+          done
+          set -- "${args[@]}"
+          ;;
+        intake|plan|validate|instructions|compare-images)
+          for arg in "${@:2}"; do
+            case "$arg" in
+              --palette|--ephemeral|--tasks|--name|--format|--task|--title|--data-file|--step|--workflow|--file|--reference|--actual|--diff|--threshold) ;;
+              -*) refuse "$arg" ;;
+              *) relative "$arg" ;;
+            esac
+          done
+          ;;
+        build)
+          [ "$#" = 1 ] || usage
+          web env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash -c 'cd web/themes/custom/bb_theme && npx storybook build --output-dir storybook-static'
           ;;
         *) usage ;;
       esac
-      web env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash -c 'cd web/themes/custom/bb_theme && npx storybook-addon-designbook "$@"' designbook "$@"
+      web env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright ${out:+OUT="$out"} bash .bakers/scripts/designbook-cli.sh "$@"
       ;;
     playground-ticket)
       # <conductor_id> <title> [<state>]: a title may contain spaces, so it is checked loosely.

@@ -1,7 +1,6 @@
 component: bb_theme:table
 name: Wired
 props:
-  variant: ''
   columns:
     - key: member
       label: Member

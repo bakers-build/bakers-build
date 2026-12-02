@@ -101,7 +101,13 @@ final class BbHomeControllerTest extends KernelTestBase {
     // operations while the acting session already carries workspace
     // memberships, which is enough to make `BbWorkspaceReadScope`'s
     // query-access check query the table.
-    foreach (['user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_invite', 'bb_ticket', 'search_api_task'] as $type) {
+    // `bb_group` and `bb_project`: the read scope now looks up a member's own
+    // private projects as soon as the member belongs to a workspace.
+    $types = [
+      'user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_group', 'bb_project', 'bb_invite', 'bb_ticket',
+      'search_api_task',
+    ];
+    foreach ($types as $type) {
       $this->installEntitySchema($type);
     }
     $this->installConfig(['system', 'user', 'search_api']);

@@ -52,19 +52,19 @@
    component is made of. #}
 {% import _self as nav %}
 {% set nav_id = id|default('bakers-navigation') %}
-{% set disclose = expanded|default(variant == 'settings_open') %}
+{% set disclose = expanded|default(false) %}
 <nav{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-col', 'flex-1', 'text-body']) }}
   id="{{ nav_id }}"
   data-navigation
   aria-label="{{ label|default('Primary') }}">
   <ul class="list-none p-0 flex flex-col flex-1 gap-inline-xs">
     {% for item in items|default([]) %}
-      {{ nav.entry(item, nav_id ~ '-' ~ loop.index, collapsed|default(false), disclose) }}
+      {{ nav.entry(item, nav_id ~ '-' ~ loop.index, disclose) }}
     {% endfor %}
   </ul>
 </nav>
 
-{% macro entry(item, key, collapsed, disclose) %}
+{% macro entry(item, key, disclose) %}
   {% import _self as nav %}
   {% set children = item.below|default([]) %}
   {% set panel_id = key ~ '-panel' %}
@@ -84,7 +84,7 @@
       {%- endif %}
       toggle() { this.open = !this.open; try { localStorage.setItem('{{ store }}', this.open) } catch (e) {} } }">
     <div class="flex items-center gap-inline-xs"
-      {%- if is_heading and not heading_keeps_icon %} data-collapse-hidden{% if collapsed %} hidden{% endif %}{% endif %}>
+      {%- if is_heading and not heading_keeps_icon %} data-collapse-hidden{% endif %}>
       {% if is_heading %}
         <button type="button"
           class="flex items-center gap-inline-xs flex-1 min-w-0 h-10 max-md:min-h-touch max-md:min-w-touch px-stack rounded-sm bg-transparent border-0 text-text-faint cursor-pointer text-label transition-colors duration-fast hover:bg-surface hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring{{ heading_keeps_icon ? ' group-[.is-collapsed]:justify-center group-[.is-collapsed]:px-0' : '' }}"
@@ -94,7 +94,7 @@
           aria-expanded="{{ is_open ? 'true' : 'false' }}"
           @click="toggle()"
           :aria-expanded="open ? 'true' : 'false'">
-          <span class="inline-flex" data-collapse-hidden{% if collapsed %} hidden{% endif %}>
+          <span class="inline-flex" data-collapse-hidden>
             <span {% if not is_open %}hidden{% endif %} :hidden="!open">
               {{- include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) -}}
             </span>
@@ -105,7 +105,7 @@
           {%- if item.icon %}
             {{- include('bb_theme:icon', { name: item.icon, size: 'md' }, with_context = false) -}}
           {%- endif %}
-          <span class="truncate" data-collapse-hidden{% if collapsed %} hidden{% endif %}>{{ item.title }}</span>
+          <span class="truncate" data-collapse-hidden>{{ item.title }}</span>
         </button>
       {% else %}
         <a href="{{ item.url }}" aria-label="{{ item.title }}" title="{{ item.title }}"
@@ -113,16 +113,16 @@
           {%- if item.full_page|default(false) %} data-hx-boost="false"{% endif %}
           {%- if item.in_active_trail|default(false) %} aria-current="page"{% endif %}>
           {%- if item.mark %}
-            {{- include('bb_theme:person', { variant: 'compact', initials: item.mark.initials, color: item.mark.color, size: 'sm' }, with_context = false) -}}
+            {{- include('bb_theme:person', { variant: 'compact', initials: item.mark.initials, color: item.mark.color, size: 'sm', picture: item.mark.picture|default(''), image_fit: 'contain' }, with_context = false) -}}
           {%- elseif item.icon %}
             {{- include('bb_theme:icon', { name: item.icon, size: 'md' }, with_context = false) -}}
           {%- endif %}
-          <span class="truncate" data-collapse-hidden{% if collapsed %} hidden{% endif %}>{{ item.title }}</span>
+          <span class="truncate" data-collapse-hidden>{{ item.title }}</span>
         </a>
       {% endif %}
       {% if item.action %}
         <span class="shrink-0"
-          data-collapse-hidden{% if collapsed %} hidden{% endif %}>
+          data-collapse-hidden>
           {{- include('bb_theme:button', {
             variant: 'ghost',
             icon_only: true,
@@ -136,7 +136,7 @@
       {% endif %}
       {% if item.menu %}
         <div class="relative shrink-0"
-          data-collapse-hidden{% if collapsed %} hidden{% endif %}>
+          data-collapse-hidden>
           <button type="button"
             class="inline-grid place-items-center w-6 h-6 max-md:min-h-touch max-md:min-w-touch rounded-xs bg-transparent border-0 text-text-faint cursor-pointer transition-colors duration-fast hover:bg-surface hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
             data-navigation-menu-toggle
@@ -172,8 +172,7 @@
           aria-expanded="{{ is_open ? 'true' : 'false' }}"
           aria-label="{{ item.title }} sub-navigation"
           @click="toggle()"
-          :aria-expanded="open ? 'true' : 'false'"
-          {%- if collapsed %} hidden{% endif %}>
+          :aria-expanded="open ? 'true' : 'false'">
           <span {% if not is_open %}hidden{% endif %} :hidden="!open">
             {{- include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) -}}
           </span>
@@ -189,7 +188,7 @@
         :hidden="!open"
         {%- if not is_open %} hidden{% endif %}>
         {% for child in children %}
-          {{ nav.entry(child, panel_id ~ '-' ~ loop.index, collapsed, disclose) }}
+          {{ nav.entry(child, panel_id ~ '-' ~ loop.index, disclose) }}
         {% endfor %}
       </ul>
     {% endif %}

@@ -7,7 +7,9 @@ namespace Drupal\bb_track\Statistics;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Plugin\Field\FieldFormatter\PersonIdentityTrait;
 use Drupal\bb_core\Statistics\Period\PeriodRange;
@@ -24,7 +26,8 @@ use Drupal\user\UserInterface;
  * and tokens to the ticket's assignee.
  *
  * A node is `['key', 'kind', 'label', 'entity', 'hours', 'approved',
- * 'recorded', 'tokens', 'external_id', 'default', 'tickets', 'people',
+ * 'recorded', 'open', 'billed', 'tokens', 'external_id', 'default',
+ * 'tickets', 'people',
  * 'children']`: seconds, tokens, an account's external ID and default flag
  * (NULL and FALSE elsewhere), the distinct ticket ids as keys and the
  * people's initials by user id. Every parent sums its
@@ -38,11 +41,15 @@ final class BillingReport {
   /**
    * Worklog states that count as billable time.
    */
+  // Sheets collect only recorded time, but approved time is unbilled billable
+  // time too, so it counts as open and Open + Billed stays equal to Hours.
   public const STATES = ['recorded', 'approved'];
 
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly WorkAssignments $assignments,
+    private readonly BbWorkspaceReadScopeInterface $readScope,
+    private readonly AccountInterface $currentUser,
   ) {}
 
   /**
@@ -125,6 +132,7 @@ final class BillingReport {
     $query = $this->entityTypeManager->getStorage('bb_project')->getQuery()
       ->accessCheck(FALSE)
       ->condition('group_id.entity.workspace_id', $workspace->id());
+    $this->readScope->excludeOthersPrivateProjects($query, $this->currentUser);
     if ($selected !== []) {
       $query->condition('id', $selected, 'IN');
     }
@@ -157,6 +165,7 @@ final class BillingReport {
       ->groupBy('ticket_id')
       ->groupBy('owner_user_id')
       ->groupBy('state')
+      ->groupBy('billing_sheet_id')
       ->aggregate('duration_seconds', 'SUM');
     if ($accounts !== []) {
       $query->condition('account_id', $accounts, 'IN');
@@ -164,6 +173,12 @@ final class BillingReport {
     $rows = [];
     /** @var list<array<string, string|null>> $result */
     $result = $query->execute();
+    $sheets = array_filter(array_unique(array_column($result, 'billing_sheet_id')));
+    // Voiding a sheet clears membership: only draft and billed ones remain.
+    $billed = $sheets === [] ? [] : $this->entityTypeManager
+      ->getStorage('bb_track_billing_sheet')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('id', $sheets, 'IN')->condition('state', 'billed')->execute();
     foreach ($result as $row) {
       $seconds = (int) $row['duration_seconds_sum'];
       $rows[] = [
@@ -174,6 +189,8 @@ final class BillingReport {
         'hours' => $seconds,
         'approved' => $row['state'] === 'approved' ? $seconds : 0,
         'recorded' => $row['state'] === 'recorded' ? $seconds : 0,
+        'open' => isset($billed[$row['billing_sheet_id']]) ? 0 : $seconds,
+        'billed' => isset($billed[$row['billing_sheet_id']]) ? $seconds : 0,
         'tokens' => 0,
       ];
     }
@@ -231,6 +248,8 @@ final class BillingReport {
           'hours' => 0,
           'approved' => 0,
           'recorded' => 0,
+          'open' => 0,
+          'billed' => 0,
           'tokens' => $sums[$ticket],
         ];
       }
@@ -315,6 +334,8 @@ final class BillingReport {
       'hours' => 0,
       'approved' => 0,
       'recorded' => 0,
+      'open' => 0,
+      'billed' => 0,
       'tokens' => 0,
       'external_id' => NULL,
       'default' => FALSE,
@@ -343,7 +364,7 @@ final class BillingReport {
     }
     $node = &$parent['children'][$step['key']];
     $node ??= $step;
-    foreach (['hours', 'approved', 'recorded', 'tokens'] as $sum) {
+    foreach (['hours', 'approved', 'recorded', 'open', 'billed', 'tokens'] as $sum) {
       $node[$sum] += $row[$sum];
     }
     if ($row['ticket'] > 0) {

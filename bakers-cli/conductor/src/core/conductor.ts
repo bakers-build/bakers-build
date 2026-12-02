@@ -2,13 +2,15 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import {
   type ConductorLogger,
+  type EnvFiles,
   killRunProcesses,
+  layeredEnv,
   loadRunClone,
   type MachineContext,
   pickSecrets,
   protectedProjectPaths,
-  type Secrets,
   saveRunClone,
+  secretsFilePath,
   shellQuote,
   stemForConfigFile,
   transferIsolatedCommit,
@@ -305,6 +307,9 @@ export class Conductor {
   /** The per-item work each tick enqueues. */
   private readonly queue: ActionQueue;
 
+  /** Whether the executor's leftover-workspace sweep has finished this process. */
+  private workspaceSweepDone = false;
+
   /** The local MCP server for addon tools; only the serve process runs one. */
   private toolServer: ToolServer | undefined;
 
@@ -338,8 +343,8 @@ export class Conductor {
     ),
     /** Re-reads machine.config.js per run; absent, `config.tunnel` stays. */
     private readonly readMachine?: () => Promise<Partial<MachineContext>>,
-    /** `~/.bakers/.bakers.env`, loaded at start; runs get declared names only. */
-    private readonly secrets: Secrets = {},
+    /** Every env file, loaded at start; a run gets its layers (`layeredEnv`). */
+    private readonly envFiles: EnvFiles = {},
   ) {
     this.tunnel = config.tunnel === true;
     // A config built without the loader: its one runtime beside the host.
@@ -1348,6 +1353,26 @@ export class Conductor {
         run: () => this.reapOne(t),
       });
     }
+    const sweep = this.executor.sweepWorkspaces?.bind(this.executor);
+    if (
+      sweep &&
+      !this.workspaceSweepDone &&
+      this.executor.capabilities().persistent
+    ) {
+      this.queue.enqueue({
+        key: 'reap:workspace-sweep',
+        lane: 'reap:workspace-sweep',
+        run: async () => {
+          try {
+            this.workspaceSweepDone = await sweep();
+          } catch (err) {
+            // A sweep that throws would throw again: give up for this process.
+            this.workspaceSweepDone = true;
+            this.logger.warn({ err: String(err) }, 'workspace sweep failed');
+          }
+        },
+      });
+    }
   }
 
   /**
@@ -1513,6 +1538,32 @@ export class Conductor {
             'worktree teardown unverified — retrying next reap',
           );
           return; // leave cleaned_up=0 → the next reconciliation retries.
+        }
+      }
+      // The worktree is gone; close the branch workspace the executor opened
+      // for it, which another workspace addon's teardown leaves behind.
+      if (
+        outcome !== 'unverified' &&
+        this.executor.closeWorkspace &&
+        this.executor.capabilities().persistent
+      ) {
+        try {
+          const closed = await this.executor.closeWorkspace(
+            t.branchName,
+            t.worktreePath || undefined,
+          );
+          if (!closed) {
+            this.logger.warn(
+              { ticket: t.ticketUuid, branch: t.branchName },
+              'branch workspace not safe to close — retrying next reap',
+            );
+            return; // leave cleaned_up=0 → the next reconciliation retries.
+          }
+        } catch (err) {
+          this.logger.warn(
+            { ticket: t.ticketUuid, branch: t.branchName, err: String(err) },
+            'branch workspace close failed',
+          );
         }
       }
       if (outcome === 'already_absent') {
@@ -1692,6 +1743,7 @@ export class Conductor {
     chosen: ResolvedAgent,
     t: Ticket,
     run: ClaimedRun,
+    secrets: Record<string, string>,
   ): Promise<{ env: Record<string, string>; args: string[] }> {
     const marketplaces = this.config.marketplaces ?? [];
     const harness = chosen.agent.id;
@@ -1723,11 +1775,7 @@ export class Conductor {
     Object.assign(entry, { state: 'on', hash, home, marketplaces });
     let launch: PluginLaunch;
     try {
-      launch = await chosen.agent.installPlugins(
-        marketplaces,
-        home,
-        pickSecrets(chosen.agent.secretEnv ?? [], this.secrets),
-      );
+      launch = await chosen.agent.installPlugins(marketplaces, home, secrets);
       // A host install used the person's own config dir, not this home.
       if (launch.home === 'host') {
         delete entry.hash;
@@ -1761,7 +1809,9 @@ export class Conductor {
 
   /** `at.worktree` is set once the workspace exists, so a failure can signal it. */
   private async dispatch(run: ClaimedRun, at: { worktree?: string } = {}) {
-    const t = await this.remote.getTicket(run.ticketUuid);
+    const fetched = await this.remote.getTicket(run.ticketUuid);
+    // JSON:API can return the pre-transition state; the run knows the state it was started for.
+    const t = { ...fetched, state: run.stateAtStart || fetched.state };
     // Resolve the ticket alias and machine defaults, or the project selection hook.
     // Persist the package id below so finalize can choose its transcript parser.
     // The project's select_agent wins; then the machine's agents select.
@@ -2013,10 +2063,20 @@ export class Conductor {
     const toolsUrl = tools
       ? (runtime.toolsUrl?.(tools.url) ?? tools.url)
       : undefined;
-    const plugins = await this.installPlugins(chosen, t, run);
+    const layered = layeredEnv(
+      {
+        project: this.config.project,
+        runtime: runtimeChoice.alias,
+        harness: chosen.agent.id,
+        alias: chosen.alias ?? chosen.id,
+      },
+      this.envFiles,
+    );
+    // Declared names go through secrets; a value exported in the shell wins.
+    const declared = chosen.agent.secretEnv ?? [];
+    const secrets = pickSecrets(declared, layered.values);
+    const plugins = await this.installPlugins(chosen, t, run, secrets);
     Object.assign(env, plugins.env);
-    // Only the names the agent declares; a value exported in the shell wins.
-    const secrets = pickSecrets(chosen.agent.secretEnv ?? [], this.secrets);
     const agentInfo = {
       ...(chosen.agent.installCommand
         ? { installCommand: chosen.agent.installCommand }
@@ -2052,6 +2112,16 @@ export class Conductor {
     if (!runtimeContext)
       for (const [name, value] of Object.entries(secrets))
         if (!process.env[name]) env[name] = value;
+    // A name placed in a project, runtime or agent file reaches the run undeclared;
+    // the conductor's own run values stay.
+    const machineFile = secretsFilePath();
+    for (const [name, source] of Object.entries(layered.sources)) {
+      if (source === machineFile || declared.includes(name) || name in env)
+        continue;
+      const shell = process.env[name];
+      if (!shell) env[name] = layered.values[name] as string;
+      else if (runtimeContext) env[name] = shell;
+    }
     // An isolated run without its own clone would share the parent's Git data.
     if (isolates && !ws.clone)
       throw new Error(
