@@ -7,7 +7,7 @@ steps in `steps/` and `support/steps/` share the `test` and BDD bindings exporte
 
 The suite covers browser navigation and form behavior, plus the JSON:API contracts that
 previously used PHPUnit `BrowserTestBase`. API scenarios use Playwright request contexts;
-browser scenarios use Chromium. Both are English Gherkin with scenario-local fixtures.
+browser scenarios use Chromium, and `@cross-browser` ones also Firefox and WebKit in CI. Both are English Gherkin with scenario-local fixtures.
 Storybook and `tests/contract/` remain separate component gates.
 
 ## Layout
@@ -94,6 +94,11 @@ off" cannot be turned on by a step and can only be expressed as a second project
 and steps, with complementary tag expressions (`not @nojs` / `@nojs`) and separate
 `outputDir`s — so every scenario is generated exactly once, into exactly one of them. Adding
 `@nojs` to a scenario is the whole of moving it to the JS-less browser.
+
+**`@cross-browser` adds Firefox and WebKit, in CI only.** When `CI` is set (the e2e image sets
+it and ships all three engines), the config adds `firefox` and `webkit` projects that run only
+scenarios tagged `@cross-browser`. DDEV's web container ships Chromium alone, so locally these
+scenarios run in Chromium only.
 
 ## Runtime prerequisites
 
