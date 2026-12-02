@@ -6,7 +6,6 @@ dependencies:
     - core.entity_view_mode.bb_comment.review_entry
   module:
     - display_builder
-    - ui_patterns
 third_party_settings:
   display_builder:
     profile: default
