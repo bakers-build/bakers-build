@@ -6,6 +6,7 @@ dependencies:
     - core.entity_view_mode.bb_run.teaser
   module:
     - bb_core
+    - user
 id: ticket_runs
 label: 'Ticket runs'
 module: views
@@ -136,8 +137,9 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
+        - 'languages:language_interface'
         - route
-        - user
+        - url
         - user.permissions
       tags: {  }
   ticket_runs:
@@ -152,7 +154,8 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
+        - 'languages:language_interface'
         - route
-        - user
+        - url
         - user.permissions
       tags: {  }

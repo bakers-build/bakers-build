@@ -5,10 +5,11 @@ dependencies:
     - core.entity_view_mode.bb_comment.teaser
   module:
     - bb_core
+    - user
 id: ticket_comments
 label: 'Ticket comments'
 module: views
-description: "Comments of one ticket: the handoff stream and the latest summary. The ticket comes from the route."
+description: 'Comments of one ticket: the handoff stream and the latest summary. The ticket comes from the route.'
 tag: ''
 base_table: bb_comment
 base_field: id
@@ -179,8 +180,9 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
+        - 'languages:language_interface'
         - route
-        - user
+        - url
         - user.permissions
       tags: {  }
   handoffs:
@@ -256,9 +258,9 @@ display:
             identifier: ''
             required: false
             remember: false
-            placeholder: ''
             remember_roles:
               authenticated: authenticated
+            placeholder: ''
           is_grouped: false
           group_info:
             label: ''
@@ -296,9 +298,9 @@ display:
             identifier: ''
             required: false
             remember: false
-            placeholder: ''
             remember_roles:
               authenticated: authenticated
+            placeholder: ''
           is_grouped: false
           group_info:
             label: ''
@@ -326,8 +328,9 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
+        - 'languages:language_interface'
         - route
-        - user
+        - url
         - user.permissions
       tags: {  }
   latest_summary:
@@ -440,9 +443,9 @@ display:
             identifier: ''
             required: false
             remember: false
-            placeholder: ''
             remember_roles:
               authenticated: authenticated
+            placeholder: ''
           is_grouped: false
           group_info:
             label: ''
@@ -471,8 +474,9 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
+        - 'languages:language_interface'
         - route
-        - user
+        - url
         - user.permissions
       tags: {  }
   run_latest_summary:
@@ -482,6 +486,11 @@ display:
     position: 3
     display_options:
       title: 'Latest ticket summary'
+      pager:
+        type: some
+        options:
+          offset: 0
+          items_per_page: 1
       empty:
         bb_empty:
           id: bb_empty
@@ -494,11 +503,6 @@ display:
           empty: true
           content: 'No ticket summary'
           tokenize: false
-      pager:
-        type: some
-        options:
-          offset: 0
-          items_per_page: 1
       sorts:
         created:
           id: created
@@ -632,9 +636,9 @@ display:
             identifier: ''
             required: false
             remember: false
-            placeholder: ''
             remember_roles:
               authenticated: authenticated
+            placeholder: ''
           is_grouped: false
           group_info:
             label: ''
@@ -652,8 +656,8 @@ display:
         groups:
           1: AND
       defaults:
-        title: false
         empty: false
+        title: false
         pager: false
         sorts: false
         arguments: false
@@ -665,7 +669,8 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
+        - 'languages:language_interface'
         - route
-        - user
+        - url
         - user.permissions
       tags: {  }
