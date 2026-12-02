@@ -38,6 +38,176 @@
   duration_s_formatted: 4210 s
   __designbook:
     section: bb_ticket
+  state_icon: check
+  state_accent: idle
+  teaser_items:
+    - accent: idle
+      cells:
+        state:
+          kind: badge
+          label: done
+          tone: idle
+          icon: check
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: plan
+        conductor:
+          kind: badge
+          label: srv01-bakers
+          tone: neutral
+          icon: conductor
+          mono: true
+        started_label:
+          kind: text
+          value: started
+          emphasis: faint
+        started:
+          kind: mono
+          value: 2026-06-02 09:00
+        took_label:
+          kind: text
+          value: took
+          emphasis: faint
+        took:
+          kind: mono
+          value: 4210s
+  overlay_items:
+    - accent: idle
+      cells:
+        state:
+          kind: badge
+          label: done
+          tone: idle
+          icon: check
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: plan
+        took_label:
+          kind: text
+          value: took
+          emphasis: faint
+        took:
+          kind: mono
+          value: 4210s
+  origin_items:
+    - cells:
+        name:
+          kind: text
+          value: agent
+          emphasis: faint
+        value:
+          kind: mono
+          value: claude
+    - cells:
+        name:
+          kind: text
+          value: conductor
+          emphasis: faint
+        value:
+          kind: mono
+          value: srv01-bakers
+    - cells:
+        name:
+          kind: text
+          value: worktree
+          emphasis: faint
+        value:
+          kind: mono
+          value: /srv/bakers/wt/bb-142-spec
+  measurement_items:
+    - cells:
+        name:
+          kind: text
+          value: tokens
+          emphasis: faint
+        value:
+          kind: mono
+          value: '184320'
+    - cells:
+        name:
+          kind: text
+          value: duration
+          emphasis: faint
+        value:
+          kind: mono
+          value: 4210s
+    - cells:
+        name:
+          kind: text
+          value: agent turns
+          emphasis: faint
+        value:
+          kind: mono
+          value: '37'
+    - cells:
+        name:
+          kind: text
+          value: tool calls
+          emphasis: faint
+        value:
+          kind: mono
+          value: '214'
+    - cells:
+        name:
+          kind: text
+          value: user prompts
+          emphasis: faint
+        value:
+          kind: mono
+          value: '3'
+    - cells:
+        name:
+          kind: text
+          value: prompt words
+          emphasis: faint
+        value:
+          kind: mono
+          value: '96'
+  timeline_items:
+    - cells:
+        name:
+          kind: text
+          value: created
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-02T09:00:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: started
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-02T09:00:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: heartbeat
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-02T09:22:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: closed
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-02T09:22:00+00:00'
+  latest_summary: '2'
+  activity: '1'
 - id: '2'
   created: '2026-06-18T11:05:00+00:00'
   changed: '2026-06-18T11:41:00+00:00'
@@ -77,6 +247,175 @@
   duration_s_formatted: 2160 s
   __designbook:
     section: bb_ticket
+  state_icon: alert-triangle
+  state_accent: critical
+  teaser_items:
+    - accent: critical
+      cells:
+        state:
+          kind: badge
+          label: failed
+          tone: critical
+          icon: alert-triangle
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+        conductor:
+          kind: badge
+          label: srv01-bakers
+          tone: neutral
+          icon: conductor
+          mono: true
+        started_label:
+          kind: text
+          value: started
+          emphasis: faint
+        started:
+          kind: mono
+          value: 2026-06-18 11:05
+        took_label:
+          kind: text
+          value: took
+          emphasis: faint
+        took:
+          kind: mono
+          value: 2160s
+  overlay_items:
+    - accent: critical
+      cells:
+        state:
+          kind: badge
+          label: failed
+          tone: critical
+          icon: alert-triangle
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+        took_label:
+          kind: text
+          value: took
+          emphasis: faint
+        took:
+          kind: mono
+          value: 2160s
+  origin_items:
+    - cells:
+        name:
+          kind: text
+          value: agent
+          emphasis: faint
+        value:
+          kind: mono
+          value: claude
+    - cells:
+        name:
+          kind: text
+          value: conductor
+          emphasis: faint
+        value:
+          kind: mono
+          value: srv01-bakers
+    - cells:
+        name:
+          kind: text
+          value: worktree
+          emphasis: faint
+        value:
+          kind: mono
+          value: /srv/bakers/wt/bb-142-coding-1
+  measurement_items:
+    - cells:
+        name:
+          kind: text
+          value: tokens
+          emphasis: faint
+        value:
+          kind: mono
+          value: '61440'
+    - cells:
+        name:
+          kind: text
+          value: duration
+          emphasis: faint
+        value:
+          kind: mono
+          value: 2160s
+    - cells:
+        name:
+          kind: text
+          value: agent turns
+          emphasis: faint
+        value:
+          kind: mono
+          value: '14'
+    - cells:
+        name:
+          kind: text
+          value: tool calls
+          emphasis: faint
+        value:
+          kind: mono
+          value: '73'
+    - cells:
+        name:
+          kind: text
+          value: user prompts
+          emphasis: faint
+        value:
+          kind: mono
+          value: '1'
+    - cells:
+        name:
+          kind: text
+          value: prompt words
+          emphasis: faint
+        value:
+          kind: mono
+          value: '22'
+  timeline_items:
+    - cells:
+        name:
+          kind: text
+          value: created
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-18T11:05:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: started
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-18T11:05:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: heartbeat
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-18T11:41:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: closed
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-18T11:41:00+00:00'
+  latest_summary: '2'
 - id: '3'
   created: '2026-06-30T15:50:00+00:00'
   changed: '2026-06-30T16:45:00+00:00'
@@ -109,6 +448,105 @@
   started_at_formatted: 12 minutes ago
   __designbook:
     section: bb_ticket
+  state_icon: run
+  state_accent: running
+  teaser_items:
+    - accent: running
+      cells:
+        state:
+          kind: badge
+          label: running
+          tone: running
+          icon: run
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+        conductor:
+          kind: badge
+          label: srv01-bakers
+          tone: neutral
+          icon: conductor
+          mono: true
+        started_label:
+          kind: text
+          value: started
+          emphasis: faint
+        started:
+          kind: mono
+          value: 2026-06-30 15:50
+  overlay_items:
+    - accent: running
+      cells:
+        state:
+          kind: badge
+          label: running
+          tone: running
+          icon: run
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+  origin_items:
+    - cells:
+        name:
+          kind: text
+          value: agent
+          emphasis: faint
+        value:
+          kind: mono
+          value: claude
+    - cells:
+        name:
+          kind: text
+          value: conductor
+          emphasis: faint
+        value:
+          kind: mono
+          value: srv01-bakers
+    - cells:
+        name:
+          kind: text
+          value: worktree
+          emphasis: faint
+        value:
+          kind: mono
+          value: /srv/bakers/wt/bb-142-coding-2
+  timeline_items:
+    - cells:
+        name:
+          kind: text
+          value: created
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-30T15:50:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: started
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-30T15:50:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: heartbeat
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-30T16:45:00+00:00'
+  latest_summary: '2'
+  activity: '4'
 - id: '4'
   created: '2026-06-29T15:10:00+00:00'
   changed: '2026-06-29T16:20:00+00:00'
@@ -146,6 +584,175 @@
   duration_s_formatted: 4200 s
   __designbook:
     section: bb_ticket
+  state_icon: check
+  state_accent: idle
+  teaser_items:
+    - accent: idle
+      cells:
+        state:
+          kind: badge
+          label: done
+          tone: idle
+          icon: check
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+        conductor:
+          kind: badge
+          label: srv01-bakers
+          tone: neutral
+          icon: conductor
+          mono: true
+        started_label:
+          kind: text
+          value: started
+          emphasis: faint
+        started:
+          kind: mono
+          value: 2026-06-29 15:10
+        took_label:
+          kind: text
+          value: took
+          emphasis: faint
+        took:
+          kind: mono
+          value: 4200s
+  overlay_items:
+    - accent: idle
+      cells:
+        state:
+          kind: badge
+          label: done
+          tone: idle
+          icon: check
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+        took_label:
+          kind: text
+          value: took
+          emphasis: faint
+        took:
+          kind: mono
+          value: 4200s
+  origin_items:
+    - cells:
+        name:
+          kind: text
+          value: agent
+          emphasis: faint
+        value:
+          kind: mono
+          value: codex
+    - cells:
+        name:
+          kind: text
+          value: conductor
+          emphasis: faint
+        value:
+          kind: mono
+          value: srv01-bakers
+    - cells:
+        name:
+          kind: text
+          value: worktree
+          emphasis: faint
+        value:
+          kind: mono
+          value: /srv/northwind/wt/nws-80-coding
+  measurement_items:
+    - cells:
+        name:
+          kind: text
+          value: tokens
+          emphasis: faint
+        value:
+          kind: mono
+          value: '97280'
+    - cells:
+        name:
+          kind: text
+          value: duration
+          emphasis: faint
+        value:
+          kind: mono
+          value: 4200s
+    - cells:
+        name:
+          kind: text
+          value: agent turns
+          emphasis: faint
+        value:
+          kind: mono
+          value: '21'
+    - cells:
+        name:
+          kind: text
+          value: tool calls
+          emphasis: faint
+        value:
+          kind: mono
+          value: '118'
+    - cells:
+        name:
+          kind: text
+          value: user prompts
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2'
+    - cells:
+        name:
+          kind: text
+          value: prompt words
+          emphasis: faint
+        value:
+          kind: mono
+          value: '54'
+  timeline_items:
+    - cells:
+        name:
+          kind: text
+          value: created
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-29T15:10:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: started
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-29T15:10:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: heartbeat
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-29T16:20:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: closed
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-06-29T16:20:00+00:00'
+  latest_summary: '5'
 - id: '5'
   created: '2026-07-02T09:14:00+00:00'
   changed: '2026-07-02T09:14:00+00:00'
@@ -175,6 +782,94 @@
   conductor_mine: false
   __designbook:
     section: bb_ticket
+  state_icon: lock
+  state_accent: attention
+  teaser_items:
+    - accent: attention
+      cells:
+        state:
+          kind: badge
+          label: claimed
+          tone: attention
+          icon: lock
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+        conductor:
+          kind: badge
+          label: srv01-bakers
+          tone: neutral
+          icon: conductor
+          mono: true
+        started_label:
+          kind: text
+          value: started
+          emphasis: faint
+        started:
+          kind: mono
+  overlay_items:
+    - accent: attention
+      cells:
+        state:
+          kind: badge
+          label: claimed
+          tone: attention
+          icon: lock
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+  origin_items:
+    - cells:
+        name:
+          kind: text
+          value: agent
+          emphasis: faint
+        value:
+          kind: mono
+          value: claude
+    - cells:
+        name:
+          kind: text
+          value: conductor
+          emphasis: faint
+        value:
+          kind: mono
+          value: srv01-bakers
+    - cells:
+        name:
+          kind: text
+          value: worktree
+          emphasis: faint
+        value:
+          kind: mono
+          value: /srv/bakers/wt/bb-142-coding-3
+  timeline_items:
+    - cells:
+        name:
+          kind: text
+          value: created
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-07-02T09:14:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: heartbeat
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-07-02T09:14:00+00:00'
 - id: '6'
   created: '2026-07-01T08:20:00+00:00'
   changed: '2026-07-01T08:50:00+00:00'
@@ -206,3 +901,284 @@
   duration_s_formatted: 1800 s
   __designbook:
     section: bb_ticket
+  state_icon: clock
+  state_accent: idle
+  teaser_items:
+    - accent: idle
+      cells:
+        state:
+          kind: badge
+          label: expired
+          tone: stale
+          icon: clock
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: review
+        conductor:
+          kind: badge
+          label: srv01-bakers
+          tone: neutral
+          icon: conductor
+          mono: true
+        started_label:
+          kind: text
+          value: started
+          emphasis: faint
+        started:
+          kind: mono
+        took_label:
+          kind: text
+          value: took
+          emphasis: faint
+        took:
+          kind: mono
+          value: 1800s
+  overlay_items:
+    - accent: idle
+      cells:
+        state:
+          kind: badge
+          label: expired
+          tone: stale
+          icon: clock
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: review
+        took_label:
+          kind: text
+          value: took
+          emphasis: faint
+        took:
+          kind: mono
+          value: 1800s
+  origin_items:
+    - cells:
+        name:
+          kind: text
+          value: agent
+          emphasis: faint
+        value:
+          kind: mono
+          value: claude
+    - cells:
+        name:
+          kind: text
+          value: conductor
+          emphasis: faint
+        value:
+          kind: mono
+          value: srv01-bakers
+    - cells:
+        name:
+          kind: text
+          value: worktree
+          emphasis: faint
+        value:
+          kind: mono
+          value: /srv/bakers/wt/bb-142-review-1
+  measurement_items:
+    - cells:
+        name:
+          kind: text
+          value: duration
+          emphasis: faint
+        value:
+          kind: mono
+          value: 1800s
+  timeline_items:
+    - cells:
+        name:
+          kind: text
+          value: created
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-07-01T08:20:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: heartbeat
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-07-01T08:20:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: closed
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-07-01T08:50:00+00:00'
+  latest_summary: '2'
+- id: '7'
+  created: '2026-07-02T10:00:00+00:00'
+  changed: '2026-07-02T10:12:00+00:00'
+  ticket_id: '1'
+  conductor_id: '1'
+  state: cancelled
+  claim_expires_at: null
+  state_at_start: working
+  started_at: '2026-07-02T10:05:00+00:00'
+  heartbeat: '2026-07-02T10:12:00+00:00'
+  worktree_path: /srv/bakers/wt/bb-142-coding-4
+  closed: true
+  closed_date: '2026-07-02T10:12:00+00:00'
+  owner_user_id: '1'
+  agent: claude
+  error_log: null
+  duration_s: 420
+  ticket_identifier: BB-142
+  ticket_identifier_formatted: >-
+    <a class="font-mono text-data text-text no-underline max-md:inline-flex
+    max-md:items-center max-md:min-h-touch max-md:min-w-touch hover:underline
+    focus-visible:outline-2 focus-visible:outline-offset-2
+    focus-visible:outline-focus-ring"
+    href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">BB-142</a>
+  state_label: Cancelled
+  state_tone: stale
+  conductor_label: cw · framework
+  conductor_mine: false
+  started_at_formatted: 1 hour ago
+  duration_s_formatted: 420 s
+  __designbook:
+    section: bb_ticket
+  state_icon: x-circle
+  state_accent: idle
+  teaser_items:
+    - accent: idle
+      cells:
+        state:
+          kind: badge
+          label: cancelled
+          tone: stale
+          icon: x-circle
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+        conductor:
+          kind: badge
+          label: srv01-bakers
+          tone: neutral
+          icon: conductor
+          mono: true
+        started_label:
+          kind: text
+          value: started
+          emphasis: faint
+        started:
+          kind: mono
+          value: 2026-07-02 10:05
+        took_label:
+          kind: text
+          value: took
+          emphasis: faint
+        took:
+          kind: mono
+          value: 420s
+  overlay_items:
+    - accent: idle
+      cells:
+        state:
+          kind: badge
+          label: cancelled
+          tone: stale
+          icon: x-circle
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+        took_label:
+          kind: text
+          value: took
+          emphasis: faint
+        took:
+          kind: mono
+          value: 420s
+  origin_items:
+    - cells:
+        name:
+          kind: text
+          value: agent
+          emphasis: faint
+        value:
+          kind: mono
+          value: claude
+    - cells:
+        name:
+          kind: text
+          value: conductor
+          emphasis: faint
+        value:
+          kind: mono
+          value: srv01-bakers
+    - cells:
+        name:
+          kind: text
+          value: worktree
+          emphasis: faint
+        value:
+          kind: mono
+          value: /srv/bakers/wt/bb-142-coding-4
+  measurement_items:
+    - cells:
+        name:
+          kind: text
+          value: duration
+          emphasis: faint
+        value:
+          kind: mono
+          value: 420s
+  timeline_items:
+    - cells:
+        name:
+          kind: text
+          value: created
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-07-02T10:00:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: started
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-07-02T10:05:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: heartbeat
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-07-02T10:12:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: closed
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-07-02T10:12:00+00:00'
+  latest_summary: '2'
