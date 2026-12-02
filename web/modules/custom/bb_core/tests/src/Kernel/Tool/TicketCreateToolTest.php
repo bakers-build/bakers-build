@@ -153,7 +153,7 @@ final class TicketCreateToolTest extends BakersToolTestBase {
       'workflow' => 'bb_work',
       'project' => $this->project->uuid(),
       'time_estimate' => -1,
-    ]), 'Time estimate must be whole seconds, 0 or more.');
+    ]), 'Time estimate must be whole seconds from 0 to 2147483647.');
     self::assertSame($before, $storage->getQuery()->accessCheck(FALSE)->count()->execute());
   }
 

@@ -9,6 +9,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Messenger\MessengerInterface;
+use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Security\TrustedCallbackInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Plugin\Field\FieldWidget\DurationWidget;
@@ -36,11 +37,17 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
   protected TicketInspectorRows $inspectorRows;
 
   /**
+   * Renders typed inputs into their rows' markup.
+   */
+  protected RendererInterface $renderer;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static {
     $form = parent::create($container);
     $form->inspectorRows = $container->get('bb_core.ticket_inspector_rows');
+    $form->renderer = $container->get('renderer');
     return $form;
   }
 
@@ -52,6 +59,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     if (isset($form['property_baseline'])) {
       $form['#after_build'][] = '::prepareSurface';
       $form['#property_fields'] = array_keys($this->getFormDisplay($form_state)->getComponents());
+      $form['#pre_render'][] = [$this, 'renderInlineInputs'];
       $form['#pre_render'][] = [$this, 'keepFieldErrorsAtTheirField'];
     }
     return $form;
@@ -61,7 +69,29 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    * {@inheritdoc}
    */
   public static function trustedCallbacks(): array {
-    return ['keepFieldErrorsAtTheirField'];
+    return ['renderInlineInputs', 'keepFieldErrorsAtTheirField'];
+  }
+
+  /**
+   * Turns each row's typed input into markup, as a `rendered` cell requires.
+   *
+   * Pre-render callback: the row carries the processed element until the
+   * form renders, so a refused save can still lay it out again.
+   *
+   * @param array<string, mixed> $element
+   *   The form.
+   *
+   * @return array<string, mixed>
+   *   The form.
+   */
+  public function renderInlineInputs(array $element): array {
+    foreach ($element['inspector']['#slots']['content']['#props']['items'] ?? [] as $key => $item) {
+      $markup = $item['cells']['value']['markup'] ?? NULL;
+      if (is_array($markup)) {
+        $element['inspector']['#slots']['content']['#props']['items'][$key]['cells']['value']['markup'] = $this->renderer->render($markup);
+      }
+    }
+    return $element;
   }
 
   /**

@@ -701,6 +701,22 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * Saving another property keeps an estimate finer than the shown minutes.
+   */
+  public function testOtherSaveKeepsSecondsBelowTheShownMinutes(): void {
+    $this->ticket->set('time_estimate', 23430)->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $opening = $this->openForm($this->ticket, 'property');
+
+    $input = ['priority' => '1', 'time_estimate' => [['value' => '6:30']]] + $opening;
+    [, $state] = $this->postForm($this->ticket, 'property', $input);
+
+    self::assertSame([], $state->getErrors());
+    self::assertEquals(1, $this->stored($this->ticket)->get('priority')->value);
+    self::assertEquals(23430, $this->stored($this->ticket)->get('time_estimate')->value);
+  }
+
+  /**
    * An estimate someone changed since the page opened is not overwritten.
    */
   public function testEstimateChangedMeanwhileIsRefused(): void {

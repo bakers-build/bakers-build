@@ -310,18 +310,20 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
   }
 
   /**
-   * A negative time estimate is refused; nothing in the call is saved.
+   * A time estimate the column cannot hold is refused; nothing is saved.
    */
-  public function testNegativeTimeEstimateSavesNothing(): void {
+  public function testOutOfRangeTimeEstimateSavesNothing(): void {
     $ticket = $this->ticket('TU-estimate-bad', ['time_estimate' => 3600]);
-    $this->assertFailure($this->runTool('bakers_ticket_update', [
-      'ticket' => $ticket->getIdentifier(),
-      'title' => 'Never saved',
-      'time_estimate' => -60,
-    ]), 'Time estimate must be whole seconds, 0 or more; 0 clears it.');
-    $stored = $this->reload($ticket);
-    self::assertSame('3600', (string) $stored->get('time_estimate')->value);
-    self::assertSame('TU-estimate-bad', $stored->label());
+    foreach ([-60, 2147483648] as $seconds) {
+      $this->assertFailure($this->runTool('bakers_ticket_update', [
+        'ticket' => $ticket->getIdentifier(),
+        'title' => 'Never saved',
+        'time_estimate' => $seconds,
+      ]), 'Time estimate must be whole seconds from 0 to 2147483647; 0 clears it.');
+      $stored = $this->reload($ticket);
+      self::assertSame('3600', (string) $stored->get('time_estimate')->value);
+      self::assertSame('TU-estimate-bad', $stored->label());
+    }
   }
 
   /**

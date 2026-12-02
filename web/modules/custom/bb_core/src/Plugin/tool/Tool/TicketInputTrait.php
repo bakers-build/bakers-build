@@ -207,8 +207,9 @@ trait TicketInputTrait {
    * @throws \InvalidArgumentException
    */
   protected function timeEstimate(?int $value, bool $clearable): ?int {
-    if ($value !== NULL && $value < 0) {
-      throw new \InvalidArgumentException('Time estimate must be whole seconds, 0 or more' . ($clearable ? '; 0 clears it.' : '.'));
+    // The upper bound is the integer column's.
+    if ($value !== NULL && ($value < 0 || $value > 2147483647)) {
+      throw new \InvalidArgumentException('Time estimate must be whole seconds from 0 to 2147483647' . ($clearable ? '; 0 clears it.' : '.'));
     }
     return $value ?: NULL;
   }

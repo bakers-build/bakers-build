@@ -50,6 +50,7 @@ final class DurationWidgetTest extends KernelTestBase {
     self::assertSame('bb_time', $element['value']['#type']);
     self::assertSame('duration', $element['value']['#mode']);
     self::assertSame('6:30', $element['value']['#default_value']);
+    self::assertSame(2147483647, $element['value']['#maximum'], 'The integer column bounds the input.');
     self::assertSame('', $this->element(NULL)['value']['#default_value']);
   }
 

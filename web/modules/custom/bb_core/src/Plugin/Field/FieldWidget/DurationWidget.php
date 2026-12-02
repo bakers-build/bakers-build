@@ -32,11 +32,32 @@ final class DurationWidget extends WidgetBase {
     $element['value'] = ['#description' => $this->t('Whole hours or hours:minutes, for example 6 or 6:30.')] + $element + [
       '#type' => 'bb_time',
       '#mode' => 'duration',
-      // Seconds below a minute do not show; the field keeps them until edited.
       '#default_value' => $seconds ? sprintf('%d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60)) : '',
+      // The integer column's upper bound.
+      '#maximum' => 2147483647,
+      '#stored_seconds' => $seconds,
+      '#element_validate' => [[Time::class, 'validateTime'], [self::class, 'keepStoredSeconds']],
       '#size' => 6,
     ];
     return $element;
+  }
+
+  /**
+   * Keeps the stored seconds while the shown minutes are left unchanged.
+   *
+   * Every save of the form submits the input, so without this a save of
+   * another field would round the estimate down to whole minutes.
+   *
+   * @param array<string, mixed> $element
+   *   The duration input.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   */
+  public static function keepStoredSeconds(array &$element, FormStateInterface $form_state): void {
+    $stored = (int) $element['#stored_seconds'];
+    if ($stored % 60 !== 0 && Time::parse($element['#value']) === $stored - $stored % 60) {
+      $form_state->setValueForElement($element, $stored);
+    }
   }
 
   /**
@@ -54,8 +75,9 @@ final class DurationWidget extends WidgetBase {
    */
   public function massageFormValues(array $values, array $form, FormStateInterface $form_state): array {
     foreach ($values as &$value) {
-      // bb_time has refused invalid text already; 0 and empty mean none.
-      $value['value'] = Time::parse($value['value'] ?? '') ?: NULL;
+      // bb_time has refused invalid text already; kept seconds are an integer.
+      $raw = $value['value'] ?? '';
+      $value['value'] = (is_int($raw) ? $raw : Time::parse($raw)) ?: NULL;
     }
     return $values;
   }
