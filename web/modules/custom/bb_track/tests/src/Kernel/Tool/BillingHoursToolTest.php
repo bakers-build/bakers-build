@@ -78,7 +78,7 @@ final class BillingHoursToolTest extends TimeToolTestBase {
   }
 
   /**
-   * A contributor, a lead of another workspace and a foreign project get nothing.
+   * A contributor, another workspace's lead and foreign projects get nothing.
    */
   public function testOthersAreRefused(): void {
     $this->seed();
@@ -100,6 +100,15 @@ final class BillingHoursToolTest extends TimeToolTestBase {
     $this->assertFailure($this->runTool('bakers_billing_hours', ['workspace' => $second->uuid(), 'project' => $this->project->uuid()] + $input), 'Workspace not found.');
     $this->as($this->employee);
     $this->assertFailure($this->runTool('bakers_billing_hours', ['workspace' => '00000000-0000-4000-8000-000000000000'] + $input), 'Workspace not found.');
+    // Another person's private project of this workspace does not exist here.
+    $private = $this->container->get('entity_type.manager')->getStorage('bb_project')->create([
+      'name' => 'Secret',
+      'key' => 'SECRET',
+      'group_id' => $this->project->get('group_id')->target_id,
+      'owner_user_id' => $foreign->id(),
+    ]);
+    $private->save();
+    $this->assertFailure($this->runTool('bakers_billing_hours', ['project' => $private->uuid()] + $input), 'Workspace not found.');
     $this->assertFailure($this->runTool('bakers_billing_hours', ['from' => '2026-09-01'] + $input), 'From must not be after to.');
   }
 

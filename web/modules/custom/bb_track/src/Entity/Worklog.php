@@ -54,8 +54,7 @@ final class Worklog extends ContentEntityBase implements EntityOwnerInterface {
   public ?string $expectedVersion = NULL;
 
   /**
-   * Set only by the billing sheet service to change billing_sheet_id and
-   * billing_status.
+   * Set only by BillingSheets to change the sheet and billing status.
    */
   public bool $billingTransition = FALSE;
 

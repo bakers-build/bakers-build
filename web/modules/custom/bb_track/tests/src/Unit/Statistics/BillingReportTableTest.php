@@ -134,7 +134,7 @@ final class BillingReportTableTest extends UnitTestCase {
   }
 
   /**
-   * Open, Draft and Billed sit after Hours, unsortable, in the rows and the total.
+   * Open, Draft and Billed follow Hours, unsortable, in rows and the total.
    */
   public function testOpenDraftAndBilledColumnsFollowHours(): void {
     $account = ['open' => 3600, 'draft' => 1800, 'billed' => 7200] + $this->node('a1', 'account', 'Alpha', 3);

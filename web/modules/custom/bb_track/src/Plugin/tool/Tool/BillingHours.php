@@ -7,6 +7,7 @@ namespace Drupal\bb_track\Plugin\tool\Tool;
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\bb_core\Access\BbWorkspaceReadScope;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Statistics\Period\PeriodRange;
@@ -83,7 +84,9 @@ final class BillingHours extends ToolBase {
     $filters = [];
     if (!empty($values['project'])) {
       $project = $this->load('bb_project', $values['project']);
-      if (!$project instanceof BbProjectInterface || (int) $project->getGroup()?->getWorkspace()?->id() !== (int) $workspace->id()) {
+      // Another person's private project is refused as if it did not exist.
+      if (!$project instanceof BbProjectInterface || (int) $project->getGroup()?->getWorkspace()?->id() !== (int) $workspace->id()
+        || ($project->get(BbWorkspaceReadScope::PROJECT_TEAMS_FIELD)->isEmpty() && (int) $project->get('owner_user_id')->target_id !== (int) $this->currentUser->id())) {
         throw new \InvalidArgumentException('Workspace not found.');
       }
       $filters['project'] = [(int) $project->id()];

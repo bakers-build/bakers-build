@@ -605,6 +605,7 @@ final class WorklogOverviewTest extends KernelTestBase {
       '/user/' . $w['M']->id() . '/time?mode=week&date=2026-12-08',
       '/' . $ws . '/team/' . $w['T1']->id() . '/time?mode=day&date=2026-12-08&person=' . $w['M']->id(),
       '/' . $ws . '/project/' . $w['P1']->id() . '/time?mode=day&date=2026-12-08&ticket=7',
+      '/' . $ws . '/time?mode=week&date=2026-12-08&billing=billed',
     ];
     foreach ($accepted as $destination) {
       $request = Request::create('/time/add', 'GET', ['destination' => $destination]);
@@ -616,6 +617,7 @@ final class WorklogOverviewTest extends KernelTestBase {
       '/' . $ws . '/projects',
       '/' . $ws . '/time?person=abc',
       '/' . $ws . '/time?mode=month',
+      '/' . $ws . '/time?billing=paid',
     ] as $destination) {
       $request = Request::create('/time/add', 'GET', ['destination' => $destination]);
       self::assertNull(WorklogOverviewDestination::fromRequest($request), $destination);
@@ -1128,6 +1130,19 @@ final class WorklogOverviewTest extends KernelTestBase {
     $selection = $this->selectionFor('workspace', $this->workspace, $this->employee, ['mode' => 'week', 'date' => '2026-10-06', 'billing' => 'billed']);
     self::assertSame(['billing' => 'billed'], array_intersect_key($selection->query(), ['billing' => TRUE]));
     self::assertSame(7200, $this->container->get('bb_track.worklog_aggregates')->secondsByDay($selection)['2026-10-06']);
+  }
+
+  /**
+   * A billing filter shows the own week read-only, as filtered as its total.
+   */
+  public function testBillingFilterShowsOwnWeekReadOnly(): void {
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $billed = $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 7200]);
+    $this->putInSheet($billed, 'billed', 'INV-7');
+    $markup = $this->renderView($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05', 'billing' => 'billed']));
+    self::assertStringNotContainsString('bb-track-week-form', $markup);
+    self::assertStringNotContainsString('1:00', strip_tags($markup));
+    self::assertStringContainsString('2:00', strip_tags($markup));
   }
 
   /**
