@@ -290,6 +290,8 @@ export class Conductor {
   private claimBackoffMs = 0;
   /** No claim before this epoch ms while refused. */
   private claimsRefusedUntil = 0;
+  /** Set by a pending self-restart: claim nothing until it re-execs. */
+  private claimsPaused = false;
   /**
    * Frozen tickets seen on the last poll, by uuid, with the worktree their
    * hook ran in. Mirrored to `frozenStateFile` when one is given, so an
@@ -661,6 +663,11 @@ export class Conductor {
     this.claimsRefusedUntil = Date.now() + this.claimBackoffMs;
   }
 
+  /** Claim no new runs (or again); everything else keeps running. */
+  pauseClaims(paused = true): void {
+    this.claimsPaused = paused;
+  }
+
   /** One tick that also waits for its actions: `bakers conductor once`, tests. */
   async tick(): Promise<void> {
     await this.produce();
@@ -751,7 +758,9 @@ export class Conductor {
     let claimed = 0;
     // A refusal backs off silently: counted as withheld, so no idle line.
     let withheld =
-      unavailable.length > 0 || Date.now() < this.claimsRefusedUntil;
+      this.claimsPaused ||
+      unavailable.length > 0 ||
+      Date.now() < this.claimsRefusedUntil;
     while (!withheld && machineLoad < maxParallel) {
       let run: Awaited<ReturnType<BbRemote['claimNext']>>;
       try {
