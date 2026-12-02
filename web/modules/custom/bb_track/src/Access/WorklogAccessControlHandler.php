@@ -15,6 +15,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\WorklogScope;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -93,9 +94,28 @@ final class WorklogAccessControlHandler extends EntityAccessControlHandler imple
   }
 
   /**
-   * Retains existing project authority for editing recorded worklog.
+   * Whether the worklog is in a billed sheet; the results depend on the sheet.
+   *
+   * Billing the sheet does not save the worklog, so its tag alone is stale.
+   */
+  private function isBilled(Worklog $entity, AccessResult ...$results): bool {
+    $sheet = $entity->get('billing_sheet_id')->entity;
+    if (!$sheet instanceof BillingSheet) {
+      return FALSE;
+    }
+    foreach ($results as $result) {
+      $result->addCacheableDependency($sheet);
+    }
+    return $sheet->get('state')->value === 'billed';
+  }
+
+  /**
+   * Locks billed rows; retains project authority for editing recorded worklog.
    */
   private function recordingAccess(Worklog $entity, AccountInterface $account, AccessResult $allowed, AccessResult $denied): AccessResultInterface {
+    if ($this->isBilled($entity, $allowed, $denied)) {
+      return $denied;
+    }
     $project = $entity->get('project_id')->entity;
     if (!$project instanceof BbProjectInterface) {
       return $allowed;

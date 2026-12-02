@@ -63,26 +63,12 @@ const readTickets = async (
 const runList = (ticket: RestartableTicket): string =>
   ticket.runs.map((run) => `run #${run.number} (${run.state})`).join(', ');
 
-const sameTickets = (
-  a: readonly RestartableTicket[],
-  b: readonly RestartableTicket[],
-) =>
-  a
-    .map((ticket) => ticket.ticket)
-    .sort()
-    .join() ===
-  b
-    .map((ticket) => ticket.ticket)
-    .sort()
-    .join();
-
 /**
  * Restart runs, for the confirmation dialog. The site lists the covered runs
  * by ticket (`bakers_run_list` restartable); a machine or conductor offers its
- * tickets checked, a ticket confirms its own runs. OK reads the list again,
- * cancels nothing when it changed, and else cancels the runs of the checked
- * tickets in one `bakers_run_cancel`; the conductor gives each ticket one
- * fresh run.
+ * tickets checked, a ticket confirms its own runs. OK restarts the checked
+ * tickets in one `bakers_ticket_restart`: the site cancels each ticket's runs
+ * as they are then, and the conductor gives each ticket one fresh run.
  */
 export const restartRunsRequest = (target: RestartTarget): ConfirmRequest => ({
   title: '↻ Restart runs',
@@ -124,22 +110,22 @@ export const restartRunsRequest = (target: RestartTarget): ConfirmRequest => ({
             })),
           }),
       confirm: async (confirmContext, checked) => {
-        const fresh = await readTickets(confirmContext, target);
-        if (!sameTickets(fresh, tickets))
-          throw new Error(
-            'The runs changed since the dialog opened. Open it again.',
-          );
         const chosen =
           target.level === 'ticket'
-            ? fresh
-            : fresh.filter((ticket) => checked.includes(ticket.ticket));
-        const runs = chosen.flatMap((ticket) => ticket.runs.map((r) => r.uuid));
-        if (runs.length > 0)
-          await siteTools(confirmContext.services)('bakers_run_cancel', {
-            runs,
+            ? tickets.map((ticket) => ticket.ticket)
+            : checked;
+        if (chosen.length === 0) return { type: 'runs-restarted', count: 0 };
+        const result = await siteTools(confirmContext.services)(
+          'bakers_ticket_restart',
+          {
+            tickets: chosen,
             reason: `Restart runs (${target.level} ${target.label})`,
-          });
-        return { type: 'runs-restarted', count: runs.length };
+          },
+        );
+        return {
+          type: 'runs-restarted',
+          count: ((result.restarted ?? []) as unknown[]).length,
+        };
       },
     };
   },

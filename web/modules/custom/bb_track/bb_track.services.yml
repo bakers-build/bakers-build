@@ -36,7 +36,7 @@ services:
     arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records', '@bb_track.assignments', '@bb_track.target_options']
   bb_track.integrity:
     class: Drupal\bb_track\WorklogIntegrity
-    arguments: ['@bb_track.assignments', '@bb_track.activity_input', '@bb_track.week_sheet', '@bb_track.proposals']
+    arguments: ['@bb_track.assignments', '@bb_track.activity_input', '@bb_track.week_sheet', '@bb_track.proposals', '@entity_type.manager']
   Drupal\bb_track\Hook\WorkScheduleHooks:
     arguments: ['@bb_track.settings', '@entity_type.manager']
   Drupal\bb_track\Hook\ProjectBillingProfileHooks:
@@ -60,3 +60,6 @@ services:
   bb_track.billing_report_page:
     class: Drupal\bb_track\Statistics\BillingReportPage
     arguments: ['@bb_track.billing_report', '@bb_core.insights_filter_options', '@entity.repository', '@datetime.time', '@form_builder']
+  bb_track.billing_sheets:
+    class: Drupal\bb_track\BillingSheets
+    arguments: ['@bb_core.rank_capability', '%security.enable_super_user%', '@entity_type.manager', '@bb_track.mutation', '@current_user', '@datetime.time', '@config.factory']

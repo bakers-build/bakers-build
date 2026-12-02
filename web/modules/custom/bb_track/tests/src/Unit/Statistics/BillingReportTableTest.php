@@ -134,6 +134,21 @@ final class BillingReportTableTest extends UnitTestCase {
   }
 
   /**
+   * Open and Billed sit after Hours, unsortable, in the rows and the total.
+   */
+  public function testOpenAndBilledColumnsFollowHours(): void {
+    $account = ['open' => 3600, 'billed' => 7200] + $this->node('a1', 'account', 'Alpha', 3);
+    $build = BillingReportTable::build([$account], 'account', []);
+    $columns = array_column($build['table']['columns'], NULL, 'key');
+    self::assertSame(['label', 'external_id', 'tickets', 'people', 'hours', 'open', 'billed', 'tokens'], array_keys($columns));
+    self::assertSame(['Open', 'Billed'], [$columns['open']['label'], $columns['billed']['label']]);
+    self::assertArrayNotHasKey('url', $columns['open']);
+    foreach ($build['table']['rows'] as $row) {
+      self::assertSame(['1.0 h', '2.0 h'], [$row['cells']['open']['value'], $row['cells']['billed']['value']]);
+    }
+  }
+
+  /**
    * Grouped by person, the first column names the deeper levels.
    */
   public function testPersonGroupingNamesTheFirstColumn(): void {
@@ -170,6 +185,8 @@ final class BillingReportTableTest extends UnitTestCase {
       'hours' => $hours * 1000,
       'approved' => 0,
       'recorded' => $hours * 1000,
+      'open' => $hours * 1000,
+      'billed' => 0,
       'tokens' => $tokens,
       'external_id' => NULL,
       'default' => FALSE,

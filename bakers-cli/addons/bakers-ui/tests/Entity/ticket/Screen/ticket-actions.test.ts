@@ -222,7 +222,7 @@ describe('restart runs of a ticket through the confirmation dialog', () => {
     expect(text).not.toContain('[x]');
   });
 
-  it('OK cancels its runs through bakers_run_cancel and returns the ticket as read after', async () => {
+  it('OK restarts the ticket through bakers_ticket_restart and returns the ticket as read after', async () => {
     const after = ticket({ state: 'working', derived_status: 'idle' });
     const client = siteWith([{ uuid: 'run-1', number: 7, state: 'running' }], {
       'bb_ticket/bb_ticket/ticket-1': after,
@@ -233,10 +233,15 @@ describe('restart runs of a ticket through the confirmation dialog', () => {
     );
     screen.handleInput('enter', context);
     await settle();
-    expect(client.callTool).toHaveBeenCalledWith('bakers_run_cancel', {
-      runs: ['run-1'],
+    expect(client.callTool).toHaveBeenCalledWith('bakers_ticket_restart', {
+      tickets: ['BB-1'],
       reason: 'Restart runs (ticket BB-1)',
     });
+    expect(
+      client.callTool.mock.calls.filter(
+        ([name]) => name === 'bakers_run_cancel',
+      ),
+    ).toEqual([]);
     expect(client.writes).toEqual([]);
     const result = vi.mocked(context.back).mock.calls[0]?.[0] as {
       type: string;
