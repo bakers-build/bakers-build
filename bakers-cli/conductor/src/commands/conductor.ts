@@ -726,6 +726,7 @@ async function cmdStartForeground(
         { path: secretsFilePath() },
         `${(err as Error).message}; keeping the running conductor on its last good secrets`,
       );
+      cancelRestart();
       return undefined;
     }
   };
@@ -737,6 +738,22 @@ async function cmdStartForeground(
     watcher?.close();
     clearInterval(versionTimer);
     controller.abort();
+  };
+  // A restart under a running agent drops its MCP tools for good (the harness does
+  // not reconnect): pause claims and re-exec on the first poll with no active run.
+  let pendingSince: number | undefined;
+  let pendingLogged = false;
+  const requestRestart = (since = Date.now()) => {
+    pendingSince = Math.min(pendingSince ?? since, since);
+    conductor.pauseClaims();
+  };
+  // A later failed check means the files on disk are bad: keep this process.
+  const cancelRestart = () => {
+    if (pendingSince === undefined) return;
+    pendingSince = undefined;
+    pendingLogged = false;
+    conductor.pauseClaims(false);
+    logger.warn({}, 'pending restart cancelled; claiming again');
   };
   // An upgrade replaces the installed files under this running process: once
   // two polls read the same new version, migrate, check and come back on it.
@@ -796,7 +813,7 @@ async function cmdStartForeground(
               { path: envPath },
               'secrets file changed; restarting conductor',
             );
-            restartNow(cut);
+            requestRestart(cut);
             return;
           }
           const path = [...configPaths, ...(envPath ? [envPath] : [])].join(
@@ -814,10 +831,11 @@ async function cmdStartForeground(
               { path, err: error },
               `config check failed; keeping the running conductor: ${error}`,
             );
+            cancelRestart();
             return;
           }
           logger.info({ path }, 'config check passed; restarting conductor');
-          restartNow(cut);
+          requestRestart(cut);
         },
         undefined,
         loadedAt,
@@ -826,6 +844,32 @@ async function cmdStartForeground(
   }
   const versionTimer = setInterval(async () => {
     if (busy || controller.signal.aborted) return;
+    if (pendingSince !== undefined) {
+      busy = true;
+      try {
+        const active = await remote.activeRunCount(conductor.id);
+        if (controller.signal.aborted || pendingSince === undefined) return;
+        if (active === 0) {
+          restartNow(pendingSince);
+          return;
+        }
+        if (!pendingLogged) {
+          pendingLogged = true;
+          logger.info(
+            { active },
+            `restart pending: ${active} active runs; claiming nothing until they finish`,
+          );
+        }
+      } catch (err) {
+        // Delayed, never forced: a restart under an active run is the bug.
+        logger.warn(
+          { err: String(err) },
+          'active runs unreadable; the pending restart retries on the next poll',
+        );
+      } finally {
+        busy = false;
+      }
+    }
     const read = readVersion();
     const previous = lastRead;
     lastRead = read;
@@ -866,6 +910,7 @@ async function cmdStartForeground(
             { from: startVersion, to: read, step, err: error },
             `${step} failed; keeping the running conductor on ${startVersion}: ${error}. Recover with \`${prefix} config upgrade --scope all --yes\`, then \`${prefix} oven start --force\``,
           );
+          cancelRestart();
           return;
         }
       }
@@ -873,7 +918,7 @@ async function cmdStartForeground(
       busy = false;
     }
     logger.info({ to: read }, 'config check passed; restarting conductor');
-    restartNow();
+    requestRestart();
   }, config.poll_interval_ms);
   try {
     await conductor.serve(controller.signal);

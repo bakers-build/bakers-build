@@ -59,7 +59,7 @@ A start on a machine where an enabled agent cannot start its sandbox prints `war
 
 A running conductor restarts itself when a file it loaded changes: `project.config.js` (or its variant), `~/.bakers/machine.config.js`, `~/.bakers/.bakers.env`, and the build directory of each configured addon (`pnpm build` counts). After 2 quiet seconds it checks the config with `bakers conductor start --dry-run`. A `.bakers.env` change alone skips the check, or waits for a pending [upgrade](#restart-after-an-upgrade). A file changed during start-up or restart counts, unless copied with an older time stamp; an addon build does not.
 
-- the check passes: the log shows `config check passed; restarting conductor`. The loop stops claiming, drains its queue and stops its tools as on `SIGTERM`, writes no `offline`, and replaces itself in place: same pid and log. Running agent sessions keep going and are adopted again.
+- the check passes: the log shows `config check passed; restarting conductor`. It waits, claiming nothing, until no run is active (`restart pending`). Then it drains its queue, stops its tools as on `SIGTERM`, writes no `offline`, and replaces itself in place: same pid and log.
 - the check fails: the log shows `config check failed; keeping the running conductor` with the error, and the next change checks again.
 
 Set `restart_on_change: false` in `project.config.js` to switch it off. It needs Node 22.15 or later (`process.execve`); on an older Node the conductor logs one warning and does not watch. Rebuilding addons from source is not part of it.

@@ -8,7 +8,11 @@ import {
   StreamableHTTPClientTransport,
   StreamableHTTPError,
 } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { CONDUCTOR_TOKEN_ENV, CONDUCTOR_URL_ENV } from '../plugins/agent.js';
+import {
+  CONDUCTOR_TOKEN_ENV,
+  CONDUCTOR_TOOL_TIMEOUT_MS,
+  CONDUCTOR_URL_ENV,
+} from '../plugins/agent.js';
 
 export interface OvenToolsOptions {
   /** JSON object, or `@<file>` holding one. */
@@ -98,7 +102,10 @@ export async function ovenTools(
       io.out(JSON.stringify(tool.inputSchema, null, 2));
       return EXIT.ok;
     }
-    const result = await client.callTool({ name, arguments: args });
+    // The SDK default (60 s) would cut provision tools; use the MCP launch's limit.
+    const result = await client.callTool({ name, arguments: args }, undefined, {
+      timeout: CONDUCTOR_TOOL_TIMEOUT_MS,
+    });
     const text = result.structuredContent
       ? JSON.stringify(result.structuredContent, null, 2)
       : ((result.content ?? []) as { type: string; text?: string }[])
