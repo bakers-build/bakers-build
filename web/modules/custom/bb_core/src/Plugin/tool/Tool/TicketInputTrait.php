@@ -194,6 +194,34 @@ trait TicketInputTrait {
   }
 
   /**
+   * A time estimate input in seconds; 0 and NULL mean none.
+   *
+   * @param int|null $value
+   *   The given seconds, NULL when left out.
+   * @param bool $clearable
+   *   Whether the message names 0 as clearing, as on update.
+   *
+   * @return int|null
+   *   The seconds to store, NULL for none.
+   *
+   * @throws \InvalidArgumentException
+   */
+  protected function timeEstimate(?int $value, bool $clearable): ?int {
+    if ($value !== NULL && $value < 0) {
+      throw new \InvalidArgumentException('Time estimate must be whole seconds, 0 or more' . ($clearable ? '; 0 clears it.' : '.'));
+    }
+    return $value ?: NULL;
+  }
+
+  /**
+   * The stored time estimate in seconds as the read and update tools return it.
+   */
+  protected function timeEstimateOf(BbTicketInterface $ticket): ?int {
+    $value = $ticket->get('time_estimate')->value;
+    return $value === NULL ? NULL : (int) $value;
+  }
+
+  /**
    * The term of this vocabulary and name in the workspace, created if missing.
    *
    * Server side of the CLI's `*_names` flags: scoped to the workspace and

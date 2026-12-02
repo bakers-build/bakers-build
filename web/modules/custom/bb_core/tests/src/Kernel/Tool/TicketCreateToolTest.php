@@ -129,6 +129,35 @@ final class TicketCreateToolTest extends BakersToolTestBase {
   }
 
   /**
+   * A given time estimate is stored in seconds; 0 or none leaves it unset.
+   */
+  public function testCreatesWithTimeEstimate(): void {
+    $values = ['title' => 'Estimated', 'workflow' => 'bb_work', 'project' => $this->project->uuid()];
+    $repository = $this->container->get('entity.repository');
+    $hour = $repository->loadEntityByUuid('bb_ticket', $this->outputs($this->runTool('bakers_ticket_create', $values + ['time_estimate' => 3600]))['id']);
+    self::assertInstanceOf(BbTicketInterface::class, $hour);
+    self::assertSame('3600', (string) $hour->get('time_estimate')->value);
+    $zero = $repository->loadEntityByUuid('bb_ticket', $this->outputs($this->runTool('bakers_ticket_create', $values + ['time_estimate' => 0]))['id']);
+    self::assertInstanceOf(BbTicketInterface::class, $zero);
+    self::assertTrue($zero->get('time_estimate')->isEmpty());
+  }
+
+  /**
+   * A negative time estimate creates nothing.
+   */
+  public function testNegativeTimeEstimateIsRefused(): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
+    $before = $storage->getQuery()->accessCheck(FALSE)->count()->execute();
+    $this->assertFailure($this->runTool('bakers_ticket_create', [
+      'title' => 'Never',
+      'workflow' => 'bb_work',
+      'project' => $this->project->uuid(),
+      'time_estimate' => -1,
+    ]), 'Time estimate must be whole seconds, 0 or more.');
+    self::assertSame($before, $storage->getQuery()->accessCheck(FALSE)->count()->execute());
+  }
+
+  /**
    * Any priority but 1, 2 or 3 is refused with the values; nothing is saved.
    */
   public function testInvalidPriorityIsRefused(): void {
