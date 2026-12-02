@@ -112,16 +112,19 @@ trait ProjectsViewTestTrait {
     // The repository root, seven levels above this file.
     $dir = dirname(__DIR__, 7) . '/config/sync/';
     $manager = $this->container->get('entity_type.manager');
-    foreach ([
-      'entity_view_mode' => "core.entity_view_mode.$entity_type_id.$mode",
-      'entity_view_display' => "core.entity_view_display.$entity_type_id.$entity_type_id.$mode",
-    ] as $storage_id => $name) {
-      $data = Yaml::parseFile($dir . $name . '.yml');
-      self::assertIsArray($data, "$name did not parse as a YAML mapping.");
-      unset($data['uuid']);
-      $storage = $manager->getStorage($storage_id);
-      if ($storage->load($data['id']) === NULL) {
-        $storage->create($data)->save();
+    // A mode may exist for one bundle only, e.g. the review row of comments.
+    $files = ['entity_view_mode' => [$dir . "core.entity_view_mode.$entity_type_id.$mode.yml"]];
+    $files['entity_view_display'] = glob($dir . "core.entity_view_display.$entity_type_id.*.$mode.yml") ?: [];
+    self::assertNotSame([], $files['entity_view_display'], "No display of $entity_type_id.$mode in config/sync.");
+    foreach ($files as $storage_id => $paths) {
+      foreach ($paths as $path) {
+        $data = Yaml::parseFile($path);
+        self::assertIsArray($data, "$path did not parse as a YAML mapping.");
+        unset($data['uuid']);
+        $storage = $manager->getStorage($storage_id);
+        if ($storage->load($data['id']) === NULL) {
+          $storage->create($data)->save();
+        }
       }
     }
   }

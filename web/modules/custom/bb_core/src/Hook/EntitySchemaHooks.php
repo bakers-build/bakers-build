@@ -157,6 +157,14 @@ final class EntitySchemaHooks {
       'area' => ['id' => 'bb_contextual_empty'],
     ];
 
+    if (isset($data['bb_comment'])) {
+      $data['bb_comment']['bb_review_visible'] = [
+        'title' => new TranslatableMarkup('Review visible to the viewer'),
+        'help' => new TranslatableMarkup('Published reviews, own drafts, and submitted or rejected ones for the assignee.'),
+        'filter' => ['id' => 'bb_review_visible'],
+      ];
+    }
+
     // Core's combined-fields filter, with the LIKE escape clause it drops.
     if (isset($data['views']['combine']['filter'])) {
       $data['views']['combine']['filter']['id'] = 'bb_combine';

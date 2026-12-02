@@ -235,6 +235,7 @@ final class TicketRelatedViewsTest extends KernelTestBase {
       ['ticket_comments', 'handoffs', 'bb_comment_list'],
       ['ticket_comments', 'latest_summary', 'bb_comment_list'],
       ['ticket_comments', 'run_latest_summary', 'bb_comment_list'],
+      ['ticket_comments', 'reviews', 'bb_comment_list'],
     ] as [$view_id, $display_id, $tag]) {
       $view = Views::getView($view_id);
       self::assertNotNull($view);
@@ -245,6 +246,7 @@ final class TicketRelatedViewsTest extends KernelTestBase {
       $this->container->get('renderer')->renderInIsolation($build);
       self::assertContains($tag, $build['#cache']['tags'] ?? [], "$view_id:$display_id");
       self::assertContains('user.permissions', $build['#cache']['contexts'] ?? [], "$view_id:$display_id");
+      self::assertContains('user', $build['#cache']['contexts'] ?? [], "$view_id:$display_id");
     }
   }
 

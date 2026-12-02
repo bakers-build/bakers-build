@@ -731,7 +731,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $sources = $inspector['source']['component']['slots']['rows']['sources'];
     self::assertSame(
       [
-        'ticket_reviews', 'ticket_properties', 'ticket_property_group_effort',
+        'zone_reviews', 'ticket_properties', 'ticket_property_group_effort',
         'ticket_billing', 'ticket_property_group_code',
         'ticket_property_group_relations',
       ],

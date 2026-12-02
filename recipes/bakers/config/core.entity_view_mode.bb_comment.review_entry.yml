@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_comment.review_entry
+label: 'Review entry'
+description: 'A review in the ticket sidebar: author, time and state widget.'
+targetEntityType: bb_comment
+cache: true
