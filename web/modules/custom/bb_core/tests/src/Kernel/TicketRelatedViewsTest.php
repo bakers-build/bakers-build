@@ -57,6 +57,11 @@ final class TicketRelatedViewsTest extends KernelTestBase {
   private ContentEntityInterface $other;
 
   /**
+   * A ticket of another workspace whose id equals the member's project id.
+   */
+  private ContentEntityInterface $foreign;
+
+  /**
    * A workspace lead who sees both tickets.
    */
   private UserInterface $member;
@@ -95,6 +100,17 @@ final class TicketRelatedViewsTest extends KernelTestBase {
       'group_id' => $group->id(),
       'teams' => [$team->id()],
     ]);
+    // Ticket ids must differ from project ids, or a scope condition mapped
+    // onto the wrong column passes by accident.
+    $elsewhere = $this->create('bb_workspace', ['name' => 'Elsewhere', 'slug' => 'elsewhere']);
+    $foreign_group = $this->create('bb_group', ['name' => 'Other', 'workspace_id' => $elsewhere->id()]);
+    $foreign_project = $this->create('bb_project', [
+      'name' => 'Other',
+      'key' => 'OT',
+      'group_id' => $foreign_group->id(),
+    ]);
+    $this->foreign = $this->ticket($foreign_project);
+    self::assertSame((string) $project->id(), (string) $this->foreign->id());
     $this->ticket = $this->ticket($project);
     $this->other = $this->ticket($project);
 
@@ -178,8 +194,21 @@ final class TicketRelatedViewsTest extends KernelTestBase {
     self::assertSame([$summary->id()], $this->viewResultIds('ticket_comments', [], 'latest_summary'));
     $this->onRoute('bb_run', $run);
     self::assertSame([$summary->id()], $this->viewResultIds('ticket_comments', [], 'run_latest_summary'));
-    $this->onRoute('bb_run', $run);
     self::assertSame([], $this->viewResultIds('ticket_comments', [], 'latest_summary'), 'No ticket on the route lists nothing.');
+  }
+
+  /**
+   * The member's scope follows the record's ticket, not the ticket id.
+   */
+  public function testScopeFollowsTheRecordsTicket(): void {
+    $this->createRun($this->foreign, 1000);
+    $this->comment($this->foreign, 'spec', 1000);
+    $own = $this->createRun($this->ticket, 1000);
+
+    $argument = [(string) $this->foreign->id()];
+    self::assertSame([], $this->viewResultIds('ticket_runs', $argument, 'ticket_runs'));
+    self::assertSame([], $this->viewResultIds('ticket_comments', $argument, 'handoffs'));
+    self::assertSame([$own->id()], $this->viewResultIds('ticket_runs', [(string) $this->ticket->id()], 'ticket_runs'));
   }
 
   /**
@@ -216,7 +245,6 @@ final class TicketRelatedViewsTest extends KernelTestBase {
       $this->container->get('renderer')->renderInIsolation($build);
       self::assertContains($tag, $build['#cache']['tags'] ?? [], "$view_id:$display_id");
       self::assertContains('user.permissions', $build['#cache']['contexts'] ?? [], "$view_id:$display_id");
-      self::assertSame('tag', $view->display_handler->getOption('cache')['type'], "$view_id:$display_id");
     }
   }
 

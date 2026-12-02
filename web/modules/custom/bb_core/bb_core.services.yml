@@ -563,3 +563,8 @@ services:
     alias: bb_core.ticket_health
   Drupal\bb_core\Profile\Profiles:
     autowire: true
+  # The entity module resolves its Views query alter by class name; this maps
+  # traversing read-scope conditions (bb_run, bb_comment) correctly.
+  Drupal\entity\QueryAccess\ViewsQueryAlter:
+    class: Drupal\bb_core\Access\BbViewsQueryAlter
+    arguments: ['@database', '@entity_field.manager', '@entity_type.manager', '@renderer', '@request_stack']
