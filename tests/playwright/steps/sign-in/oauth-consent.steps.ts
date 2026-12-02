@@ -98,13 +98,18 @@ When("I open the client's authorization request", async ({ page }) => {
 });
 
 When('I answer the consent with {string}', async ({ page }, answer: string) => {
-  // The browser's own POST is sent unchanged; only its response is kept before the browser follows it.
+  // The browser's own POST is sent unchanged and its response kept. WebKit cannot fulfil a 3xx,
+  // so a redirect is answered with an empty page and followed below.
+  let answered!: (response: APIResponse) => void;
+  const fetched = new Promise<APIResponse>((resolve) => (answered = resolve));
   await page.route(
     (url) => url.pathname === '/oauth/authorize',
     async (route) => {
       if (route.request().method() !== 'POST') return route.fallback();
-      consentResponse = await route.fetch({ maxRedirects: 0 });
-      await route.fulfill({ response: consentResponse });
+      const response = await route.fetch({ maxRedirects: 0 });
+      const redirect = response.status() >= 300 && response.status() < 400;
+      await route.fulfill(redirect ? { status: 200, body: '' } : { response });
+      answered(response);
     },
   );
   const post = page.waitForRequest(
@@ -112,6 +117,10 @@ When('I answer the consent with {string}', async ({ page }, answer: string) => {
   );
   await page.getByRole('button', { name: answer }).click();
   consentPost = await post;
+  consentResponse = await fetched;
+  // A custom-scheme redirect URI cannot load in a test browser; it stays un-navigated, as before.
+  const location = consentResponse.headers()['location'] ?? '';
+  if (/^https?:\/\//.test(location)) await page.goto(location);
 });
 
 Then('the consent was submitted as a whole page', async () => {
