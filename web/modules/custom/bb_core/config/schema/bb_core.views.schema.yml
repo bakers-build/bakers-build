@@ -187,3 +187,26 @@ views.argument.bb_comment_neighbor:
     direction:
       type: string
       label: 'Before or after'
+
+views.argument_validator.bb_project_has_tickets:
+  type: views.argument_validator_entity
+  label: 'bakers.build project with viewable tickets'
+
+views.sort.bb_empty_last:
+  type: views_sort
+  label: 'bakers.build sort with empty values last'
+
+views.area.bb_note:
+  type: views.area.text_custom
+  label: 'Configured text as a note'
+  mapping:
+    lead:
+      type: label
+      label: 'Lead'
+    tone:
+      type: string
+      label: 'Tone'
+
+views.pager.bb_some_counted:
+  type: views.pager.some
+  label: 'Display a specified number of items, counting all'

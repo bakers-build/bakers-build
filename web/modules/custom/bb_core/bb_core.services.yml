@@ -431,7 +431,7 @@ services:
     alias: bb_core.ticket_run_deriver
   bb_core.project_health:
     class: Drupal\bb_core\Project\ProjectHealth
-    arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_health']
+    arguments: ['@entity_type.manager']
   Drupal\bb_core\Project\ProjectHealth:
     alias: bb_core.project_health
   bb_core.ticket_facet_search:

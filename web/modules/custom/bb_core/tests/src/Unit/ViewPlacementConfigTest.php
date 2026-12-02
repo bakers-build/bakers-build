@@ -51,6 +51,14 @@ final class ViewPlacementConfigTest extends UnitTestCase {
       'team activities' => ['bb_team.bb_team.full', 'activities', 'team', 'bb_activity', 'full'],
       'group activities' => ['bb_group.bb_group.full', 'activities', 'group', 'bb_activity', 'full'],
       'run activity' => ['bb_run.bb_run.full', 'activities', 'run_latest', 'bb_activity', 'full'],
+      'project needs attention' => [
+        'bb_project.bb_project.full', 'project_overview', 'attention', 'bb_ticket', 'attention_item',
+      ],
+      'project epics' => ['bb_project.bb_project.full', 'project_overview', 'epics', 'bb_ticket', 'epic_progress'],
+      'project epics tab' => ['bb_project.bb_project.epics', 'project_overview', 'epics', 'bb_ticket', 'epic_progress'],
+      'project shipments' => [
+        'bb_project.bb_project.full', 'project_overview', 'shipments', 'bb_ticket', 'shipment_item',
+      ],
     ];
   }
 
@@ -89,6 +97,9 @@ final class ViewPlacementConfigTest extends UnitTestCase {
       $displays = Yaml::decode($this->read($home, 'views.view.activities'))['display'];
       self::assertSame(1, $displays['run_latest']['display_options']['pager']['options']['items_per_page'], "$home: run_latest");
       self::assertSame(20, $displays['default']['display_options']['pager']['options']['items_per_page'], "$home: feeds");
+      // Needs attention shows the first five unhealthy tickets.
+      $displays = Yaml::decode($this->read($home, 'views.view.project_overview'))['display'];
+      self::assertSame(5, $displays['attention']['display_options']['pager']['options']['items_per_page'], "$home: attention");
     }
   }
 

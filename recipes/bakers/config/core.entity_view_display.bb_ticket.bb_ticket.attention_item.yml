@@ -1,0 +1,367 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - core.entity_view_mode.bb_ticket.attention_item
+  module:
+    - bb_core
+    - display_builder
+    - link
+  enforced:
+    config:
+      - bb_core.bb_vocabulary.label
+      - bb_core.bb_vocabulary.recipe
+      - bb_core.bb_vocabulary.type
+third_party_settings:
+  display_builder:
+    profile: default
+    sources:
+      -
+        source_id: component
+        source:
+          component:
+            component_id: 'bb_theme:list-item'
+            variant_id: null
+            props:
+              accent:
+                source_id: bb_ticket_attention_accent
+                source:
+                  context_mapping:
+                    entity: entity
+            slots:
+              avatar:
+                sources:
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: state
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: entity_field
+                                source:
+                                  derivable_context: 'field:bb_ticket:bb_ticket:state'
+                                  'field:bb_ticket:bb_ticket:state':
+                                    value:
+                                      sources:
+                                        -
+                                          source_id: 'field_formatter:bb_ticket:bb_ticket:state'
+                                          source:
+                                            type: bb_ticket_state_icon_cell
+                                            settings: {  }
+                                            third_party_settings: {  }
+                    node_id: attention_item_state
+              headline:
+                sources:
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: title
+                          primary:
+                            source_id: checkbox
+                            source:
+                              value: true
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: entity_field
+                                source:
+                                  derivable_context: 'field:bb_ticket:bb_ticket:title'
+                                  'field:bb_ticket:bb_ticket:title':
+                                    value:
+                                      sources:
+                                        -
+                                          source_id: 'field_formatter:bb_ticket:bb_ticket:title'
+                                          source:
+                                            type: string
+                                            settings:
+                                              link_to_entity: true
+                                            third_party_settings: {  }
+                    node_id: attention_item_title
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: priority
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: entity_field
+                                source:
+                                  derivable_context: 'field:bb_ticket:bb_ticket:priority'
+                                  'field:bb_ticket:bb_ticket:priority':
+                                    value:
+                                      sources:
+                                        -
+                                          source_id: 'field_formatter:bb_ticket:bb_ticket:priority'
+                                          source:
+                                            type: bb_ticket_priority_cell
+                                            settings: {  }
+                                            third_party_settings: {  }
+                    node_id: attention_item_priority
+              meta:
+                sources:
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: identifier
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: entity_field
+                                source:
+                                  derivable_context: 'field:bb_ticket:bb_ticket:identifier'
+                                  'field:bb_ticket:bb_ticket:identifier':
+                                    value:
+                                      sources:
+                                        -
+                                          source_id: 'field_formatter:bb_ticket:bb_ticket:identifier'
+                                          source:
+                                            type: bb_ticket_identifier_cell
+                                            settings: {  }
+                                            third_party_settings: {  }
+                    node_id: attention_item_identifier
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: created
+                          caption:
+                            source_id: textfield
+                            source:
+                              value: Created
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: entity_field
+                                source:
+                                  derivable_context: 'field:bb_ticket:bb_ticket:created'
+                                  'field:bb_ticket:bb_ticket:created':
+                                    value:
+                                      sources:
+                                        -
+                                          source_id: 'field_formatter:bb_ticket:bb_ticket:created'
+                                          source:
+                                            type: bb_time
+                                            settings: {  }
+                                            third_party_settings: {  }
+                    node_id: attention_item_created
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: workflow
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: entity_field
+                                source:
+                                  derivable_context: 'field:bb_ticket:bb_ticket:state'
+                                  'field:bb_ticket:bb_ticket:state':
+                                    value:
+                                      sources:
+                                        -
+                                          source_id: 'field_formatter:bb_ticket:bb_ticket:state'
+                                          source:
+                                            type: bb_ticket_state_cell
+                                            settings: {  }
+                                            third_party_settings: {  }
+                    node_id: attention_item_workflow
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: reason
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: bb_ticket_overview_cell
+                                source:
+                                  part: reason
+                                  context_mapping:
+                                    entity: entity
+                    node_id: attention_item_reason
+              right:
+                sources:
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:list-cell'
+                        variant_id: null
+                        props:
+                          key:
+                            source_id: textfield
+                            source:
+                              value: assignee
+                          fallback:
+                            source_id: textfield
+                            source:
+                              value: —
+                          align:
+                            source_id: select
+                            source:
+                              value: end
+                        slots:
+                          value:
+                            sources:
+                              -
+                                source_id: bb_field
+                                source:
+                                  field: assignee_user_id
+                                  type: bb_ticket_assignee_avatar_cell
+                                  settings: {  }
+                    node_id: attention_item_assignee
+        node_id: bb_ticket_attention_item
+id: bb_ticket.bb_ticket.attention_item
+targetEntityType: bb_ticket
+bundle: bb_ticket
+mode: attention_item
+content:
+  environments:
+    type: entity_reference_label
+    label: above
+    settings:
+      link: true
+    third_party_settings: {  }
+    weight: 15
+    region: content
+  links:
+    type: link
+    label: above
+    settings:
+      trim_length: 80
+      url_only: false
+      url_plain: false
+      rel: ''
+      target: ''
+    third_party_settings: {  }
+    weight: 14
+    region: content
+  metrics:
+    type: bb_metric_default
+    label: above
+    settings: {  }
+    third_party_settings: {  }
+    weight: 40
+    region: content
+  referenced_tickets:
+    type: entity_reference_label
+    label: above
+    settings:
+      link: true
+    third_party_settings: {  }
+    weight: 14
+    region: content
+  state:
+    type: bb_state_label
+    label: above
+    settings: {  }
+    third_party_settings: {  }
+    weight: 5
+    region: content
+  time_estimate:
+    type: number_integer
+    label: inline
+    settings:
+      thousand_separator: ''
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 11
+    region: content
+  time_spent:
+    type: number_integer
+    label: inline
+    settings:
+      thousand_separator: ''
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 12
+    region: content
+hidden:
+  assignee_color: true
+  assignee_initials: true
+  assignee_name: true
+  base_branch: true
+  blocked_by: true
+  branch_name: true
+  claim_machine: true
+  comments: true
+  conductor_id: true
+  derived_status: true
+  edit_url: true
+  effective_env_vars: true
+  env_vars: true
+  frozen: true
+  frozen_at: true
+  handoff_comments: true
+  number: true
+  owner_initials: true
+  owner_name: true
+  pending_reviews: true
+  recipe: true
+  recipient_profile: true
+  reviewers: true
+  runs: true
+  search_api_excerpt: true
+  since_label: true
+  stall_reason: true
+  state_flow: true
+  sub_tickets: true
+  summary_comment: true
+  target_branch: true
+  template_id: true
+  ticket_type: true
+  work_state: true

@@ -22,6 +22,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\ui_patterns\SourcePluginBase;
 use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
+use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -257,9 +258,8 @@ final class ProjectOverviewTest extends KernelTestBase {
     self::assertStringContainsString('Showing 5 of 7 unhealthy tickets', $html);
     self::assertStringNotContainsString('Everything is flowing', $html);
 
-    $attention = $this->overviewSource('attention')->getPropValue();
-    self::assertIsArray($attention);
-    self::assertSame(0, $attention['#cache']['max-age'] ?? NULL, 'Health is read per request.');
+    $build = $this->displayBuild('attention');
+    self::assertSame(0, $build['#cache']['max-age'] ?? NULL, 'Health is read per request.');
   }
 
   /**
@@ -267,16 +267,77 @@ final class ProjectOverviewTest extends KernelTestBase {
    */
   public function testAttentionRowsShowTheirSeverity(): void {
     $this->labelled('Broken', 'technical problem');
+    $html = $this->renderMode('full');
+    self::assertStringContainsString('Technical problem', $html);
+    self::assertStringContainsString('bg-state-unassigned-tint', $html, 'A red reason tints the row.');
+    self::assertStringNotContainsString('bg-state-attention-mark', $html);
+
     $this->labelled('Asks', 'question');
+    $html = $this->renderMode('full');
+    self::assertStringContainsString('bg-state-attention-mark', $html, 'A yellow reason draws the attention rail.');
+  }
 
-    $attention = $this->overviewSource('attention')->getPropValue();
-    $items = $attention['#slots']['content'][0]['#props']['items'] ?? [];
-    $accents = array_combine(
-      array_map(static fn (array $row): string => $row['cells']['reason']['label'], $items),
-      array_column($items, 'accent'),
-    );
+  /**
+   * Needs attention, Epics and Shipments list their tickets through views.
+   */
+  public function testOverviewListsAreViewDisplays(): void {
+    $this->installShippedView('views.view.project_overview');
+    $asks = $this->labelled('Asks', 'question');
+    $broken = $this->labelled('Broken', 'technical problem');
+    $this->workTicket('Calm');
+    $epic_b = $this->epicTicket('Second epic');
+    $epic_a = $this->epicTicket('First epic');
+    $argument = [(string) $this->project->id()];
 
-    self::assertSame(['Technical problem' => 'critical', 'Needs info' => 'attention'], $accents);
+    self::assertSame([$broken->id(), $asks->id()], $this->viewResultIds('project_overview', $argument, 'attention'), 'Red before yellow.');
+    self::assertSame([$epic_b->id(), $epic_a->id()], $this->viewResultIds('project_overview', $argument, 'epics'), 'Identifier order.');
+    self::assertSame([], $this->viewResultIds('project_overview', $argument, 'shipments'));
+  }
+
+  /**
+   * A viewer outside the project's workspace lists none of its tickets.
+   */
+  public function testAnOutsiderSeesNoOverviewRows(): void {
+    $this->installShippedView('views.view.project_overview');
+    $this->labelled('Asks', 'question');
+    $this->epicTicket('An epic');
+    $outsider = $this->createUser(['view bb_ticket', 'view bb_project']);
+    self::assertInstanceOf(UserInterface::class, $outsider);
+    $this->container->get('account_switcher')->switchTo($outsider);
+
+    $argument = [(string) $this->project->id()];
+    foreach (['attention', 'epics', 'shipments'] as $display_id) {
+      self::assertSame([], $this->viewResultIds('project_overview', $argument, $display_id), $display_id);
+    }
+  }
+
+  /**
+   * Each display caches by the ticket list and the viewer's access.
+   */
+  public function testOverviewDisplaysCarryListTagsAndAccessContexts(): void {
+    $this->workTicket('Visible');
+    foreach (['attention', 'epics', 'shipments'] as $display_id) {
+      $build = $this->displayBuild($display_id);
+      self::assertContains('bb_ticket_list', $build['#cache']['tags'] ?? [], $display_id);
+      self::assertContains('user.permissions', $build['#cache']['contexts'] ?? [], $display_id);
+    }
+  }
+
+  /**
+   * Renders one display of the overview view for the fixture project.
+   *
+   * @return array<string, mixed>
+   *   The rendered build, with its bubbled cacheability.
+   */
+  private function displayBuild(string $display_id): array {
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $this->installShippedView('views.view.project_overview');
+    $view = Views::getView('project_overview');
+    self::assertNotNull($view);
+    $build = $view->buildRenderable($display_id, [(string) $this->project->id()]);
+    self::assertIsArray($build);
+    $this->container->get('renderer')->renderInIsolation($build);
+    return $build;
   }
 
   /**
@@ -450,8 +511,8 @@ final class ProjectOverviewTest extends KernelTestBase {
     $main = $canvas['source']['component']['slots']['main']['sources'];
     self::assertSame(
       [
-        'overview_metrics', 'overview_attention', 'overview_epics',
-        'overview_deployments', 'project_activities', 'overview_empty',
+        'overview_metrics', 'project_attention', 'project_epics',
+        'project_shipments', 'project_activities', 'overview_empty',
       ],
       array_column($main, 'node_id'),
     );
@@ -465,9 +526,8 @@ final class ProjectOverviewTest extends KernelTestBase {
       dirname(DRUPAL_ROOT) . '/recipes/bakers/config/core.entity_view_display.bb_project.bb_project.epics.yml',
     ));
     $source = $display['third_party_settings']['display_builder']['sources'][0];
-    self::assertSame('bb_project_overview', $source['source_id']);
-    self::assertSame('epics', $source['source']['section']);
-    self::assertSame('overview_epics', $source['node_id']);
+    self::assertSame('bb_theme:zone', $source['source']['component']['component_id']);
+    self::assertSame('project_epics', $source['node_id']);
   }
 
   /**
@@ -487,15 +547,10 @@ final class ProjectOverviewTest extends KernelTestBase {
       self::assertStringNotContainsString('bb_ticket', (string) ($query['query'] ?? ''));
     }
 
-    Database::startLog('overview-epics');
-    $epics = $this->overviewSource('epics')->getPropValue();
-    $epics_log = Database::getLog('overview-epics');
-    self::assertIsArray($epics);
-    $ticket_queries = array_filter(
-      $epics_log,
-      static fn(array $query): bool => str_contains((string) ($query['query'] ?? ''), 'bb_ticket'),
-    );
-    self::assertNotSame([], $ticket_queries);
+    // The lists are views now; their old sections build nothing.
+    foreach (['attention', 'epics', 'deployments'] as $section) {
+      self::assertSame([], $this->overviewSource($section)->getPropValue(), $section);
+    }
   }
 
   /**
@@ -513,6 +568,7 @@ final class ProjectOverviewTest extends KernelTestBase {
   private function renderMode(string $mode): string {
     $this->container->get('theme_installer')->install(['bb_theme']);
     $this->installShippedView('views.view.activities');
+    $this->installShippedView('views.view.project_overview');
     $this->onEntityRoute($this->project);
     $build = $this->container->get('entity_type.manager')
       ->getViewBuilder('bb_project')

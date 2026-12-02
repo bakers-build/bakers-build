@@ -150,6 +150,19 @@ final class EntitySchemaHooks {
       'help' => new TranslatableMarkup('Adds the shared inbox icon to the configured empty text.'),
       'area' => ['id' => 'bb_empty'],
     ];
+    $data['views']['bb_note'] = [
+      'title' => new TranslatableMarkup('Note with configured text'),
+      'help' => new TranslatableMarkup('The configured text as a note with a lead and a tone.'),
+      'area' => ['id' => 'bb_note'],
+    ];
+    if (isset($data['bb_ticket'])) {
+      $data['bb_ticket']['priority_empty_last'] = [
+        'title' => new TranslatableMarkup('Priority, empty last'),
+        'help' => new TranslatableMarkup('Priority with tickets without one after all others.'),
+        'real field' => 'priority',
+        'sort' => ['id' => 'bb_empty_last'],
+      ];
+    }
     $data['views']['bb_contextual_empty'] = [
       'title' => new TranslatableMarkup('Contextual ticket empty state'),
       'help' => new TranslatableMarkup('Shows the empty context text or a

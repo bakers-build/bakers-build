@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_ticket.epic_progress
+label: 'Epic progress'
+description: 'An epic with the progress of its direct children.'
+targetEntityType: bb_ticket
+cache: true
