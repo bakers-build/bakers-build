@@ -154,7 +154,7 @@ final class BillingSheets {
       ->condition('account_id', $account)
       ->condition('state', 'recorded')
       ->condition('voided', 0)
-      ->notExists('billing_sheet_id')
+      ->condition('billing_status', 'open')
       ->condition('work_date', [$from, $to], 'BETWEEN')
       ->sort('id')->execute();
     return array_map('intval', array_values($ids));
