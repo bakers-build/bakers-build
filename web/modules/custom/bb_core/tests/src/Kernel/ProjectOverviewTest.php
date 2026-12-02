@@ -316,10 +316,18 @@ final class ProjectOverviewTest extends KernelTestBase {
    */
   public function testOverviewDisplaysCarryListTagsAndAccessContexts(): void {
     $this->workTicket('Visible');
+    // A member, not the administrator, whose read scope varies per user.
+    $this->installOgScopeFixture();
+    $member = $this->createUser([], 'overview-member');
+    self::assertInstanceOf(UserInterface::class, $member);
+    $this->addMembership($this->workspace(), $member, ['contributor']);
+    $this->seatOnProjectTeam($this->project, $member);
+    $this->setCurrentUser($member);
     foreach (['attention', 'epics', 'shipments'] as $display_id) {
       $build = $this->displayBuild($display_id);
       self::assertContains('bb_ticket_list', $build['#cache']['tags'] ?? [], $display_id);
       self::assertContains('user.permissions', $build['#cache']['contexts'] ?? [], $display_id);
+      self::assertContains('user', $build['#cache']['contexts'] ?? [], $display_id);
     }
   }
 
