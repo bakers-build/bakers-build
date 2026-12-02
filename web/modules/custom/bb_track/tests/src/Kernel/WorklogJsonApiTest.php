@@ -339,6 +339,40 @@ final class WorklogJsonApiTest extends KernelTestBase {
   }
 
   /**
+   * Billing status is a readable, filterable attribute that no PATCH sets.
+   */
+  public function testBillingStatusIsReadOnlyAttribute(): void {
+    $w = $this->createTeamWorld();
+    $open = $this->teamEntry('M', 'P1');
+    $billed = $this->teamEntry('M', 'P1', ['description' => 'Billed work']);
+    \Drupal::database()->update('bb_track_worklog')->fields(['billing_status' => 'billed'])->condition('id', $billed->id())->execute();
+    $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache();
+    $path = '/jsonapi/bb_track_worklog/bb_track_worklog';
+
+    [$status, $document] = $this->jsonApi('GET', $path . '/' . $open->uuid(), $w['L']);
+    self::assertSame(200, $status, (string) json_encode($document['errors'] ?? []));
+    self::assertSame('open', $document['data']['attributes']['billing_status']);
+    [$status, $document] = $this->jsonApi('GET', $path, $w['L'], NULL, ['filter' => ['billing_status' => 'billed']]);
+    self::assertSame(200, $status, (string) json_encode($document['errors'] ?? []));
+    self::assertSame([$billed->uuid()], array_column($document['data'] ?? [], 'id'));
+
+    $payload = [
+      'data' => [
+        'type' => 'bb_track_worklog--bb_track_worklog',
+        'id' => $open->uuid(),
+        'attributes' => ['billing_status' => 'billed'],
+      ],
+    ];
+    [$status] = $this->jsonApi('PATCH', $path . '/' . $open->uuid(), $w['M'], $payload);
+    self::assertContains($status, [403, 404, 405]);
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($open->id());
+    self::assertSame('open', $stored->get('billing_status')->value);
+
+    [$status] = $this->jsonApi('GET', $path . '/' . $this->teamEntry('L', 'P1')->uuid(), $w['M']);
+    self::assertContains($status, [403, 404]);
+  }
+
+  /**
    * The AI creates and confirms a submission without rewriting its worklog.
    */
   public function testSubmissionCreateConfirmAndEdit(): void {
