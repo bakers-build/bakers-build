@@ -134,17 +134,19 @@ final class BillingReportTableTest extends UnitTestCase {
   }
 
   /**
-   * Open and Billed sit after Hours, unsortable, in the rows and the total.
+   * Open, Draft and Billed follow Hours, unsortable, in rows and the total.
    */
-  public function testOpenAndBilledColumnsFollowHours(): void {
-    $account = ['open' => 3600, 'billed' => 7200] + $this->node('a1', 'account', 'Alpha', 3);
+  public function testOpenDraftAndBilledColumnsFollowHours(): void {
+    $account = ['open' => 3600, 'draft' => 1800, 'billed' => 7200] + $this->node('a1', 'account', 'Alpha', 3);
     $build = BillingReportTable::build([$account], 'account', []);
     $columns = array_column($build['table']['columns'], NULL, 'key');
-    self::assertSame(['label', 'external_id', 'tickets', 'people', 'hours', 'open', 'billed', 'tokens'], array_keys($columns));
-    self::assertSame(['Open', 'Billed'], [$columns['open']['label'], $columns['billed']['label']]);
+    self::assertSame(['label', 'external_id', 'tickets', 'people', 'hours', 'open', 'draft', 'billed', 'tokens'], array_keys($columns));
+    $labels = [$columns['open']['label'], $columns['draft']['label'], $columns['billed']['label']];
+    self::assertSame(['Open', 'Draft', 'Billed'], $labels);
     self::assertArrayNotHasKey('url', $columns['open']);
     foreach ($build['table']['rows'] as $row) {
-      self::assertSame(['1.0 h', '2.0 h'], [$row['cells']['open']['value'], $row['cells']['billed']['value']]);
+      $cells = [$row['cells']['open'], $row['cells']['draft'], $row['cells']['billed']];
+      self::assertSame(['1.0 h', '0.5 h', '2.0 h'], array_column($cells, 'value'));
     }
   }
 
@@ -186,6 +188,7 @@ final class BillingReportTableTest extends UnitTestCase {
       'approved' => 0,
       'recorded' => $hours * 1000,
       'open' => $hours * 1000,
+      'draft' => 0,
       'billed' => 0,
       'tokens' => $tokens,
       'external_id' => NULL,

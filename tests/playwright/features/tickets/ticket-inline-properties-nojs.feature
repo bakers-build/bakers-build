@@ -14,3 +14,7 @@ Feature: Ticket properties persist inline without JavaScript
   @nojs
   Scenario: Manual Save remains available without JavaScript
     Then the property form has a usable manual Save button
+
+  @nojs
+  Scenario: The estimate is saved with the manual Save button without JavaScript
+    Then saving the estimate "2:00" with the manual Save button persists it

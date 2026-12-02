@@ -1,5 +1,5 @@
 {# The time calendar's toolbar, one row as Figma L&T 5 draws it: Day/Week,
-   ‹ period › (the label leads to today), the project, ticket and person
+   ‹ period › (the label leads to today), the project, ticket, person and billing
    pills, and the week total at the row's end. Apply is the submit without
    JavaScript; with it, the toolbar submits a picked value itself. #}
 {% embed 'bb_theme:filters' with {
@@ -13,11 +13,12 @@
   project: form.project,
   ticket: form.ticket,
   person: form.person,
+  billing: form.billing,
   total: form.week_total,
   submit: form.actions,
 } only %}
   {% block pinned %}{{ mode }}{% endblock %}
-  {% block controls %}{{ previous }}{{ period }}{{ next }}{{ project }}{{ ticket }}{{ person }}<noscript>{{ submit }}</noscript>{% endblock %}
+  {% block controls %}{{ previous }}{{ period }}{{ next }}{{ project }}{{ ticket }}{{ person }}{{ billing }}<noscript>{{ submit }}</noscript>{% endblock %}
   {% block actions %}{{ total }}{% endblock %}
 {% endembed %}
-{{ form|without('mode_switch', 'previous', 'period', 'next', 'project', 'ticket', 'person', 'week_total', 'actions') }}
+{{ form|without('mode_switch', 'previous', 'period', 'next', 'project', 'ticket', 'person', 'billing', 'week_total', 'actions') }}

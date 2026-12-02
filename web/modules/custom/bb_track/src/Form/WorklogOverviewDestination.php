@@ -75,6 +75,7 @@ final class WorklogOverviewDestination {
       'project' => '/^[1-9]\d*$/',
       'ticket' => '/^[1-9]\d*$/',
       'person' => '/^[1-9]\d*$/',
+      'billing' => '/^(open|draft|billed)$/',
       'submission' => '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/',
       // Week rows added in the Add row dialog, "project:ticket" listed.
       'rows' => '/^[1-9]\d*:\d+(,[1-9]\d*:\d+)*$/',

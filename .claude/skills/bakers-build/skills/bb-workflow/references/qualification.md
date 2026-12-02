@@ -7,8 +7,7 @@ Step order; skip unmet conditions.
 always: read-ticket.md, tools.md, qualification.md
 if ticket read fails: read-ticket-troubleshooting.md
 if needed comments missing: comment-context.md
-always: prior-art-search.md
-always: prior-art-build.md, forge.md
+always: prior-art-search.md, prior-art-build.md, forge.md
 if forge tools absent: forge-fallback.md
 if asking for cancellation confirmation: retrospective.md
 if cancellation reason supplied: retrospective-write.md
@@ -17,7 +16,7 @@ if ticket has an origin: origin-status.md
 
 ## read
 
-Frame context is complete; qualification makes no comment call. Recipe waits for classification.
+Frame context is complete; no comment call. Recipe waits for classification.
 
 ## provision
 
@@ -33,6 +32,7 @@ none
 4. [Acceptance](acceptance.md) › Gate each criterion, published in handoff, not separate acceptance.
    Name [test personas](results.md).
 5. [Agent choice](agent-choice.md).
+6. Propose an unset `time_estimate` (duration, why); keep a set one unless the human asks to replace it.
 
 ## validate
 
@@ -45,15 +45,16 @@ none
 ## outtake
 
 Via [ticket writes](ticket-writes.md) publish qualification: Outcome, Acceptance, Out of scope,
-Handoff metadata. Include stable exhaustive AC IDs, role-named checkable conditions (confirmed
-seed word for word), wording tally, previous rewrites/assumptions. The tally rates wording, not implementation.
+Handoff metadata; Acceptance as gated by [acceptance](acceptance.md), with tally.
 Metadata: acceptance_criteria; out_of_scope (explain if none); recipe/type/method reason;
 reproduction (bug condition else not_required); scenario_required (runtime browser path);
-test_as (personas/expected views or no login needed); searched terms, each prior-art outcome/
-evidence/SHA; monotonically increasing handoff_version superseding older ones.
+test_as (personas/expected views or no login needed); time_estimate; searched terms, each prior-art outcome/
+evidence/SHA; increasing handoff_version superseding older ones.
 Then render [outtake](outtake.md), publish separate summary and print.
 
 ## transition
 
-Obtain/reuse handoff approval; authorized [origin status](origin-status.md) to plan if origin;
+Obtain/reuse handoff approval, then write a proposed estimate (seconds) by `bakers_ticket_update`
+and verify the returned `time_estimate`;
+authorized [origin status](origin-status.md) to plan if origin;
 [transition](transition-ticket.md) once to plan with readback. STOP before destination work.

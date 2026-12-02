@@ -49,7 +49,7 @@ drush() { docker compose run --rm --no-deps --entrypoint /var/www/html/vendor/bi
 export REGISTRY_IMAGE_PHP=$release_image
 docker compose up -d --wait db
 docker compose run --rm install
-# Content as the release stores it: a member, a customer, a project, a billing account and a ship ticket.
+# Content as the release stores it: a member, a customer, a project, a billing account, worklogs and a ship ticket.
 drush php:eval '
 $workspaces = \Drupal::entityTypeManager()->getStorage("bb_workspace")->loadMultiple();
 $workspace = reset($workspaces) ?: throw new \RuntimeException("no workspace to join");
@@ -69,6 +69,23 @@ $term = function (string $vid, string $name) use ($types, $workspace) {
 };
 $types->getStorage("bb_ticket")->create(["identifier" => "UPD-1", "title" => "Update shipment", "workflow" => "bb_work", "project_id" => $project->id(),
   "ticket_type" => $term("type", "ship")->id(), "recipe" => $term("recipe", "ship")->id()])->save();
+// Worklogs open, in a draft and in a billed sheet, where the release has billing sheets.
+$account = $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]);
+$account = reset($account);
+$log = function (string $date, string $kind) use ($types, $member, $project, $account) {
+  $entry = $types->getStorage("bb_track_worklog")->create(["owner_user_id" => $member->id(), "work_date" => $date, "timezone" => "UTC",
+    "duration_seconds" => 3600, "description" => "Update $kind", "project_id" => $project->id(), "account_id" => $account->id()]);
+  $entry->save();
+  return $entry;
+};
+$log("2026-01-05", "open");
+if ($types->hasDefinition("bb_track_billing_sheet")) {
+  $draft = $log("2026-01-06", "draft");
+  $billed = $log("2026-01-07", "billed");
+  $sheets = \Drupal::service("bb_track.billing_sheets");
+  $sheets->bill($sheets->create($account, "2026-01-07", "2026-01-07", [$billed->uuid()], NULL), "UPD-INV");
+  $sheets->create($account, "2026-01-06", "2026-01-06", [$draft->uuid()], NULL);
+}
 echo "seeded\n";'
 
 export REGISTRY_IMAGE_PHP=$branch_image
@@ -87,4 +104,12 @@ $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update acco
 $ticket = $types->getStorage("bb_ticket")->loadByProperties(["identifier" => "UPD-1"]);
 $ticket = reset($ticket) ?: throw new \RuntimeException("ship ticket lost");
 $ticket->get("ticket_type")->entity?->label() === "ship" && $ticket->get("recipe")->entity?->label() === "ship" ?: throw new \RuntimeException("ship ticket lost its type or recipe");
+// Each seeded worklog carries the billing status of its sheet; the open one always exists.
+foreach (["open", "draft", "billed"] as $kind) {
+  $found = $types->getStorage("bb_track_worklog")->loadByProperties(["description" => "Update $kind"]);
+  $kind === "open" && !$found && throw new \RuntimeException("billing status lost: open");
+  foreach ($found as $entry) {
+    $entry->get("billing_status")->value === $kind ?: throw new \RuntimeException("billing status lost: $kind");
+  }
+}
 echo "update checks passed\n";'
