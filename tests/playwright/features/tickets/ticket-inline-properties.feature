@@ -133,3 +133,28 @@ Feature: Ticket properties save each pick on their own
 
   Scenario: A cached property form cannot be replayed to another ticket
     Then a saved property form refuses a different ticket route
+
+  Scenario: The estimate is typed in hours, saved on its own and cleared
+    When I type the inline estimate "6:30"
+    Then the inline estimate save succeeds without navigation
+    When I reload the page
+    Then the inline estimate is "6:30"
+    When I type the inline estimate ""
+    Then the inline estimate save succeeds without navigation
+    When I reload the page
+    Then the inline estimate is ""
+
+  Scenario: An estimate that is no duration is refused and kept for correction
+    When I type the inline estimate "6:30"
+    Then the inline estimate save succeeds without navigation
+    When I type the inline estimate "abc"
+    Then the inline estimate says "Enter whole hours or hours:minutes, for example 8, 0:30 or 1:15."
+    And the inline estimate is "abc"
+    When I reload the page
+    Then the inline estimate is "6:30"
+
+  Scenario: A reader without edit rights sees the estimate but cannot change it
+    Given another editor sets the estimate of "BB-142" to 23400 seconds
+    And I am logged in as the account "north-guest"
+    When I visit the ticket "BB-142"
+    Then the Properties show the estimate "6h 30m" without an input

@@ -235,6 +235,12 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('1 High, 2 Medium, 3 Low; null for none.'),
       nullable: TRUE,
     ),
+    'time_estimate' => new OutputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Time estimate'),
+      description: new TranslatableMarkup('Estimated effort in seconds; null for none.'),
+      nullable: TRUE,
+    ),
     'frozen' => new OutputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup('Frozen'),
@@ -452,6 +458,7 @@ final class TicketRead extends ToolBase {
       'target_branch' => $ticket->get('target_branch')->value,
       'conductor' => $ticket->get('conductor_id')->entity?->access('view', $this->currentUser) ? $ticket->get('conductor_id')->entity->uuid() : NULL,
       'priority' => $this->priorityOf($ticket),
+      'time_estimate' => $this->timeEstimateOf($ticket),
       'frozen' => $ticket->isFrozen(),
       'metrics' => $ticket->get('metrics')->access('view', $this->currentUser) ? array_map(static fn (array $row): array => [
         'name' => $row['name'],

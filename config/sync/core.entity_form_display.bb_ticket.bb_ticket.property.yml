@@ -175,6 +175,12 @@ content:
       note_prefix: ''
       note_suffix: ''
     third_party_settings: {  }
+  time_estimate:
+    type: bb_duration
+    weight: 3
+    region: content
+    settings: {  }
+    third_party_settings: {  }
 hidden:
   assignee_color: true
   assignee_initials: true
@@ -212,7 +218,6 @@ hidden:
   state: true
   state_flow: true
   sub_tickets: true
-  time_estimate: true
   time_spent: true
   title: true
   uuid: true

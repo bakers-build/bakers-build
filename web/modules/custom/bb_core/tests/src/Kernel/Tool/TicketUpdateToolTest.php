@@ -184,6 +184,7 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
       'labels' => [],
       'frozen' => FALSE,
       'priority' => NULL,
+      'time_estimate' => NULL,
       'environments' => [],
       'referenced_tickets' => [],
       'blocked_by' => [],
@@ -278,13 +279,61 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
   }
 
   /**
+   * A time estimate is set in seconds, returned and cleared with 0.
+   */
+  public function testSetsAndClearsTimeEstimate(): void {
+    $ticket = $this->ticket('TU-estimate');
+    $update = fn (int $seconds): array => $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'time_estimate' => $seconds,
+    ]));
+    $out = $update(23400);
+    self::assertSame(23400, $out['time_estimate']);
+    self::assertSame('23400', (string) $this->reload($ticket)->get('time_estimate')->value);
+    $out = $update(0);
+    self::assertNull($out['time_estimate']);
+    self::assertTrue($this->reload($ticket)->get('time_estimate')->isEmpty());
+  }
+
+  /**
+   * An update with the time estimate absent or null keeps it.
+   */
+  public function testAbsentTimeEstimateIsKept(): void {
+    $ticket = $this->ticket('TU-estimate-kept', ['time_estimate' => 23400]);
+    $out = $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'title' => 'Renamed',
+      'time_estimate' => NULL,
+    ]));
+    self::assertSame(23400, $out['time_estimate']);
+    self::assertSame('23400', (string) $this->reload($ticket)->get('time_estimate')->value);
+  }
+
+  /**
+   * A time estimate the column cannot hold is refused; nothing is saved.
+   */
+  public function testOutOfRangeTimeEstimateSavesNothing(): void {
+    $ticket = $this->ticket('TU-estimate-bad', ['time_estimate' => 3600]);
+    foreach ([-60, 2147483648] as $seconds) {
+      $this->assertFailure($this->runTool('bakers_ticket_update', [
+        'ticket' => $ticket->getIdentifier(),
+        'title' => 'Never saved',
+        'time_estimate' => $seconds,
+      ]), 'Time estimate must be whole seconds from 0 to 2147483647; 0 clears it.');
+      $stored = $this->reload($ticket);
+      self::assertSame('3600', (string) $stored->get('time_estimate')->value);
+      self::assertSame('TU-estimate-bad', $stored->label());
+    }
+  }
+
+  /**
    * A call without any changeable field is refused.
    */
   public function testNothingToChangeFails(): void {
     $ticket = $this->ticket('TU-3');
     $this->assertFailure($this->runTool('bakers_ticket_update', [
       'ticket' => $ticket->getIdentifier(),
-    ]), 'Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, environments to add, referenced tickets to add or blockers to add or remove.');
+    ]), 'Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, environments to add, referenced tickets to add or blockers to add or remove.');
     self::assertSame('TU-3', $this->reload($ticket)->label());
   }
 
@@ -485,7 +534,7 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
     $definition = $this->container->get('plugin.manager.tool')->getDefinition('bakers_ticket_update');
     self::assertSame([
       'ticket', 'title', 'description', 'conductor', 'assignee', 'labels_add', 'labels_remove', 'frozen', 'priority',
-      'environments_add', 'referenced_tickets_add', 'reviewers_add', 'reviewers_remove', 'links_add', 'links_remove',
+      'time_estimate', 'environments_add', 'referenced_tickets_add', 'reviewers_add', 'reviewers_remove', 'links_add', 'links_remove',
       'blocked_by_add', 'blocked_by_remove',
     ], array_keys($definition->getInputDefinitions()));
   }
