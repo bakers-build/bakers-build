@@ -89,6 +89,8 @@ final class BbLoginForm extends FormBase {
     if ($destination !== '') {
       $this->getRequest()->getSession()->set(BbOneTimeLoginController::DESTINATION_KEY, $destination);
     }
+    // The parking above is a side effect; a cached page would skip it.
+    $form['#cache']['max-age'] = 0;
 
     // The page's one h1: the gate's band carries the slogan as plain text.
     $form['heading'] = [

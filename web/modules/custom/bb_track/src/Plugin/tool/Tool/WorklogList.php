@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\bb_track\Statistics\BillingReport;
 use Drupal\bb_track\WorkTimeRules;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -28,11 +29,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'bakers_worklog_list',
   label: new TranslatableMarkup('List own worklogs'),
-  description: new TranslatableMarkup("Returns the caller’s own non-voided worklogs between two civil dates (at most 378 days), with the readable projects and tickets they reference. A reference the caller cannot read is null and sets omitted."),
+  description: new TranslatableMarkup("Returns the caller’s own non-voided worklogs between two civil dates (at most 378 days), with the readable projects and tickets they reference. A reference the caller cannot read is null and sets omitted. billing_status narrows to recorded and approved time with that status."),
   operation: ToolOperation::Read,
   input_definitions: [
     'from' => new InputDefinition('string', new TranslatableMarkup('From'), new TranslatableMarkup('First civil date, Y-m-d.')),
     'to' => new InputDefinition('string', new TranslatableMarkup('To'), new TranslatableMarkup('Last civil date, Y-m-d.')),
+    'billing_status' => new InputDefinition('string', new TranslatableMarkup('Billing status'), new TranslatableMarkup('open (on no billing sheet), draft or billed; default any.'), required: FALSE),
     'limit' => new InputDefinition('integer', new TranslatableMarkup('Limit'), new TranslatableMarkup('Rows per page, 1 to 50.'), required: FALSE, default_value: 50),
     'offset' => new InputDefinition('integer', new TranslatableMarkup('Offset'), new TranslatableMarkup('Rows to skip; use next_offset of the previous page.'), required: FALSE, default_value: 0),
   ],
@@ -59,6 +61,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           'ticket_id' => new OutputDefinition('string', new TranslatableMarkup('Ticket'), new TranslatableMarkup('Ticket UUID, or null.'), nullable: TRUE),
           'submission_id' => new OutputDefinition('string', new TranslatableMarkup('Submission'), new TranslatableMarkup('Submission UUID, or null.'), nullable: TRUE),
           'account' => new OutputDefinition('string', new TranslatableMarkup('Billing account'), new TranslatableMarkup('Billing account UUID, or null.'), nullable: TRUE),
+          'billing_status' => new OutputDefinition('string', new TranslatableMarkup('Billing status'), new TranslatableMarkup('open, draft or billed.')),
         ],
       ),
     ),
@@ -116,14 +119,21 @@ final class WorklogList extends ToolBase {
    */
   protected function doExecute(array $values): ExecutableResult {
     [$from, $to, $limit, $offset] = $this->selection($values);
+    $billing = $values['billing_status'] ?? NULL;
+    if ($billing !== NULL && !in_array($billing, ['open', 'draft', 'billed'], TRUE)) {
+      throw new \InvalidArgumentException('Billing status is open, draft or billed.');
+    }
     $storage = $this->entities->getStorage('bb_track_worklog');
     // There is deliberately no owner selector.
-    $ids = array_values($storage->getQuery()->accessCheck(TRUE)
+    $query = $storage->getQuery()->accessCheck(TRUE)
       ->condition('owner_user_id', $this->currentUser->id())
       ->condition('voided', 0)
       ->condition('work_date', $from, '>=')
-      ->condition('work_date', $to, '<=')
-      ->sort('id')->range($offset, $limit + 1)->execute());
+      ->condition('work_date', $to, '<=');
+    if ($billing !== NULL) {
+      $query->condition('billing_status', $billing)->condition('state', BillingReport::STATES, 'IN');
+    }
+    $ids = array_values($query->sort('id')->range($offset, $limit + 1)->execute());
     $more = count($ids) > $limit;
     /** @var array<int, \Drupal\bb_track\Entity\Worklog> $entries */
     $entries = $storage->loadMultiple(array_slice($ids, 0, $limit));
@@ -131,7 +141,7 @@ final class WorklogList extends ToolBase {
     $data = [];
     $omitted = FALSE;
     foreach ($entries as $entry) {
-      $data[] = $this->worklogRow($entry, $references, $omitted);
+      $data[] = $this->worklogRow($entry, $references, $omitted) + ['billing_status' => $entry->get('billing_status')->value];
     }
     $projects = array_map(fn(EntityInterface $project) => ['id' => $project->uuid(), 'name' => $project->label()], array_values($references['project_id']));
     $tickets = array_map(fn(ContentEntityInterface $ticket) => [

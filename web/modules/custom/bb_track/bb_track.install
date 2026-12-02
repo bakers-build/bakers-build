@@ -1,0 +1,43 @@
+<?php
+
+/**
+ * @file
+ * Install and update hooks of bb_track.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Installs the billing sheet entity and the worklog's billing sheet field.
+ */
+function bb_track_update_11001(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getEntityType('bb_track_billing_sheet') === NULL) {
+    $manager->installEntityType(\Drupal::entityTypeManager()->getDefinition('bb_track_billing_sheet'));
+  }
+  if ($manager->getFieldStorageDefinition('billing_sheet_id', 'bb_track_worklog') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_track_worklog')['billing_sheet_id'];
+    $manager->installFieldStorageDefinition('billing_sheet_id', 'bb_track_worklog', 'bb_track', $definition);
+  }
+}
+
+/**
+ * Installs the worklog's billing status and fills it from the sheets.
+ */
+function bb_track_update_11002(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getFieldStorageDefinition('billing_status', 'bb_track_worklog') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_track_worklog')['billing_status'];
+    $manager->installFieldStorageDefinition('billing_status', 'bb_track_worklog', 'bb_track', $definition);
+  }
+  // A database update: the storage guard refuses status changes on save.
+  $database = \Drupal::database();
+  foreach (['draft', 'billed'] as $state) {
+    $sheets = $database->select('bb_track_billing_sheet', 's')->fields('s', ['id'])->condition('state', $state);
+    $database->update('bb_track_worklog')
+      ->fields(['billing_status' => $state])
+      ->condition('billing_sheet_id', $sheets, 'IN')
+      ->execute();
+  }
+  \Drupal::entityTypeManager()->getStorage('bb_track_worklog')->resetCache();
+}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Entity\BbVocabulary;
+use Drupal\Core\Database\Database;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityStorageException;
 use Drupal\KernelTests\KernelTestBase;
@@ -156,6 +157,21 @@ final class EntityDeleteRulesTest extends KernelTestBase {
 
     $this->assertNull($this->reload($project));
     $this->assertNull($this->reload($conductor));
+  }
+
+  /**
+   * Looking for blockers under a cascade does not load what it only detaches.
+   */
+  public function testCascadeBlockersSkipDetachedReferences(): void {
+    $group = $this->make('bb_group', ['name' => 'G']);
+    $project = $this->make('bb_project', ['name' => 'P', 'group_id' => $group->id()]);
+    $this->make('bb_conductor', ['label' => 'C', 'project_id' => $project->id()]);
+
+    Database::startLog('delete_rules');
+    $this->container->get('bb_core.entity_delete_rules')->references($project);
+    $queries = array_column(Database::getLog('delete_rules'), 'query');
+
+    $this->assertSame([], array_values(array_filter($queries, fn(string $query) => str_contains($query, 'bb_run'))));
   }
 
   /**

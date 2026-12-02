@@ -17,6 +17,9 @@ const saveButton = (page: Page) => propertyForm(page).getByRole('button', { name
 const picker = (page: Page, label: string) => propertyForm(page).locator(`[data-option-picker-name="${fields[label]}"]`);
 const fieldStatus = (page: Page, label: string) => picker(page, label).locator('[data-picker-part="status"]');
 const propertyPost = (page: Page) => page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/property'));
+const estimateField = 'time_estimate[0][value]';
+const estimateInput = (page: Page) => propertyForm(page).locator(`input[name="${estimateField}"]`);
+const estimateStatus = (page: Page) => propertyForm(page).locator('[data-time-status]');
 
 Then('the property form has a usable manual Save button', async ({ page }) => {
     const button = propertyForm(page).getByRole('button', { name: 'Save', exact: true });
@@ -93,7 +96,7 @@ Then('the Properties block holds the property pickers and Created by', async ({ 
     const afterStall = labels[0] === 'Stall' ? labels.slice(1) : labels;
     // Runs closes the block for a reader who may view runs.
     const beforeRuns = afterStall.at(-1) === 'Runs' ? afterStall.slice(0, -1) : afterStall;
-    expect(beforeRuns).toEqual(['Assignee', 'Reviewers', 'Conductor', 'Priority', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by', 'Created by']);
+    expect(beforeRuns).toEqual(['Assignee', 'Reviewers', 'Conductor', 'Priority', 'Estimate', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by', 'Created by']);
     // Relations renders only with sub-tickets or referenced tickets, so it
     // is not asserted here; Parent and Blocked by are rows of the form above.
     await expect(page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Code/ })).toHaveCount(1);
@@ -148,7 +151,13 @@ Then('an ordinary form saves only on Save through HTMX after each replacement', 
     expect(submissions.every(data => data.get('op') === 'save' && data.get('unrelated') === 'preserved')).toBe(true);
 });
 
-async function values(page: Page) {
+async function values(page: Page): Promise<Record<string, string[]>> {
+    // The estimate is a typed input; an empty one is still posted, so it clears.
+    const estimate = await estimateInput(page).count() ? { [estimateField]: [await estimateInput(page).inputValue()] } : {};
+    return { ...await pickerValues(page), ...estimate };
+}
+
+async function pickerValues(page: Page) {
     return propertyForm(page).locator('[data-option-picker-name]').evaluateAll(pickers => Object.fromEntries(pickers.map(p => [
         p.getAttribute('data-option-picker-name')!,
         // A pill posts hidden inputs; the rail's inline picker posts its
@@ -579,4 +588,49 @@ When('another editor sets the reviewers of {string} to {string}', async ({}, ide
         `current(\\Drupal::entityTypeManager()->getStorage("user")->loadByProperties(["name" => "${name.replace(/[^a-z0-9_-]/gi, '')}"]))->id()`);
     const out = Drush.exec(`php:eval '$t = current(\\Drupal::entityTypeManager()->getStorage("bb_ticket")->loadByProperties(["identifier" => "${identifier.replace(/[^A-Z0-9-]/g, '')}"])); $t->set("reviewers", [${accounts.join(', ')}]); $t->save(); print count($t->get("reviewers"));'`).trim();
     expect(out.split('\n').pop()).toBe(String(accounts.length));
+});
+
+// The estimate saves when the typed text is committed (blur), like a pick.
+When('I type the inline estimate {string}', async ({ page }, typed: string) => {
+    await markDocument(page);
+    const response = propertyPost(page);
+    await estimateInput(page).fill(typed);
+    await estimateInput(page).blur();
+    await response;
+});
+
+Then('the inline estimate save succeeds without navigation', async ({ page }) => {
+    await expect(estimateStatus(page)).toHaveText('Saved');
+    await expect(estimateInput(page)).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(savedMessage(page)).toHaveCount(0);
+    await expect(page).toHaveURL(snapshots.get(page)!.url);
+    expect(await documentWasKept(page)).toBe(true);
+});
+
+Then('the inline estimate is {string}', async ({ page }, value: string) => {
+    await expect(estimateInput(page)).toHaveValue(value);
+});
+
+Then('the inline estimate says {string}', async ({ page }, message: string) => {
+    await expect(estimateStatus(page)).toHaveText(message);
+    await expect(estimateInput(page)).toHaveAttribute('aria-invalid', 'true');
+});
+
+When('another editor sets the estimate of {string} to {int} seconds', async ({}, identifier: string, seconds: number) => {
+    const out = Drush.exec(`php:eval '$t = current(\\Drupal::entityTypeManager()->getStorage("bb_ticket")->loadByProperties(["identifier" => "${identifier.replace(/[^A-Z0-9-]/g, '')}"])); $t->set("time_estimate", ${seconds}); $t->save(); print $t->get("time_estimate")->value;'`).trim();
+    expect(out.split('\n').pop()).toBe(String(seconds));
+});
+
+Then('the Properties show the estimate {string} without an input', async ({ page }, shown: string) => {
+    const row = page.locator('[data-canvas-region="inspector"] [data-cell="label"]', { hasText: /^Estimate$/ }).locator('..');
+    await expect(row).toContainText(shown);
+    await expect(page.locator(`input[name="${estimateField}"]`)).toHaveCount(0);
+});
+
+Then('saving the estimate {string} with the manual Save button persists it', async ({ page }, typed: string) => {
+    await estimateInput(page).fill(typed);
+    await saveButton(page).click();
+    await expect(savedMessage(page)).toContainText(/bakers.build ticket .+ saved\./);
+    await page.reload();
+    await expect(estimateInput(page)).toHaveValue(typed);
 });

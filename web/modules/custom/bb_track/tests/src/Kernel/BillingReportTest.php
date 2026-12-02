@@ -29,7 +29,7 @@ final class BillingReportTest extends WorkTimeTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    foreach (['bb_conductor', 'bb_comment', 'bb_run', 'bb_term'] as $type) {
+    foreach (['bb_conductor', 'bb_comment', 'bb_run', 'bb_term', 'bb_track_billing_sheet'] as $type) {
       $this->installEntitySchema($type);
     }
   }
@@ -44,6 +44,26 @@ final class BillingReportTest extends WorkTimeTestBase {
     $this->worklog(28800, ['state' => 'approved', 'voided' => TRUE]);
     $account = $this->find($this->report(), 'a' . $this->accountId);
     self::assertSame([10800, 7200, 3600], [$account['hours'], $account['approved'], $account['recorded']]);
+  }
+
+  /**
+   * Open is on no sheet, approved time included; draft and billed follow it.
+   */
+  public function testHoursSplitIntoOpenDraftAndBilled(): void {
+    $this->worklog(3600);
+    $this->worklog(1200, ['state' => 'approved']);
+    $draft = $this->worklog(1800, ['work_date' => '2026-08-11']);
+    $billed = $this->worklog(7200, ['work_date' => '2026-08-12']);
+    $voided = $this->worklog(900, ['work_date' => '2026-08-13']);
+    $sheets = $this->container->get('bb_track.billing_sheets');
+    $account = $this->container->get('entity_type.manager')->getStorage('bb_track_account')->load($this->accountId);
+    assert($account instanceof Account);
+    $sheets->bill($sheets->create($account, '2026-08-12', '2026-08-12', [$billed->uuid()], NULL), 'INV-1');
+    $sheets->create($account, '2026-08-11', '2026-08-11', [$draft->uuid()], NULL);
+    $sheets->void($sheets->create($account, '2026-08-13', '2026-08-13', [$voided->uuid()], NULL));
+    $node = $this->find($this->report(), 'a' . $this->accountId);
+    self::assertSame([5700, 1800, 7200, 14700], [$node['open'], $node['draft'], $node['billed'], $node['hours']]);
+    self::assertSame($node['hours'], $node['open'] + $node['draft'] + $node['billed']);
   }
 
   /**
@@ -293,7 +313,7 @@ final class BillingReportTest extends WorkTimeTestBase {
    *   Overrides; `state` and `voided` are written after the save, as
    *   historical rows carry them.
    */
-  private function worklog(int $seconds, array $values = []): void {
+  private function worklog(int $seconds, array $values = []): Worklog {
     $entry = Worklog::create(array_filter([
       'owner_user_id' => $this->employee->id(),
       'work_date' => $values['work_date'] ?? '2026-08-10',
@@ -312,6 +332,7 @@ final class BillingReportTest extends WorkTimeTestBase {
       $this->container->get('database')->update('bb_track_worklog')
         ->fields(['voided' => 1])->condition('id', $entry->id())->execute();
     }
+    return $entry;
   }
 
   /**

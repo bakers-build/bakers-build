@@ -30,7 +30,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'bakers_ticket_update',
   label: new TranslatableMarkup('Update a ticket'),
-  description: new TranslatableMarkup('Changes an open ticket’s title, description (Markdown, replaced whole), conductor, assignee (a user UUID, empty to clear), labels (added or removed by name, every other one kept), frozen flag, priority (1 High, 2 Medium, 3 Low, 0 to clear; any other value saves nothing), reviewers (added or removed by user UUID), links (upserted by exact URI or removed), environments and referenced tickets (both add-only, existing ones kept), blockers (added or removed by ticket identifier or UUID; an added blocker must be a readable, open ticket of the same project that creates no cycle, else nothing is saved); fields left out keep their values. A closed ticket can no longer be changed. Setting a conductor dispatches a run on the ticket’s current state and fills an empty assignee with the conductor’s owner, also after the assignee is cleared; changing the assignee keeps the conductor. Returns the saved values.'),
+  description: new TranslatableMarkup('Changes an open ticket’s title, description (Markdown, replaced whole), conductor, assignee (a user UUID, empty to clear), labels (added or removed by name, every other one kept), frozen flag, priority (1 High, 2 Medium, 3 Low, 0 to clear; any other value saves nothing), time estimate (seconds, 0 to clear; a negative value saves nothing), reviewers (added or removed by user UUID), links (upserted by exact URI or removed), environments and referenced tickets (both add-only, existing ones kept), blockers (added or removed by ticket identifier or UUID; an added blocker must be a readable, open ticket of the same project that creates no cycle, else nothing is saved); fields left out keep their values. A closed ticket can no longer be changed. Setting a conductor dispatches a run on the ticket’s current state and fills an empty assignee with the conductor’s owner, also after the assignee is cleared; changing the assignee keeps the conductor. Returns the saved values.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   permission: 'view bb_ticket',
@@ -97,6 +97,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       data_type: 'integer',
       label: new TranslatableMarkup('Priority'),
       description: new TranslatableMarkup('1 High, 2 Medium or 3 Low; 0 clears it. Any other value saves nothing.'),
+      required: FALSE,
+    ),
+    'time_estimate' => new InputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Time estimate'),
+      description: new TranslatableMarkup('Estimated effort in seconds, e.g. 23400 for 6h 30m; 0 clears it. A negative value saves nothing.'),
       required: FALSE,
     ),
     'environments_add' => new ListInputDefinition(
@@ -302,6 +308,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup('1 High, 2 Medium, 3 Low; null for none.'),
       nullable: TRUE,
     ),
+    'time_estimate' => new OutputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Time estimate'),
+      description: new TranslatableMarkup('Estimated effort in seconds; null for none.'),
+      nullable: TRUE,
+    ),
     'environments' => new ListOutputDefinition(
       label: new TranslatableMarkup('Environments'),
       description: new TranslatableMarkup('The saved environment names.'),
@@ -397,6 +409,7 @@ final class TicketUpdate extends ToolBase {
     'labels_remove' => 'labels',
     'frozen' => 'frozen',
     'priority' => 'priority',
+    'time_estimate' => 'time_estimate',
     'environments_add' => 'environments',
     'referenced_tickets_add' => 'referenced_tickets',
     'reviewers_add' => 'reviewers',
@@ -417,7 +430,7 @@ final class TicketUpdate extends ToolBase {
       static fn ($value) => $value !== NULL,
     );
     if (!$given) {
-      throw new \InvalidArgumentException('Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, environments to add, referenced tickets to add or blockers to add or remove.');
+      throw new \InvalidArgumentException('Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, environments to add, referenced tickets to add or blockers to add or remove.');
     }
     $this->assertDisjointLists($given);
     // Closed tickets deny every field edit; say why before the access check.
@@ -455,6 +468,7 @@ final class TicketUpdate extends ToolBase {
           'conductor' => $this->conductorId($value),
           'frozen' => (bool) $value,
           'priority' => $this->priority((int) $value, TRUE),
+          'time_estimate' => $this->timeEstimate((int) $value, TRUE),
           default => $value,
         });
       }
@@ -485,6 +499,7 @@ final class TicketUpdate extends ToolBase {
       'labels' => array_map(static fn ($term) => $term->label(), $saved->get('labels')->referencedEntities()),
       'frozen' => $saved->isFrozen(),
       'priority' => $this->priorityOf($saved),
+      'time_estimate' => $this->timeEstimateOf($saved),
       'environments' => array_map(static fn ($env) => (string) $env->label(), $saved->get('environments')->referencedEntities()),
       'referenced_tickets' => array_map(static fn (BbTicketInterface $ref) => $ref->getIdentifier(), $saved->getReferencedTickets()),
       'blocked_by' => $this->blockers($saved),

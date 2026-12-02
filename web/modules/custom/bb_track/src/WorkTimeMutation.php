@@ -37,7 +37,7 @@ final class WorkTimeMutation {
       ? (int) $this->database->query('SELECT GET_LOCK(:key, 0)', [':key' => $key])->fetchField() === 1
       : $this->lock->acquire($key, 300.0);
     if (!$acquired) {
-      throw new \RuntimeException('Time data is being changed. Refresh and retry.');
+      throw new LockContention();
     }
     $this->held[$key] = TRUE;
     $transaction = $this->database->startTransaction();

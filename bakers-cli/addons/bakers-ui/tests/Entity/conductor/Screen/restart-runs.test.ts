@@ -28,7 +28,7 @@ const TICKETS: RestartableTicket[] = [
   },
 ];
 
-/** The site's tools: the restartable run list flattens `tickets()`, a cancel echoes its runs. */
+/** The site's tools: the restartable run list flattens `tickets()`, a restart echoes its tickets. */
 const siteWith = (
   tickets: () => RestartableTicket[] = () => TICKETS,
   refuse?: string,
@@ -47,13 +47,15 @@ const siteWith = (
           next_offset: null,
         };
       if (refuse) throw new Error(refuse);
-      return { runs: args.runs };
+      return { restarted: args.tickets };
     },
   );
   const client = Object.assign(fakeClient(), { callTool });
   const cancels = () =>
     callTool.mock.calls.filter(([name]) => name === 'bakers_run_cancel');
-  return { client, callTool, cancels };
+  const restarts = () =>
+    callTool.mock.calls.filter(([name]) => name === 'bakers_ticket_restart');
+  return { client, callTool, cancels, restarts };
 };
 
 const dialogFor = async (request: ConfirmRequest, client: unknown) => {
@@ -104,7 +106,7 @@ describe('restart runs dialog', () => {
     expect(shown()).toContain('next start');
   });
 
-  it('OK cancels the runs of the checked tickets through bakers_run_cancel', async () => {
+  it('OK restarts the checked tickets through bakers_ticket_restart', async () => {
     const site = siteWith();
     const { screen, context } = await dialogFor(
       restartRunsRequest(MACHINE),
@@ -114,12 +116,13 @@ describe('restart runs dialog', () => {
     screen.handleInput(' ', context);
     screen.handleInput('enter', context);
     await settle();
-    expect(site.cancels()).toEqual([
+    expect(site.restarts()).toEqual([
       [
-        'bakers_run_cancel',
-        { runs: ['r-1'], reason: 'Restart runs (machine workstation)' },
+        'bakers_ticket_restart',
+        { tickets: ['BB-1'], reason: 'Restart runs (machine workstation)' },
       ],
     ]);
+    expect(site.cancels()).toEqual([]);
     expect(context.back).toHaveBeenCalledWith({
       type: 'runs-restarted',
       count: 1,
@@ -138,20 +141,29 @@ describe('restart runs dialog', () => {
     esc.screen.handleInput('escape', esc.context);
     await settle();
     expect(site.cancels()).toEqual([]);
+    expect(site.restarts()).toEqual([]);
   });
 
-  it('a ticket list that changed since the dialog opened cancels nothing', async () => {
+  it('a run replaced inside a checked ticket restarts that ticket, never named runs', async () => {
     let tickets = TICKETS.slice(0, 1);
     const site = siteWith(() => tickets);
-    const { screen, context, shown } = await dialogFor(
+    const { screen, context } = await dialogFor(
       restartRunsRequest(MACHINE),
       site.client,
     );
-    tickets = TICKETS;
+    tickets = [
+      { ...TICKETS[0], runs: [{ uuid: 'r-13', number: 13, state: 'claimed' }] },
+      TICKETS[1],
+    ];
     screen.handleInput('enter', context);
     await settle();
+    expect(site.restarts()).toEqual([
+      [
+        'bakers_ticket_restart',
+        { tickets: ['BB-1'], reason: 'Restart runs (machine workstation)' },
+      ],
+    ]);
     expect(site.cancels()).toEqual([]);
-    expect(shown()).toContain('changed');
   });
 
   it("shows the server's refusal", async () => {

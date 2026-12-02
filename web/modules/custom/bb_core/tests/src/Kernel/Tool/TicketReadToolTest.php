@@ -381,6 +381,16 @@ final class TicketReadToolTest extends BakersToolTestBase {
   }
 
   /**
+   * Returns the time estimate in seconds, or null without one.
+   */
+  public function testReturnsTimeEstimate(): void {
+    $set = $this->ticket('TR-estimate', ['time_estimate' => 23400]);
+    $none = $this->ticket('TR-no-estimate');
+    self::assertSame(23400, $this->outputs($this->runTool('bakers_ticket_read', ['ticket' => $set->uuid()]))['time_estimate']);
+    self::assertNull($this->outputs($this->runTool('bakers_ticket_read', ['ticket' => $none->uuid()]))['time_estimate']);
+  }
+
+  /**
    * An unknown or unreadable ticket is an input error naming it.
    */
   public function testUnreadableTicketFails(): void {

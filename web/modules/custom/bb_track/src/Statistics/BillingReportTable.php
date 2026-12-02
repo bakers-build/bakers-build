@@ -91,6 +91,9 @@ final class BillingReportTable {
       ['key' => 'tickets', 'label' => 'Tickets', 'format' => 'int', 'sortable' => FALSE],
       ['key' => 'people', 'label' => 'People', 'format' => 'int', 'sortable' => FALSE],
       ['key' => 'hours', 'label' => 'Hours', 'format' => 'int'],
+      ['key' => 'open', 'label' => 'Open', 'format' => 'int', 'sortable' => FALSE],
+      ['key' => 'draft', 'label' => 'Draft', 'format' => 'int', 'sortable' => FALSE],
+      ['key' => 'billed', 'label' => 'Billed', 'format' => 'int', 'sortable' => FALSE],
       ['key' => 'tokens', 'label' => 'AI tokens', 'format' => 'int'],
     ];
   }
@@ -179,6 +182,9 @@ final class BillingReportTable {
       'tickets' => $leaf ? $dash : ['kind' => 'text', 'value' => (string) count($node['tickets'])],
       'people' => $people,
       'hours' => self::hoursCell($node['hours']),
+      'open' => self::hoursCell($node['open']),
+      'draft' => self::hoursCell($node['draft']),
+      'billed' => self::hoursCell($node['billed']),
       'tokens' => self::tokensCell($node['tokens']),
     ];
   }
@@ -230,6 +236,9 @@ final class BillingReportTable {
         'tickets' => ['kind' => 'text', 'value' => (string) count($tickets), 'emphasis' => 'strong'],
         'people' => ['kind' => 'text', 'value' => self::people($people), 'emphasis' => 'strong'],
         'hours' => $strong(self::hoursCell(array_sum(array_column($nodes, 'hours')))),
+        'open' => $strong(self::hoursCell(array_sum(array_column($nodes, 'open')))),
+        'draft' => $strong(self::hoursCell(array_sum(array_column($nodes, 'draft')))),
+        'billed' => $strong(self::hoursCell(array_sum(array_column($nodes, 'billed')))),
         'tokens' => $strong(self::tokensCell(array_sum(array_column($nodes, 'tokens')))),
       ],
     ];

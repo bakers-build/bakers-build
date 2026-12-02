@@ -16,6 +16,8 @@
 #   - Traefik is the only ingress overlay, and no removed keytec variable
 #     (content recipe, per-user consumer secrets, GitLab token) renders
 #   - `/oauth/register` is rate-limited in the baked nginx config
+#   - the web installer `/core/install.php` (and `/install.php`) answers 404 in the
+#     baked nginx config
 #   - the docs-build image stage copies the bakers-cli files the docs build reads
 #   - the merge gate's e2e overlay (docker/e2e/compose.yml) renders, publishes
 #     no port, keeps config/sync out of its recipe world and leaks no secret
@@ -319,17 +321,36 @@ for path in bakers-cli/addons bakers-cli/core/schema; do
 done
 pass "docs-build stage copies the bakers-cli inputs of the docs build"
 
-# The extra conf must parse in the pinned Wodby nginx (a syntax error is a full outage).
-# Skipped when docker or the image is unavailable locally.
+# The extra conf must parse in the pinned Wodby nginx (a syntax error is a full outage),
+# and the running image refuses the web installer. Skipped without docker or the image.
 nginx_image="$(sed -n 's/^FROM \(wodby\/nginx:[^ ]*\).*/\1/p' Dockerfile | head -1)"
-if [ -n "$nginx_image" ] && docker image inspect "$nginx_image" >/dev/null 2>&1; then
-  docker run --rm --user root --add-host php:127.0.0.1 -e NGINX_BACKEND_HOST=php -e NGINX_VHOST_PRESET=drupal10 \
-    -e NGINX_SERVER_EXTRA_CONF_FILEPATH=/etc/nginx/oauth-discovery.conf \
-    -v "$PWD/docker/nginx/oauth-discovery.conf:/etc/nginx/oauth-discovery.conf:ro" \
-    -v "$PWD/docker/nginx/oauth-register-zone.conf:/etc/nginx/conf.d/oauth-register-zone.conf:ro" \
-    "$nginx_image" nginx -t >/dev/null 2>&1 \
+if [ -n "$nginx_image" ] && command -v docker >/dev/null \
+  && { docker image inspect "$nginx_image" >/dev/null 2>&1 || docker pull -q "$nginx_image" >/dev/null 2>&1; }; then
+  nginx_args=(--user root --add-host php:127.0.0.1 -e NGINX_BACKEND_HOST=php -e NGINX_VHOST_PRESET=drupal10
+    -e NGINX_SERVER_EXTRA_CONF_FILEPATH=/etc/nginx/oauth-discovery.conf
+    -v "$PWD/docker/nginx/oauth-discovery.conf:/etc/nginx/oauth-discovery.conf:ro"
+    -v "$PWD/docker/nginx/oauth-register-zone.conf:/etc/nginx/conf.d/oauth-register-zone.conf:ro")
+  docker run --rm "${nginx_args[@]}" "$nginx_image" nginx -t >/dev/null 2>&1 \
     && pass "nginx extra conf parses ($nginx_image)" \
     || fail "nginx -t failed for docker/nginx/oauth-discovery.conf + oauth-register-zone.conf"
+
+  nginx_ct="$(docker run -d "${nginx_args[@]}" "$nginx_image")"
+  trap 'docker rm -f "$nginx_ct" >/dev/null 2>&1 || true' EXIT
+  # Status code of one request from inside the container; php is unreachable, so a
+  # path nginx hands to PHP answers 502.
+  status_of() {
+    docker exec "$nginx_ct" wget -S -O /dev/null "http://127.0.0.1$1" 2>&1 \
+      | grep -o 'HTTP/[0-9.]* [0-9]*' | tail -1 | awk '{print $2}'
+    true
+  }
+  for _ in $(seq 1 30); do [ -n "$(status_of /)" ] && break; sleep 1; done
+  for path in /core/install.php '/core/install.php?rewrite=ok' /core//install.php /install.php; do
+    code="$(status_of "$path")"
+    [ "$code" = 404 ] || fail "$path answered ${code:-nothing}, want 404"
+  done
+  pass "the web installer answers 404 in the baked nginx config"
+else
+  echo "SKIP: nginx request check (no docker/image)"
 fi
 
 # Loading the distributed project configuration must not enable a provider: the transport

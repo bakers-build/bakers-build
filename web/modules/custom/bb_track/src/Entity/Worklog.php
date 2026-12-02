@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_track\Entity;
 
+use Drupal\Component\Utility\Html;
 use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\Core\Entity\ContentEntityBase;
 use Drupal\Core\Entity\EntityChangedTrait;
@@ -51,6 +52,11 @@ final class Worklog extends ContentEntityBase implements EntityOwnerInterface {
    * Expected browser revision, checked again inside the employee lock.
    */
   public ?string $expectedVersion = NULL;
+
+  /**
+   * Set only by BillingSheets to change the sheet and billing status.
+   */
+  public bool $billingTransition = FALSE;
 
   use EntityChangedTrait;
   use EntityOwnerTrait;
@@ -136,9 +142,32 @@ final class Worklog extends ContentEntityBase implements EntityOwnerInterface {
       ->setLabel(new TranslatableMarkup('Original source measurements'));
     $fields['source_revision'] = BaseFieldDefinition::create('integer')
       ->setLabel(new TranslatableMarkup('Source revision'))->setDefaultValue(0);
+    $fields['billing_sheet_id'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Billing sheet'))->setSetting('target_type', 'bb_track_billing_sheet');
+    // Mirrors the state of billing_sheet_id's sheet; only BillingSheets
+    // writes it.
+    $fields['billing_status'] = BaseFieldDefinition::create('list_string')
+      ->setLabel(new TranslatableMarkup('Billing status'))->setRequired(TRUE)
+      ->setSetting('allowed_values', [
+        'open' => 'Open',
+        'draft' => 'Draft',
+        'billed' => 'Billed',
+      ])->setDefaultValue('open')->setInitialValue('open');
     $fields['voided'] = BaseFieldDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('Voided'))->setDefaultValue(FALSE);
     return $fields;
+  }
+
+  /**
+   * The "billed · reference" label while the row is in a billed sheet.
+   */
+  public function billedLabel(): ?string {
+    $sheet = $this->get('billing_sheet_id')->entity;
+    if ($this->get('billing_status')->value !== 'billed' || !$sheet instanceof BillingSheet) {
+      return NULL;
+    }
+    // Plain text: the template escapes it, so undo the placeholder's escaping.
+    return Html::decodeEntities((string) new TranslatableMarkup('billed · @reference', ['@reference' => $sheet->get('external_reference')->value]));
   }
 
   /**

@@ -11,10 +11,13 @@ use Drupal\Core\Entity\EntityHandlerInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\WorklogScope;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -93,9 +96,36 @@ final class WorklogAccessControlHandler extends EntityAccessControlHandler imple
   }
 
   /**
-   * Retains existing project authority for editing recorded worklog.
+   * {@inheritdoc}
+   */
+  protected function checkFieldAccess($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL): AccessResultInterface {
+    // Only BillingSheets writes sheet membership and billing status.
+    if ($operation === 'edit' && in_array($field_definition->getName(), ['billing_sheet_id', 'billing_status'], TRUE)) {
+      return AccessResult::forbidden();
+    }
+    return parent::checkFieldAccess($operation, $field_definition, $account, $items);
+  }
+
+  /**
+   * Whether the worklog is billed; the results also depend on its sheet.
+   */
+  private function isBilled(Worklog $entity, AccessResult ...$results): bool {
+    $sheet = $entity->get('billing_sheet_id')->entity;
+    if ($sheet instanceof BillingSheet) {
+      foreach ($results as $result) {
+        $result->addCacheableDependency($sheet);
+      }
+    }
+    return $entity->get('billing_status')->value === 'billed';
+  }
+
+  /**
+   * Locks billed rows; retains project authority for editing recorded worklog.
    */
   private function recordingAccess(Worklog $entity, AccountInterface $account, AccessResult $allowed, AccessResult $denied): AccessResultInterface {
+    if ($this->isBilled($entity, $allowed, $denied)) {
+      return $denied;
+    }
     $project = $entity->get('project_id')->entity;
     if (!$project instanceof BbProjectInterface) {
       return $allowed;

@@ -20,7 +20,8 @@ use Drupal\user\UserInterface;
  *
  * Only accounts holding `view team worklogs` on a team (the team lead role)
  * read the entries of that team's active members on projects of the team's
- * workspace. Read access never implies editing.
+ * workspace. Read access never implies editing. A lead also reads totals
+ * (proposed time included) within that scope; entries keep canView().
  */
 final class WorklogScope {
 
@@ -110,18 +111,28 @@ final class WorklogScope {
   }
 
   /**
+   * The scope of one team the account leads.
+   *
+   * @return array{team: int, owners: list<int>, projects: list<int>}|null
+   *   The team's scope, or NULL when the account does not lead it.
+   */
+  public function ledTeamScope(AccountInterface $account, BbTeamInterface $team): ?array {
+    foreach ($this->ledTeamScopes($account) as $scope) {
+      if ($scope['team'] === (int) $team->id()) {
+        return $scope;
+      }
+    }
+    return NULL;
+  }
+
+  /**
    * Active members of a team the account leads.
    *
    * @return list<int>
    *   Uids, empty when the account does not lead the team.
    */
   private function teamOwners(AccountInterface $account, BbTeamInterface $team): array {
-    foreach ($this->ledTeamScopes($account) as $scope) {
-      if ($scope['team'] === (int) $team->id()) {
-        return $scope['owners'];
-      }
-    }
-    return [];
+    return $this->ledTeamScope($account, $team)['owners'] ?? [];
   }
 
   /**

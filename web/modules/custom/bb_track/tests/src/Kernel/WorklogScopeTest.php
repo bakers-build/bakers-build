@@ -52,6 +52,18 @@ final class WorklogScopeTest extends WorkTimeTestBase {
   }
 
   /**
+   * One led team's scope, or NULL for anyone who does not lead it.
+   */
+  public function testLedTeamScope(): void {
+    $w = $this->world;
+    self::assertSame($this->scope->ledTeamScopes($w['L'])[0], $this->scope->ledTeamScope($w['L'], $w['T1']));
+    self::assertNull($this->scope->ledTeamScope($w['L'], $w['T2']));
+    self::assertNull($this->scope->ledTeamScope($w['M'], $w['T1']));
+    self::assertNull($this->scope->ledTeamScope($w['WL'], $w['T1']));
+    self::assertNull($this->scope->ledTeamScope(new AnonymousUserSession(), $w['T1']));
+  }
+
+  /**
    * Members, workspace leads and anonymous hold no team scope.
    */
   public function testMemberAndWorkspaceLeadHaveNoScope(): void {

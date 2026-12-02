@@ -10,6 +10,18 @@ bb_track.accounts:
   base_route: entity.bb_project.canonical
   weight: 15
 
+bb_track.accounts.list:
+  title: 'Accounts'
+  route_name: bb_track.account
+  parent_id: bb_track.accounts
+  weight: 0
+
+bb_track.project.billing_sheets:
+  title: 'Billing sheets'
+  route_name: bb_track.project.billing_sheets
+  parent_id: bb_track.accounts
+  weight: 1
+
 # Ties with Tickets on weight; the title orders Time after it, before Runs.
 bb_track.team_time:
   title: 'Time'
@@ -28,3 +40,9 @@ bb_track.workspace.insights_billing:
   route_name: bb_track.workspace.insights_billing
   base_route: bb_core.workspace.insights
   weight: 1
+
+bb_track.workspace.insights_billing_sheets:
+  title: 'Billing sheets'
+  route_name: bb_track.workspace.billing_sheets
+  base_route: bb_core.workspace.insights
+  weight: 2
