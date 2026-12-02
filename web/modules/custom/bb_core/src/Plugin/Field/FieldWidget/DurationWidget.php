@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\bb_core\Plugin\Field\FieldWidget;
+
+use Drupal\bb_core\Element\Time;
+use Drupal\Core\Field\Attribute\FieldWidget;
+use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Field\WidgetBase;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+
+/**
+ * Edits a duration stored in seconds as whole hours or H:MM.
+ *
+ * Empty and 0 store nothing: an unset duration is NULL, never zero.
+ */
+#[FieldWidget(
+  id: 'bb_duration',
+  label: new TranslatableMarkup('Duration (hours:minutes)'),
+  field_types: ['integer'],
+)]
+final class DurationWidget extends WidgetBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public function formElement(FieldItemListInterface $items, $delta, array $element, array &$form, FormStateInterface $form_state): array {
+    $seconds = (int) ($items[$delta]->value ?? 0);
+    $element['value'] = $element + [
+      '#type' => 'bb_time',
+      '#mode' => 'duration',
+      // Seconds below a minute do not show; the field keeps them until edited.
+      '#default_value' => $seconds ? sprintf('%d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60)) : '',
+      '#size' => 6,
+    ];
+    return $element;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @param array<int, array<string, mixed>> $values
+   *   The submitted items.
+   * @param array<string, mixed> $form
+   *   The form.
+   *
+   * @return array<int, array<string, mixed>>
+   *   The items in seconds.
+   */
+  public function massageFormValues(array $values, array $form, FormStateInterface $form_state): array {
+    foreach ($values as &$value) {
+      // bb_time has refused invalid text already; 0 and empty mean none.
+      $value['value'] = Time::parse($value['value'] ?? '') ?: NULL;
+    }
+    return $values;
+  }
+
+}
