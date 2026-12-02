@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\Field\FieldWidget;
 
 use Drupal\bb_core\Element\Time;
+use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Field\Attribute\FieldWidget;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\WidgetBase;
@@ -43,10 +44,11 @@ final class DurationWidget extends WidgetBase {
   }
 
   /**
-   * Keeps the stored seconds while the shown minutes are left unchanged.
+   * Keeps the stored seconds while the shown text is left unchanged.
    *
    * Every save of the form submits the input, so without this a save of
-   * another field would round the estimate down to whole minutes.
+   * another field would round the estimate down to whole minutes. Other text,
+   * such as 0 typed over a shown 0:00, is stored as typed.
    *
    * @param array<string, mixed> $element
    *   The duration input.
@@ -55,7 +57,9 @@ final class DurationWidget extends WidgetBase {
    */
   public static function keepStoredSeconds(array &$element, FormStateInterface $form_state): void {
     $stored = (int) $element['#stored_seconds'];
-    if ($stored % 60 !== 0 && Time::parse($element['#value']) === $stored - $stored % 60) {
+    // The raw text: #value is normalized, so a typed 0 would read as 0:00.
+    $typed = trim((string) NestedArray::getValue($form_state->getUserInput(), $element['#parents']));
+    if ($stored % 60 !== 0 && $typed === $element['#default_value']) {
       $form_state->setValueForElement($element, $stored);
     }
   }

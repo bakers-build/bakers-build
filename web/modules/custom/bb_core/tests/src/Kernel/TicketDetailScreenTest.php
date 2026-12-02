@@ -717,6 +717,22 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * Typed 0 clears an estimate below a minute; the untouched 0:00 keeps it.
+   */
+  public function testTypedZeroClearsSecondsBelowOneMinute(): void {
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    foreach (['0:00' => 30, '0' => NULL] as $typed => $expected) {
+      $this->ticket->set('time_estimate', 30)->save();
+      $opening = $this->openForm($this->ticket, 'property');
+
+      [, $state] = $this->postForm($this->ticket, 'property', ['time_estimate' => [['value' => (string) $typed]]] + $opening);
+
+      self::assertSame([], $state->getErrors(), (string) $typed);
+      self::assertEquals($expected, $this->stored($this->ticket)->get('time_estimate')->value, (string) $typed);
+    }
+  }
+
+  /**
    * An estimate someone changed since the page opened is not overwritten.
    */
   public function testEstimateChangedMeanwhileIsRefused(): void {
