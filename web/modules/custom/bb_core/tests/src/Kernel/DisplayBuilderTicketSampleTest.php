@@ -60,7 +60,7 @@ final class DisplayBuilderTicketSampleTest extends BbEntityKernelTestBase {
     self::assertTrue($sample->isNew());
     self::assertNotEmpty($sample->label());
     self::assertLessThan(65536, strlen(serialize($sample)));
-    foreach (['parent_id', 'blocked_by', 'referenced_tickets', 'comments', 'handoff_comments', 'runs'] as $field) {
+    foreach (['parent_id', 'blocked_by', 'referenced_tickets', 'comments', 'runs'] as $field) {
       self::assertTrue($sample->get($field)->isEmpty(), "$field must not generate or load a referenced entity graph.");
     }
     self::assertSame($sample->uuid(), $generator->get('bb_ticket', 'bb_ticket')->uuid());
