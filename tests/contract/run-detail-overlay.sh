@@ -295,8 +295,9 @@ check "data-model declares an overlay view mode ON bb_run" \
   test "$(bb_run_block | grep -c 'overlay:' || true)" -eq 1
 check "ticket mapping renders its runs at view_mode teaser (got '$(ticket_run_view_mode)')" \
   test "$(ticket_run_view_mode)" = "teaser"
-check "the pinned facts render five runs for ticket 1" \
-  test "$(grep -c '"runs": 5' "$MAPPING/bb_ticket.bb_ticket.full.jsonata" || true)" -eq 1
+# The run history is the design_only `runs` reference of the first ticket record, five runs.
+check "the first sample ticket references five runs" \
+  test "$(awk '/^- id:/{n++} n==1 && /^  runs:/{f=1; next} f && /^    - /{c++; next} f{exit} END{print c+0}' "$DESIGNBOOK/data/bb_ticket.bb_ticket.yml")" -eq 5
 
 # --- 5. the overlay scene, and the grammar it must NOT use ---------------------------------------
 echo '--- 5. the overlay scene (C3, C5, D1, D9)'
