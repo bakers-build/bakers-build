@@ -1,11 +1,11 @@
 (
-  /* The epics view mode is the PROJECT OVERVIEW INSPECTOR EPICS LIST.
+  /* The epics view mode is the PROJECT EPICS ZONE.
 
-     The project `full` mapping places this mapping in the trailing inspector,
-     below Properties. The list is this project's tickets whose type term is `epic`, as the normal
+     As core.entity_view_display.bb_project.bb_project.epics ships it: a
+     `zone` headed "Epics" around the `project_overview:epics` view block. The
+     list is this project's tickets whose type term is `epic`, as the normal
      ticket list row. An empty list uses `empty-state`
-     (“No epics in this project.”). The inspector zone heading names the face,
-     so this mapping emits no extra heading. */
+     (“No epics in this project.”). */
   $p := $;
   $facts := {
     "1": {
@@ -40,6 +40,11 @@
     "2": { "name": "Sven Gruber", "initials": "SG", "color": "running" }
   };
   $exists($f) ? [{
+    "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:zone",
+    "props": { "inset": "none", "gap": "sm" },
+    "slots": {
+      "heading": "Epics",
+      "content": [{
     "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:list",
     "props": {
       "layout": "lines",
@@ -88,6 +93,8 @@
         "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:empty-state",
         "props": { "message": "No epics in this project." }
       }
+    }
+  }]
     }
   }] : []
 )
