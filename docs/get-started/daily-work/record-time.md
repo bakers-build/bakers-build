@@ -29,7 +29,7 @@
 
 ## Your schedule
 
-Under Account → **Schedule** you enter the hours you usually work on each weekday; `0:00` means a day off. Your agent uses them as a planning total when it prepares your time proposals (see [time evidence](/addons/track)). The optional proposal-day cap is the most time your agent should propose for one day. Nothing is booked, capped or enforced from these values, and only you can open the page.
+Under Account → **Schedule** you enter your usual hours per weekday; `0:00` means a day off. Your agent plans your time proposals with them (see [time evidence](/addons/track)), and an optional proposal-day cap limits what it proposes per day. Nothing is booked or enforced from these values; only you see the page.
 
 ## Billing sheets
 
@@ -37,17 +37,7 @@ Workspace leads group the recorded time of one billing account and period into a
 
 Entries in a billed sheet show a **billed · reference** badge and are locked: no edit, no delete, read-only week cells. Voiding the sheet releases them.
 
-Every entry has a billing status that its sheet sets:
-
-| Status | Entries |
-|---|---|
-| **Open** | On no billing sheet: the hours still to be billed |
-| **Draft** | On a draft sheet |
-| **Billed** | On a billed sheet |
-
-Billing hours are recorded and approved entries that are not voided; proposals never count. Open + Draft + Billed is the **Hours** column of Insights → **Billing**.
-
-The **Billing** filter of every time view shows only entries of one status. Agents read the same split through tools: `bakers_worklog_list` takes `billing_status` for your own entries, and leads use `bakers_worklog_billing_list` and `bakers_billing_hours` (open, draft and billed hours per billing account and project) from the [billing sheet tools](/cli/billing-sheet-tools).
+Each entry's billing status, Open, Draft or Billed, follows its sheet; every time view filters by it ([details](/cli/billing-sheet-tools#billing-status)).
 
 ## Who sees what
 

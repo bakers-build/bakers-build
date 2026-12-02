@@ -14,3 +14,15 @@ The billing sheet tools are called like any other [bakers tool](/cli/tools#tools
 | `bakers_billing_hours` | `workspace`, `from`, `to` (inclusive); optional `project` | Hours per billing account and project in seconds: `hours`, `open`, `draft` and `billed`, as the billing report counts them |
 
 How lead work uses sheets, and what open, draft and billed hours are, is in [Record time](/get-started/daily-work/record-time#billing-sheets).
+
+## Billing status
+
+Every worklog has a billing status that only its billing sheet sets:
+
+| Status | Worklogs |
+|---|---|
+| `open` | On no billing sheet: the hours still to be billed |
+| `draft` | On a draft sheet |
+| `billed` | On a billed sheet |
+
+Billing hours are recorded and approved worklogs that are not voided; proposals never count. Open + Draft + Billed equals the **Hours** column of Insights → **Billing**, and `bakers_billing_hours` returns the same figures. The **Billing** filter of every time view and `bakers_worklog_list`'s `billing_status` (your own worklogs) use the same definition.
