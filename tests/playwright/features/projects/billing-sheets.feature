@@ -56,3 +56,18 @@ Feature: Leads bill the open time of a billing account in billing sheets
     When I visit "/bakers/insights/billing"
     Then the billing report row "Billing sheets world" reads "0.5 h" under "Open"
     And the billing report row "Billing sheets world" reads "1.5 h" under "Billed"
+
+  Scenario: Time views filter by billing status
+    Given I am logged in as the account "north-lead"
+    And the lead drafts a billing sheet of project "Billing sheets world" for "2026-12-08"
+    And the lead bills that sheet as "INV-425"
+    And "north-member" recorded "0:45" on "2026-12-08" for project "Billing sheets world" described as "Sheet pie"
+    When I open the project time view of "Billing sheets world" at "mode=day&date=2026-12-08"
+    And I filter the time by billing "Billed"
+    Then the day lists "Sheet bread"
+    And the day does not list "Sheet pie"
+    Given I am logged in as the account "north-member"
+    When I visit "/bakers/time?mode=day&date=2026-12-08"
+    And I filter the time by billing "Open"
+    Then the day lists "Sheet pie"
+    And the day does not list "Sheet bread"
