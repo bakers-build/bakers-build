@@ -28,10 +28,38 @@ third_party_settings:
               header:
                 sources:
                   -
-                    source_id: bb_ticket_detail_header
+                    source_id: component
                     source:
-                      context_mapping:
-                        entity: entity
+                      component:
+                        component_id: 'bb_theme:summary-band'
+                        variant_id: null
+                        props: {  }
+                        slots:
+                          flow:
+                            sources:
+                              -
+                                source_id: bb_ticket_detail_header
+                                source:
+                                  part: flow
+                                  context_mapping:
+                                    entity: entity
+                                node_id: ticket_band_flow
+                          summary:
+                            sources:
+                              -
+                                source_id: block
+                                source:
+                                  plugin_id: 'views_block:ticket_comments-latest_summary'
+                                node_id: ticket_band_summary
+                          links:
+                            sources:
+                              -
+                                source_id: bb_ticket_detail_header
+                                source:
+                                  part: links
+                                  context_mapping:
+                                    entity: entity
+                                node_id: ticket_band_links
                     node_id: ticket_detail_header
               main:
                 sources:
@@ -123,13 +151,9 @@ third_party_settings:
                           content:
                             sources:
                               -
-                                source_id: 'field_formatter:bb_ticket:bb_ticket:runs'
+                                source_id: block
                                 source:
-                                  type: entity_reference_entity_view
-                                  settings:
-                                    view_mode: teaser
-                                    link: false
-                                  third_party_settings: {  }
+                                  plugin_id: 'views_block:ticket_runs-ticket_runs'
                                 node_id: zone_runs_list
                     node_id: zone_runs
                   -
@@ -154,13 +178,9 @@ third_party_settings:
                           content:
                             sources:
                               -
-                                source_id: 'field_formatter:bb_ticket:bb_ticket:handoff_comments'
+                                source_id: block
                                 source:
-                                  type: entity_reference_entity_view
-                                  settings:
-                                    view_mode: teaser
-                                    link: false
-                                  third_party_settings: {  }
+                                  plugin_id: 'views_block:ticket_comments-handoffs'
                                 node_id: collapsible_handoffs_stream
                     node_id: collapsible_handoffs
               inspector:

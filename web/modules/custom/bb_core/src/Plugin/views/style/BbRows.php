@@ -56,6 +56,20 @@ final class BbRows extends StylePluginBase {
   /**
    * {@inheritdoc}
    *
+   * `list` off hands the rows over bare, for rows that are no list items.
+   *
+   * @return array<string, mixed>
+   *   The option defaults.
+   */
+  protected function defineOptions() {
+    $options = parent::defineOptions();
+    $options['list'] = ['default' => TRUE];
+    return $options;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
    * Computes the page's batched computed fields before any row renders, so a
    * row reads its value instead of querying for it.
    */

@@ -160,3 +160,22 @@ views.filter.bb_combine:
 views.filter.bb_ticket_search:
   type: views.filter.search_api_fulltext
   label: 'bakers.build ticket search filter'
+
+views.style.bb_rows:
+  type: views_style
+  label: 'bakers.build rows'
+  mapping:
+    list:
+      type: boolean
+      label: 'Wrap the rows in a list'
+
+views.argument_default.bb_route_entity:
+  type: mapping
+  label: 'Entity from the route'
+  mapping:
+    entity_type:
+      type: string
+      label: 'Route entity type'
+    field:
+      type: string
+      label: 'Reference field'

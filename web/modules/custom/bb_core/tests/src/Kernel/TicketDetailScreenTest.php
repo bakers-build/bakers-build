@@ -800,9 +800,13 @@ final class TicketDetailScreenTest extends KernelTestBase {
   public function testTheBandFillsItsThreeSlotsAndNoFourth(): void {
     $this->giveTheTicketItsLinks();
     $this->giveTheTicketItsSummary();
-    $band = $this->band();
+    $this->band();
+    $html = $this->renderScreen();
 
-    self::assertSame(['flow', 'summary', 'links'], array_keys($band['#slots']));
+    foreach (['flow', 'summary', 'links'] as $region) {
+      self::assertStringContainsString('summary-band__' . $region, $html);
+    }
+    self::assertStringNotContainsString('summary-band__actions', $html);
   }
 
   /**
@@ -812,7 +816,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
    * read from the workflow definition, so a state added there shows here.
    */
   public function testTheFlowIsTheTicketsWorkflowWithItsCurrentState(): void {
-    $flow = $this->stateFlowOf($this->band());
+    $flow = $this->stateFlowOf(['#slots' => ['flow' => $this->bandPart('flow')]]);
 
     self::assertSame('bb_theme:state-flow', $flow['#component']);
     self::assertSame(
@@ -833,7 +837,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $this->ticket->set('state', NULL);
     $this->ticket->save();
 
-    $flow = $this->band()['#slots']['flow'] ?? [];
+    $flow = $this->bandPart('flow');
     self::assertNotSame(
       'bb_theme:state-flow',
       $flow['#component'] ?? NULL,
@@ -844,20 +848,17 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
   /**
    * The summary is the newest `summary` comment, rendered in `teaser`.
+   *
+   * The band's summary slot is the `ticket_comments:latest_summary` view.
    */
   public function testTheSummaryIsTheSummaryCommentInTheTeaserViewMode(): void {
-    $summary = $this->giveTheTicketItsSummary();
-    $slot = $this->band()['#slots']['summary'];
+    $this->giveTheTicketItsSummary();
+    $summary = $this->giveTheTicketItsSummary(3000);
 
-    self::assertSame('teaser', $slot['#view_mode'] ?? NULL);
-    self::assertSame(
-      $summary->id(),
-      ($slot['#bb_comment'] ?? NULL)?->id(),
-      'The band shows the LATEST summary and not merely a comment.',
-    );
     $html = $this->renderScreen();
     self::assertStringContainsString('Open summary comment', $html);
-    self::assertStringContainsString($summary->uuid(), $html);
+    self::assertStringContainsString($summary->uuid(), $html, 'The band shows the LATEST summary.');
+    self::assertSame(1, substr_count($html, 'Open summary comment'), 'The band shows one summary.');
     self::assertStringNotContainsString(
       'Open summary comment<span class="sr-only"> (opens in a new tab)</span>',
       $html,
@@ -869,13 +870,11 @@ final class TicketDetailScreenTest extends KernelTestBase {
   /**
    * A ticket with no summary renders no summary region at all.
    *
-   * The slot is ABSENT rather than empty, and both halves matter: SDC rejects
-   * an empty array for a slot outright, and the component renders a region only
-   * when its slot is filled — so a ticket with no summary yet gets a band of
-   * two rather than a band with a gap where the summary would go.
+   * The component renders a region only when its slot is filled, so a ticket
+   * with no summary yet gets a band of two rather than a band with a gap.
    */
   public function testTheSummarySlotIsAbsentWithoutAnySummaryComment(): void {
-    self::assertArrayNotHasKey('summary', $this->band()['#slots']);
+    self::assertStringNotContainsString('summary-band__summary', $this->renderScreen());
   }
 
   /**
@@ -883,7 +882,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   public function testTheBandsLinksAreTheGroupedLinkGroups(): void {
     $this->giveTheTicketItsLinks();
-    $links = $this->band()['#slots']['links'];
+    $links = $this->bandPart('links');
 
     self::assertSame(
       ['Code', 'Test results', 'Try it yourself', 'More'],
@@ -898,7 +897,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
    * A ticket with no links renders no group at all.
    */
   public function testTheLinksSlotIsAbsentWithoutLinks(): void {
-    self::assertArrayNotHasKey('links', $this->band()['#slots']);
+    self::assertSame([], $this->bandPart('links'));
+    self::assertStringNotContainsString('summary-band__links', $this->renderScreen());
   }
 
   /**
@@ -1958,6 +1958,22 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * One part of the band, `flow` or `links`, from the header source.
+   *
+   * @return array<mixed>
+   *   The part's render array.
+   */
+  private function bandPart(string $part): array {
+    $source = $this->container->get('plugin.manager.ui_patterns_source')
+      ->createInstance('bb_ticket_detail_header', SourcePluginBase::buildConfiguration('content', [], ['source' => ['part' => $part]], []));
+    self::assertInstanceOf(SourcePluginBase::class, $source);
+    $source->setContextValue('entity', $this->ticket);
+    $value = $source->getPropValue();
+    self::assertIsArray($value);
+    return $value;
+  }
+
+  /**
    * The screen's one `summary-band`.
    *
    * @return array<mixed>
@@ -1995,7 +2011,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
    * @return \Drupal\Core\Entity\EntityInterface
    *   The saved summary comment.
    */
-  private function giveTheTicketItsSummary() {
+  private function giveTheTicketItsSummary(int $created = 2000) {
     $storage = $this->container->get('entity_type.manager');
     $author = $storage->getStorage('user')->create(['name' => 'cw' . uniqid()]);
     $author->save();
@@ -2006,7 +2022,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'author' => $author->id(),
       'body' => ['value' => 'Coding done.', 'format' => 'bb_rich'],
       'type' => 'summary',
-      'created' => 2000,
+      'created' => $created,
     ]);
     $comment->save();
     return $comment;
@@ -2068,6 +2084,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'core.entity_view_mode.bb_comment.teaser' => $module . '/config/optional',
       'core.entity_view_display.bb_comment.bb_comment.teaser' => $recipe,
       'core.entity_view_display.bb_comment.review.teaser' => $recipe,
+      // Run history, handoffs and the band's summary are these views.
+      'views.view.ticket_runs' => $recipe,
+      'views.view.ticket_comments' => $recipe,
     ] as $name => $directory) {
       $this->writeShippedConfig($target, $directory, $name);
     }

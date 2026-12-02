@@ -185,14 +185,9 @@
                 "content": {
                   "sources": [
                     {
-                      "source_id": "field_formatter:bb_ticket:bb_ticket:runs",
+                      "source_id": "block",
                       "source": {
-                        "type": "entity_reference_entity_view",
-                        "settings": {
-                          "view_mode": "teaser",
-                          "link": false
-                        },
-                        "third_party_settings": {}
+                        "plugin_id": "views_block:ticket_runs-ticket_runs"
                       },
                       "node_id": "zone_runs_list"
                     }
@@ -232,14 +227,9 @@
                 "content": {
                   "sources": [
                     {
-                      "source_id": "field_formatter:bb_ticket:bb_ticket:handoff_comments",
+                      "source_id": "block",
                       "source": {
-                        "type": "entity_reference_entity_view",
-                        "settings": {
-                          "view_mode": "teaser",
-                          "link": false
-                        },
-                        "third_party_settings": {}
+                        "plugin_id": "views_block:ticket_comments-handoffs"
                       },
                       "node_id": "collapsible_handoffs_stream"
                     }
