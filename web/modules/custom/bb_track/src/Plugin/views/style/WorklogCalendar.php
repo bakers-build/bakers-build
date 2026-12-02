@@ -482,13 +482,13 @@ final class WorklogCalendar extends StylePluginBase {
   }
 
   /**
-   * The same period without project, ticket or person filters, if any is set.
+   * The same period without project, ticket, person or billing filters, if any is set.
    */
   private function clearFiltersUrl(WorklogPeriod $filter, WorklogSelection $selection): ?string {
-    if (!$selection->valid || ($selection->project ?? $selection->ticket ?? $selection->person) === NULL) {
+    if (!$selection->valid || ($selection->project ?? $selection->ticket ?? $selection->person ?? $selection->billing) === NULL) {
       return NULL;
     }
-    $query = array_diff_key($selection->query(), array_flip(['project', 'ticket', 'person']));
+    $query = array_diff_key($selection->query(), array_flip(['project', 'ticket', 'person', 'billing']));
     return $filter->calendarUrl($query)->toString();
   }
 

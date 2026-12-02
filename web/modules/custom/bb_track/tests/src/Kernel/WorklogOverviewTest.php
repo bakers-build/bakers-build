@@ -1111,6 +1111,68 @@ final class WorklogOverviewTest extends KernelTestBase {
   }
 
   /**
+   * The billing filter narrows day rows, the week total and the day sums.
+   */
+  public function testBillingFilterNarrowsRowsAndTotals(): void {
+    $open = $this->createRecorded($this->employee, ['work_date' => '2026-10-06', 'duration_seconds' => 3600]);
+    $draft = $this->createRecorded($this->employee, ['work_date' => '2026-10-06', 'duration_seconds' => 1800]);
+    $billed = $this->createRecorded($this->employee, ['work_date' => '2026-10-06', 'duration_seconds' => 7200]);
+    $this->putInSheet($draft, 'draft', NULL);
+    $this->putInSheet($billed, 'billed', 'INV-7');
+    foreach (['open' => [$open, '1:00'], 'draft' => [$draft, '0:30'], 'billed' => [$billed, '2:00']] as $status => [$entry, $total]) {
+      $day = $this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-06', 'billing' => $status]);
+      self::assertSame([(int) $entry->id()], $this->rowIds($day), $status);
+      self::assertSame($total, $this->total($day), $status);
+      self::assertSame($total, $this->total($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-06', 'billing' => $status])), $status);
+    }
+    $selection = $this->selectionFor('workspace', $this->workspace, $this->employee, ['mode' => 'week', 'date' => '2026-10-06', 'billing' => 'billed']);
+    self::assertSame(['billing' => 'billed'], array_intersect_key($selection->query(), ['billing' => TRUE]));
+    self::assertSame(7200, $this->container->get('bb_track.worklog_aggregates')->secondsByDay($selection)['2026-10-06']);
+  }
+
+  /**
+   * An unknown billing value matches nothing rather than everything.
+   */
+  public function testForgedBillingFilterInvalidates(): void {
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-06', 'duration_seconds' => 3600]);
+    foreach (['paid', 'Open', ['open']] as $forged) {
+      $view = $this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-06', 'billing' => $forged]);
+      self::assertSame([], $this->rowIds($view), print_r($forged, TRUE));
+      self::assertSame('0:00', $this->total($view), print_r($forged, TRUE));
+    }
+  }
+
+  /**
+   * Proposed time is no billing time: a billing filter hides it.
+   */
+  public function testBillingFilterHidesProposedRows(): void {
+    $open = $this->createRecorded($this->employee, ['work_date' => '2026-10-06', 'duration_seconds' => 3600]);
+    $proposed = $this->proposedRow($this->employee, '2026-10-06', 1800);
+    $plain = $this->rowIds($this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-06']));
+    self::assertContains((int) $proposed->id(), $plain);
+    $filtered = $this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-06', 'billing' => 'open']);
+    self::assertSame([(int) $open->id()], $this->rowIds($filtered));
+  }
+
+  /**
+   * Every calendar context offers the Billing picker.
+   */
+  public function testEveryContextOffersBillingPicker(): void {
+    $w = $this->createTeamWorld();
+    $this->teamEntry('L', 'P1');
+    $query = ['mode' => 'day', 'date' => '2026-12-08'];
+    foreach ([
+      'page' => ['bb_workspace' => $w['W1']],
+      'personal' => ['user' => $w['L']],
+      'team' => ['bb_workspace' => $w['W1'], 'bb_team' => $w['T1']],
+      'project' => ['bb_workspace' => $w['W1'], 'bb_project' => $w['P1']],
+    ] as $display => $attributes) {
+      $markup = $this->renderDisplay($this->calendar($display, $w['L'], $attributes, $query), $display);
+      self::assertStringContainsString('name="billing"', $markup, $display);
+    }
+  }
+
+  /**
    * The built week form of the employee's week of 2026-10-05.
    *
    * @return array<string, mixed>

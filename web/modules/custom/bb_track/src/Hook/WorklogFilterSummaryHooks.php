@@ -71,6 +71,7 @@ final class WorklogFilterSummaryHooks {
     }
     $parts[] = $selection->label('ticket');
     $parts[] = $selection->label('person');
+    $parts[] = $selection->label('billing');
     return implode(' · ', array_filter($parts));
   }
 
