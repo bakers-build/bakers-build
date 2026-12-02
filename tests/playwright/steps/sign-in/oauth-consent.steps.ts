@@ -98,29 +98,36 @@ When("I open the client's authorization request", async ({ page }) => {
 });
 
 When('I answer the consent with {string}', async ({ page }, answer: string) => {
-  // The browser's own POST is sent unchanged and its response kept. WebKit cannot fulfil a 3xx,
-  // so a redirect is answered with an empty page and followed below.
-  let answered!: (response: APIResponse) => void;
-  const fetched = new Promise<APIResponse>((resolve) => (answered = resolve));
-  await page.route(
-    (url) => url.pathname === '/oauth/authorize',
-    async (route) => {
-      if (route.request().method() !== 'POST') return route.fallback();
-      const response = await route.fetch({ maxRedirects: 0 });
-      const redirect = response.status() >= 300 && response.status() < 400;
-      await route.fulfill(redirect ? { status: 200, body: '' } : { response });
-      answered(response);
-    },
-  );
+  // A loopback client must see the browser follow the 302 on its own. For any other redirect URI
+  // the browser's own POST is sent unchanged and its response kept, because WebKit reports none
+  // for a redirect the page never loads; the page gets an empty answer.
+  const loopback = client!.redirectUri.startsWith('http://127.0.0.1:');
+  let answered!: (result: APIResponse | Error) => void;
+  const fetched = new Promise<APIResponse | Error>((resolve) => (answered = resolve));
+  if (!loopback) {
+    await page.route(
+      (url) => url.pathname === '/oauth/authorize',
+      async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        try {
+          const response = await route.fetch({ maxRedirects: 0 });
+          await route.fulfill({ status: 200, body: '' });
+          answered(response);
+        } catch (error) {
+          answered(error instanceof Error ? error : new Error(String(error)));
+        }
+      },
+    );
+  }
   const post = page.waitForRequest(
     (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/oauth/authorize',
   );
   await page.getByRole('button', { name: answer }).click();
   consentPost = await post;
-  consentResponse = await fetched;
-  // A custom-scheme redirect URI cannot load in a test browser; it stays un-navigated, as before.
-  const location = consentResponse.headers()['location'] ?? '';
-  if (/^https?:\/\//.test(location)) await page.goto(location);
+  if (loopback) return;
+  const result = await fetched;
+  if (result instanceof Error) throw result;
+  consentResponse = result;
 });
 
 Then('the consent was submitted as a whole page', async () => {
