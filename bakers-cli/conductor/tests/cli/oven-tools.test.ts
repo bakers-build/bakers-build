@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ovenTools } from '../../src/commands/oven-tools.js';
 import {
   startToolServer,
@@ -42,6 +42,7 @@ const registry = () =>
 
 let server: ToolServer | undefined;
 afterEach(async () => {
+  vi.useRealTimers();
   await server?.stop();
   server = undefined;
 });
@@ -93,6 +94,36 @@ describe('bakers conductor tools', () => {
       code: 0,
       out: '/work/bb-1 file',
     });
+  });
+
+  it('waits past the 60 s MCP default for a slow tool', async () => {
+    let answer: (v: { text: string }) => void = () => {};
+    let started: () => void = () => {};
+    const called = new Promise<void>((r) => (started = r));
+    server = await startToolServer({
+      registry: await loadTools([
+        {
+          name: 'demo',
+          version: '1.0.0',
+          tools: {
+            contract: 1,
+            tools: { slow: { description: 'Slow' } },
+            handlers: async () => ({
+              slow: () => {
+                started();
+                return new Promise((r) => (answer = r));
+              },
+            }),
+          },
+        },
+      ]),
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const done = run('slow');
+    await called;
+    await vi.advanceTimersByTimeAsync(61_000);
+    answer({ text: 'finished' });
+    expect(await done).toEqual({ code: 0, out: 'finished', err: '' });
   });
 
   it('exits 1 with the message when the tool reports an error', async () => {
