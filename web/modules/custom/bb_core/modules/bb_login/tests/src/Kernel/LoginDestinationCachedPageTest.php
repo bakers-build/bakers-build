@@ -28,7 +28,17 @@ final class LoginDestinationCachedPageTest extends KernelTestBase {
    *
    * @var array<int, string>
    */
-  protected static $modules = ['system', 'user', 'options', 'ui_patterns', 'file', 'image', 'dynamic_page_cache', 'bb_core', 'bb_login'];
+  protected static $modules = [
+    'system',
+    'user',
+    'options',
+    'ui_patterns',
+    'file',
+    'image',
+    'dynamic_page_cache',
+    'bb_core',
+    'bb_login',
+  ];
 
   /**
    * {@inheritdoc}
