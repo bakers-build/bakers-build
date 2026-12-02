@@ -4,6 +4,8 @@ status: true
 dependencies:
   config:
     - bb_core.bb_comment_type.review
+    - core.entity_view_mode.bb_comment.context_next
+    - core.entity_view_mode.bb_comment.context_previous
     - core.entity_view_mode.bb_comment.review_entry
     - core.entity_view_mode.bb_comment.teaser
   module:
@@ -469,6 +471,286 @@ display:
         filters: false
         filter_groups: false
       display_description: 'The newest published summary of the ticket.'
+      display_extenders: {  }
+      block_hide_empty: true
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - route
+        - url
+      tags: {  }
+  next:
+    id: next
+    display_title: Next
+    display_plugin: block
+    position: 5
+    display_options:
+      title: Next
+      pager:
+        type: some
+        options:
+          offset: 0
+          items_per_page: 1
+      sorts:
+        created:
+          id: created
+          table: bb_comment
+          field: created
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_comment
+          entity_field: created
+          plugin_id: date
+          order: ASC
+          expose:
+            label: ''
+            field_identifier: created
+          exposed: false
+          granularity: second
+        id:
+          id: id
+          table: bb_comment
+          field: id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_comment
+          entity_field: id
+          plugin_id: standard
+          order: ASC
+          expose:
+            label: ''
+            field_identifier: id
+          exposed: false
+      arguments:
+        ticket_id:
+          id: ticket_id
+          table: bb_comment
+          field: ticket_id
+          relationship: none
+          group_type: group
+          admin_label: Ticket
+          entity_type: bb_comment
+          entity_field: ticket_id
+          plugin_id: entity_target_id
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: bb_comment
+            field: ticket_id
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: true
+          validate:
+            type: 'entity:bb_ticket'
+            fail: empty
+          validate_options:
+            bundles: {  }
+            access: true
+            operation: view
+            multiple: 0
+          break_phrase: false
+          not: false
+          target_entity_type_id: bb_ticket
+        bb_comment_neighbor:
+          id: bb_comment_neighbor
+          table: bb_comment
+          field: bb_comment_neighbor
+          relationship: none
+          group_type: group
+          admin_label: Comment
+          plugin_id: bb_comment_neighbor
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: bb_comment
+            field: ''
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          direction: after
+      filters: {  }
+      filter_groups:
+        operator: AND
+        groups: {  }
+      row:
+        type: 'entity:bb_comment'
+        options:
+          relationship: none
+          view_mode: context_next
+      defaults:
+        title: false
+        pager: false
+        row: false
+        sorts: false
+        arguments: false
+        filters: false
+        filter_groups: false
+      display_description: 'The comment after the route comment on its ticket.'
+      display_extenders: {  }
+      block_hide_empty: true
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - route
+        - url
+      tags: {  }
+  previous:
+    id: previous
+    display_title: Previous
+    display_plugin: block
+    position: 6
+    display_options:
+      title: Previous
+      pager:
+        type: some
+        options:
+          offset: 0
+          items_per_page: 1
+      sorts:
+        created:
+          id: created
+          table: bb_comment
+          field: created
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_comment
+          entity_field: created
+          plugin_id: date
+          order: DESC
+          expose:
+            label: ''
+            field_identifier: created
+          exposed: false
+          granularity: second
+        id:
+          id: id
+          table: bb_comment
+          field: id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_comment
+          entity_field: id
+          plugin_id: standard
+          order: DESC
+          expose:
+            label: ''
+            field_identifier: id
+          exposed: false
+      arguments:
+        ticket_id:
+          id: ticket_id
+          table: bb_comment
+          field: ticket_id
+          relationship: none
+          group_type: group
+          admin_label: Ticket
+          entity_type: bb_comment
+          entity_field: ticket_id
+          plugin_id: entity_target_id
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: bb_comment
+            field: ticket_id
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: true
+          validate:
+            type: 'entity:bb_ticket'
+            fail: empty
+          validate_options:
+            bundles: {  }
+            access: true
+            operation: view
+            multiple: 0
+          break_phrase: false
+          not: false
+          target_entity_type_id: bb_ticket
+        bb_comment_neighbor:
+          id: bb_comment_neighbor
+          table: bb_comment
+          field: bb_comment_neighbor
+          relationship: none
+          group_type: group
+          admin_label: Comment
+          plugin_id: bb_comment_neighbor
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: bb_comment
+            field: ''
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          direction: before
+      filters: {  }
+      filter_groups:
+        operator: AND
+        groups: {  }
+      row:
+        type: 'entity:bb_comment'
+        options:
+          relationship: none
+          view_mode: context_previous
+      defaults:
+        title: false
+        pager: false
+        row: false
+        sorts: false
+        arguments: false
+        filters: false
+        filter_groups: false
+      display_description: 'The comment before the route comment on its ticket.'
       display_extenders: {  }
       block_hide_empty: true
     cache_metadata:

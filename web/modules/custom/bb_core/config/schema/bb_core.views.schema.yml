@@ -179,3 +179,11 @@ views.argument_default.bb_route_entity:
     field:
       type: string
       label: 'Reference field'
+
+views.argument.bb_comment_neighbor:
+  type: views_argument
+  label: 'Comments before or after a comment'
+  mapping:
+    direction:
+      type: string
+      label: 'Before or after'

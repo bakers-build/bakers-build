@@ -94,6 +94,46 @@ third_party_settings:
                                   context_mapping:
                                     entity: entity
                                 node_id: comment_context
+                              -
+                                source_id: component
+                                source:
+                                  component:
+                                    component_id: 'bb_theme:zone'
+                                    variant_id: null
+                                    props:
+                                      inset:
+                                        source_id: select
+                                        source:
+                                          value: none
+                                      gap:
+                                        source_id: select
+                                        source:
+                                          value: sm
+                                      columns:
+                                        source_id: select
+                                        source:
+                                          value: 1
+                                    slots:
+                                      heading:
+                                        sources:
+                                          -
+                                            source_id: token
+                                            source:
+                                              value: Comments
+                                            node_id: zone_comments_heading
+                                      content:
+                                        sources:
+                                          -
+                                            source_id: block
+                                            source:
+                                              plugin_id: 'views_block:ticket_comments-previous'
+                                            node_id: zone_comments_previous
+                                          -
+                                            source_id: block
+                                            source:
+                                              plugin_id: 'views_block:ticket_comments-next'
+                                            node_id: zone_comments_next
+                                node_id: zone_comments
                     node_id: comment_inspector
         node_id: comment_canonical_canvas
 id: bb_comment.review.full

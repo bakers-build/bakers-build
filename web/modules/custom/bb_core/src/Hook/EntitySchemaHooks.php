@@ -163,6 +163,12 @@ final class EntitySchemaHooks {
         'help' => new TranslatableMarkup('Published reviews, own drafts, and submitted or rejected ones for the assignee.'),
         'filter' => ['id' => 'bb_review_visible'],
       ];
+      $data['bb_comment']['bb_comment_neighbor'] = [
+        'title' => new TranslatableMarkup('Neighbour of a comment'),
+        'help' => new TranslatableMarkup('Comments created before or after the argument comment.'),
+        'real field' => 'id',
+        'argument' => ['id' => 'bb_comment_neighbor'],
+      ];
     }
 
     // Core's combined-fields filter, with the LIKE escape clause it drops.

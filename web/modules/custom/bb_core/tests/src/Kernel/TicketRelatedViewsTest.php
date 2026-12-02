@@ -227,15 +227,62 @@ final class TicketRelatedViewsTest extends KernelTestBase {
   }
 
   /**
+   * Previous and next are the nearest comments of the route comment's ticket.
+   */
+  public function testNeighborsAreTheNearestCommentsOfTheTicket(): void {
+    $first = $this->comment($this->ticket, 'spec', 100);
+    $middle = $this->comment($this->ticket, 'summary', 200);
+    $last = $this->comment($this->ticket, 'handoff-v3', 300);
+    $single = $this->comment($this->other, 'spec', 250);
+
+    self::assertSame([[], [$middle->id()]], $this->neighbors($first));
+    self::assertSame([[$first->id()], [$last->id()]], $this->neighbors($middle));
+    self::assertSame([[$middle->id()], []], $this->neighbors($last));
+    self::assertSame([[], []], $this->neighbors($single));
+  }
+
+  /**
+   * Equal creation times order by id.
+   */
+  public function testNeighborsTieOnId(): void {
+    $a = $this->comment($this->ticket, 'spec', 500);
+    $b = $this->comment($this->ticket, 'summary', 500);
+    $c = $this->comment($this->ticket, 'test', 500);
+
+    self::assertSame([[], [$b->id()]], $this->neighbors($a));
+    self::assertSame([[$a->id()], [$c->id()]], $this->neighbors($b));
+    self::assertSame([[$b->id()], []], $this->neighbors($c));
+  }
+
+  /**
+   * A comment the viewer may not read is skipped, and an outsider gets none.
+   */
+  public function testNeighborsSkipHiddenComments(): void {
+    $first = $this->comment($this->ticket, 'spec', 100);
+    $this->comment($this->ticket, 'comment', 200, ['status' => 0, 'author' => $this->outsider->id()]);
+    $own_draft = $this->comment($this->ticket, 'comment', 250, ['status' => 0]);
+    $last = $this->comment($this->ticket, 'test', 300);
+
+    self::assertSame([[], [$own_draft->id()]], $this->neighbors($first));
+    self::assertSame([[$own_draft->id()], []], $this->neighbors($last));
+    $this->container->get('account_switcher')->switchTo($this->outsider);
+    self::assertSame([[], []], $this->neighbors($first));
+  }
+
+  /**
    * Each display caches by its list tags and the viewer's access.
    */
   public function testDisplaysCarryListTagsAndAccessContexts(): void {
+    // Previous and next read their comment from the route.
+    $this->onRoute('bb_comment', $this->comment($this->ticket, 'spec', 1000));
     foreach ([
       ['ticket_runs', 'ticket_runs', 'bb_run_list'],
       ['ticket_comments', 'handoffs', 'bb_comment_list'],
       ['ticket_comments', 'latest_summary', 'bb_comment_list'],
       ['ticket_comments', 'run_latest_summary', 'bb_comment_list'],
       ['ticket_comments', 'reviews', 'bb_comment_list'],
+      ['ticket_comments', 'previous', 'bb_comment_list'],
+      ['ticket_comments', 'next', 'bb_comment_list'],
     ] as [$view_id, $display_id, $tag]) {
       $view = Views::getView($view_id);
       self::assertNotNull($view);
@@ -247,6 +294,25 @@ final class TicketRelatedViewsTest extends KernelTestBase {
       self::assertContains($tag, $build['#cache']['tags'] ?? [], "$view_id:$display_id");
       self::assertContains('user.permissions', $build['#cache']['contexts'] ?? [], "$view_id:$display_id");
       self::assertContains('user', $build['#cache']['contexts'] ?? [], "$view_id:$display_id");
+    }
+  }
+
+  /**
+   * The previous and next display rows on the comment's page.
+   *
+   * @return array{0: array<int, string>, 1: array<int, string>}
+   *   Previous ids, next ids.
+   */
+  private function neighbors(ContentEntityInterface $comment): array {
+    $this->onRoute('bb_comment', $comment);
+    try {
+      return [
+        $this->viewResultIds('ticket_comments', [], 'previous'),
+        $this->viewResultIds('ticket_comments', [], 'next'),
+      ];
+    }
+    finally {
+      $this->container->get('request_stack')->pop();
     }
   }
 
