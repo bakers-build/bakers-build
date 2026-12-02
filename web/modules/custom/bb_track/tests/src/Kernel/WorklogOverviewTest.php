@@ -718,7 +718,8 @@ final class WorklogOverviewTest extends KernelTestBase {
     self::assertStringContainsString('billed · INV-7', $day);
     self::assertStringNotContainsString(Url::fromRoute('bb_track.worklog.edit', ['bb_track_worklog' => $billed->uuid()])->toString(), $day);
     $draft_day = $this->renderView($this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-06']));
-    self::assertStringNotContainsString('billed', $draft_day);
+    // The Billing picker offers "billed" on every page; only the badge counts.
+    self::assertStringNotContainsString('billed · ', $draft_day);
   }
 
   /**
