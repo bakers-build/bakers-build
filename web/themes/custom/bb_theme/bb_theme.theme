@@ -66,6 +66,10 @@ function bb_theme_form_alter(array &$form, FormStateInterface $form_state, strin
     $form['#theme'] = 'user_logout_confirm';
     $form['#attributes']['data-hx-boost'] = 'false';
   }
+  if ($form_id === 'simple_oauth_authorize_form') {
+    // The answer redirects to the client's origin; a boosted XHR can't follow.
+    $form['#attributes']['data-hx-boost'] = 'false';
+  }
   // Only the two gate forms this ticket put in the island profile
   // (`/oauth/authorize`, `/oauth/device`) render outside bb_theme's own
   // form classes and don't set `#theme_wrappers` themselves — every other
