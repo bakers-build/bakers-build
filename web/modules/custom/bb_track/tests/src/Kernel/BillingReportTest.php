@@ -47,10 +47,11 @@ final class BillingReportTest extends WorkTimeTestBase {
   }
 
   /**
-   * Open is unbilled or in a draft sheet; billed is in a billed sheet.
+   * Open is on no sheet, approved time included; draft and billed follow it.
    */
-  public function testHoursSplitIntoOpenAndBilled(): void {
+  public function testHoursSplitIntoOpenDraftAndBilled(): void {
     $this->worklog(3600);
+    $this->worklog(1200, ['state' => 'approved']);
     $draft = $this->worklog(1800, ['work_date' => '2026-08-11']);
     $billed = $this->worklog(7200, ['work_date' => '2026-08-12']);
     $voided = $this->worklog(900, ['work_date' => '2026-08-13']);
@@ -61,7 +62,8 @@ final class BillingReportTest extends WorkTimeTestBase {
     $sheets->create($account, '2026-08-11', '2026-08-11', [$draft->uuid()], NULL);
     $sheets->void($sheets->create($account, '2026-08-13', '2026-08-13', [$voided->uuid()], NULL));
     $node = $this->find($this->report(), 'a' . $this->accountId);
-    self::assertSame([6300, 7200, 13500], [$node['open'], $node['billed'], $node['hours']]);
+    self::assertSame([5700, 1800, 7200, 14700], [$node['open'], $node['draft'], $node['billed'], $node['hours']]);
+    self::assertSame($node['hours'], $node['open'] + $node['draft'] + $node['billed']);
   }
 
   /**

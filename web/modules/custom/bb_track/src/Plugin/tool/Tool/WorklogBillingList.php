@@ -9,6 +9,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Plugin\tool\Tool\PagedQueryTrait;
 use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Entity\Worklog;
+use Drupal\bb_track\Statistics\BillingReport;
 use Drupal\bb_track\WorkTimeRules;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -26,13 +27,13 @@ use Drupal\user\UserInterface;
 #[Tool(
   id: 'bakers_worklog_billing_list',
   label: new TranslatableMarkup('List billable worklogs'),
-  description: new TranslatableMarkup('Lists the recorded, non-voided worklogs of a billing account between two civil dates across people, oldest first: open ones (on no sheet), billed ones (on a billed sheet) or all. The caller must manage billing in the account’s workspace.'),
+  description: new TranslatableMarkup('Lists the recorded and approved, non-voided worklogs of a billing account between two civil dates across people, oldest first, by billing status: open (on no sheet), draft (on a draft sheet), billed (on a billed sheet) or all. The caller must manage billing in the account’s workspace.'),
   operation: ToolOperation::Read,
   input_definitions: [
     'account' => new InputDefinition('string', new TranslatableMarkup('Billing account'), new TranslatableMarkup('Billing account UUID.')),
     'from' => new InputDefinition('string', new TranslatableMarkup('From'), new TranslatableMarkup('First day, Y-m-d.')),
     'to' => new InputDefinition('string', new TranslatableMarkup('To'), new TranslatableMarkup('Last day, Y-m-d, inclusive.')),
-    'status' => new InputDefinition('string', new TranslatableMarkup('Status'), new TranslatableMarkup('open, billed or all; default open.'), required: FALSE),
+    'status' => new InputDefinition('string', new TranslatableMarkup('Status'), new TranslatableMarkup('open, draft, billed or all; default open.'), required: FALSE),
     'limit' => new InputDefinition('integer', new TranslatableMarkup('Limit'), new TranslatableMarkup('Rows per page, 1-100; default 50.'), required: FALSE),
     'offset' => new InputDefinition('integer', new TranslatableMarkup('Offset'), new TranslatableMarkup('Rows to skip; default 0.'), required: FALSE),
   ],
@@ -51,6 +52,8 @@ use Drupal\user\UserInterface;
           'description' => new OutputDefinition('string', new TranslatableMarkup('Description'), new TranslatableMarkup('What was done.'), nullable: TRUE),
           'seconds' => new OutputDefinition('integer', new TranslatableMarkup('Seconds'), new TranslatableMarkup('Duration.')),
           'sheet' => new OutputDefinition('string', new TranslatableMarkup('Sheet'), new TranslatableMarkup('Billing sheet number, or null when open.'), nullable: TRUE),
+          'state' => new OutputDefinition('string', new TranslatableMarkup('State'), new TranslatableMarkup('recorded or approved.')),
+          'billing_status' => new OutputDefinition('string', new TranslatableMarkup('Billing status'), new TranslatableMarkup('open, draft or billed.')),
         ],
       ),
     ),
@@ -68,8 +71,8 @@ final class WorklogBillingList extends ToolBase {
   protected function doExecute(array $values): ExecutableResult {
     $account = $this->managedAccount($values['account']);
     $status = $values['status'] ?? 'open';
-    if (!in_array($status, ['open', 'billed', 'all'], TRUE)) {
-      throw new \InvalidArgumentException('Status is open, billed or all.');
+    if (!in_array($status, ['open', 'draft', 'billed', 'all'], TRUE)) {
+      throw new \InvalidArgumentException('Status is open, draft, billed or all.');
     }
     $from = WorkTimeRules::date($values['from']);
     $to = WorkTimeRules::date($values['to']);
@@ -80,15 +83,12 @@ final class WorklogBillingList extends ToolBase {
     // Access is the manage check above; the worklog query access is per owner.
     $query = $storage->getQuery()->accessCheck(FALSE)
       ->condition('account_id', $account->id())
-      ->condition('state', 'recorded')
+      ->condition('state', BillingReport::STATES, 'IN')
       ->condition('voided', 0)
       ->condition('work_date', [$from, $to], 'BETWEEN')
       ->sort('work_date')->sort('id');
-    if ($status === 'open') {
-      $query->notExists('billing_sheet_id');
-    }
-    elseif ($status === 'billed') {
-      $query->condition('billing_sheet_id.entity:bb_track_billing_sheet.state', 'billed');
+    if ($status !== 'all') {
+      $query->condition('billing_status', $status);
     }
     [$ids, $next] = $this->page($query, $values);
     $rows = [];
@@ -111,6 +111,8 @@ final class WorklogBillingList extends ToolBase {
         'description' => $entry->get('description')->value,
         'seconds' => (int) $entry->get('duration_seconds')->value,
         'sheet' => $sheet instanceof BillingSheet ? $sheet->get('number')->value : NULL,
+        'state' => $entry->get('state')->value,
+        'billing_status' => $entry->get('billing_status')->value,
       ];
     }
     $message = new TranslatableMarkup('@count worklogs.', ['@count' => count($rows)]);

@@ -211,6 +211,7 @@ final class WorklogPeriod extends FilterPluginBase {
     if (count($selection->options['people']) > 1) {
       $form['person'] = $this->picker($selection, 'person', $this->t('Person'), 'user', $this->t('Everyone'));
     }
+    $form['billing'] = $this->picker($selection, 'billing', $this->t('Billing'), 'report', $this->t('All billing'));
     $form['previous'] = $this->stepButton($selection, 'previous', (string) $this->t('Previous'), 'arrow-left');
     $label = $this->periodLabel($selection);
     $form['period'] = [
@@ -315,7 +316,7 @@ final class WorklogPeriod extends FilterPluginBase {
    * @param \Drupal\bb_track\WorklogSelection $selection
    *   The selection.
    * @param string $key
-   *   Query key: project, ticket or person.
+   *   Query key: project, ticket, person or billing.
    * @param mixed $label
    *   Field label.
    * @param string $icon
@@ -327,7 +328,9 @@ final class WorklogPeriod extends FilterPluginBase {
    *   Render array.
    */
   private function picker(WorklogSelection $selection, string $key, mixed $label, string $icon, mixed $clear_label): array {
-    $offered = $selection->options[['project' => 'projects', 'ticket' => 'tickets', 'person' => 'people'][$key]];
+    $offered = $key === 'billing'
+      ? WorklogSelection::BILLING
+      : $selection->options[['project' => 'projects', 'ticket' => 'tickets', 'person' => 'people'][$key]];
     $value = $selection->label($key) === '' ? '' : (string) $selection->query()[$key];
     $without = $selection->valid ? $selection->query() : ['mode' => $selection->mode, 'date' => $selection->date];
     unset($without[$key]);
@@ -379,7 +382,7 @@ final class WorklogPeriod extends FilterPluginBase {
     if (!is_string($input['date'] ?? NULL) || preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $input['date']) !== 1) {
       unset($input['date']);
     }
-    foreach (['project', 'ticket', 'person'] as $key) {
+    foreach (['project', 'ticket', 'person', 'billing'] as $key) {
       if (isset($input[$key]) && !is_string($input[$key])) {
         unset($input[$key]);
       }

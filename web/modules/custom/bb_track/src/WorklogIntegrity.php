@@ -54,8 +54,8 @@ final class WorklogIntegrity {
    * Locks billed rows and keeps sheet membership to the billing service.
    *
    * Runs before the operation bypasses, so every writer is covered. The
-   * service's flag is one-shot and lets only billing_sheet_id change, which
-   * void needs on the rows of a billed sheet.
+   * service's flag is one-shot and lets only billing_sheet_id and
+   * billing_status change, which void needs on the rows of a billed sheet.
    */
   private function guardBilling(Worklog $entry, ?Worklog $original, bool $deleting): void {
     $transition = $entry->billingTransition;
@@ -81,18 +81,21 @@ final class WorklogIntegrity {
     if ($entry->get('billing_sheet_id')->target_id != $original?->get('billing_sheet_id')->target_id) {
       throw new \DomainException('Billing sheet membership changes only through its billing sheet.');
     }
+    if ($entry->get('billing_status')->value !== ($original?->get('billing_status')->value ?? 'open')) {
+      throw new \DomainException('Billing status changes only through its billing sheet.');
+    }
     // A draft member moved to another account drops out of the draft.
     if ($original && !$original->get('billing_sheet_id')->isEmpty() && $entry->get('account_id')->target_id != $original->get('account_id')->target_id) {
-      $entry->set('billing_sheet_id', NULL);
+      $entry->set('billing_sheet_id', NULL)->set('billing_status', 'open');
     }
   }
 
   /**
-   * Whether a stored field other than billing_sheet_id changes.
+   * Whether a stored field other than the sheet and billing status changes.
    */
   private function changedBesideSheet(Worklog $entry, Worklog $original): bool {
     foreach ($entry->getFieldDefinitions() as $name => $definition) {
-      if ($name !== 'billing_sheet_id' && !$definition->isComputed()
+      if (!in_array($name, ['billing_sheet_id', 'billing_status'], TRUE) && !$definition->isComputed()
         && $entry->get($name)->hasAffectingChanges($original->get($name)->filterEmptyItems(), $entry->language()->getId())) {
         return TRUE;
       }
