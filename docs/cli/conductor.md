@@ -59,16 +59,14 @@ A start on a machine where an enabled agent cannot start its sandbox prints `war
 
 A running conductor restarts itself when a file it loaded changes: `project.config.js` (or its variant), `~/.bakers/machine.config.js`, `~/.bakers/.bakers.env`, and the build directory of each configured addon (`pnpm build` counts). After 2 quiet seconds it checks the config with `bakers conductor start --dry-run`. A `.bakers.env` change alone skips the check, or waits for a pending [upgrade](#restart-after-an-upgrade). A file changed during start-up or restart counts, unless copied with an older time stamp; an addon build does not.
 
-- the check passes: the log shows `config check passed; restarting conductor`. While runs are active the restart waits: the conductor claims nothing new, keeps serving its tools and logs `restart pending: <n> active runs; claiming nothing until they finish` once. An agent loses its conductor tools across a restart, so the restart waits for every run to end; there is no time limit, and `oven start --force` restarts at once. On the first poll with no active run, the loop drains its queue and stops its tools as on `SIGTERM`, writes no `offline`, and replaces itself in place: same pid and log.
-- the check fails: the log shows `config check failed; keeping the running conductor` with the error, and the next change checks again. A pending restart is cancelled (`pending restart cancelled; claiming again`).
-
-`SIGTERM` and `oven stop` stop at once, also while a restart is pending.
+- the check passes: the log shows `config check passed; restarting conductor`. It waits, claiming nothing, until no run is active (`restart pending`). Then it drains its queue, stops its tools as on `SIGTERM`, writes no `offline`, and replaces itself in place: same pid and log.
+- the check fails: the log shows `config check failed; keeping the running conductor` with the error, and the next change checks again.
 
 Set `restart_on_change: false` in `project.config.js` to switch it off. It needs Node 22.15 or later (`process.execve`); on an older Node the conductor logs one warning and does not watch. Rebuilding addons from source is not part of it.
 
 #### Restart after an upgrade
 
-A running conductor rereads the installed CLI version on every poll. When two polls in a row read the same new version, it runs `bakers config upgrade --scope all --yes` with the new release, then the config check, then restarts in place as above, after the active runs end. The log shows `CLI version changed <old> → <new>`, then `config check passed; restarting conductor`.
+A running conductor rereads the installed CLI version on every poll. When two polls in a row read the same new version, it runs `bakers config upgrade --scope all --yes` with the new release, then the config check, then restarts in place as above. The log shows `CLI version changed <old> → <new>`, then `config check passed; restarting conductor`.
 
 A failed step is logged as `config upgrade failed` or `config check failed` with the error and the recovery commands (`config upgrade --scope all --yes`, then `oven start --force`); the conductor stays on the old release until a newer one appears or `.bakers.env` is written. With `restart_on_change: false`, or on Node older than 22.15, it only logs the restart command.
 
