@@ -35,9 +35,9 @@ Under Account → **Schedule** you enter your usual hours per weekday; `0:00` me
 
 Workspace leads group the recorded time of one billing account and period into a billing sheet, which they bill under Insights → **Billing sheets** or Project → Billing → **Billing sheets**.
 
-Entries in a billed sheet show a **billed · reference** badge and are locked: no edit, no delete, read-only week cells. Voiding the sheet releases them.
+Billed entries show a **billed · reference** badge and are locked: no edit, no delete, read-only week cells. Voiding the sheet releases them.
 
-Each entry's billing status, Open, Draft or Billed, follows its sheet; every time view filters by it ([details](/cli/billing-sheet-tools#billing-status)).
+Billing status, Open, Draft or Billed, follows the sheet; all time views filter by it ([details](/cli/billing-sheet-tools#billing-status)). Open hours: recorded or approved, unvoided entries on no sheet.
 
 ## Who sees what
 
