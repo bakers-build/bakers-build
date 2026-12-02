@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Request } from '@playwright/test';
+import type { APIResponse, Request } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
 import { test, expect } from '../../bdd.fixtures';
 
@@ -18,6 +18,8 @@ let client: { id: string; redirectUri: string; registrationToken: string; regist
 let state = '';
 let verifier = '';
 let consentPost: Request | undefined;
+/** The consent POST's own response, fetched in Node: WebKit does not report it for a redirect the page never loads. */
+let consentResponse: APIResponse | undefined;
 let callbackUrl: URL | undefined;
 
 async function register(page: import('@playwright/test').Page, redirectUri: string): Promise<void> {
@@ -25,16 +27,22 @@ async function register(page: import('@playwright/test').Page, redirectUri: stri
   if (redirectUri.startsWith('https://')) {
     await page.route(`${new URL(redirectUri).origin}/**`, (route) => route.fulfill({ status: 200, body: 'ok' }));
   }
-  const response = await page.request.post('/oauth/register', {
-    data: {
-      client_name: 'e2e consent client',
-      redirect_uris: [redirectUri],
-      grant_types: ['authorization_code', 'refresh_token'],
-      response_types: ['code'],
-      token_endpoint_auth_method: 'none',
-      scope: 'bb:session',
-    },
-  });
+  let response!: APIResponse;
+  // The deployed limit (10 r/m, burst 5 per IP) answers 429 when browsers register in parallel;
+  // a 6 s interval waits for one refill, as a real client would.
+  await expect(async () => {
+    response = await page.request.post('/oauth/register', {
+      data: {
+        client_name: 'e2e consent client',
+        redirect_uris: [redirectUri],
+        grant_types: ['authorization_code', 'refresh_token'],
+        response_types: ['code'],
+        token_endpoint_auth_method: 'none',
+        scope: 'bb:session',
+      },
+    });
+    expect(response.status()).not.toBe(429);
+  }).toPass({ intervals: [6000], timeout: 45000 });
   expect(response.status(), await response.text()).toBe(201);
   const body = await response.json();
   client = {
@@ -53,6 +61,7 @@ After({ tags: '@feature:oauth-consent' }, async ({ request }) => {
   listener = undefined;
   client = undefined;
   consentPost = undefined;
+  consentResponse = undefined;
   callbackUrl = undefined;
   received = [];
 });
@@ -89,11 +98,36 @@ When("I open the client's authorization request", async ({ page }) => {
 });
 
 When('I answer the consent with {string}', async ({ page }, answer: string) => {
+  // A loopback client must see the browser follow the 302 on its own. For any other redirect URI
+  // the browser's own POST is sent unchanged and its response kept, because WebKit reports none
+  // for a redirect the page never loads; the page gets an empty answer.
+  const loopback = client!.redirectUri.startsWith('http://127.0.0.1:');
+  let answered!: (result: APIResponse | Error) => void;
+  const fetched = new Promise<APIResponse | Error>((resolve) => (answered = resolve));
+  if (!loopback) {
+    await page.route(
+      (url) => url.pathname === '/oauth/authorize',
+      async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        try {
+          const response = await route.fetch({ maxRedirects: 0 });
+          await route.fulfill({ status: 200, body: '' });
+          answered(response);
+        } catch (error) {
+          answered(error instanceof Error ? error : new Error(String(error)));
+        }
+      },
+    );
+  }
   const post = page.waitForRequest(
     (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/oauth/authorize',
   );
   await page.getByRole('button', { name: answer }).click();
   consentPost = await post;
+  if (loopback) return;
+  const result = await fetched;
+  if (result instanceof Error) throw result;
+  consentResponse = result;
 });
 
 Then('the consent was submitted as a whole page', async () => {
@@ -145,9 +179,8 @@ Then('the client exchanges the code for an access token', async ({ request }) =>
 Then(
   "the consent redirects to the client's redirect URI with a code and the original state",
   async () => {
-    const response = await consentPost!.response();
-    expect(response?.status()).toBe(302);
-    const location = new URL((await response!.headerValue('location')) ?? '');
+    expect(consentResponse?.status()).toBe(302);
+    const location = new URL(consentResponse!.headers()['location'] ?? '');
     expect(`${location.protocol}//${location.host}${location.pathname}`).toBe(client!.redirectUri);
     expect(location.searchParams.get('code')).toBeTruthy();
     expect(location.searchParams.get('state')).toBe(state);
