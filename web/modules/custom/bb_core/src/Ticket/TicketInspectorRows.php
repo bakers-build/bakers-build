@@ -106,7 +106,7 @@ final class TicketInspectorRows extends InspectorRows {
    * The read-only blocks of the rail and the fields each one shows.
    */
   public const array GROUPS = [
-    'effort' => ['time_estimate', 'time_spent'],
+    'effort' => ['time_spent'],
     'code' => ['branch_name', 'base_branch', 'environments', 'deployments', 'env_vars'],
     // Parent and Blocked by are editable properties, in the Properties block.
     'relations' => ['sub_tickets', 'referenced_tickets'],
@@ -134,6 +134,7 @@ final class TicketInspectorRows extends InspectorRows {
       'reviewers',
       'conductor_id',
       'priority',
+      'time_estimate',
       'ticket_type',
       'recipe',
       'labels',

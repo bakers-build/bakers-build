@@ -28,7 +28,8 @@ final class DurationWidget extends WidgetBase {
    */
   public function formElement(FieldItemListInterface $items, $delta, array $element, array &$form, FormStateInterface $form_state): array {
     $seconds = (int) ($items[$delta]->value ?? 0);
-    $element['value'] = $element + [
+    // The field's own description counts seconds; the input takes hours.
+    $element['value'] = ['#description' => $this->t('Whole hours or hours:minutes, for example 6 or 6:30.')] + $element + [
       '#type' => 'bb_time',
       '#mode' => 'duration',
       // Seconds below a minute do not show; the field keeps them until edited.

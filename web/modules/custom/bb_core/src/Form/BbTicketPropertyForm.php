@@ -11,6 +11,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Security\TrustedCallbackInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Plugin\Field\FieldWidget\DurationWidget;
 use Drupal\bb_core\Plugin\Field\FieldWidget\PickerWidgetInterface;
 use Drupal\bb_core\Ticket\TicketInspectorRows;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -105,7 +106,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    *
    * An editable picker is its row's value cell; fields the visitor may not
    * edit render as read-only rows. A picker says "Saved" after its field was
-   * just written, or the error that refused it.
+   * just written, or the error that refused it; so does a typed duration.
    */
   public function prepareSurface(array $element, FormStateInterface $form_state, ?BbTicketInterface $entity = NULL): array {
     $entity ??= $this->buildEntity($element, $form_state);
@@ -114,10 +115,16 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     $statuses = $this->fieldStatuses($form_state);
     foreach (array_keys($display->getComponents()) as $field) {
       $widget = $display->getRenderer($field);
-      if (!isset($element[$field]) || !$widget instanceof PickerWidgetInterface || !isset($rows[$field])) {
+      $typed = $widget instanceof DurationWidget;
+      if (!isset($element[$field]) || !($widget instanceof PickerWidgetInterface || $typed) || !isset($rows[$field])) {
         continue;
       }
       if (!$entity->get($field)->access('edit') || !$entity->get($field)->access('view')) {
+        $element[$field]['#printed'] = TRUE;
+        continue;
+      }
+      if ($typed) {
+        $rows[$field]['cells']['value'] = ['kind' => 'rendered', 'markup' => $this->inlineInput($element[$field], $statuses[$field] ?? NULL)];
         $element[$field]['#printed'] = TRUE;
         continue;
       }
@@ -150,6 +157,29 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
       '#parents' => ['inspector'],
     ];
     return $element;
+  }
+
+  /**
+   * A typed widget as its row's value: the row's label names it.
+   *
+   * @param array<string, mixed> $widget
+   *   The processed widget of a single-value field.
+   * @param array{status: string, invalid: bool}|null $status
+   *   What the last write did to the field.
+   *
+   * @return array<string, mixed>
+   *   A copy of the widget that saves on change and says how that went.
+   */
+  private function inlineInput(array $widget, ?array $status): array {
+    // A second layout after a refused save copies the already hidden original.
+    $widget['#printed'] = FALSE;
+    $input = &$widget['widget'][0]['value'];
+    $input['#title_display'] = 'invisible';
+    $input['#description_display'] = 'invisible';
+    $input['#autosave'] = $this->autosaves();
+    $input['#status'] = $status['status'] ?? '';
+    $input['#invalid'] = $status['invalid'] ?? FALSE;
+    return $widget;
   }
 
   /**
