@@ -37,6 +37,18 @@ Workspace leads group the recorded time of one billing account and period into a
 
 Entries in a billed sheet show a **billed · reference** badge and are locked: no edit, no delete, read-only week cells. Voiding the sheet releases them.
 
+Every entry has a billing status that its sheet sets:
+
+| Status | Entries |
+|---|---|
+| **Open** | On no billing sheet: the hours still to be billed |
+| **Draft** | On a draft sheet |
+| **Billed** | On a billed sheet |
+
+Billing hours are recorded and approved entries that are not voided; proposals never count. Open + Draft + Billed is the **Hours** column of Insights → **Billing**.
+
+The **Billing** filter of every time view shows only entries of one status. Agents read the same split through tools: `bakers_worklog_list` takes `billing_status` for your own entries, and leads use `bakers_worklog_billing_list` and `bakers_billing_hours` (open, draft and billed hours per billing account and project) from the [billing sheet tools](/cli/billing-sheet-tools).
+
 ## Who sees what
 
 | Who | Sees your entries | Edits them |

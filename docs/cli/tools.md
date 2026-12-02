@@ -88,7 +88,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_ticket_restart` | `tickets`, `reason` | Restart tickets as they are now |
 | `bakers_inbox_send` | `ticket`, `message` (e.g. `ports.tunnel`); optional `payload` | Send an addon message to the ticket's conductor, under the same access and payload rules as the web UI, and wait up to 30 s. Returns `id`, `status` (`pending`, `running`, `done` or `failed`) and the Markdown answer `markdown`; `failed` is the addon's answer, a refusal is a tool error |
 | `bakers_inbox_read` | `message` (the UUID `bakers_inbox_send` returned) | The message's current `status` and `markdown`, without waiting |
-| `bakers_billing_sheet_*`, `bakers_worklog_billing_list` | | [Billing sheets](/cli/billing-sheet-tools) |
+| `bakers_billing_sheet_*`, `bakers_worklog_billing_list`, `bakers_billing_hours` | | [Billing sheets](/cli/billing-sheet-tools) |
 
 `bakers tools` lists what your identity may call here, including tools this table omits. Type, recipe and label names are reused, or created in the ticket's workspace.
 
