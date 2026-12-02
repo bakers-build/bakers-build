@@ -11,7 +11,6 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Routing\RouteObjectInterface;
-use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Controller\BbTicketDetailController;
@@ -1048,10 +1047,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
         'Branch' => 'mono',
         'Base branch' => 'mono',
         'Environments' => 'text',
-        'Deployed to' => 'text',
         'Env vars' => 'masked',
         'Parent' => 'badge',
-        'Sub-tickets' => 'badge',
         'Blocked by' => 'badge',
         'Referenced' => 'badge',
       ],
@@ -1072,7 +1069,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       $kinds[(string) $item['cells']['label']['value']] = $item['cells']['value'];
     }
 
-    foreach (['Parent', 'Sub-tickets', 'Blocked by', 'Referenced', 'Environments'] as $row) {
+    foreach (['Parent', 'Blocked by', 'Referenced', 'Environments'] as $row) {
       self::assertSame('text', $kinds[$row]['kind'], sprintf('%s degrades to text.', $row));
       self::assertSame('—', $kinds[$row]['value']);
       self::assertSame('faint', $kinds[$row]['emphasis']);
@@ -1144,7 +1141,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     foreach ([
       'Assignee', 'Reviewers', 'Conductor', 'Priority', 'Labels', 'Created by', 'Estimate', 'Spent',
       'Branch', 'Base branch', 'Environments', 'Env vars', 'Parent',
-      'Sub-tickets', 'Blocked by', 'Referenced',
+      'Blocked by', 'Referenced',
     ] as $label) {
       self::assertStringContainsString($label, $html, sprintf('The %s row is visible.', $label));
     }
@@ -1359,67 +1356,17 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * Sub-tickets offer "Show in list →", the parent-filtered list with closed.
+   * The Relations block holds the sub-tickets view with its Show in list.
    */
-  public function testShowInListLinksToTheParentFilteredList(): void {
-    $rows_service = $this->container->get('bb_core.ticket_inspector_rows');
-    $links = static function (array $block): array {
-      $found = [];
-      foreach ($block['#slots']['content']['#props']['items'] ?? [] as $item) {
-        foreach ($item['cells'] as $cell) {
-          if (($cell['kind'] ?? '') === 'link') {
-            $found[] = $cell;
-          }
-        }
-      }
-      return $found;
-    };
-
-    // A Referenced row alone fills the block, yet there is no link.
-    $this->ticket->set('referenced_tickets', [$this->ticket->id()]);
-    self::assertSame([], $links($rows_service->groupBlock('relations', $rows_service->build($this->ticket), $this->ticket)), 'No sub-tickets, no link.');
-
+  public function testRelationsHoldTheSubTicketsView(): void {
     $this->enrichTheTicket();
-    $block = $rows_service->groupBlock('relations', $rows_service->build($this->ticket), $this->ticket);
-    $found = $links($block);
-    self::assertCount(1, $found);
-    self::assertSame('Show in list →', $found[0]['value']);
-    $expected = Url::fromRoute(
-      'view.tickets.project_tickets',
-      ['bb_project' => $this->ticket->getProjectId()],
-      ['query' => ['parent' => $this->ticket->getIdentifier(), 'closed' => 'all']],
-    )->toString();
-    self::assertSame($expected, $found[0]['url']);
-    self::assertStringContainsString('parent=' . $this->ticket->getIdentifier(), $found[0]['url']);
-    self::assertStringContainsString('closed=all', $found[0]['url']);
+    $html = $this->renderScreen();
+    $relations = strstr((string) strstr($html, '>Relations<'), '</details>', TRUE);
 
-    // A ticket without an identifier has no parent to filter by.
-    $identifier = $this->ticket->getIdentifier();
-    $this->ticket->setIdentifier('');
-    self::assertSame([], $links($rows_service->groupBlock('relations', $rows_service->build($this->ticket), $this->ticket)), 'No identifier, no link.');
-    $this->ticket->setIdentifier($identifier);
-
-    // A ticket without a project has no list to open.
-    $this->ticket->set('project_id', NULL);
-    self::assertSame([], $links($rows_service->groupBlock('relations', $rows_service->build($this->ticket), $this->ticket)), 'No project, no link.');
-  }
-
-  /**
-   * A reader who opens none of the sub-tickets gets no link.
-   */
-  public function testShowInListNeedsOneReadableSubTicket(): void {
-    $this->enrichTheTicket();
-    $rows_service = $this->container->get('bb_core.ticket_inspector_rows');
-    $this->setUpCurrentUser(['uid' => 77]);
-    $block = $rows_service->groupBlock('relations', $rows_service->build($this->ticket), $this->ticket);
-    $cells = [];
-    foreach ($block['#slots']['content']['#props']['items'] as $item) {
-      $cells = array_merge($cells, array_values($item['cells']));
-    }
-    $badges = array_filter($cells, static fn(array $cell): bool => ($cell['kind'] ?? '') === 'badge');
-    self::assertNotEmpty($badges);
-    self::assertSame([], array_filter($badges, static fn(array $cell): bool => isset($cell['url'])), 'The reader opens none of the related tickets.');
-    self::assertSame([], array_filter($cells, static fn(array $cell): bool => ($cell['kind'] ?? '') === 'link'), 'No readable sub-ticket, no link.');
+    self::assertIsString($relations, 'The Relations block renders.');
+    self::assertStringContainsString('Sub-tickets', $relations);
+    self::assertStringContainsString('Show in list →', $relations);
+    self::assertStringContainsString('Referenced', $relations);
   }
 
   /**
@@ -2087,6 +2034,12 @@ final class TicketDetailScreenTest extends KernelTestBase {
       // Run history, handoffs and the band's summary are these views.
       'views.view.ticket_runs' => $recipe,
       'views.view.ticket_comments' => $recipe,
+      // Sub-tickets and deployments are the ticket_relations view.
+      'core.entity_view_mode.bb_ticket.list_item_compact' => $module . '/config/optional',
+      'core.entity_view_display.bb_ticket.bb_ticket.list_item_compact' => $recipe,
+      'core.entity_view_mode.bb_ticket.chip' => $recipe,
+      'core.entity_view_display.bb_ticket.bb_ticket.chip' => $recipe,
+      'views.view.ticket_relations' => $recipe,
     ] as $name => $directory) {
       $this->writeShippedConfig($target, $directory, $name);
     }

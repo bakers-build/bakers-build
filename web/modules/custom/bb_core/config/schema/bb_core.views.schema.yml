@@ -210,3 +210,11 @@ views.area.bb_note:
 views.pager.bb_some_counted:
   type: views.pager.some
   label: 'Display a specified number of items, counting all'
+
+views.area.bb_label:
+  type: views.area.text_custom
+  label: 'Configured text as a faint label'
+
+views.area.bb_sub_tickets_link:
+  type: views_area
+  label: 'Show the sub-tickets in the project list'

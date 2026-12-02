@@ -6,7 +6,6 @@ namespace Drupal\bb_core\Ticket;
 
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\FieldableEntityInterface;
-use Drupal\Core\Url;
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\EnvVars;
@@ -39,10 +38,8 @@ final class TicketInspectorRows extends InspectorRows {
     'branch_name' => 'Branch',
     'base_branch' => 'Base branch',
     'environments' => 'Environments',
-    'deployments' => 'Deployed to',
     'env_vars' => 'Env vars',
     'parent_id' => 'Parent',
-    'sub_tickets' => 'Sub-tickets',
     'blocked_by' => 'Blocked by',
     'referenced_tickets' => 'Referenced',
   ];
@@ -57,7 +54,6 @@ final class TicketInspectorRows extends InspectorRows {
    */
   private const array RELATIONS = [
     'parent_id',
-    'sub_tickets',
     'blocked_by',
     'referenced_tickets',
   ];
@@ -66,7 +62,7 @@ final class TicketInspectorRows extends InspectorRows {
    * Builds the rail's `items` array.
    *
    * @return array<string, array<string, mixed>>
-   *   Twenty-one `list` items, in the order the scene fixes.
+   *   Nineteen `list` items, in the order the scene fixes.
    */
   public function build(BbTicketInterface $ticket): array {
     return $this->buildRows($ticket, self::FIELDS);
@@ -82,9 +78,6 @@ final class TicketInspectorRows extends InspectorRows {
         return $this->row($label, $this->dash());
       }
       return $this->envVars($entity);
-    }
-    if ($field === 'deployments') {
-      return $this->deploymentsRow($label, $entity);
     }
     if ($field === 'runs') {
       return $this->runsRow($label, $entity);
@@ -107,9 +100,10 @@ final class TicketInspectorRows extends InspectorRows {
    */
   public const array GROUPS = [
     'effort' => ['time_estimate', 'time_spent'],
-    'code' => ['branch_name', 'base_branch', 'environments', 'deployments', 'env_vars'],
-    // Parent and Blocked by are editable properties, in the Properties block.
-    'relations' => ['sub_tickets', 'referenced_tickets'],
+    'code' => ['branch_name', 'base_branch', 'environments', 'env_vars'],
+    // Parent and Blocked by are editable properties, in the Properties block;
+    // sub-tickets and deployments come from the ticket_relations view.
+    'relations' => ['referenced_tickets'],
   ];
 
   /**
@@ -168,91 +162,72 @@ final class TicketInspectorRows extends InspectorRows {
    *   A key of self::GROUPS.
    * @param array<string, array<string, mixed>> $rows
    *   The `list` items keyed by field, as build() returns them.
-   * @param \Drupal\bb_core\Entity\BbTicketInterface|null $ticket
-   *   The ticket the rows describe; Relations offers "Show in list →" for it.
    *
    * @return array<string, mixed>
    *   The `collapsible` render array, or an empty array.
    */
-  public function groupBlock(string $group, array $rows, ?BbTicketInterface $ticket = NULL): array {
-    $filled = array_values(array_filter(
-      array_intersect_key($rows, array_flip(self::GROUPS[$group])),
-      fn(array $row): bool => !$this->isEmpty($row),
-    ));
-    if ($filled === []) {
+  public function groupBlock(string $group, array $rows): array {
+    $list = $this->groupRows($group, $rows);
+    if ($list === []) {
       return [];
-    }
-    $base = (string) ($rows['base_branch']['cells']['value']['value'] ?? '');
-    $label = match ($group) {
-      'effort' => 'Effort',
-      'code' => $base === '' || $base === '—' ? 'Code' : 'Code · ' . $base,
-      default => 'Relations · ' . array_sum(array_map(static fn(array $row): int => count($row['cells']) - 1, $filled)),
-    };
-    if ($group === 'relations' && $ticket !== NULL && $ticket->getProjectId() !== NULL && $ticket->getIdentifier() !== '' && $this->hasReadableChip($rows['sub_tickets'] ?? [])) {
-      $filled = $this->withShowInList($filled, $rows['sub_tickets'], $ticket);
     }
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:collapsible',
       '#props' => ['open' => $group === 'effort'],
       '#slots' => [
-        'label' => [
-          '#type' => 'component',
-          '#component' => 'bb_theme:text',
-          '#props' => [
-            'text' => $label,
-            'as' => 'span',
-            'size' => 'meta',
-            'tone' => 'faint',
-          ],
-        ],
-        'content' => $this->list($filled),
+        'label' => $this->groupLabel($group, $rows),
+        'content' => $list,
       ],
     ];
   }
 
   /**
-   * Whether a relation row links at least one ticket the reader may open.
+   * A block's label: Effort, Code with its base branch, or Relations.
    *
-   * @param array<string, mixed> $row
-   *   The relation row; an unreadable ticket is a chip without a `url`.
+   * @param string $group
+   *   A key of self::GROUPS.
+   * @param array<string, array<string, mixed>> $rows
+   *   The `list` items keyed by field, as build() returns them.
+   *
+   * @return array<string, mixed>
+   *   The `text` render array.
    */
-  private function hasReadableChip(array $row): bool {
-    foreach ($row['cells'] ?? [] as $key => $cell) {
-      if ($key !== 'label' && isset($cell['url'])) {
-        return TRUE;
-      }
-    }
-    return FALSE;
+  public function groupLabel(string $group, array $rows): array {
+    $base = (string) ($rows['base_branch']['cells']['value']['value'] ?? '');
+    return [
+      '#type' => 'component',
+      '#component' => 'bb_theme:text',
+      '#props' => [
+        'text' => match ($group) {
+          'effort' => 'Effort',
+          'code' => $base === '' || $base === '—' ? 'Code' : 'Code · ' . $base,
+          default => 'Relations',
+        },
+        'as' => 'span',
+        'size' => 'meta',
+        'tone' => 'faint',
+      ],
+    ];
   }
 
   /**
-   * Puts the "Show in list →" row right under the sub-tickets row.
+   * A block's filled rows as one list, or an empty array.
    *
-   * It opens the project's ticket list on this ticket's direct sub-tickets;
-   * `closed=all` keeps the closed ones in. Only offered with a project and at
-   * least one sub-ticket the reader may open, so no empty list.
+   * @param string $group
+   *   A key of self::GROUPS.
+   * @param array<string, array<string, mixed>> $rows
+   *   The `list` items keyed by field, as build() returns them.
    *
-   * @param array<int, array<string, mixed>> $filled
-   *   The block's rows.
-   * @param array<string, mixed> $subTickets
-   *   The sub-tickets row among them.
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The parent ticket.
-   *
-   * @return array<int, array<string, mixed>>
-   *   The rows with the link row added.
+   * @return array<string, mixed>
+   *   The `list` render array, or an empty array.
    */
-  private function withShowInList(array $filled, array $subTickets, BbTicketInterface $ticket): array {
-    $url = Url::fromRoute(
-      'view.tickets.project_tickets',
-      ['bb_project' => $ticket->getProjectId()],
-      ['query' => ['parent' => $ticket->getIdentifier(), 'closed' => 'all']],
-    )->toString();
-    $link = $this->row('', ['kind' => 'link', 'value' => 'Show in list →', 'url' => $url]);
-    $position = array_search($subTickets, $filled, TRUE);
-    array_splice($filled, $position === FALSE ? count($filled) : $position + 1, 0, [$link]);
-    return $filled;
+  public function groupRows(string $group, array $rows): array {
+    $filled = array_filter(
+      array_intersect_key($rows, array_flip(self::GROUPS[$group])),
+      fn(array $row): bool => !$this->isEmpty($row),
+    );
+    return $filled === [] ? [] : $this->list($filled);
   }
 
   /**
@@ -348,27 +323,6 @@ final class TicketInspectorRows extends InspectorRows {
         : (string) $entity->label();
       $chip = $this->badge($identifier, 'neutral', ['mono' => TRUE]);
       $chips[] = $chip + ($entity->access('view') ? ['url' => $entity->toUrl()->toString()] : []);
-    }
-    return $this->chipsRow($label, $chips);
-  }
-
-  /**
-   * Where the ticket is deployed: one linked chip per environment.
-   *
-   * Each deployment carrying the ticket adds a chip per environment it lists,
-   * so a deployment without environments adds none.
-   *
-   * @return array<string, mixed>
-   *   The `list` item.
-   */
-  private function deploymentsRow(string $label, BbTicketInterface $ticket): array {
-    $chips = [];
-    foreach ($ticket->get('deployments')->referencedEntities() as $deployment) {
-      assert($deployment instanceof BbTicketInterface);
-      foreach ($deployment->get('environments')->referencedEntities() as $environment) {
-        $chips[] = $this->badge($environment->label() . ' · ' . $deployment->getIdentifier(), 'neutral', ['mono' => TRUE])
-          + ['url' => $deployment->toUrl()->toString()];
-      }
     }
     return $this->chipsRow($label, $chips);
   }

@@ -155,6 +155,16 @@ final class EntitySchemaHooks {
       'help' => new TranslatableMarkup('The configured text as a note with a lead and a tone.'),
       'area' => ['id' => 'bb_note'],
     ];
+    $data['views']['bb_label'] = [
+      'title' => new TranslatableMarkup('Label with configured text'),
+      'help' => new TranslatableMarkup('The configured text as a faint label.'),
+      'area' => ['id' => 'bb_label'],
+    ];
+    $data['views']['bb_sub_tickets_link'] = [
+      'title' => new TranslatableMarkup('Show sub-tickets in list'),
+      'help' => new TranslatableMarkup("Links the project's ticket list filtered to the argument ticket's sub-tickets."),
+      'area' => ['id' => 'bb_sub_tickets_link'],
+    ];
     if (isset($data['bb_ticket'])) {
       $data['bb_ticket']['priority_empty_last'] = [
         'title' => new TranslatableMarkup('Priority, empty last'),
