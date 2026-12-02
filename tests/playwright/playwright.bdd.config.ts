@@ -75,5 +75,19 @@ export default defineConfig({
             testDir: noJsTestDir,
             use: { ...devices['Desktop Chrome'], javaScriptEnabled: false },
         },
+        // `@cross-browser` scenarios also run in firefox and webkit, only in CI: the
+        // e2e image ships all three engines, DDEV's web container only chromium.
+        // The chromium-only shm flag above is dropped for them.
+        ...(process.env.CI
+            ? (['firefox', 'webkit'] as const).map((name) => ({
+                  name,
+                  testDir,
+                  grep: /@cross-browser/,
+                  use: {
+                      ...devices[name === 'firefox' ? 'Desktop Firefox' : 'Desktop Safari'],
+                      launchOptions: {},
+                  },
+              }))
+            : []),
     ],
 });
