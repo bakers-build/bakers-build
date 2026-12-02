@@ -283,10 +283,14 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
    */
   public function testSetsAndClearsTimeEstimate(): void {
     $ticket = $this->ticket('TU-estimate');
-    $out = $this->outputs($this->runTool('bakers_ticket_update', ['ticket' => $ticket->getIdentifier(), 'time_estimate' => 23400]));
+    $update = fn (int $seconds): array => $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'time_estimate' => $seconds,
+    ]));
+    $out = $update(23400);
     self::assertSame(23400, $out['time_estimate']);
     self::assertSame('23400', (string) $this->reload($ticket)->get('time_estimate')->value);
-    $out = $this->outputs($this->runTool('bakers_ticket_update', ['ticket' => $ticket->getIdentifier(), 'time_estimate' => 0]));
+    $out = $update(0);
     self::assertNull($out['time_estimate']);
     self::assertTrue($this->reload($ticket)->get('time_estimate')->isEmpty());
   }

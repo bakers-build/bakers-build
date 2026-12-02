@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\WidgetInterface;
 use Drupal\Core\Form\FormState;
@@ -69,6 +70,7 @@ final class DurationWidgetTest extends KernelTestBase {
    */
   private function items(?int $seconds): FieldItemListInterface {
     $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create(['time_estimate' => $seconds]);
+    self::assertInstanceOf(BbTicketInterface::class, $ticket);
     return $ticket->get('time_estimate');
   }
 

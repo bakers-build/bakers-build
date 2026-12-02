@@ -592,6 +592,7 @@ When('another editor sets the reviewers of {string} to {string}', async ({}, ide
 
 // The estimate saves when the typed text is committed (blur), like a pick.
 When('I type the inline estimate {string}', async ({ page }, typed: string) => {
+    await markDocument(page);
     const response = propertyPost(page);
     await estimateInput(page).fill(typed);
     await estimateInput(page).blur();

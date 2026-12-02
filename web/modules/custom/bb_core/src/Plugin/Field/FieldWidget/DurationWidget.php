@@ -46,6 +46,8 @@ final class DurationWidget extends WidgetBase {
    *   The submitted items.
    * @param array<string, mixed> $form
    *   The form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
    *
    * @return array<int, array<string, mixed>>
    *   The items in seconds.

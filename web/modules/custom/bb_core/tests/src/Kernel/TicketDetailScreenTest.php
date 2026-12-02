@@ -792,7 +792,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
   private function estimateInput(string $html): ?\DOMElement {
     $document = new \DOMDocument();
     @$document->loadHTML('<?xml encoding="utf-8"?>' . $html);
-    $input = (new \DOMXPath($document))->query('//input[@name="time_estimate[0][value]"]')->item(0);
+    $inputs = (new \DOMXPath($document))->query('//input[@name="time_estimate[0][value]"]');
+    $input = $inputs === FALSE ? NULL : $inputs->item(0);
     return $input instanceof \DOMElement ? $input : NULL;
   }
 

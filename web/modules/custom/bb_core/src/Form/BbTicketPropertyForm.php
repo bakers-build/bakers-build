@@ -123,31 +123,9 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
         $element[$field]['#printed'] = TRUE;
         continue;
       }
-      if ($typed) {
-        $rows[$field]['cells']['value'] = ['kind' => 'rendered', 'markup' => $this->inlineInput($element[$field], $statuses[$field] ?? NULL)];
-        $element[$field]['#printed'] = TRUE;
-        continue;
-      }
-      $props = $widget->pickerElement($entity->get($field))['#props'];
-      $rows[$field]['cells']['value'] = [
-        'kind' => 'picker',
-        'name' => $field,
-        'picker_id' => $element[$field]['widget']['#id'] ?? 'property-' . $field,
-        'label' => $props['label'],
-        'icon' => $props['icon'] ?? '',
-        'multiple' => $entity->get($field)->getFieldDefinition()->getFieldStorageDefinition()->isMultiple(),
-        'value_labels' => $props['value_labels'] ?? (isset($props['value_label']) && $props['value_label'] !== '' ? [$props['value_label']] : []),
-        'options' => $props['options'] ?? [],
-        'clearable' => $props['clearable'] ?? FALSE,
-        'clear_label' => $props['clear_label'] ?? '',
-        'creatable' => $props['creatable'] ?? FALSE,
-        'create_label' => $props['create_label'] ?? '',
-        'searchable' => $props['searchable'] ?? FALSE,
-        'selected_chips' => $props['selected_chips'] ?? FALSE,
-        'selected' => $props['selected'] ?? [],
-        'open' => FALSE,
-        'autosave' => $this->autosaves(),
-      ] + ($statuses[$field] ?? ['status' => '', 'invalid' => FALSE]);
+      $rows[$field]['cells']['value'] = $typed
+        ? ['kind' => 'rendered', 'markup' => $this->inlineInput($element[$field], $statuses[$field] ?? NULL)]
+        : $this->pickerCell($widget, $entity, $field, $element[$field], $statuses[$field] ?? NULL);
       $element[$field]['#printed'] = TRUE;
     }
     // `#parents` lets the form error handler walk this display-only element
@@ -157,6 +135,46 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
       '#parents' => ['inspector'],
     ];
     return $element;
+  }
+
+  /**
+   * An editable picker as its row's value cell.
+   *
+   * @param \Drupal\bb_core\Plugin\Field\FieldWidget\PickerWidgetInterface $widget
+   *   The field's picker widget.
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $entity
+   *   The ticket as edited.
+   * @param string $field
+   *   The field name.
+   * @param array<string, mixed> $element
+   *   The processed widget.
+   * @param array{status: string, invalid: bool}|null $status
+   *   What the last write did to the field.
+   *
+   * @return array<string, mixed>
+   *   The picker cell.
+   */
+  private function pickerCell(PickerWidgetInterface $widget, BbTicketInterface $entity, string $field, array $element, ?array $status): array {
+    $props = $widget->pickerElement($entity->get($field))['#props'];
+    return [
+      'kind' => 'picker',
+      'name' => $field,
+      'picker_id' => $element['widget']['#id'] ?? 'property-' . $field,
+      'label' => $props['label'],
+      'icon' => $props['icon'] ?? '',
+      'multiple' => $entity->get($field)->getFieldDefinition()->getFieldStorageDefinition()->isMultiple(),
+      'value_labels' => $props['value_labels'] ?? (isset($props['value_label']) && $props['value_label'] !== '' ? [$props['value_label']] : []),
+      'options' => $props['options'] ?? [],
+      'clearable' => $props['clearable'] ?? FALSE,
+      'clear_label' => $props['clear_label'] ?? '',
+      'creatable' => $props['creatable'] ?? FALSE,
+      'create_label' => $props['create_label'] ?? '',
+      'searchable' => $props['searchable'] ?? FALSE,
+      'selected_chips' => $props['selected_chips'] ?? FALSE,
+      'selected' => $props['selected'] ?? [],
+      'open' => FALSE,
+      'autosave' => $this->autosaves(),
+    ] + ($status ?? ['status' => '', 'invalid' => FALSE]);
   }
 
   /**
