@@ -46,6 +46,8 @@ final class BillingStatusUpdateTest extends WorkTimeTestBase {
 
   /**
    * The stored billing status.
+   *
+   * @phpstan-impure
    */
   private function billingStatus(Worklog $entry): ?string {
     $fresh = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($entry->id());

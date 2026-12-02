@@ -158,6 +158,8 @@ final class BillingStatusTest extends WorkTimeTestBase {
 
   /**
    * The stored billing status.
+   *
+   * @phpstan-impure
    */
   private function billingStatus(Worklog $entry): ?string {
     return $this->load($entry)->get('billing_status')->value;
