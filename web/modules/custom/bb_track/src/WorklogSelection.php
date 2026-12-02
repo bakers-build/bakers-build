@@ -262,7 +262,13 @@ final class WorklogSelection {
       }
       $conditions[] = [$field, $values, 'IN'];
     }
-    foreach (['project_id' => $this->project, 'ticket_id' => $this->ticket, 'owner_user_id' => $this->person, 'billing_status' => $this->billing] as $field => $value) {
+    $filters = [
+      'project_id' => $this->project,
+      'ticket_id' => $this->ticket,
+      'owner_user_id' => $this->person,
+      'billing_status' => $this->billing,
+    ];
+    foreach ($filters as $field => $value) {
       if ($value !== NULL) {
         $conditions[] = [$field, $value, '='];
       }
@@ -278,7 +284,13 @@ final class WorklogSelection {
    */
   public function query(): array {
     $query = ['mode' => $this->mode, 'date' => $this->date];
-    foreach (['project' => $this->project, 'ticket' => $this->ticket, 'person' => $this->person, 'billing' => $this->billing] as $key => $value) {
+    $filters = [
+      'project' => $this->project,
+      'ticket' => $this->ticket,
+      'person' => $this->person,
+      'billing' => $this->billing,
+    ];
+    foreach ($filters as $key => $value) {
       if ($value !== NULL) {
         $query[$key] = (string) $value;
       }

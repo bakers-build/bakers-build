@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_track\Kernel\Tool;
 
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Tests\bb_track\Kernel\LegacyWorklogFixture;
+use Drupal\bb_track\Entity\Account;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\user\UserInterface;
@@ -106,6 +107,7 @@ final class WorklogListToolTest extends TimeToolTestBase {
     $this->row($this->employee, '2026-08-06', 'proposed');
     $sheets = $this->container->get('bb_track.billing_sheets');
     $account = $this->container->get('entity_type.manager')->getStorage('bb_track_account')->load($this->accountId);
+    assert($account instanceof Account);
     $sheets->create($account, '2026-08-05', '2026-08-05', [$draft->uuid()], NULL);
     $range = ['from' => '2026-08-03', 'to' => '2026-08-09'];
     $listed = fn(string $status): array => $this->outputs($this->runTool('bakers_worklog_list', $range + ['billing_status' => $status]))['data'];
@@ -121,7 +123,8 @@ final class WorklogListToolTest extends TimeToolTestBase {
    */
   public function testUnknownBillingStatusIsRefused(): void {
     foreach (['paid', 'Open', 'all'] as $status) {
-      $this->assertFailure($this->runTool('bakers_worklog_list', ['from' => '2026-08-03', 'to' => '2026-08-09', 'billing_status' => $status]), 'Billing status is open, draft or billed.');
+      $input = ['from' => '2026-08-03', 'to' => '2026-08-09', 'billing_status' => $status];
+      $this->assertFailure($this->runTool('bakers_worklog_list', $input), 'Billing status is open, draft or billed.');
     }
   }
 
@@ -132,7 +135,8 @@ final class WorklogListToolTest extends TimeToolTestBase {
     $this->row($this->employee, '2026-08-04');
     $own = $this->row($this->peer, '2026-08-04');
     $this->container->get('current_user')->setAccount($this->peer);
-    $data = $this->outputs($this->runTool('bakers_worklog_list', ['from' => '2026-08-03', 'to' => '2026-08-09', 'billing_status' => 'open']))['data'];
+    $input = ['from' => '2026-08-03', 'to' => '2026-08-09', 'billing_status' => 'open'];
+    $data = $this->outputs($this->runTool('bakers_worklog_list', $input))['data'];
     self::assertSame([$own->uuid()], array_column($data, 'id'));
   }
 

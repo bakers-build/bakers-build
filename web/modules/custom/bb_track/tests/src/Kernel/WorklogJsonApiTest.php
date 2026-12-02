@@ -366,6 +366,7 @@ final class WorklogJsonApiTest extends KernelTestBase {
     [$status] = $this->jsonApi('PATCH', $path . '/' . $open->uuid(), $w['M'], $payload);
     self::assertContains($status, [403, 404, 405]);
     $stored = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($open->id());
+    self::assertInstanceOf(Worklog::class, $stored);
     self::assertSame('open', $stored->get('billing_status')->value);
 
     [$status] = $this->jsonApi('GET', $path . '/' . $this->teamEntry('L', 'P1')->uuid(), $w['M']);

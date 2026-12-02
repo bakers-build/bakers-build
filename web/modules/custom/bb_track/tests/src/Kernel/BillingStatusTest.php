@@ -29,7 +29,7 @@ final class BillingStatusTest extends WorkTimeTestBase {
    * A new worklog is open.
    */
   public function testNewWorklogIsOpen(): void {
-    self::assertSame('open', $this->status($this->worklog('2026-08-04')));
+    self::assertSame('open', $this->billingStatus($this->worklog('2026-08-04')));
   }
 
   /**
@@ -39,7 +39,7 @@ final class BillingStatusTest extends WorkTimeTestBase {
     $member = $this->worklog('2026-08-04');
     $outside = $this->worklog('2026-09-04');
     $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
-    self::assertSame(['draft', 'open'], [$this->status($member), $this->status($outside)]);
+    self::assertSame(['draft', 'open'], [$this->billingStatus($member), $this->billingStatus($outside)]);
   }
 
   /**
@@ -49,9 +49,9 @@ final class BillingStatusTest extends WorkTimeTestBase {
     $first = $this->worklog('2026-08-04');
     $second = $this->worklog('2026-08-05');
     $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', [$first->uuid()], NULL);
-    self::assertSame('open', $this->status($second));
+    self::assertSame('open', $this->billingStatus($second));
     $this->sheets()->update($sheet, [$second->uuid()], [$first->uuid()], NULL);
-    self::assertSame(['open', 'draft'], [$this->status($first), $this->status($second)]);
+    self::assertSame(['open', 'draft'], [$this->billingStatus($first), $this->billingStatus($second)]);
   }
 
   /**
@@ -60,7 +60,7 @@ final class BillingStatusTest extends WorkTimeTestBase {
   public function testBillMarksMembersBilled(): void {
     $entry = $this->worklog('2026-08-04');
     $this->sheets()->bill($this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL), 'INV-1');
-    self::assertSame('billed', $this->status($entry));
+    self::assertSame('billed', $this->billingStatus($entry));
   }
 
   /**
@@ -69,11 +69,11 @@ final class BillingStatusTest extends WorkTimeTestBase {
   public function testVoidDraftAndBilledReopen(): void {
     $entry = $this->worklog('2026-08-04');
     $this->sheets()->void($this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL));
-    self::assertSame('open', $this->status($entry));
+    self::assertSame('open', $this->billingStatus($entry));
     $billed = $this->sheets()->bill($this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL), 'INV-1');
-    self::assertSame('billed', $this->status($entry));
+    self::assertSame('billed', $this->billingStatus($entry));
     $this->sheets()->void($billed);
-    self::assertSame('open', $this->status($entry));
+    self::assertSame('open', $this->billingStatus($entry));
   }
 
   /**
@@ -85,7 +85,7 @@ final class BillingStatusTest extends WorkTimeTestBase {
     $other = $this->container->get('bb_track.assignments')->saveAccount((int) $this->project->id(), ['name' => 'Support']);
     $this->load($entry)->set('account_id', $other->id())->save();
     self::assertSame([], $this->members($sheet));
-    self::assertSame('open', $this->status($entry));
+    self::assertSame('open', $this->billingStatus($entry));
   }
 
   /**
@@ -96,9 +96,9 @@ final class BillingStatusTest extends WorkTimeTestBase {
     $voided = $this->worklog('2026-08-05');
     $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
     $this->voidWorklog($voided);
-    self::assertSame('draft', $this->status($voided));
+    self::assertSame('draft', $this->billingStatus($voided));
     $this->sheets()->bill($sheet, 'INV-1');
-    self::assertSame('billed', $this->status($voided));
+    self::assertSame('billed', $this->billingStatus($voided));
   }
 
   /**
@@ -111,7 +111,7 @@ final class BillingStatusTest extends WorkTimeTestBase {
     $this->load($gone)->delete();
     self::assertSame([(int) $kept->id()], $this->members($sheet));
     self::assertNull($this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($gone->id()));
-    self::assertSame('draft', $this->status($kept));
+    self::assertSame('draft', $this->billingStatus($kept));
   }
 
   /**
@@ -131,7 +131,7 @@ final class BillingStatusTest extends WorkTimeTestBase {
     $this->assertGuarded(fn() => $forged->save());
     $entry = $this->worklog('2026-08-04');
     $this->assertGuarded(fn() => $this->load($entry)->set('billing_status', 'billed')->save());
-    self::assertSame('open', $this->status($entry));
+    self::assertSame('open', $this->billingStatus($entry));
   }
 
   /**
@@ -141,7 +141,7 @@ final class BillingStatusTest extends WorkTimeTestBase {
     $entry = $this->worklog('2026-08-04');
     $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
     $this->load($entry)->set('description', 'Refined')->save();
-    self::assertSame('draft', $this->status($entry));
+    self::assertSame('draft', $this->billingStatus($entry));
   }
 
   /**
@@ -159,7 +159,7 @@ final class BillingStatusTest extends WorkTimeTestBase {
   /**
    * The stored billing status.
    */
-  private function status(Worklog $entry): ?string {
+  private function billingStatus(Worklog $entry): ?string {
     return $this->load($entry)->get('billing_status')->value;
   }
 

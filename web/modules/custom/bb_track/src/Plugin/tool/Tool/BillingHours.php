@@ -20,7 +20,6 @@ use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
-use Drupal\tool\TypedData\OutputDefinition;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -81,18 +80,9 @@ final class BillingHours extends ToolBase {
     if ($to < $from) {
       throw new \InvalidArgumentException('From must not be after to.');
     }
-    $filters = [];
-    if (!empty($values['project'])) {
-      $project = $this->load('bb_project', $values['project']);
-      // Another person's private project is refused as if it did not exist.
-      if (!$project instanceof BbProjectInterface || (int) $project->getGroup()?->getWorkspace()?->id() !== (int) $workspace->id()
-        || ($project->get(BbWorkspaceReadScope::PROJECT_TEAMS_FIELD)->isEmpty() && (int) $project->get('owner_user_id')->target_id !== (int) $this->currentUser->id())) {
-        throw new \InvalidArgumentException('Workspace not found.');
-      }
-      $filters['project'] = [(int) $project->id()];
-    }
     $period = new PeriodRange('custom', $from, $to, $from . ' – ' . $to, 'day', FALSE);
     $accounts = [];
+    $filters = $this->projectFilter($workspace, $values['project'] ?? NULL);
     foreach ($this->report->build($workspace, $period, $filters, 'account') as $node) {
       $accounts[] = $this->figures($node) + [
         'external_id' => (string) $node['external_id'] === '' ? NULL : $node['external_id'],
@@ -101,6 +91,28 @@ final class BillingHours extends ToolBase {
     }
     usort($accounts, static fn(array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
     return ExecutableResult::success(new TranslatableMarkup('@count accounts.', ['@count' => count($accounts)]), ['accounts' => $accounts]);
+  }
+
+  /**
+   * The report's project filter: none, or one project of the workspace.
+   *
+   * @return array{project?: list<int>}
+   *   The filter.
+   *
+   * @throws \InvalidArgumentException
+   *   "Workspace not found." for a project the caller may not filter by.
+   */
+  private function projectFilter(BbWorkspaceInterface $workspace, mixed $uuid): array {
+    if (empty($uuid)) {
+      return [];
+    }
+    $project = $this->load('bb_project', $uuid);
+    // Another person's private project is refused as if it did not exist.
+    if (!$project instanceof BbProjectInterface || (int) $project->getGroup()?->getWorkspace()?->id() !== (int) $workspace->id()
+      || ($project->get(BbWorkspaceReadScope::PROJECT_TEAMS_FIELD)->isEmpty() && (int) $project->get('owner_user_id')->target_id !== (int) $this->currentUser->id())) {
+      throw new \InvalidArgumentException('Workspace not found.');
+    }
+    return ['project' => [(int) $project->id()]];
   }
 
   /**

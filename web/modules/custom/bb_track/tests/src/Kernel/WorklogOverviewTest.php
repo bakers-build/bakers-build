@@ -1121,13 +1121,16 @@ final class WorklogOverviewTest extends KernelTestBase {
     $billed = $this->createRecorded($this->employee, ['work_date' => '2026-10-06', 'duration_seconds' => 7200]);
     $this->putInSheet($draft, 'draft', NULL);
     $this->putInSheet($billed, 'billed', 'INV-7');
-    foreach (['open' => [$open, '1:00'], 'draft' => [$draft, '0:30'], 'billed' => [$billed, '2:00']] as $status => [$entry, $total]) {
+    $expected = ['open' => [$open, '1:00'], 'draft' => [$draft, '0:30'], 'billed' => [$billed, '2:00']];
+    foreach ($expected as $status => [$entry, $total]) {
       $day = $this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-06', 'billing' => $status]);
       self::assertSame([(int) $entry->id()], $this->rowIds($day), $status);
       self::assertSame($total, $this->total($day), $status);
-      self::assertSame($total, $this->total($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-06', 'billing' => $status])), $status);
+      $week = $this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-06', 'billing' => $status]);
+      self::assertSame($total, $this->total($week), $status);
     }
-    $selection = $this->selectionFor('workspace', $this->workspace, $this->employee, ['mode' => 'week', 'date' => '2026-10-06', 'billing' => 'billed']);
+    $query = ['mode' => 'week', 'date' => '2026-10-06', 'billing' => 'billed'];
+    $selection = $this->selectionFor('workspace', $this->workspace, $this->employee, $query);
     self::assertSame(['billing' => 'billed'], array_intersect_key($selection->query(), ['billing' => TRUE]));
     self::assertSame(7200, $this->container->get('bb_track.worklog_aggregates')->secondsByDay($selection)['2026-10-06']);
   }
@@ -1139,7 +1142,8 @@ final class WorklogOverviewTest extends KernelTestBase {
     $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
     $billed = $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 7200]);
     $this->putInSheet($billed, 'billed', 'INV-7');
-    $markup = $this->renderView($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05', 'billing' => 'billed']));
+    $query = ['mode' => 'week', 'date' => '2026-10-05', 'billing' => 'billed'];
+    $markup = $this->renderView($this->overview($this->employee, $query));
     self::assertStringNotContainsString('bb-track-week-form', $markup);
     self::assertStringNotContainsString('1:00', strip_tags($markup));
     self::assertStringContainsString('2:00', strip_tags($markup));

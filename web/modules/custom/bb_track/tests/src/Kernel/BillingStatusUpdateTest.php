@@ -39,14 +39,15 @@ final class BillingStatusUpdateTest extends WorkTimeTestBase {
     $this->container->get('module_handler')->loadInclude('bb_track', 'install');
     foreach ([1, 2] as $run) {
       bb_track_update_11002();
-      self::assertSame(['open', 'draft', 'billed'], array_map($this->status(...), [$open, $draft, $billed]), "Run $run");
+      $stored = array_map($this->billingStatus(...), [$open, $draft, $billed]);
+      self::assertSame(['open', 'draft', 'billed'], $stored, "Run $run");
     }
   }
 
   /**
    * The stored billing status.
    */
-  private function status(Worklog $entry): ?string {
+  private function billingStatus(Worklog $entry): ?string {
     $fresh = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($entry->id());
     assert($fresh instanceof Worklog);
     return $fresh->get('billing_status')->value;

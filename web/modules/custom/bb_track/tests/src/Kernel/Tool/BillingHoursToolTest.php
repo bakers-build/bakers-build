@@ -47,7 +47,11 @@ final class BillingHoursToolTest extends TimeToolTestBase {
     assert($orphan instanceof BbProjectInterface);
     $orphan->save();
     $this->archiveAccounts($orphan);
-    $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create(['title' => 'Lost', 'project_id' => $orphan->id(), 'workflow' => 'bb_work']);
+    $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
+      'title' => 'Lost',
+      'project_id' => $orphan->id(),
+      'workflow' => 'bb_work',
+    ]);
     $ticket->save();
     $this->container->get('entity_type.manager')->getStorage('bb_run')->create([
       'ticket_id' => $ticket->id(),
@@ -60,15 +64,17 @@ final class BillingHoursToolTest extends TimeToolTestBase {
     $accounts = array_column($this->hours(), NULL, 'name');
     $account = $accounts['Project work'];
     self::assertSame($this->account()->uuid(), $account['uuid']);
-    self::assertSame([13800, 4800, 1800, 7200], [$account['hours'], $account['open'], $account['draft'], $account['billed']]);
-    self::assertSame([[
+    $sums = array_intersect_key($account, ['hours' => 0, 'open' => 0, 'draft' => 0, 'billed' => 0]);
+    self::assertSame(['hours' => 13800, 'open' => 4800, 'draft' => 1800, 'billed' => 7200], $sums);
+    $project = [
       'uuid' => $this->project->uuid(),
       'name' => 'Work',
       'hours' => 13800,
       'open' => 4800,
       'draft' => 1800,
       'billed' => 7200,
-    ]], $account['projects']);
+    ];
+    self::assertSame([$project], $account['projects']);
     $none = $accounts['No billing account'];
     self::assertSame([NULL, 0, NULL], [$none['uuid'], $none['hours'], $none['external_id']]);
     self::assertSame($orphan->uuid(), $none['projects'][0]['uuid']);
@@ -97,7 +103,8 @@ final class BillingHoursToolTest extends TimeToolTestBase {
       $this->assertFailure($this->runTool('bakers_billing_hours', $input), 'Workspace not found.');
     }
     $this->as($foreign);
-    $this->assertFailure($this->runTool('bakers_billing_hours', ['workspace' => $second->uuid(), 'project' => $this->project->uuid()] + $input), 'Workspace not found.');
+    $foreign_project = ['workspace' => $second->uuid(), 'project' => $this->project->uuid()] + $input;
+    $this->assertFailure($this->runTool('bakers_billing_hours', $foreign_project), 'Workspace not found.');
     $this->as($this->employee);
     $this->assertFailure($this->runTool('bakers_billing_hours', ['workspace' => '00000000-0000-4000-8000-000000000000'] + $input), 'Workspace not found.');
     // Another person's private project of this workspace does not exist here.
@@ -131,8 +138,24 @@ final class BillingHoursToolTest extends TimeToolTestBase {
       self::assertSame($seconds, $tool[$status], "bakers_billing_hours $status");
       $listed = $this->outputs($this->runTool('bakers_worklog_billing_list', $range + ['status' => $status]))['worklogs'];
       self::assertSame($seconds, array_sum(array_column($listed, 'seconds')), "bakers_worklog_billing_list $status");
-      $selection = new WorklogSelection(TRUE, 'workspace', 'week', '2026-08-03', '2026-08-01', '2026-09-01', '2026-08-03', '2026-08-10',
-        NULL, NULL, NULL, (int) $this->employee->id(), ['owners' => NULL, 'projects' => NULL], ['projects' => [], 'tickets' => [], 'people' => []], NULL, $status);
+      $selection = new WorklogSelection(
+        TRUE,
+        'workspace',
+        'week',
+        '2026-08-03',
+        '2026-08-01',
+        '2026-09-01',
+        '2026-08-03',
+        '2026-08-10',
+        NULL,
+        NULL,
+        NULL,
+        (int) $this->employee->id(),
+        ['owners' => NULL, 'projects' => NULL],
+        ['projects' => [], 'tickets' => [], 'people' => []],
+        NULL,
+        $status,
+      );
       $query = $storage->getAggregateQuery()->accessCheck(FALSE)->condition('work_date', ['2026-08-01', '2026-08-31'], 'BETWEEN');
       foreach ($selection->conditions() as [$field, $value, $operator]) {
         $query->condition($field, $value, $operator);
