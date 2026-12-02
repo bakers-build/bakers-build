@@ -11,6 +11,8 @@ use Drupal\Core\Entity\EntityHandlerInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
@@ -94,19 +96,27 @@ final class WorklogAccessControlHandler extends EntityAccessControlHandler imple
   }
 
   /**
-   * Whether the worklog is in a billed sheet; the results depend on the sheet.
-   *
-   * Billing the sheet does not save the worklog, so its tag alone is stale.
+   * {@inheritdoc}
+   */
+  protected function checkFieldAccess($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL): AccessResultInterface {
+    // Only BillingSheets writes sheet membership and billing status.
+    if ($operation === 'edit' && in_array($field_definition->getName(), ['billing_sheet_id', 'billing_status'], TRUE)) {
+      return AccessResult::forbidden();
+    }
+    return parent::checkFieldAccess($operation, $field_definition, $account, $items);
+  }
+
+  /**
+   * Whether the worklog is billed; the results also depend on its sheet.
    */
   private function isBilled(Worklog $entity, AccessResult ...$results): bool {
     $sheet = $entity->get('billing_sheet_id')->entity;
-    if (!$sheet instanceof BillingSheet) {
-      return FALSE;
+    if ($sheet instanceof BillingSheet) {
+      foreach ($results as $result) {
+        $result->addCacheableDependency($sheet);
+      }
     }
-    foreach ($results as $result) {
-      $result->addCacheableDependency($sheet);
-    }
-    return $sheet->get('state')->value === 'billed';
+    return $entity->get('billing_status')->value === 'billed';
   }
 
   /**

@@ -1388,7 +1388,7 @@ final class WorklogOverviewTest extends KernelTestBase {
     ]);
     $sheet->save();
     $this->container->get('database')->update('bb_track_worklog')
-      ->fields(['billing_sheet_id' => $sheet->id()])->condition('id', $entry->id())->execute();
+      ->fields(['billing_sheet_id' => $sheet->id(), 'billing_status' => $state])->condition('id', $entry->id())->execute();
     $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache([$entry->id()]);
   }
 

@@ -212,6 +212,8 @@ final class BillingSheets {
         if ($read['persons'] === []) {
           throw new \InvalidArgumentException('A billing sheet with no worklog is not billed.');
         }
+        // Before the sheet save: the guard lets members of a draft change.
+        $this->mark($this->memberIds($sheet), (int) $sheet->id(), 'billed');
         $sheet->set('snapshot', json_encode($read, JSON_THROW_ON_ERROR))->save();
         return $sheet;
       });
@@ -495,19 +497,32 @@ final class BillingSheets {
     if ($ids === []) {
       return;
     }
-    $storage = $this->entityTypeManager->getStorage('bb_track_worklog');
-    $this->underOwnerLocks($ids, function () use ($storage, $ids, $sheet_id, $still_valid): void {
+    $this->underOwnerLocks($ids, function () use ($ids, $sheet_id, $still_valid): void {
       // A worklog edit holds only its owner lock; recheck now that we do.
       if (!$still_valid($ids)) {
         throw new LockContention();
       }
-      foreach ($storage->loadMultiple($ids) as $entry) {
-        assert($entry instanceof Worklog);
-        $entry->set('billing_sheet_id', $sheet_id);
-        $entry->billingTransition = TRUE;
-        $entry->save();
-      }
+      $this->mark($ids, $sheet_id, $sheet_id === NULL ? 'open' : 'draft');
     });
+  }
+
+  /**
+   * Saves sheet and billing status on the worklogs; callers hold the locks.
+   *
+   * @param list<int> $ids
+   *   The worklogs.
+   * @param int|null $sheet_id
+   *   The sheet, or NULL.
+   * @param string $status
+   *   The billing status.
+   */
+  private function mark(array $ids, ?int $sheet_id, string $status): void {
+    foreach ($this->entityTypeManager->getStorage('bb_track_worklog')->loadMultiple($ids) as $entry) {
+      assert($entry instanceof Worklog);
+      $entry->set('billing_sheet_id', $sheet_id)->set('billing_status', $status);
+      $entry->billingTransition = TRUE;
+      $entry->save();
+    }
   }
 
   /**
