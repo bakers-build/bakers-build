@@ -326,9 +326,9 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
    * Formats stored seconds as H:MM.
    */
   public static function formatDuration(int $seconds): string {
-    $hours = intdiv($seconds, 3600);
-    $minutes = intdiv($seconds % 3600, 60);
-    return sprintf('%d:%02d', $hours, $minutes);
+    $sign = $seconds < 0 ? '-' : '';
+    $seconds = abs($seconds);
+    return sprintf('%s%d:%02d', $sign, intdiv($seconds, 3600), intdiv($seconds % 3600, 60));
   }
 
   /**

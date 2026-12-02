@@ -75,6 +75,8 @@ final class EntityDeleteRules {
     ],
     'bb_track_account' => [
       [self::BLOCK, 'bb_track_worklog', 'account_id'],
+      // Sheets are never deleted, so their account stays too.
+      [self::BLOCK, 'bb_track_billing_sheet', 'account_id'],
     ],
     'bb_team' => [
       [self::SOLE, 'bb_project', 'teams'],
@@ -227,15 +229,20 @@ final class EntityDeleteRules {
   /**
    * Loads every referencing entity per rule.
    *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity being deleted.
+   * @param list<array{0: string, 1: string, 2: string}>|null $rules
+   *   The rules to apply; NULL for all of the entity type.
+   *
    * @return list<array{0: string, 1: \Drupal\Core\Entity\ContentEntityInterface, 2: string}>
    *   One [action, referencing entity, field] per reference.
    */
-  private function matches(EntityInterface $entity): array {
+  private function matches(EntityInterface $entity, ?array $rules = NULL): array {
     $matches = [];
     if ($entity->id() === NULL) {
       return [];
     }
-    foreach (self::RULES[$entity->getEntityTypeId()] ?? [] as [$action, $type, $field]) {
+    foreach ($rules ?? self::RULES[$entity->getEntityTypeId()] ?? [] as [$action, $type, $field]) {
       if (!$this->fieldExists($type, $field)) {
         continue;
       }
@@ -255,7 +262,39 @@ final class EntityDeleteRules {
         $matches[] = [$resolved, $referencing, $field];
       }
     }
-    return $matches;
+    return [...$matches, ...$this->cascadeBlockers($matches)];
+  }
+
+  /**
+   * What blocks a cascaded entity also blocks this delete, before any change.
+   *
+   * A blocker that this delete cascades itself goes with it and does not block.
+   *
+   * @param list<array{0: string, 1: \Drupal\Core\Entity\ContentEntityInterface, 2: string}> $matches
+   *   The entity's own matches.
+   *
+   * @return list<array{0: string, 1: \Drupal\Core\Entity\ContentEntityInterface, 2: string}>
+   *   The cascaded entities' blockers.
+   */
+  private function cascadeBlockers(array $matches): array {
+    $key = fn(EntityInterface $e): string => $e->getEntityTypeId() . ':' . $e->id();
+    $cascaded = [];
+    foreach ($matches as [$action, $referencing]) {
+      if ($action === self::CASCADE) {
+        $cascaded[$key($referencing)] = $referencing;
+      }
+    }
+    $blockers = [];
+    foreach ($cascaded as $referencing) {
+      // Detach rules cannot block; skip loading what they would touch.
+      $rules = array_values(array_filter(self::RULES[$referencing->getEntityTypeId()] ?? [], fn(array $rule) => $rule[0] !== self::DETACH));
+      foreach ($this->matches($referencing, $rules) as $match) {
+        if ($match[0] === self::BLOCK && !isset($cascaded[$key($match[1])])) {
+          $blockers[] = $match;
+        }
+      }
+    }
+    return $blockers;
   }
 
   /**
