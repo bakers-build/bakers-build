@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\views\Views;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use Symfony\Component\Routing\Route;
 use Symfony\Component\Yaml\Yaml;
 
 /**
@@ -163,6 +169,22 @@ trait ProjectsViewTestTrait {
       $ids[] = (string) $row->_entity->id();
     }
     return $ids;
+  }
+
+  /**
+   * Puts a request for the entity's page on the stack.
+   *
+   * Views placed in a display read their argument from the route, so a view
+   * builder render outside a request needs one.
+   */
+  protected function onEntityRoute(EntityInterface $entity): void {
+    $parameter = $entity->getEntityTypeId();
+    $request = Request::create('/' . $parameter . '/' . $entity->id());
+    $request->attributes->set(RouteObjectInterface::ROUTE_NAME, 'entity.' . $parameter . '.canonical');
+    $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, new Route('/' . $parameter . '/{' . $parameter . '}'));
+    $request->attributes->set($parameter, $entity);
+    $request->setSession(new Session(new MockArraySessionStorage()));
+    $this->container->get('request_stack')->push($request);
   }
 
 }

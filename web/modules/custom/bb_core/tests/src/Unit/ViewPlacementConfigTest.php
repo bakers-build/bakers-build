@@ -45,6 +45,12 @@ final class ViewPlacementConfigTest extends UnitTestCase {
       'comment next' => ['bb_comment.bb_comment.full', 'ticket_comments', 'next', 'bb_comment', 'context_next'],
       'review previous' => ['bb_comment.review.full', 'ticket_comments', 'previous', 'bb_comment', 'context_previous'],
       'review next' => ['bb_comment.review.full', 'ticket_comments', 'next', 'bb_comment', 'context_next'],
+      'conductor activities' => ['bb_conductor.bb_conductor.full', 'activities', 'conductor', 'bb_activity', 'full'],
+      'machine activities' => ['bb_machine.bb_machine.full', 'activities', 'machine', 'bb_activity', 'full'],
+      'project activities' => ['bb_project.bb_project.full', 'activities', 'project', 'bb_activity', 'compact'],
+      'team activities' => ['bb_team.bb_team.full', 'activities', 'team', 'bb_activity', 'full'],
+      'group activities' => ['bb_group.bb_group.full', 'activities', 'group', 'bb_activity', 'full'],
+      'run activity' => ['bb_run.bb_run.full', 'activities', 'run_latest', 'bb_activity', 'full'],
     ];
   }
 
@@ -79,6 +85,10 @@ final class ViewPlacementConfigTest extends UnitTestCase {
         self::assertSame('some', $displays[$id]['display_options']['pager']['type']);
         self::assertSame(1, $displays[$id]['display_options']['pager']['options']['items_per_page'], "$home: $id");
       }
+      // A run shows its newest activity; a detail feed the newest 20.
+      $displays = Yaml::decode($this->read($home, 'views.view.activities'))['display'];
+      self::assertSame(1, $displays['run_latest']['display_options']['pager']['options']['items_per_page'], "$home: run_latest");
+      self::assertSame(20, $displays['default']['display_options']['pager']['options']['items_per_page'], "$home: feeds");
     }
   }
 

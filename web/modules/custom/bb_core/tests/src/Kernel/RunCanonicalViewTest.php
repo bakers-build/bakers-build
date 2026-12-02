@@ -37,6 +37,7 @@ final class RunCanonicalViewTest extends KernelTestBase {
 
   use ShippedDisplayTrait;
 
+  use ProjectsViewTestTrait;
   use UserCreationTrait;
 
   /**
@@ -47,7 +48,7 @@ final class RunCanonicalViewTest extends KernelTestBase {
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine', 'views',
     'field', 'og', 'link', 'text', 'filter', 'file', 'image',
-    'markdown_easy', 'bb_core', 'island',
+    'markdown_easy', 'bb_core', 'island', 'block',
     'display_builder', 'display_builder_entity_view',
     'ui_patterns', 'ui_patterns_field', 'ui_patterns_field_formatters',
   ];
@@ -93,7 +94,12 @@ final class RunCanonicalViewTest extends KernelTestBase {
     }
     $this->installSchema('file', ['file_usage']);
     $this->setSetting('file_private_path', $this->siteDirectory . '/private');
-    $this->installConfig(['system', 'user', 'display_builder']);
+    $this->installConfig(['system', 'user', 'display_builder', 'views']);
+    foreach (['bb_comment' => 'Comment', 'review' => 'Review'] as $id => $label) {
+      $this->container->get('entity_type.manager')->getStorage('bb_comment_type')
+        ->create(['id' => $id, 'label' => $label])->save();
+    }
+    $this->container->get('entity_type.bundle.info')->clearCachedBundles();
     $this->config('system.date')
       ->set('timezone.default', 'UTC')
       ->set('timezone.user.configurable', FALSE)
@@ -619,6 +625,8 @@ final class RunCanonicalViewTest extends KernelTestBase {
    * Renders the run in a shipped view mode.
    */
   private function renderMode(string $mode): string {
+    $this->installShippedView('views.view.ticket_comments');
+    $this->onEntityRoute($this->run);
     $build = $this->container->get('entity_type.manager')
       ->getViewBuilder('bb_run')
       ->view($this->run, $mode);

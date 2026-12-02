@@ -3,7 +3,7 @@
  *
  * The project Overview (BAKERS-55): one `canvas`. `main` holds the
  * `bb_project_overview` sections metrics, attention and epics, then the
- * `bb_entity_detail_activities` feed, then the page empty state (the three
+ * Activities zone (the `activities` view block with its Refresh button), then the page empty state (the three
  * ticket sections and the empty state exclude each other). `inspector` is one
  * surface `inspector` with two zones: About (the description) and
  * Properties (the `properties` entity form, with the Edit action for
@@ -71,13 +71,40 @@
                       "node_id": "overview_epics"
                     },
                     {
-                      "source_id": "bb_entity_detail_activities",
+                      "source_id": "component",
                       "source": {
-                        "context_mapping": {
-                          "entity": "entity"
+                        "component": {
+                          "component_id": "bb_theme:zone",
+                          "variant_id": null,
+                          "props": {
+                            "inset": { "source_id": "select", "source": { "value": "none" } },
+                            "gap": { "source_id": "select", "source": { "value": "none" } },
+                            "attributes": { "source_id": "attributes", "source": { "value": "id=\"entity-detail-activities\"" } }
+                          },
+                          "slots": {
+                            "heading": { "sources": [{ "source_id": "token", "source": { "value": "Activities" }, "node_id": "project_activities_heading" }] },
+                            "actions": {
+                              "sources": [{
+                                "source_id": "component",
+                                "source": {
+                                  "component": {
+                                    "component_id": "bb_theme:button",
+                                    "variant_id": { "source_id": "select", "source": { "value": "neutral" } },
+                                    "props": {
+                                      "label": { "source_id": "textfield", "source": { "value": "Refresh" } },
+                                      "attributes": { "source_id": "bb_htmx_refresh", "source": { "zone": "entity-detail-activities", "context_mapping": { "entity": "entity" } } }
+                                    }
+                                  }
+                                },
+                                "node_id": "project_activities_refresh"
+                              }]
+                            },
+                            "content": { "sources": [{ "source_id": "block", "source": { "plugin_id": "views_block:activities-project" }, "node_id": "project_activities_list" }] }
+                          }
                         }
                       },
                       "node_id": "project_activities"
+
                     },
                     {
                       "source_id": "bb_project_overview",

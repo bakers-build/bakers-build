@@ -61,10 +61,39 @@ third_party_settings:
                                 node_id: run_summary_list
                     node_id: run_canonical_body
                   -
-                    source_id: bb_run_activity
+                    source_id: component
                     source:
-                      context_mapping:
-                        entity: entity
+                      component:
+                        component_id: 'bb_theme:zone'
+                        variant_id: null
+                        props:
+                          inset:
+                            source_id: select
+                            source:
+                              value: none
+                          gap:
+                            source_id: select
+                            source:
+                              value: sm
+                          columns:
+                            source_id: select
+                            source:
+                              value: 1
+                        slots:
+                          heading:
+                            sources:
+                              -
+                                source_id: token
+                                source:
+                                  value: Activity
+                                node_id: run_activity_heading
+                          content:
+                            sources:
+                              -
+                                source_id: block
+                                source:
+                                  plugin_id: 'views_block:activities-run_latest'
+                                node_id: run_activity_list
                     node_id: run_activity
               inspector:
                 sources:

@@ -38,6 +38,7 @@ final class ProjectOverviewTest extends KernelTestBase {
   use ShippedDisplayTrait;
 
   use OgScopeFixtureTrait;
+  use ProjectsViewTestTrait;
   use UserCreationTrait;
 
   /**
@@ -50,7 +51,7 @@ final class ProjectOverviewTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine',
     'link', 'text', 'field', 'filter', 'markdown_easy', 'og', 'island',
     'search_api', 'search_api_db',
-    'bb_core', 'bb_activity', 'views',
+    'bb_core', 'bb_activity', 'views', 'block',
     'display_builder', 'display_builder_entity_view',
     'ui_patterns', 'ui_patterns_field', 'ui_patterns_field_formatters',
     'bb_property_access_test',
@@ -124,7 +125,7 @@ final class ProjectOverviewTest extends KernelTestBase {
     $this->installSchema('file', ['file_usage']);
     $this->installSchema('search_api', ['search_api_item']);
     $this->setSetting('file_private_path', $this->siteDirectory . '/private');
-    $this->installConfig(['system', 'user', 'display_builder', 'search_api']);
+    $this->installConfig(['system', 'user', 'display_builder', 'search_api', 'views']);
     $this->container->get('config.installer')->installOptionalConfig(NULL, ['module' => 'bb_core']);
     $this->installOverviewDisplay();
     $this->installProjectBoardDisplay();
@@ -323,9 +324,11 @@ final class ProjectOverviewTest extends KernelTestBase {
 
     self::assertStringContainsString('No tickets yet', $html);
     self::assertStringContainsString('Once tickets arrive, this page shows what needs attention, how epics progress and what happened.', $html);
-    foreach (['Unhealthy', 'Needs attention', 'Epics', 'Activities'] as $section) {
+    foreach (['Unhealthy', 'Needs attention', 'Epics'] as $section) {
       self::assertStringNotContainsString($section, $html);
     }
+    // The feed is a view and cannot see that the project has no tickets.
+    self::assertStringContainsString('No activity yet.', $html);
     self::assertStringContainsString('About', $html);
     self::assertStringContainsString('Properties', $html);
   }
@@ -509,6 +512,8 @@ final class ProjectOverviewTest extends KernelTestBase {
    */
   private function renderMode(string $mode): string {
     $this->container->get('theme_installer')->install(['bb_theme']);
+    $this->installShippedView('views.view.activities');
+    $this->onEntityRoute($this->project);
     $build = $this->container->get('entity_type.manager')
       ->getViewBuilder('bb_project')
       ->view($this->project, $mode);
