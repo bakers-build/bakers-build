@@ -6,7 +6,6 @@ dependencies:
     - core.entity_view_mode.bb_run.teaser
   module:
     - bb_core
-    - user
 id: ticket_runs
 label: 'Ticket runs'
 module: views
@@ -37,9 +36,8 @@ display:
           sort_asc_label: Asc
           sort_desc_label: Desc
       access:
-        type: perm
-        options:
-          perm: 'view bb_ticket'
+        type: none
+        options: {  }
       cache:
         type: tag
         options: {  }
@@ -140,7 +138,6 @@ display:
         - 'languages:language_interface'
         - route
         - url
-        - user.permissions
       tags: {  }
   ticket_runs:
     id: ticket_runs
@@ -157,5 +154,4 @@ display:
         - 'languages:language_interface'
         - route
         - url
-        - user.permissions
       tags: {  }

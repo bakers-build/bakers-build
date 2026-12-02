@@ -5,7 +5,6 @@ dependencies:
     - core.entity_view_mode.bb_comment.teaser
   module:
     - bb_core
-    - user
 id: ticket_comments
 label: 'Ticket comments'
 module: views
@@ -36,9 +35,8 @@ display:
           sort_asc_label: Asc
           sort_desc_label: Desc
       access:
-        type: perm
-        options:
-          perm: 'view bb_ticket'
+        type: none
+        options: {  }
       cache:
         type: tag
         options: {  }
@@ -183,7 +181,6 @@ display:
         - 'languages:language_interface'
         - route
         - url
-        - user.permissions
       tags: {  }
   handoffs:
     id: handoffs
@@ -331,7 +328,6 @@ display:
         - 'languages:language_interface'
         - route
         - url
-        - user.permissions
       tags: {  }
   latest_summary:
     id: latest_summary
@@ -477,7 +473,6 @@ display:
         - 'languages:language_interface'
         - route
         - url
-        - user.permissions
       tags: {  }
   run_latest_summary:
     id: run_latest_summary
@@ -672,5 +667,4 @@ display:
         - 'languages:language_interface'
         - route
         - url
-        - user.permissions
       tags: {  }
