@@ -24,6 +24,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 final class ReviewCommentCanonicalTest extends KernelTestBase {
 
   use OgScopeFixtureTrait;
+  use ProjectsViewTestTrait;
   use ReviewStateTrait;
   use UserCreationTrait;
 
@@ -217,6 +218,15 @@ final class ReviewCommentCanonicalTest extends KernelTestBase {
     $last->setCreatedTime(1782834800);
     $last->save();
 
+    // The previous/next links are the ticket_comments view of the route's
+    // comment.
+    foreach (['bb_comment' => 'Comment', 'review' => 'Review'] as $id => $label) {
+      $etm->getStorage('bb_comment_type')->create(['id' => $id, 'label' => $label])->save();
+    }
+    $this->installShippedView('views.view.ticket_comments');
+    $this->installRowViewMode('bb_comment', 'context_previous');
+    $this->installRowViewMode('bb_comment', 'context_next');
+    $this->onEntityRoute($first);
     $this->setCurrentUser($this->actors['reader']);
     $html = $this->renderMode($first, 'full');
     self::assertStringNotContainsString($review->uuid(), $html);
