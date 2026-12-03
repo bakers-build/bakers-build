@@ -6610,6 +6610,262 @@ scenes:
                                     - url: /_workspace/1/ticket/1/run/1/log
                                       title: Run log
                                       kind: doc
+  - name: run-canonical (failed)
+    group: Screens
+    section: tickets
+    docs: >-
+      Canonical run page for a failed run (sample id 2, BB-142, failed in
+      working). Same chrome
+
+      as run-canonical. Status says it the way the app's run inspector does: the
+      failed badge in
+
+      the critical tone, the reason in words (the first line of the error log),
+      and Retry,
+
+      Re-dispatch and Log beside it. Run 2 records no harness or model, so
+      Attribution omits
+
+      those rows, as the app omits empty provenance. The body is `bb_run`
+      `full`: the latest
+
+      ticket summary and the run's newest activity.
+    items:
+      - scene: design-system:shell
+        with:
+          overlay: ''
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: 'Run #2'
+                    slots:
+                      breadcrumb:
+                        - component: bb_theme:breadcrumb
+                          props:
+                            items:
+                              - label: keytec
+                                url: /_workspace/1
+                              - label: BB-142
+                                url: /_workspace/1/ticket/1
+                              - label: 'Run #2'
+                      tabs:
+                        - component: bb_theme:tabs
+                          props:
+                            label: Run sections
+                            items:
+                              - label: Overview
+                                url: >-
+                                  /?path=/story/designbook-sections-my-work-scenes--run-canonical-failed
+                                active: true
+                main:
+                  - entity: bb_run.bb_run
+                    view_mode: full
+                    select: $[id='2']
+                inspector:
+                  - component: bb_theme:inspector
+                    props:
+                      surface: true
+                    slots:
+                      rows:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Status
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: State
+                                          emphasis: faint
+                                        value:
+                                          kind: badge
+                                          label: failed
+                                          tone: critical
+                                          icon: alert-triangle
+                                          dot: true
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Reason
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: >-
+                                            Dispatch failed: the branch workspace
+                                            already held an open tab from a previous
+                                            run and could not be reused.
+                              - component: bb_theme:zone
+                                props:
+                                  inset: none
+                                  gap: sm
+                                  direction: row
+                                slots:
+                                  content:
+                                    - component: bb_theme:button
+                                      props:
+                                        variant: primary
+                                        label: Retry
+                                        type: button
+                                    - component: bb_theme:button
+                                      props:
+                                        variant: neutral
+                                        label: Re-dispatch
+                                        type: button
+                                    - component: bb_theme:button
+                                      props:
+                                        variant: ghost
+                                        label: Log
+                                        type: button
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Attribution
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Ticket
+                                          emphasis: faint
+                                        value:
+                                          kind: link
+                                          value: BB-142
+                                          url: /_workspace/1/ticket/1
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Conductor
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: cw-framework
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Agent
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: claude
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Timing
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Started
+                                          emphasis: faint
+                                        value:
+                                          kind: mono
+                                          value: 18 Jun 2026, 11:05
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Heartbeat
+                                          emphasis: faint
+                                        value:
+                                          kind: mono
+                                          value: 18 Jun 2026, 11:41
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Footprint
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Tokens
+                                          emphasis: faint
+                                        value:
+                                          kind: mono
+                                          value: '61440'
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Duration
+                                          emphasis: faint
+                                        value:
+                                          kind: mono
+                                          value: 2160s
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Agent turns
+                                          emphasis: faint
+                                        value:
+                                          kind: mono
+                                          value: '14'
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Tool calls
+                                          emphasis: faint
+                                        value:
+                                          kind: mono
+                                          value: '73'
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: User prompts
+                                          emphasis: faint
+                                        value:
+                                          kind: mono
+                                          value: '1'
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Prompt words
+                                          emphasis: faint
+                                        value:
+                                          kind: mono
+                                          value: '22'
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Downloads
+                            content:
+                              - component: bb_theme:link-group
+                                props:
+                                  label: Logs
+                                  links:
+                                    - url: /_workspace/1/ticket/1/run/2/log
+                                      title: Run log
+                                      kind: doc
   - name: run-canonical (missing content)
     group: Screens
     section: tickets
