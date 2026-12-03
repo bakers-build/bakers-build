@@ -127,6 +127,7 @@ export function microsandboxRuntime(
     const tar = join(deps.cachePath, `image-${tag}.tar`);
     try {
       await deps.exec('docker', ['save', '-o', tar, image]);
+      // unverified (msb 0.8.4, no KVM run yet): `msb load -i` imports a `docker save` tarball.
       await msb(['load', '-i', tar]);
     } finally {
       rmSync(tar, { force: true });
@@ -205,6 +206,7 @@ export function microsandboxRuntime(
       '--name',
       `${prefix}${input.run.uuid}`,
       '-t',
+      // unverified (msb 0.8.4, no KVM run yet): `--net public` blocks host loopback; `--vsock` maps a guest port to a host socket; `--secret KEY@host` substitutes on egress.
       // Public egress only: host loopback services stay unreachable (no `host` profile).
       '--net',
       'public',
@@ -222,6 +224,7 @@ export function microsandboxRuntime(
             a.split(sep).length - b.split(sep).length || a.localeCompare(b),
         )
         .flatMap(([path, ro]) => v(path, path, ro)),
+      // unverified (msb 0.8.4, no KVM run yet): nested `-v` mounts lay over their parents.
       // The only Git the run sees, over the worktree's `.git`; shared files over the home.
       ...(gitDir ? v(gitDir, join(ws, '.git')) : []),
       ...binds.flatMap(({ source, target }) => v(source, target)),
@@ -263,6 +266,7 @@ export function microsandboxRuntime(
       if (api && Object.keys(credentials).length === 0)
         throw new Error(`runtime-microsandbox: ${api.credentialHint}`);
       const apiHost = api ? new URL(api.target).hostname : '';
+      // unverified (msb 0.8.4, no KVM run yet): msb injects a placeholder in the guest and the real value only toward this host.
       const secrets = Object.keys(credentials).map((k) => `${k}@${apiHost}`);
       if (!input.installCommand)
         throw new Error(
@@ -303,9 +307,11 @@ export function microsandboxRuntime(
         `set -a; . ${shellQuote(envFile)}; set +a; rm -f ${shellQuote(envFile)}`,
         ...(toolsPort
           ? [
+              // unverified (msb 0.8.4, no KVM run yet): the guest reaches the host vsock as CID 2.
               `socat TCP-LISTEN:${toolsPort},bind=127.0.0.1,fork,reuseaddr VSOCK-CONNECT:2:${toolsPort} &`,
             ]
           : []),
+        // unverified (msb 0.8.4, no KVM run yet): setpriv ownership on msb mounts.
         // msb has no user flag: drop to the host user, so files land owned by them.
         `exec setpriv --reuid=${deps.uid} --regid=${deps.gid} --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all -- sh -c ${shellQuote(input.command)}`,
       ].join('\n');
@@ -348,6 +354,7 @@ export function microsandboxRuntime(
       try {
         names = [
           ...new Set(
+            // unverified (msb 0.8.4, no KVM run yet): `msb ls` prints sandbox names.
             (await msb(['ls'])).stdout.match(/\bbb-run-[A-Za-z0-9-]+/g),
           ),
         ].filter((name) => name.startsWith(prefix));
