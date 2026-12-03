@@ -19,6 +19,7 @@
 #   - the web installer `/core/install.php` (and `/install.php`) answers 404 in the
 #     baked nginx config
 #   - the docs-build image stage copies the bakers-cli files the docs build reads
+#   - the docs image disallows indexing on every DOCS_DOMAIN but bakers.build
 #   - the merge gate's e2e overlay (docker/e2e/compose.yml) renders, publishes
 #     no port, keeps config/sync out of its recipe world and leaks no secret
 # ---------------------------------------------------------------------------
@@ -368,5 +369,21 @@ assert.ok(ports, 'the project lists its preview services');
 assert.equal(ports.with.transport, undefined, 'the committed project must not register a transport');
 JS
 pass "workspace preview requires explicit machine provider configuration"
+
+# The docs image keeps every host but prod out of the search index.
+grep -q '^COPY --chmod=0755 docker/docs/robots-host.sh /docker-entrypoint.d/41-robots-host.sh$' Dockerfile \
+  || fail "docs stage does not run docker/docs/robots-host.sh at startup"
+robots_dir="$(mktemp -d)"
+printf 'User-agent: *\nAllow: /\nSitemap: https://bakers.build/sitemap.xml\n' > "$robots_dir/prod.txt"
+cp "$robots_dir/prod.txt" "$robots_dir/robots.txt"
+DOCS_DOMAIN=bakers.build ROBOTS_TXT="$robots_dir/robots.txt" sh docker/docs/robots-host.sh \
+  && cmp -s "$robots_dir/prod.txt" "$robots_dir/robots.txt" || fail "robots-host.sh changes robots.txt on bakers.build"
+DOCS_DOMAIN=docs-develop.dev.bakers.build ROBOTS_TXT="$robots_dir/robots.txt" sh docker/docs/robots-host.sh \
+  && [ "$(cat "$robots_dir/robots.txt")" = "$(printf 'User-agent: *\nDisallow: /')" ] || fail "robots-host.sh does not disallow the develop host"
+cp "$robots_dir/prod.txt" "$robots_dir/robots.txt"
+! env -u DOCS_DOMAIN ROBOTS_TXT="$robots_dir/robots.txt" sh docker/docs/robots-host.sh 2>/dev/null \
+  || fail "robots-host.sh runs without DOCS_DOMAIN"
+rm -rf "$robots_dir"
+pass "docs robots.txt indexes bakers.build only"
 
 pass "compose.sh"
