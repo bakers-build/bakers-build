@@ -5,14 +5,18 @@
   `runtime-bwrap`, `runtime-docker` and the host. Builds on [run isolation](run-isolation.md): its `sbx` measurements
   ([§4–§6][ri]) and its micro-VM row ([§5][ri5]: Firecracker/Kata "about a second", KVM only, "Kata as
   a Docker runtime reuses `runtime-docker`") are cited here, not measured again. No product code.
+- **Decision (cw, 2026-12-03):** DDEV stays on the host and runs reach it through the conductor
+  tools, as under `runtime-docker` ([run isolation §2](run-isolation.md#2-a-ticket-state-inside-a-container-per-run)).
+  Docker inside the VM is therefore not required; the *Docker/DDEV inside* column is kept for
+  completeness.
 
 ## Recommendation
 
 | # | Pick | Kind | Why (table columns) | Effort |
 |---|---|---|---|---|
 | 1 | **Kata Containers as a `runtime-docker` option** | local, Linux | Own guest kernel per run behind the OCI runtime that `runtime-docker` already drives, as run isolation §5 foresaw ([ri5]) (*Control API/CLI fit*); runs the shipped image unchanged (*Agent CLIs*); virtio-fs bind mounts keep the run clone at its path (*Worktree*); Apache-2.0, release 4.4.0 on 2026-11-17 (*License*, *Maturity*). | **3 person-days** |
-| 2 | **microsandbox as `runtime-microsandbox`** | local, Linux + macOS | One tool for Linux/KVM, Apple silicon and Windows WHP (*Linux*, *macOS*, *Windows*); OCI images, so the `runtime-docker` image is reused (*Agent CLIs*); `-v` read-write mounts, `-p` ports on 127.0.0.1, a `host` network profile and `--vsock` to a host socket (*Worktree*, *Ports*, *Tool server route*); `exec -t` PTY and a TypeScript SDK (*Control API/CLI fit*, *herdr*); guest boot under 100 ms on an M1, image pull excluded (*Start time*). | **12 person-days** |
-| 3 | **E2B as `runtime-e2b`** | hosted | Firecracker microVM per sandbox (*Linux*); PTY API with resize (*herdr*); Docker template (*Docker/DDEV*); egress allowlists and an egress proxy that injects secrets, so they never enter the sandbox (*Data/secrets*); infra Apache-2.0 and self-hostable on one KVM host (*License*); per-second pricing (*Cost*). | **15 person-days** |
+| 2 | **microsandbox as `runtime-microsandbox`** | local, Linux + macOS | One tool for Linux/KVM, Apple silicon and Windows WHP (*Linux*, *macOS*, *Windows*); OCI images, so the `runtime-docker` image is reused (*Agent CLIs*); measured on cw-framework: the `runtime-docker` image loads without a registry, a run starts in 0.37 s, the worktree mounts read-write, `claude --version` runs, the `host` profile reaches the host's 127.0.0.1 tool server, OSC 2 and OSC 7501 pass the PTY, an idle VM costs about 94 MB host RSS (*Start time*, *Memory*, *Worktree*, *Tool server route*, *herdr*); TypeScript SDK (*Control API/CLI fit*). | **12 person-days** |
+| 3 | **E2B as `runtime-e2b`** | hosted | Firecracker microVM per sandbox (*Linux*); PTY API with resize (*herdr*); egress allowlists and an egress proxy that injects secrets, so they never enter the sandbox (*Data/secrets*); infra Apache-2.0 and self-hostable on one KVM host (*License*); per-second pricing (*Cost*). | **15 person-days** |
 
 Effort scale: `runtime-docker` has 672 and `runtime-bwrap` 411 lines of non-test TypeScript
 (`measured: find bakers-cli/addons/runtime-*/src -name '*.ts' ! -name '*.test.ts' | xargs wc -l`).
@@ -33,7 +37,8 @@ Effort scale: `runtime-docker` has 672 and `runtime-bwrap` 411 lines of non-test
 - **E2B (15 pd)** needs parts no local runtime has: the run clone goes in as an upload or a clone of the
   pushed branch, and commits come back as a bundle that the host checks like the run-clone transfer
   (5 pd); the tool server must be reachable from the internet, through `addon-ports`/frp with the run
-  token or a provider egress rule (4 pd); DDEV inside through the Docker template (2 pd); the PTY bridge
+  token or a provider egress rule (4 pd); syncing the sandbox's files back to the host worktree, because
+  DDEV runs there through the tools (2 pd); the PTY bridge
   into the herdr pane (2 pd); cost limits and cleanup of paused sandboxes (2 pd).
 
 Not picked: **Firecracker** and **Cloud Hypervisor** directly need our own exec agent, TAP/NAT set up
@@ -57,7 +62,7 @@ for any row ([b364]); the last column is about herdr and herdr-core.
 | Cloud Hypervisor | KVM or MSHV, host kernel ≥ 6.8; nested `unknown` [ch] | no, Linux only [ch] | `unknown` | <100 ms to userspace [ch-site] | "minimal", no figure [ch-site] | `unknown` | virtio-fs via virtiofsd with `CAP_SYS_ADMIN` [ch-fs] | TAP; forwarding `unknown` [ch] | `unknown` | any disk image, no OCI [ch] | vsock to a host Unix socket, relay needed [ch-vsock] | block disks or virtio-fs [ch-fs] | REST + D-Bus, no exec [ch-site] | `unknown` (LICENSES dir) [ch] | v55.0 [ch-rel] | self-hosted, none [ch] | local [ch] | launcher applies [b364]; OSC `unknown` |
 | Kata Containers | needs bare metal or nested virt [kata-inst]; `measured: cat /sys/module/kvm_amd/parameters/nested` → 1 on cw-framework (spike record) | `unknown` | `unknown` | no figure [kata] | no figure [kata] | no claim [kata] | virtio-fs host shares (not with Firecracker) [kata-virt] | Docker/CNI bridge, no `--net=host` [kata-lim] | privileged containers [kata-priv]; DDEV `unknown` | any OCI image, so the `runtime-docker` image [kata-lim] | no host network, so bridge address + `toolServerHosts()` (infer.) [kata-lim] | Docker volumes, hostPath [kata-lim] | OCI runtime under Docker/containerd = `runtime-docker`'s `docker run` [kata-lim] | Apache-2.0 [kata] | 4.4.0, 2026-11-17 [kata-rel] | self-hosted, none [kata] | local [kata] | `docker` client in the pane, launcher applies [b364]; `-t` PTY `unknown` |
 | libkrun / krunvm / muvm | KVM; nested `unknown` [krun] | ARM64 via HVF; krunkit macOS 14+ [krunkit] | WHP planned [krun] | "fast", no figure [krunvm] | no figure [krunvm] | `unknown` | virtio-fs, read-write default [krun-h] | TSI or passt/gvproxy, `guest:host` forwards [krun] | `unknown` | OCI via krunvm/buildah; `podman --runtime=krun` [krunvm] | vsock-to-Unix-socket maps; TSI to host loopback `unknown` [krun-h] | krunvm volumes [krunvm] | C library; muvm `-t` TTY [muvm] | Apache-2.0 [krun] | libkrun 1.19.8; 2.0 in development [krun-rel] | self-hosted, none [krun] | local [krun] | launcher applies [b364]; TTY console [krun-h], OSC `unknown` |
-| microsandbox | KVM; `--nested-virt` flag [msb-cli] | Apple silicon; macOS version and nested virt `unknown` [msb] | WHP [msb] | <100 ms average, M1 [msb] | `unknown` | `unknown` | `-v host:guest`, `:ro` optional [msb-cli] | `-p`, bound to 127.0.0.1 [msb-cli] | "Docker in a Sandbox" guide linked from the README; DDEV unproven [msb] | any OCI image [msb] | `host` network profile or `--vsock` to a host socket [msb-cli] | named volumes under `~/.microsandbox` [msb-vol] | `msb` run/exec/stop/rm; TS SDK; no daemon [msb] | Apache-2.0 [msb] | v0.8.4 beta, 2026-11-30; repo moved org [msb-rel] | self-hosted, none [msb] | local; secrets as host-side placeholders [msb-sec] | launcher applies [b364]; `exec -t` PTY [msb-cli], OSC `unknown` |
+| microsandbox | KVM; `--nested-virt` flag [msb-cli] | Apple silicon; macOS version and nested virt `unknown` [msb] | WHP [msb] | `measured: msb run … true` → 0.37 s, image loaded; doc claim <100 ms on M1 [msb] | `measured: ps -o rss` → ~94 MB host RSS idle; guest 54.6 MiB of 512 MiB (`msb metrics`) | `unknown` | `measured: msb run -v WT:WT` → file written as guest root appears as uid 1000 on the host; git works with the Git dir mounted `:ro` | `-p`, bound to 127.0.0.1 [msb-cli] | not required (DDEV via tools, cw); Docker guide linked from the README [msb] | `measured:` `runtime-docker` image via `docker save` + `msb load -i`, `claude --version` → 2.1.331 | `measured: --net host` → `host.microsandbox.internal:<port>` reaches host 127.0.0.1; `--net public` refused; `--vsock` [msb-cli] | named volumes [msb-vol]; `MSB_HOME` must have no group-writable ancestor (measured) | `msb` run/exec/stop/rm; TS SDK; no daemon [msb] | Apache-2.0 [msb] | v0.8.4 beta, 2026-11-30; repo moved org [msb-rel] | self-hosted, none [msb] | local; secrets as host-side placeholders [msb-sec] | launcher applies [b364]; `measured: script -qc 'msb run -t … printf'` → OSC 2 and OSC 7501 arrive byte-exact; herdr pane not tried |
 | QEMU `microvm` | KVM in examples; nested `unknown` [qemu-mvm] | no (x86 only) [qemu-mvm] | WHPX exists, microvm `unknown` [qemu-intro] | "optimized", no figure [qemu-mvm] | "optimized", no figure [qemu-mvm] | `unknown` | virtio-mmio only, virtio-fs `unknown` [qemu-mvm] | slirp `hostfwd` or passt, no root [qemu-net] | `unknown` | any rootfs, no OCI [qemu-mvm] | slirp gateway 10.0.2.2, loopback mapping `unknown` [qemu-net] | block devices [qemu-mvm] | command line, no exec [qemu-mvm] | GPLv2 [qemu-lic] | QEMU 11.1.4, 2026-11-28 [qemu] | self-hosted, none [qemu-lic] | local [qemu] | launcher applies [b364]; OSC `unknown` |
 | Lima (`vz`) | QEMU driver; KVM `unknown` [lima-inst] | macOS 13+, default from 13.5 [lima-vz] | `wsl2` driver; `hcs` experimental [lima-23] | `unknown` | `unknown` | `unknown` | virtiofs default for `vz` [lima-mnt] | auto-forward of guest localhost [lima-port] | yes, `template:docker` [lima] | full distro or `nerdctl` [lima] | `host.lima.internal` = host 127.0.0.1 [lima-net] | instance disk or mounts [lima-mnt] | `limactl`; full VM per run is heavy (infer.) [lima] | Apache-2.0, CNCF [lima] | v2.3.0, 2026-11-06 [lima-rel] | free [lima] | local [lima] | launcher applies [b364]; `limactl shell` PTY `unknown` |
 | Tart | not a host [tart-qs] | Apple silicon, macOS 13+; nested M3+/macOS 15+ [tart-faq] | `unknown` | no figure [tart] | `unknown` | 2 macOS guests (licence); Linux `unknown` [tart-faq] | virtiofs `--dir`, read-write default [tart-qs] | NAT, `tart ip` [tart-faq] | `unknown` | Linux VM images, not containers [tart-qs] | host 0.0.0.0 only, not 127.0.0.1 [tart-faq] | `~/.tart` with pruning [tart-faq] | CLI; `tart exec` PTY via guest agent [tart-ga] | FSL-1.1-ALv2 [tart-lic] | 2.42.0; ownership change unverified [tart-rel] | free for internal use [tart] | local [tart-faq] | launcher applies [b364]; PTY [tart-ga], OSC `unknown` |
@@ -75,23 +80,32 @@ for any row ([b364]); the last column is about herdr and herdr-core.
 
 ## Spike record
 
-Candidate: **microsandbox**, the top local pick that runs without root. The top pick, Kata, was not
-spiked: it needs the Kata shim and a containerd/Docker runtime entry installed as root, and this run's
-rules allow no sudo and no system install.
+Candidate: **microsandbox** v0.8.4, the top local pick that runs without root. The top pick, Kata, was
+not spiked: it needs the Kata shim and a containerd/Docker runtime entry installed as root. cw
+downloaded the release (`microsandbox-linux-x86_64.tar.gz`, checksum verified) and created
+`/srv/msb-spike` (`sudo install -d -o cw -g cw -m 700 /srv/msb-spike`) for `MSB_HOME`; the run used no
+sudo. DDEV inside was replaced by the tool-server route (decision above).
 
 Host: cw-framework, Debian 13, kernel 6.12.118+deb13-amd64, AMD Ryzen 9 7940HS, 16 CPUs, 62 GB RAM.
-Raw log: `assets-ai/BAKERS-436/spike/log.txt` (gitignored).
+Scripts and raw logs: `assets-ai/BAKERS-436/spike/` (`spike.sh`, `spike2.sh`, `run2.txt`, `run3.txt`;
+gitignored). `msb` below is `MSB_HOME=/srv/msb-spike msb`; `IMG` is the shipped
+`bakers-runtime:0.18.0` image of `runtime-docker`.
 
 | Step | Command | Observation |
 |---|---|---|
 | Host probe | `uname -a; ls -l /dev/kvm; id; nproc; free -m` | `/dev/kvm` is `root:kvm 0660`; the run user is in group `kvm`; `/dev/vhost-vsock` and `/dev/vhost-net` exist. |
 | KVM reachable | `python3 -I kvm-probe.py` (below) | `KVM_GET_API_VERSION 12`; `KVM_CREATE_VM` returned a VM fd; 16 vCPUs. |
 | Nested virt | `cat /sys/module/kvm_*/parameters/nested` | `1`. |
-| Host tools | `claude --version; ddev version; docker info` | Claude Code 2.1.335, DDEV v1.25.5; Docker has only `runc`, no Kata runtime. |
-| Start one VM | — | `not_run`: needs a downloaded VMM, kernel or rootfs. The run's instructions exclude fetching or running external binaries, so a maintainer runs it. |
-| Mount the worktree, write back | — | `not_run`: depends on the VM. |
-| `claude --version` inside | — | `not_run`: depends on the VM. |
-| `ddev start` inside | — | `not_run`: depends on the VM. |
+| Host setup | `msb doctor` | KVM read/write, host ready; warns that `MSB_HOME` has no reflink, so sandbox roots are full copies. |
+| Storage root | `MSB_HOME=<worktree>/… msb image ls` | Refused: "catalog ancestor /projects permits path substitution" (`/projects` is `rwxrwxr-x`). Works under `/srv/msb-spike`. |
+| Image without a registry | `docker save IMG -o runtime.tar; msb load -i runtime.tar` | Loaded in 2.4 s, 462.9 MiB. |
+| Start one VM | `msb run --name … IMG -- true` | 0.37 s, exit 0. Guest `/proc/version` is `6.12.118 (root@libkrunfw)`, `hypervisor` CPU flag, 1 vCPU. |
+| Mount the worktree, write back | `msb run -v WT:WT -w WT IMG -- sh -c 'echo … > writeback.txt'` | 0.61 s. Guest runs as `uid=0`; the host sees the file as uid 1000. `git status` fails until the Git common dir is mounted too; with `-v GC:GC:ro` it shows the branch. |
+| `claude --version` inside | same run | `/usr/local/bin/claude`, `2.1.331 (Claude Code)` from the image. |
+| Tool server route | stand-in on host `127.0.0.1:47436`; `msb run --net host` or `--net public` `IMG -- node fetch` | `--net host`: `host.microsandbox.internal:47436` → `standin-ok`, guest `127.0.0.1` refused. `--net public`: both refused. |
+| OSC through the PTY | `script -qc "msb run -t IMG -- printf '\e]2;…\a\e]7501;…\a'"` | One OSC 2 and one OSC 7501 frame arrive byte-exact. A herdr pane was not tried. |
+| Memory | `msb run -d IMG -- sleep 60; ps -o rss; msb metrics` | About 94 MB host RSS for the VM process; guest 54.6 MiB of 512 MiB. |
+| `ddev start` inside | — | Replaced: DDEV stays on the host via tools (cw). |
 
 `kvm-probe.py`, the whole probe:
 
@@ -105,8 +119,8 @@ print('KVM_CAP_NR_VCPUS', fcntl.ioctl(fd, 0xAE03, 9))   # KVM_CHECK_EXTENSION
 os.close(vm); os.close(fd)
 ```
 
-The host meets the prerequisites for every local KVM pick without sudo. The VM steps are drafted
-as follow-up 2.
+Result: on Linux, microsandbox meets every step a run needs except a real herdr pane and nested
+run-clone mounts; follow-up 2 covers those and macOS.
 
 ## Risks per pick
 
@@ -115,7 +129,6 @@ as follow-up 2.
   that network ([kata-lim]).
 - Root install of the Kata shim and containerd config on each host; Linux only; cloud hosts need nested
   virtualization ([kata-inst]).
-- DDEV inside is unproven: privileged containers work ([kata-priv]), Docker-in-Kata is not documented.
 - herdr sees the `docker` client, so the BAKERS-364 launcher is required ([b364]).
 - Allowlist mode requires the agent's model API metadata, so only agents that declare it (Claude today)
   can run under Kata; Docker 22.06 or newer is needed for `--runtime io.containerd.kata.v2`
@@ -123,13 +136,18 @@ as follow-up 2.
 
 **microsandbox (pick 2)**
 - Beta (v0.8.4) and the repository moved organisation in 2026 ([msb-rel]); its API may change.
-- Docker inside has a guide ([msb]), but DDEV inside is unproven; nested virtualization and the macOS
-  version needed are undocumented.
+- Nested virtualization and the macOS version needed are undocumented; macOS is not measured.
+- `MSB_HOME` (images, sandbox roots) must have no group- or world-writable ancestor, else every command
+  fails "permits path substitution" (measured). With umask `002`, `/projects` and the home directory
+  failed here; the spike used `/srv/msb-spike`, created by root. The runtime needs a preflight for it.
+- The guest runs as root by default (measured `uid=0`); the runtime must pass the run user.
+- The `host` profile reaches every service on the host's loopback, not only the tool server
+  (measured); a vsock relay to the tool server alone is the narrower route.
 - Whether `-v` handles nested mounts (`gitDir` over `<workspace>/.git`, read-only `readPaths` inside the
-  read-write workspace) is `unknown`. There is no counterpart to `runtime-docker`'s allowlist proxy, so
+  read-write workspace) is `unknown`; separate mounts of the worktree and the Git dir worked (measured). There is no counterpart to `runtime-docker`'s allowlist proxy, so
   the model credential enters the VM unless microsandbox's secret placeholders cover it ([msb-sec]).
 - The `host` network profile weakens the boundary; the vsock route needs a host relay we write.
-- Most cells come from a docs mirror of the old repository ([msb-cli]); recheck before building.
+- Desk cells come from a docs mirror of the old repository ([msb-cli]); measured cells supersede them.
 
 **E2B (pick 3)**
 - The tool server must be reachable from the internet: a public `addon-ports`/frp URL with the
@@ -139,6 +157,8 @@ as follow-up 2.
 - Code, model credential and run token leave the machine; EU only on request ([e2b-eu]).
 - Session limits of 1 h (Hobby) and 24 h (Pro) ([e2b-price]); cost per run is unbounded without limits.
 - PTY escape sequences are claimed but OSC passthrough is unverified ([e2b-pty]).
+- DDEV stays on the host (decision above), so it serves the host worktree, not the sandbox's files:
+  every edit must be synced back before a DDEV tool call sees it.
 
 ## Follow-up drafts
 
@@ -148,16 +168,15 @@ Not created; the maintainer decides which to file.
    through the existing Docker runtime. Scope: a `runtime` option passed as `docker run --runtime`,
    rejecting `network: 'host'` and requiring allowlist mode (agents with model API metadata, Docker 22.06+),
    bridge networking with `toolServerHosts()`, a `kata-runtime check` preflight, a live Claude run with
-   herdr detection and DDEV attempted; Linux only.
-2. **Spike microsandbox on Linux and macOS.** Goal: back pick 2 with measurements. Scope: on a
-   maintainer machine, start one sandbox from the `runtime-docker` image, mount a run clone read-write
-   and write back, `claude --version`, `ddev start`, call a stand-in tool server through the `host`
-   profile and through `--vsock`, check OSC titles in a herdr pane; record times and memory.
+   herdr detection; Linux only.
+2. **Finish the microsandbox spike.** Goal: close what the Linux spike left open. Scope: macOS on
+   Apple silicon (version, start time, memory), the tool server through `--vsock` and a relay, agent
+   detection in a real herdr pane, nested mounts of a run clone, running as the run user.
 3. **Build `runtime-microsandbox`.** Goal: a microVM runtime for Linux and macOS. Scope: after 2 passes;
    `wrap`/`cleanup`/preflight, image reuse, tool server route, herdr launcher; no Windows.
 4. **Design a hosted runtime on E2B.** Goal: decide whether hosted runs are worth their cost. Scope: run
    clone in and checked commits back, tool server reachability and token exposure, secret injection,
-   DDEV in a Docker template, PTY bridge into herdr, cost limits; compare with Vercel Sandbox; design
+   syncing files back for DDEV on the host, PTY bridge into herdr, cost limits; compare with Vercel Sandbox; design
    only.
 
 ## Sources
