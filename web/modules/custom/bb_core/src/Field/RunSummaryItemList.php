@@ -12,7 +12,7 @@ use Drupal\bb_core\Run\RunSummary;
  * How often a ticket has run, as the reader may see its runs.
  *
  * Empty for a ticket without visible runs, so its row stays quiet; the
- * `bb_run_summary` formatter adds the newest run's state and time.
+ * `bb_ticket_cell` formatter adds the newest run's state and time.
  */
 final class RunSummaryItemList extends FieldItemList implements CacheableDependencyInterface, PageComputedItemListInterface {
 

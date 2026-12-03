@@ -26,8 +26,6 @@ description: Apply this repository's conventions whenever working on Drupal proj
   they contain no HTML markup, styles, or CSS classes.
 - Render entities through UI Patterns or Display Builder. Try existing
   modules such as UI Patterns before creating blocks solely for rendering.
-- Render a computed base field in a View through its field formatter: core's
-  `EntityField` handler does this. A custom Views field plugin is not needed.
 - Render passed render arrays completely.
 - Connect SDC at the lowest owning Twig template, not through parent
   wrappers. Use theme suggestions for variants, not parent CSS selectors.
