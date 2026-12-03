@@ -1,3 +1,4 @@
+import { ConductorEditFormScreen } from '../Entity/conductor/Screen/conductor-edit-form.js';
 import { ConductorLogScreen } from '../Entity/conductor/Screen/conductor-log.js';
 import { ConductorOverviewScreen } from '../Entity/conductor/Screen/conductor-overview.js';
 import { ConductorRunsScreen } from '../Entity/conductor/Screen/conductor-runs.js';
@@ -77,6 +78,7 @@ const BUILT_IN: readonly ScreenClass[] = [
   MachineConductorsScreen,
   ConductorsScreen,
   ConductorOverviewScreen,
+  ConductorEditFormScreen,
   ConductorRunsScreen,
   ConductorTicketsScreen,
   ConductorLogScreen,

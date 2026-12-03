@@ -44,6 +44,7 @@ export function conductorOverviewRows(
     // Stated explicitly as the machine's own budget, not the conductor's:
     // several conductors can share one host's capacity.
     `Load: ${detail.currentLoad}/${detail.maxParallel} (machine budget)`,
+    `Autostart: ${detail.autostart ? 'yes' : 'no'}`,
   ];
 }
 
@@ -51,7 +52,8 @@ export function conductorOverviewRows(
  * Overview — the conductor detail scope's landing tab, and where the
  * conductor's actions live (BAKERS-338): `s` start and `x` stop on a
  * conductor of THIS machine (`mine`, the host_key gate), `r` Restart runs on
- * a conductor whose machine the operator owns. Each reloads the overview.
+ * a conductor whose machine the operator owns, `e` edit for the conductor's
+ * own owner. Each reloads the overview.
  */
 export class ConductorOverviewScreen extends AsyncScreen<ConductorDetail> {
   static readonly route = {
@@ -130,9 +132,18 @@ export class ConductorOverviewScreen extends AsyncScreen<ConductorDetail> {
       : undefined;
   }
 
+  /** Edit only for the conductor's own owner — the site refuses anyone else. */
+  private editable(): ConductorDetail | undefined {
+    const detail = this.readyValue;
+    return detail && this.ownerId && detail.ownerUserId === this.ownerId
+      ? detail
+      : undefined;
+  }
+
   /** `s`/`x` only for a conductor of THIS machine (BB-450 B9/B10). */
   protected actions() {
     return [
+      ...(this.editable() ? [actionItem('conductor-edit', 'e', 'edit')] : []),
       ...(this.owned()
         ? [actionItem('conductor-restart', 'r', 'restart runs')]
         : []),
@@ -154,6 +165,16 @@ export class ConductorOverviewScreen extends AsyncScreen<ConductorDetail> {
   }
 
   actionForInput(input: string): ScreenAction | undefined {
+    if (input === 'e') {
+      const editable = this.editable();
+      return editable
+        ? {
+            type: 'navigate',
+            routeId: 'conductor.edit',
+            params: { conductorId: editable.id },
+          }
+        : undefined;
+    }
     const detail = input === 'r' ? this.owned() : undefined;
     if (!detail) return undefined;
     return confirmNavigation(
@@ -167,7 +188,8 @@ export class ConductorOverviewScreen extends AsyncScreen<ConductorDetail> {
   }
 
   receiveResult(result: unknown, context: ScreenContext): void {
-    if ((result as { type?: unknown } | undefined)?.type === 'runs-restarted')
+    const type = (result as { type?: unknown } | undefined)?.type;
+    if (type === 'runs-restarted' || type === 'conductor-updated')
       void this.reload(context);
   }
 
