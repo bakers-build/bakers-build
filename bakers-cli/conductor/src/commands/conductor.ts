@@ -62,6 +62,7 @@ import {
   sandboxFailures,
 } from '../plugins/sandbox-preflight.js';
 import type { BbWorkspace } from '../plugins/workspace.js';
+import { readDaemonState } from '../process/daemon-state.js';
 import {
   type DetachedChild,
   type DetachedSpawnRequest,
@@ -667,9 +668,10 @@ async function cmdStartForeground(
   const logger = loggerFor(checkoutRoot, log);
   // A supervisor reads this as "stopped on purpose, do not restart"; a start clears it.
   const stoppedMarker = join(configHomeOf(checkoutRoot), 'stopped');
-  rmSync(stoppedMarker, { force: true });
-  // A supervisor restarts the process on exit 75, so no execve is needed.
-  const supervised = process.env.BAKERS_SUPERVISED === '1';
+  // A daemon restarts the process on exit 75, so no execve is needed; a
+  // daemon stopped or removed since the spawn restarts nothing.
+  const supervised = () =>
+    process.env.BAKERS_SUPERVISED === '1' && readDaemonState() === 'running';
   const execve =
     deps.execve ?? (process as { execve?: Execve }).execve?.bind(process);
   const reExec = (env: NodeJS.ProcessEnv) =>
@@ -704,6 +706,8 @@ async function cmdStartForeground(
   const thisHostKey = config.host_key?.trim() ?? '';
   if (await refuseIfAlreadyRunning(remote, id, thisHostKey, force, deps))
     return;
+  // After the takeover: a process replaced by --force writes its marker as it exits.
+  rmSync(stoppedMarker, { force: true });
   // This process is the conductor: its takeover registration carries its pid.
   const serve = {
     ...registrationOf(config, checkoutRoot),
@@ -807,7 +811,7 @@ async function cmdStartForeground(
   for (const level of ['project', 'runtime', 'agent'])
     mkdirSync(join(envsDir(), level), { recursive: true, mode: 0o700 });
   if (config.restart_on_change !== false && config.watch_paths) {
-    if (!execve && !supervised) {
+    if (!execve && !supervised()) {
       logger.warn(
         { node: process.version },
         'restart_on_change needs process.execve (Node >= 22.15); the conductor does not restart itself on config changes',
@@ -922,7 +926,7 @@ async function cmdStartForeground(
       );
       return;
     }
-    if (!execve && !supervised) {
+    if (!execve && !supervised()) {
       logger.error(
         { from: startVersion, to: read, node: process.version },
         `${changed}; restarting needs process.execve (Node >= 22.15), restart with \`${prefix} oven start --force\``,
@@ -977,6 +981,8 @@ async function cmdStartForeground(
     // out must still exit, and the reaper flips it on lease expiry anyway.
     // A self-restart skips it: the same conductor id comes straight back.
     if (!restart) {
+      // First: the offline call below may hang or fail.
+      if (signalled) writeFileSync(stoppedMarker, '');
       try {
         await remote.setConductorStatus(conductor.id, 'offline');
       } catch (err) {
@@ -985,11 +991,10 @@ async function cmdStartForeground(
           'could not write offline status on shutdown; the lease reaper will',
         );
       }
-      if (signalled) writeFileSync(stoppedMarker, '');
     }
     logger.info({ reason }, 'conductor stopped');
   }
-  if (restart && supervised) {
+  if (restart && supervised()) {
     logger.info(
       { reason },
       `restart requested; exiting for supervisor (${reason})`,

@@ -1,4 +1,10 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claudeAgent } from '@bakers-build/addon-claude';
@@ -91,6 +97,12 @@ describe('bakers conductor start --foreground shutdown', () => {
     const remote = new ShutdownRemote();
     remote.restartOnTick = true;
     const execve = vi.fn();
+    // The daemon is running: this test process holds its pid.
+    mkdirSync(join(home, '.bakers'), { recursive: true });
+    writeFileSync(
+      join(home, '.bakers', 'daemon.json'),
+      JSON.stringify({ installed: true, pid: process.pid }),
+    );
     process.env.BAKERS_SUPERVISED = '1';
     try {
       await runForeground(remote, {
@@ -106,6 +118,18 @@ describe('bakers conductor start --foreground shutdown', () => {
     expect(execve).not.toHaveBeenCalled();
     expect(existsSync(join(home, '.bakers', 'stopped'))).toBe(false);
     expect(remote.statusWrites).toEqual([]);
+  });
+
+  it('writes the stopped marker before the offline call, so a hung call cannot lose it', async () => {
+    const remote = new ShutdownRemote();
+    let markerAtOffline: boolean | undefined;
+    remote.onStatusWrite = () => {
+      markerAtOffline = existsSync(join(home, '.bakers', 'stopped'));
+    };
+
+    await runForeground(remote);
+
+    expect(markerAtOffline).toBe(true);
   });
 
   it('still exits when the control plane rejects the offline write', async () => {
@@ -172,6 +196,7 @@ class ShutdownRemote extends FakeBbRemote {
   /** Keep serving instead of stopping, so a restart can end the loop. */
   restartOnTick = false;
   onRegister?: () => void;
+  onStatusWrite?: () => void;
 
   override async registerConductor(
     reg: ConductorRegistration,
@@ -193,6 +218,7 @@ class ShutdownRemote extends FakeBbRemote {
   }
 
   override async setConductorStatus(id: string, status: string): Promise<void> {
+    this.onStatusWrite?.();
     if (this.failStatusWrite) {
       throw new Error('control plane unreachable');
     }
