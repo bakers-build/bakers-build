@@ -234,7 +234,7 @@ ui_requirements: >
   any of` for labels). The list scene no longer composes `filter-bar` at all;
   the position indicator
 
-  sits in the summary's `meta` slot, beneath the chips. **Nothing is wired**: no
+  sits in the summary's `meta` slot, right-aligned on the chip row. **Nothing is wired**: no
   query, no URL writing,
 
   and no saved views — a filter set kept as a favouritable custom view is how
