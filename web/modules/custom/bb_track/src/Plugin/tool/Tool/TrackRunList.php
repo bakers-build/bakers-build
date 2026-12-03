@@ -45,8 +45,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         description: new TranslatableMarkup('One run.'),
         property_definitions: [
           'id' => new OutputDefinition('string', new TranslatableMarkup('UUID'), new TranslatableMarkup('Run UUID.')),
-          'started_at' => new OutputDefinition('string', new TranslatableMarkup('Started at'), new TranslatableMarkup('ISO 8601 instant, or null.'), nullable: TRUE),
-          'closed_date' => new OutputDefinition('string', new TranslatableMarkup('Closed date'), new TranslatableMarkup('ISO 8601 instant, or null while open.'), nullable: TRUE),
+          'started_at' => new OutputDefinition('integer', new TranslatableMarkup('Started at'), new TranslatableMarkup('Unix time the run started, or null.'), nullable: TRUE),
+          'closed_date' => new OutputDefinition('integer', new TranslatableMarkup('Closed date'), new TranslatableMarkup('Unix time the run closed, or null while open.'), nullable: TRUE),
           'state' => new OutputDefinition('string', new TranslatableMarkup('State'), new TranslatableMarkup('claimed, running, done, …')),
           'state_at_start' => new OutputDefinition('string', new TranslatableMarkup('Ticket state at start'), new TranslatableMarkup('The ticket state the run started in, or null.'), nullable: TRUE),
           'ticket_id' => new OutputDefinition('string', new TranslatableMarkup('Ticket'), new TranslatableMarkup('Ticket UUID, or null.'), nullable: TRUE),
@@ -142,8 +142,8 @@ final class TrackRunList extends ToolBase {
     };
     $data = array_map(fn(array $run) => [
       'id' => $run['uuid'],
-      'started_at' => self::iso($run['started_at']),
-      'closed_date' => self::iso($run['closed_date']),
+      'started_at' => self::unix($run['started_at']),
+      'closed_date' => self::unix($run['closed_date']),
       'state' => $run['state'],
       'state_at_start' => $run['state_at_start'],
       'ticket_id' => $uuid($tickets, $run['ticket_id']),
@@ -192,10 +192,10 @@ final class TrackRunList extends ToolBase {
   }
 
   /**
-   * A stored timestamp as an ISO 8601 instant.
+   * A stored timestamp column as Unix time.
    */
-  private static function iso(mixed $timestamp): ?string {
-    return $timestamp === NULL ? NULL : gmdate('c', (int) $timestamp);
+  private static function unix(mixed $timestamp): ?int {
+    return $timestamp === NULL ? NULL : (int) $timestamp;
   }
 
   /**

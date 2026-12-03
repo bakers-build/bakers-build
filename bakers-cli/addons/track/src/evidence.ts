@@ -201,6 +201,11 @@ async function collectTool<T extends { id: string }>(
   };
 }
 
+// The tool sends Unix seconds; anything else stays as is for the validity checks below.
+const instant = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? iso(value * 1000)
+    : value;
 const ref = (type: string, id: string | null | undefined) => ({
   data: id ? { type, id } : null,
 });
@@ -224,8 +229,8 @@ async function collectRuns(
     id: run.id,
     type: 'bb_run--bb_run',
     attributes: {
-      started_at: run.started_at,
-      closed_date: run.closed_date,
+      started_at: instant(run.started_at),
+      closed_date: instant(run.closed_date),
       state: run.state,
       state_at_start: run.state_at_start,
     },

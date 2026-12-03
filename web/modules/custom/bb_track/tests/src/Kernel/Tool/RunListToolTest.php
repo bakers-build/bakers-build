@@ -64,8 +64,8 @@ final class RunListToolTest extends TimeToolTestBase {
     self::assertSame([$overlap->uuid(), $old_open->uuid()], array_column($first['data'], 'id'));
     self::assertSame([
       'id' => $overlap->uuid(),
-      'started_at' => '2026-09-30T22:00:00+00:00',
-      'closed_date' => '2026-10-01T02:00:00+00:00',
+      'started_at' => strtotime('2026-09-30T22:00:00Z'),
+      'closed_date' => strtotime('2026-10-01T02:00:00Z'),
       'state' => 'done',
       'state_at_start' => 'working',
       'ticket_id' => $this->ticket->uuid(),

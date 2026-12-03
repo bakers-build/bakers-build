@@ -81,6 +81,8 @@ type Doc = {
 };
 const related = (r: ReturnType<typeof row>, key: string) =>
   (r.relationships[key]?.data as { id?: string } | undefined)?.id ?? null;
+const unix = (value: unknown) =>
+  typeof value === 'string' ? Date.parse(value) / 1000 : value;
 /** What the server's run tool answers for the same stored runs as a JSON:API document. */
 function runToolPage(doc: unknown) {
   if (doc instanceof Error) return doc;
@@ -92,8 +94,8 @@ function runToolPage(doc: unknown) {
       .filter((r) => related(r, 'owner_user_id') === owner)
       .map((r) => ({
         id: r.id,
-        started_at: r.attributes.started_at,
-        closed_date: r.attributes.closed_date,
+        started_at: unix(r.attributes.started_at),
+        closed_date: unix(r.attributes.closed_date),
         state: r.attributes.state,
         state_at_start: r.attributes.state_at_start,
         ticket_id: related(r, 'ticket_id'),
