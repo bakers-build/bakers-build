@@ -43,7 +43,8 @@ Bubblewrap and Linux containers share their host kernel. Mounts, privileges, net
 | Outer process sandbox | [Bubblewrap runtime addon](/addons/runtime-bwrap) | Select that machine runtime; example below |
 | Container per run | [Docker runtime addon](/addons/runtime-docker) | Select that machine runtime; Podman CLI configurable, not separately live verified here |
 | Own user, conductor container, dedicated VM/host | Operator provisions the environment | Start the conductor there with scoped credentials |
-| Another per-run backend | No shipped gVisor/microVM backend | [Write a runtime addon](/addons/build/write-a-runtime-addon); implement and verify the boundary yourself |
+| MicroVM per run | [microsandbox runtime addon](/addons/runtime-microsandbox) | Select that machine runtime; Linux/KVM, not yet live verified |
+| Another per-run backend | No shipped gVisor backend | [Write a runtime addon](/addons/build/write-a-runtime-addon); implement and verify the boundary yourself |
 
 ## Native sandbox vs. outer runtime
 
@@ -61,6 +62,7 @@ The [`runtime` slot](/addons/slots#runtime-where-a-run-starts) selects execution
 // Add one runtime to the existing machine configuration.
 runtime: { use: '@bakers-build/addon-runtime-bwrap' },
 // Or: runtime: { use: '@bakers-build/addon-runtime-docker' },
+// Or: runtime: { use: '@bakers-build/addon-runtime-microsandbox', with: { msbHome: '/srv/msb' } },
 ```
 
 [Bubblewrap options](/addons/runtime-bwrap#options) and [Docker options](/addons/runtime-docker#options) describe explicit path grants and network choices. Neither runtime changes `permissions` or fixes missing native sandbox prerequisites.
@@ -89,9 +91,10 @@ Release alone does not remove Experimental status. Existing Linux runs provide l
 | Runtime | Known limits |
 |---|---|
 | Bubblewrap | Linux only; requires `bwrap` and allowed user namespaces, including inside a Coder container. Requires a workspace that provides a run clone. Shares networking, including localhost; no egress allowlist or separate resource limits. Only Claude has run preparation. User hooks fail inside the runtime. |
+| microsandbox | Linux/KVM only; needs msb 0.8.4 and a root-created `MSB_HOME`. No live run recorded: the vsock tool route, the secret placeholder, nested mounts, `setpriv` ownership and herdr detection follow the msb docs and are unverified. Only Claude has an installation command for the image. No egress allowlist; default msb limits (1 vCPU, 512 MiB). User hooks fail inside the runtime. |
 | Docker | Only Claude has run preparation and an installation command for the default image; other agents need their own image and remain Unverified. Rewritten allowlist mode has no live check. macOS is untested; host networking cannot reach the host there. User hooks fail inside the runtime. The default image lacks `bwrap`/`socat`: native sandbox mode fails closed and consumes retries unless an operator image supplies the tools and working nested namespaces. |
 
-Both runtimes work in a fresh clone of the ticket branch: uncommitted work does not carry over, and only checked commits that change no protected path come back ([isolated Git delivery](/provision/security/shared-settings#isolated-git-delivery)). Conductor tools and project hooks run on the host; under these runtimes each must start in a protected path, but only that entry point is checked. User hooks inside runtimes have separate limits. Read mounts expose contents; write grants allow deletion. Review mounts and credentials.
+These runtimes work in a fresh clone of the ticket branch: uncommitted work does not carry over, and only checked commits that change no protected path come back ([isolated Git delivery](/provision/security/shared-settings#isolated-git-delivery)). Conductor tools and project hooks run on the host; under these runtimes each must start in a protected path, but only that entry point is checked. User hooks inside runtimes have separate limits. Read mounts expose contents; write grants allow deletion. Review mounts and credentials.
 
 `bakers conductor check` probes only the host; its runtime warning does not block dispatch. Missing outer prerequisites prevent launch; missing inner prerequisites fail the protected run without switching modes.
 
