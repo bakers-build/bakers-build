@@ -6,7 +6,7 @@ layout: home
 navbar: false
 markdownStyles: false
 title: A ticket-driven AI software factory.
-description: Agents work every ticket on your development machine or on remote workers, and a person decides at every station. Open source, self-hosted or hosted, both free.
+description: An open source, ticket-driven AI software factory. Agents work every ticket on your development machine or on remote workers, and a person decides at every station. Self-hosted or hosted, both free.
 ---
 
 <Landing />
