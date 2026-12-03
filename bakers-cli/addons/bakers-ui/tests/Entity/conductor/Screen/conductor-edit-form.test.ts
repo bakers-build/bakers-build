@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createSessionStore } from '../../../../src/Data/session-store.js';
+import { readConductorDetail } from '../../../../src/Entity/conductor/Data/detail.js';
 import { ConductorEditFormScreen } from '../../../../src/Entity/conductor/Screen/conductor-edit-form.js';
 import type { ScreenContext } from '../../../../src/Screen/screen.js';
 import type { DropshClient } from '../../../../src/types.js';
@@ -46,6 +48,22 @@ const open = async (
 };
 
 describe('the conductor edit form', () => {
+  it('shows the server value, not a cached read, on open', async () => {
+    const h = harness(true);
+    const store = createSessionStore();
+    const context = { ...h.context, store };
+    await readConductorDetail(context, 'c-1'); // cached: autostart on
+    const screen = new ConductorEditFormScreen();
+    screen.enter({ ...context, services: harness(false).context.services });
+    await tick();
+    await tick();
+    const row = renderTree(screen.present(context).body).find((line) =>
+      line.includes('Autostart'),
+    );
+    expect(row).toMatch(/Autostart\W+off\b/);
+    screen.leave();
+  });
+
   it('shows the current autostart value', async () => {
     for (const [value, shown] of [
       [true, 'on'],

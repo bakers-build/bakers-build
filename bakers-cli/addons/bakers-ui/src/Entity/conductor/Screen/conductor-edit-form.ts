@@ -11,7 +11,11 @@ import {
   CONDUCTOR_EDIT_REGION,
   conductorEditFormTree,
 } from '../Component/edit-form/index.js';
-import { type ConductorDetail, readConductorDetail } from '../Data/detail.js';
+import {
+  type ConductorDetail,
+  forgetConductorDetail,
+  readConductorDetail,
+} from '../Data/detail.js';
 import {
   CONDUCTOR_EDIT_FORM,
   CONDUCTOR_EDIT_OPTIONS,
@@ -39,7 +43,9 @@ export class ConductorEditFormScreen extends AsyncModalScreen<ConductorDetail> {
   private submitting = false;
 
   protected load(context: ScreenContext): Promise<ConductorDetail> {
-    return readConductorDetail(context, context.params?.conductorId ?? '');
+    const id = context.params?.conductorId ?? '';
+    forgetConductorDetail(context, id); // the form shows the current server value
+    return readConductorDetail(context, id);
   }
 
   protected override didLoad(detail: ConductorDetail): void {
