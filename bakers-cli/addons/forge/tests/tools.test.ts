@@ -27,6 +27,8 @@ const SECRET = 'tok-SECRET-123';
 
 function fakeBackend(options: {
   remote?: string;
+  /** Issue fork mode: the fork's remote and branch. */
+  fork?: { remote: string; branch: string };
   prs?: ForgePr[];
   checks?: ForgeCheck[];
   blocker?: string;
@@ -46,13 +48,31 @@ function fakeBackend(options: {
       url: `file://${options.remote ?? '/nonexistent'}`,
       header: `Authorization: Bearer ${SECRET}`,
     }),
-    findOpenPr: async (head) => {
-      calls.push(`find:${head}`);
+    ...(options.fork
+      ? {
+          forkTarget: async (issueUrl: string, title: string) => {
+            calls.push(`fork:${issueUrl}:${title}`);
+            return {
+              auth: {
+                url: `file://${options.fork!.remote}`,
+                header: `Authorization: Bearer ${SECRET}`,
+              },
+              branch: options.fork!.branch,
+              projectId: 42,
+              path: 'issue/x-123',
+            };
+          },
+        }
+      : {}),
+    findOpenPr: async (head, fork) => {
+      calls.push(`find:${head}${fork ? `@${fork.path}` : ''}`);
       if (options.failWith) throw new Error(options.failWith);
       return prs.find((p) => p.head === head);
     },
-    createPr: async ({ head, base, title }) => {
-      calls.push(`create:${head}->${base}:${title}`);
+    createPr: async ({ head, base, title, fork }) => {
+      calls.push(
+        `create:${head}->${base}:${title}${fork ? `@${fork.path}` : ''}`,
+      );
       const pr = {
         number: prs.length + 1,
         url: `https://forge/pr/${prs.length + 1}`,
@@ -72,7 +92,9 @@ function fakeBackend(options: {
     },
     openPrsWithBase: async (base) => prs.filter((p) => p.base === base),
     checks: async (ref, base, opts) => {
-      calls.push(`checks:${ref}:${base}${opts?.allRuns ? ':all' : ''}`);
+      calls.push(
+        `checks:${ref}:${base}${opts?.allRuns ? ':all' : ''}${opts?.fork ? `@${opts.fork.path}` : ''}`,
+      );
       return options.checks ?? [];
     },
     mergeBlocker: async () => options.blocker,
@@ -729,6 +751,132 @@ const LABELS: IssueLabel[] = [
   { name: 'review', is_project_label: false },
 ];
 
+describe('forge tools in issue fork mode', () => {
+  const ISSUE = {
+    ...RUN,
+    issueUrl: 'https://forge/issue/123',
+    title: 'Fix it',
+  };
+  const BRANCH = '123-fix-it';
+  function forked(forkRemote?: string) {
+    const f = gitFixture();
+    const fork = forkRemote ?? join(f.root, 'fork.git');
+    if (!forkRemote) git(f.root, 'init', '--bare', '-q', '-b', 'main', fork);
+    const forkSha = (branch: string) => {
+      try {
+        return git(
+          f.root,
+          '--git-dir',
+          fork,
+          'rev-parse',
+          '--verify',
+          '-q',
+          `refs/heads/${branch}`,
+        );
+      } catch {
+        return undefined;
+      }
+    };
+    const { backend, calls } = fakeBackend({
+      remote: f.remote,
+      fork: { remote: fork, branch: BRANCH },
+    });
+    const tools = forgeTools({ backend: async () => backend, settings: {} });
+    return { f, fork, forkSha, calls, tools };
+  }
+
+  it("forge_push pushes the ticket branch to the fork's issue branch, upstream untouched", async () => {
+    const { f, forkSha, calls, tools } = forked();
+    const pushed = JSON.parse(
+      (await tools.forge_push!(request({}, f.clone, ISSUE))).text,
+    );
+    expect(forkSha(BRANCH)).toBe(pushed.sha);
+    expect(f.remoteSha(RUN.branchName)).toBeUndefined();
+    expect(calls).toContain('fork:https://forge/issue/123:Fix it');
+  });
+
+  it('forge_push into a fork it cannot reach names the fork and the push access step', async () => {
+    const { f, tools } = forked('/nonexistent/fork.git');
+    await expect(
+      tools.forge_push!(request({}, f.clone, ISSUE)),
+    ).rejects.toThrow(/issue fork issue\/x-123[\s\S]*Get push access/);
+    expect(f.remoteSha(RUN.branchName)).toBeUndefined();
+  });
+
+  it('forge_fetch fetches the base from upstream and the fork branch as origin/<ticket branch>', async () => {
+    const { f, fork, forkSha, tools } = forked();
+    git(
+      f.clone,
+      'push',
+      '-q',
+      `file://${fork}`,
+      `origin/next:refs/heads/${BRANCH}`,
+    );
+    const fetched = JSON.parse(
+      (await tools.forge_fetch!(request({}, f.clone, ISSUE))).text,
+    );
+    expect(fetched.fetched).toEqual([
+      { name: 'next', sha: f.remoteSha('next') },
+      { name: RUN.branchName, sha: forkSha(BRANCH) },
+    ]);
+    expect(git(f.clone, 'rev-parse', `origin/${RUN.branchName}`)).toBe(
+      forkSha(BRANCH),
+    );
+  });
+
+  it('forge_pr_upsert opens the MR from the fork branch, and a second run updates it', async () => {
+    const { calls, tools } = forked();
+    const first = JSON.parse(
+      (
+        await tools.forge_pr_upsert!(
+          request({ title: 'feat: x' }, '/nonexistent', ISSUE),
+        )
+      ).text,
+    );
+    const second = JSON.parse(
+      (
+        await tools.forge_pr_upsert!(
+          request({ title: 'feat: y' }, '/nonexistent', ISSUE),
+        )
+      ).text,
+    );
+    expect([first.created, second.created]).toEqual([true, false]);
+    expect(calls.filter((c) => /^(find|create|update)/.test(c))).toEqual([
+      `find:${BRANCH}@issue/x-123`,
+      `create:${BRANCH}->next:feat: x@issue/x-123`,
+      `find:${BRANCH}@issue/x-123`,
+      'update:1->next:feat: y',
+    ]);
+  });
+
+  it("forge_checks reads the fork MR's head through the fork", async () => {
+    const { calls, tools } = forked();
+    await tools.forge_pr_upsert!(
+      request({ title: 'feat: x' }, '/nonexistent', ISSUE),
+    );
+    await tools.forge_checks!(request({}, '/nonexistent', ISSUE));
+    expect(calls).toContain('checks:h:next@issue/x-123');
+  });
+
+  it('forge_merge refuses: upstream maintainers merge', async () => {
+    const { calls, tools } = forked();
+    await expect(
+      tools.forge_merge!(request({}, '/nonexistent', ISSUE)),
+    ).rejects.toThrow(/upstream maintainers merge drupal.org MRs/);
+    expect(calls.some((c) => c.startsWith('merge'))).toBe(false);
+  });
+
+  it('a ticket without an origin uses the upstream remote even when the backend has fork mode', async () => {
+    const { f, forkSha, calls, tools } = forked();
+    const pushed = JSON.parse(
+      (await tools.forge_push!(request({}, f.clone))).text,
+    );
+    expect(f.remoteSha(RUN.branchName)).toBe(pushed.sha);
+    expect(forkSha(BRANCH)).toBeUndefined();
+    expect(calls.some((c) => c.startsWith('fork:'))).toBe(false);
+  });
+});
+
 describe('forge_issue_update', () => {
   const setup = (options: Parameters<typeof fakeBackend>[0] = {}) => {
     const fake = fakeBackend({ labels: LABELS, ...options });
@@ -1173,6 +1321,36 @@ describe('forge tools for a run clone', () => {
     );
     expect(pushed.sha).toBe(result.resulting);
     expect(f.remoteSha(RUN.branchName)).toBe(result.resulting);
+  });
+
+  it('forge_update_branch in fork mode merges the upstream target and continues the fork branch', async () => {
+    const { f, workspace, run, commit } = cloned();
+    const fork = join(f.root, 'fork.git');
+    git(f.root, 'init', '--bare', '-q', '-b', 'main', fork);
+    const target = moveTarget(f);
+    const tip = commit('feature.txt');
+    const { backend } = fakeBackend({
+      remote: f.remote,
+      fork: { remote: fork, branch: '123-fix-it' },
+    });
+    const live = forgeTools({ backend: async () => backend, settings: {} });
+    const ISSUE = {
+      ...RUN,
+      issueUrl: 'https://forge/issue/123',
+      title: 'Fix it',
+    };
+    const result = JSON.parse(
+      (await live.forge_update_branch!(request({}, workspace, ISSUE))).text,
+    );
+    expect(result).toMatchObject({ previous: tip, target, sync: 'in_place' });
+    run('merge', '--ff-only', '-q', result.resulting);
+    const pushed = JSON.parse(
+      (await live.forge_push!(request({}, workspace, ISSUE))).text,
+    );
+    expect(
+      git(f.root, '--git-dir', fork, 'rev-parse', 'refs/heads/123-fix-it'),
+    ).toBe(pushed.sha);
+    expect(f.remoteSha(RUN.branchName)).toBeUndefined();
   });
 
   it('forge_update_branch is an explicit no-op when the target is already contained', async () => {
