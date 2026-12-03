@@ -187,13 +187,16 @@ function parseLsRemote(out: string): Map<string, string> {
 }
 
 /**
- * Fetch `branches` into the clone's `refs/remotes/origin/<name>`, no tags.
- * Branches the remote lacks are skipped. Changes nothing remote.
+ * Fetch `branches` into the clone's `refs/remotes/origin/<name>`, no tags;
+ * `as[remote]` names the tracking ref (and the result) of a remote branch
+ * whose local name differs. Branches the remote lacks are skipped. Changes
+ * nothing remote.
  */
 export async function fetchBranches(
   worktree: string,
   auth: GitAuth,
   branches: readonly string[],
+  as: Readonly<Record<string, string>> = {},
 ): Promise<{ name: string; sha: string }[]> {
   return withScratch(worktree, auth, async ({ common, env, remote }) => {
     const heads = parseLsRemote(
@@ -225,10 +228,12 @@ export async function fetchBranches(
       '--no-write-fetch-head',
       '-q',
       auth.url,
-      ...wanted.map((b) => `+refs/heads/${b}:refs/remotes/origin/${b}`),
+      ...wanted.map(
+        (b) => `+refs/heads/${b}:refs/remotes/origin/${as[b] ?? b}`,
+      ),
     ]);
     const out: { name: string; sha: string }[] = [];
-    for (const name of wanted) {
+    for (const name of wanted.map((b) => as[b] ?? b)) {
       // What the fetch wrote, not ls-remote's answer: the remote may have moved since.
       const sha = await remote(['rev-parse', `refs/remotes/origin/${name}`]);
       await inClone(
@@ -245,8 +250,8 @@ export async function fetchBranches(
 }
 
 /**
- * Push the clone's `refs/heads/<branch>` to the remote's branch of the same
- * name. Without a lease only a fast-forward lands; with one, the remote must
+ * Push the clone's `refs/heads/<branch>` to the remote's `remoteBranch`
+ * (default: the same name). Without a lease only a fast-forward lands; with one, the remote must
  * still be at the expected SHA (absent remote-tracking ref: no branch).
  * Returns the pushed SHA and records it as refs/remotes/origin/<branch>.
  */
@@ -255,6 +260,7 @@ export async function pushBranch(
   auth: GitAuth,
   branch: string,
   lease: PushLease,
+  remoteBranch = branch,
 ): Promise<string> {
   return withScratch(worktree, auth, async ({ common, env, remote }) => {
     const sha = await readRef(common, env, `refs/heads/${branch}`);
@@ -265,9 +271,9 @@ export async function pushBranch(
         lease.expectedSha ??
         (await readRef(common, env, `refs/remotes/origin/${branch}`)) ??
         '';
-      args.push(`--force-with-lease=refs/heads/${branch}:${expected}`);
+      args.push(`--force-with-lease=refs/heads/${remoteBranch}:${expected}`);
     }
-    await remote([...args, auth.url, `${sha}:refs/heads/${branch}`]);
+    await remote([...args, auth.url, `${sha}:refs/heads/${remoteBranch}`]);
     await inClone(
       common,
       env,
