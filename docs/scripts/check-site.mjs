@@ -94,8 +94,14 @@ const REPO = 'https://github.com/bakers-build/bakers-build'
 // The landing's description carries the target terms; /de/ may carry them in title or description.
 const TERMS = { 'index.html': ['open source', 'ticket-driven AI software factory'], 'de/index.html': ['Open Source', 'KI-Softwarefabrik'] }
 for (const file of ['index.html', 'get-started/index.html', 'de/index.html']) {
-  const html = readFileSync(join(DIST, file), 'utf8')
   const where = '/' + file.replace(/index\.html$/, '')
+  let html
+  try {
+    html = readFileSync(join(DIST, file), 'utf8')
+  } catch {
+    report(where, 'is missing; its search and share metadata cannot be checked')
+    continue
+  }
   const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1]
   if (!description) report(where, 'has no meta description')
   const text = file === 'de/index.html' ? `${html.match(/<title>([^<]*)<\/title>/)?.[1]} ${description}` : description
