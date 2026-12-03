@@ -1174,3 +1174,120 @@
           value: '2026-07-02T10:12:00+00:00'
   activities: '7'
   ticket_comments: '1'
+- id: '8'
+  created: '2026-07-02T09:14:00+00:00'
+  changed: '2026-07-02T09:14:00+00:00'
+  ticket_id: '4'
+  conductor_id: '1'
+  state: claimed
+  claim_expires_at: '2036-07-02T09:44:00+00:00'
+  state_at_start: working
+  started_at: null
+  heartbeat: '2026-07-02T09:14:00+00:00'
+  worktree_path: /srv/bakers/wt/bb-118-coding-1
+  closed: false
+  closed_date: null
+  owner_user_id: '1'
+  agent: claude
+  error_log: null
+  ticket_identifier: BB-118
+  ticket_identifier_formatted: >-
+    <a class="font-mono text-data text-text no-underline max-md:inline-flex
+    max-md:items-center max-md:min-h-touch max-md:min-w-touch hover:underline
+    focus-visible:outline-2 focus-visible:outline-offset-2
+    focus-visible:outline-focus-ring"
+    href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">BB-118</a>
+  state_label: Claimed
+  state_tone: attention
+  conductor_label: cw · framework
+  conductor_mine: false
+  __designbook:
+    section: bb_ticket
+  teaser_items:
+    - accent: attention
+      cells:
+        state:
+          kind: badge
+          label: claimed
+          tone: attention
+          icon: lock
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+        conductor:
+          kind: badge
+          label: srv01-bakers
+          tone: neutral
+          icon: conductor
+          mono: true
+        started_label:
+          kind: text
+          value: started
+          emphasis: faint
+        started:
+          kind: mono
+  overlay_items:
+    - accent: attention
+      cells:
+        state:
+          kind: badge
+          label: claimed
+          tone: attention
+          icon: lock
+          dot: true
+        from_label:
+          kind: text
+          value: from
+          emphasis: faint
+        from:
+          kind: mono
+          value: working
+  origin_items:
+    - cells:
+        name:
+          kind: text
+          value: agent
+          emphasis: faint
+        value:
+          kind: mono
+          value: claude
+    - cells:
+        name:
+          kind: text
+          value: conductor
+          emphasis: faint
+        value:
+          kind: mono
+          value: srv01-bakers
+    - cells:
+        name:
+          kind: text
+          value: worktree
+          emphasis: faint
+        value:
+          kind: mono
+          value: /srv/bakers/wt/bb-118-coding-1
+  timeline_items:
+    - cells:
+        name:
+          kind: text
+          value: created
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-07-02T09:14:00+00:00'
+    - cells:
+        name:
+          kind: text
+          value: heartbeat
+          emphasis: faint
+        value:
+          kind: mono
+          value: '2026-07-02T09:14:00+00:00'
+  activities: '8'
+  ticket_comments: '4'
