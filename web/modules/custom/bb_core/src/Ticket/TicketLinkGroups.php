@@ -11,8 +11,9 @@ use Drupal\bb_core\Link\LinkKind;
  *
  * Reads the `options.bakers.kind` that `LinkNormalizer` stores on save; its
  * values are exactly `link-group`'s `kind` enum. Groups: Origin, Code, Test
- * results, Try it yourself, More; an empty group renders nothing. A `report` row is a
- * titled link only — it fetches no artifact. Pure: no loads, no services.
+ * results, Try it yourself, More; an empty group renders nothing. A `report`
+ * row is a titled link only — it fetches no artifact. Pure: no loads, no
+ * services.
  */
 final class TicketLinkGroups {
 
@@ -63,7 +64,10 @@ final class TicketLinkGroups {
       $groups[] = [
         '#type' => 'component',
         '#component' => 'bb_theme:link-group',
-        '#props' => ['label' => 'Origin', 'links' => [['url' => $origin, 'title' => $origin, 'kind' => LinkKind::fromUri($origin)]]],
+        '#props' => [
+          'label' => 'Origin',
+          'links' => [['url' => $origin, 'title' => $origin, 'kind' => LinkKind::fromUri($origin)]],
+        ],
       ];
     }
     foreach (self::GROUPS as $label => $kinds) {

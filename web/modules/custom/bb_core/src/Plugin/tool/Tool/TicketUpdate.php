@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\Ticket\OriginUrl;
 use Drupal\bb_core\TicketWriteBudget;
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Access\AccessResult;
@@ -470,6 +469,7 @@ final class TicketUpdate extends ToolBase {
       'referenced_tickets_add' => $this->addReferencedTickets(...),
       'blocked_by_add' => $this->addBlockers(...),
       'blocked_by_remove' => $this->removeBlockers(...),
+      'origin' => $this->setOrigin(...),
     ];
     try {
       foreach ($given as $input => $value) {
@@ -483,7 +483,6 @@ final class TicketUpdate extends ToolBase {
           'frozen' => (bool) $value,
           'priority' => $this->priority((int) $value, TRUE),
           'time_estimate' => $this->timeEstimate((int) $value, TRUE),
-          'origin' => OriginUrl::clean($value) ?: NULL,
           default => $value,
         });
       }
@@ -515,7 +514,7 @@ final class TicketUpdate extends ToolBase {
       'frozen' => $saved->isFrozen(),
       'priority' => $this->priorityOf($saved),
       'time_estimate' => $this->timeEstimateOf($saved),
-      'origin' => $saved->get('origin')->access('view', $this->currentUser) ? $saved->get('origin')->value : NULL,
+      'origin' => $this->originOf($saved),
       'environments' => array_map(static fn ($env) => (string) $env->label(), $saved->get('environments')->referencedEntities()),
       'referenced_tickets' => array_map(static fn (BbTicketInterface $ref) => $ref->getIdentifier(), $saved->getReferencedTickets()),
       'blocked_by' => $this->blockers($saved),
@@ -543,6 +542,15 @@ final class TicketUpdate extends ToolBase {
     if (array_intersect($this->ticketIds($given['blocked_by_add'] ?? []), $this->ticketIds($given['blocked_by_remove'] ?? []))) {
       throw new \InvalidArgumentException('A blocker is both added and removed.');
     }
+  }
+
+  /**
+   * Sets a checked origin URL, or clears it on empty.
+   *
+   * @throws \InvalidArgumentException
+   */
+  private function setOrigin(BbTicketInterface $ticket, string $url): void {
+    $ticket->set('origin', $this->origin($url));
   }
 
   /**

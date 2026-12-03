@@ -6,7 +6,6 @@ namespace Drupal\bb_core\Plugin\tool\Tool;
 
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\Ticket\OriginUrl;
 use Drupal\bb_core\TicketWriteBudget;
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Access\AccessResult;
@@ -251,7 +250,7 @@ final class TicketCreate extends ToolBase {
       'parent_id' => empty($values['parent']) ? NULL : $this->readableTicket($values['parent'])->id(),
       'priority' => $this->priority($values['priority'] ?? NULL, FALSE),
       'time_estimate' => $this->timeEstimate($values['time_estimate'] ?? NULL, FALSE),
-      'origin' => OriginUrl::clean($values['origin'] ?? '') ?: NULL,
+      'origin' => $this->origin($values['origin'] ?? NULL),
     ];
     foreach (array_intersect_key(['type' => 'ticket_type', 'recipe' => 'recipe'], array_filter($values)) as $vid => $field) {
       $fields[$field] = $this->term($project->getGroup()?->getWorkspace(), $vid, $values[$vid])->id();
@@ -292,7 +291,7 @@ final class TicketCreate extends ToolBase {
       'id' => $ticket->uuid(),
       'identifier' => $ticket->getIdentifier() ?: NULL,
       'title' => $ticket->label(),
-      'origin' => $ticket->get('origin')->access('view', $this->currentUser) ? $ticket->get('origin')->value : NULL,
+      'origin' => $this->originOf($ticket),
       'state' => $ticket->get('state')->value,
       'branch_name' => $ticket->get('branch_name')->value,
       ...$this->ticketPeople($ticket),

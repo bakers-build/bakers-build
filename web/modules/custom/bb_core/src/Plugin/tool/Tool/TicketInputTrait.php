@@ -8,6 +8,7 @@ use Drupal\bb_core\Access\BbRankEntityFence;
 use Drupal\bb_core\Entity\BbTerm;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Ticket\OriginUrl;
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -212,6 +213,22 @@ trait TicketInputTrait {
       throw new \InvalidArgumentException('Time estimate must be whole seconds from 0 to 2147483647' . ($clearable ? '; 0 clears it.' : '.'));
     }
     return $value ?: NULL;
+  }
+
+  /**
+   * The stored origin, NULL when absent or not readable.
+   */
+  protected function originOf(BbTicketInterface $ticket): ?string {
+    return $ticket->get('origin')->access('view', $this->currentUser) ? $ticket->get('origin')->value : NULL;
+  }
+
+  /**
+   * An origin input as stored: a checked URL, NULL for none.
+   *
+   * @throws \InvalidArgumentException
+   */
+  protected function origin(?string $value): ?string {
+    return OriginUrl::clean($value ?? '') ?: NULL;
   }
 
   /**
