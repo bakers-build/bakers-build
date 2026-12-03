@@ -166,6 +166,10 @@ const forkOf = (
 const remoteName = (branch: string, run: Run, fork?: ForkTarget) =>
   fork && branch === run.branchName ? fork.branch : branch;
 
+/** Someone else may have started the issue branch; the run continues it. */
+const adoptHint = (run: Run, fork: ForkTarget) =>
+  `origin/${run.branchName} is the issue branch ${fork.branch} of ${fork.path}; when your branch lacks it, run git merge origin/${run.branchName} to continue it`;
+
 /** Fetch `branches` from upstream, and the ticket branch from the fork in fork mode. */
 async function fetchAll(
   dir: string,
@@ -271,10 +275,11 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const b = await backend();
       // A run clone has no Git on the host: the parent repository is fetched.
       const clone = loadRunClone(req.worktreePath);
+      const fork = await forkOf(req, b);
       const refs = await fetchAll(
         clone?.parentGitDir ?? req.worktreePath,
         b,
-        await forkOf(req, b),
+        fork,
         run,
         [run.baseBranch, run.branchName, ...extra],
       );
@@ -284,7 +289,10 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
           clone,
           refs.map((ref) => ref.name),
         );
-      return json({ fetched: refs });
+      return json({
+        fetched: refs,
+        ...(fork ? { next: adoptHint(run, fork) } : {}),
+      });
     },
 
     forge_push: async (req) => {
@@ -308,8 +316,12 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         remoteName(branch, run, fork),
       ).catch((err: unknown) => {
         if (!fork) throw err;
+        const why = errorText(err);
+        const denied = /\b403\b|denied|not allowed|authentication failed/i.test(
+          why,
+        );
         throw new Error(
-          `pushing to issue fork ${fork.path} failed (${errorText(err)}); without access, use "Get push access" on the issue page, then run again`,
+          `pushing to issue fork ${fork.path} failed (${why})${denied ? '; without access, use "Get push access" on the issue page, then run again' : ''}`,
         );
       });
       if (clone) refreshRunTarget(clone, [branch]);
@@ -340,12 +352,15 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         target,
         run.branchName,
       ]);
-      refreshRunTarget(clone, [target]);
+      refreshRunTarget(clone, fork ? [target, run.branchName] : [target]);
       const u = await updateBranch(clone.parentGitDir, auth, {
         branch: run.branchName,
         target,
         expected: clone.expected,
         workspace: { path: clone.workspace, clean: tip },
+      }).catch((err: unknown) => {
+        if (!fork || !/pushed elsewhere/.test(errorText(err))) throw err;
+        throw new Error(`${errorText(err)}. ${adoptHint(run, fork)}`);
       });
       const protectedPaths =
         u.resulting === tip
@@ -513,7 +528,8 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         typeof asked === 'number' && asked >= 1
           ? Math.min(Math.floor(asked), LOG_MAX_BYTES)
           : LOG_DEFAULT_BYTES;
-      const log = await (await backend()).jobLog(jobId, maxBytes);
+      const b = await backend();
+      const log = await b.jobLog(jobId, maxBytes, await forkOf(req, b));
       return json({
         job_id: jobId,
         bytes: log.bytes,

@@ -686,6 +686,17 @@ describe('issue fork (drupal.org)', () => {
     expect((await b.findOpenPr('3632355-x', fork))?.number).toBe(10);
   });
 
+  it("reads a fork job's trace from the fork project", async () => {
+    const { b } = await make({ [`GET ${FK}/jobs/9/trace`]: () => 'log\n' });
+    const fork = {
+      auth: { url: FORK.http_url_to_repo, header: 'h' },
+      branch: '3632355-x',
+      projectId: 258535,
+      path: 'issue/ui_patterns-3632355',
+    };
+    expect((await b.jobLog(9, 100, fork)).text).toBe('log\n');
+  });
+
   it("reads checks from the fork project's pipelines, where fork MR pipelines run", async () => {
     const fork = {
       auth: { url: FORK.http_url_to_repo, header: 'h' },

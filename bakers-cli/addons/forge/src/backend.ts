@@ -99,8 +99,8 @@ export interface ForgeBackend {
   /** Merges with every option sent explicitly; deletes the source when asked. */
   merge(pr: ForgePr, options: ForgeMerge): Promise<void>;
   isMerged(pr: ForgePr): Promise<boolean>;
-  /** The [tail] of a job's log; refuses a job outside the repository. */
-  jobLog(jobId: number, maxBytes: number): Promise<LogTail>;
+  /** The [tail] of a job's log; refuses a job outside the repository (or `fork`). */
+  jobLog(jobId: number, maxBytes: number, fork?: ForkTarget): Promise<LogTail>;
   /**
    * The origin issue's operations, by its web URL; a backend refuses a URL
    * outside its host before any request. Labels include inherited ones.

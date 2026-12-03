@@ -282,7 +282,6 @@ const factory: ForgeBackendFactory = async (raw, context) => {
     checks: async (ref, _base, opts) => {
       const by = /^[0-9a-f]{40}$/.test(ref) ? `sha=${ref}` : `ref=${q(ref)}`;
       // A fork MR's pipelines run in the fork project.
-      // shortcut: forge_job_log still reads the configured project only; extend jobLog with the fork when a fork job's log is needed.
       const at = opts?.fork ? projectApi(opts.fork.path) : project;
       const [pipeline] = (await apiAt(
         at,
@@ -366,13 +365,16 @@ const factory: ForgeBackendFactory = async (raw, context) => {
       });
     },
     isMerged: async (pr) => (await mr(pr.number)).state === 'merged',
-    jobLog: async (jobId, maxBytes) => {
-      const log = (await api(`/jobs/${jobId}/trace`, {
-        allow404: true,
-        text: true,
-      })) as string | undefined;
+    jobLog: async (jobId, maxBytes, fork) => {
+      const log = (await apiAt(
+        fork ? projectApi(fork.path) : project,
+        `/jobs/${jobId}/trace`,
+        { allow404: true, text: true },
+      )) as string | undefined;
       if (log === undefined)
-        throw new Error(`job ${jobId} is not a job of ${s.project}`);
+        throw new Error(
+          `job ${jobId} is not a job of ${fork?.path ?? s.project}`,
+        );
       return tail(log, maxBytes);
     },
     issueLabels: async (issueUrl) => labelsOf(issue(issueUrl).at),
