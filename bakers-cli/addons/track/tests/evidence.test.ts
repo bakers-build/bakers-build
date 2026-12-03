@@ -72,7 +72,7 @@ function page(
     ...extra,
   };
 }
-const runTool = 'tool_api__bakers_track_run_list';
+const runTool = 'tool_api__bakers_run_list';
 type Doc = {
   data?: unknown;
   included?: ReturnType<typeof row>[];
@@ -83,35 +83,39 @@ const related = (r: ReturnType<typeof row>, key: string) =>
   (r.relationships[key]?.data as { id?: string } | undefined)?.id ?? null;
 const unix = (value: unknown) =>
   typeof value === 'string' ? Date.parse(value) / 1000 : value;
-/** What the server's run tool answers for the same stored runs as a JSON:API document. */
-function runToolPage(doc: unknown) {
+/** What `bakers_run_list`'s window answers for the same stored runs as a JSON:API document. */
+function runToolPage(doc: unknown, known: ReturnType<typeof row>[]) {
   if (doc instanceof Error) return doc;
   const { data, included = [], links, meta } = doc as Doc;
-  if (!Array.isArray(data)) return { data: 'invalid' };
+  if (!Array.isArray(data)) return { runs: 'invalid' };
   const next = typeof links?.next === 'string' ? links.next : links?.next?.href;
+  const find = (id: string | null) =>
+    [...included, ...known].find((r) => r.id === id);
   return {
-    data: (data as ReturnType<typeof row>[])
+    runs: (data as ReturnType<typeof row>[])
       .filter((r) => related(r, 'owner_user_id') === owner)
-      .map((r) => ({
-        id: r.id,
-        started_at: unix(r.attributes.started_at),
-        closed_date: unix(r.attributes.closed_date),
-        state: r.attributes.state,
-        state_at_start: r.attributes.state_at_start,
-        ticket_id: related(r, 'ticket_id'),
-        conductor_id: related(r, 'conductor_id'),
-      })),
-    tickets: included
-      .filter((r) => r.type === 'bb_ticket--bb_ticket')
-      .map((r) => ({
-        id: r.id,
-        identifier: r.attributes.identifier,
-        title: r.attributes.title,
-        project_id: related(r, 'project_id'),
-      })),
-    projects: included
-      .filter((r) => r.type === 'bb_project--bb_project')
-      .map((r) => ({ id: r.id, name: r.attributes.name })),
+      .map((r) => {
+        const ticket = find(related(r, 'ticket_id'));
+        const project = ticket
+          ? find(related(ticket, 'project_id'))
+          : undefined;
+        return {
+          uuid: r.id,
+          state: r.attributes.state,
+          state_at_start: r.attributes.state_at_start,
+          agent: null,
+          conductor: related(r, 'conductor_id'),
+          started_at: unix(r.attributes.started_at),
+          closed: Boolean(r.attributes.closed_date),
+          number: 1,
+          ticket: ticket?.attributes.identifier ?? '',
+          ticket_title: ticket?.attributes.title ?? '',
+          closed_date: unix(r.attributes.closed_date),
+          ticket_uuid: ticket?.id ?? null,
+          project: ticket ? related(ticket, 'project_id') : null,
+          project_name: project?.attributes.name ?? null,
+        };
+      }),
     omitted: Boolean(meta?.omitted),
     next_offset: next
       ? Number(
@@ -254,17 +258,31 @@ async function fixture(
   // MCP tools. Worklogs: `worklogs` is page 0, `worklogs:<offset>` later pages.
   // Runs: the run tool's answer for the same offset's bb_run document.
   const worklogClient = {
-    get: async (name: string) =>
-      legacy && name === runTool ? undefined : { name },
+    // A legacy server lists runs by ticket only, without the time window.
+    get: async (name: string) => ({
+      name,
+      inputSchema: {
+        properties:
+          name === runTool && !legacy
+            ? { ticket: {}, from: {}, to: {} }
+            : { ticket: {} },
+      },
+    }),
     call: async (name: string, args: Record<string, unknown>) => {
       calls.push({ name, args });
       const offset = Number(args.offset ?? 0);
       if (name === runTool) {
-        if (legacy) throw new Error(`Unknown tool ${name}`);
+        if (legacy)
+          throw new Error('from: This input is not defined for the tool.');
+        // The server knows every run's ticket, whichever page carries it.
+        const known = Object.entries(documents)
+          .filter(([key]) => key.startsWith('/jsonapi/bb_run/bb_run'))
+          .flatMap(([, doc]) => (doc as Doc).included ?? []);
         const body = runToolPage(
           documents[`/jsonapi/bb_run/bb_run${offset ? `:${offset}` : ''}`] ?? {
             data: [],
           },
+          known,
         );
         if (body instanceof Error) throw body;
         return { content: [], structuredContent: body };

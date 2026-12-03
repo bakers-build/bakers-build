@@ -6,7 +6,7 @@ For employees who prepare their time with the `bb-prepare-time` skill.
 
 ## Enable it
 
-Nothing to enable. The command ships with the bakers.build CLI as `bakers track evidence`. The server must provide the `bb_track` worklog endpoint. Runs come from the `bb_track` run tool; on a server without it the command reads them through JSON:API with the same output, only slower.
+Nothing to enable. The command ships with the bakers.build CLI as `bakers track evidence`. The server must provide the `bb_track` worklog endpoint. Runs come from the time window of `bakers_run_list`; on a server whose run list has no window the command reads them through JSON:API with the same output, only slower.
 
 ## Command
 

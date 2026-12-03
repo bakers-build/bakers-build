@@ -18,6 +18,8 @@ final class RunListToolTest extends BakersToolTestBase {
 
   use ForeignWorkspaceTrait;
 
+  private const WINDOW = ['from' => '2026-10-01T00:00:00Z', 'to' => '2026-10-02T00:00:00.000Z'];
+
   /**
    * {@inheritdoc}
    */
@@ -31,7 +33,7 @@ final class RunListToolTest extends BakersToolTestBase {
    */
   public function testInputAllowlist(): void {
     $tool = $this->container->get('plugin.manager.tool')->createInstance('bakers_run_list');
-    self::assertSame(['ticket', 'machine_id', 'conductor', 'restartable', 'limit', 'offset'], array_keys($tool->getInputDefinitions()));
+    self::assertSame(['ticket', 'machine_id', 'conductor', 'restartable', 'from', 'to', 'limit', 'offset'], array_keys($tool->getInputDefinitions()));
   }
 
   /**
@@ -68,8 +70,125 @@ final class RunListToolTest extends BakersToolTestBase {
         'number' => (int) $first->id(),
         'ticket' => $ticket->getIdentifier(),
         'ticket_title' => $ticket->getTitle(),
+        'closed_date' => NULL,
+        'ticket_uuid' => $ticket->uuid(),
+        'project' => $this->project->uuid(),
+        'project_name' => 'tool-project',
       ],
     ], $out['runs']);
+    self::assertFalse($out['omitted']);
+  }
+
+  /**
+   * A window lists the caller's runs overlapping it, in large pages.
+   *
+   * Overlapping, never-closed and unstarted runs are in; runs closed before
+   * the window, started after it or owned by others are out.
+   */
+  public function testWindowListsOwnOverlappingRuns(): void {
+    $ticket = $this->ticket('RL-5');
+    $peer = $this->account('peer', ['skill_user']);
+    $this->addMembership($this->workspace, $peer, ['contributor']);
+    $overlap = $this->windowRun($ticket, '2026-09-30T22:00:00Z', '2026-10-01T02:00:00Z');
+    $old_open = $this->windowRun($ticket, '2026-09-01T08:00:00Z', NULL);
+    $unstarted = $this->windowRun($ticket, NULL, NULL, ['created' => strtotime('2026-10-01T05:00:00Z')]);
+    $this->windowRun($ticket, '2026-09-29T08:00:00Z', '2026-09-30T08:00:00Z');
+    $this->windowRun($ticket, '2026-10-02T01:00:00Z', NULL);
+    $this->windowRun($ticket, '2026-10-01T08:00:00Z', '2026-10-01T09:00:00Z', ['owner_user_id' => $peer->id()]);
+
+    $first = $this->outputs($this->runTool('bakers_run_list', self::WINDOW + ['limit' => 2]));
+    self::assertSame([$overlap->uuid(), $old_open->uuid()], array_column($first['runs'], 'uuid'));
+    self::assertSame(2, $first['next_offset']);
+    self::assertFalse($first['omitted']);
+    self::assertSame([
+      'uuid' => $overlap->uuid(),
+      'state' => 'done',
+      'state_at_start' => 'working',
+      'agent' => 'claude',
+      'conductor' => $overlap->get('conductor_id')->entity->uuid(),
+      'started_at' => strtotime('2026-09-30T22:00:00Z'),
+      'closed' => TRUE,
+      'number' => (int) $overlap->id(),
+      'ticket' => $ticket->getIdentifier(),
+      'ticket_title' => $ticket->getTitle(),
+      'closed_date' => strtotime('2026-10-01T02:00:00Z'),
+      'ticket_uuid' => $ticket->uuid(),
+      'project' => $this->project->uuid(),
+      'project_name' => 'tool-project',
+    ], $first['runs'][0]);
+    self::assertNull($first['runs'][1]['closed_date']);
+
+    $second = $this->outputs($this->runTool('bakers_run_list', self::WINDOW + ['limit' => 1000, 'offset' => 2]));
+    self::assertSame([$unstarted->uuid()], array_column($second['runs'], 'uuid'));
+    self::assertNull($second['runs'][0]['started_at']);
+    self::assertNull($second['next_offset']);
+  }
+
+  /**
+   * A run whose ticket the caller cannot read lists without it, as omitted.
+   */
+  public function testWindowOmitsUnreadableTicket(): void {
+    $ticket = $this->ticket('RL-6');
+    $this->container->get('entity_type.manager')->getStorage('user_role')
+      ->create(['id' => 'run_reader', 'label' => 'Run reader'])->save();
+    user_role_grant_permissions('run_reader', ['view bb_run']);
+    $blind = $this->account('blind', ['run_reader']);
+    $this->addMembership($this->workspace, $blind, ['contributor']);
+    $run = $this->windowRun($ticket, '2026-10-01T08:00:00Z', '2026-10-01T09:00:00Z', ['owner_user_id' => $blind->id()]);
+    $this->container->get('current_user')->setAccount($blind);
+    self::assertFalse($ticket->access('view', $blind));
+    $out = $this->outputs($this->runTool('bakers_run_list', self::WINDOW));
+    self::assertSame([$run->uuid()], array_column($out['runs'], 'uuid'));
+    self::assertNull($out['runs'][0]['ticket_uuid']);
+    self::assertSame('', $out['runs'][0]['ticket']);
+    self::assertNull($out['runs'][0]['project']);
+    self::assertTrue($out['omitted']);
+  }
+
+  /**
+   * Invalid windows and pages are refused, never answered as empty.
+   */
+  public function testWindowRefusesInvalidSelections(): void {
+    foreach ([
+      ['from' => '2026-10-01', 'to' => '2026-10-02T00:00:00Z'],
+      ['from' => '2026-02-30T00:00:00Z', 'to' => '2026-03-02T00:00:00Z'],
+      ['from' => '2026-10-02T00:00:00Z', 'to' => '2026-10-01T00:00:00Z'],
+      ['from' => '2025-01-01T00:00:00Z', 'to' => '2026-02-06T00:00:00Z'],
+      ['from' => '2026-10-01T00:00:00Z'],
+      self::WINDOW + ['ticket' => 'RL-1'],
+      self::WINDOW + ['limit' => 1001],
+      self::WINDOW + ['limit' => 0],
+    ] as $selection) {
+      self::assertFalse($this->runTool('bakers_run_list', $selection)->isSuccess(), var_export($selection, TRUE));
+    }
+    // The large page is the window's alone.
+    $this->ticket('RL-7');
+    self::assertFalse($this->runTool('bakers_run_list', ['ticket' => 'RL-7', 'limit' => 101])->isSuccess());
+  }
+
+  /**
+   * Creates a run of the actor in the window fixtures.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket.
+   * @param string|null $started
+   *   Start instant, or NULL for an unstarted run.
+   * @param string|null $closed
+   *   Close instant, or NULL for an open run.
+   * @param array<string, mixed> $values
+   *   Further run field values.
+   */
+  private function windowRun(BbTicketInterface $ticket, ?string $started, ?string $closed, array $values = []): BbRunInterface {
+    return $this->seedRun($ticket, $values + [
+      'owner_user_id' => $this->actor->id(),
+      'state' => $closed ? 'done' : 'running',
+      'state_at_start' => 'working',
+      'agent' => 'claude',
+      'closed' => $closed !== NULL,
+      'started_at' => $started ? strtotime($started) : NULL,
+      'closed_date' => $closed ? strtotime($closed) : NULL,
+      'created' => strtotime('2026-09-01T00:00:00Z'),
+    ]);
   }
 
   /**
