@@ -2657,13 +2657,6 @@ config:
     bb_core.bb_vocabulary: >-
       The vocabulary IS the bb_term bundle; no screen renders it as an object of
       its own.
-    view.environments: >-
-      Drupal has no environments View, and no list of environments exists yet.
-      The bb_project environments field is hidden on the project full display;
-      only its referenced names show on the project properties detail card
-      (BbEntityDetailCardForm). Ship tickets show their environments as chips in
-      the ticket inspector. The view.environments mapping is ahead of the
-      backend and has no Drupal counterpart.
   og_role:
     og_role:
       title: OG role
@@ -3316,10 +3309,6 @@ config:
       items_per_page: 10
       columns:
         - title
-        - identifier
-        - owner
-        - run_summary
-        - stall_reason
         - state
         - conductor
         - assignee
@@ -3506,3 +3495,57 @@ config:
           description: 'Drupal empty area: bb_empty, "No activity for this run".'
           required: false
           multiple: false
+    bb_environments:
+      title: Project environments
+      purpose: >-
+        The project Environments tab: the environments of the project in the
+        URL, by name. Each row opens the environment's edit form in the dialog.
+      base_table: bb_environment
+      items_per_page: 50
+      columns:
+        - name
+        - project_id
+        - tier
+        - base_url
+        - branch
+      displays:
+        default:
+          plugin: default
+        project_list:
+          plugin: page
+          path: /_workspace/%bb_workspace/project/%bb_project/environments
+      view_modes:
+        default:
+          builder: entity-binding
+      fields:
+        rows:
+          type: view_rows
+          title: Rows
+          required: true
+          multiple: true
+          description: >-
+            bb_environment records of the project the View lists; Drupal renders
+            them with the bb_list style.
+        items_per_page:
+          type: integer
+          title: Items per page
+          required: false
+          multiple: false
+        empty:
+          type: text
+          title: Empty
+          required: false
+          multiple: false
+          description: >-
+            Drupal empty area: bb_contextual_empty, 'This project has no
+            environments yet.'
+        list_items:
+          type: string
+          title: List items
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: each listed environment as views-view-bb-list builds
+            the item, the cells keyed by field and the faces the Views field
+            formatters render.

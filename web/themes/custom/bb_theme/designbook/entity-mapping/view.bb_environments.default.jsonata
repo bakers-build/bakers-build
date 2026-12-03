@@ -1,0 +1,12 @@
+(
+  $fields := $;
+  [
+    $boolean($fields.list_items) ? {
+      "component": "bb_theme:list",
+      "props": {
+        "pattern": {"headline":["name"],"meta":["project_id","tier"],"description":["base_url"],"right":["branch"]},
+        "items": $fields.list_items
+      }
+    } : { "component": "bb_theme:empty-state", "props": { "message": "This project has no environments yet.", "icon": "inbox", "compact": true } }
+  ]
+)
