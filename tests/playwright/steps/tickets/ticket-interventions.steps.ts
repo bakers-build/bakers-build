@@ -182,8 +182,9 @@ Then('the Settings screen offers only title, description and env vars', async ({
   for (const name of ['title[0][value]', 'description[0][value]', 'env_vars[0][value]']) {
     await expect(page.locator(`[name="${name}"]`)).toBeVisible();
   }
-  for (const name of ['identifier[0][value]', 'priority', 'parent_id', 'labels[]', 'state']) {
-    await expect(page.locator(`[name="${name}"]`)).toHaveCount(0);
+  // Prefixes: a field's inputs are named `field[0][...]` or `field[]`.
+  for (const name of ['identifier', 'priority', 'parent_id', 'blocked_by', 'origin', 'labels', 'state']) {
+    await expect(page.locator(`[name="${name}"], [name^="${name}["]`)).toHaveCount(0);
   }
   await expect(page.locator('[name^="bb_transition_"]')).toHaveCount(0);
 });

@@ -41,6 +41,7 @@ final class TicketInspectorRows extends InspectorRows {
     'env_vars' => 'Env vars',
     'parent_id' => 'Parent',
     'blocked_by' => 'Blocked by',
+    'origin' => 'Origin',
     'referenced_tickets' => 'Referenced',
   ];
 
@@ -62,7 +63,7 @@ final class TicketInspectorRows extends InspectorRows {
    * Builds the rail's `items` array.
    *
    * @return array<string, array<string, mixed>>
-   *   Nineteen `list` items, in the order the scene fixes.
+   *   Twenty `list` items, in the order the scene fixes.
    */
   public function build(BbTicketInterface $ticket): array {
     return $this->buildRows($ticket, self::FIELDS);
@@ -88,6 +89,7 @@ final class TicketInspectorRows extends InspectorRows {
     $value = match ($field) {
       'priority' => $this->text($entity->getPriority() === NULL ? '' : 'P' . $entity->getPriority()),
       'time_estimate', 'time_spent' => $this->duration($entity, $field),
+      'origin' => $this->text((string) $entity->get('origin')->value),
       'branch_name', 'base_branch' => $this->mono((string) $entity->get($field)->value),
       'stall_reason' => $this->stall($entity),
       default => $this->text($this->labelsOf($entity, $field)),
@@ -134,6 +136,7 @@ final class TicketInspectorRows extends InspectorRows {
       'labels',
       'parent_id',
       'blocked_by',
+      'origin',
       'owner_user_id',
       'runs',
     ];
