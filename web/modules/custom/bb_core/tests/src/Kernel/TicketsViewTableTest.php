@@ -206,7 +206,7 @@ final class TicketsViewTableTest extends KernelTestBase {
     self::assertStringContainsString('Wire the ticket list', $cell);
     self::assertStringContainsString('font-mono text-data', $cell, 'The identifier is the monospaced link.');
     self::assertStringContainsString('href="' . $ticket->toUrl()->toString() . '"', $cell);
-    self::assertStringContainsString((string) $this->reader->getDisplayName(), $cell, 'The creator is named.');
+    self::assertStringContainsString('by ' . $this->reader->getDisplayName(), (new Crawler($cell))->text(), 'The creator is named as "by <name>".');
     self::assertStringNotContainsString('High', $cell, 'Priority is not shown.');
 
     self::assertStringContainsString('Working', $this->cellOf($html, $ticket, 'State'));

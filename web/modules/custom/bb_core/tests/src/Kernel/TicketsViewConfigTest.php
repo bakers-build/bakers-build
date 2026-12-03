@@ -221,13 +221,11 @@ final class TicketsViewConfigTest extends KernelTestBase {
   }
 
   /**
-   * The ticket cell carries identifier, owner, run summary and stall reason.
+   * The ticket column is one field: its facts are one cell, not merged fields.
    */
-  public function testTheTicketCellMergesItsFacts(): void {
+  public function testTheTicketColumnIsOneField(): void {
     $columns = $this->display()['style']['options']['columns'];
-    foreach (['identifier', 'owner', 'run_summary', 'stall_reason'] as $field) {
-      self::assertSame('title', $columns[$field], $field);
-    }
+    self::assertSame(array_keys($columns), array_values($columns));
     self::assertArrayNotHasKey('priority', $columns);
   }
 
@@ -237,11 +235,7 @@ final class TicketsViewConfigTest extends KernelTestBase {
   public function testEveryFieldCarriesTheFormatterItsFaceNeeds(): void {
     $fields = $this->display()['fields'];
     foreach ([
-      'title' => 'string',
-      'identifier' => 'bb_ticket_identifier_cell',
-      'owner' => 'bb_ticket_owner_cell',
-      'run_summary' => 'bb_run_summary',
-      'stall_reason' => 'bb_stall_reason',
+      'title' => 'bb_ticket_cell',
       'state' => 'bb_ticket_state_cell',
       'conductor' => 'bb_ticket_conductor_cell',
       'assignee' => 'bb_ticket_assignee_cell',
