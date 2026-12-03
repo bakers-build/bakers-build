@@ -139,7 +139,13 @@ describe('isolated git', () => {
     it("fetches a remote branch into the local ticket branch's tracking ref", async () => {
       const f = gitFixture();
       const { fork, sha } = forkOf(f);
-      git(f.clone, 'push', '-q', `file://${fork}`, 'feat/bb-7-work:refs/heads/123-slug');
+      git(
+        f.clone,
+        'push',
+        '-q',
+        `file://${fork}`,
+        'feat/bb-7-work:refs/heads/123-slug',
+      );
       const refs = await fetchBranches(f.clone, authOf(fork), ['123-slug'], {
         '123-slug': 'feat/bb-7-work',
       });
