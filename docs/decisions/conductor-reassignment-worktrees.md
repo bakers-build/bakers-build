@@ -61,7 +61,7 @@ These texts claim the reap covers reassignment and contradict the code above:
 | # | Case | Behaviour | Why |
 |---|---|---|---|
 | 1 | Clean tree, nothing unpushed | Reaped on the old conductor's next pass: `after_done` (for example `ddev delete`), worktree removed (D4). | Nothing to lose; the DDEV project frees RAM and disk now, not at `done`. |
-| 2 | Unpushed commits or uncommitted changes | The work is committed and pushed by D2 when the run is finalized; then case 1. If the push fails, or the work arose outside a run, the worktree is kept, logged and listed by `conductor clean` (D4). | No data loss: deletion needs a clean, pushed tree. |
+| 2 | Unpushed commits or uncommitted changes | The work is committed and pushed by D2 when the run is finalized; then case 1. If the push fails, or the work arose outside a run, the worktree is kept and listed by `conductor clean` (D4); a failed push is also in the run's error log (D2). | No data loss: deletion needs a clean, pushed tree. |
 | 3 | Reassignment during an active run | The server cancels the run; the old conductor hands off its work (D2); the new conductor waits for that while the old one is online (D3). | The new owner starts from the old run's work instead of an empty branch. |
 | 4 | The ticket returns to the original conductor | Reuse and fast-forward; diverged: recorded, not merged; absent: created (D5). | Keeps the DDEV project and local state when it is still there, never merges silently. |
 | 5 | Machine-local preview links and evidence in comments | Not rewritten; a ticket note marks them as local to the old machine (D6). | Rewriting published comments changes the record; a note tells the new owner at the point of change. |
