@@ -98,7 +98,6 @@
     focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus-ring"
     href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">BB-142</a>
-  state_icon: Working
   state_icon_formatted: >-
     <span role="img" aria-label="Working" title="Working" class="inline-flex
     shrink-0 items-center text-text"><svg class="icon inline-block shrink-0"
@@ -129,10 +128,9 @@
     - '3'
     - '5'
     - '6'
-  handoffs:
-    - '1'
-    - '3'
-  handoffs_label: 2 handoffs — spec, comment
+    - '7'
+  ticket_runs: '1'
+  ticket_comments: '1'
 - id: '2'
   created: '2026-05-10T10:00:00+00:00'
   changed: '2026-06-20T11:00:00+00:00'
@@ -171,7 +169,6 @@
     focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus-ring"
     href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">BB-100</a>
-  state_icon: Qualification
   state_icon_formatted: >-
     <span role="img" aria-label="Qualification" title="Qualification"
     class="inline-flex shrink-0 items-center text-text-faint"><svg class="icon
@@ -234,7 +231,6 @@
     focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus-ring"
     href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">BB-110</a>
-  state_icon: Qualification
   state_icon_formatted: >-
     <span role="img" aria-label="Qualification" title="Qualification"
     class="inline-flex shrink-0 items-center text-text-faint"><svg class="icon
@@ -298,7 +294,6 @@
     focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus-ring"
     href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">BB-118</a>
-  state_icon: Plan
   state_icon_formatted: >-
     <span role="img" aria-label="Plan" title="Plan" class="inline-flex shrink-0
     items-center text-text-faint"><svg class="icon inline-block shrink-0"
@@ -323,6 +318,7 @@
   row_accent: ''
   __designbook:
     section: bb_ticket
+  ticket_comments: '4'
 - id: '5'
   created: '2026-05-15T08:45:00+00:00'
   changed: '2026-06-25T17:20:00+00:00'
@@ -368,7 +364,6 @@
     focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus-ring"
     href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">BB-105</a>
-  state_icon: Review
   state_icon_formatted: >-
     <span role="img" aria-label="Review" title="Review" class="inline-flex
     shrink-0 items-center text-text-faint"><svg class="icon inline-block
@@ -430,7 +425,6 @@
     focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus-ring"
     href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">BB-90</a>
-  state_icon: Done
   state_icon_formatted: >-
     <span role="img" aria-label="Done" title="Done" class="inline-flex shrink-0
     items-center text-text-faint"><svg class="icon inline-block shrink-0"
@@ -491,7 +485,6 @@
     focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus-ring"
     href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">BB-145</a>
-  state_icon: Working
   state_icon_formatted: >-
     <span role="img" aria-label="Working" title="Working" class="inline-flex
     shrink-0 items-center text-text"><svg class="icon inline-block shrink-0"
@@ -555,7 +548,6 @@
     focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus-ring"
     href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">BB-146</a>
-  state_icon: Review
   state_icon_formatted: >-
     <span role="img" aria-label="Review" title="Review" class="inline-flex
     shrink-0 items-center text-text-faint"><svg class="icon inline-block
@@ -641,7 +633,6 @@
     focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus-ring"
     href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">NWS-80</a>
-  state_icon: Working
   state_icon_formatted: >-
     <span role="img" aria-label="Working" title="Working" class="inline-flex
     shrink-0 items-center text-text"><svg class="icon inline-block shrink-0"
@@ -668,11 +659,8 @@
     section: bb_ticket
   runs:
     - '4'
-  handoffs:
-    - '4'
-    - '6'
-    - '7'
-  handoffs_label: 3 handoffs — spec, test, review
+  ticket_runs: '9'
+  ticket_comments: '9'
 - id: '10'
   created: '2026-06-11T10:30:00+00:00'
   changed: '2026-06-27T09:45:00+00:00'
@@ -711,7 +699,6 @@
     focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus-ring"
     href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">NWS-81</a>
-  state_icon: Review
   state_icon_formatted: >-
     <span role="img" aria-label="Review" title="Review" class="inline-flex
     shrink-0 items-center text-text-faint"><svg class="icon inline-block
@@ -776,7 +763,6 @@
     focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus-ring"
     href="/?path=/story/designbook-sections-my-work-scenes--ticket-detail">NWS-82</a>
-  state_icon: Qualification
   state_icon_formatted: >-
     <span role="img" aria-label="Qualification" title="Qualification"
     class="inline-flex shrink-0 items-center text-text-faint"><svg class="icon

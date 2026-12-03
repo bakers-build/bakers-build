@@ -38,8 +38,6 @@
   duration_s_formatted: 4210 s
   __designbook:
     section: bb_ticket
-  state_icon: check
-  state_accent: idle
   teaser_items:
     - accent: idle
       cells:
@@ -206,8 +204,8 @@
         value:
           kind: mono
           value: '2026-06-02T09:22:00+00:00'
-  latest_summary: '2'
-  activity: '1'
+  activities: '1'
+  ticket_comments: '1'
 - id: '2'
   created: '2026-06-18T11:05:00+00:00'
   changed: '2026-06-18T11:41:00+00:00'
@@ -247,8 +245,6 @@
   duration_s_formatted: 2160 s
   __designbook:
     section: bb_ticket
-  state_icon: alert-triangle
-  state_accent: critical
   teaser_items:
     - accent: critical
       cells:
@@ -415,7 +411,8 @@
         value:
           kind: mono
           value: '2026-06-18T11:41:00+00:00'
-  latest_summary: '2'
+  activities: '2'
+  ticket_comments: '1'
 - id: '3'
   created: '2026-06-30T15:50:00+00:00'
   changed: '2026-06-30T16:45:00+00:00'
@@ -448,8 +445,6 @@
   started_at_formatted: 12 minutes ago
   __designbook:
     section: bb_ticket
-  state_icon: run
-  state_accent: running
   teaser_items:
     - accent: running
       cells:
@@ -545,8 +540,8 @@
         value:
           kind: mono
           value: '2026-06-30T16:45:00+00:00'
-  latest_summary: '2'
-  activity: '4'
+  activities: '3'
+  ticket_comments: '1'
 - id: '4'
   created: '2026-06-29T15:10:00+00:00'
   changed: '2026-06-29T16:20:00+00:00'
@@ -584,8 +579,6 @@
   duration_s_formatted: 4200 s
   __designbook:
     section: bb_ticket
-  state_icon: check
-  state_accent: idle
   teaser_items:
     - accent: idle
       cells:
@@ -752,7 +745,8 @@
         value:
           kind: mono
           value: '2026-06-29T16:20:00+00:00'
-  latest_summary: '5'
+  activities: '4'
+  ticket_comments: '9'
 - id: '5'
   created: '2026-07-02T09:14:00+00:00'
   changed: '2026-07-02T09:14:00+00:00'
@@ -782,8 +776,6 @@
   conductor_mine: false
   __designbook:
     section: bb_ticket
-  state_icon: lock
-  state_accent: attention
   teaser_items:
     - accent: attention
       cells:
@@ -870,6 +862,8 @@
         value:
           kind: mono
           value: '2026-07-02T09:14:00+00:00'
+  activities: '5'
+  ticket_comments: '1'
 - id: '6'
   created: '2026-07-01T08:20:00+00:00'
   changed: '2026-07-01T08:50:00+00:00'
@@ -901,8 +895,6 @@
   duration_s_formatted: 1800 s
   __designbook:
     section: bb_ticket
-  state_icon: clock
-  state_accent: idle
   teaser_items:
     - accent: idle
       cells:
@@ -1020,7 +1012,8 @@
         value:
           kind: mono
           value: '2026-07-01T08:50:00+00:00'
-  latest_summary: '2'
+  activities: '6'
+  ticket_comments: '1'
 - id: '7'
   created: '2026-07-02T10:00:00+00:00'
   changed: '2026-07-02T10:12:00+00:00'
@@ -1053,8 +1046,6 @@
   duration_s_formatted: 420 s
   __designbook:
     section: bb_ticket
-  state_icon: x-circle
-  state_accent: idle
   teaser_items:
     - accent: idle
       cells:
@@ -1181,4 +1172,5 @@
         value:
           kind: mono
           value: '2026-07-02T10:12:00+00:00'
-  latest_summary: '2'
+  activities: '7'
+  ticket_comments: '1'
