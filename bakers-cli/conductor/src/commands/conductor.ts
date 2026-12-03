@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import {
+  addonEnvSources,
   type BbCommandHost,
   type BbCommandPlugin,
   CommandRunner,
@@ -327,7 +328,10 @@ function logOptsOf(cmd: Command): LogOpts {
  * Every bakers env file, or undefined after printing why one was refused and
  * setting exit 1. The log names each file's keys, never their values.
  */
-function loadSecretsOrFail(logger?: ConductorLogger): EnvFiles | undefined {
+function loadSecretsOrFail(
+  logger?: ConductorLogger,
+  config?: Pick<ConductorFileConfig, 'addon_env' | 'project'>,
+): EnvFiles | undefined {
   try {
     const files = loadEnvFiles();
     for (const [path, values] of Object.entries(files)) {
@@ -337,6 +341,17 @@ function loadSecretsOrFail(logger?: ConductorLogger): EnvFiles | undefined {
         `${path}: ${names.join(', ')} set`,
       );
     }
+    const addons = addonEnvSources(
+      config?.addon_env ?? {},
+      config?.project ?? '',
+      files,
+    );
+    for (const [addon, sources] of Object.entries(addons))
+      for (const [name, source] of Object.entries(sources))
+        logger?.info(
+          { addon, name, source },
+          `${addon}: ${name} from ${source}`,
+        );
     return files;
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
@@ -488,7 +503,7 @@ async function cmdPoll(deps: BbCliDeps, log: LogOpts = {}): Promise<void> {
   const config = await resolveConfig(deps, undefined, true);
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
-  const secrets = loadSecretsOrFail(logger);
+  const secrets = loadSecretsOrFail(logger, config);
   if (!secrets) return;
   if (!(await ensureAuthenticated(config, logger))) return;
   const remote = await resolveRemote(deps, config);
@@ -689,7 +704,7 @@ async function cmdStartForeground(
   }
   delete process.env.BAKERS_RESTART_SINCE;
   // Every start path ends here: detached child, self-restart and update re-exec.
-  const secrets = loadSecretsOrFail(logger);
+  const secrets = loadSecretsOrFail(logger, config);
   if (!secrets) return;
   if (!(await ensureAuthenticated(config, logger))) return;
   const remote = await resolveRemote(deps, config);

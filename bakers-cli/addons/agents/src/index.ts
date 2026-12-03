@@ -1,5 +1,6 @@
 import { loadConductorConfig } from '@bakers-build/conductor';
 import {
+  addonEnvSources,
   type BbCommandPlugin,
   layeredEnv,
   loadEnvFiles,
@@ -24,20 +25,24 @@ const agentsCommand: BbCommandPlugin = {
         const files = loadEnvFiles();
         // No run here: the runtime level is the catalog default's file.
         const runtime = config.catalogs?.runtime?.default ?? 'system';
-        const report = agentReport(config, {
-          sources: (c) =>
-            layeredEnv(
-              {
-                project: config.project,
-                runtime,
-                harness: c.agent.id,
-                alias: c.alias ?? c.agent.id,
-              },
-              files,
-            ).sources,
-          shell: process.env,
-          machineFile: secretsFilePath(),
-        });
+        const report = agentReport(
+          config,
+          {
+            sources: (c) =>
+              layeredEnv(
+                {
+                  project: config.project,
+                  runtime,
+                  harness: c.agent.id,
+                  alias: c.alias ?? c.agent.id,
+                },
+                files,
+              ).sources,
+            shell: process.env,
+            machineFile: secretsFilePath(),
+          },
+          addonEnvSources(config.addon_env ?? {}, config.project, files),
+        );
         process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
       });
   },

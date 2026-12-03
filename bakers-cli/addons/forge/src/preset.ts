@@ -15,5 +15,6 @@ export { mergeWith } from './config.js';
 export const tools: Preset['tools'] = {
   contract: 1,
   tools: FORGE_TOOL_DEFINITIONS,
-  handlers: (options) => import('./tools.js').then((m) => m.toolsFor(options)),
+  handlers: (options, host) =>
+    import('./tools.js').then((m) => m.toolsFor(options, host?.env)),
 };
