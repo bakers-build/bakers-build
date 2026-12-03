@@ -683,7 +683,7 @@ Feature: The ticket list is the nav home
     Then the search is named "Search" and the sort "Sort by"
 
   # The ticket list is a table. Every row on My work is the reader's own, so it
-  # has no Assignee column; Projects › Tickets still shows whose each ticket is.
+  # has no Assignee column; All tickets, a project's and a team's tab still show whose each ticket is.
   Scenario: The ticket table's columns
     Given I am signed in as a member of the "bakers" workspace
     And the ticket "Conductor column fixture" held by the conductor "srv01-bakers" is assigned to me
@@ -695,6 +695,10 @@ Feature: The ticket list is the nav home
     Then the ticket table has the columns "Ticket, State, Conductor, Assignee, Updated"
     When I search the ticket list for "Conductor column fixture"
     Then the ticket "Conductor column fixture" shows its assignee
+    When I visit the full ticket list of the "bakers" workspace
+    Then the ticket table has the columns "Ticket, State, Conductor, Assignee, Updated"
+    When I visit the tickets tab of team "Design Crew"
+    Then the ticket table has the columns "Ticket, State, Conductor, Assignee, Updated"
 
   Scenario: Has sub-tickets
     Given I am signed in as a member of the "bakers" workspace
