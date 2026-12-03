@@ -1,0 +1,177 @@
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ConductorStatus } from '@bakers-build/conductor/contract';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type DaemonDeps, install, status, uninstall } from '../src/install.js';
+
+const row = (o: Partial<ConductorStatus>): ConductorStatus =>
+  ({
+    id: 'c1',
+    project: 'p',
+    label: 'one',
+    status: 'offline',
+    lastSeen: 0,
+    load: 0,
+    workspaceRoot: '/w/one',
+    hostKey: 'host-a',
+    autostart: true,
+    ...o,
+  }) as ConductorStatus;
+
+describe('daemon install/uninstall/status', () => {
+  let root: string;
+  let calls: string[][];
+  let deps: DaemonDeps;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'bakers-daemon-install-'));
+    calls = [];
+    deps = {
+      platform: 'linux',
+      exec: async (file, args) => {
+        calls.push([file, ...args]);
+      },
+      home: join(root, 'home'),
+      env: {
+        PATH: '/usr/bin',
+        HOME: '/home/u',
+        TMPDIR: '/tmp/u',
+        BAKERS_HOME: '/home/u/.bakers',
+        SECRET_TOKEN: 'no',
+      },
+      uid: 501,
+      bakersBin: '/opt/bakers/bin/bakers',
+      statePath: join(root, 'bakers', 'daemon.json'),
+      daemonState: () => 'installed',
+      conductors: async () => [
+        row({}),
+        row({ id: 'c2', autostart: false }),
+        row({ id: 'c3', hostKey: 'host-b' }),
+      ],
+      hostKey: async () => 'host-a',
+    };
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  const state = () => JSON.parse(readFileSync(deps.statePath, 'utf8'));
+  const unit = () =>
+    join(deps.home, '.config', 'systemd', 'user', 'bakers-daemon.service');
+
+  it('linux: writes the user unit, reloads, enables it and hints linger', async () => {
+    const result = await install(deps);
+    expect(calls).toEqual([
+      ['systemctl', '--user', 'daemon-reload'],
+      ['systemctl', '--user', 'enable', '--now', 'bakers-daemon.service'],
+    ]);
+    const text = readFileSync(unit(), 'utf8');
+    expect(text).toContain('ExecStart="/opt/bakers/bin/bakers" daemon run');
+    expect(text).toContain('Environment="BAKERS_HOME=/home/u/.bakers"');
+    expect(text).toContain('Environment="TMPDIR=/tmp/u"');
+    expect(text).not.toContain('SECRET_TOKEN');
+    expect(result.hint).toContain('loginctl enable-linger $USER');
+    expect(state()).toEqual({
+      installed: true,
+      pid: null,
+      last_exit: null,
+      bakers: '/opt/bakers/bin/bakers',
+    });
+    expect(result.installed).toBe(true);
+    expect(result.conductors.map((c) => c.id)).toEqual(['c1']);
+  });
+
+  it('darwin: writes the launch agent and bootstraps it in the gui domain', async () => {
+    deps.platform = 'darwin';
+    await install(deps);
+    const plist = join(
+      deps.home,
+      'Library',
+      'LaunchAgents',
+      'build.bakers.daemon.plist',
+    );
+    expect(calls).toEqual([['launchctl', 'bootstrap', 'gui/501', plist]]);
+    expect(readFileSync(plist, 'utf8')).toContain(
+      '<string>/opt/bakers/bin/bakers</string>',
+    );
+    expect(readdirSync(deps.home)).toEqual(['Library']);
+  });
+
+  it('refuses win32 and writes nothing', async () => {
+    deps.platform = 'win32';
+    await expect(install(deps)).rejects.toThrow(/Linux.*macOS/);
+    expect(calls).toEqual([]);
+    expect(existsSync(deps.home)).toBe(false);
+    expect(existsSync(deps.statePath)).toBe(false);
+  });
+
+  it('refuses without a usable connection and writes nothing', async () => {
+    deps.conductors = async () => {
+      throw new Error("not logged in — run 'bakers auth login'");
+    };
+    await expect(install(deps)).rejects.toThrow(/bakers auth login/);
+    expect(calls).toEqual([]);
+    expect(existsSync(deps.home)).toBe(false);
+  });
+
+  it('uninstall stops only the daemon, removes the unit and never signals a conductor', async () => {
+    await install(deps);
+    calls = [];
+    const kill = vi.spyOn(process, 'kill');
+    const result = await uninstall(deps);
+    expect(calls).toEqual([
+      ['systemctl', '--user', 'disable', '--now', 'bakers-daemon.service'],
+    ]);
+    expect(existsSync(unit())).toBe(false);
+    expect(state().installed).toBe(false);
+    expect(result.installed).toBe(false);
+    expect(kill).not.toHaveBeenCalled();
+  });
+
+  it('darwin uninstall boots the agent out', async () => {
+    deps.platform = 'darwin';
+    await install(deps);
+    calls = [];
+    await uninstall(deps);
+    expect(calls).toEqual([
+      ['launchctl', 'bootout', 'gui/501/build.bakers.daemon'],
+    ]);
+  });
+
+  it('status reports installed, running and the managed conductors', async () => {
+    expect(await status(deps)).toMatchObject({
+      installed: false,
+      running: false,
+    });
+    await install(deps);
+    deps.daemonState = () => 'running';
+    expect(await status(deps)).toEqual({
+      installed: true,
+      running: true,
+      unit: unit(),
+      conductors: [
+        { id: 'c1', label: 'one', project: 'p', workspace_root: '/w/one' },
+      ],
+    });
+  });
+
+  it('status still answers when the server is unreachable', async () => {
+    deps.conductors = async () => {
+      throw new Error('offline');
+    };
+    expect(await status(deps)).toMatchObject({
+      installed: false,
+      conductors: [],
+      error: 'offline',
+    });
+  });
+});

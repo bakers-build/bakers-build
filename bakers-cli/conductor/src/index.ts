@@ -32,3 +32,6 @@ export {
 // re-exported: the engine must not edge an addon (acyclic layer rule).
 export * from './contract.js';
 export { Conductor } from './core/conductor.js';
+// The daemon addon's machine-scope halves: its state file and its remote.
+export { daemonStatePath, readDaemonState } from './process/daemon-state.js';
+export { machineRemote } from './process/machine-remote.js';

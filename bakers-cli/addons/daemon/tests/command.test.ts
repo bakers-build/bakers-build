@@ -1,0 +1,59 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Command } from 'commander';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { registerDaemon } from '../src/index.js';
+import type { DaemonDeps } from '../src/install.js';
+
+describe('bakers daemon', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bakers-daemon-cli-'));
+  const calls: string[][] = [];
+  const deps = (platform: NodeJS.Platform): DaemonDeps => ({
+    platform,
+    exec: async (file, args) => {
+      calls.push([file, ...args]);
+    },
+    home: join(root, 'home'),
+    env: {},
+    uid: 0,
+    bakersBin: '/bin/bakers',
+    statePath: join(root, 'daemon.json'),
+    daemonState: () => 'none',
+    conductors: async () => [],
+    hostKey: async () => '',
+  });
+  const run = async (platform: NodeJS.Platform, sub: string) => {
+    const program = new Command();
+    registerDaemon(program, () => deps(platform));
+    await program.parseAsync(['node', 'bakers', 'daemon', sub]);
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    process.exitCode = undefined;
+  });
+
+  it('install runs the service manager and prints the status and the linger hint', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await run('linux', 'install');
+    expect(calls.at(-1)).toEqual([
+      'systemctl',
+      '--user',
+      'enable',
+      '--now',
+      'bakers-daemon.service',
+    ]);
+    const out = log.mock.calls.join('\n');
+    expect(out).toContain('installed: yes');
+    expect(out).toContain('loginctl enable-linger $USER');
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('exits non-zero with the reason on an unsupported platform', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await run('win32', 'status');
+    expect(process.exitCode).toBe(1);
+    expect(err.mock.calls[0]?.[0]).toMatch(/Linux.*macOS/);
+  });
+});

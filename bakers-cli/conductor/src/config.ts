@@ -452,7 +452,7 @@ async function loadNamedPlugin(
  * already-constructed plugin passes straight through (backward-compat). Either
  * way the kind-guard runs, so a wrong-target descriptor still errors.
  */
-async function resolveSlot<T>(
+export async function resolveSlot<T>(
   value: unknown,
   kind: string,
   configPath: string,
