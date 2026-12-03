@@ -16,7 +16,8 @@ export function systemdUnit(o: UnitOpts): string {
     'Description=bakers.build daemon: starts autostart conductors',
     '',
     '[Service]',
-    `ExecStart=${systemdQuote(o.bakersBin)} daemon run`,
+    // systemd expands $VAR in ExecStart only; $$ is the literal dollar.
+    `ExecStart=${systemdQuote(o.bakersBin.replace(/\$/g, '$$$$'))} daemon run`,
     'Restart=always',
     'KillMode=process',
     ...env,

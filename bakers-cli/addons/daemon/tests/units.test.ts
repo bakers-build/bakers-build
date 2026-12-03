@@ -31,6 +31,15 @@ describe('systemdUnit escaping', () => {
     const u = systemdUnit({ ...o, bakersBin: '/opt/my dir/100%/bakers' });
     expect(u).toContain('ExecStart="/opt/my dir/100%%/bakers" daemon run');
   });
+  it('doubles $ in ExecStart but not in Environment values', () => {
+    const u = systemdUnit({
+      ...o,
+      bakersBin: '/opt/cost$5/bakers',
+      env: { COST: 'a$b' },
+    });
+    expect(u).toContain('ExecStart="/opt/cost$$5/bakers" daemon run');
+    expect(u).toContain('Environment="COST=a$b"');
+  });
 });
 
 describe('launchdPlist', () => {
