@@ -2,12 +2,10 @@
   $fields := $;
   [
     {
-      "component": "bb_theme:list",
+      "component": "bb_theme:table",
       "props": {
-        "layout": "lines"
-      },
-      "slots": {
-        "rows": [$map($fields.listed_tickets, function($id) { { "entity": "bb_ticket.bb_ticket", "view_mode": "list_item", "record": $lookup({"1":0,"2":1,"3":2,"4":3,"5":4,"6":5,"7":6,"8":7,"9":8,"10":9,"11":10}, $string($id)) } })]
+        "columns": $fields.table_columns,
+        "rows": $fields.table_rows
       }
     }
   ]

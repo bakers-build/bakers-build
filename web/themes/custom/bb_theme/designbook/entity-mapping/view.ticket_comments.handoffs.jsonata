@@ -1,0 +1,16 @@
+(
+  $fields := $;
+  [
+    $boolean($fields.handoffs_rows) ? {
+      "component": "bb_theme:zone",
+      "props": {
+        "inset": "none",
+        "gap": "sm",
+        "columns": 1
+      },
+      "slots": {
+        "content": $fields.handoffs_rows
+      }
+    }
+  ]
+)

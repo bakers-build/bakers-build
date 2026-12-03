@@ -13,7 +13,7 @@
         "content": { "component": "bb_theme:rich-text", "props": { "label": "Description", "body": $fields.description } }
       }
     },
-    $boolean($fields.runs) ? {
+    $boolean($fields.ticket_runs) ? {
       "component": "bb_theme:zone",
       "props": {
         "inset": "none",
@@ -22,17 +22,18 @@
       },
       "slots": {
         "heading": "Run history",
-        "content": [$map($fields.runs, function($id) { { "entity": "bb_run.bb_run", "view_mode": "teaser", "record": $lookup({"1":0,"2":1,"3":2,"4":3,"5":4,"6":5,"7":6}, $string($id)) } })]
+        "actions": { "component": "bb_theme:badge", "props": { "tone": $fields.run_summary_tone, "icon": "run", "suffix": $fields.run_summary_suffix, "label": $fields.run_summary } },
+        "content": [$map($fields.ticket_runs, function($id) { { "entity": "view.ticket_runs", "view_mode": "default", "record": $lookup({"1":0,"9":1}, $string($id)) } })]
       }
     },
-    $boolean($fields.handoffs) ? {
+    $boolean($fields.ticket_comments) ? {
       "component": "bb_theme:collapsible",
       "props": {
         "open": false
       },
       "slots": {
-        "label": $fields.handoffs_label,
-        "content": [$map($fields.handoffs, function($id) { { "entity": "bb_comment.bb_comment", "view_mode": "teaser", "record": $lookup({"1":0,"2":1,"3":2,"4":3,"5":4,"6":5,"7":6,"8":7,"9":8,"10":9}, $string($id)) } })]
+        "label": "Handoffs — what the agents wrote",
+        "content": [$map($fields.ticket_comments, function($id) { { "entity": "view.ticket_comments", "view_mode": "handoffs", "record": $lookup({"1":0,"4":2,"9":1}, $string($id)) } })]
       }
     }
   ]
