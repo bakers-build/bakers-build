@@ -156,10 +156,9 @@ export function stagePackage({ dir, readme = 'gen' }, version) {
     // npm pack ships NOTICE only when `files` lists it.
     files: hasNotice ? [...pkg.files, 'NOTICE'] : pkg.files,
     publishConfig: { access: 'public' },
+    homepage: 'https://bakers.build',
     repository: { type: 'git', url: REPO_URL, directory: `bakers-cli/${dir}` },
-    ...(pkg.name === '@bakers-build/bakers'
-      ? { keywords: ['bakers', 'conductor', 'cli', 'agent', 'drupal', 'jsonapi'] }
-      : {}),
+    ...(pkg.keywords ? { keywords: pkg.keywords } : {}),
     ...(pkg.dependencies
       ? { dependencies: rewriteWorkspaceRefs(pkg.dependencies, version) }
       : {}),

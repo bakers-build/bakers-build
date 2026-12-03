@@ -1,7 +1,8 @@
 {
   "name": "@bakers-build/addon-grok",
   "version": "0.0.1",
-  "description": "bakers.build agent plugin for xAI Grok Build, with a real session footprint.",
+  "description": "bakers.build, the open source AI software factory: agent plugin for xAI Grok Build, with a real session footprint.",
+  "keywords": ["software-factory", "ai-software-factory", "open-source", "ticket-driven", "ai-agents", "coding-agents", "grok"],
   "type": "module",
   "license": "MIT",
   "exports": {
