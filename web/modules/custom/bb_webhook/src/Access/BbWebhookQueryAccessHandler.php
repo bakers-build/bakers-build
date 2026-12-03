@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_webhook\Access;
 
+use Drupal\bb_api_key\ServiceAccountProvisioner;
 use Drupal\bb_core\Access\BbGroupScopedAccount;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
 use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
@@ -19,7 +20,9 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 /**
  * Restricts webhook listings to workspaces granting `view bb_webhook`.
  *
- * Single-level `workspace_id IN (…)`, so it maps on entity queries and Views.
+ * A provisioner also lists the webhooks of the groups it owns. Single-level
+ * `workspace_id IN (…) OR group_id IN (…)`, so it maps on entity queries and
+ * Views.
  */
 final class BbWebhookQueryAccessHandler extends QueryAccessHandler {
 
@@ -34,6 +37,7 @@ final class BbWebhookQueryAccessHandler extends QueryAccessHandler {
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly BbWorkspaceReadScopeInterface $readScope,
     private readonly BbRankCapabilityInterface $capability,
+    private readonly ServiceAccountProvisioner $provisioner,
   ) {
     parent::__construct($entity_type, $bundle_info, $event_dispatcher, $current_user);
   }
@@ -50,6 +54,7 @@ final class BbWebhookQueryAccessHandler extends QueryAccessHandler {
       $container->get('entity_type.manager'),
       $container->get('bb_core.workspace_read_scope'),
       $container->get('bb_core.rank_capability'),
+      $container->get(ServiceAccountProvisioner::class),
     );
   }
 
@@ -68,10 +73,15 @@ final class BbWebhookQueryAccessHandler extends QueryAccessHandler {
         $granting[] = (int) $id;
       }
     }
-    if ($granting === []) {
-      return $conditions->alwaysFalse();
+    if ($granting !== []) {
+      $conditions->addCondition('workspace_id', $granting);
     }
-    return $conditions->addCondition('workspace_id', $granting);
+    // A provisioner's own groups; validation keeps them in their workspace.
+    $owned = $this->provisioner->ownedGroupIds($account);
+    if ($owned !== []) {
+      $conditions->addCondition('group_id', $owned)->addCacheTags(['bb_group_list']);
+    }
+    return $conditions->count() === 0 ? $conditions->alwaysFalse() : $conditions;
   }
 
 }

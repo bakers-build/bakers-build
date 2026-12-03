@@ -94,7 +94,10 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
       return [];
     }
     return $this->getSetting('part') === 'links'
-      ? TicketLinkGroups::build($ticket->get('links')->getValue())
+      ? TicketLinkGroups::build(
+        $ticket->get('links')->getValue(),
+        $ticket->get('origin')->access('view') ? (string) $ticket->get('origin')->value : '',
+      )
       : $this->flow($ticket);
   }
 

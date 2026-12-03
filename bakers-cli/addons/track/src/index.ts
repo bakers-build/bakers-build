@@ -50,7 +50,7 @@ const trackCommand: BbCommandPlugin = {
       });
       const { client, auth, baseUrl } =
         await createBbConnectionContext(connection);
-      // Worklogs come from the `tool_api__bakers_worklog_list` MCP tool on the same auth profile.
+      // Worklogs and runs come from MCP tools on the same auth profile.
       const tools = createToolClient({ auth, baseUrl, endpoint: '/mcp' });
       try {
         return await loadEvidence(client, options, tools);

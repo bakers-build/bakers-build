@@ -1551,6 +1551,15 @@ scenes:
                       links:
                         - component: bb_theme:link-group
                           props:
+                            label: Origin
+                            links:
+                              - url: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                title: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                kind: doc
+                        - component: bb_theme:link-group
+                          props:
                             label: Code
                             links:
                               - url: >-
@@ -1826,6 +1835,14 @@ scenes:
                                         value:
                                           kind: mono
                                           value: BB-110, BB-105
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Origin
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: https://gitlab.example.com/bakers/bakers/-/issues/142
                                     - cells:
                                         label:
                                           kind: text
@@ -2169,6 +2186,15 @@ scenes:
                                         label:
                                           kind: text
                                           value: Blocked by
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: —
+                                          emphasis: faint
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Origin
                                           emphasis: faint
                                         value:
                                           kind: text
@@ -2891,6 +2917,15 @@ scenes:
                       links:
                         - component: bb_theme:link-group
                           props:
+                            label: Origin
+                            links:
+                              - url: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                title: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                kind: doc
+                        - component: bb_theme:link-group
+                          props:
                             label: Code
                             links:
                               - url: >-
@@ -3532,6 +3567,14 @@ scenes:
                                           tone: neutral
                                           mono: true
                                           url: /_workspace/1/ticket/5
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Origin
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: https://gitlab.example.com/bakers/bakers/-/issues/142
                       footer:
                         - component: bb_theme:button
                           props:
@@ -3632,6 +3675,15 @@ scenes:
                         view_mode: teaser
                         select: $[ticket_id='1' and type = 'summary'][-1]
                       links:
+                        - component: bb_theme:link-group
+                          props:
+                            label: Origin
+                            links:
+                              - url: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                title: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                kind: doc
                         - component: bb_theme:link-group
                           props:
                             label: Code
@@ -4238,6 +4290,14 @@ scenes:
                                           tone: neutral
                                           mono: true
                                           url: /_workspace/1/ticket/5
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Origin
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: https://gitlab.example.com/bakers/bakers/-/issues/142
                       footer:
                         - component: bb_theme:button
                           props:
@@ -5566,6 +5626,15 @@ scenes:
                       links:
                         - component: bb_theme:link-group
                           props:
+                            label: Origin
+                            links:
+                              - url: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                title: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                kind: doc
+                        - component: bb_theme:link-group
+                          props:
                             label: Code
                             links:
                               - url: >-
@@ -5834,6 +5903,14 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
+                                          value: Origin
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: https://gitlab.example.com/bakers/bakers/-/issues/142
+                                    - cells:
+                                        label:
+                                          kind: text
                                           value: Referenced
                                           emphasis: faint
                                         value:
@@ -6060,6 +6137,15 @@ scenes:
                         view_mode: teaser
                         select: $[ticket_id='1' and type = 'summary'][-1]
                       links:
+                        - component: bb_theme:link-group
+                          props:
+                            label: Origin
+                            links:
+                              - url: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                title: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                kind: doc
                         - component: bb_theme:link-group
                           props:
                             label: Code
@@ -6303,6 +6389,14 @@ scenes:
                                   value:
                                     kind: mono
                                     value: BB-110, BB-105
+                              - cells:
+                                  label:
+                                    kind: text
+                                    value: Origin
+                                    emphasis: faint
+                                  value:
+                                    kind: text
+                                    value: https://gitlab.example.com/bakers/bakers/-/issues/142
                               - cells:
                                   label:
                                     kind: text

@@ -7,6 +7,7 @@
 import {
   type CheckStatus,
   cliToken,
+  envCredential,
   type ForgeBackend,
   type ForgeBackendFactory,
   type ForgePr,
@@ -64,8 +65,8 @@ const factory: ForgeBackendFactory = async (raw, context) => {
     const fixed =
       typeof s.token === 'string'
         ? s.token
-        : typeof s.token_env === 'string'
-          ? process.env[s.token_env]
+        : typeof s.token_env === 'string' && s.token_env
+          ? envCredential(context, 'token_env', s.token_env)
           : undefined;
     if (!fixed)
       throw new Error(

@@ -284,9 +284,24 @@ describe('conductor process host', () => {
       ).rejects.toThrow(/ENOENT/);
     });
 
-    it('resolves once a real child has spawned, and disowns it', async () => {
+    it('rejects with the last line a failing `conductor start` printed', async () => {
+      const script =
+        "console.log('starting'); console.log('failed to start conductor mid: exited with code 1 before its first heartbeat'); process.exit(1)";
+      await expect(
+        defaultSpawn({
+          command: process.execPath,
+          args: ['-e', script],
+          cwd: process.cwd(),
+          env: process.env,
+        }),
+      ).rejects.toThrow(
+        /^failed to start conductor mid: exited with code 1 before its first heartbeat$/,
+      );
+    });
+
+    it('resolves once a real child exits cleanly', async () => {
       // `node -e ''` exits immediately and inherits nothing: the cheapest real
-      // process that proves the `'spawn'` half of the contract.
+      // process that proves the success half of the contract.
       await expect(
         defaultSpawn({
           command: process.execPath,

@@ -30,7 +30,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'bakers_ticket_update',
   label: new TranslatableMarkup('Update a ticket'),
-  description: new TranslatableMarkup('Changes an open ticket’s title, description (Markdown, replaced whole), conductor, assignee (a user UUID, empty to clear), labels (added or removed by name, every other one kept), frozen flag, priority (1 High, 2 Medium, 3 Low, 0 to clear; any other value saves nothing), time estimate (seconds, 0 to clear; a negative value saves nothing), reviewers (added or removed by user UUID), links (upserted by exact URI or removed), environments and referenced tickets (both add-only, existing ones kept), blockers (added or removed by ticket identifier or UUID; an added blocker must be a readable, open ticket of the same project that creates no cycle, else nothing is saved); fields left out keep their values. A closed ticket can no longer be changed. Setting a conductor dispatches a run on the ticket’s current state and fills an empty assignee with the conductor’s owner, also after the assignee is cleared; changing the assignee keeps the conductor. Returns the saved values.'),
+  description: new TranslatableMarkup('Changes an open ticket’s title, description (Markdown, replaced whole), conductor, assignee (a user UUID, empty to clear), labels (added or removed by name, every other one kept), frozen flag, priority (1 High, 2 Medium, 3 Low, 0 to clear; any other value saves nothing), time estimate (seconds, 0 to clear; a negative value saves nothing), origin (the source issue’s absolute http or https URL, empty to clear; any other value saves nothing), reviewers (added or removed by user UUID), links (upserted by exact URI or removed), environments and referenced tickets (both add-only, existing ones kept), blockers (added or removed by ticket identifier or UUID; an added blocker must be a readable, open ticket of the same project that creates no cycle, else nothing is saved); fields left out keep their values. A closed ticket can no longer be changed. Setting a conductor dispatches a run on the ticket’s current state and fills an empty assignee with the conductor’s owner, also after the assignee is cleared; changing the assignee keeps the conductor. Returns the saved values.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   permission: 'view bb_ticket',
@@ -103,6 +103,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       data_type: 'integer',
       label: new TranslatableMarkup('Time estimate'),
       description: new TranslatableMarkup('Estimated effort in seconds, e.g. 23400 for 6h 30m; 0 clears it. A negative value saves nothing.'),
+      required: FALSE,
+    ),
+    'origin' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Origin'),
+      description: new TranslatableMarkup('The source issue the work came from, an absolute http or https URL of at most 2048 characters, trimmed; empty clears it. Any other value saves nothing.'),
       required: FALSE,
     ),
     'environments_add' => new ListInputDefinition(
@@ -314,6 +320,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup('Estimated effort in seconds; null for none.'),
       nullable: TRUE,
     ),
+    'origin' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Origin'),
+      description: new TranslatableMarkup('The saved origin URL, null when absent or not readable.'),
+      nullable: TRUE,
+    ),
     'environments' => new ListOutputDefinition(
       label: new TranslatableMarkup('Environments'),
       description: new TranslatableMarkup('The saved environment names.'),
@@ -410,6 +422,7 @@ final class TicketUpdate extends ToolBase {
     'frozen' => 'frozen',
     'priority' => 'priority',
     'time_estimate' => 'time_estimate',
+    'origin' => 'origin',
     'environments_add' => 'environments',
     'referenced_tickets_add' => 'referenced_tickets',
     'reviewers_add' => 'reviewers',
@@ -430,7 +443,7 @@ final class TicketUpdate extends ToolBase {
       static fn ($value) => $value !== NULL,
     );
     if (!$given) {
-      throw new \InvalidArgumentException('Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, environments to add, referenced tickets to add or blockers to add or remove.');
+      throw new \InvalidArgumentException('Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments to add, referenced tickets to add or blockers to add or remove.');
     }
     $this->assertDisjointLists($given);
     // Closed tickets deny every field edit; say why before the access check.
@@ -456,6 +469,7 @@ final class TicketUpdate extends ToolBase {
       'referenced_tickets_add' => $this->addReferencedTickets(...),
       'blocked_by_add' => $this->addBlockers(...),
       'blocked_by_remove' => $this->removeBlockers(...),
+      'origin' => $this->setOrigin(...),
     ];
     try {
       foreach ($given as $input => $value) {
@@ -500,6 +514,7 @@ final class TicketUpdate extends ToolBase {
       'frozen' => $saved->isFrozen(),
       'priority' => $this->priorityOf($saved),
       'time_estimate' => $this->timeEstimateOf($saved),
+      'origin' => $this->originOf($saved),
       'environments' => array_map(static fn ($env) => (string) $env->label(), $saved->get('environments')->referencedEntities()),
       'referenced_tickets' => array_map(static fn (BbTicketInterface $ref) => $ref->getIdentifier(), $saved->getReferencedTickets()),
       'blocked_by' => $this->blockers($saved),
@@ -527,6 +542,15 @@ final class TicketUpdate extends ToolBase {
     if (array_intersect($this->ticketIds($given['blocked_by_add'] ?? []), $this->ticketIds($given['blocked_by_remove'] ?? []))) {
       throw new \InvalidArgumentException('A blocker is both added and removed.');
     }
+  }
+
+  /**
+   * Sets a checked origin URL, or clears it on empty.
+   *
+   * @throws \InvalidArgumentException
+   */
+  private function setOrigin(BbTicketInterface $ticket, string $url): void {
+    $ticket->set('origin', $this->origin($url));
   }
 
   /**

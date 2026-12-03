@@ -1,7 +1,8 @@
 {
   "name": "@bakers-build/bakers",
   "version": "0.0.1",
-  "description": "bakers.build meta package: the `bakers` plugin-host CLI + all runtime plugins. Global install target.",
+  "description": "bakers.build, the open source AI software factory: meta package: the `bakers` plugin-host CLI + all runtime plugins. Global install target.",
+  "keywords": ["software-factory", "ai-software-factory", "open-source", "ticket-driven", "ai-agents", "coding-agents", "bakers", "cli", "conductor", "drupal"],
   "type": "module",
   "license": "MIT",
   "engines": {

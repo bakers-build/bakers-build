@@ -7,9 +7,12 @@ namespace Drupal\bb_core\Plugin\tool\Tool;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Ticket\TicketInterventions;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Database\Connection;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -20,6 +23,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Lists a readable ticket's viewable runs, newest first, without their logs.
@@ -30,7 +34,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_run_list',
   label: new TranslatableMarkup('List ticket runs'),
-  description: new TranslatableMarkup('Lists the runs of a ticket you can view, newest first: state, the ticket state the run started in, agent, conductor, start time, whether the run is closed, run number and ticket. With restartable: only the runs Restart runs would cancel, all on one page and grouped by ticket: each open, unfrozen ticket’s claimed or running runs and its newest run when that failed. Then machine_id or conductor list the runs on your machine or your machine’s conductor (another owner’s look empty); a ticket lists its runs when you may restart it. Cancel the chosen ones with bakers_run_cancel runs.'),
+  description: new TranslatableMarkup('Lists the runs of a ticket you can view, newest first: state, the ticket state the run started in, agent, conductor, start time, whether the run is closed, run number and ticket. With restartable: only the runs Restart runs would cancel, all on one page and grouped by ticket: each open, unfrozen ticket’s claimed or running runs and its newest run when that failed. Then machine_id or conductor list the runs on your machine or your machine’s conductor (another owner’s look empty); a ticket lists its runs when you may restart it. Cancel the chosen ones with bakers_run_cancel runs. With from and to instead: your own runs that started (or, unstarted, were created) before to and closed at or after from or are still open, oldest first, up to 1000 per page; a ticket or project you cannot read is left out of its row and sets omitted.'),
   operation: ToolOperation::Read,
   permission: 'view bb_run',
   input_definitions: [
@@ -58,10 +62,22 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('List only the runs Restart runs would cancel, without paging.'),
       required: FALSE,
     ),
+    'from' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('From'),
+      description: new TranslatableMarkup('Window start, an ISO 8601 instant with offset; give it with to instead of ticket, machine_id or conductor. The window spans at most 400 days.'),
+      required: FALSE,
+    ),
+    'to' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('To'),
+      description: new TranslatableMarkup('Window end (exclusive), an ISO 8601 instant with offset.'),
+      required: FALSE,
+    ),
     'limit' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Limit'),
-      description: new TranslatableMarkup('Rows per page, 1-100; default 50.'),
+      description: new TranslatableMarkup('Rows per page, 1-100 (1-1000 with from and to); default 50.'),
       required: FALSE,
     ),
     'offset' => new InputDefinition(
@@ -133,6 +149,30 @@ use Drupal\tool\TypedData\OutputDefinition;
             label: new TranslatableMarkup('Ticket title'),
             description: new TranslatableMarkup('The ticket title.'),
           ),
+          'closed_date' => new OutputDefinition(
+            data_type: 'integer',
+            label: new TranslatableMarkup('Closed date'),
+            description: new TranslatableMarkup('Unix time the run was closed, or null while open.'),
+            nullable: TRUE,
+          ),
+          'ticket_uuid' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Ticket UUID'),
+            description: new TranslatableMarkup('The ticket UUID, or null.'),
+            nullable: TRUE,
+          ),
+          'project' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Project'),
+            description: new TranslatableMarkup('The ticket’s project UUID, or null when unreadable.'),
+            nullable: TRUE,
+          ),
+          'project_name' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Project name'),
+            description: new TranslatableMarkup('The project name, or null when unreadable.'),
+            nullable: TRUE,
+          ),
         ],
       ),
     ),
@@ -142,6 +182,11 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('The offset of the next page, or null on the last page and with restartable.'),
       nullable: TRUE,
     ),
+    'omitted' => new OutputDefinition(
+      data_type: 'boolean',
+      label: new TranslatableMarkup('Omitted'),
+      description: new TranslatableMarkup('TRUE when a row left out a ticket or project the caller cannot read.'),
+    ),
   ],
 )]
 final class RunList extends ToolBase {
@@ -150,9 +195,30 @@ final class RunList extends ToolBase {
   use PagedQueryTrait;
 
   /**
+   * Reads the run columns of a time window.
+   */
+  protected Connection $database;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    // ToolBase's constructor is final, so the service is set here.
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->database = $container->get('database');
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
+    if (isset($values['from']) || isset($values['to'])) {
+      if (array_filter(array_intersect_key($values, array_flip(['ticket', 'machine_id', 'conductor', 'restartable'])))) {
+        throw new \InvalidArgumentException('Give from and to without ticket, machine_id, conductor or restartable.');
+      }
+      return $this->windowRuns($values);
+    }
     $ticket_input = (string) ($values['ticket'] ?? '');
     $machine = (string) ($values['machine_id'] ?? '');
     $conductor = (string) ($values['conductor'] ?? '');
@@ -179,6 +245,7 @@ final class RunList extends ToolBase {
     return ExecutableResult::success(new TranslatableMarkup('@count runs found.', ['@count' => count($rows)]), [
       'runs' => $rows,
       'next_offset' => NULL,
+      'omitted' => FALSE,
     ]);
   }
 
@@ -205,6 +272,7 @@ final class RunList extends ToolBase {
     return ExecutableResult::success(new TranslatableMarkup('@count runs found.', ['@count' => count($runs)]), [
       'runs' => $runs,
       'next_offset' => $next,
+      'omitted' => FALSE,
     ]);
   }
 
@@ -216,7 +284,10 @@ final class RunList extends ToolBase {
    */
   private function row(BbRunInterface $run): array {
     $started = $run->get('started_at')->value;
+    $closed_date = $run->get('closed_date')->value;
     $ticket = $run->getTicket();
+    $project = $ticket?->get('project_id')->entity;
+    $project = $project?->access('view', $this->currentUser) ? $project : NULL;
     return [
       'uuid' => $run->uuid(),
       'state' => (string) $run->get('state')->value,
@@ -228,7 +299,142 @@ final class RunList extends ToolBase {
       'number' => (int) $run->id(),
       'ticket' => (string) $ticket?->getIdentifier(),
       'ticket_title' => (string) $ticket?->getTitle(),
+      'closed_date' => $closed_date === NULL ? NULL : (int) $closed_date,
+      'ticket_uuid' => $ticket?->uuid(),
+      'project' => $project?->uuid(),
+      'project_name' => $project?->label(),
     ];
+  }
+
+  /**
+   * One page of the caller's own runs overlapping a time window, oldest first.
+   *
+   * @param array<string, mixed> $values
+   *   The tool input: from, to and paging.
+   *
+   * @throws \InvalidArgumentException
+   */
+  private function windowRuns(array $values): ExecutableResult {
+    $from = self::instant($values['from'] ?? NULL);
+    $to = self::instant($values['to'] ?? NULL);
+    if ($to <= $from || $to - $from > 400 * 86400) {
+      throw new \InvalidArgumentException('Select a window of at most 400 days, from before to.');
+    }
+    // There is deliberately no owner selector.
+    $query = $this->entities()->getStorage('bb_run')->getQuery()->accessCheck(TRUE)
+      ->condition('owner_user_id', $this->currentUser->id());
+    $query->condition($query->orConditionGroup()
+      ->condition('started_at', $to, '<')
+      ->condition($query->andConditionGroup()->notExists('started_at')->condition('created', $to, '<')));
+    $query->condition($query->orConditionGroup()
+      ->condition('closed_date', $from, '>=')
+      ->notExists('closed_date'));
+    [$ids, $next] = $this->page($query->sort('id'), $values, 1000);
+    // Columns, not entities: loading a long history of full runs (logs
+    // included) is the cost this mode exists to avoid. The ids passed the
+    // entity query's access check; the caller owns every one of them.
+    $columns = $ids === [] ? [] : $this->database->select('bb_run', 'r')
+      ->fields('r', [
+        'id', 'uuid', 'state', 'state_at_start', 'agent', 'conductor_id',
+        'started_at', 'closed', 'closed_date', 'ticket_id',
+      ])
+      ->condition('id', $ids, 'IN')
+      ->orderBy('id')
+      ->execute()
+      ->fetchAll(\PDO::FETCH_ASSOC);
+    $tickets = $this->readable('bb_ticket', array_column($columns, 'ticket_id'));
+    $projects = $this->readable('bb_project', array_map(static fn (EntityInterface $ticket) => $ticket->get('project_id')->target_id, $tickets));
+    $conductors = array_filter(array_column($columns, 'conductor_id'));
+    $conductors = $conductors === [] ? [] : $this->entities()->getStorage('bb_conductor')->loadMultiple(array_unique($conductors));
+    $omitted = FALSE;
+    $rows = [];
+    foreach ($columns as $run) {
+      $ticket = $tickets[$run['ticket_id']] ?? NULL;
+      $ticket = $ticket instanceof BbTicketInterface ? $ticket : NULL;
+      $project_id = $ticket?->get('project_id')->target_id;
+      $project = $projects[$project_id] ?? NULL;
+      $omitted = $omitted || $ticket === NULL || ($project === NULL && $project_id !== NULL);
+      $rows[] = $this->windowRow($run, $ticket, $project, $conductors[$run['conductor_id']] ?? NULL);
+    }
+    return ExecutableResult::success(new TranslatableMarkup('@count runs found.', ['@count' => count($rows)]), [
+      'runs' => $rows,
+      'next_offset' => $next,
+      'omitted' => $omitted,
+    ]);
+  }
+
+  /**
+   * The output row of a run read as columns, in the shape of row().
+   *
+   * @param array<string, mixed> $run
+   *   The run's columns.
+   * @param \Drupal\bb_core\Entity\BbTicketInterface|null $ticket
+   *   Its ticket, when readable.
+   * @param \Drupal\Core\Entity\EntityInterface|null $project
+   *   The ticket's project, when readable.
+   * @param \Drupal\Core\Entity\EntityInterface|null $conductor
+   *   Its conductor.
+   *
+   * @return array<string, mixed>
+   *   The row.
+   */
+  private function windowRow(array $run, ?BbTicketInterface $ticket, ?EntityInterface $project, ?EntityInterface $conductor): array {
+    $unix = static fn (mixed $value): ?int => $value === NULL ? NULL : (int) $value;
+    return [
+      'uuid' => $run['uuid'],
+      'state' => (string) $run['state'],
+      'state_at_start' => $run['state_at_start'],
+      'agent' => $run['agent'],
+      'conductor' => $conductor?->uuid(),
+      'started_at' => $unix($run['started_at']),
+      'closed' => (bool) $run['closed'],
+      'number' => (int) $run['id'],
+      'ticket' => (string) $ticket?->getIdentifier(),
+      'ticket_title' => (string) $ticket?->getTitle(),
+      'closed_date' => $unix($run['closed_date']),
+      'ticket_uuid' => $ticket?->uuid(),
+      'project' => $project?->uuid(),
+      'project_name' => $project?->label(),
+    ];
+  }
+
+  /**
+   * Loads the entities of the given ids the caller may view.
+   *
+   * @param string $type
+   *   The entity type.
+   * @param array<int|string|null> $ids
+   *   Ids; NULL entries are skipped.
+   *
+   * @return array<int|string, \Drupal\Core\Entity\ContentEntityInterface>
+   *   Readable entities keyed by id.
+   */
+  private function readable(string $type, array $ids): array {
+    $ids = array_unique(array_filter($ids, static fn ($id) => $id !== NULL));
+    if ($ids === []) {
+      return [];
+    }
+    /** @var array<int|string, \Drupal\Core\Entity\ContentEntityInterface> $entities */
+    $entities = $this->entities()->getStorage($type)->loadMultiple($ids);
+    return array_filter($entities, fn (EntityInterface $entity) => $entity->access('view', $this->currentUser));
+  }
+
+  /**
+   * Parses an ISO 8601 instant with offset to a timestamp.
+   *
+   * @throws \InvalidArgumentException
+   */
+  private static function instant(mixed $value): int {
+    $pattern = '/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/';
+    if (!is_string($value) || !preg_match($pattern, $value, $match)) {
+      throw new \InvalidArgumentException('From and to are ISO 8601 instants with offset.');
+    }
+    $time = new \DateTimeImmutable($value);
+    // PHP rolls invalid fields over (February 30 becomes March 2); refuse them.
+    if ($time->format('Y-m-d\TH:i:s') !== $match[1]) {
+      throw new \InvalidArgumentException('From and to are ISO 8601 instants with offset.');
+    }
+    return $time->getTimestamp();
   }
 
   /**

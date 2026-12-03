@@ -102,8 +102,14 @@ describe('forge-github', () => {
     ).rejects.toThrow(/private_key or private_key_env/);
   });
 
-  it('reads the key from private_key_env', async () => {
-    process.env.BB_TEST_GH_KEY = PEM;
+  const envOf = (values: Record<string, string>) => ({
+    values,
+    sources: {},
+    searched: ['shell', '/h/.bakers/.bakers.env'],
+  });
+
+  it("takes private_key_env's value from the env core resolved, not process.env", async () => {
+    delete process.env.BB_TEST_GH_KEY;
     const { doFetch } = fakeFetch({});
     const b = await factory(
       {
@@ -111,7 +117,36 @@ describe('forge-github', () => {
         private_key: undefined,
         private_key_env: 'BB_TEST_GH_KEY',
       },
-      { home: '/h', fetch: doFetch },
+      { home: '/h', fetch: doFetch, env: envOf({ BB_TEST_GH_KEY: PEM }) },
+    );
+    expect(b.secrets()).toContain(PEM);
+  });
+
+  it('names the variable and the files searched when private_key_env is set nowhere, no value', async () => {
+    process.env.BB_TEST_GH_KEY = PEM;
+    try {
+      const failure = factory(
+        {
+          ...SETTINGS,
+          private_key: undefined,
+          private_key_env: 'BB_TEST_GH_KEY',
+        },
+        { home: '/h', env: envOf({}) },
+      );
+      await expect(failure).rejects.toThrow(
+        /BB_TEST_GH_KEY.*shell.*\.bakers\.env/,
+      );
+      await expect(failure).rejects.not.toThrow(/PRIVATE KEY/);
+    } finally {
+      delete process.env.BB_TEST_GH_KEY;
+    }
+  });
+
+  it('prefers private_key over a private_key_env that is set nowhere', async () => {
+    const { doFetch } = fakeFetch({});
+    const b = await factory(
+      { ...SETTINGS, private_key_env: 'BB_GONE' },
+      { home: '/h', fetch: doFetch, env: envOf({}) },
     );
     expect(b.secrets()).toContain(PEM);
   });

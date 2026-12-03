@@ -112,6 +112,7 @@ RUN pnpm build
 FROM nginx:1.27.5-alpine AS docs
 COPY docker/docs/default.conf /etc/nginx/conf.d/default.conf
 COPY --chmod=0755 docker/docs/marketplace-host.sh /docker-entrypoint.d/40-marketplace-host.sh
+COPY --chmod=0755 docker/docs/robots-host.sh /docker-entrypoint.d/41-robots-host.sh
 COPY --from=docs-build /repo/docs/.vitepress/dist /usr/share/nginx/html
 
 # --- PHPUnit stage (CI merge gate only, never deployed) ---
