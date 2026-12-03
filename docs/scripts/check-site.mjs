@@ -88,6 +88,32 @@ for (const [from, to] of Object.entries(ROUTES)) {
     report(from, `redirect target has a missing anchor: ${to}`)
 }
 
+// Search and share metadata on prod's canonical host, sampled on the landing, a docs page and /de/.
+const SITE = 'https://bakers.build/'
+const REPO = 'https://github.com/bakers-build/bakers-build'
+// The landing's description carries the target terms; /de/ may carry them in title or description.
+const TERMS = { 'index.html': ['open source', 'ticket-driven AI software factory'], 'de/index.html': ['Open Source', 'KI-Softwarefabrik'] }
+for (const file of ['index.html', 'get-started/index.html', 'de/index.html']) {
+  const html = readFileSync(join(DIST, file), 'utf8')
+  const where = '/' + file.replace(/index\.html$/, '')
+  const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1]
+  if (!description) report(where, 'has no meta description')
+  const text = file === 'de/index.html' ? `${html.match(/<title>([^<]*)<\/title>/)?.[1]} ${description}` : description
+  for (const term of TERMS[file] ?? []) if (!text?.includes(term)) report(where, `description lacks "${term}"`)
+  if (!html.includes(`href="${REPO}"`)) report(where, `does not link the repo ${REPO}`)
+  for (const tag of ['og:title', 'og:description', 'og:image', 'og:url', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image'])
+    if (!new RegExp(`<meta (property|name)="${tag}" content="[^"]+"`).test(html)) report(where, `has no ${tag} meta tag`)
+  for (const [, url] of html.matchAll(/<meta (?:property|name)="(?:og:url|og:image|twitter:image)" content="([^"]+)"/g))
+    if (!url.startsWith(SITE)) report(where, `share URL ${url} is not on ${SITE}`)
+  const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1]
+  if (canonical !== SITE + file.replace(/index\.html$/, '')) report(where, `canonical is ${canonical}, expected ${SITE}${file.replace(/index\.html$/, '')}`)
+}
+let robots = ''
+try {
+  robots = readFileSync(join(DIST, 'robots.txt'), 'utf8')
+} catch {}
+if (!robots.includes(`Sitemap: ${SITE}sitemap.xml`)) report('/robots.txt', 'missing or does not list the sitemap')
+
 // The bundled frameworks' MIT notices live only in this file (scripts/third-party.mjs).
 let notices = ''
 try {
