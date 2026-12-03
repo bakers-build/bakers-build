@@ -79,17 +79,7 @@ final class ServiceAccountProvisioner {
     if ($bot !== NULL && $this->creatorId($bot) !== (int) $user->id()) {
       return FALSE;
     }
-    return $team === NULL || (
-      (int) $team->get('owner_user_id')->target_id === (int) $user->id()
-      && (int) $team->get('workspace_id')->target_id === (int) $workspace->id()
-    );
-  }
-
-  /**
-   * Whether the actor is an active service account carrying the flag.
-   */
-  public function isActiveProvisioner(AccountInterface $actor): bool {
-    return $this->activeProvisioner($actor) !== NULL;
+    return $team === NULL || $this->ownsInBoundWorkspace($user, $team);
   }
 
   /**
@@ -100,9 +90,7 @@ final class ServiceAccountProvisioner {
    */
   public function ownsGroup(AccountInterface $actor, BbGroupInterface $group): bool {
     $user = $this->activeProvisioner($actor);
-    return $user !== NULL
-      && (int) $group->get('owner_user_id')->target_id === (int) $user->id()
-      && (int) $group->get('workspace_id')->target_id === $this->boundWorkspaceId($user);
+    return $user !== NULL && $this->ownsInBoundWorkspace($user, $group);
   }
 
   /**
@@ -130,6 +118,14 @@ final class ServiceAccountProvisioner {
   private function activeProvisioner(AccountInterface $actor): ?UserInterface {
     $user = $this->entityTypeManager->getStorage('user')->load($actor->id());
     return $user instanceof UserInterface && $user->isActive() && $this->isProvisioner($user) ? $user : NULL;
+  }
+
+  /**
+   * Whether the service account owns a team or group of its bound workspace.
+   */
+  private function ownsInBoundWorkspace(UserInterface $user, ContentEntityInterface $entity): bool {
+    return (int) $entity->get('owner_user_id')->target_id === (int) $user->id()
+      && (int) $entity->get('workspace_id')->target_id === $this->boundWorkspaceId($user);
   }
 
   /**

@@ -17,17 +17,15 @@ use Drupal\Core\Session\AccountInterface;
 interface BbAnchorGrantInterface {
 
   /**
-   * Whether the account may anchor this row by the target.
+   * Whether the account may anchor this row by the field's target.
    *
    * @param \Drupal\Core\Entity\EntityInterface $entity
    *   The row being validated.
    * @param string $field
    *   The anchor field name.
-   * @param \Drupal\Core\Entity\EntityInterface $target
-   *   The referenced entity.
    * @param \Drupal\Core\Session\AccountInterface $account
    *   The acting account.
    */
-  public function grantsAnchor(EntityInterface $entity, string $field, EntityInterface $target, AccountInterface $account): bool;
+  public function grantsAnchor(EntityInterface $entity, string $field, AccountInterface $account): bool;
 
 }

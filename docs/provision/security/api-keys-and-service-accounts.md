@@ -106,7 +106,7 @@ Secrets appear only in the results of `bakers_service_account_create` and `baker
 
 **Verify:** with the provisioner's credentials, `bakers_service_account_create` on a team it did not create is refused.
 
-**Verify:** with the provisioner's credentials, `POST /jsonapi/bb_webhook/bb_webhook` for a group it did not create answers 403.
+**Verify:** with the provisioner's credentials, `POST /jsonapi/bb_webhook/bb_webhook` for a group it did not create is refused (422) and stores nothing.
 
 ## Scopes and permissions
 

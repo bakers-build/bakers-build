@@ -32,11 +32,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 final class BbWebhookAccessControlHandler extends EntityAccessControlHandler implements EntityHandlerInterface, BbAnchorGrantInterface {
 
   /**
-   * The scope fields a provisioner may set only to one of its own groups.
-   */
-  private const SCOPE_FIELDS = ['workspace_id', 'project_id', 'group_id'];
-
-  /**
    * Constructs a BbWebhookAccessControlHandler.
    */
   public function __construct(
@@ -71,27 +66,20 @@ final class BbWebhookAccessControlHandler extends EntityAccessControlHandler imp
     if ($operation === 'view' && $field_definition->getName() === 'secret') {
       return AccessResult::forbidden('The webhook secret is write-only.');
     }
-    // JSON:API checks submitted fields before validation, so this answers a
-    // provisioner's POST outside its own groups with 403.
-    $webhook = $items?->getEntity();
-    if ($operation === 'edit' && $webhook !== NULL && $webhook->isNew()
-      && in_array($field_definition->getName(), self::SCOPE_FIELDS, TRUE)
-      && $this->provisioner->isActiveProvisioner($account)
-      && !$this->ownGroupGrant($webhook, $account)->isAllowed()) {
-      return AccessResult::forbidden('A provisioner adds webhooks only to groups it owns.')->cachePerUser();
-    }
     return parent::checkFieldAccess($operation, $field_definition, $account, $items);
   }
 
   /**
    * {@inheritdoc}
    */
-  public function grantsAnchor(EntityInterface $entity, string $field, EntityInterface $target, AccountInterface $account): bool {
+  public function grantsAnchor(EntityInterface $entity, string $field, AccountInterface $account): bool {
     return $field === 'workspace_id' && $this->ownGroupGrant($entity, $account)->isAllowed();
   }
 
   /**
-   * Allowed for a group-scoped webhook on a group the provisioner owns.
+   * Allowed for a webhook on a group the provisioner owns.
+   *
+   * BbWebhook::validateScope() keeps a group webhook free of a project.
    */
   private function ownGroupGrant(EntityInterface $webhook, AccountInterface $account): AccessResultInterface {
     $group = $webhook instanceof BbWebhookInterface ? $webhook->get('group_id')->entity : NULL;
@@ -99,8 +87,8 @@ final class BbWebhookAccessControlHandler extends EntityAccessControlHandler imp
       return AccessResult::neutral()->addCacheableDependency($webhook);
     }
     return AccessResult::allowedIf(
-      $webhook->get('project_id')->isEmpty()
-      && (int) $webhook->get('workspace_id')->target_id === (int) $group->get('workspace_id')->target_id
+      // Binds the anchored workspace_id to the group's before validation runs.
+      (int) $webhook->get('workspace_id')->target_id === (int) $group->get('workspace_id')->target_id
       && $this->provisioner->ownsGroup($account, $group)
     )->cachePerUser()->addCacheableDependency($webhook)->addCacheableDependency($group);
   }

@@ -155,7 +155,7 @@ final class BbGroupScopeConstraintValidator extends ConstraintValidator implemen
       return TRUE;
     }
     $handler = $this->entityTypeManager->getAccessControlHandler($entity->getEntityTypeId());
-    return $handler instanceof BbAnchorGrantInterface && $handler->grantsAnchor($entity, $field_name, $target, $this->currentUser);
+    return $handler instanceof BbAnchorGrantInterface && $handler->grantsAnchor($entity, $field_name, $this->currentUser);
   }
 
   /**

@@ -83,7 +83,10 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
   }
 
   /**
-   * Creating a webhook anywhere but on its own group is refused.
+   * Creating a webhook anywhere but on its own group fails validation.
+   *
+   * The token passes create access, so the create fence or the scope
+   * validation refuses the row with 422.
    */
   public function testCannotCreateOutsideOwnGroups(): void {
     $token = $this->sessionToken($this->provisioner);
@@ -99,7 +102,7 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
     ];
     foreach ($denied as $case => $relationships) {
       [$status] = $this->jsonApi('POST', self::PATH, $token, $this->document($relationships));
-      self::assertSame(403, $status, "$case is refused");
+      self::assertSame(422, $status, "$case is refused");
     }
     self::assertSame([], $this->queryIdsAs('bb_webhook', $this->leads['a']), 'nothing was stored');
   }
