@@ -33,6 +33,7 @@ import {
   setDefaultCommandRunner,
   signalVerifiedProcess,
   stemForConfigFile,
+  stopMarkerOf,
   UNKNOWN_VERSION,
   type UpdateCheckOptions,
   updateNotice,
@@ -682,7 +683,10 @@ async function cmdStartForeground(
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
   // A supervisor reads this as "stopped on purpose, do not restart"; a start clears it.
-  const stoppedMarker = join(configHomeOf(checkoutRoot), 'stopped');
+  const stoppedMarker = stopMarkerOf(
+    checkoutRoot,
+    registrationOf(config, checkoutRoot).conductor_name,
+  );
   // A daemon restarts the process on exit 75, so no execve is needed; a
   // daemon stopped or removed since the spawn restarts nothing.
   const supervised = () =>

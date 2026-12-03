@@ -33,8 +33,8 @@ describe('bakers daemon run', () => {
   let listFails: boolean;
   let deps: RunDeps;
 
-  const row = (name: string): ConductorStatus => {
-    const workspaceRoot = join(root, name);
+  const row = (name: string, checkout = name): ConductorStatus => {
+    const workspaceRoot = join(root, checkout);
     mkdirSync(join(workspaceRoot, '.bakers'), { recursive: true });
     return {
       id: `id-${name}`,
@@ -52,9 +52,20 @@ describe('bakers daemon run', () => {
     };
   };
   const marker = (r: ConductorStatus) =>
-    join(r.workspaceRoot, '.bakers', 'stopped');
+    join(
+      r.workspaceRoot,
+      '.bakers',
+      r.conductorName === 'conductor'
+        ? 'stopped'
+        : `stopped.${r.conductorName}`,
+    );
   const state = () => JSON.parse(readFileSync(statePath, 'utf8'));
-  const started = () => spawns.map((s) => s.cwd.split('/').at(-1));
+  /** The variant a spawn selects: `--conductor <name>`, else `conductor`. */
+  const nameOf = (s: DetachedSpawnRequest) =>
+    s.argv.includes('--conductor')
+      ? s.argv[s.argv.indexOf('--conductor') + 1]
+      : 'conductor';
+  const started = () => spawns.map(nameOf);
   /** Advances the clock and fires the timers that are due. */
   const advance = async (ms: number) => {
     now += ms;
@@ -97,7 +108,7 @@ describe('bakers daemon run', () => {
       hostKey: async () => 'host-a',
       spawn: async (req) => {
         spawns.push(req);
-        const id = `id-${req.cwd.split('/').at(-1)}`;
+        const id = `id-${nameOf(req)}`;
         return {
           pid: 1000 + spawns.length,
           exited: new Promise((resolve) => exits.set(id, resolve)),
@@ -276,6 +287,23 @@ describe('bakers daemon run', () => {
     await advance(60_000);
     expect(started()).toEqual(['one', 'two']);
     expect(existsSync(marker(one))).toBe(true);
+  });
+
+  it("one variant's marker neither keeps down nor clears another variant of the checkout", async () => {
+    const main = row('conductor', 'shop');
+    const review = row('review', 'shop');
+    rows = [main, review];
+    await run(deps);
+    expect(started()).toEqual(['conductor', 'review']);
+
+    // The default conductor was stopped on purpose; the review variant crashed.
+    writeFileSync(marker(main), '');
+    exits.get('id-conductor')?.(0);
+    exits.get('id-review')?.(1);
+    await flush();
+    await advance(60_000);
+    expect(started()).toEqual(['conductor', 'review', 'review']);
+    expect(existsSync(marker(main))).toBe(true);
   });
 
   it('after its own restart starts only conductors without a marker', async () => {

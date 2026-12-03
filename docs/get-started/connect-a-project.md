@@ -66,7 +66,7 @@ To change the defaults later, see [Use your client](/get-started/use-your-client
 ```text
 /assets-ai/
 /.bakers/log.txt
-/.bakers/stopped
+/.bakers/stopped*
 /.bakers/connection.config.js
 ```
 

@@ -93,6 +93,22 @@ describe('bakers conductor start --foreground shutdown', () => {
     expect(seenAtRegister).toBe(false);
   });
 
+  it('a variant writes and clears only its own marker', async () => {
+    const bakers = join(home, '.bakers');
+    mkdirSync(bakers, { recursive: true });
+    // The default conductor of this checkout was stopped on purpose.
+    writeFileSync(join(bakers, 'stopped'), '');
+    const config = {
+      ...makeConfig(),
+      config_path: join(home, 'project.review.config.js'),
+    };
+
+    await runForeground(new ShutdownRemote(), { config });
+
+    expect(existsSync(join(bakers, 'stopped'))).toBe(true);
+    expect(existsSync(join(bakers, 'stopped.review'))).toBe(true);
+  });
+
   it('a supervised restart exits 75 and writes no marker', async () => {
     const remote = new ShutdownRemote();
     remote.restartOnTick = true;

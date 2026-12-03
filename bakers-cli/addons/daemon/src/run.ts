@@ -10,7 +10,11 @@ import type {
   DetachedChild,
   DetachedSpawnRequest,
 } from '@bakers-build/conductor';
-import { configHomeOf, UNKNOWN_VERSION } from '@bakers-build/core';
+import {
+  configHomeOf,
+  stopMarkerOf,
+  UNKNOWN_VERSION,
+} from '@bakers-build/core';
 import { RUN_SCOPED, writeState } from './install.js';
 import { nextDelay, selectToStart } from './select.js';
 
@@ -51,7 +55,7 @@ function readState(path: string): State {
 }
 
 const marker = (row: ConductorStatus) =>
-  join(configHomeOf(row.workspaceRoot), 'stopped');
+  stopMarkerOf(row.workspaceRoot, row.conductorName);
 
 const message = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
