@@ -27,8 +27,7 @@ description: Apply this repository's conventions whenever working on Drupal proj
 - Render entities through UI Patterns or Display Builder. Try existing
   modules such as UI Patterns before creating blocks solely for rendering.
 - Render a computed base field in a View through its field formatter: core's
-  `EntityField` handler does this, and Search API does it with the patch from
-  drupal.org issue 3353719 (`patches/`). A custom Views field plugin is not needed.
+  `EntityField` handler does this. A custom Views field plugin is not needed.
 - Render passed render arrays completely.
 - Connect SDC at the lowest owning Twig template, not through parent
   wrappers. Use theme suggestions for variants, not parent CSS selectors.
