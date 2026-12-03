@@ -1233,6 +1233,14 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * More settings keep only the fields the Properties cannot edit.
+   */
+  public function testMoreSettingsOfferOnlyTheExceptionFields(): void {
+    $display = Yaml::decode((string) file_get_contents(dirname(DRUPAL_ROOT) . '/recipes/bakers/config/core.entity_form_display.bb_ticket.bb_ticket.settings.yml'));
+    self::assertEqualsCanonicalizing(['title', 'description', 'env_vars'], array_keys($display['content']));
+  }
+
+  /**
    * Only the approved properties are editable, each with an empty choice.
    */
   public function testTheFourPropertiesAreIdentifiedAndClearable(): void {
