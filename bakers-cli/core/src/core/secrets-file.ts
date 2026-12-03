@@ -146,3 +146,52 @@ export function layeredEnv(
     }
   return { values, sources };
 }
+
+/** The sorted, unique non-empty string values of `*_env` keys at any depth of an addon's options. */
+export function envOptionNames(options: unknown): string[] {
+  const names = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === 'object')
+      for (const [key, child] of Object.entries(value)) {
+        if (/_env$/.test(key) && typeof child === 'string' && child)
+          names.add(child);
+        else walk(child);
+      }
+  };
+  walk(options);
+  return [...names].sort();
+}
+
+/** An addon's resolved `*_env` names: values, per name `shell` or a file path, and every source searched. */
+export interface AddonEnv {
+  values: Record<string, string>;
+  sources: Record<string, string>;
+  searched: string[];
+}
+
+/** An addon's `names` from a non-empty shell value, else the project file, else the machine file. */
+export function addonEnv(
+  names: readonly string[],
+  project: string,
+  files: EnvFiles,
+  shell: Readonly<Record<string, string | undefined>> = process.env,
+  home?: string,
+): AddonEnv {
+  const key = { project, runtime: '', harness: '', alias: '' };
+  const layered = layeredEnv(key, files, home);
+  const values: Record<string, string> = {};
+  const sources: Record<string, string> = {};
+  for (const name of names) {
+    const fromShell = shell[name];
+    const value = fromShell || layered.values[name];
+    if (!value) continue;
+    values[name] = value;
+    sources[name] = fromShell ? 'shell' : (layered.sources[name] as string);
+  }
+  return {
+    values,
+    sources,
+    searched: ['shell', ...envLayerPaths(key, home).reverse()],
+  };
+}

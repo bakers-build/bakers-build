@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  addonEnv,
   envLayerPaths,
+  envOptionNames,
   envsDir,
   layeredEnv,
   loadEnvFiles,
@@ -237,5 +239,106 @@ describe('layered env files', () => {
       values: {},
       sources: {},
     });
+  });
+});
+
+describe('addon env', () => {
+  const home = () => mkdtempSync(join(tmpdir(), 'bakers-addon-env-'));
+  const put = (path: string, text: string) => {
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, text, { mode: 0o600 });
+    chmodSync(path, 0o600);
+  };
+  const machine = (h: string) => join(h, '.bakers/.bakers.env');
+  const project = (h: string) =>
+    join(h, '.bakers/envs/project/.bakers-bakers.env');
+
+  it('names the non-empty string values of *_env keys at any depth', () => {
+    expect(
+      envOptionNames({
+        backend: { with: { token_env: 'A' } },
+        x_env: 'B',
+        list: [{ y_env: 'A' }],
+        y: 'C',
+        z_env: '',
+        n_env: 1,
+      }),
+    ).toEqual(['A', 'B']);
+    expect(envOptionNames(undefined)).toEqual([]);
+  });
+
+  it('takes a machine-file value and names the file as its source', () => {
+    const h = home();
+    put(machine(h), 'BB_X=m\n');
+    const env = addonEnv(['BB_X'], 'bakers', loadEnvFiles(h), {}, h);
+    expect(env.values).toEqual({ BB_X: 'm' });
+    expect(env.sources).toEqual({ BB_X: machine(h) });
+  });
+
+  it('lets the project file win over the machine file, ignoring runtime and agent files', () => {
+    const h = home();
+    put(machine(h), 'BB_X=m\nBB_Y=m\n');
+    put(project(h), 'BB_X=p\n');
+    put(join(h, '.bakers/envs/runtime/.bakers-system.env'), 'BB_Y=r\n');
+    put(join(h, '.bakers/envs/agent/.bakers-claude.env'), 'BB_Y=h\n');
+    const env = addonEnv(['BB_X', 'BB_Y'], 'bakers', loadEnvFiles(h), {}, h);
+    expect(env.values).toEqual({ BB_X: 'p', BB_Y: 'm' });
+    expect(env.sources).toEqual({ BB_X: project(h), BB_Y: machine(h) });
+  });
+
+  it('lets a non-empty shell value win over every file, an empty one not', () => {
+    const h = home();
+    put(machine(h), 'BB_X=m\nBB_Y=m\n');
+    put(project(h), 'BB_X=p\n');
+    const env = addonEnv(
+      ['BB_X', 'BB_Y'],
+      'bakers',
+      loadEnvFiles(h),
+      { BB_X: 's', BB_Y: '' },
+      h,
+    );
+    expect(env.values).toEqual({ BB_X: 's', BB_Y: 'm' });
+    expect(env.sources).toEqual({ BB_X: 'shell', BB_Y: machine(h) });
+  });
+
+  it('returns only the requested names and leaves an unset one out', () => {
+    const h = home();
+    put(machine(h), 'BB_X=m\nOTHER=o\n');
+    const env = addonEnv(
+      ['BB_X', 'BB_GONE'],
+      'bakers',
+      loadEnvFiles(h),
+      {},
+      h,
+    );
+    expect(env.values).toEqual({ BB_X: 'm' });
+    expect(env.sources).toEqual({ BB_X: machine(h) });
+  });
+
+  it('lists shell, the project file and the machine file as searched', () => {
+    expect(addonEnv([], 'bakers', {}, {}, '/h').searched).toEqual([
+      'shell',
+      '/h/.bakers/envs/project/.bakers-bakers.env',
+      '/h/.bakers/.bakers.env',
+    ]);
+    expect(addonEnv([], 'a/b', {}, {}, '/h').searched).toEqual([
+      'shell',
+      '/h/.bakers/.bakers.env',
+    ]);
+  });
+
+  it('defaults to process.env and never writes it', () => {
+    const h = home();
+    put(machine(h), 'BB_ADDON_ENV_PROBE=m\n');
+    const before = { ...process.env };
+    const env = addonEnv(
+      ['BB_ADDON_ENV_PROBE'],
+      'bakers',
+      loadEnvFiles(h),
+      undefined,
+      h,
+    );
+    expect(env.values).toEqual({ BB_ADDON_ENV_PROBE: 'm' });
+    expect(process.env).toEqual(before);
   });
 });
