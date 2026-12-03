@@ -27,6 +27,7 @@ export const SITE_TOOLS: readonly string[] = [
   'bakers_user_search',
   'bakers_team_members',
   'bakers_conductor_list',
+  'bakers_conductor_update',
 ];
 
 /** The site tools that change a ticket; a successful call signals `bakers ui`. */
