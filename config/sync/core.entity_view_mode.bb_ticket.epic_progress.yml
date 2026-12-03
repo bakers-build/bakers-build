@@ -1,0 +1,11 @@
+uuid: ef395a79-01c2-4941-8bb6-4b64e17d5674
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_ticket.epic_progress
+label: 'Epic progress'
+description: 'An epic with the progress of its direct children.'
+targetEntityType: bb_ticket
+cache: true

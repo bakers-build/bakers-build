@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_comment.context_previous
+label: 'Previous comment link'
+description: 'The comment as the previous link of the comment inspector.'
+targetEntityType: bb_comment
+cache: true

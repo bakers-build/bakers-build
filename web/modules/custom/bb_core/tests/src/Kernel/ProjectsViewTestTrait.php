@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\views\Views;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use Symfony\Component\Routing\Route;
 use Symfony\Component\Yaml\Yaml;
 
 /**
@@ -112,16 +118,19 @@ trait ProjectsViewTestTrait {
     // The repository root, seven levels above this file.
     $dir = dirname(__DIR__, 7) . '/config/sync/';
     $manager = $this->container->get('entity_type.manager');
-    foreach ([
-      'entity_view_mode' => "core.entity_view_mode.$entity_type_id.$mode",
-      'entity_view_display' => "core.entity_view_display.$entity_type_id.$entity_type_id.$mode",
-    ] as $storage_id => $name) {
-      $data = Yaml::parseFile($dir . $name . '.yml');
-      self::assertIsArray($data, "$name did not parse as a YAML mapping.");
-      unset($data['uuid']);
-      $storage = $manager->getStorage($storage_id);
-      if ($storage->load($data['id']) === NULL) {
-        $storage->create($data)->save();
+    // A mode may exist for one bundle only, e.g. the review row of comments.
+    $files = ['entity_view_mode' => [$dir . "core.entity_view_mode.$entity_type_id.$mode.yml"]];
+    $files['entity_view_display'] = glob($dir . "core.entity_view_display.$entity_type_id.*.$mode.yml") ?: [];
+    self::assertNotSame([], $files['entity_view_display'], "No display of $entity_type_id.$mode in config/sync.");
+    foreach ($files as $storage_id => $paths) {
+      foreach ($paths as $path) {
+        $data = Yaml::parseFile($path);
+        self::assertIsArray($data, "$path did not parse as a YAML mapping.");
+        unset($data['uuid']);
+        $storage = $manager->getStorage($storage_id);
+        if ($storage->load($data['id']) === NULL) {
+          $storage->create($data)->save();
+        }
       }
     }
   }
@@ -160,6 +169,22 @@ trait ProjectsViewTestTrait {
       $ids[] = (string) $row->_entity->id();
     }
     return $ids;
+  }
+
+  /**
+   * Puts a request for the entity's page on the stack.
+   *
+   * Views placed in a display read their argument from the route, so a view
+   * builder render outside a request needs one.
+   */
+  protected function onEntityRoute(EntityInterface $entity): void {
+    $parameter = $entity->getEntityTypeId();
+    $request = Request::create('/' . $parameter . '/' . $entity->id());
+    $request->attributes->set(RouteObjectInterface::ROUTE_NAME, 'entity.' . $parameter . '.canonical');
+    $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, new Route('/' . $parameter . '/{' . $parameter . '}'));
+    $request->attributes->set($parameter, $entity);
+    $request->setSession(new Session(new MockArraySessionStorage()));
+    $this->container->get('request_stack')->push($request);
   }
 
 }

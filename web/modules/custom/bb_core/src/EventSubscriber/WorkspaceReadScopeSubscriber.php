@@ -22,9 +22,8 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * `entity.query_access.<type>` events, so non-bakers.build types are never
  * touched.
  *
- * Narrowing is `AND(<original>, <ours>)` because appending to `OR` widens, and
- * conditions stay single-level because Views maps a traversal onto the wrong
- * column.
+ * Narrowing is `AND(<original>, <ours>)` because appending to `OR` widens.
+ * The child types' one-hop traversal reaches Views through BbViewsQueryAlter.
  *
  * @see \Drupal\bb_core\Access\BbWorkspaceReadScope
  * @see bb_core_jsonapi_entity_filter_access()
@@ -167,31 +166,6 @@ final class WorkspaceReadScopeSubscriber implements EventSubscriberInterface {
   }
 
   /**
-   * The entity types whose rule contains a traversing condition field.
-   *
-   * Derived from the rule map rather than listed, so the Views guard that reads
-   * it keeps holding when the ticket anchor grows and the child types inherit
-   * another traversal. A traversing condition is mapped
-   * onto the wrong column by ViewsQueryAlter, so a View over one of these types
-   * must stay gated on `administer bakers`.
-   *
-   * @return array<string>
-   *   The entity type ids.
-   */
-  public static function traversingEntityTypeIds(): array {
-    $traversing = [];
-    foreach (self::rules() as $entity_type_id => $rule) {
-      foreach ($rule['terms'] as [$field]) {
-        if (str_contains($field, '.')) {
-          $traversing[] = $entity_type_id;
-          break;
-        }
-      }
-    }
-    return $traversing;
-  }
-
-  /**
    * The per-entity-type rule map.
    *
    * A rule is a conjunction plus a list of (field, id set) terms. `bb_ticket`
@@ -230,9 +204,7 @@ final class WorkspaceReadScopeSubscriber implements EventSubscriberInterface {
         'terms' => [['workspace_id', self::SET_WORKSPACES]],
       ],
       // Shared vocabulary, but per workspace: every workspace carries its own
-      // `work:code`. Single-level, so it maps correctly on the
-      // entity-query and the Views surface alike, and traversingEntityTypeIds()
-      // stays unchanged.
+      // `work:code`.
       'bb_term' => [
         'conjunction' => 'OR',
         'terms' => [['workspace_id', self::SET_WORKSPACES]],

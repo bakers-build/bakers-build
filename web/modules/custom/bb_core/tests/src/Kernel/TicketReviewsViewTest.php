@@ -15,13 +15,14 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * The sidebar Reviews block: Write a review and one state widget per review.
+ * The sidebar Reviews: Write a review, and the `reviews` view of entries.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
-final class BbTicketReviewsSourceTest extends KernelTestBase {
+final class TicketReviewsViewTest extends KernelTestBase {
 
   use OgScopeFixtureTrait;
+  use ProjectsViewTestTrait;
   use ReviewStateTrait;
   use UserCreationTrait;
 
@@ -33,7 +34,7 @@ final class BbTicketReviewsSourceTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'link', 'text', 'filter', 'island',
+    'field', 'og', 'link', 'text', 'filter', 'island', 'views',
     'ui_patterns',
     'bb_core',
   ];
@@ -49,29 +50,48 @@ final class BbTicketReviewsSourceTest extends KernelTestBase {
     ] as $type) {
       $this->installEntitySchema($type);
     }
-    $this->installConfig(['system', 'user']);
+    $this->installConfig(['system', 'user', 'views']);
     $this->installOgScopeFixture();
     $this->createUser();
     $this->container->get('router.builder')->rebuild();
+    $this->installShippedView('views.view.ticket_comments');
   }
 
   /**
-   * An assigned reviewer gets the block with Write a review and no entries.
+   * An assigned reviewer gets Write a review and no entries.
    */
   public function testAssignedReviewerGetsWriteReviewOnly(): void {
     $actors = $this->actors();
     $this->setCurrentUser($actors['reviewer']);
-    $block = $this->build($actors['ticket']);
-    self::assertSame('bb_theme:zone', $block['#component'] ?? NULL);
-    self::assertSame('Reviews', $block['#slots']['heading']['#plain_text'] ?? NULL);
-    $write = $block['#slots']['actions']['write'] ?? [];
+    $write = $this->write($actors['ticket'])['write'] ?? [];
     self::assertSame('Write a review', $write['#props']['label'] ?? NULL);
     self::assertStringContainsString('/review/add', (string) ($write['#props']['href'] ?? ''));
-    self::assertSame([], $this->entries($block));
+    self::assertSame([], $this->entries($actors['ticket']));
   }
 
   /**
-   * A reader without a visible review gets no block at all.
+   * Entries are oldest first, then by id.
+   */
+  public function testEntriesAreOldestFirst(): void {
+    $actors = $this->actors();
+    $this->setCurrentUser($actors['reviewer']);
+    $late = $this->createReview($actors['ticket'], $actors['reviewer']);
+    $late->set('created', 3000)->save();
+    $tie = $this->createReview($actors['ticket'], $actors['reviewer']);
+    $tie->set('created', 1000)->save();
+    $early = $this->createReview($actors['ticket'], $actors['reviewer']);
+    $early->set('created', 1000)->save();
+
+    self::assertSame(
+      [(string) $tie->id(), (string) $early->id(), (string) $late->id()],
+      array_map('strval', array_keys($this->entries($actors['ticket']))),
+    );
+  }
+
+  /**
+   * A reader without a visible review gets neither entries nor Write.
+   *
+   * The zone then has nothing to show and renders nothing.
    */
   public function testNoBlockWithoutContentForTheViewer(): void {
     $actors = $this->actors();
@@ -79,7 +99,8 @@ final class BbTicketReviewsSourceTest extends KernelTestBase {
     $this->createReview($actors['ticket'], $actors['reviewer']);
     foreach (['assignee', 'other'] as $name) {
       $this->setCurrentUser($actors[$name]);
-      self::assertSame([], array_filter($this->build($actors['ticket']), static fn($key): bool => !str_starts_with((string) $key, '#'), ARRAY_FILTER_USE_KEY), $name);
+      self::assertSame([], $this->entries($actors['ticket']), $name);
+      self::assertArrayNotHasKey('write', $this->write($actors['ticket']), $name);
     }
   }
 
@@ -90,7 +111,7 @@ final class BbTicketReviewsSourceTest extends KernelTestBase {
     $actors = $this->actors();
     $this->setCurrentUser($actors['reviewer']);
     $draft = $this->createReview($actors['ticket'], $actors['reviewer']);
-    $entry = $this->entries($this->build($actors['ticket']))[(string) $draft->id()] ?? [];
+    $entry = $this->entries($actors['ticket'])[(string) $draft->id()] ?? [];
     self::assertSame('draft', (string) ($entry['#props']['attributes']['data-bakers-review'] ?? ''));
     self::assertSame('reviewer', $entry['#slots']['content']['author']['#props']['display_name'] ?? NULL);
     self::assertSame($this->formatted((int) $draft->get('changed')->value), $entry['#slots']['content']['author']['#props']['subtitle'] ?? NULL);
@@ -111,14 +132,14 @@ final class BbTicketReviewsSourceTest extends KernelTestBase {
     $this->applyReviewTransition($review, 'submit');
     $review->save();
 
-    $author = $this->entries($this->build($actors['ticket']))[(string) $review->id()] ?? [];
+    $author = $this->entries($actors['ticket'])[(string) $review->id()] ?? [];
     self::assertSame([], $this->transitions($author));
     self::assertSame('Submitted', $this->widget($author)['actions']['state']['#props']['label'] ?? NULL);
     self::assertArrayNotHasKey('edit', $author['#slots']['content']['controls']['#slots']['content']);
     self::assertSame($this->formatted((int) $this->reloadReview($review)->get('submitted_at')->value), $author['#slots']['content']['author']['#props']['subtitle'] ?? NULL);
 
     $this->setCurrentUser($actors['assignee']);
-    $assignee = $this->entries($this->build($actors['ticket']))[(string) $review->id()] ?? [];
+    $assignee = $this->entries($actors['ticket'])[(string) $review->id()] ?? [];
     self::assertSame(['accept', 'reject'], $this->transitions($assignee));
     self::assertStringContainsString(
       '/comment/' . $review->id() . '/review/transition',
@@ -126,7 +147,7 @@ final class BbTicketReviewsSourceTest extends KernelTestBase {
     );
 
     $this->setCurrentUser($actors['other']);
-    self::assertArrayNotHasKey((string) $review->id(), $this->entries($this->build($actors['ticket'])));
+    self::assertArrayNotHasKey((string) $review->id(), $this->entries($actors['ticket']));
   }
 
   /**
@@ -144,12 +165,12 @@ final class BbTicketReviewsSourceTest extends KernelTestBase {
 
     foreach (['assignee', 'reviewer'] as $name) {
       $this->setCurrentUser($actors[$name]);
-      $entry = $this->entries($this->build($actors['ticket']))[(string) $review->id()] ?? [];
+      $entry = $this->entries($actors['ticket'])[(string) $review->id()] ?? [];
       self::assertSame('Rejected', $this->widget($entry)['actions']['state']['#props']['label'] ?? NULL, $name);
       self::assertSame([], $this->transitions($entry));
     }
     $this->setCurrentUser($actors['other']);
-    self::assertArrayNotHasKey((string) $review->id(), $this->entries($this->build($actors['ticket'])));
+    self::assertArrayNotHasKey((string) $review->id(), $this->entries($actors['ticket']));
   }
 
   /**
@@ -166,11 +187,17 @@ final class BbTicketReviewsSourceTest extends KernelTestBase {
     $review->save();
 
     $this->setCurrentUser($actors['other']);
-    $entry = $this->entries($this->build($actors['ticket']))[(string) $review->id()] ?? [];
+    $entry = $this->entries($actors['ticket'])[(string) $review->id()] ?? [];
     self::assertSame('accepted', (string) ($entry['#props']['attributes']['data-bakers-review'] ?? ''));
     self::assertSame('Accepted', $this->widget($entry)['actions']['state']['#props']['label'] ?? NULL);
     self::assertSame('running', $this->widget($entry)['actions']['state']['#props']['tone'] ?? NULL, 'Accepted reads green.');
     self::assertSame([], $this->transitions($entry));
+
+    $outsider = $this->createUser(['view bb_comment'], 'outsider');
+    self::assertInstanceOf(UserInterface::class, $outsider);
+    $this->setCurrentUser($outsider);
+    self::assertFalse($actors['ticket']->access('view', $outsider));
+    self::assertSame([], $this->entries($actors['ticket']), 'A viewer who cannot see the ticket sees none of its reviews.');
   }
 
   /**
@@ -183,7 +210,7 @@ final class BbTicketReviewsSourceTest extends KernelTestBase {
     $review = $this->createReview($actors['ticket'], $actors['assignee']);
     $this->applyReviewTransition($review, 'submit');
     $review->save();
-    $entries = $this->entries($this->build($actors['ticket']));
+    $entries = $this->entries($actors['ticket']);
     self::assertSame([(string) $review->id()], array_map('strval', array_keys($entries)));
     self::assertSame(['accept', 'reject'], $this->transitions($entries[(string) $review->id()]));
   }
@@ -203,24 +230,32 @@ final class BbTicketReviewsSourceTest extends KernelTestBase {
     $this->setCurrentUser($guest);
     self::assertTrue($actors['ticket']->access('view', $guest));
     $draft = $this->createReview($actors['ticket'], $guest);
-    self::assertArrayHasKey((string) $draft->id(), $this->entries($this->build($actors['ticket'])));
+    self::assertArrayHasKey((string) $draft->id(), $this->entries($actors['ticket']));
   }
 
   /**
-   * The block's entries keyed by review id.
-   *
-   * @param array<string, mixed> $block
-   *   The block render array.
+   * The `reviews` display's rows as entries, keyed by review id, in order.
    *
    * @return array<int|string, array<string, mixed>>
    *   The entries.
    */
-  private function entries(array $block): array {
-    return array_filter(
-      $block['#slots']['content'] ?? [],
-      static fn($key): bool => !str_starts_with((string) $key, '#'),
-      ARRAY_FILTER_USE_KEY,
-    );
+  private function entries(BbTicketInterface $ticket): array {
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_comment');
+    $entries = [];
+    foreach ($this->viewResultIds('ticket_comments', [(string) $ticket->id()], 'reviews') as $id) {
+      $entries[$id] = $this->source('bb_review_entry', $storage->load($id));
+    }
+    return $entries;
+  }
+
+  /**
+   * The Write a review action for the current user, keyed `write` if allowed.
+   *
+   * @return array<string, mixed>
+   *   The action render array.
+   */
+  private function write(BbTicketInterface $ticket): array {
+    return $this->source('bb_review_write', $ticket);
   }
 
   /**
@@ -368,18 +403,18 @@ final class BbTicketReviewsSourceTest extends KernelTestBase {
   }
 
   /**
-   * Renders the ticket reviews source for the current user.
+   * Renders a slot source for one entity as the current user.
    *
    * @return array<string, mixed>
    *   The slot payload.
    */
-  private function build(BbTicketInterface $ticket): array {
+  private function source(string $source_id, ?EntityInterface $entity): array {
     $schema = $this->container->get('plugin.manager.ui_patterns_prop_type')
       ->getDefinition('slot')['schema'];
     $source = $this->container->get('plugin.manager.ui_patterns_source')
-      ->createInstance('bb_ticket_reviews', SourcePluginBase::buildConfiguration('slot', $schema, ['source' => []], []));
+      ->createInstance($source_id, SourcePluginBase::buildConfiguration('slot', $schema, ['source' => []], []));
     self::assertInstanceOf(SourcePluginBase::class, $source);
-    $source->setContextValue('entity', $ticket);
+    $source->setContextValue('entity', $entity);
     $value = $source->getPropValue();
     self::assertIsArray($value);
     return $value;

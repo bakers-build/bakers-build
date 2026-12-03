@@ -663,7 +663,10 @@ final class ProjectBoardFacetsTest extends KernelTestBase {
    */
   private function unhealthyIds(): array {
     $this->container->get('current_user')->setAccount($this->reader);
-    return array_map(static fn ($item): int => (int) $item->ticket->id(), $this->container->get('bb_core.project_health')->attention($this->project));
+    $ids = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->getQuery()->accessCheck(TRUE)
+      ->condition('project_id', $this->project->id())->condition('closed', 0)
+      ->condition('health', ['warning', 'critical'], 'IN')->execute();
+    return array_map('intval', array_values($ids));
   }
 
   /**

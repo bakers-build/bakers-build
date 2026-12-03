@@ -2,10 +2,8 @@
  * sync-to generator — core.entity_view_display.bb_project.bb_project.epics
  *
  * Authored for BB-628 from `entity-mapping/bb_project.bb_project.epics.jsonata`.
- * Binds the SDC components bb_theme:empty-state and bb_theme:list to
- * bb_project.epics. Inspector Epics list only. The project `full` display
- * places this list in the trailing inspector. The list is
- * `bb_project_overview` section `epics`.
+ * Binds bb_theme:zone to bb_project.epics: the Epics heading over the
+ * `project_overview` view block `epics`, whose rows are bb_ticket.epic_progress.
  *
  * THE SHIPPED YAML IS THE SAVED FORM (see README.md): `content` and `hidden`
  * are materialised from bb_project's fields on first save and re-exported
@@ -29,12 +27,20 @@
       "profile": "default",
       "sources": [
         {
-          "source_id": "bb_project_overview",
+          "source_id": "component",
           "source": {
-            "section": "epics",
-            "context_mapping": { "entity": "entity" }
+            "component": {
+              "component_id": "bb_theme:zone",
+              "variant_id": null,
+              "props": { "inset": { "source_id": "select", "source": { "value": "none" } }, "gap": { "source_id": "select", "source": { "value": "sm" } } },
+              "slots": {
+                "heading": { "sources": [{ "source_id": "token", "source": { "value": "Epics" }, "node_id": "project_epics_heading" }] },
+
+                "content": { "sources": [{ "source_id": "block", "source": { "plugin_id": "views_block:project_overview-epics" }, "node_id": "project_epics_list" }] }
+              }
+            }
           },
-          "node_id": "overview_epics"
+          "node_id": "project_epics"
         }
       ]
     }

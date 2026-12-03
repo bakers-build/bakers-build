@@ -1,0 +1,38 @@
+uuid: 0653941e-5361-463f-8ea4-a9adb81d0406
+langcode: en
+status: true
+dependencies:
+  config:
+    - bb_core.bb_comment_type.bb_comment
+    - core.entity_view_mode.bb_comment.context_previous
+  module:
+    - display_builder
+third_party_settings:
+  display_builder:
+    profile: default
+    sources:
+      -
+        source_id: bb_comment_context_link
+        source:
+          direction: previous
+          context_mapping:
+            entity: entity
+        node_id: context_previous
+id: bb_comment.bb_comment.context_previous
+targetEntityType: bb_comment
+bundle: bb_comment
+mode: context_previous
+content: {  }
+hidden:
+  author: true
+  author_color: true
+  author_initials: true
+  author_name: true
+  body: true
+  created: true
+  decided_at: true
+  decided_by: true
+  review_state: true
+  search_api_excerpt: true
+  submitted_at: true
+  type: true

@@ -438,6 +438,14 @@ ui_patterns_source.bb_field:
       type: field.formatter.settings.[%parent.type]
       label: 'Formatter settings'
 
+ui_patterns_source.bb_htmx_refresh:
+  type: mapping
+  label: 'Source: bakers.build HTMX zone refresh'
+  mapping:
+    zone:
+      type: string
+      label: 'Zone element id'
+
 ui_patterns_source.bb_workspace_switcher:
   type: ignore
   label: 'Source: bakers.build workspace switcher props'

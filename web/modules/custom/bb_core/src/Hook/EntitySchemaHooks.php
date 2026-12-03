@@ -150,12 +150,49 @@ final class EntitySchemaHooks {
       'help' => new TranslatableMarkup('Adds the shared inbox icon to the configured empty text.'),
       'area' => ['id' => 'bb_empty'],
     ];
+    $data['views']['bb_note'] = [
+      'title' => new TranslatableMarkup('Note with configured text'),
+      'help' => new TranslatableMarkup('The configured text as a note with a lead and a tone.'),
+      'area' => ['id' => 'bb_note'],
+    ];
+    $data['views']['bb_label'] = [
+      'title' => new TranslatableMarkup('Label with configured text'),
+      'help' => new TranslatableMarkup('The configured text as a faint label.'),
+      'area' => ['id' => 'bb_label'],
+    ];
+    $data['views']['bb_sub_tickets_link'] = [
+      'title' => new TranslatableMarkup('Show sub-tickets in list'),
+      'help' => new TranslatableMarkup("Links the project's ticket list filtered to the argument ticket's sub-tickets."),
+      'area' => ['id' => 'bb_sub_tickets_link'],
+    ];
+    if (isset($data['bb_ticket'])) {
+      $data['bb_ticket']['priority_empty_last'] = [
+        'title' => new TranslatableMarkup('Priority, empty last'),
+        'help' => new TranslatableMarkup('Priority with tickets without one after all others.'),
+        'real field' => 'priority',
+        'sort' => ['id' => 'bb_empty_last'],
+      ];
+    }
     $data['views']['bb_contextual_empty'] = [
       'title' => new TranslatableMarkup('Contextual ticket empty state'),
       'help' => new TranslatableMarkup('Shows the empty context text or a
         no-match message when exposed filters are selected.'),
       'area' => ['id' => 'bb_contextual_empty'],
     ];
+
+    if (isset($data['bb_comment'])) {
+      $data['bb_comment']['bb_review_visible'] = [
+        'title' => new TranslatableMarkup('Review visible to the viewer'),
+        'help' => new TranslatableMarkup('Published reviews, own drafts, and submitted or rejected ones for the assignee.'),
+        'filter' => ['id' => 'bb_review_visible'],
+      ];
+      $data['bb_comment']['bb_comment_neighbor'] = [
+        'title' => new TranslatableMarkup('Neighbour of a comment'),
+        'help' => new TranslatableMarkup('Comments created before or after the argument comment.'),
+        'real field' => 'id',
+        'argument' => ['id' => 'bb_comment_neighbor'],
+      ];
+    }
 
     // Core's combined-fields filter, with the LIKE escape clause it drops.
     if (isset($data['views']['combine']['filter'])) {

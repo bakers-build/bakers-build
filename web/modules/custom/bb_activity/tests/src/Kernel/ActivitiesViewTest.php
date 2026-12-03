@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_activity\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\bb_activity\Activity\EntityDetailActivities;
-use Drupal\bb_activity\Entity\BbActivity;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\bb_core\Kernel\ProjectsViewTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -18,14 +17,34 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Detail pages list the activities of their own ticket scope.
+ *
+ * Each detail page is a display of the `activities` view.
  */
 #[Group('bb_activity')]
 #[RunTestsInSeparateProcesses]
-final class EntityDetailActivitiesTest extends KernelTestBase {
+final class ActivitiesViewTest extends KernelTestBase {
 
   use ActivityKindTestTrait;
-
+  use ProjectsViewTestTrait;
   use UserCreationTrait;
+
+  /**
+   * How many rows a feed shows.
+   */
+  private const LIMIT = 20;
+
+  /**
+   * The view display of each fixture's detail page.
+   */
+  private const DISPLAYS = [
+    'group' => 'group',
+    'team' => 'team',
+    'project' => 'project',
+    'machine_a' => 'machine',
+    'machine_b' => 'machine',
+    'conductor_a' => 'conductor',
+    'conductor_b' => 'conductor',
+  ];
 
   /**
    * {@inheritdoc}
@@ -35,8 +54,8 @@ final class EntityDetailActivitiesTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og',
-    'link', 'text', 'bb_core', 'bb_activity', 'bb_property_access_test',
+    'field', 'og', 'views',
+    'link', 'text', 'bb_core', 'bb_activity',
   ];
 
   /**
@@ -58,7 +77,8 @@ final class EntityDetailActivitiesTest extends KernelTestBase {
     ] as $type) {
       $this->installEntitySchema($type);
     }
-    $this->installConfig(['user']);
+    $this->installConfig(['user', 'views']);
+    $this->installShippedView('views.view.activities');
     $this->setUpCurrentUser(['uid' => 1], ['administer bakers']);
 
     $group = $this->entity('bb_group', ['name' => 'Group']);
@@ -147,32 +167,13 @@ final class EntityDetailActivitiesTest extends KernelTestBase {
    */
   public function testFeedIsTheNewestCappedRows(): void {
     $rows = [];
-    for ($i = 0; $i < EntityDetailActivities::LIMIT; $i++) {
+    for ($i = 0; $i < self::LIMIT; $i++) {
       $ticket = $this->ticket('Row ' . $i, $this->fixture['project']->id());
       $rows[] = $this->latestActivity();
       $rows[] = $this->transition($ticket, 'qualify');
     }
 
-    self::assertSame(array_slice(array_reverse($rows), 0, EntityDetailActivities::LIMIT), $this->ids('team'));
-  }
-
-  /**
-   * Newer rows refused one by one do not shorten the feed of readable rows.
-   */
-  public function testRefusedNewerRowsAreReplacedByOlderReadableOnes(): void {
-    $ticket = $this->ticket('Many runs', $this->fixture['project']->id());
-    $readable = [];
-    for ($i = 0; $i < EntityDetailActivities::LIMIT; $i++) {
-      $readable[] = $this->endRun($ticket, $this->fixture['conductor_a'], 'failed');
-    }
-    $denied = [];
-    for ($i = 0; $i < 55; $i++) {
-      $this->endRun($ticket, $this->fixture['conductor_a'], 'expired');
-      $denied[] = $this->latestRun();
-    }
-    $this->container->get('state')->set('bb_property_access_test.denied_runs', $denied);
-
-    self::assertSame(array_reverse($readable), $this->ids('conductor_a'));
+    self::assertSame(array_slice(array_reverse($rows), 0, self::LIMIT), $this->ids('team'));
   }
 
   /**
@@ -192,11 +193,23 @@ final class EntityDetailActivitiesTest extends KernelTestBase {
   }
 
   /**
-   * Unsupported entities are a programming error.
+   * A run lists its own newest activity, and an outsider sees none.
    */
-  public function testUnsupportedEntityIsRejected(): void {
-    $this->expectException(\InvalidArgumentException::class);
-    $this->service()->activities($this->ticket('Not a detail', $this->fixture['project']->id()));
+  public function testRunLatestIsTheRunsNewestActivity(): void {
+    $ticket = $this->ticket('Run page', $this->fixture['project']->id());
+    $this->claim($ticket, $this->fixture['conductor_a']);
+    $run = (string) $this->latestRun();
+    $this->endRun($ticket, $this->fixture['conductor_a'], 'failed');
+    $values = ['ticket_id' => $ticket->id(), 'run_id' => $run, 'kind' => 'claimed', 'step' => 'plan'];
+    $this->entity('bb_activity', $values + ['created' => time() + 2000]);
+    $newest = $this->entity('bb_activity', $values + ['created' => time() + 3000]);
+    $this->entity('bb_activity', $values + ['created' => time() + 1000]);
+
+    self::assertSame([(string) $newest->id()], $this->viewResultIds('activities', [$run], 'run_latest'));
+    $outsider = $this->createUser([], 'run-nobody');
+    self::assertInstanceOf(UserInterface::class, $outsider);
+    $this->setCurrentUser($outsider);
+    self::assertSame([], $this->viewResultIds('activities', [$run], 'run_latest'));
   }
 
   /**
@@ -207,10 +220,7 @@ final class EntityDetailActivitiesTest extends KernelTestBase {
    */
   private function ids(string $fixture): array {
     $this->resetAccess();
-    return array_map(
-      static fn (BbActivity $activity): int => (int) $activity->id(),
-      $this->service()->activities($this->fixture[$fixture]),
-    );
+    return array_values(array_map('intval', $this->viewResultIds('activities', [(string) $this->fixture[$fixture]->id()], self::DISPLAYS[$fixture])));
   }
 
   /**
@@ -323,13 +333,6 @@ final class EntityDetailActivitiesTest extends KernelTestBase {
     foreach (['bb_activity', 'bb_ticket', 'bb_run', 'bb_conductor', 'bb_machine'] as $type) {
       $this->container->get('entity_type.manager')->getAccessControlHandler($type)->resetCache();
     }
-  }
-
-  /**
-   * The service under test.
-   */
-  private function service(): EntityDetailActivities {
-    return $this->container->get(EntityDetailActivities::class);
   }
 
 }
