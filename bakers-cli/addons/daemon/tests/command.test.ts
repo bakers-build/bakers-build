@@ -2,13 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Command } from 'commander';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerDaemon } from '../src/index.js';
 import type { DaemonDeps } from '../src/install.js';
 
 describe('bakers daemon', () => {
-  const root = mkdtempSync(join(tmpdir(), 'bakers-daemon-cli-'));
-  const calls: string[][] = [];
+  let root: string;
+  let calls: string[][];
   const deps = (platform: NodeJS.Platform): DaemonDeps => ({
     platform,
     exec: async (file, args) => {
@@ -29,7 +29,13 @@ describe('bakers daemon', () => {
     await program.parseAsync(['node', 'bakers', 'daemon', sub]);
   };
 
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'bakers-daemon-cli-'));
+    calls = [];
+  });
+
   afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
     vi.restoreAllMocks();
     process.exitCode = undefined;
   });
@@ -40,14 +46,12 @@ describe('bakers daemon', () => {
     expect(calls.at(-1)).toEqual([
       'systemctl',
       '--user',
-      'enable',
-      '--now',
+      'restart',
       'bakers-daemon.service',
     ]);
     const out = log.mock.calls.join('\n');
     expect(out).toContain('installed: yes');
     expect(out).toContain('loginctl enable-linger $USER');
-    rmSync(root, { recursive: true, force: true });
   });
 
   it('exits non-zero with the reason on an unsupported platform', async () => {

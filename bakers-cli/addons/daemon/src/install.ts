@@ -120,6 +120,7 @@ export async function install(d: DaemonDeps): Promise<DaemonStatus> {
   const unit = unitPath(d);
   // Refuses before writing anything: the daemon cannot list conductors without it.
   const rows = await d.conductors();
+  await d.hostKey();
   const opts = { bakersBin: d.bakersBin, env: unitEnv(d.env), home: d.home };
   mkdirSync(dirname(unit), { recursive: true });
   writeFileSync(
@@ -135,12 +136,18 @@ export async function install(d: DaemonDeps): Promise<DaemonStatus> {
   });
   if (d.platform === 'linux') {
     await d.exec('systemctl', ['--user', 'daemon-reload']);
-    await d.exec('systemctl', ['--user', 'enable', '--now', SYSTEMD_UNIT]);
+    await d.exec('systemctl', ['--user', 'enable', SYSTEMD_UNIT]);
+    // restart, not --now: an already running daemon must load the new unit.
+    await d.exec('systemctl', ['--user', 'restart', SYSTEMD_UNIT]);
     return {
       ...(await status(d, rows)),
       hint: 'to keep it running without an open login session, run: loginctl enable-linger $USER',
     };
   }
+  // A loaded agent would make bootstrap fail; not loaded is fine.
+  await d
+    .exec('launchctl', ['bootout', `gui/${d.uid}/${LAUNCHD_LABEL}`])
+    .catch(() => {});
   await d.exec('launchctl', ['bootstrap', `gui/${d.uid}`, unit]);
   return status(d, rows);
 }

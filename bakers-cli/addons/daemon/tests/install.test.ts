@@ -72,7 +72,8 @@ describe('daemon install/uninstall/status', () => {
     const result = await install(deps);
     expect(calls).toEqual([
       ['systemctl', '--user', 'daemon-reload'],
-      ['systemctl', '--user', 'enable', '--now', 'bakers-daemon.service'],
+      ['systemctl', '--user', 'enable', 'bakers-daemon.service'],
+      ['systemctl', '--user', 'restart', 'bakers-daemon.service'],
     ]);
     const text = readFileSync(unit(), 'utf8');
     expect(text).toContain('ExecStart="/opt/bakers/bin/bakers" daemon run');
@@ -99,11 +100,50 @@ describe('daemon install/uninstall/status', () => {
       'LaunchAgents',
       'build.bakers.daemon.plist',
     );
-    expect(calls).toEqual([['launchctl', 'bootstrap', 'gui/501', plist]]);
+    expect(calls).toEqual([
+      ['launchctl', 'bootout', 'gui/501/build.bakers.daemon'],
+      ['launchctl', 'bootstrap', 'gui/501', plist],
+    ]);
     expect(readFileSync(plist, 'utf8')).toContain(
       '<string>/opt/bakers/bin/bakers</string>',
     );
     expect(readdirSync(deps.home)).toEqual(['Library']);
+  });
+
+  it('linux reinstall restarts the service so it picks up the new unit', async () => {
+    await install(deps);
+    calls = [];
+    await install(deps);
+    expect(calls).toEqual([
+      ['systemctl', '--user', 'daemon-reload'],
+      ['systemctl', '--user', 'enable', 'bakers-daemon.service'],
+      ['systemctl', '--user', 'restart', 'bakers-daemon.service'],
+    ]);
+  });
+
+  it('darwin reinstall boots out the loaded agent first and ignores its failure', async () => {
+    deps.platform = 'darwin';
+    deps.exec = async (file, args) => {
+      calls.push([file, ...args]);
+      if (args[0] === 'bootout') throw new Error('not loaded');
+    };
+    await install(deps);
+    expect(calls.map((c) => c[1])).toEqual(['bootout', 'bootstrap']);
+    expect(calls[0]).toEqual([
+      'launchctl',
+      'bootout',
+      'gui/501/build.bakers.daemon',
+    ]);
+  });
+
+  it('refuses without a machine id and writes nothing', async () => {
+    deps.hostKey = async () => {
+      throw new Error('no machine id');
+    };
+    await expect(install(deps)).rejects.toThrow(/machine id/);
+    await expect(status(deps)).rejects.toThrow(/machine id/);
+    expect(calls).toEqual([]);
+    expect(existsSync(deps.home)).toBe(false);
   });
 
   it('refuses win32 and writes nothing', async () => {

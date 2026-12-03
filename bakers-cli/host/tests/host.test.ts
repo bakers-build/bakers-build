@@ -53,6 +53,7 @@ describe('resolveCommands (registry + $BAKERS_COMMANDS override, AC-2)', () => {
       'deployment',
       'agents',
       'info',
+      'daemon',
       'ports',
       'track',
     ]);
@@ -250,6 +251,7 @@ it('DEFAULT_COMMANDS names the split command packages', () => {
     '@bakers-build/addon-deployment',
     '@bakers-build/addon-agents',
     '@bakers-build/addon-info',
+    '@bakers-build/addon-daemon',
     '@bakers-build/addon-ports',
     '@bakers-build/addon-track',
   ]);

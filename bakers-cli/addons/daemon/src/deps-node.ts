@@ -24,6 +24,13 @@ export function nodeDaemonDeps(host?: BbCommandHost): DaemonDeps {
     statePath: daemonStatePath(),
     daemonState: () => readDaemonState(),
     conductors: async () => (await machineRemote(host)).listConductors('me'),
-    hostKey: async () => (await readMachineContext()).machine_id ?? '',
+    hostKey: async () => {
+      const id = (await readMachineContext()).machine_id;
+      if (!id)
+        throw new Error(
+          'this machine has no machine id, so its conductors cannot be told apart; run: bakers config init --scope machine',
+        );
+      return id;
+    },
   };
 }
