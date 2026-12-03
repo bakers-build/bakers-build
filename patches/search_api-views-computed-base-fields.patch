@@ -1,0 +1,25 @@
+diff --git a/src/Hook/SearchApiViewsHooks.php b/src/Hook/SearchApiViewsHooks.php
+index fff79d332c069cf63b5bd7eb49dc27d334580a82..54a83deea6a57a46b0b4475a3a3b0c5e05d768ad 100644
+--- a/src/Hook/SearchApiViewsHooks.php
++++ b/src/Hook/SearchApiViewsHooks.php
+@@ -437,13 +437,14 @@ class SearchApiViewsHooks {
+     // types, and here manually update entity field properties to have the correct
+     // definition, with "search_api_field" handler, correct fallback handler and
+     // "field_name" and "entity_type" correctly set.
+-    // Since the Views EntityField handler class doesn't support computed fields,
+-    // neither can we (easily), so keep the fallback handler as the only
+-    // definition for those.
++    // Since the Views EntityField handler class only supports computed fields that
++    // are added as base fields, we can't (easily) support computed bundle fields,
++    // so keep the fallback handler as the only definition for those.
+     if (isset($definition)
+-        && $property instanceof FieldItemDataDefinition
+-        && !$property->isComputed()
+-        && !$property->getFieldDefinition()->isComputed()) {
++      && $property instanceof FieldItemDataDefinition
++      && ((!$property->isComputed()
++          && !$property->getFieldDefinition()->isComputed())
++        || $property->getFieldDefinition()->getFieldStorageDefinition()->isBaseField())) {
+       [, $field_name] = Utility::splitPropertyPath($property_path);
+       if (!isset($definition['fallback_handler'])) {
+         $definition['fallback_handler'] = $definition['id'];

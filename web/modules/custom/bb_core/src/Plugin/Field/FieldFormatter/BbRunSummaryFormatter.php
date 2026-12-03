@@ -8,6 +8,7 @@ use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\bb_core\Field\RunSummaryItemList;
 use Drupal\bb_core\Run\TicketRunSummary;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -33,6 +34,26 @@ final class BbRunSummaryFormatter extends FormatterBase {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->runSummary = $container->get('bb_core.ticket_run_summary');
     return $instance;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Computes the run counts of every ticket on the page in one query, so a
+   * Views table reads them instead of querying per row.
+   */
+  public function prepareView(array $entities_items): void {
+    $entities = [];
+    foreach ($entities_items as $items) {
+      $entity = $items->getEntity();
+      if (!$entity->isNew()) {
+        $entities[$entity->id()] = $entity;
+      }
+    }
+    $name = $this->fieldDefinition->getName();
+    foreach (RunSummaryItemList::valuesFor($entities, $name) as $id => $value) {
+      $entities[$id]->get($name)->setValue($value);
+    }
   }
 
   /**

@@ -141,6 +141,9 @@
             "drupal/display_builder": {
                 "Fix the config schema of the views display extender (BB-413)": "patches/display_builder-views-sources-schema.patch"
             },
+            "drupal/search_api": {
+                "Render computed base fields through their formatter in Views, issue 3353719 MR 75 (BAKERS-214)": "patches/search_api-views-computed-base-fields.patch"
+            },
             "drupal/social_api": {
                 "PHP 8.4 implicit-nullable-parameter deprecation on OAuth2Manager::__construct() (BB-476)": "patches/social_api-php84-nullable-request.patch"
             }

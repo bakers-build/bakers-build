@@ -14,7 +14,7 @@ import { Given, When, Then } from '../../bdd.fixtures';
 import { createBdd } from 'playwright-bdd';
 import { Drush } from '../../support/drush';
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test } from '../../bdd.fixtures';
 import { markDocument } from '../../support/shell';
 import { php } from '../../support/drush';
@@ -39,6 +39,19 @@ const { After } = createBdd(test);
  * the document at large.
  */
 import { CONTENT_ISLAND, RAIL_ISLAND } from '../../support/shell';
+
+/** The ticket list: the tickets view's table, rendered as `bb_theme:table`. */
+const TICKET_TABLE = `${CONTENT_ISLAND} [data-component-id="bb_theme:table"]`;
+const TICKET_ROW = `${TICKET_TABLE} tr[data-table-row]`;
+/** A ticket identifier such as `BAKERS-214`: the text of a row's identifier link. */
+const IDENTIFIER = /^[A-Z][A-Z0-9]*-\d+$/;
+
+/** The identifiers the ticket table lists, in row order. */
+async function rowIdentifiers(target: Page): Promise<string[]> {
+  return (await target.locator(`${TICKET_ROW} a`).allInnerTexts())
+    .map((text) => text.trim())
+    .filter((text) => IDENTIFIER.test(text));
+}
 
 /** The window symbol whose survival answers "was the document kept?". */
 const MARK = '__bakers413_mark';
@@ -654,19 +667,19 @@ Then('the ticket listing is rendered inside the bakers.build shell', async ({ pa
   const target = active(page);
   await expect(target.locator('[data-component-id="bb_theme:shell"]').first()).toBeVisible();
   await expect(target.locator(CONTENT_ISLAND)).toBeAttached();
-  await expect(target.locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"]`)).toBeAttached();
+  await expect(target.locator(`${TICKET_TABLE}`)).toBeAttached();
 });
 
 /**
- * ROWS ARE COUNTED ON `.table__row`, the class `bb_theme:table` puts on
- * every `<tr>` it renders. This used to count `[data-row-url]`, an attribute
+ * ROWS ARE COUNTED ON `tr[data-table-row]`, which `bb_theme:table` puts on
+ * every body `<tr>` it renders. This used to count `[data-row-url]`, an attribute
  * BB-413 deleted after measuring that nothing read it — no JavaScript, no
  * CSS, only the tests that asserted it. The class is the better counter
  * regardless: the attribute was conditional on the row entity answering a
  * target, so a table full of rows with no target counted as zero rows.
  */
 async function listRowCount(target: Page): Promise<number> {
-  return target.locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item]`).count();
+  return target.locator(`${TICKET_ROW}`).count();
 }
 
 Then('the ticket listing lists at least {int} ticket', async ({ page }, count: number) => {
@@ -891,7 +904,7 @@ Then('the ticket listing lists exactly my open tickets', async ({ page }) => {
   const before = myOpenTickets(listing.uid, listing.slug);
   await active(page).reload();
   const shown = (
-    await active(page).locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item] [data-cell="identifier"]`).allInnerTexts()
+    await rowIdentifiers(active(page))
   )
     .map((text) => text.trim())
     .sort();
@@ -937,7 +950,7 @@ Then('the ticket listing lists more than my open tickets', async ({ page }) => {
       'print $n;',
     ].join(' '),
   );
-  const rows = await active(page).locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item]`).count();
+  const rows = await active(page).locator(`${TICKET_ROW}`).count();
 
   expect(rows, `The reader owns ${mine} tickets and the full listing shows ${rows}`)
     .toBeGreaterThan(Number(mine));
@@ -1018,7 +1031,7 @@ Then('no ticket of the {string} workspace is listed', async ({ page }, slug: str
   // attribute). Comparing against the READER's own count, not a hard 0, is
   // what still catches a screen leaking every row: the denied workspace's
   // tickets would inflate this count past the reader's own.
-  await expect(target.locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item]`)).toHaveCount(ownIdentifiers.length);
+  await expect(target.locator(`${TICKET_ROW}`)).toHaveCount(ownIdentifiers.length);
 
   const body = await target.locator('body').innerText();
   for (const identifier of identifiers) {
@@ -1052,7 +1065,7 @@ Then('the contextual ticket route is unchanged', async ({ page }) => {
 
 Then('the contextual ticket page denies access', async ({ page }) => {
   expect([403, 404]).toContain(contextualStatus);
-  await expect(page.locator('[data-component-id="bb_theme:list"]')).toHaveCount(0);
+  await expect(page.locator('[data-component-id="bb_theme:table"]')).toHaveCount(0);
 });
 
 When('I open a contextual filter with no matches', async ({ page }) => {
@@ -1065,7 +1078,7 @@ When('I open a contextual filter with no matches', async ({ page }) => {
 Then('the contextual no-match message is visible', async ({ page }) => {
   const target = active(page);
   await expect(target.getByText('No entries match the selected filters.')).toBeVisible();
-  await expect(target.locator('[data-component-id="bb_theme:list"]')).toHaveCount(0);
+  await expect(target.locator('[data-component-id="bb_theme:table"]')).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------
@@ -1129,25 +1142,25 @@ Given('the workspace has an open ticket and a closed ticket assigned to me', asy
 
 Then('I see the closed ticket', async ({ page }) => {
   await expect(
-    active(page).locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item]`, { hasText: CLOSED_FIXTURE_TICKET_TITLE }),
+    active(page).locator(`${TICKET_ROW}`, { hasText: CLOSED_FIXTURE_TICKET_TITLE }),
   ).toHaveCount(1);
 });
 
 Then('I do not see the closed ticket', async ({ page }) => {
   await expect(
-    active(page).locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item]`, { hasText: CLOSED_FIXTURE_TICKET_TITLE }),
+    active(page).locator(`${TICKET_ROW}`, { hasText: CLOSED_FIXTURE_TICKET_TITLE }),
   ).toHaveCount(0);
 });
 
 Then('I do not see the open ticket', async ({ page }) => {
   await expect(
-    active(page).locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item]`, { hasText: OPEN_FIXTURE_TICKET_TITLE }),
+    active(page).locator(`${TICKET_ROW}`, { hasText: OPEN_FIXTURE_TICKET_TITLE }),
   ).toHaveCount(0);
 });
 
 Then('I see the open ticket', async ({ page }) => {
   await expect(
-    active(page).locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item]`, { hasText: OPEN_FIXTURE_TICKET_TITLE }),
+    active(page).locator(`${TICKET_ROW}`, { hasText: OPEN_FIXTURE_TICKET_TITLE }),
   ).toHaveCount(1);
 });
 
@@ -1326,7 +1339,7 @@ When('I switch on {string}', async ({ page }, label: string) => {
  * Meant after a search that narrows the list to a fixture's own tickets.
  */
 Then('the ticket listing lists exactly the tickets {string}', async ({ page }, titles: string) => {
-  const rows = active(page).locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item]`);
+  const rows = active(page).locator(`${TICKET_ROW}`);
   const expected = titles.split(',').map((title) => title.trim());
   for (const title of expected) {
     // `(?!\d)`: "State tally 1" must not also match "State tally 10".
@@ -1352,7 +1365,7 @@ Then('exactly one active-filters strip sits above the ticket listing', async ({ 
   await expect(strips).toHaveCount(1);
   const above = await strips.first().evaluate(
     (strip, table) => Boolean(strip.compareDocumentPosition(table as Node) & Node.DOCUMENT_POSITION_FOLLOWING),
-    await page.locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"]`).elementHandle(),
+    await page.locator(`${TICKET_TABLE}`).elementHandle(),
   );
   expect(above, 'the active filters do not sit above the ticket listing').toBe(true);
 });
@@ -1424,9 +1437,7 @@ let notedAt = 0;
 
 async function listedIdentifiers(page: Page): Promise<string[]> {
   return (
-    await active(page)
-      .locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item] [data-cell="identifier"]`)
-      .allInnerTexts()
+    await rowIdentifiers(active(page))
   )
     .map((text) => text.trim())
     .sort();
@@ -1562,7 +1573,7 @@ When('I search the ticket list for {string}', async ({ page }, query: string) =>
 /** The listed rows whose title names the given origin fixture. */
 function originRow(page: Page, name: string) {
   return active(page).locator(
-    `${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item]`,
+    `${TICKET_ROW}`,
     // `(?!\\d)`: "issue 19" must not also match "issue 190".
     { hasText: new RegExp(`${ORIGIN_FIXTURE_PREFIX} ${name}(?!\\d)`) },
   );
@@ -1635,15 +1646,26 @@ After(async () => {
 });
 
 function ticketRow(page: Page, title: string) {
-  return active(page).locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:list"] li[data-list-item]`, { hasText: title });
+  return active(page).locator(TICKET_ROW, { hasText: title });
 }
 
-Then('the ticket {string} shows the conductor {string}', async ({ page }, title: string, conductor: string) => {
-  await expect(ticketRow(page, title).locator('[data-list-region="meta"] > [data-cell="conductor"]')).toHaveText(conductor);
+/** One ticket's cell under the named column. */
+async function columnCell(page: Page, title: string, column: string): Promise<Locator> {
+  const labels = (await active(page).locator(`${TICKET_TABLE} thead th`).allInnerTexts()).map((label) => label.trim());
+  expect(labels, `The ticket table has no "${column}" column`).toContain(column);
+  return ticketRow(page, title).locator(':scope > td, :scope > th').nth(labels.indexOf(column));
+}
+
+Then('the ticket table has the columns {string}', async ({ page }, columns: string) => {
+  await expect(active(page).locator(`${TICKET_TABLE} thead th`)).toHaveText(columns.split(',').map((column) => column.trim()));
+});
+
+Then('the ticket {string} shows {string} in its {string} column', async ({ page }, title: string, value: string, column: string) => {
+  await expect(await columnCell(page, title, column)).toContainText(value);
 });
 
 Then('the ticket {string} shows its assignee', async ({ page }, title: string) => {
-  await expect(ticketRow(page, title).locator('[data-list-region="right"] > [data-cell="assignee"] [role="img"]')).toBeVisible();
+  await expect(await columnCell(page, title, 'Assignee')).not.toHaveText(/^\s*(Unassigned|—)?\s*$/);
 });
 
 // A boosted click on a row's ticket link, as a reader leaves the list.
