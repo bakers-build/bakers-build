@@ -75,9 +75,10 @@ if [ "${1:-}" = exec ]; then
       # Drupal path rendered at http://localhost in this container and observed as that session
       # (`anonymous` signs nobody in); `storybook@<path>` is a Storybook file.
       # The other reference commands need no browser:
-      #   reference capture-location|publish|prelude|inspect|image|approval-write|approval-check <flag> <value>…
-      # --reference takes <revision>; --owner and a JSON flag (--capture, --contract, --need, --scope)
-      # a theme-relative path; the CLI reads --capture and --contract itself, the others are read here.
+      #   reference capture-location|publish|prelude|inspect|image|approval-write|approval-check|prepare|query|validate <flag> <value>…
+      # --reference takes <revision>; --owner and a JSON flag (--capture, --contract, --request, --need,
+      # --scope) a theme-relative path; the CLI reads --capture, --contract and --request itself, the
+      # others are read here.
       # The browserless CLI and the static build run here too, so the host runs no Designbook:
       #   intake | plan | validate | instructions | compare-images <arg>…
       #   build   (storybook build into the theme's storybook-static/)
@@ -147,13 +148,13 @@ if [ "${1:-}" = exec ]; then
           ;;
         reference)
           [ "$#" -ge 2 ] || usage
-          case "$2" in capture-location|publish|prelude|inspect|image|approval-write|approval-check) ;; *) usage ;; esac
+          case "$2" in capture-location|publish|prelude|inspect|image|approval-write|approval-check|prepare|query|validate) ;; *) usage ;; esac
           args=(reference "$2"); shift 2
           while [ "$#" -gt 0 ]; do
             [ "$#" -ge 2 ] || usage
             case "$1" in
               # The CLI reads --capture and --contract from the file; --need and --scope take the JSON itself.
-              --capture|--contract)
+              --capture|--contract|--request)
                 relative "$2"; [[ "$2" == *.json ]] || refuse "$2"; args+=("$1" "$2") ;;
               --need|--scope)
                 relative "$2"; [[ "$2" == *.json ]] || refuse "$2"; args+=("$1" "@json:$2") ;;
