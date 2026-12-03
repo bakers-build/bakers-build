@@ -31,9 +31,9 @@ The `bakers daemon` commands ship with the CLI. The addon entry lets the machine
 ## How it behaves
 
 - At boot or login, every flagged conductor of this machine starts, even one stopped before.
-- While the daemon runs, `bakers conductor stop` is respected, and a conductor that crashes is restarted with a backoff of 1 s growing to 60 s.
+- While the daemon runs, a graceful `bakers conductor stop` is respected, and a conductor that crashes, or is killed with `stop --now`, is restarted with a backoff of 1 s growing to 60 s.
 - After a daemon crash or update, conductors you stopped stay down.
-- A conductor under the daemon exits for a restart, for example after `bakers update`, and the daemon starts the new version.
+- After `bakers update` each supervised conductor exits for a restart and the daemon starts it on the new version. The daemon itself restarts through the service manager when its own CLI version changes.
 - Without the daemon nothing changes: `bakers conductor start` works as before.
 
 ## Check it works

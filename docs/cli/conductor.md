@@ -38,7 +38,7 @@ BAKERS_LOG_LEVEL=debug bakers conductor once
 | `status` | none | One line for this checkout's conductor |
 | `ls` | none | One line per conductor the control plane holds for you |
 | `stop` | `--now` | Stop the conductor: graceful by default, hard kill with `--now` |
-| `autostart` | `on` or `off` | Set this checkout's conductor flag so the [daemon](/addons/daemon) starts it at boot or login |
+| `autostart` | `on` or `off` | Flag this conductor for the [daemon](/addons/daemon) |
 | `clean` | none | Tear down herdr worktrees of finished tickets that were never cleaned up |
 | `tools` | `[name]`, `--data <json\|@file>`, `--schema` | List or call the conductor's addon tools from inside a run |
 
@@ -46,7 +46,7 @@ BAKERS_LOG_LEVEL=debug bakers conductor once
 
 By default `start` launches the loop as a detached background process: it has its own session and no terminal, so closing the starting shell does not end it, and its output goes to `.bakers/log.txt` in the checkout. `start` then waits for a fresh heartbeat. It ends with exactly one of three outcomes: **started** (naming the pid and host), **already running** (the live pid and the age of its heartbeat) or **failed** (the reason and the log file, with a non-zero exit status). The detached process does not survive a logout that ends all user processes or a reboot; for that, turn on [`autostart`](#autostart) and install the [daemon](/addons/daemon).
 
-- `--foreground` runs the loop in this process instead. It refuses to start while a verified live conductor already serves the checkout. Every foreground start, and every CI or non-TTY start, prints an update notice only and never prompts.
+- `--foreground` runs the loop in this process instead. It refuses to start while a verified live conductor already serves the checkout. Every foreground start, and every CI or non-TTY start, prints an update notice only and never prompts. It restarts in place on a change ([Restart on change](#restart-on-change)).
 - `--dry-run` loads what a start would load (the config with its project, the executor, the worktree and the agents) and exits before registering: 0 when everything loads, 1 with the error on stderr. The self-restart uses it to check a changed config.
 - `--no-update-check` skips the lookup, cache, prompt and notice; the version banner still prints.
 - When the control plane does not know this conductor's id yet but this machine, project and variant already have a conductor under another id (for example from before the upgrade), `start` asks once in a terminal whether to take it over, or which one when there are several; it keeps its tickets and runs. Without a terminal it stops and names `--adopt <uuid>` (take it over) and `--new` (register another conductor); the two cannot be combined.
@@ -62,6 +62,8 @@ A running conductor restarts itself when a file it loaded changes: `project.conf
 
 - the check passes: the log shows `config check passed; restarting conductor`. It waits, claiming nothing, until no run is active (`restart pending`). Then it drains its queue, stops its tools as on `SIGTERM`, writes no `offline`, and replaces itself in place: same pid and log.
 - the check fails: the log shows `config check failed; keeping the running conductor` with the error, and the next change checks again.
+
+Under the daemon (`BAKERS_SUPERVISED=1`) it exits with code 75 and the daemon starts the new version.
 
 Set `restart_on_change: false` in `project.config.js` to switch it off. It needs Node 22.15 or later (`process.execve`); on an older Node the conductor logs one warning and does not watch. Rebuilding addons from source is not part of it.
 
@@ -85,7 +87,7 @@ A failed step is logged as `config upgrade failed` or `config check failed` with
 
 ### autostart
 
-`autostart on|off` sets the `autostart` flag on the control plane for this checkout's conductor; only its owner may change it. The [daemon addon](/addons/daemon) starts the flagged conductors.
+Sets the flag on the control plane (owner only); the daemon starts flagged conductors.
 
 ### status and ls
 
