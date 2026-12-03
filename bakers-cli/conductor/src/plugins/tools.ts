@@ -401,8 +401,13 @@ export async function loadTools(
       addon.options,
       host && {
         ...(shared as ToolHost),
+        // No names, no file read: a bad env file must not break an addon that names none.
         env: () =>
-          resolveEnv?.(names) ?? { values: {}, sources: {}, searched: [] },
+          (names.length ? resolveEnv?.(names) : undefined) ?? {
+            values: {},
+            sources: {},
+            searched: [],
+          },
       },
     );
     for (const [name, def] of Object.entries(addon.tools.tools)) {

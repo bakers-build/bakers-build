@@ -137,6 +137,36 @@ describe('loadTools', () => {
     expect(process.env).toEqual(before);
   });
 
+  it('never calls the resolver for an addon that names no *_env variable', async () => {
+    const registry = await loadTools(
+      [
+        {
+          name: 'plain',
+          version: '1',
+          options: { backend: { with: { auth: 'glab' } } },
+          tools: {
+            contract: 1,
+            tools: { plain_env: { description: 'plain' } },
+            handlers: async (_options, host) => ({
+              plain_env: async () => ({
+                text: JSON.stringify(host!.env().values),
+              }),
+            }),
+          },
+        },
+      ],
+      {
+        agentCatalog: () => {
+          throw new Error('unused');
+        },
+        addonEnv: () => {
+          throw new Error('/h/.bakers/envs/project/.bakers-x.env: line 1');
+        },
+      },
+    );
+    expect((await registry.call('plain_env', {}, binding)).text).toBe('{}');
+  });
+
   it("collects every addon's tools and calls them on the bound worktree", async () => {
     const registry = await loadTools([
       addon(
