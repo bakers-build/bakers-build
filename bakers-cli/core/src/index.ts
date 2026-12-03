@@ -208,6 +208,7 @@ export { cliRootOf } from './core/runtime-paths.js';
 export {
   type AddonEnv,
   addonEnv,
+  addonEnvSources,
   type EnvFiles,
   type EnvKey,
   envLayerPaths,

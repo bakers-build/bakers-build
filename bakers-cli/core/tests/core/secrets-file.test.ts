@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   addonEnv,
+  addonEnvSources,
   envLayerPaths,
   envOptionNames,
   envsDir,
@@ -340,5 +341,27 @@ describe('addon env', () => {
     );
     expect(env.values).toEqual({ BB_ADDON_ENV_PROBE: 'm' });
     expect(process.env).toEqual(before);
+  });
+});
+
+describe('addonEnvSources', () => {
+  it('names per addon each variable source, unset when missing, never a value', () => {
+    const h = mkdtempSync(join(tmpdir(), 'bakers-addon-sources-'));
+    const machine = join(h, '.bakers/.bakers.env');
+    mkdirSync(join(machine, '..'), { recursive: true });
+    writeFileSync(machine, 'BB_X=sk-value\n', { mode: 0o600 });
+    chmodSync(machine, 0o600);
+    const report = addonEnvSources(
+      { forge: ['BB_X', 'BB_GONE'], other: ['BB_S'] },
+      'bakers',
+      loadEnvFiles(h),
+      { BB_S: 'sk-shell' },
+      h,
+    );
+    expect(report).toEqual({
+      forge: { BB_X: machine, BB_GONE: 'unset' },
+      other: { BB_S: 'shell' },
+    });
+    expect(JSON.stringify(report)).not.toContain('sk-');
   });
 });

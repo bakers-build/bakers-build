@@ -195,3 +195,22 @@ export function addonEnv(
     searched: ['shell', ...envLayerPaths(key, home).reverse()],
   };
 }
+
+/** Per addon, each named variable's source (`shell`, a file path or `unset`); never a value. */
+export function addonEnvSources(
+  addonNames: Readonly<Record<string, readonly string[]>>,
+  project: string,
+  files: EnvFiles,
+  shell: Readonly<Record<string, string | undefined>> = process.env,
+  home?: string,
+): Record<string, Record<string, string>> {
+  return Object.fromEntries(
+    Object.entries(addonNames).map(([addon, names]) => {
+      const { sources } = addonEnv(names, project, files, shell, home);
+      return [
+        addon,
+        Object.fromEntries(names.map((n) => [n, sources[n] ?? 'unset'])),
+      ];
+    }),
+  );
+}
