@@ -18,7 +18,7 @@ backend: {
 },
 ```
 
-- **Token:** your own personal access token on git.drupalcode.org, scope `api`. Keep it in machine config only: drupal.org credits a contribution to the person whose account pushed it.
+- **Token:** your own personal access token on git.drupalcode.org, scope `api`. Put it in `~/.bakers/.bakers.env` (`BB_DRUPALCODE_TOKEN=…`, `chmod 600`), never in the project: `token_env` resolves from the [env files](/configuration/machine#secrets-file), and drupal.org credits a contribution to the person whose account pushed it.
 - **Before the first run (human steps):** on the issue page, use **Create issue fork** if there is none, then **Get push access**. Without a fork the run stops with `issue fork … does not exist`. Without push access, the push fails and names the fork. Nothing is pushed anywhere else.
 - **Branch:** when the fork has exactly one `<issue number>-…` branch, the ticket continues it, even when someone else started it. With several, it takes the one with an open MR from the fork, else it refuses and names them. Without one it creates `<issue number>-<title slug>`, at most 60 characters. The local ticket branch keeps its bakers.build name: `forge_fetch` fetches the fork branch as `origin/<ticket branch>`, and its answer tells the run to merge it when its branch does not contain it yet.
 - **Merge request:** `forge_pr_upsert` opens it on the fork into `project`, and a later run updates the same one. `forge_checks` and `forge_job_log` read the fork's pipelines and jobs. `forge_merge` refuses: the project's maintainers merge.

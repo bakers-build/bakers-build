@@ -48,7 +48,7 @@ The conductor reads the token with `glab config get token --host <host>` and rea
 
 ## drupal.org issue forks
 
-With `fork`, a ticket whose origin is a drupal.org issue works in that issue's fork: [drupal.org issue forks](/addons/forge-gitlab/drupal-issue-forks).
+With `fork`, a run works in its origin issue's fork: [setup](/addons/forge-gitlab/drupal-issue-forks).
 
 ## Check it works
 
