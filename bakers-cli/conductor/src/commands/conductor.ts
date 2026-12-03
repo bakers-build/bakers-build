@@ -348,7 +348,10 @@ function loadSecretsOrFail(
     );
     for (const [addon, sources] of Object.entries(addons))
       for (const [name, source] of Object.entries(sources))
-        logger?.info({ addon, name, source }, `${addon}: ${name} from ${source}`);
+        logger?.info(
+          { addon, name, source },
+          `${addon}: ${name} from ${source}`,
+        );
     return files;
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));

@@ -305,13 +305,7 @@ describe('addon env', () => {
   it('returns only the requested names and leaves an unset one out', () => {
     const h = home();
     put(machine(h), 'BB_X=m\nOTHER=o\n');
-    const env = addonEnv(
-      ['BB_X', 'BB_GONE'],
-      'bakers',
-      loadEnvFiles(h),
-      {},
-      h,
-    );
+    const env = addonEnv(['BB_X', 'BB_GONE'], 'bakers', loadEnvFiles(h), {}, h);
     expect(env.values).toEqual({ BB_X: 'm' });
     expect(env.sources).toEqual({ BB_X: machine(h) });
   });

@@ -523,10 +523,12 @@ export function toolsFor(
   return forgeTools({
     settings: options,
     backend: () => {
-      loaded ??= loadForgeBackend(options, homeBbDir(), env?.()).catch((err) => {
-        loaded = undefined;
-        throw err;
-      });
+      loaded ??= loadForgeBackend(options, homeBbDir(), env?.()).catch(
+        (err) => {
+          loaded = undefined;
+          throw err;
+        },
+      );
       return loaded;
     },
   });

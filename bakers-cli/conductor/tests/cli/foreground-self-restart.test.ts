@@ -450,7 +450,7 @@ describe('bakers conductor start --foreground self-restart', () => {
       expect(log()).not.toContain(OLD);
     });
 
-    it("logs each addon *_env name with its source at start, never a value", async () => {
+    it('logs each addon *_env name with its source at start, never a value', async () => {
       writeSecrets(`BB_FORGE_TOKEN=${OLD}\n`);
       const remote = new TickRemote();
       const h = harness(remote, async () => undefined, {

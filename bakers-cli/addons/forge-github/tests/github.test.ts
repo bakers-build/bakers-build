@@ -126,7 +126,11 @@ describe('forge-github', () => {
     process.env.BB_TEST_GH_KEY = PEM;
     try {
       const failure = factory(
-        { ...SETTINGS, private_key: undefined, private_key_env: 'BB_TEST_GH_KEY' },
+        {
+          ...SETTINGS,
+          private_key: undefined,
+          private_key_env: 'BB_TEST_GH_KEY',
+        },
         { home: '/h', env: envOf({}) },
       );
       await expect(failure).rejects.toThrow(

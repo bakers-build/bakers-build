@@ -86,7 +86,7 @@ describe('loadTools', () => {
     });
   });
 
-  it("hands each addon only its own *_env names, resolved by the host", async () => {
+  it('hands each addon only its own *_env names, resolved by the host', async () => {
     const store: Record<string, string> = { A_TOKEN: 'a', B_TOKEN: 'b' };
     const envAddon = (name: string, options: unknown): DiscoveredTools => ({
       name,

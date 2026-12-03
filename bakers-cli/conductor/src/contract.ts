@@ -154,8 +154,8 @@ export {
   systemSandboxHost,
 } from './plugins/sandbox-preflight.js';
 export type {
-  AddonTools,
   AddonToolHost,
+  AddonTools,
   AgentCatalog,
   ToolBinding,
   ToolDefinition,
