@@ -138,6 +138,15 @@ props:
       description: >-
         Lines a clamped body shows, passed to `rich-text`. Ignored unless
         `clamp` is true.
+    lead_inline:
+      type: boolean
+      default: false
+      title: Lead beside the body
+      description: >-
+        From `lg` up the author, tag and time sit at the left of the body
+        instead of above it, and the entry drops its vertical padding, so a
+        clamped two-line body is the whole entry's height. The summary band's
+        latest summary sets it; feeds keep the stacked entry.
     compact:
       type: boolean
       default: false

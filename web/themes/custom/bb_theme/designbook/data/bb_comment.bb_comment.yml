@@ -40,6 +40,7 @@
   tag: summary
   clamp: true
   clamp_lines: 2
+  lead_inline: true
   __designbook:
     section: bb_ticket
 - id: '3'
@@ -132,6 +133,7 @@
   tag: summary
   clamp: true
   clamp_lines: 2
+  lead_inline: true
   __designbook:
     section: bb_ticket
 - id: '6'

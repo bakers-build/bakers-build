@@ -225,6 +225,8 @@ final class CommentCanonicalTest extends KernelTestBase {
     $html = $this->renderMode('teaser');
     self::assertStringContainsString("'line-clamp-2'", $html);
     self::assertStringContainsString('Show more', $html);
+    // The lead sits beside the two lines from lg up.
+    self::assertStringContainsString('lg:flex-row lg:items-baseline', $html);
   }
 
   /**

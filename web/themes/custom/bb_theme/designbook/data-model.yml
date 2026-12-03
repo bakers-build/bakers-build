@@ -311,6 +311,16 @@ content:
           required: false
           multiple: false
           design_only: true
+        lead_inline:
+          type: boolean
+          title: Lead inline
+          description: >-
+            Design-only: true on a summary, whose teaser BbCommentTeaserSource
+            lays out with the lead beside the body so the summary band stays
+            compact.
+          required: false
+          multiple: false
+          design_only: true
       omitted:
         id: Entity key, not a modelled field.
         uuid: Entity key.
