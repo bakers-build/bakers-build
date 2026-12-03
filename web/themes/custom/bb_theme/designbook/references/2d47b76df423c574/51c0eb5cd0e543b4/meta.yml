@@ -1,0 +1,32 @@
+{
+  "role": "actual",
+  "source": {
+    "kind": "storybook",
+    "identity": "http://localhost:6006/iframe.html?id=designbook-sections-my-work-scenes--ticket-list&viewMode=story",
+    "revision": null
+  },
+  "elements": [
+    {
+      "id": "ticket-list-facets-state-open",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > aside"
+      },
+      "states": [
+        {
+          "name": "default",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 900
+        }
+      ]
+    }
+  ],
+  "prelude_digest": "8ae0f498efb1c481f81368197d800fc54af3a13b84de174b82183a03f0c7fb06",
+  "assets_dir": "assets"
+}
