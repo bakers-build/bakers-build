@@ -1031,9 +1031,6 @@ content:
           builder: entity-binding
         full:
           builder: entity-binding
-        list_item:
-          builder: entity-binding
-          label: List item
         list_item_compact:
           builder: entity-binding
           label: List item (compact)
@@ -1457,18 +1454,6 @@ content:
           multiple: false
           computed: true
           readonly: true
-        state_icon:
-          type: string
-          title: State icon
-          description: >-
-            Design-only. Not a Drupal field: bb_ticket_state_icon_cell draws the
-            state as an icon labelled with the state (running phase full,
-            otherwise faint). The value is the label; its `_formatted` companion
-            carries the mark.
-          required: false
-          multiple: false
-          computed: true
-          readonly: true
         priority_label:
           type: string
           title: Priority label
@@ -1541,20 +1526,27 @@ content:
           multiple: false
           computed: true
           readonly: true
-        handoffs:
+        ticket_runs:
           type: reference
-          title: Handoffs
-          description: The ticket's non-summary comments, newest last.
-          required: false
-          multiple: true
-          reference: bb_comment
-          design_only: true
-        handoffs_label:
-          type: string
-          title: Handoffs label
-          description: Collapsible label, e.g. "2 handoffs — spec, comment".
+          title: View ticket_runs
+          description: >-
+            Design-only: the id of the view.ticket_runs record the full display
+            embeds, which is this ticket's id (Drupal passes it as the
+            contextual argument).
           required: false
           multiple: false
+          reference: view
+          design_only: true
+        ticket_comments:
+          type: reference
+          title: View ticket_comments
+          description: >-
+            Design-only: the id of the view.ticket_comments record the full
+            display embeds (summary band and handoffs), which is this ticket's
+            id.
+          required: false
+          multiple: false
+          reference: view
           design_only: true
       omitted:
         id: >-
@@ -1941,22 +1933,6 @@ content:
           multiple: false
           computed: true
           readonly: true
-        state_icon:
-          type: string
-          title: State glyph
-          description: BbRun::STATE_MARKS glyph for the state.
-          required: false
-          multiple: false
-          design_only: true
-        state_accent:
-          type: string
-          title: State accent
-          description: >-
-            List accent: the STATE_MARKS tone, with the resting tones idle and
-            stale collapsed to idle (BbRunRowSource).
-          required: false
-          multiple: false
-          design_only: true
         teaser_items:
           type: string
           title: Teaser items
@@ -1994,21 +1970,26 @@ content:
           required: false
           multiple: true
           design_only: true
-        latest_summary:
+        ticket_comments:
           type: reference
-          title: Latest ticket summary
-          description: The newest summary comment on the run's ticket.
+          title: View ticket_comments
+          description: >-
+            Design-only: the id of the view.ticket_comments record the full
+            display embeds as the latest ticket summary, which is the run's
+            ticket id (Drupal reads it from ticket_id).
           required: false
           multiple: false
-          reference: bb_comment
+          reference: view
           design_only: true
-        activity:
+        activities:
           type: reference
-          title: Activity
-          description: The newest activity of this run.
+          title: View activities
+          description: >-
+            Design-only: the id of the view.activities record the full display
+            embeds as the run's activity, which is this run's id.
           required: false
           multiple: false
-          reference: bb_activity
+          reference: view
           design_only: true
       omitted:
         id: Entity key, not a modelled field.
@@ -3283,16 +3264,15 @@ config:
       base_table: search_api_index_bb_tickets
       items_per_page: 10
       columns:
-        - state
         - title
-        - priority
         - identifier
-        - created
         - owner
-        - conductor
-        - stall_reason
         - run_summary
+        - stall_reason
+        - state
+        - conductor
         - assignee
+        - changed
       displays:
         default:
           plugin: default
@@ -3316,8 +3296,8 @@ config:
           type: view_rows
           title: Rows
           description: >-
-            bb_ticket records the View lists; Drupal renders each row as the
-            ticket in its `list_item` view mode.
+            bb_ticket records the View lists; Drupal renders them with the core
+            table style, one row per ticket.
           required: true
           multiple: true
         items_per_page:
@@ -3337,13 +3317,141 @@ config:
           description: 'Drupal empty area: bb_contextual_empty.'
           required: false
           multiple: false
-        listed_tickets:
-          type: reference
-          title: Listed tickets
-          description: >-
-            The open leaf tickets the listing shows, in its sort (last changed
-            first); each renders in list_item.
+        table_columns:
+          type: string
+          title: Table columns
           required: false
           multiple: true
-          reference: bb_ticket
           design_only: true
+          description: >-
+            Design-only: the table header as views-view-table builds it, one
+            column per Views column (key, label, sort); My work has no Assignee.
+        table_rows:
+          type: string
+          title: Table rows
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: each listed ticket as views-view-table builds the row
+            (accent and cells keyed by column), the cell faces the Views field
+            formatters render.
+    ticket_runs:
+      title: Ticket runs
+      purpose: >-
+        A ticket's runs, newest first, each as the run in its `teaser` view
+        mode; the ticket full display embeds it under Run history.
+      base_table: bb_run
+      displays:
+        default:
+          plugin: default
+        ticket_runs:
+          plugin: block
+      view_modes:
+        default:
+          builder: entity-binding
+      fields:
+        rows:
+          type: view_rows
+          title: Rows
+          description: >-
+            The ticket's bb_run records; Drupal renders each in its `teaser`
+            view mode.
+          required: true
+          multiple: true
+    ticket_comments:
+      title: Ticket comments
+      purpose: >-
+        A ticket's published comments. The ticket full display embeds the newest
+        summary (latest_summary) and the other comments (handoffs); the run full
+        display embeds the newest summary of the run's ticket
+        (run_latest_summary). Each row is the comment in its `teaser` view mode.
+      base_table: bb_comment
+      displays:
+        default:
+          plugin: default
+        handoffs:
+          plugin: block
+        latest_summary:
+          plugin: block
+        run_latest_summary:
+          plugin: block
+      view_modes:
+        default:
+          builder: entity-binding
+        handoffs:
+          builder: entity-binding
+          label: Handoffs
+        latest_summary:
+          builder: entity-binding
+          label: Latest summary
+        run_latest_summary:
+          builder: entity-binding
+          label: 'Run: latest summary'
+      fields:
+        rows:
+          type: view_rows
+          title: Rows
+          description: >-
+            The ticket's published bb_comment records, oldest first; Drupal
+            renders each in its `teaser` view mode.
+          required: true
+          multiple: true
+        handoffs_rows:
+          type: view_rows
+          title: Handoff rows
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: the rows of the handoffs display, the comments that are
+            not summaries.
+        latest_summary_rows:
+          type: view_rows
+          title: Latest summary rows
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: the rows of the latest_summary and run_latest_summary
+            displays, the newest summary (at most one).
+        empty:
+          type: text
+          title: Empty
+          description: 'Drupal empty area: bb_empty, "No ticket summary".'
+          required: false
+          multiple: false
+    activities:
+      title: Activities
+      purpose: >-
+        Activity of one subject. Only the run_latest display is modelled: a
+        run's newest activity, as the activity in its `full` view mode, embedded
+        by the run full display. The conductor, group, machine, project and team
+        displays are out of scope.
+      base_table: bb_activity
+      displays:
+        default:
+          plugin: default
+        run_latest:
+          plugin: block
+      view_modes:
+        default:
+          builder: entity-binding
+        run_latest:
+          builder: entity-binding
+          label: 'Run: latest'
+      fields:
+        rows:
+          type: view_rows
+          title: Rows
+          description: >-
+            The run's newest bb_activity record; Drupal renders it in its `full`
+            view mode.
+          required: true
+          multiple: true
+        empty:
+          type: text
+          title: Empty
+          description: 'Drupal empty area: bb_empty, "No activity for this run".'
+          required: false
+          multiple: false
