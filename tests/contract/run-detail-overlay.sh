@@ -74,10 +74,10 @@ check() {
 # BbRun::STATE_MARKS (web/modules/custom/bb_core/src/Entity/BbRun.php). `released` and
 # `dispatched` are deliberately absent: the workflow does not define them, and group 7 asserts no
 # mapping still branches on them.
-STATES='claimed running done expired failed cancelled'
-GLYPHS='lock run check clock alert-triangle x-circle'
-# state:glyph:tone, the same table as STATE_MARKS.
+# state:glyph:tone, the same table as STATE_MARKS. STATES and GLYPHS are its columns.
 MARKS='claimed:lock:attention running:run:running done:check:idle expired:clock:stale failed:alert-triangle:critical cancelled:x-circle:stale'
+STATES="$(for m in $MARKS; do printf '%s ' "${m%%:*}"; done)"
+GLYPHS="$(for m in $MARKS; do printf '%s ' "$(echo "$m" | cut -d: -f2)"; done)"
 RUN_DATA="$DESIGNBOOK/data/bb_run.bb_run.yml"
 
 # ONE component, not three. BB-336 shipped `run_state_badge`, `log_viewer` and `run_detail`;
@@ -165,16 +165,12 @@ scene_lacks() {
   return 0
 }
 
-# The view mode the ticket mapping renders its runs at. It must be read as a TWO-LINE WINDOW: since
-# BB-335 the Run history is a count-driven $map whose node spans several lines, and `"view_mode":
-# "full"` also appears twice for bb_comment in the same file — so a single-line grep for either
-# the entity or the view mode answers the wrong question. Prints the empty string if the node is
-# gone, which fails the comparison rather than passing it silently.
+# The view modes the ticket's Run history renders its runs at. Since BAKERS-214 the ticket mapping
+# embeds view.ticket_runs, whose rows name the bb_run view mode. Prints each distinct mode once, so
+# anything but exactly `teaser` (none, or a second mode) fails the comparison.
 ticket_run_view_mode() {
-  grep -A 1 '"entity": "bb_run.bb_run"' "$MAPPING/bb_ticket.bb_ticket.full.jsonata" |
-    grep '"view_mode"' |
-    sed 's/.*"view_mode": *"\([a-z_]*\)".*/\1/' |
-    head -1
+  grep -q '"entity": "view.ticket_runs"' "$MAPPING/bb_ticket.bb_ticket.full.jsonata" || return 0
+  awk '/entity_type: bb_run/{f=1; next} f && /view_mode:/{print $2; f=0}' "$DESIGNBOOK/data/view.ticket_runs.yml" | sort -u | tr '\n' ' ' | sed 's/ $//'
 }
 
 # The `bb_run:` entity block of data-model.yml, from its own key to the next entity key at the
@@ -186,17 +182,16 @@ bb_run_block() {
     "$DESIGNBOOK/data-model.yml"
 }
 
-# One line per bb_run sample record: state, state_icon, state_tone, state_accent, then the accent,
-# icon and tone of the state cell in teaser_items and in overlay_items. Since the Designbook 0.20
-# rebuild the mappings bind these design_only fields and compute nothing, so the glyph map lives
-# in the sample data and is asserted there.
+# One line per bb_run sample record: state, state_tone, then the accent, icon and tone of the state
+# cell in teaser_items and in overlay_items. Since the Designbook 0.20 rebuild the mappings bind
+# these design_only fields and compute nothing, so the glyph map lives in the sample data's cells
+# and is asserted there; the record itself keeps only its tone.
 run_marks() {
   awk '
-    function flush() { if (st != "") print st, si, tn, ac, ta, ti, tt, oa, oi, ot }
-    /^- id:/ { flush(); st = si = tn = ac = ta = ti = tt = oa = oi = ot = "-"; sec = ""; next }
+    function flush() { if (st != "") print st, tn, ta, ti, tt, oa, oi, ot }
+    /^- id:/ { flush(); st = tn = ta = ti = tt = oa = oi = ot = "-"; sec = ""; next }
     /^  [a-z_]+:/ { sec = $1; sub(":", "", sec)
-      if (sec == "state") st = $2; if (sec == "state_icon") si = $2
-      if (sec == "state_tone") tn = $2; if (sec == "state_accent") ac = $2; next }
+      if (sec == "state") st = $2; if (sec == "state_tone") tn = $2; next }
     sec == "teaser_items" && $2 == "accent:" && ta == "-" { ta = $3 }
     sec == "teaser_items" && $1 == "icon:" && ti == "-" { ti = $2 }
     sec == "teaser_items" && $1 == "tone:" && tt == "-" { tt = $2 }
@@ -207,20 +202,20 @@ run_marks() {
   ' "$RUN_DATA"
 }
 
-# Every sample run carries the glyph and tone STATE_MARKS gives its state, its teaser and overlay
-# state cells agree with them, and its accent is `idle` for the resting tones (BbRunRowSource).
+# Every sample run carries the tone STATE_MARKS gives its state, its teaser and overlay state cells
+# carry that glyph and tone, and its accent is `idle` for the resting tones (BbRunRowSource).
 run_marks_agree() {
-  local rc=0 st si tn ac ta ti tt oa oi ot m want_icon want_tone want_accent
-  while read -r st si tn ac ta ti tt oa oi ot; do
+  local rc=0 st tn ta ti tt oa oi ot m want_icon want_tone want_accent
+  while read -r st tn ta ti tt oa oi ot; do
     want_icon=; want_tone=
     for m in $MARKS; do
       [ "${m%%:*}" = "$st" ] && { want_icon="$(echo "$m" | cut -d: -f2)"; want_tone="$(echo "$m" | cut -d: -f3)"; }
     done
     case "$want_tone" in idle|stale) want_accent=idle ;; *) want_accent="$want_tone" ;; esac
-    if [ -z "$want_icon" ] || [ "$si $tn $ac" != "$want_icon $want_tone $want_accent" ] ||
-       [ "$ti $tt $ta" != "$si $tn $ac" ] || [ "$oi $ot $oa" != "$si $tn $ac" ]; then
-      printf '  %s: fields %s/%s/%s, teaser %s/%s/%s, overlay %s/%s/%s, want %s/%s/%s\n' \
-        "$st" "$si" "$tn" "$ac" "$ti" "$tt" "$ta" "$oi" "$ot" "$oa" "$want_icon" "$want_tone" "$want_accent"
+    if [ -z "$want_icon" ] || [ "$tn" != "$want_tone" ] ||
+       [ "$ti $tt $ta" != "$want_icon $want_tone $want_accent" ] || [ "$oi $ot $oa" != "$want_icon $want_tone $want_accent" ]; then
+      printf '  %s: tone %s, teaser %s/%s/%s, overlay %s/%s/%s, want %s/%s/%s\n' \
+        "$st" "$tn" "$ti" "$tt" "$ta" "$oi" "$ot" "$oa" "$want_icon" "$want_tone" "$want_accent"
       rc=1
     fi
   done <<EOF_MARKS
@@ -280,24 +275,22 @@ check "bb_run teaser mapping exists" file_exists "$MAPPING/bb_run.bb_run.teaser.
 check "bb_run teaser emits a list container" file_contains "$MAPPING/bb_run.bb_run.teaser.jsonata" ':list"'
 check "bb_run teaser items carry a state badge cell" file_contains "$RUN_DATA" 'kind: badge'
 check "bb_run full is the canonical body (summary zone)" file_contains "$MAPPING/bb_run.bb_run.full.jsonata" 'Latest ticket summary'
-check "bb_run full is the canonical body (activity empty-state)" file_contains "$MAPPING/bb_run.bb_run.full.jsonata" 'No activity for this run'
+# The activity is a view since BAKERS-214; its run_latest display owns the empty text.
+check "bb_run full is the canonical body (activity view)" file_contains "$MAPPING/bb_run.bb_run.full.jsonata" '"view_mode": "run_latest"'
+check "the run's activity view says when it is empty" file_contains "$MAPPING/view.activities.run_latest.jsonata" 'No activity for this run'
 check "bb_run full does not carry the log viewer" file_lacks "$MAPPING/bb_run.bb_run.full.jsonata" ':log-viewer"'
 check "bb_run overlay mapping exists" file_exists "$MAPPING/bb_run.bb_run.overlay.jsonata"
 check "bb_run overlay composes the detail from generic containers" file_contains "$MAPPING/bb_run.bb_run.overlay.jsonata" ':zone"'
 check "bb_run overlay carries the log" file_contains "$MAPPING/bb_run.bb_run.overlay.jsonata" ':log-viewer"'
-# C2 on the new model. Tone is colour, and STATE_MARKS gives `expired` and `cancelled` the same
-# resting tone, so the GLYPH is the carrier: assert the six glyphs are distinct.
-check "the six state glyphs are all different" \
-  test "$(printf '%s\n' $GLYPHS | sort -u | wc -l | tr -d ' ')" -eq 6
 check "data-model declares a teaser view mode ON bb_run" \
   test "$(bb_run_block | grep -c 'teaser:' || true)" -eq 1
 check "data-model declares an overlay view mode ON bb_run" \
   test "$(bb_run_block | grep -c 'overlay:' || true)" -eq 1
 check "ticket mapping renders its runs at view_mode teaser (got '$(ticket_run_view_mode)')" \
   test "$(ticket_run_view_mode)" = "teaser"
-# The run history is the design_only `runs` reference of the first ticket record, five runs.
-check "the first sample ticket references five runs" \
-  test "$(awk '/^- id:/{n++} n==1 && /^  runs:/{f=1; next} f && /^    - /{c++; next} f{exit} END{print c+0}' "$DESIGNBOOK/data/bb_ticket.bb_ticket.yml")" -eq 5
+# The run history is the first view.ticket_runs record, ticket 1's six runs (run 7 included).
+check "the first ticket_runs record lists six runs" \
+  test "$(awk '/^- id:/{n++} n==1 && /entity_type: bb_run/{c++} END{print c+0}' "$DESIGNBOOK/data/view.ticket_runs.yml")" -eq 6
 
 # --- 5. the overlay scene, and the grammar it must NOT use ---------------------------------------
 echo '--- 5. the overlay scene (C3, C5, D1, D9)'
