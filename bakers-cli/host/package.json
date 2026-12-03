@@ -57,6 +57,7 @@
     "@bakers-build/addon-rex": "workspace:^",
     "@bakers-build/addon-runtime-docker": "workspace:^",
     "@bakers-build/addon-runtime-bwrap": "workspace:^",
+    "@bakers-build/addon-runtime-microsandbox": "workspace:^",
     "@bakers-build/addon-tailscale": "workspace:^",
     "@bakers-build/addon-track": "workspace:^",
     "@bakers-build/addon-workspace": "workspace:^",

@@ -136,6 +136,7 @@ export const SIDEBAR = {
       ["Tailscale", "/addons/tailscale"],
       ["Docker runtime", "/addons/runtime-docker"],
       ["Bubblewrap runtime", "/addons/runtime-bwrap"],
+      ["microsandbox runtime", "/addons/runtime-microsandbox"],
     ]),
     group("Runtimes", [
       ["DDEV", "/addons/ddev"],
