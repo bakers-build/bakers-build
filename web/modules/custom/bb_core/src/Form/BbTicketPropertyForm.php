@@ -9,8 +9,10 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Messenger\MessengerInterface;
+use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Security\TrustedCallbackInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Plugin\Field\FieldWidget\DurationWidget;
 use Drupal\bb_core\Plugin\Field\FieldWidget\PickerWidgetInterface;
 use Drupal\bb_core\Ticket\TicketInspectorRows;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -35,11 +37,17 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
   protected TicketInspectorRows $inspectorRows;
 
   /**
+   * Renders typed inputs into their rows' markup.
+   */
+  protected RendererInterface $renderer;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static {
     $form = parent::create($container);
     $form->inspectorRows = $container->get('bb_core.ticket_inspector_rows');
+    $form->renderer = $container->get('renderer');
     return $form;
   }
 
@@ -51,6 +59,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     if (isset($form['property_baseline'])) {
       $form['#after_build'][] = '::prepareSurface';
       $form['#property_fields'] = array_keys($this->getFormDisplay($form_state)->getComponents());
+      $form['#pre_render'][] = [$this, 'renderInlineInputs'];
       $form['#pre_render'][] = [$this, 'keepFieldErrorsAtTheirField'];
     }
     return $form;
@@ -60,7 +69,29 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    * {@inheritdoc}
    */
   public static function trustedCallbacks(): array {
-    return ['keepFieldErrorsAtTheirField'];
+    return ['renderInlineInputs', 'keepFieldErrorsAtTheirField'];
+  }
+
+  /**
+   * Turns each row's typed input into markup, as a `rendered` cell requires.
+   *
+   * Pre-render callback: the row carries the processed element until the
+   * form renders, so a refused save can still lay it out again.
+   *
+   * @param array<string, mixed> $element
+   *   The form.
+   *
+   * @return array<string, mixed>
+   *   The form.
+   */
+  public function renderInlineInputs(array $element): array {
+    foreach ($element['inspector']['#slots']['content']['#props']['items'] ?? [] as $key => $item) {
+      $markup = $item['cells']['value']['markup'] ?? NULL;
+      if (is_array($markup)) {
+        $element['inspector']['#slots']['content']['#props']['items'][$key]['cells']['value']['markup'] = $this->renderer->render($markup);
+      }
+    }
+    return $element;
   }
 
   /**
@@ -105,7 +136,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    *
    * An editable picker is its row's value cell; fields the visitor may not
    * edit render as read-only rows. A picker says "Saved" after its field was
-   * just written, or the error that refused it.
+   * just written, or the error that refused it; so does a typed duration.
    */
   public function prepareSurface(array $element, FormStateInterface $form_state, ?BbTicketInterface $entity = NULL): array {
     $entity ??= $this->buildEntity($element, $form_state);
@@ -114,33 +145,17 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     $statuses = $this->fieldStatuses($form_state);
     foreach (array_keys($display->getComponents()) as $field) {
       $widget = $display->getRenderer($field);
-      if (!isset($element[$field]) || !$widget instanceof PickerWidgetInterface || !isset($rows[$field])) {
+      $typed = $widget instanceof DurationWidget;
+      if (!isset($element[$field]) || !($widget instanceof PickerWidgetInterface || $typed) || !isset($rows[$field])) {
         continue;
       }
       if (!$entity->get($field)->access('edit') || !$entity->get($field)->access('view')) {
         $element[$field]['#printed'] = TRUE;
         continue;
       }
-      $props = $widget->pickerElement($entity->get($field))['#props'];
-      $rows[$field]['cells']['value'] = [
-        'kind' => 'picker',
-        'name' => $field,
-        'picker_id' => $element[$field]['widget']['#id'] ?? 'property-' . $field,
-        'label' => $props['label'],
-        'icon' => $props['icon'] ?? '',
-        'multiple' => $entity->get($field)->getFieldDefinition()->getFieldStorageDefinition()->isMultiple(),
-        'value_labels' => $props['value_labels'] ?? (isset($props['value_label']) && $props['value_label'] !== '' ? [$props['value_label']] : []),
-        'options' => $props['options'] ?? [],
-        'clearable' => $props['clearable'] ?? FALSE,
-        'clear_label' => $props['clear_label'] ?? '',
-        'creatable' => $props['creatable'] ?? FALSE,
-        'create_label' => $props['create_label'] ?? '',
-        'searchable' => $props['searchable'] ?? FALSE,
-        'selected_chips' => $props['selected_chips'] ?? FALSE,
-        'selected' => $props['selected'] ?? [],
-        'open' => FALSE,
-        'autosave' => $this->autosaves(),
-      ] + ($statuses[$field] ?? ['status' => '', 'invalid' => FALSE]);
+      $rows[$field]['cells']['value'] = $typed
+        ? ['kind' => 'rendered', 'markup' => $this->inlineInput($element[$field], $statuses[$field] ?? NULL)]
+        : $this->pickerCell($widget, $entity, $field, $element[$field], $statuses[$field] ?? NULL);
       $element[$field]['#printed'] = TRUE;
     }
     // `#parents` lets the form error handler walk this display-only element
@@ -150,6 +165,69 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
       '#parents' => ['inspector'],
     ];
     return $element;
+  }
+
+  /**
+   * An editable picker as its row's value cell.
+   *
+   * @param \Drupal\bb_core\Plugin\Field\FieldWidget\PickerWidgetInterface $widget
+   *   The field's picker widget.
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $entity
+   *   The ticket as edited.
+   * @param string $field
+   *   The field name.
+   * @param array<string, mixed> $element
+   *   The processed widget.
+   * @param array{status: string, invalid: bool}|null $status
+   *   What the last write did to the field.
+   *
+   * @return array<string, mixed>
+   *   The picker cell.
+   */
+  private function pickerCell(PickerWidgetInterface $widget, BbTicketInterface $entity, string $field, array $element, ?array $status): array {
+    $props = $widget->pickerElement($entity->get($field))['#props'];
+    return [
+      'kind' => 'picker',
+      'name' => $field,
+      'picker_id' => $element['widget']['#id'] ?? 'property-' . $field,
+      'label' => $props['label'],
+      'icon' => $props['icon'] ?? '',
+      'multiple' => $entity->get($field)->getFieldDefinition()->getFieldStorageDefinition()->isMultiple(),
+      'value_labels' => $props['value_labels'] ?? (isset($props['value_label']) && $props['value_label'] !== '' ? [$props['value_label']] : []),
+      'options' => $props['options'] ?? [],
+      'clearable' => $props['clearable'] ?? FALSE,
+      'clear_label' => $props['clear_label'] ?? '',
+      'creatable' => $props['creatable'] ?? FALSE,
+      'create_label' => $props['create_label'] ?? '',
+      'searchable' => $props['searchable'] ?? FALSE,
+      'selected_chips' => $props['selected_chips'] ?? FALSE,
+      'selected' => $props['selected'] ?? [],
+      'open' => FALSE,
+      'autosave' => $this->autosaves(),
+    ] + ($status ?? ['status' => '', 'invalid' => FALSE]);
+  }
+
+  /**
+   * A typed widget as its row's value: the row's label names it.
+   *
+   * @param array<string, mixed> $widget
+   *   The processed widget of a single-value field.
+   * @param array{status: string, invalid: bool}|null $status
+   *   What the last write did to the field.
+   *
+   * @return array<string, mixed>
+   *   A copy of the widget that saves on change and says how that went.
+   */
+  private function inlineInput(array $widget, ?array $status): array {
+    // A second layout after a refused save copies the already hidden original.
+    $widget['#printed'] = FALSE;
+    $input = &$widget['widget'][0]['value'];
+    $input['#title_display'] = 'invisible';
+    $input['#description_display'] = 'invisible';
+    $input['#autosave'] = $this->autosaves();
+    $input['#status'] = $status['status'] ?? '';
+    $input['#invalid'] = $status['invalid'] ?? FALSE;
+    return $widget;
   }
 
   /**

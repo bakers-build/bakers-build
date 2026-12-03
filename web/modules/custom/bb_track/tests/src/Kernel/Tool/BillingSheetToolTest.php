@@ -175,7 +175,27 @@ final class BillingSheetToolTest extends TimeToolTestBase {
     $last = $this->outputs($this->runTool('bakers_worklog_billing_list', $all + ['offset' => 2]));
     self::assertSame(['2026-08-05'], array_column($last['worklogs'], 'date'));
     self::assertNull($last['next_offset']);
-    $this->assertFailure($this->runTool('bakers_worklog_billing_list', $range + ['status' => 'x']), 'open, billed');
+    $this->assertFailure($this->runTool('bakers_worklog_billing_list', $range + ['status' => 'x']), 'open, draft, billed or all');
+  }
+
+  /**
+   * Draft is its own status; approved time is open; rows carry both states.
+   */
+  public function testWorklogBillingListFiltersByStatus(): void {
+    $open = $this->worklog('2026-08-03');
+    $approved = $this->worklog('2026-08-04', ['state' => 'approved']);
+    $draft = $this->worklog('2026-08-05');
+    $this->worklog('2026-08-06', ['state' => 'proposed']);
+    $this->sheets()->create($this->account(), '2026-08-05', '2026-08-05', [$draft->uuid()], NULL);
+    $range = ['account' => $this->account()->uuid(), 'from' => '2026-08-01', 'to' => '2026-08-31'];
+    $listed = fn(string $status): array => $this->outputs($this->runTool('bakers_worklog_billing_list', $range + ['status' => $status]))['worklogs'];
+    self::assertSame([$open->uuid(), $approved->uuid()], array_column($listed('open'), 'id'));
+    self::assertSame(['recorded', 'approved'], array_column($listed('open'), 'state'));
+    self::assertSame(['open', 'open'], array_column($listed('open'), 'billing_status'));
+    $drafts = $listed('draft');
+    self::assertSame([$draft->uuid()], array_column($drafts, 'id'));
+    self::assertSame('draft', $drafts[0]['billing_status']);
+    self::assertSame([], $listed('billed'));
   }
 
   /**

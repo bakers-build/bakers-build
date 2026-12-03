@@ -18,6 +18,11 @@ final class WorklogSelection {
   public const CONTEXTS = ['personal', 'workspace', 'team', 'project'];
 
   /**
+   * Billing status filter values and their labels.
+   */
+  public const BILLING = ['open' => 'Open', 'draft' => 'Draft', 'billed' => 'Billed'];
+
+  /**
    * Constructs a selection.
    *
    * @param bool $valid
@@ -50,6 +55,8 @@ final class WorklogSelection {
    *   Offered filter values keyed by id.
    * @param array{id: int, uuid: string}|null $submission
    *   The viewer's own submission the rows are limited to.
+   * @param string|null $billing
+   *   Billing status filter, one of self::BILLING.
    */
   public function __construct(
     public readonly bool $valid,
@@ -67,6 +74,7 @@ final class WorklogSelection {
     public readonly array $scope,
     public readonly array $options,
     public readonly ?array $submission = NULL,
+    public readonly ?string $billing = NULL,
   ) {}
 
   /**
@@ -92,7 +100,8 @@ final class WorklogSelection {
     $mode = self::parsedMode($query['mode'] ?? 'week');
     $date = self::parsedDate($query['date'] ?? $today);
     $raw_ids = self::parsedIds($query, $options);
-    $valid = self::isValid($mode, $date, $raw_ids, $context, $submission);
+    $billing = self::parsedBilling($query['billing'] ?? '');
+    $valid = self::isValid($mode, $date, $raw_ids, $context, $submission) && $billing !== FALSE;
     $mode ??= 'week';
     $ids = array_map(static fn (int|false|null $id): ?int => $valid && is_int($id) ? $id : NULL, $raw_ids);
     $anchor = $date ?? new \DateTimeImmutable($today);
@@ -114,6 +123,7 @@ final class WorklogSelection {
       $scope,
       $options,
       $valid && is_array($submission) ? $submission : NULL,
+      $valid && is_string($billing) ? $billing : NULL,
     );
   }
 
@@ -156,12 +166,15 @@ final class WorklogSelection {
   }
 
   /**
-   * Label of the selected project, ticket or person; empty when unset.
+   * Label of the selected project, ticket, person or billing; empty when unset.
    *
    * @param string $key
-   *   Project, ticket or person.
+   *   Project, ticket, person or billing.
    */
   public function label(string $key): string {
+    if ($key === 'billing') {
+      return $this->billing === NULL ? '' : self::BILLING[$this->billing];
+    }
     $value = match ($key) {
       'project' => $this->project,
       'ticket' => $this->ticket,
@@ -225,7 +238,11 @@ final class WorklogSelection {
    */
   private function conditionsFor(array $states): array {
     $nothing = [['id', 0, '=']];
-    if (!$this->valid) {
+    if ($this->billing !== NULL) {
+      // Billing time is recorded or approved; proposed time drops out.
+      $states = array_values(array_intersect($states, ['recorded', 'approved']));
+    }
+    if (!$this->valid || $states === []) {
       return $nothing;
     }
     $conditions = [
@@ -245,7 +262,13 @@ final class WorklogSelection {
       }
       $conditions[] = [$field, $values, 'IN'];
     }
-    foreach (['project_id' => $this->project, 'ticket_id' => $this->ticket, 'owner_user_id' => $this->person] as $field => $value) {
+    $filters = [
+      'project_id' => $this->project,
+      'ticket_id' => $this->ticket,
+      'owner_user_id' => $this->person,
+      'billing_status' => $this->billing,
+    ];
+    foreach ($filters as $field => $value) {
       if ($value !== NULL) {
         $conditions[] = [$field, $value, '='];
       }
@@ -261,7 +284,13 @@ final class WorklogSelection {
    */
   public function query(): array {
     $query = ['mode' => $this->mode, 'date' => $this->date];
-    foreach (['project' => $this->project, 'ticket' => $this->ticket, 'person' => $this->person] as $key => $value) {
+    $filters = [
+      'project' => $this->project,
+      'ticket' => $this->ticket,
+      'person' => $this->person,
+      'billing' => $this->billing,
+    ];
+    foreach ($filters as $key => $value) {
       if ($value !== NULL) {
         $query[$key] = (string) $value;
       }
@@ -270,6 +299,16 @@ final class WorklogSelection {
       $query['submission'] = $this->submission['uuid'];
     }
     return $query;
+  }
+
+  /**
+   * Parses a billing status; empty means no filter, FALSE means invalid.
+   */
+  private static function parsedBilling(mixed $raw): string|false|null {
+    if ($raw === '' || $raw === NULL) {
+      return NULL;
+    }
+    return is_string($raw) && isset(self::BILLING[$raw]) ? $raw : FALSE;
   }
 
   /**

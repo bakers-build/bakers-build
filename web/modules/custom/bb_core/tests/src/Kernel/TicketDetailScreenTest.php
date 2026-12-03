@@ -435,7 +435,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $state->setValue('title', 'Forged title');
     $state->setValue('state', 'done');
     $state->setValue('project_id', 2147483647);
-    $state->setValue('time_estimate', 99999);
+    $state->setValue('time_spent', 99999);
     $state->setValue('branch_name', 'forged-branch');
     $state->setValue('env_vars', 'FORGED=secret');
     $entity = $builder->buildEntity($form, $state);
@@ -445,7 +445,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertEquals(2, $entity->get('priority')->value);
     self::assertEquals(1, $entity->get('assignee_user_id')->target_id);
     self::assertEquals($this->ticket->get('project_id')->target_id, $entity->get('project_id')->target_id);
-    foreach (['time_estimate', 'branch_name', 'env_vars'] as $field) {
+    foreach (['time_spent', 'branch_name', 'env_vars'] as $field) {
       self::assertSame($this->ticket->get($field)->getValue(), $entity->get($field)->getValue());
     }
   }
@@ -468,7 +468,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertEqualsCanonicalizing(
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
-        'ticket_type', 'recipe', 'labels', 'parent_id', 'blocked_by',
+        'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id', 'blocked_by',
       ],
       array_keys(json_decode(base64_decode(strtr($input['property_baseline'], '-_', '+/')), TRUE)),
     );
@@ -639,6 +639,193 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertSame(['parent_id'], array_keys($state->getErrors()));
     $snapshot = json_decode(base64_decode(strtr($form['property_baseline']['#value'], '-_', '+/')), TRUE);
     self::assertEquals(2, $snapshot['priority'][0]['value']);
+  }
+
+  /**
+   * The estimate is an editable Properties row right after Priority.
+   */
+  public function testEstimateIsAnEditableRowAfterPriority(): void {
+    $this->ticket->set('time_estimate', 23400)->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
+
+    $labels = array_map(static fn (array $item): string => (string) ($item['cells']['label']['value'] ?? ''), array_values($form['inspector']['#slots']['content']['#props']['items']));
+    self::assertSame('Estimate', $labels[array_search('Priority', $labels, TRUE) + 1]);
+    self::assertSame('rendered', $this->estimateCell($form)['kind']);
+    $input = $this->estimateInput((string) $this->container->get('renderer')->renderInIsolation($form));
+    self::assertNotNull($input, 'The row carries the estimate input.');
+    self::assertSame('6:30', $input->getAttribute('value'));
+  }
+
+  /**
+   * Typed hours are saved in seconds and the row says so; empty clears.
+   */
+  public function testEstimateSavesTypedHoursAndClears(): void {
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $opening = $this->openForm($this->ticket, 'property');
+
+    [$form, $state] = $this->postForm($this->ticket, 'property', ['time_estimate' => [['value' => '6:30']]] + $opening);
+
+    self::assertSame([], $state->getErrors());
+    self::assertEquals(23400, $this->stored($this->ticket)->get('time_estimate')->value);
+    self::assertStringContainsString('Saved', $this->renderedEstimate($form));
+
+    $opening = $this->openForm($this->ticket, 'property');
+    [, $state] = $this->postForm($this->ticket, 'property', ['time_estimate' => [['value' => '']]] + $opening);
+
+    self::assertSame([], $state->getErrors());
+    self::assertTrue($this->stored($this->ticket)->get('time_estimate')->isEmpty());
+  }
+
+  /**
+   * Text that is no duration is refused at the row; nothing is saved.
+   */
+  public function testInvalidEstimateIsRefusedAtTheRow(): void {
+    $this->ticket->set('time_estimate', 3600)->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    foreach (['abc', '6:75', '-1'] as $typed) {
+      $opening = $this->openForm($this->ticket, 'property');
+
+      [$form, $state] = $this->postForm($this->ticket, 'property', ['time_estimate' => [['value' => $typed]]] + $opening);
+
+      self::assertSame(['time_estimate][0][value'], array_keys($state->getErrors()), $typed);
+      self::assertEquals(3600, $this->stored($this->ticket)->get('time_estimate')->value, $typed);
+      $html = $this->renderedEstimate($form);
+      self::assertStringContainsString('Enter whole hours or hours:minutes', $html, $typed);
+      self::assertSame($typed, $this->estimateInput($html)?->getAttribute('value'), 'The typed text stays for correction.');
+    }
+  }
+
+  /**
+   * Saving another property keeps an estimate finer than the shown minutes.
+   */
+  public function testOtherSaveKeepsSecondsBelowTheShownMinutes(): void {
+    $this->ticket->set('time_estimate', 23430)->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $opening = $this->openForm($this->ticket, 'property');
+
+    $input = ['priority' => '1', 'time_estimate' => [['value' => '6:30']]] + $opening;
+    [, $state] = $this->postForm($this->ticket, 'property', $input);
+
+    self::assertSame([], $state->getErrors());
+    self::assertEquals(1, $this->stored($this->ticket)->get('priority')->value);
+    self::assertEquals(23430, $this->stored($this->ticket)->get('time_estimate')->value);
+  }
+
+  /**
+   * Typed 0 clears an estimate below a minute; the untouched 0:00 keeps it.
+   */
+  public function testTypedZeroClearsSecondsBelowOneMinute(): void {
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    foreach (['0:00' => 30, '0' => NULL] as $typed => $expected) {
+      $this->ticket->set('time_estimate', 30)->save();
+      $opening = $this->openForm($this->ticket, 'property');
+
+      [, $state] = $this->postForm($this->ticket, 'property', ['time_estimate' => [['value' => (string) $typed]]] + $opening);
+
+      self::assertSame([], $state->getErrors(), (string) $typed);
+      self::assertEquals($expected, $this->stored($this->ticket)->get('time_estimate')->value, (string) $typed);
+    }
+  }
+
+  /**
+   * An estimate someone changed since the page opened is not overwritten.
+   */
+  public function testEstimateChangedMeanwhileIsRefused(): void {
+    $this->ticket->set('time_estimate', 3600)->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $opening = $this->openForm($this->ticket, 'property');
+    $this->ticket->set('time_estimate', 7200)->save();
+
+    [$form, $state] = $this->postForm($this->ticket, 'property', ['time_estimate' => [['value' => '6:30']]] + $opening);
+
+    self::assertSame(['time_estimate' => self::REFUSAL], array_map('strval', $state->getErrors()));
+    self::assertEquals(7200, $this->stored($this->ticket)->get('time_estimate')->value);
+    self::assertStringContainsString(self::REFUSAL, $this->renderedEstimate($form));
+  }
+
+  /**
+   * Without edit access to the field the estimate is shown, not offered.
+   *
+   * A forged value in the POST is ignored.
+   */
+  public function testEstimateIsReadOnlyWithoutFieldEditAccess(): void {
+    $this->ticket->set('time_estimate', 23400)->save();
+    $this->container->get('state')->set('bb_property_access_test.denied', ['edit' => ['time_estimate']]);
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
+
+    self::assertSame(['kind' => 'text', 'value' => '6h 30m'], $this->estimateCell($form));
+    self::assertNull($this->estimateInput((string) $this->container->get('renderer')->renderInIsolation($form)));
+
+    $opening = $this->openForm($this->ticket, 'property');
+    $this->postForm($this->ticket, 'property', ['time_estimate' => [['value' => '1:00']]] + $opening);
+    self::assertEquals(23400, $this->stored($this->ticket)->get('time_estimate')->value);
+  }
+
+  /**
+   * An unset estimate reads as a dash; Effort holds the spent time only.
+   */
+  public function testUnsetEstimateReadsDashAndEffortHoldsSpentOnly(): void {
+    $estimate = NULL;
+    foreach ($this->propertiesItems() as $item) {
+      if ((string) ($item['cells']['label']['value'] ?? '') === 'Estimate') {
+        $estimate = $item['cells']['value'];
+      }
+    }
+    self::assertSame(['kind' => 'text', 'value' => '—', 'emphasis' => 'faint'], $estimate);
+
+    $this->ticket->set('time_estimate', 23400)->save();
+    $rows = $this->container->get('bb_core.ticket_inspector_rows');
+    self::assertSame([], $rows->groupBlock('effort', $rows->build($this->ticket)), 'Effort holds Spent only.');
+  }
+
+  /**
+   * The estimate row's value cell in an answered property form.
+   *
+   * @param array<string, mixed> $form
+   *   The answered form.
+   *
+   * @return array<string, mixed>
+   *   The cell.
+   */
+  private function estimateCell(array $form): array {
+    foreach ($form['inspector']['#slots']['content']['#props']['items'] as $item) {
+      if ((string) ($item['cells']['label']['value'] ?? '') === 'Estimate') {
+        return $item['cells']['value'];
+      }
+    }
+    self::fail('The Properties have no Estimate row.');
+  }
+
+  /**
+   * The estimate row's rendered value cell, in the site's theme.
+   *
+   * @param array<string, mixed> $form
+   *   The answered form.
+   */
+  private function renderedEstimate(array $form): string {
+    // The status is the bb_time template's, which only the active theme uses.
+    $this->config('system.theme')->set('default', 'bb_theme')->save();
+    $this->container->get('theme.manager')->resetActiveTheme();
+    $markup = $this->estimateCell($form)['markup'] ?? [];
+    return (string) $this->container->get('renderer')->renderInIsolation($markup);
+  }
+
+  /**
+   * The estimate input in this markup, if any.
+   */
+  private function estimateInput(string $html): ?\DOMElement {
+    $document = new \DOMDocument();
+    @$document->loadHTML('<?xml encoding="utf-8"?>' . $html);
+    $inputs = (new \DOMXPath($document))->query('//input[@name="time_estimate[0][value]"]');
+    $input = $inputs === FALSE ? NULL : $inputs->item(0);
+    return $input instanceof \DOMElement ? $input : NULL;
   }
 
   /**
@@ -946,7 +1133,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertEqualsCanonicalizing(
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
-        'ticket_type', 'recipe', 'labels', 'parent_id', 'blocked_by',
+        'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id', 'blocked_by',
       ],
       array_keys($display->getComponents()),
     );
@@ -964,7 +1151,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       ],
       array_map(
         static fn(array $component): string => $component['settings']['clear_label'],
-        $display->getComponents(),
+        array_filter($display->getComponents(), static fn(array $component): bool => $component['type'] === 'bb_picker'),
       ),
     );
   }
@@ -985,7 +1172,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $source->setContextValue('entity', $this->ticket);
     $form = $source->getPropValue();
     self::assertSame('bb_theme:zone', $form['readonly']['#component']);
-    self::assertCount(11, $form['readonly']['#slots']['content']['#props']['items']);
+    self::assertCount(12, $form['readonly']['#slots']['content']['#props']['items']);
     self::assertFalse($form['actions']['submit']['#access']);
     $ordinary = $this->container->get('plugin.manager.ui_patterns_source')->createInstance('entity_form', [
       'settings' => ['operation' => 'default'],
@@ -1150,7 +1337,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertStringContainsString('develop', $html, 'The base branch renders.');
     self::assertStringContainsString('BB_TARGET', $html, 'The env var KEY renders.');
     self::assertStringContainsString('Marieke van Dijk', $html, 'The assignee renders.');
-    self::assertStringContainsString('4h', $html, 'The estimate renders humanised.');
+    self::assertStringContainsString('value="4:00"', $html, 'The estimate is offered in hours and minutes.');
     // THE PROVENANCE BADGE, READ OFF THE MARKUP AND NOT OFF THE CELL. The
     // origin cell is the one composed component in the rail, and SDC drops an
     // invalid prop set by refusing the whole render — so the word has to be
