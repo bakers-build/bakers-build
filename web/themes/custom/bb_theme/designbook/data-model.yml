@@ -293,6 +293,24 @@ content:
           required: false
           multiple: true
           design_only: true
+        clamp:
+          type: boolean
+          title: Clamp
+          description: >-
+            Design-only: true on a summary, whose teaser BbCommentTeaserSource
+            clamps so the summary band stays compact.
+          required: false
+          multiple: false
+          design_only: true
+        clamp_lines:
+          type: integer
+          title: Clamp lines
+          description: >-
+            Design-only: 2 on a summary, the lines its clamped teaser body shows
+            before Show more.
+          required: false
+          multiple: false
+          design_only: true
       omitted:
         id: Entity key, not a modelled field.
         uuid: Entity key.

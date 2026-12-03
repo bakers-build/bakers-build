@@ -9,7 +9,9 @@
         "author_color": $fields.author_color,
         "tag": $fields.tag,
         "timestamp": $fields.created,
-        "body": $fields.body
+        "body": $fields.body,
+        "clamp": $fields.clamp,
+        "clamp_lines": $fields.clamp_lines
       }
     },
     {

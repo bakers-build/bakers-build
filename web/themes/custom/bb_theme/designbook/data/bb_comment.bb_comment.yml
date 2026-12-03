@@ -33,13 +33,15 @@
     <p><strong>Summary:</strong> Component scaffolding for
     <code>ticket_detail</code> and <code>comment_event</code> is in place.
     Sample data now covers all six ticket states and three comment types.</p>
-  __designbook:
-    section: bb_ticket
   comment_links:
     - url: /comment/2
       title: Open summary comment
       target: _self
   tag: summary
+  clamp: true
+  clamp_lines: 2
+  __designbook:
+    section: bb_ticket
 - id: '3'
   created: '2026-06-28T16:00:00+00:00'
   changed: '2026-06-28T16:00:00+00:00'
@@ -123,13 +125,15 @@
     run; the report link carries the fourteen format cases as named scenarios,
     which is faster to read than the diff if the question is "does it handle my
     country".</p>
-  __designbook:
-    section: bb_ticket
   comment_links:
     - url: /comment/5
       title: Open summary comment
       target: _self
   tag: summary
+  clamp: true
+  clamp_lines: 2
+  __designbook:
+    section: bb_ticket
 - id: '6'
   created: '2026-06-29T16:35:00+00:00'
   changed: '2026-06-29T16:35:00+00:00'

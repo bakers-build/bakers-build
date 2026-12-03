@@ -1455,15 +1455,17 @@ scenes:
     docs: >-
       The ticket detail in its THREE regions (C2), rendered from the full view
       mode of the pinned sample record BB-142. The content header names the
-      ticket and owns no add action, because a detail screen cannot add. Beneath
-      it the status band runs the full width and answers three of the four
-      questions a developer opens this screen with: where the ticket stands (the
-      state flow), what was done (the latest summary comment), and what was
-      tested plus how to try it (the links, grouped by the question each kind
-      answers rather than by kind).
+      ticket and owns no add action, because a detail screen cannot add; its
+      sub-line ends with the claiming conductor as a lease badge. Beneath it the
+      status band runs the full width and answers three of the four questions a
+      developer opens this screen with: where the ticket stands (the state
+      flow), what was done (the latest summary comment), and what was tested
+      plus how to try it (the links, grouped by the question each kind answers
+      rather than by kind).
 
-      The links sit BELOW the summary and lay out as one wrapping row across the
-      band's full width. In the first iteration they sat beside it in a 280px
+      The links sit BELOW the summary; from lg up their groups share one row, so
+      the band stays compact with a summary clamped to two lines (Show more
+      opens the rest). In the first iteration they sat beside it in a 280px
       column, and the human read that as two things competing for the one glance
       the band exists to serve — with the narrow column wrapping every group
       label into two lines as well.
@@ -1510,7 +1512,24 @@ scenes:
                       description: >-
                         bakers.build Platform · Plan/Work/Review · assigned to
                         Christian Wiedemann · created by Christian Wiedemann · 1
-                        month ago
+                        month ago · cw · framework
+                    slots:
+                      subline:
+                        - component: bb_theme:text
+                          props:
+                            text: >-
+                              bakers.build Platform · Plan/Work/Review ·
+                              assigned to Christian Wiedemann · created by
+                              Christian Wiedemann · 1 month ago · 
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:badge
+                          props:
+                            label: cw · framework
+                            tone: lease
+                            mono: true
+                            icon: lock
                   - component: bb_theme:summary-band
                     slots:
                       flow:
@@ -1584,7 +1603,7 @@ scenes:
                             lines:
                               - component: bb_theme:list
                                 props:
-                                  layout: lines
+                                  layout: plain
                                   items:
                                     - cells:
                                         label:
@@ -1823,7 +1842,7 @@ scenes:
                                           emphasis: faint
                                         value:
                                           kind: text
-                                          value: Christian Wiedemann
+                                          value: Christian Wiedemann · 1 month ago
                                     - cells:
                                         label:
                                           kind: text
@@ -1874,7 +1893,21 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: NWS-80 · Checkout address step rewrite
-                      description: Northwind Shop · bb_work · claimed by mvd-thinkpad
+                      description: Northwind Shop · bb_work · mvd-thinkpad
+                    slots:
+                      subline:
+                        - component: bb_theme:text
+                          props:
+                            text: 'Northwind Shop · bb_work · '
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:badge
+                          props:
+                            label: mvd-thinkpad
+                            tone: lease
+                            mono: true
+                            icon: lock
                   - component: bb_theme:summary-band
                     slots:
                       flow:
@@ -1927,7 +1960,7 @@ scenes:
                             lines:
                               - component: bb_theme:list
                                 props:
-                                  layout: lines
+                                  layout: plain
                                   items:
                                     - cells:
                                         label:
@@ -2175,9 +2208,21 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: BB-142 · Add designbook entity view-mode for bb_ticket
-                      description: >-
-                        bakers.build Platform · bb_work · claimed by
-                        cw-framework
+                      description: bakers.build Platform · bb_work · cw-framework
+                    slots:
+                      subline:
+                        - component: bb_theme:text
+                          props:
+                            text: 'bakers.build Platform · bb_work · '
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:badge
+                          props:
+                            label: cw-framework
+                            tone: lease
+                            mono: true
+                            icon: lock
                 main:
                   - component: bb_theme:zone
                     props:
@@ -2261,9 +2306,21 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: BB-142 · Add designbook entity view-mode for bb_ticket
-                      description: >-
-                        bakers.build Platform · bb_work · claimed by
-                        cw-framework
+                      description: bakers.build Platform · bb_work · cw-framework
+                    slots:
+                      subline:
+                        - component: bb_theme:text
+                          props:
+                            text: 'bakers.build Platform · bb_work · '
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:badge
+                          props:
+                            label: cw-framework
+                            tone: lease
+                            mono: true
+                            icon: lock
                 main:
                   - component: bb_theme:zone
                     props:
@@ -2385,9 +2442,21 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: BB-142 · Add designbook entity view-mode for bb_ticket
-                      description: >-
-                        bakers.build Platform · bb_work · claimed by
-                        cw-framework
+                      description: bakers.build Platform · bb_work · cw-framework
+                    slots:
+                      subline:
+                        - component: bb_theme:text
+                          props:
+                            text: 'bakers.build Platform · bb_work · '
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:badge
+                          props:
+                            label: cw-framework
+                            tone: lease
+                            mono: true
+                            icon: lock
                 main:
                   - component: bb_theme:zone
                     props:
@@ -2500,9 +2569,21 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: BB-142 · Add designbook entity view-mode for bb_ticket
-                      description: >-
-                        bakers.build Platform · bb_work · claimed by
-                        cw-framework
+                      description: bakers.build Platform · bb_work · cw-framework
+                    slots:
+                      subline:
+                        - component: bb_theme:text
+                          props:
+                            text: 'bakers.build Platform · bb_work · '
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:badge
+                          props:
+                            label: cw-framework
+                            tone: lease
+                            mono: true
+                            icon: lock
                 main:
                   - component: bb_theme:zone
                     props:
@@ -2759,7 +2840,30 @@ scenes:
                       description: >-
                         bakers.build Platform · Plan/Work/Review · assigned to
                         Christian Wiedemann · created by Christian Wiedemann · 1
-                        month ago · frozen 2 minutes ago
+                        month ago · cw · framework · frozen 2 minutes ago
+                    slots:
+                      subline:
+                        - component: bb_theme:text
+                          props:
+                            text: >-
+                              bakers.build Platform · Plan/Work/Review ·
+                              assigned to Christian Wiedemann · created by
+                              Christian Wiedemann · 1 month ago · 
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:badge
+                          props:
+                            label: cw · framework
+                            tone: lease
+                            mono: true
+                            icon: lock
+                        - component: bb_theme:text
+                          props:
+                            text: ' · frozen 2 minutes ago'
+                            as: span
+                            size: meta
+                            tone: faint
                   - component: bb_theme:summary-band
                     slots:
                       flow:
@@ -3252,7 +3356,7 @@ scenes:
                                               emphasis: faint
                                             value:
                                               kind: text
-                                              value: Christian Wiedemann
+                                              value: Christian Wiedemann · 1 month ago
                                         - cells:
                                             label:
                                               kind: text
@@ -3494,9 +3598,21 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: BB-142 · Add designbook entity view-mode for bb_ticket
-                      description: >-
-                        bakers.build Platform · bb_work · claimed by
-                        cw-framework
+                      description: bakers.build Platform · bb_work · cw-framework
+                    slots:
+                      subline:
+                        - component: bb_theme:text
+                          props:
+                            text: 'bakers.build Platform · bb_work · '
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:badge
+                          props:
+                            label: cw-framework
+                            tone: lease
+                            mono: true
+                            icon: lock
                   - component: bb_theme:summary-band
                     slots:
                       flow:
@@ -3966,7 +4082,7 @@ scenes:
                                               emphasis: faint
                                             value:
                                               kind: text
-                                              value: Christian Wiedemann
+                                              value: Christian Wiedemann · 1 month ago
                                 actions:
                                   - component: bb_theme:button
                                     props:
@@ -5414,9 +5530,21 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: BB-142 · Add designbook entity view-mode for bb_ticket
-                      description: >-
-                        bakers.build Platform · bb_work · claimed by
-                        cw-framework
+                      description: bakers.build Platform · bb_work · cw-framework
+                    slots:
+                      subline:
+                        - component: bb_theme:text
+                          props:
+                            text: 'bakers.build Platform · bb_work · '
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:badge
+                          props:
+                            label: cw-framework
+                            tone: lease
+                            mono: true
+                            icon: lock
                   - component: bb_theme:summary-band
                     slots:
                       flow:
@@ -5490,7 +5618,7 @@ scenes:
                             lines:
                               - component: bb_theme:list
                                 props:
-                                  layout: lines
+                                  layout: plain
                                   items:
                                     - cells:
                                         label:
@@ -6888,8 +7016,9 @@ scenes:
     section: tickets
     docs: >-
       Canonical run page whose `full` mapping yields empty summary and empty
-      activity (sample id 8, claimed, on BB-118, which has no summary yet). Missing footprint and timing values are
-      omitted, not shown as zero. No Cancel run because the run is not running.
+      activity (sample id 8, claimed, on BB-118, which has no summary yet).
+      Missing footprint and timing values are omitted, not shown as zero. No
+      Cancel run because the run is not running.
     items:
       - scene: design-system:shell
         with:
