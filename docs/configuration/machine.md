@@ -118,7 +118,7 @@ export OPENAI_API_KEY='sk-...'
 | Config files | Never in `process.env` while config files load: `process.env.X` in `machine.config.js` or `project.config.js` is `undefined`. |
 | Permissions | Only you may read it. A file group or others can read stops the start with `chmod 600 ~/.bakers/.bakers.env` as the fix. A missing file is no error. |
 | Shell wins | A variable exported in the shell that starts the conductor overrides the file, so `( . ~/.bakers/.backer.env; bakers conductor start )` keeps working. To switch, rename that file to `.bakers.env` and `chmod 600` it. |
-| Hand-out | A run gets only the variables its agent addon declares; an addon's `*_env` option declares one for that addon alone: shell, project file, this file. [Env files](/configuration/env-files) layer both. |
+| Hand-out | Runs get this file's values only if their agent addon declares them; a `*_env` option declares one for its addon: shell, project file, this file. [Env files](/configuration/env-files) layer both. |
 | Redaction | Logs and `bakers agents` name variables and their source file, never values. |
 | Change | A running conductor [restarts itself](/cli/conductor#restart-on-change) on every write, once its runs end, and logs `secrets file changed; restarting conductor`. A file that fails to load restarts and stops nothing, also before a config or upgrade restart: the conductor logs the error with its fix and keeps its last good values. |
 
