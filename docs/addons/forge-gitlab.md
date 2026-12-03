@@ -31,7 +31,7 @@ backend: {
 
 <!-- @options @bakers-build/addon-forge-gitlab -->
 
-One of `auth`, `token_env` or `token` is required.
+One of `auth`, `token_env` or `token` is required. `token_env` resolves like a run's env: the conductor's shell, then the project env file, then `~/.bakers/.bakers.env` ([Secrets file](/configuration/machine#secrets-file)). A token kept in a file needs no export and no clear text in `machine.config.js`.
 
 ### With your glab login
 

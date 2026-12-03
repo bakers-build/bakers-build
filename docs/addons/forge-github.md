@@ -35,7 +35,7 @@ backend: {
 
 <!-- @options @bakers-build/addon-forge-github -->
 
-With `auth: 'gh'` no App option is needed. Otherwise `app_id`, `installation_id` and one of `private_key_env` or `private_key` are required.
+With `auth: 'gh'` no App option is needed. Otherwise `app_id`, `installation_id` and one of `private_key_env` or `private_key` are required. `private_key_env` resolves like a run's env: the conductor's shell, then the project env file, then `~/.bakers/.bakers.env` ([Secrets file](/configuration/machine#secrets-file)).
 
 ### With your gh login
 

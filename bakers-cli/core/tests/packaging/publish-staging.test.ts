@@ -90,6 +90,30 @@ describe('publish staging keeps each package license', () => {
     return dir;
   }
 
+  it('publishes the site, the repository and the package own keywords', () => {
+    const tagged = fixture({
+      license: 'MIT',
+      keywords: ['software-factory', 'open-source'],
+    });
+    const plain = fixture({ license: 'MIT' });
+
+    stagePackage({ dir: tagged }, '1.0.0');
+    stagePackage({ dir: plain }, '1.0.0');
+
+    const staged = (dir: string) =>
+      JSON.parse(readFileSync(join(dir, 'publish/package.json'), 'utf8'));
+    expect(staged(tagged)).toMatchObject({
+      homepage: 'https://bakers.build',
+      repository: {
+        type: 'git',
+        url: 'git+https://github.com/bakers-build/bakers-build.git',
+      },
+      keywords: ['software-factory', 'open-source'],
+    });
+    expect(staged(plain).homepage).toBe('https://bakers.build');
+    expect(staged(plain)).not.toHaveProperty('keywords');
+  });
+
   it('keeps a non-MIT declaration and the package own license text', () => {
     const isc = 'ISC License\n\nCopyright (c) 2026 Someone Else\n';
     const dir = fixture({ license: 'ISC' }, { LICENSE: isc });

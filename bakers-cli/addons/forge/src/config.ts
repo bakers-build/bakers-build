@@ -6,6 +6,7 @@ import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolveModuleEslintStyle } from '@bakers-build/core';
 import {
+  type AddonEnv,
   assertForgeBackend,
   type ForgeBackend,
   type ForgeBackendFactory,
@@ -57,6 +58,7 @@ function hostInstallBases(): string[] {
 export async function loadForgeBackend(
   settings: unknown,
   home: string,
+  env?: AddonEnv,
 ): Promise<ForgeBackend> {
   const backend = isObject(settings) ? settings.backend : undefined;
   if (
@@ -80,7 +82,10 @@ export async function loadForgeBackend(
     throw new Error(`forge backend '${spec}' has no default export factory`);
   let made: unknown;
   try {
-    made = await (factory as ForgeBackendFactory)(backend.with, { home });
+    made = await (factory as ForgeBackendFactory)(backend.with, {
+      home,
+      ...(env ? { env } : {}),
+    });
   } catch (err) {
     throw new Error(
       `forge backend '${spec}' rejected its settings: ${err instanceof Error ? err.message : String(err)}`,

@@ -41,9 +41,14 @@ function secretEnv(c: Candidate, s: SecretSources): Record<string, string> {
 
 /**
  * Report the already-resolved catalog; no agent launch or connection I/O.
- * With `secrets`, each agent's run variables show their source, never a value.
+ * With `secrets`, each agent's run variables show their source, never a value;
+ * `addonEnv` gives per addon each `*_env` variable's source (`addonEnvSources`).
  */
-export function agentReport(config: AgentCatalog, secrets?: SecretSources) {
+export function agentReport(
+  config: AgentCatalog,
+  secrets?: SecretSources,
+  addonEnv?: Readonly<Record<string, Readonly<Record<string, string>>>>,
+) {
   return {
     agents: config.agents.map((c) => {
       const env = secrets ? secretEnv(c, secrets) : {};
@@ -60,5 +65,8 @@ export function agentReport(config: AgentCatalog, secrets?: SecretSources) {
     disabled_agents: config.disabled_agents,
     default_agent: config.default_agent,
     routes: config.routes,
+    ...(addonEnv && Object.keys(addonEnv).length
+      ? { addon_env: addonEnv }
+      : {}),
   };
 }

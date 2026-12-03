@@ -1,7 +1,8 @@
 {
   "name": "@bakers-build/conductor",
   "version": "0.0.1",
-  "description": "bakers.build conductor engine + CLI: registers, claims tickets via JSON:API, dispatches agents.",
+  "description": "bakers.build, the open source AI software factory: conductor engine + CLI: registers, claims tickets via JSON:API, dispatches agents.",
+  "keywords": ["software-factory", "ai-software-factory", "open-source", "ticket-driven", "ai-agents", "coding-agents", "conductor", "cli"],
   "type": "module",
   "license": "MIT",
   "engines": {
