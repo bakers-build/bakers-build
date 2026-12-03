@@ -100,6 +100,28 @@ describe('bakers conductor start --foreground self-restart', () => {
     expect(log()).toContain('config check passed; restarting conductor');
   });
 
+  it('supervised restart exits 75 without execve and logs the reason', async () => {
+    const remote = new TickRemote();
+    const h = harness(remote, async () => undefined);
+    remote.onTick = (n) => {
+      if (n === 1) void h.change();
+    };
+    process.env.BAKERS_SUPERVISED = '1';
+    try {
+      await h.run();
+      expect(process.exitCode).toBe(75);
+    } finally {
+      delete process.env.BAKERS_SUPERVISED;
+      process.exitCode = undefined;
+    }
+
+    expect(h.execve).not.toHaveBeenCalled();
+    expect(remote.statusWrites).toEqual([]);
+    expect(log()).toContain(
+      'restart requested; exiting for supervisor (restart)',
+    );
+  });
+
   it('on a failing check, logs the error and keeps serving; the next change re-checks', async () => {
     const remote = new TickRemote();
     const results = ['SyntaxError: Unexpected token }', undefined];

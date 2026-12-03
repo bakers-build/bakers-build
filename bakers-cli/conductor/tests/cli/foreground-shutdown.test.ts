@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claudeAgent } from '@bakers-build/addon-claude';
@@ -71,6 +71,43 @@ describe('bakers conductor start --foreground shutdown', () => {
     expect(remote.registrations[0]?.conductor_name).toBe('conductor');
   });
 
+  it('SIGTERM writes the stopped marker, and start removes it', async () => {
+    const marker = join(home, '.bakers', 'stopped');
+
+    await runForeground(new ShutdownRemote());
+    expect(existsSync(marker)).toBe(true);
+
+    // The next start removes it before it serves; its own SIGTERM writes it anew.
+    const remote = new ShutdownRemote();
+    remote.onRegister = () => {
+      seenAtRegister = existsSync(marker);
+    };
+    let seenAtRegister: boolean | undefined;
+    await runForeground(remote);
+    expect(seenAtRegister).toBe(false);
+  });
+
+  it('a supervised restart exits 75 and writes no marker', async () => {
+    const remote = new ShutdownRemote();
+    remote.restartOnTick = true;
+    const execve = vi.fn();
+    process.env.BAKERS_SUPERVISED = '1';
+    try {
+      await runForeground(remote, {
+        readCliVersion: () => '999.0.0',
+        execve,
+      });
+      expect(process.exitCode).toBe(75);
+    } finally {
+      delete process.env.BAKERS_SUPERVISED;
+      process.exitCode = undefined;
+    }
+
+    expect(execve).not.toHaveBeenCalled();
+    expect(existsSync(join(home, '.bakers', 'stopped'))).toBe(false);
+    expect(remote.statusWrites).toEqual([]);
+  });
+
   it('still exits when the control plane rejects the offline write', async () => {
     const remote = new ShutdownRemote();
     remote.failStatusWrite = true;
@@ -83,13 +120,20 @@ describe('bakers conductor start --foreground shutdown', () => {
    * `bakers oven stop` would: the SIGTERM handler cmdStartForeground
    * installs aborts the loop.
    */
-  async function runForeground(remote: ShutdownRemote): Promise<void> {
+  async function runForeground(
+    remote: ShutdownRemote,
+    extra: Partial<BbCliDeps> = {},
+  ): Promise<void> {
     const deps: BbCliDeps = {
       remote,
       config: makeConfig(),
       executor: new FakeExecutor({ outcome: 'exited' }),
       workspace: new FakeWorkspace(),
       agents: [{ id: 'claude', agent: claudeAgent() }],
+      // An upgrade found on the version poll is the restart these tests drive.
+      migrateConfig: async () => undefined,
+      checkConfig: async () => undefined,
+      ...extra,
     };
     const program = buildConductorProgram(deps);
     await program.parseAsync(['conductor', 'start', '--foreground'], {
@@ -125,11 +169,15 @@ class ShutdownRemote extends FakeBbRemote {
   registrations: ConductorRegistration[] = [];
   statusWrites: Array<[string, string]> = [];
   failStatusWrite = false;
+  /** Keep serving instead of stopping, so a restart can end the loop. */
+  restartOnTick = false;
+  onRegister?: () => void;
 
   override async registerConductor(
     reg: ConductorRegistration,
   ): Promise<string> {
     this.registrations.push(reg);
+    this.onRegister?.();
     return super.registerConductor(reg);
   }
 
@@ -140,7 +188,7 @@ class ShutdownRemote extends FakeBbRemote {
   ): Promise<string> {
     const status = await super.heartbeat(reg, load, lease);
     // One tick is enough to prove the loop ran; ask it to wind down.
-    process.emit('SIGTERM');
+    if (!this.restartOnTick) process.emit('SIGTERM');
     return status;
   }
 

@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
@@ -665,6 +665,11 @@ async function cmdStartForeground(
   const config = await resolveConfig(deps, undefined, true);
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
+  // A supervisor reads this as "stopped on purpose, do not restart"; a start clears it.
+  const stoppedMarker = join(configHomeOf(checkoutRoot), 'stopped');
+  rmSync(stoppedMarker, { force: true });
+  // A supervisor restarts the process on exit 75, so no execve is needed.
+  const supervised = process.env.BAKERS_SUPERVISED === '1';
   const execve =
     deps.execve ?? (process as { execve?: Execve }).execve?.bind(process);
   const reExec = (env: NodeJS.ProcessEnv) =>
@@ -733,9 +738,11 @@ async function cmdStartForeground(
   const controller = new AbortController();
   let restart = false;
   let reason = 'serve ended';
+  let signalled = false;
   // A stop wins over a restart already decided: `oven stop` must stay a stop.
   const onSignal = (signal: NodeJS.Signals) => {
     restart = false;
+    signalled = true;
     reason = signal;
     logger.info({ signal }, `stopping on ${signal}`);
     controller.abort();
@@ -800,7 +807,7 @@ async function cmdStartForeground(
   for (const level of ['project', 'runtime', 'agent'])
     mkdirSync(join(envsDir(), level), { recursive: true, mode: 0o700 });
   if (config.restart_on_change !== false && config.watch_paths) {
-    if (!execve) {
+    if (!execve && !supervised) {
       logger.warn(
         { node: process.version },
         'restart_on_change needs process.execve (Node >= 22.15); the conductor does not restart itself on config changes',
@@ -915,7 +922,7 @@ async function cmdStartForeground(
       );
       return;
     }
-    if (!execve) {
+    if (!execve && !supervised) {
       logger.error(
         { from: startVersion, to: read, node: process.version },
         `${changed}; restarting needs process.execve (Node >= 22.15), restart with \`${prefix} oven start --force\``,
@@ -978,8 +985,17 @@ async function cmdStartForeground(
           'could not write offline status on shutdown; the lease reaper will',
         );
       }
+      if (signalled) writeFileSync(stoppedMarker, '');
     }
     logger.info({ reason }, 'conductor stopped');
+  }
+  if (restart && supervised) {
+    logger.info(
+      { reason },
+      `restart requested; exiting for supervisor (${reason})`,
+    );
+    process.exitCode = 75;
+    return;
   }
   // Same pid and log.
   if (restart) reExec(process.env);
