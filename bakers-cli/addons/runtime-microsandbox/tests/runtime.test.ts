@@ -144,7 +144,9 @@ it('starts one named VM with the run clone mounted and the agent as the host use
   const { argv, guestScript } = planOf();
   const pairs = (flag: string) =>
     argv.flatMap((a: string, i: number) => (argv[i - 1] === flag ? [a] : []));
-  expect(argv.slice(0, 3)).toEqual(['run', '--name', 'bb-run-test-run']);
+  // Named per conductor, so one conductor never reaps another's VMs in a shared MSB_HOME.
+  expect(argv.slice(0, 2)).toEqual(['run', '--name']);
+  expect(argv[2]).toMatch(/^bb-run-[0-9a-f]{8}-test-run$/);
   expect(pairs('-v')).toEqual(
     expect.arrayContaining([
       `${ws}:${ws}`,
@@ -160,6 +162,10 @@ it('starts one named VM with the run clone mounted and the agent as the host use
   );
   expect(pairs('-w')).toEqual([ws]);
   expect(guestScript).toContain('setpriv --reuid=1234 --regid=5678');
+  // The agent can never regain root, so guest-side read-only mounts stay read-only.
+  expect(guestScript).toContain(
+    '--no-new-privs --inh-caps=-all --bounding-set=-all',
+  );
   expect(guestScript).toContain('claude --print hi');
   expect(result.command).toContain('launch.mjs');
   expect(result.env.MSB_HOME).toBe('/srv/msb');
@@ -285,6 +291,22 @@ it('skips every docker step when msb already holds the image', async () => {
   expect(loaded.calls.some((c) => c.file === 'docker')).toBe(false);
 });
 
+it('mounts parents before children, so a read-only ancestor never hides the worktree', async () => {
+  const h = host({ msbImages: '0.0.1-abc-x' });
+  // An operator home outside the granted ancestor, so the grant itself is not broad.
+  h.deps.env = { ...h.deps.env, HOME: '/nonexistent-operator-home' };
+  await launch(h, {}, { readPaths: [root] });
+  const v = planOf().argv.flatMap((a: string, i: number, all: string[]) =>
+    all[i - 1] === '-v' ? [a] : [],
+  );
+  expect(v.indexOf(`${root}:${root}:ro`)).toBeLessThan(
+    v.indexOf(`${ws}:${ws}`),
+  );
+  expect(v.indexOf(`${ws}:${ws}`)).toBeLessThan(
+    v.indexOf(`${clone.gitDir}:${ws}/.git`),
+  );
+});
+
 it('rejects unsafe launches before writing a plan', async () => {
   const h = host({ msbImages: '0.0.1-abc-x' });
   const runtime = microsandboxRuntime({}, h.deps);
@@ -298,6 +320,13 @@ it('rejects unsafe launches before writing a plan', async () => {
   };
   await expect(runtime.wrap(base)).rejects.toThrow(/home was not prepared/);
   const context = await runtime.prepareRun!(run, {});
+  await expect(
+    runtime.wrap({
+      ...base,
+      ...context,
+      workspacePath: h.deps.env.HOME as string,
+    }),
+  ).rejects.toThrow(/broad/);
   mkdirSync(join(ws, 'inner.git'));
   await expect(
     runtime.wrap({ ...base, ...context, gitDir: join(ws, 'inner.git') }),
@@ -332,12 +361,18 @@ it('rejects unsafe launches before writing a plan', async () => {
   expect(existsSync(join(root, 'cache/test-run.launch.json'))).toBe(false);
 });
 
-it('cleanup removes its own VM and home and reaps VMs of ended runs only', async () => {
-  const h = host({
-    msbImages: '0.0.1-abc-x',
-    ls: 'NAME STATUS\nbb-run-test-run running\nbb-run-stale stopped\nbb-run-live running\nother-vm running\n',
-  });
+it("cleanup removes its own VM and home and reaps only its own ended runs' VMs", async () => {
+  const ls = { value: '' };
+  const h = host({ msbImages: '0.0.1-abc-x' });
+  const exec = h.deps.exec;
+  h.deps.exec = async (file, args, opts) =>
+    file === 'msb' && args.join(' ') === 'ls'
+      ? { stdout: ls.value }
+      : exec(file, args, opts);
   const { runtime, context } = await launch(h);
+  const own = planOf().argv[2] as string;
+  const prefix = own.slice(0, -'test-run'.length);
+  ls.value = `NAME STATUS\n${own} running\n${prefix}stale stopped\n${prefix}live running\nbb-run-0badf00d-foreign running\nother-vm running\n`;
   mkdirSync(join(root, 'cache/stale'));
   mkdirSync(join(root, 'cache/live'));
   // A live launcher: this test process's own pid.
@@ -346,10 +381,11 @@ it('cleanup removes its own VM and home and reaps VMs of ended runs only', async
   const removed = h.calls
     .filter((c) => c.file === 'msb' && c.args[0] === 'rm')
     .map((c) => c.args.at(-1));
-  expect(removed.sort()).toEqual(['bb-run-stale', 'bb-run-test-run']);
+  expect(removed.sort()).toEqual([`${prefix}stale`, own]);
   expect(existsSync(context.homePath)).toBe(false);
   expect(existsSync(join(root, 'cache/test-run.launch.json'))).toBe(false);
-  expect(existsSync(join(root, 'cache/stale'))).toBe(false);
+  // Another run's files are left to that run's own cleanup.
+  expect(existsSync(join(root, 'cache/stale'))).toBe(true);
   expect(existsSync(join(root, 'cache/live'))).toBe(true);
 });
 

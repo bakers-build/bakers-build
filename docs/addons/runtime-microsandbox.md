@@ -34,15 +34,15 @@ a run clone: the [Git workspace](/addons/workspace-git#isolated-runs) or
 The run image is the [Docker runtime](/addons/runtime-docker)'s image plus `socat` and `setpriv`,
 built locally and moved with `docker save` and `msb load`; nothing is pulled from a registry.
 
-Each run gets a VM `bb-run-<run>` and a private home. The VM mounts the run clone read-write at
+Each run gets a VM `bb-run-<conductor>-<run>` and a private home. The VM mounts the run clone read-write at
 the worktree path, with the run's Git directory as `.git`, the home read-write, and the CLI build,
 `shared` objects and `readPaths` read-only. The guest drops from root to the conductor user's uid
-and gid. Its environment arrives in a private file that the guest deletes at start.
+and gid, without capabilities or a way back. Its environment arrives in a private file that the guest deletes at start.
 
 The model credential stays out of the VM: msb holds it as a secret, the guest sees a placeholder,
 and msb inserts the value only for the model API host.
 
-Cleanup removes the run's VM and home, and the VMs of ended runs.
+Cleanup removes the run's VM and home, and the VMs of this conductor's ended runs.
 
 ## Boundaries
 

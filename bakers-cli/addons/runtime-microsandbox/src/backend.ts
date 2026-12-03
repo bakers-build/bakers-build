@@ -90,6 +90,8 @@ export function microsandboxRuntime(
       );
     return join(deps.cachePath, run.uuid);
   };
+  // One MSB_HOME can serve several conductors: names carry this conductor's scope.
+  const prefix = `bb-run-${shortHash(resolve(deps.cachePath)).slice(0, 8)}-`;
   let toolsPort: number | undefined;
   const imagesReady = new Map<string, Promise<string>>();
 
@@ -140,8 +142,20 @@ export function microsandboxRuntime(
     secrets: string[],
     guestScript: string,
   ) => {
+    const check = (path: string) => {
+      if (!isAbsolute(path) || path.includes(':') || !existsSync(path))
+        throw new Error(`runtime-microsandbox: invalid path ${path}`);
+      const actual = realpathSync(path);
+      if (
+        actual === '/' ||
+        (deps.env.HOME && within(canonical(deps.env.HOME), actual))
+      )
+        throw new Error(`runtime-microsandbox: refusing broad path ${path}`);
+    };
     const ws = resolve(input.workspacePath);
     const gitDir = input.gitDir;
+    check(ws);
+    if (gitDir) check(gitDir);
     if (gitDir && within(realpathSync(gitDir), realpathSync(ws)))
       throw new Error(
         'runtime-microsandbox: the run Git directory must stay outside the workspace',
@@ -162,16 +176,6 @@ export function microsandboxRuntime(
         throw new Error(
           `runtime-microsandbox: shared file target outside the run home ${target}`,
         );
-    const check = (path: string) => {
-      if (!isAbsolute(path) || path.includes(':') || !existsSync(path))
-        throw new Error(`runtime-microsandbox: invalid path ${path}`);
-      const actual = realpathSync(path);
-      if (
-        actual === '/' ||
-        (deps.env.HOME && within(canonical(deps.env.HOME), actual))
-      )
-        throw new Error(`runtime-microsandbox: refusing broad path ${path}`);
-    };
     const protectedPaths = [
       canonical(deps.cachePath),
       ...(gitDir ? [gitDir] : []),
@@ -199,19 +203,27 @@ export function microsandboxRuntime(
     return [
       'run',
       '--name',
-      `bb-run-${input.run.uuid}`,
+      `${prefix}${input.run.uuid}`,
       '-t',
       // Public egress only: host loopback services stay unreachable (no `host` profile).
       '--net',
       'public',
       ...(toolsPort ? ['--vsock', `${home}.tools.sock:${toolsPort}`] : []),
       ...secrets.flatMap((s) => ['--secret', s]),
-      // Parents before what is laid over them: the worktree, then its `.git`.
-      ...v(ws),
+      // Parents before what is laid over them, as runtime-bwrap sorts its binds.
+      ...[
+        ...readOnly.map((path) => [path, true] as const),
+        ...[ws, home, ...(input.writePaths ?? [])].map(
+          (path) => [path, false] as const,
+        ),
+      ]
+        .sort(
+          ([a], [b]) =>
+            a.split(sep).length - b.split(sep).length || a.localeCompare(b),
+        )
+        .flatMap(([path, ro]) => v(path, path, ro)),
+      // The only Git the run sees, over the worktree's `.git`; shared files over the home.
       ...(gitDir ? v(gitDir, join(ws, '.git')) : []),
-      ...readOnly.flatMap((path) => v(path, path, true)),
-      ...v(home),
-      ...(input.writePaths ?? []).flatMap((path) => v(path)),
       ...binds.flatMap(({ source, target }) => v(source, target)),
       '-w',
       ws,
@@ -295,7 +307,7 @@ export function microsandboxRuntime(
             ]
           : []),
         // msb has no user flag: drop to the host user, so files land owned by them.
-        `exec setpriv --reuid=${deps.uid} --regid=${deps.gid} --clear-groups -- sh -c ${shellQuote(input.command)}`,
+        `exec setpriv --reuid=${deps.uid} --regid=${deps.gid} --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all -- sh -c ${shellQuote(input.command)}`,
       ].join('\n');
       const argv = msbArgs(input, home, image, secrets, guestScript);
       const planPath = `${home}.launch.json`;
@@ -338,7 +350,7 @@ export function microsandboxRuntime(
           ...new Set(
             (await msb(['ls'])).stdout.match(/\bbb-run-[A-Za-z0-9-]+/g),
           ),
-        ];
+        ].filter((name) => name.startsWith(prefix));
       } catch (err) {
         deps.logger.warn(
           { run: run.uuid, err: String(err) },
@@ -347,7 +359,7 @@ export function microsandboxRuntime(
         return;
       }
       for (const name of names) {
-        const uuid = name.slice('bb-run-'.length);
+        const uuid = name.slice(prefix.length);
         if (uuid !== run.uuid && launcherAlive(uuid)) continue;
         try {
           await msb(['rm', '-f', name]);
@@ -356,10 +368,10 @@ export function microsandboxRuntime(
             { run: uuid, err: String(err) },
             'runtime sandbox cleanup failed',
           );
-          continue;
+          if (uuid === run.uuid) return;
         }
-        removeRunFiles(uuid);
       }
+      // Only this run's files: an ended run's own cleanup removes its files.
       removeRunFiles(run.uuid);
     },
   };
