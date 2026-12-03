@@ -49,6 +49,7 @@ final class ConductorListToolTest extends BakersToolTestBase {
       'owner' => ['uuid' => $this->actor->uuid(), 'name' => 'Display ' . $this->actor->getAccountName()],
       'assignment_setting' => 'machine',
       'assignment' => 'forbid',
+      'autostart' => FALSE,
     ];
     self::assertSame([
       'conductors' => [$row($offline, FALSE, 'offline'), $row($online, TRUE, 'online')],
@@ -87,6 +88,17 @@ final class ConductorListToolTest extends BakersToolTestBase {
     $this->conductor('follows', (int) $this->project->id(), 'online', TRUE, (int) $machine->id());
     $rows = $this->outputs($this->runTool('bakers_conductor_list', ['project' => 'TOOLPROJEC']))['conductors'];
     self::assertSame(['machine', 'forbid'], [$rows[0]['assignment_setting'], $rows[0]['assignment']]);
+  }
+
+  /**
+   * The autostart flag is listed, off by default.
+   */
+  public function testReturnsAutostart(): void {
+    $on = $this->conductor('a-on', (int) $this->project->id(), 'online');
+    $on->set('autostart', TRUE)->save();
+    $this->conductor('b-off', (int) $this->project->id(), 'online');
+    $rows = $this->outputs($this->runTool('bakers_conductor_list', ['project' => 'TOOLPROJEC']))['conductors'];
+    self::assertSame([TRUE, FALSE], array_column($rows, 'autostart'));
   }
 
   /**

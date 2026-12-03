@@ -99,6 +99,11 @@ use Drupal\tool\TypedData\OutputDefinition;
             label: new TranslatableMarkup('Assignment'),
             description: new TranslatableMarkup("The machine's own setting: allow or forbid whether others may assign its conductors; the owner always may."),
           ),
+          'daemon' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Daemon'),
+            description: new TranslatableMarkup('none, installed or running: the conductor daemon on this machine, as the last heartbeat reported it.'),
+          ),
         ],
       ),
     ),
@@ -152,6 +157,7 @@ final class MachineList extends ToolBase {
         'max_parallel' => $machine->getMaxParallel(),
         'current_load' => $machine->getCurrentLoad(),
         'assignment' => $machine->getAssignment(),
+        'daemon' => (string) $machine->get('daemon')->value,
       ];
     }
     return ExecutableResult::success(new TranslatableMarkup('@count machines found.', ['@count' => count($machines)]), [

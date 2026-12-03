@@ -123,6 +123,16 @@ final class MachineListToolTest extends BakersToolTestBase {
   }
 
   /**
+   * The daemon state is listed, none by default.
+   */
+  public function testReturnsDaemon(): void {
+    $this->machine($this->actor, 'box-a');
+    $running = $this->machine($this->actor, 'box-b');
+    $running->set('daemon', 'running')->save();
+    self::assertSame(['none', 'running'], array_column($this->outputs($this->runTool('bakers_machine_list', []))['machines'], 'daemon'));
+  }
+
+  /**
    * The inputs are an explicit allowlist.
    */
   public function testInputAllowlist(): void {
@@ -158,6 +168,7 @@ final class MachineListToolTest extends BakersToolTestBase {
       'max_parallel' => $max_parallel,
       'current_load' => 0,
       'assignment' => $machine->get('assignment')->value,
+      'daemon' => 'none',
     ];
   }
 
