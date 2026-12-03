@@ -8,11 +8,7 @@ The `bakers daemon` commands ship with the CLI. The addon entry lets the machine
 
 ## Enable it
 
-1. Flag each conductor that should start on its own, from its checkout:
-
-   ```sh
-   bakers conductor autostart on
-   ```
+1. Flag each conductor that should start on its own: tick **Autostart** on its **Settings** tab, or press `e` on its Overview in `bakers ui` and set Autostart. Owner only.
 
 2. Install the service once per machine:
 

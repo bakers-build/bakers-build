@@ -104,7 +104,7 @@ The dialogs list through `bakers_run_list` (`restartable`); Cancel run uses `bak
 
 `Enter` on a Conductors row opens the conductor. Four tabs share one read of it:
 
-- **Overview**: status, last-seen age, machine, project, workspace path, PID, and load `<current>/<max>` of the shared host budget. `s` starts and `x` stops a conductor of this machine (others are view-only); `r` restarts its runs for the machine's owner.
+- **Overview**: status, last-seen age, machine, project, workspace path, PID, and load `<current>/<max>` of the shared host budget. `s` starts and `x` stops a conductor of this machine (others are view-only); `r` restarts its runs for the machine's owner; `e` edits **Autostart** (owner).
 - **Held work**: its runs in state `claimed` or `running`; `Enter` opens the run detail.
 - **Assigned**: its open tickets.
 - **Log**: the tail of its `log.txt` when this machine owns it, else a note that it runs on another machine.

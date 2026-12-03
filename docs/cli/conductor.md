@@ -38,13 +38,12 @@ BAKERS_LOG_LEVEL=debug bakers conductor once
 | `status` | none | One line for this checkout's conductor |
 | `ls` | none | One line per conductor the control plane holds for you |
 | `stop` | `--now` | Stop the conductor: graceful by default, hard kill with `--now` |
-| `autostart` | `on` or `off` | Flag it for the [daemon](/addons/daemon) |
 | `clean` | none | Tear down herdr worktrees of finished tickets that were never cleaned up |
 | `tools` | `[name]`, `--data <json\|@file>`, `--schema` | List or call the conductor's addon tools from inside a run |
 
 ### start
 
-By default `start` launches the loop as a detached background process: it has its own session and no terminal, so closing the starting shell does not end it, and its output goes to `.bakers/log.txt` in the checkout. `start` then waits for a fresh heartbeat. It ends with exactly one of three outcomes: **started** (naming the pid and host), **already running** (the live pid and the age of its heartbeat) or **failed** (the reason and the log file, with a non-zero exit status). The detached process does not survive a logout that ends all user processes or a reboot; for that, turn on [`autostart`](#autostart) and install the [daemon](/addons/daemon).
+By default `start` launches the loop as a detached background process: it has its own session and no terminal, so closing the starting shell does not end it, and its output goes to `.bakers/log.txt` in the checkout. `start` then waits for a fresh heartbeat. It ends with exactly one of three outcomes: **started** (naming the pid and host), **already running** (the live pid and the age of its heartbeat) or **failed** (the reason and the log file, with a non-zero exit status). The detached process does not survive a logout that ends all user processes or a reboot; for that, turn on [autostart](#autostart) and install the [daemon](/addons/daemon).
 
 - `--foreground` runs the loop in this process instead. It refuses to start while a verified live conductor already serves the checkout. Every foreground start, and every CI or non-TTY start, prints an update notice only and never prompts. It restarts in place on a change ([Restart on change](#restart-on-change)).
 - `--dry-run` loads what a start would load (the config with its project, the executor, the worktree and the agents) and exits before registering: 0 when everything loads, 1 with the error on stderr. The self-restart uses it to check a changed config.
@@ -87,7 +86,7 @@ A failed step is logged as `config upgrade failed` or `config check failed` with
 
 ### autostart
 
-Owner only; the daemon starts it at boot or login.
+Owner: tick **Autostart** on the conductor's **Settings** tab, or press `e` in `bakers ui`. [Daemon](/addons/daemon) starts flagged ones.
 
 ### status and ls
 
