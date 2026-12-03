@@ -636,10 +636,6 @@ importers:
         version: 5.9.3
 
   addons/runtime-microsandbox:
-    dependencies:
-      '@bakers-build/addon-runtime-docker':
-        specifier: workspace:^
-        version: link:../runtime-docker
     devDependencies:
       '@bakers-build/conductor':
         specifier: workspace:^

@@ -9,7 +9,6 @@ import {
 } from 'node:fs';
 import { isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RUN_PATH } from '@bakers-build/addon-runtime-docker';
 import type {
   BbRuntime,
   RuntimeLaunch,
@@ -53,6 +52,9 @@ export interface MicrosandboxDeps {
   /** The running bakers entry script; the run calls it as `bakers`. */
   bakersEntry?: string;
 }
+
+/** The image PATH (runtime-docker's), behind the run home's `bin` with the `bakers` shim. */
+const RUN_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 
 export const shortHash = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 12);
