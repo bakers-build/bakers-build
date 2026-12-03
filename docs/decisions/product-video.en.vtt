@@ -1,0 +1,145 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:02.100
+This is bakers.build.
+
+2
+00:00:02.260 --> 00:00:07.700
+You create a ticket, an AI worker picks it up and works through it by your team’s rules.
+
+3
+00:00:07.940 --> 00:00:10.500
+Twenty tickets in parallel, if your machine can carry them,
+
+4
+00:00:10.720 --> 00:00:12.700
+and you step in wherever you want.
+
+5
+00:00:12.840 --> 00:00:16.900
+The speed of AI, with the discipline of professional software engineering.
+
+6
+00:00:17.180 --> 00:00:20.700
+You describe what needs to happen and how the result is verified.
+
+7
+00:00:20.920 --> 00:00:24.400
+A ticket can start from a customer issue, or stand on its own.
+
+8
+00:00:24.540 --> 00:00:26.600
+A recipe sets the working method.
+
+9
+00:00:26.780 --> 00:00:29.400
+Pick one yourself, or let qualification choose.
+
+10
+00:00:29.580 --> 00:00:35.100
+The ground rules and the recipes are plain files in your repository: every worker follows them.
+
+11
+00:00:35.340 --> 00:00:37.300
+Labels decide two things.
+
+12
+00:00:37.480 --> 00:00:39.400
+First, how much runs on its own:
+
+13
+00:00:39.540 --> 00:00:42.500
+you approve every step, you check only the review,
+
+14
+00:00:42.580 --> 00:00:46.200
+you accept only the result, or the agent finishes alone.
+
+15
+00:00:46.440 --> 00:00:48.200
+Second, the agent route.
+
+16
+00:00:48.320 --> 00:00:51.500
+A route assigns an agent and a model to each phase.
+
+17
+00:00:51.660 --> 00:00:57.500
+In our own workflow, a European model anonymizes the customer issue before anything else happens.
+
+18
+00:00:57.640 --> 00:01:03.300
+Only then do models from other providers work with it, each chosen for planning, coding, or review.
+
+19
+00:01:03.500 --> 00:01:07.500
+Last, you assign a conductor: the setup that runs your ticket.
+
+20
+00:01:07.800 --> 00:01:10.600
+A worker claims it and runs it on your terms:
+
+21
+00:01:10.760 --> 00:01:13.800
+on your machine, a colleague’s, or a remote server,
+
+22
+00:01:13.980 --> 00:01:17.500
+as isolated as you choose, with only the tools you allow.
+
+23
+00:01:17.700 --> 00:01:19.800
+Each ticket gets its own working copy,
+
+24
+00:01:19.940 --> 00:01:22.300
+and every machine you add brings more capacity.
+
+25
+00:01:22.580 --> 00:01:24.300
+Stay as close as you like.
+
+26
+00:01:24.420 --> 00:01:27.200
+Connect with your client, such as Herdr or Orca,
+
+27
+00:01:27.300 --> 00:01:32.200
+to clarify requirements, shape the plan, review the code, or take over yourself.
+
+28
+00:01:32.440 --> 00:01:36.800
+A preview link lets your team try the result while the work is still in progress.
+
+29
+00:01:37.100 --> 00:01:42.000
+bakers.build is free and open source, and every part of it is yours to extend.
+
+30
+00:01:42.160 --> 00:01:44.500
+Write your own recipes and workflow rules.
+
+31
+00:01:44.620 --> 00:01:46.500
+Define your own agent routes.
+
+32
+00:01:46.580 --> 00:01:49.900
+Build add-ons for your client, your sandbox, your tools.
+
+33
+00:01:50.100 --> 00:01:54.600
+To get started, add the bakers skills to your coding agent and run the quick start.
+
+34
+00:01:54.720 --> 00:01:57.400
+It asks one question, then sets up your machine,
+
+35
+00:01:57.480 --> 00:02:00.500
+connects your project, and starts your first ticket.
+
+36
+00:02:00.640 --> 00:02:02.800
+Everything else is at bakers.build.
