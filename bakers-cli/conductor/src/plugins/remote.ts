@@ -158,7 +158,7 @@ export interface ConductorStatus {
    * conductor on another host. Empty when never reported.
    */
   hostKey?: string;
-  /** Whether the control plane may start this conductor on demand. */
+  /** Whether the daemon starts this conductor at boot or login. */
   autostart: boolean;
 }
 

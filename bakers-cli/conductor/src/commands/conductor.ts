@@ -1811,7 +1811,7 @@ Examples:
   conductor
     .command('autostart <value>')
     .description(
-      'let the control plane start this conductor on demand: on or off',
+      'let the daemon start this conductor at boot or login: on or off',
     )
     .action(async (value: string) => {
       await cmdAutostart(deps, value);

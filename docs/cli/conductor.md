@@ -38,7 +38,7 @@ BAKERS_LOG_LEVEL=debug bakers conductor once
 | `status` | none | One line for this checkout's conductor |
 | `ls` | none | One line per conductor the control plane holds for you |
 | `stop` | `--now` | Stop the conductor: graceful by default, hard kill with `--now` |
-| `autostart` | `on` or `off` | Flag this conductor for the [daemon](/addons/daemon) |
+| `autostart` | `on` or `off` | Flag it for the [daemon](/addons/daemon) |
 | `clean` | none | Tear down herdr worktrees of finished tickets that were never cleaned up |
 | `tools` | `[name]`, `--data <json\|@file>`, `--schema` | List or call the conductor's addon tools from inside a run |
 
@@ -63,7 +63,7 @@ A running conductor restarts itself when a file it loaded changes: `project.conf
 - the check passes: the log shows `config check passed; restarting conductor`. It waits, claiming nothing, until no run is active (`restart pending`). Then it drains its queue, stops its tools as on `SIGTERM`, writes no `offline`, and replaces itself in place: same pid and log.
 - the check fails: the log shows `config check failed; keeping the running conductor` with the error, and the next change checks again.
 
-Under the daemon (`BAKERS_SUPERVISED=1`) it exits with code 75 and the daemon starts the new version.
+While the daemon runs it exits 75 for the daemon to restart.
 
 Set `restart_on_change: false` in `project.config.js` to switch it off. It needs Node 22.15 or later (`process.execve`); on an older Node the conductor logs one warning and does not watch. Rebuilding addons from source is not part of it.
 
@@ -87,17 +87,17 @@ A failed step is logged as `config upgrade failed` or `config check failed` with
 
 ### autostart
 
-Sets the flag on the control plane (owner only); the daemon starts flagged conductors.
+Owner only; the daemon starts it at boot or login.
 
 ### status and ls
 
 Both print tab-separated columns, `status` only for this checkout's conductor and `ls` for every conductor you own, on any machine:
 
 ```
-<label>	<liveness>	<project>	<workspace_root>	<autostart>	<conductor_id>
+<label>	<liveness>	<project>	<workspace_root>	<autostart: yes|no>	<conductor_id>
 ```
 
-`autostart` is `yes` or `no`. Liveness is derived, and uses the same three words as the cockpit and the control plane: `online` (heartbeating within its lease), `stale` (registered as online, but the heartbeat is older than 600 seconds or the lease has lapsed, which is what a crash looks like) and `offline` (shut down cleanly). For a conductor on this host whose recorded process no longer exists, the listing reports `offline`. With no conductors, the output is `no conductors on the control plane`.
+Liveness is derived, and uses the same three words as the cockpit and the control plane: `online` (heartbeating within its lease), `stale` (registered as online, but the heartbeat is older than 600 seconds or the lease has lapsed, which is what a crash looks like) and `offline` (shut down cleanly). For a conductor on this host whose recorded process no longer exists, the listing reports `offline`. With no conductors, the output is `no conductors on the control plane`. The `bakers conductor ls --help` text says "on this machine"; the listing is not limited to it.
 
 ### tools
 

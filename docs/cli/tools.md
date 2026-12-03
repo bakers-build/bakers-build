@@ -1,6 +1,6 @@
 # bakers tools
 
-`bakers tools` lists, describes and calls the bakers.build server's named tools over its MCP endpoint, bound to the same connection `bakers ui` uses. Agents with the bakers.build MCP connector call them natively, everyone else through `bakers tools`.
+`bakers tools` lists, describes and calls the bakers.build server's named tools over its MCP endpoint, bound to the same connection `bakers ui` uses. Every tracker operation an agent performs is one of these tools; agents with the bakers.build MCP connector call them natively, everyone else through `bakers tools`.
 
 Inside a conductor run (`BAKERS_CONDUCTOR_URL` and `BAKERS_CONDUCTOR_TOKEN` set), `bakers tools` calls the run's [`bakers` server](/addons/build/tools#site-tools) with the run token and needs no connection config. Only reads, creates and updates of its new tickets leave the run's project. Name a tool plainly (`bakers_ticket_read`); the `tool_api__` wire name works too.
 
@@ -20,6 +20,8 @@ bakers tools [<global options>] [<wire name>] [--schema] [--data <json|@file>] [
 | `bakers tools <wire name> --data '<json>'` | Call it with inline JSON arguments |
 | `bakers tools <wire name> --param key=value` | Set one argument; repeatable, and wins over the same key in `--data` |
 
+Use `--data @file` beyond one-word values; it avoids shell quoting.
+
 ## Global options
 
 | Option | Meaning |
@@ -29,7 +31,7 @@ bakers tools [<global options>] [<wire name>] [--schema] [--data <json|@file>] [
 | `--connections-dir <path>` | Directory that holds the named connections (`$DROPSH_CONNECTIONS_DIR`) |
 | `--auth-profile <id>` | Auth profile to use; overrides the active profile and `$DROPSH_AUTH_PROFILE` |
 
-Global options follow the subcommand: `bakers tools --connection staging`. The connection is chosen by the same rule as in `bakers ui`: [Connection selection](/configuration/connection#which-connection-is-used). Sign-in and profiles are covered in [bakers auth](/cli/auth).
+Global options follow the subcommand: `bakers tools --connection staging`. The connection is chosen by the same rule as in `bakers ui`: [Connection selection](/configuration/connection#which-connection-is-used). Sign-in and profiles: [bakers auth](/cli/auth).
 
 ## Results and exit codes
 
@@ -49,7 +51,7 @@ Results print to stdout as JSON, errors to stderr as structured JSON.
 
 ## Tools
 
-Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0) and return `next_offset`, which is `null` on the last page. `bakers tools <wire name> --schema` is authoritative for every argument.
+Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0) and return `next_offset`, `null` on the last page. `bakers tools <wire name> --schema` is authoritative for every argument.
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -66,9 +68,9 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_project_create` | `group`, `name`; optional `teams`, `description`, `repository`, `coder_config` | Create a project |
 | `bakers_project_update` | `project`; `repository` (`url`, `default_branch`, `branch_convention`) or `key` | Change repository or prefix (new tickets only); needs `edit bb_project` or `update own bb_project` |
 | `bakers_environment_create`, `_update`, `_delete` | `project`, `environment`, `name`, `branch`, `base_url` | Manage environments |
-| `bakers_conductor_list` | `project` | A project's conductors and their status, with each conductor's `machine` (machine_id), `owner`, `assignment` and `autostart` |
-| `bakers_conductor_update` | `conductor` (UUID), `autostart` | Set a conductor's [daemon](/addons/daemon) autostart; owner only |
-| `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid` | Machines you may view, with `machine_id`, `label`, `connection_url`, `max_parallel`, `current_load`, `assignment` and `daemon` (`none`, `installed`, `running`) |
+| `bakers_conductor_list` | `project` | A project's conductors with status, `machine` (machine_id), `owner`, `assignment` and `autostart` |
+| `bakers_conductor_update` | `conductor`, `autostart` | Set [daemon](/addons/daemon) autostart; owner only |
+| `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid` | Machines you may view, with `machine_id`, `label`, `connection_url`, `max_parallel`, `current_load`, `assignment` and `daemon` state |
 | `bakers_label_list` | `workspace`; optional `query` | A workspace's labels |
 | `bakers_ticket_read` | `ticket` (identifier or UUID); optional `newest` (default 2), `types` | A ticket with canonical absolute `url`, stored `origin`, `priority`, `reviewers` and `assignee` (see below), its `newest` comments per `types`, oldest first; `comment_facets`: per comment `type` and `author`, the `count` and `newest` time of all readable comments; and `deployments`: each ship ticket that carries it, with its `identifier` and `environments` |
 | `bakers_comment_read` | `ticket`; optional `ids`, `type`, `author` (lists), `newest` (per type when `type` is given) | A ticket's readable comments matching every given filter, oldest first; no filter returns all |
@@ -105,7 +107,7 @@ Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: 
 
 Conventional comment types and who writes them: [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments, such as submitted reviews that are not yet published.
 
-Anything without a tool, such as uploading a file or editing a ticket template, is done on the web application's own screens.
+Anything without a tool, such as uploading a file or editing a ticket template, is done in the web application.
 
 ## Examples
 

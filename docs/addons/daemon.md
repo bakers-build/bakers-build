@@ -22,7 +22,7 @@ The `bakers daemon` commands ship with the CLI. The addon entry lets the machine
 
    It needs a [machine config](/configuration/machine) with a `machine_id` and a logged-in machine connection. On Linux it writes the user unit `~/.config/systemd/user/bakers-daemon.service`; to start it at boot without a login, run `loginctl enable-linger $USER`. On macOS it writes the LaunchAgent `~/Library/LaunchAgents/build.bakers.daemon.plist`. No root is needed.
 
-3. Optional: serve `daemon_install`, `daemon_uninstall` and `daemon_status` to the control plane by listing the addon in `~/.bakers/machine.config.js`, then restart the conductor.
+3. Optional: serve `daemon_install`, `daemon_uninstall` and `daemon_status` to runs on this machine by listing the addon in `~/.bakers/machine.config.js`, then restart the conductor.
 
    ```js
    addons: [{ use: '@bakers-build/addon-daemon' }],
@@ -57,7 +57,7 @@ Logs: `journalctl --user -u bakers-daemon` on Linux, `~/Library/Logs/bakers-daem
 
 ## Good to know
 
-- The service keeps the environment of the shell that installed it (`PATH`, `HOME`, `TMPDIR`, `BAKERS_*`). Reinstall after changing your `PATH` or moving bakers.
+- The service keeps the environment of the shell that installed it (`PATH`, `HOME`, `TMPDIR`, `BAKERS_*` except run and conductor variables such as `BAKERS_CONDUCTOR` and `BAKERS_RUN_UUID`). Its unit file is readable by you only. Reinstall after changing your `PATH` or moving bakers.
 - One site per daemon, and at most 200 conductors are listed.
 - `bakers_machine_list` shows `daemon` as `none`, `installed` or `running`, as fresh as the machine's last heartbeat. Owners flag a conductor with `bakers_conductor_update` (`conductor`, `autostart`); `bakers_conductor_list` returns `autostart` ([Tools](/cli/tools)).
 

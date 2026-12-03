@@ -31,9 +31,9 @@ URLs stay verbatim. Never run `sudo`, `bubblewrap` or `socat`: a step needing th
 7. **Files.** `bakers config init --scope project --path <project> --project <name> --workspace
    <workspace name> --executor @bakers-build/addon-herdr-core --yes`; absent `WORKFLOW.md`: the
    [skeleton](../bb-init-project/references/WORKFLOW.template.md); missing `.gitignore` lines
-   `/assets-ai/`, `/.bakers/log.txt`, `/.bakers/connection.config.js`. Own project without
-   `WORKFLOW.md` on `origin/<default_branch>`: commit `chore: set up bakers.build` and push it
-   there; refused: stop, naming a merge request. **Done when**
+   `/assets-ai/`, `/.bakers/log.txt`, `/.bakers/stopped`, `/.bakers/connection.config.js`.
+   Own project without `WORKFLOW.md` on `origin/<default_branch>`: commit
+   `chore: set up bakers.build` and push it there; refused: stop, naming a merge request. **Done when**
    `bakers config check --scope project --online` passes.
 8. **Conductor.** In `<project>`: `bakers conductor start`. **Done when** `bakers conductor status`
    shows it online, within 1 minute.
