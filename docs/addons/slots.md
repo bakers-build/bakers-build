@@ -54,8 +54,9 @@ The executor resolves in this order: the machine's `executor`, the project's `ex
 
 ## Runtime: where a run starts
 
-The optional machine slot `runtime` decides where the agent runs: on the host, in a
-[Docker container](/addons/runtime-docker), or a [Bubblewrap sandbox](/addons/runtime-bwrap). It rewrites the launch before the
+The optional machine slot `runtime` decides where the agent runs: on the host or in a
+[Docker container](/addons/runtime-docker), [Bubblewrap sandbox](/addons/runtime-bwrap) or
+[microVM](/addons/runtime-microsandbox). It rewrites the launch before the
 executor starts it; a failure fails the run. Agent permissions stay unchanged. To add your own
 backend, [write a runtime addon](/addons/build/write-a-runtime-addon).
 
