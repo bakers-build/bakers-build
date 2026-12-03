@@ -529,6 +529,23 @@ describe('bakers conductor start --foreground self-restart', () => {
       expect(log()).toContain(`${layered()}: TOKEN, OTHER set`);
       expect(log()).not.toContain(OLD);
     });
+
+    it('logs each addon *_env name with its source at start, never a value', async () => {
+      writeSecrets(`BB_FORGE_TOKEN=${OLD}\n`);
+      const remote = new TickRemote();
+      const h = harness(remote, async () => undefined, {
+        addon_env: { forge: ['BB_FORGE_TOKEN', 'BB_GONE'] },
+      });
+      remote.onTick = (n) => {
+        if (n === 1) process.emit('SIGTERM');
+      };
+
+      await h.run();
+
+      expect(log()).toContain(`forge: BB_FORGE_TOKEN from ${secrets}`);
+      expect(log()).toContain('forge: BB_GONE from unset');
+      expect(log()).not.toContain(OLD);
+    });
   });
 
   describe('when the secrets file changes', () => {

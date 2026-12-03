@@ -3,14 +3,17 @@ import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   type AddonEntry,
+  addonEnv,
   addonOptionKeys,
   assertSchemaVersion,
   assertValidConfig,
   type BbConnectionConfig,
   discoverAddons,
   discoverScoped,
+  envOptionNames,
   findDefaultExportObject,
   loadAddonPreset,
+  loadEnvFiles,
   loadRunClone,
   type MachineContext,
   machineContextPath,
@@ -814,8 +817,15 @@ export async function loadConductorConfig(
               throw new Error('agent catalog is not resolved yet');
             return agentCatalog;
           },
+          // Read at call time: a bad env file fails the call, not every config load.
+          addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
         })
       : undefined;
+  const addonEnvNames = Object.fromEntries(
+    discovered.addonTools
+      .map((addon) => [addon.name, envOptionNames(addon.options)] as const)
+      .filter(([, names]) => names.length > 0),
+  );
   const inboxAddons = await loadInboxAddons(
     discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),
@@ -1042,6 +1052,7 @@ export async function loadConductorConfig(
     slot_sources: slotSources,
     slot_packages: slotPackages,
     slot_options: slotReport.values,
+    addon_env: addonEnvNames,
     ...(slotReport.rejected.length > 0
       ? { slot_options_rejected: slotReport.rejected }
       : {}),
