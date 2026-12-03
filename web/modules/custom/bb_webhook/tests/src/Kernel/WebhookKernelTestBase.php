@@ -24,7 +24,8 @@ abstract class WebhookKernelTestBase extends KernelTestBase {
    */
   protected static $modules = [
     'file', 'image', 'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'filter', 'field', 'og', 'views', 'bb_core',
+    'link', 'text', 'filter', 'field', 'og', 'views', 'serialization',
+    'path_alias', 'consumers', 'simple_oauth', 'bb_core', 'bb_api_key',
     'bb_activity', 'bb_webhook',
   ];
 
@@ -40,6 +41,8 @@ abstract class WebhookKernelTestBase extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('consumer');
     $this->installReadScopeEnvironment();
     $this->installEntitySchema('bb_activity');
     $this->installEntitySchema('bb_webhook');

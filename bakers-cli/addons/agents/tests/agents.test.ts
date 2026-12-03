@@ -188,3 +188,32 @@ describe('secret_env', () => {
     expect(catalogReport(catalog).agents[0]).not.toHaveProperty('secret_env');
   });
 });
+
+describe('addon_env', () => {
+  const catalog = {
+    agents: [candidate('fast')],
+    enabled_agents: ['fast'],
+    disabled_agents: [],
+    default_agent: 'fast',
+    routes: {},
+  };
+
+  it('names each addon *_env variable with its source', () => {
+    const addonEnv = {
+      '@bakers-build/addon-forge': {
+        BB_DRUPALCODE_TOKEN: '/h/.bakers/.bakers.env',
+        BB_SHELL: 'shell',
+        BB_GONE: 'unset',
+      },
+    };
+    expect(agentReport(catalog, undefined, addonEnv).addon_env).toEqual(
+      addonEnv,
+    );
+  });
+
+  it('leaves the key out without addon variables', () => {
+    expect(agentReport(catalog)).not.toHaveProperty('addon_env');
+    expect(agentReport(catalog, undefined, {})).not.toHaveProperty('addon_env');
+    expect(catalogReport(catalog)).not.toHaveProperty('addon_env');
+  });
+});

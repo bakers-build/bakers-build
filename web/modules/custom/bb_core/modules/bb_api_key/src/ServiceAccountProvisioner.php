@@ -7,6 +7,7 @@ namespace Drupal\bb_api_key;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Entity\BbGroupInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Members\MemberItemBuilder;
@@ -71,18 +72,67 @@ final class ServiceAccountProvisioner {
     if ($workspace->access('update', $actor)) {
       return TRUE;
     }
-    $user = $this->entityTypeManager->getStorage('user')->load($actor->id());
-    if (!$user instanceof UserInterface || !$user->isActive() || !$this->isProvisioner($user)
-      || (int) $user->get(ServiceAccountManager::MARKER_FIELD)->target_id !== (int) $workspace->id()) {
+    $user = $this->activeProvisioner($actor);
+    if ($user === NULL || $this->boundWorkspaceId($user) !== (int) $workspace->id()) {
       return FALSE;
     }
     if ($bot !== NULL && $this->creatorId($bot) !== (int) $user->id()) {
       return FALSE;
     }
-    return $team === NULL || (
-      (int) $team->get('owner_user_id')->target_id === (int) $user->id()
-      && (int) $team->get('workspace_id')->target_id === (int) $workspace->id()
-    );
+    return $team === NULL || $this->ownsInBoundWorkspace($user, $team);
+  }
+
+  /**
+   * Whether the actor is an active provisioner owning this group.
+   *
+   * The group must lie in the workspace the provisioner is bound to, the same
+   * rule ::mayManage() applies to teams.
+   */
+  public function ownsGroup(AccountInterface $actor, BbGroupInterface $group): bool {
+    $user = $this->activeProvisioner($actor);
+    return $user !== NULL && $this->ownsInBoundWorkspace($user, $group);
+  }
+
+  /**
+   * The groups an active provisioner owns in its bound workspace.
+   *
+   * @return array<int>
+   *   Group ids; empty for any other account.
+   */
+  public function ownedGroupIds(AccountInterface $actor): array {
+    $user = $this->activeProvisioner($actor);
+    if ($user === NULL) {
+      return [];
+    }
+    $ids = $this->entityTypeManager->getStorage('bb_group')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('owner_user_id', $user->id())
+      ->condition('workspace_id', $this->boundWorkspaceId($user))
+      ->execute();
+    return array_map('intval', array_values($ids));
+  }
+
+  /**
+   * The actor's user as an active flagged service account, or NULL.
+   */
+  private function activeProvisioner(AccountInterface $actor): ?UserInterface {
+    $user = $this->entityTypeManager->getStorage('user')->load($actor->id());
+    return $user instanceof UserInterface && $user->isActive() && $this->isProvisioner($user) ? $user : NULL;
+  }
+
+  /**
+   * Whether the service account owns a team or group of its bound workspace.
+   */
+  private function ownsInBoundWorkspace(UserInterface $user, ContentEntityInterface $entity): bool {
+    return (int) $entity->get('owner_user_id')->target_id === (int) $user->id()
+      && (int) $entity->get('workspace_id')->target_id === $this->boundWorkspaceId($user);
+  }
+
+  /**
+   * The workspace a service account is bound to.
+   */
+  private function boundWorkspaceId(UserInterface $user): int {
+    return (int) $user->get(ServiceAccountManager::MARKER_FIELD)->target_id;
   }
 
   /**

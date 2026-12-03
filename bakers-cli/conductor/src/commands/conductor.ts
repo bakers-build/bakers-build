@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import {
+  addonEnvSources,
   type BbCommandHost,
   type BbCommandPlugin,
   CommandRunner,
@@ -327,7 +328,10 @@ function logOptsOf(cmd: Command): LogOpts {
  * Every bakers env file, or undefined after printing why one was refused and
  * setting exit 1. The log names each file's keys, never their values.
  */
-function loadSecretsOrFail(logger?: ConductorLogger): EnvFiles | undefined {
+function loadSecretsOrFail(
+  logger?: ConductorLogger,
+  config?: Pick<ConductorFileConfig, 'addon_env' | 'project'>,
+): EnvFiles | undefined {
   try {
     const files = loadEnvFiles();
     for (const [path, values] of Object.entries(files)) {
@@ -337,6 +341,17 @@ function loadSecretsOrFail(logger?: ConductorLogger): EnvFiles | undefined {
         `${path}: ${names.join(', ')} set`,
       );
     }
+    const addons = addonEnvSources(
+      config?.addon_env ?? {},
+      config?.project ?? '',
+      files,
+    );
+    for (const [addon, sources] of Object.entries(addons))
+      for (const [name, source] of Object.entries(sources))
+        logger?.info(
+          { addon, name, source },
+          `${addon}: ${name} from ${source}`,
+        );
     return files;
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
@@ -488,7 +503,7 @@ async function cmdPoll(deps: BbCliDeps, log: LogOpts = {}): Promise<void> {
   const config = await resolveConfig(deps, undefined, true);
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
-  const secrets = loadSecretsOrFail(logger);
+  const secrets = loadSecretsOrFail(logger, config);
   if (!secrets) return;
   if (!(await ensureAuthenticated(config, logger))) return;
   const remote = await resolveRemote(deps, config);
@@ -660,12 +675,36 @@ async function cmdStartForeground(
   // A watched file changed after this instant was not loaded: the watcher restarts on it.
   // A self-restart hands over when its watcher stopped looking, so a write during its drain counts.
   const loadedAt = Number(process.env.BAKERS_RESTART_SINCE) || Date.now();
-  delete process.env.BAKERS_RESTART_SINCE;
   const config = await resolveConfig(deps, undefined, true);
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
+  const execve =
+    deps.execve ?? (process as { execve?: Execve }).execve?.bind(process);
+  const reExec = (env: NodeJS.ProcessEnv) =>
+    execve?.(
+      process.execPath,
+      [process.execPath, ...process.execArgv, ...process.argv.slice(1)],
+      env,
+    );
+  // Run cleanup SIGTERMs every process whose environ holds the run's marker.
+  const runUuid = process.env.BAKERS_RUN_UUID;
+  if (runUuid) {
+    logger.warn(
+      { run: runUuid },
+      `started from run ${runUuid}; dropping the run marker`,
+    );
+    const { BAKERS_RUN_UUID: _marker, ...env } = process.env;
+    // Only a new image clears /proc/<pid>/environ; same pid and log.
+    if (execve) return reExec(env);
+    delete process.env.BAKERS_RUN_UUID;
+    logger.warn(
+      { node: process.version },
+      'without process.execve (Node >= 22.15) the run cleanup can still end this conductor',
+    );
+  }
+  delete process.env.BAKERS_RESTART_SINCE;
   // Every start path ends here: detached child, self-restart and update re-exec.
-  const secrets = loadSecretsOrFail(logger);
+  const secrets = loadSecretsOrFail(logger, config);
   if (!secrets) return;
   if (!(await ensureAuthenticated(config, logger))) return;
   const remote = await resolveRemote(deps, config);
@@ -706,15 +745,18 @@ async function cmdStartForeground(
   );
   const controller = new AbortController();
   let restart = false;
+  let reason = 'serve ended';
   // A stop wins over a restart already decided: `oven stop` must stay a stop.
-  const onSignal = () => {
+  const onSignal = (signal: NodeJS.Signals) => {
     restart = false;
+    reason = signal;
+    logger.info({ signal }, `stopping on ${signal}`);
     controller.abort();
   };
-  process.once('SIGINT', onSignal);
-  process.once('SIGTERM', onSignal);
-  const execve =
-    deps.execve ?? (process as { execve?: Execve }).execve?.bind(process);
+  const signalHandlers = (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map(
+    (signal) => [signal, () => onSignal(signal)] as const,
+  );
+  for (const [signal, handler] of signalHandlers) process.once(signal, handler);
   let watcher: { close(): void } | undefined;
   const check = deps.checkConfig ?? defaultCheckConfig;
   // The restart re-runs loadSecretsOrFail, which exits on a bad file: check first.
@@ -734,6 +776,7 @@ async function cmdStartForeground(
   const heldBack = new Set<string>();
   const restartNow = (since = Date.now()) => {
     restart = true;
+    reason = 'restart';
     process.env.BAKERS_RESTART_SINCE = String(since);
     watcher?.close();
     clearInterval(versionTimer);
@@ -922,12 +965,16 @@ async function cmdStartForeground(
   }, config.poll_interval_ms);
   try {
     await conductor.serve(controller.signal);
+  } catch (err) {
+    reason = 'error';
+    logger.error({ err: String(err) }, `conductor failed: ${err}`);
+    throw err;
   } finally {
     watcher?.close();
     clearInterval(versionTimer);
     await conductor.stopTools();
-    process.removeListener('SIGINT', onSignal);
-    process.removeListener('SIGTERM', onSignal);
+    for (const [signal, handler] of signalHandlers)
+      process.removeListener(signal, handler);
     // The exiting process writes its own `offline`. It has to be this process:
     // a heartbeat sets `online` unconditionally (ConductorRegistrar), so an
     // offline written by anyone else is erased by the next tick — the status
@@ -945,14 +992,10 @@ async function cmdStartForeground(
         );
       }
     }
+    logger.info({ reason }, 'conductor stopped');
   }
   // Same pid and log.
-  if (restart && execve)
-    execve(
-      process.execPath,
-      [process.execPath, ...process.execArgv, ...process.argv.slice(1)],
-      process.env,
-    );
+  if (restart) reExec(process.env);
 }
 
 async function defaultAskUpdate(question: string): Promise<string> {

@@ -5,7 +5,11 @@
 // Every call is bound to one worktree by the caller, never by an argument.
 
 import { spawn } from 'node:child_process';
-import type { ConductorLogger } from '@bakers-build/core';
+import {
+  type AddonEnv,
+  type ConductorLogger,
+  envOptionNames,
+} from '@bakers-build/core';
 import {
   type MessageInput,
   payloadSchema,
@@ -21,6 +25,13 @@ export type AgentCatalog = Pick<
 
 export interface ToolHost {
   agentCatalog(): AgentCatalog;
+  /** Resolves `*_env` names from the shell and the env files; never writes `process.env`. */
+  addonEnv?(names: readonly string[]): AddonEnv;
+}
+
+/** The host one addon's handlers get: `env()` resolves only the names its own options give. */
+export interface AddonToolHost extends ToolHost {
+  env(): AddonEnv;
 }
 
 /** A message input whose properties may also be lists of strings (argv). */
@@ -72,7 +83,7 @@ export interface AddonTools {
   /** Lazy: imported only when the conductor loads the addon. */
   handlers: (
     options?: unknown,
-    host?: ToolHost,
+    host?: AddonToolHost,
   ) => Promise<Record<string, ToolHandler>>;
 }
 
@@ -383,7 +394,22 @@ export async function loadTools(
     const fail = (msg: string) => new Error(`addon ${addon.name}: ${msg}`);
     if (addon.tools.contract !== 1)
       throw fail(`unsupported tools contract ${addon.tools.contract}`);
-    const handlers = await addon.tools.handlers(addon.options, host);
+    const names = envOptionNames(addon.options);
+    // The addon gets no resolver of its own: it can never ask for another name.
+    const { addonEnv: resolveEnv, ...shared } = host ?? {};
+    const handlers = await addon.tools.handlers(
+      addon.options,
+      host && {
+        ...(shared as ToolHost),
+        // No names, no file read: a bad env file must not break an addon that names none.
+        env: () =>
+          (names.length ? resolveEnv?.(names) : undefined) ?? {
+            values: {},
+            sources: {},
+            searched: [],
+          },
+      },
+    );
     for (const [name, def] of Object.entries(addon.tools.tools)) {
       const handler = handlers[name];
       if (typeof handler !== 'function')

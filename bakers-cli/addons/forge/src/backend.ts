@@ -4,9 +4,10 @@
 // service's API. Ownership, titles and merge gates stay with the tools.
 
 import { execFile } from 'node:child_process';
+import type { AddonEnv } from '@bakers-build/core';
 import type { GitAuth } from './git.js';
 
-export type { GitAuth };
+export type { AddonEnv, GitAuth };
 
 export interface ForgePr {
   /** GitHub PR number, GitLab MR iid. */
@@ -135,10 +136,30 @@ export interface LogTail {
   readonly truncated: boolean;
 }
 
+export interface ForgeBackendContext {
+  readonly home: string;
+  /** The `*_env` names of the forge options, resolved by core; a backend reads no other env. */
+  readonly env?: AddonEnv;
+  readonly fetch?: typeof fetch;
+}
+
 export type ForgeBackendFactory = (
   settings: unknown,
-  context: { readonly home: string; readonly fetch?: typeof fetch },
+  context: ForgeBackendContext,
 ) => Promise<ForgeBackend>;
+
+/** The value core resolved for `option`'s variable `name`; the error names the sources searched, never a value. */
+export function envCredential(
+  context: ForgeBackendContext,
+  option: string,
+  name: string,
+): string {
+  const value = context.env?.values[name];
+  if (value) return value;
+  throw new Error(
+    `${option} names ${name}, which is set in none of: ${context.env?.searched.join(', ') || 'shell'}`,
+  );
+}
 
 const METHODS = [
   'secrets',

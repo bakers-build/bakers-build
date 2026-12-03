@@ -90,6 +90,7 @@ final class ConfigCopyDriftTest extends UnitTestCase {
     'simple_oauth.oauth2_scope.bb_session_create_bb_term',
     'simple_oauth.oauth2_scope.bb_session_create_bb_ticket',
     'simple_oauth.oauth2_scope.bb_session_create_bb_webhook',
+    'simple_oauth.oauth2_scope.bb_session_delete_bb_webhook',
     'simple_oauth.oauth2_scope.bb_session_edit_bb_project',
     'simple_oauth.oauth2_scope.bb_session_register_bakers_conductor',
     'simple_oauth.oauth2_scope.bb_session_update_any_bb_group',

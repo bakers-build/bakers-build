@@ -66,15 +66,53 @@ describe('forge-gitlab', () => {
     await expect(factory({ project: 'a/b' }, { home: '/h' })).rejects.toThrow(
       /token or token_env/,
     );
-    process.env.BB_TEST_GL_TOKEN = 'glpat-ENV';
+  });
+
+  const SEARCHED = [
+    'shell',
+    '/h/.bakers/envs/project/.bakers-bakers.env',
+    '/h/.bakers/.bakers.env',
+  ];
+  const envOf = (values: Record<string, string>) => ({
+    values,
+    sources: {},
+    searched: SEARCHED,
+  });
+
+  it("takes token_env's value from the env core resolved, not process.env", async () => {
+    delete process.env.BB_DRUPALCODE_TOKEN;
     const b = await factory(
-      { project: 'a/b', token_env: 'BB_TEST_GL_TOKEN' },
-      { home: '/h' },
+      { project: 'a/b', token_env: 'BB_DRUPALCODE_TOKEN' },
+      { home: '/h', env: envOf({ BB_DRUPALCODE_TOKEN: 'glpat-ENV' }) },
     );
     expect(b.secrets()).toEqual([
       'glpat-ENV',
       Buffer.from('oauth2:glpat-ENV').toString('base64'),
     ]);
+  });
+
+  it('names the variable and the files searched when token_env is set nowhere, no value', async () => {
+    process.env.BB_DRUPALCODE_TOKEN = 'glpat-PROCESS';
+    try {
+      const failure = factory(
+        { project: 'a/b', token_env: 'BB_DRUPALCODE_TOKEN' },
+        { home: '/h', env: envOf({}) },
+      );
+      await expect(failure).rejects.toThrow(
+        /BB_DRUPALCODE_TOKEN.*shell.*\.bakers\.env/,
+      );
+      await expect(failure).rejects.not.toThrow(/glpat/);
+    } finally {
+      delete process.env.BB_DRUPALCODE_TOKEN;
+    }
+  });
+
+  it('prefers token over a token_env that is set nowhere', async () => {
+    const b = await factory(
+      { project: 'a/b', token: 'glpat-FIXED', token_env: 'BB_GONE' },
+      { home: '/h', env: envOf({}) },
+    );
+    expect(b.secrets()[0]).toBe('glpat-FIXED');
   });
 
   it('authenticates git with an oauth2 basic header on the configured project URL', async () => {
