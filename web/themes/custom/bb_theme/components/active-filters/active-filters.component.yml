@@ -16,22 +16,21 @@ description: >-
   controls does not answer "what am I looking at" at a glance, so the answer is
   stated once, where the results are. It spent the third iteration at the top of
   the aside and the human moved it back out at the fourth gate. ITS LAYOUT
-  FOLLOWS FROM WHERE IT LIVES: the chips wrap in a ROW and the position
-  indicator sits beneath them, left-aligned, because the results column is as
-  wide as the table and a column of chips would push the rows down for nothing.
-  What is not restored along with the row is the spacer that used to shove the
-  indicator to the far right — the human asked for this left-aligned, and a
-  value flung to the opposite edge of a wide region is read last rather than
-  read with the chips. There is one layout, because it renders in one place. THE
-  OPERATOR ADAPTS TO THE NUMBER OF VALUES, derived rather than typed: one value
-  reads `is`, several read `is either of`. That is Linear's own behaviour and it
-  is a rendering decision, so it lives in the component — a scene that had to
-  type the right operator per facet would eventually type the wrong one. A facet
-  may override it (`includes any of` for labels, `is not` for a negation) and
-  the override is then that facet's own word. WHAT THIS IS NOT: it reads props
-  and nothing else. It performs no query, writes no URL, and persists no filter
-  set — Linear keeps ad-hoc filters in the URL and a saved set as a custom view
-  in the sidebar, and both of those are wiring that belongs to the ticket which
+  FOLLOWS FROM WHERE IT LIVES: the chips and the position indicator share ONE
+  ROW, the indicator at the far right, so the rows start directly below the
+  chips (BAKERS-214, on the human's call, matching the ticket-list reference; it
+  used to sit on a line of its own beneath the chips, which pushed the table
+  down). On a narrow region the row wraps and the indicator keeps the right
+  edge. There is one layout, because it renders in one place. THE OPERATOR
+  ADAPTS TO THE NUMBER OF VALUES, derived rather than typed: one value reads
+  `is`, several read `is either of`. That is Linear's own behaviour and it is a
+  rendering decision, so it lives in the component — a scene that had to type
+  the right operator per facet would eventually type the wrong one. A facet may
+  override it (`includes any of` for labels, `is not` for a negation) and the
+  override is then that facet's own word. WHAT THIS IS NOT: it reads props and
+  nothing else. It performs no query, writes no URL, and persists no filter set
+  — Linear keeps ad-hoc filters in the URL and a saved set as a custom view in
+  the sidebar, and both of those are wiring that belongs to the ticket which
   gives this screen a real query. A CHIP IS REMOVABLE, and the affordance is a
   LINK rather than a button or a script. An earlier revision of this component
   said the opposite — that a chip is only a statement and that a dismiss
@@ -92,8 +91,8 @@ description: >-
   VARIANT rather than the default one — measured: before `variant: ""` was added
   below, `active-filters--default` rendered the bare `chips_only` strip with no
   wrapper and no meta line. The same behaviour once broke the `table` stories,
-  which is where it was first seen. It is a prop in the STORY and not
-  in the component: the SDC schema forbids a `variant` prop under `props:` while
+  which is where it was first seen. It is a prop in the STORY and not in the
+  component: the SDC schema forbids a `variant` prop under `props:` while
   `variants:` is populated, and this is the story's arg rather than the
   component's contract. THE DEFAULT STORY EXERCISES THE THREE OPERATOR CASES the
   component can produce — a single value (`is`), several values with the
@@ -189,8 +188,9 @@ variants:
   inline:
     title: Inline
     description: >-
-      The chips and the meta in one wrapping row, vertically centred, as the
-      Board filter bar shows them.
+      The chips and the meta in one wrapping row, vertically centred, with the
+      meta beside the last chip rather than at the far right, as the Board
+      filter bar shows them.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

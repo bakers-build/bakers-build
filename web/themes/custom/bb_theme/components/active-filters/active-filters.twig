@@ -5,14 +5,16 @@
    the results — which is where `facet_sidebar` already put it before the layout
    moved into `canvas` (BB-378 D15).
 
-   THE CHIPS WRAP IN A ROW, and the position indicator sits beneath them,
-   left-aligned. Both follow from where this renders. The third iteration put it
-   inside a 236px aside, where a row had nowhere to go and the chips had to be a
-   column; the fourth moved it back into the main region, which is as wide as
-   the table, so a column of chips would push the rows down for nothing. What is
-   NOT restored is the spacer that used to shove the indicator to the far right:
-   the human asked for this left-aligned, and a value flung to the opposite edge
-   of a wide region is read last rather than read with the chips.
+   THE CHIPS AND THE POSITION SHARE ONE ROW, the position at the far right. The
+   third iteration put this inside a 236px aside, where a row had nowhere to go
+   and the chips had to be a column; the fourth moved it into the main region,
+   which is as wide as the table. The position then sat on a line of its own
+   beneath the chips, and that line pushed the table down by its own height.
+   BAKERS-214 reverses it on the human's call, matching the ticket-list
+   reference: one row, the position pushed right by `ml-auto`, so the rows start
+   directly below the chips. On a narrow region the row wraps and the position
+   takes a line of its own, still at the right edge. `inline` differs only in
+   keeping the position beside the last chip, as the Board filter bar shows it.
 
    The horizontal padding matches the table's cells (`px-[10px]`) so the first
    chip starts on the same vertical line as the first column heading. Aligning it
@@ -140,14 +142,13 @@
 {%- if variant|default('') == 'chips_only' -%}
   {{- bb_facets is not empty ? bb_own -}}
 {%- else -%}
-{#- `inline` keeps the chips and the meta in one wrapping row, as the Board filter bar shows them. -#}
-{%- set bb_flow = variant|default('') == 'inline' ? ['flex-row', 'flex-wrap', 'items-center'] : ['flex-col', 'items-start'] -%}
+{%- set bb_inline = variant|default('') == 'inline' -%}
 {#- BELOW `lg` THE UNFILTERED STATEMENT IS HIDDEN, and only it (BAKERS-57): on a
     phone it cost ~44px above the first row and the phone frame shows no such
     line. Chips and the meta stay at every width. When that statement is all
     there is, the wrapper hides too, so no empty padded box keeps the space. -#}
 {%- set bb_empty = bb_slot is empty and bb_facets is empty -%}
-<div{{ (attributes ?: create_attribute()).addClass(['flex']|merge(bb_flow)|merge(['gap-inline', 'px-stack', 'pb-group'])|merge(bb_empty and not meta ? ['max-lg:hidden'] : [])) }}
+<div{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-row', 'flex-wrap', 'items-center']|merge(['gap-inline', 'px-stack', 'pb-group'])|merge(bb_empty and not meta ? ['max-lg:hidden'] : [])) }}
   {%- if label %} aria-label="{{ label }}"{% endif %}>
   <div data-active-filters="chips" class="flex flex-row flex-wrap items-center gap-x-inline gap-y-inline">
     {%- if bb_slot is not empty %}
@@ -159,7 +160,7 @@
     {%- endif %}
   </div>
   {%- if meta %}
-    <span data-active-filters="meta">{% block meta %}{{ meta }}{% endblock %}</span>
+    <span data-active-filters="meta"{% if not bb_inline %} class="ml-auto"{% endif %}>{% block meta %}{{ meta }}{% endblock %}</span>
   {%- endif %}
 </div>
 {%- endif -%}
