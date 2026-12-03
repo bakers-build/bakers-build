@@ -1,0 +1,123 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - core.entity_view_mode.bb_ticket.epic_progress
+  module:
+    - bb_core
+    - display_builder
+    - link
+  enforced:
+    config:
+      - bb_core.bb_vocabulary.label
+      - bb_core.bb_vocabulary.recipe
+      - bb_core.bb_vocabulary.type
+third_party_settings:
+  display_builder:
+    profile: default
+    sources:
+      -
+        source_id: bb_ticket_overview_cell
+        source:
+          part: progress
+          context_mapping:
+            entity: entity
+        node_id: epic_progress
+id: bb_ticket.bb_ticket.epic_progress
+targetEntityType: bb_ticket
+bundle: bb_ticket
+mode: epic_progress
+content:
+  environments:
+    type: entity_reference_label
+    label: above
+    settings:
+      link: true
+    third_party_settings: {  }
+    weight: 15
+    region: content
+  links:
+    type: link
+    label: above
+    settings:
+      trim_length: 80
+      url_only: false
+      url_plain: false
+      rel: ''
+      target: ''
+    third_party_settings: {  }
+    weight: 14
+    region: content
+  metrics:
+    type: bb_metric_default
+    label: above
+    settings: {  }
+    third_party_settings: {  }
+    weight: 40
+    region: content
+  referenced_tickets:
+    type: entity_reference_label
+    label: above
+    settings:
+      link: true
+    third_party_settings: {  }
+    weight: 14
+    region: content
+  state:
+    type: bb_state_label
+    label: above
+    settings: {  }
+    third_party_settings: {  }
+    weight: 5
+    region: content
+  time_estimate:
+    type: number_integer
+    label: inline
+    settings:
+      thousand_separator: ''
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 11
+    region: content
+  time_spent:
+    type: number_integer
+    label: inline
+    settings:
+      thousand_separator: ''
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 12
+    region: content
+hidden:
+  assignee_color: true
+  assignee_initials: true
+  assignee_name: true
+  base_branch: true
+  blocked_by: true
+  branch_name: true
+  claim_machine: true
+  comments: true
+  conductor_id: true
+  derived_status: true
+  edit_url: true
+  effective_env_vars: true
+  env_vars: true
+  frozen: true
+  frozen_at: true
+  number: true
+  owner_initials: true
+  owner_name: true
+  pending_reviews: true
+  recipe: true
+  recipient_profile: true
+  reviewers: true
+  runs: true
+  search_api_excerpt: true
+  since_label: true
+  stall_reason: true
+  state_flow: true
+  sub_tickets: true
+  target_branch: true
+  template_id: true
+  ticket_type: true
+  work_state: true

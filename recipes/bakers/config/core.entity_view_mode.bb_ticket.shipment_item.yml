@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_ticket.shipment_item
+label: 'Shipment item'
+description: 'A shipment with its environments and carried tickets.'
+targetEntityType: bb_ticket
+cache: true

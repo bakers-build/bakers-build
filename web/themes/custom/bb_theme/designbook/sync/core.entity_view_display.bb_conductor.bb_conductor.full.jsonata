@@ -2,7 +2,7 @@
  * sync-to generator — core.entity_view_display.bb_conductor.bb_conductor.full
  *
  * The entity detail page: one `canvas` whose `main` is the
- * `bb_entity_detail_activities` feed and whose `inspector` holds one
+ * Activities zone (the `activities` view block with its Refresh button) and whose `inspector` holds one
  * surface `inspector` with one `zone` — the activities of this conductor's runs beside one
  * Identity card (`identity` form: label) with Disable/Enable in the surface footer. The
  * page shows no states, status, last seen or load (heartbeat values; states set at registration).
@@ -39,13 +39,40 @@
                 "main": {
                   "sources": [
                     {
-                      "source_id": "bb_entity_detail_activities",
+                      "source_id": "component",
                       "source": {
-                        "context_mapping": {
-                          "entity": "entity"
+                        "component": {
+                          "component_id": "bb_theme:zone",
+                          "variant_id": null,
+                          "props": {
+                            "inset": { "source_id": "select", "source": { "value": "none" } },
+                            "gap": { "source_id": "select", "source": { "value": "sm" } },
+                            "attributes": { "source_id": "attributes", "source": { "value": "id=\"entity-detail-activities\"" } }
+                          },
+                          "slots": {
+                            "heading": { "sources": [{ "source_id": "token", "source": { "value": "Activities" }, "node_id": "conductor_activities_heading" }] },
+                            "actions": {
+                              "sources": [{
+                                "source_id": "component",
+                                "source": {
+                                  "component": {
+                                    "component_id": "bb_theme:button",
+                                    "variant_id": { "source_id": "select", "source": { "value": "neutral" } },
+                                    "props": {
+                                      "label": { "source_id": "textfield", "source": { "value": "Refresh" } },
+                                      "attributes": { "source_id": "bb_htmx_refresh", "source": { "zone": "entity-detail-activities", "context_mapping": { "entity": "entity" } } }
+                                    }
+                                  }
+                                },
+                                "node_id": "conductor_activities_refresh"
+                              }]
+                            },
+                            "content": { "sources": [{ "source_id": "block", "source": { "plugin_id": "views_block:activities-conductor" }, "node_id": "conductor_activities_list" }] }
+                          }
                         }
                       },
                       "node_id": "conductor_activities"
+
                     }
                   ]
                 },

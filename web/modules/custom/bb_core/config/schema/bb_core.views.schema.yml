@@ -160,3 +160,61 @@ views.filter.bb_combine:
 views.filter.bb_ticket_search:
   type: views.filter.search_api_fulltext
   label: 'bakers.build ticket search filter'
+
+views.style.bb_rows:
+  type: views_style
+  label: 'bakers.build rows'
+  mapping:
+    list:
+      type: boolean
+      label: 'Wrap the rows in a list'
+
+views.argument_default.bb_route_entity:
+  type: mapping
+  label: 'Entity from the route'
+  mapping:
+    entity_type:
+      type: string
+      label: 'Route entity type'
+    field:
+      type: string
+      label: 'Reference field'
+
+views.argument.bb_comment_neighbor:
+  type: views_argument
+  label: 'Comments before or after a comment'
+  mapping:
+    direction:
+      type: string
+      label: 'Before or after'
+
+views.argument_validator.bb_project_has_tickets:
+  type: views.argument_validator_entity
+  label: 'bakers.build project with viewable tickets'
+
+views.sort.bb_empty_last:
+  type: views_sort
+  label: 'bakers.build sort with empty values last'
+
+views.area.bb_note:
+  type: views.area.text_custom
+  label: 'Configured text as a note'
+  mapping:
+    lead:
+      type: label
+      label: 'Lead'
+    tone:
+      type: string
+      label: 'Tone'
+
+views.pager.bb_some_counted:
+  type: views.pager.some
+  label: 'Display a specified number of items, counting all'
+
+views.area.bb_label:
+  type: views.area.text_custom
+  label: 'Configured text as a faint label'
+
+views.area.bb_sub_tickets_link:
+  type: views_area
+  label: 'Show the sub-tickets in the project list'

@@ -640,8 +640,8 @@ final class ConductorOverviewTest extends KernelTestBase {
     // One card; the lead owns this conductor. The page shows no status, last
     // seen or load.
     self::assertStringContainsString('bb_theme:inspector', $html);
-    // The Identity card.
-    self::assertSame(1, substr_count($html, 'data-zone-heading'));
+    // The Activities zone and the Identity card.
+    self::assertSame(2, substr_count($html, 'data-zone-heading'));
     self::assertStringContainsString('Identity', $html);
     $gone = [
       'Configuration', 'Last seen', 'Reported load', 'Live occupancy',

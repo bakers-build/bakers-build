@@ -2,8 +2,10 @@
  * sync-to generator - core.entity_view_display.bb_project.bb_project.full
  *
  * The project Overview (BAKERS-55): one `canvas`. `main` holds the
- * `bb_project_overview` sections metrics, attention and epics, then the
- * `bb_entity_detail_activities` feed, then the page empty state (the three
+ * `bb_project_overview` metrics, the Needs attention, Epics and Shipments zones
+ * (`project_overview` view blocks; Needs attention takes the Open board
+ * action and a description shown only while the viewer sees a ticket), then the
+ * Activities zone (the `activities` view block with its Refresh button), then the page empty state (the three
  * ticket sections and the empty state exclude each other). `inspector` is one
  * surface `inspector` with two zones: About (the description) and
  * Properties (the `properties` entity form, with the Edit action for
@@ -51,33 +53,91 @@
                       "node_id": "overview_metrics"
                     },
                     {
-                      "source_id": "bb_project_overview",
+                      "source_id": "component",
                       "source": {
-                        "section": "attention",
-                        "context_mapping": {
-                          "entity": "entity"
+                        "component": {
+                          "component_id": "bb_theme:zone",
+                          "variant_id": null,
+                          "props": { "inset": { "source_id": "select", "source": { "value": "none" } }, "gap": { "source_id": "select", "source": { "value": "sm" } }, "description": { "source_id": "bb_project_tickets_text", "source": { "text": "Open tickets where a person has to act now", "context_mapping": { "entity": "entity" } } } },
+                          "slots": {
+                            "heading": { "sources": [{ "source_id": "token", "source": { "value": "Needs attention" }, "node_id": "project_attention_heading" }] },
+                            "actions": { "sources": [{ "source_id": "bb_project_overview", "source": { "section": "board", "context_mapping": { "entity": "entity" } }, "node_id": "overview_board" }] },
+                            "content": { "sources": [{ "source_id": "block", "source": { "plugin_id": "views_block:project_overview-attention" }, "node_id": "project_attention_list" }] }
+                          }
                         }
                       },
-                      "node_id": "overview_attention"
-                    },
+                      "node_id": "project_attention"
+                    }
+                    ,
                     {
-                      "source_id": "bb_project_overview",
+                      "source_id": "component",
                       "source": {
-                        "section": "epics",
-                        "context_mapping": {
-                          "entity": "entity"
+                        "component": {
+                          "component_id": "bb_theme:zone",
+                          "variant_id": null,
+                          "props": { "inset": { "source_id": "select", "source": { "value": "none" } }, "gap": { "source_id": "select", "source": { "value": "sm" } } },
+                          "slots": {
+                            "heading": { "sources": [{ "source_id": "token", "source": { "value": "Epics" }, "node_id": "project_epics_heading" }] },
+
+                            "content": { "sources": [{ "source_id": "block", "source": { "plugin_id": "views_block:project_overview-epics" }, "node_id": "project_epics_list" }] }
+                          }
                         }
                       },
-                      "node_id": "overview_epics"
-                    },
+                      "node_id": "project_epics"
+                    }
+                    ,
                     {
-                      "source_id": "bb_entity_detail_activities",
+                      "source_id": "component",
                       "source": {
-                        "context_mapping": {
-                          "entity": "entity"
+                        "component": {
+                          "component_id": "bb_theme:zone",
+                          "variant_id": null,
+                          "props": { "inset": { "source_id": "select", "source": { "value": "none" } }, "gap": { "source_id": "select", "source": { "value": "sm" } } },
+                          "slots": {
+                            "heading": { "sources": [{ "source_id": "token", "source": { "value": "Shipments" }, "node_id": "project_shipments_heading" }] },
+
+                            "content": { "sources": [{ "source_id": "block", "source": { "plugin_id": "views_block:project_overview-shipments" }, "node_id": "project_shipments_list" }] }
+                          }
+                        }
+                      },
+                      "node_id": "project_shipments"
+                    }
+                    ,
+                    {
+                      "source_id": "component",
+                      "source": {
+                        "component": {
+                          "component_id": "bb_theme:zone",
+                          "variant_id": null,
+                          "props": {
+                            "inset": { "source_id": "select", "source": { "value": "none" } },
+                            "gap": { "source_id": "select", "source": { "value": "none" } },
+                            "attributes": { "source_id": "attributes", "source": { "value": "id=\"entity-detail-activities\"" } }
+                          },
+                          "slots": {
+                            "heading": { "sources": [{ "source_id": "token", "source": { "value": "Activities" }, "node_id": "project_activities_heading" }] },
+                            "actions": {
+                              "sources": [{
+                                "source_id": "component",
+                                "source": {
+                                  "component": {
+                                    "component_id": "bb_theme:button",
+                                    "variant_id": { "source_id": "select", "source": { "value": "neutral" } },
+                                    "props": {
+                                      "label": { "source_id": "textfield", "source": { "value": "Refresh" } },
+                                      "attributes": { "source_id": "bb_htmx_refresh", "source": { "zone": "entity-detail-activities", "context_mapping": { "entity": "entity" } } }
+                                    }
+                                  }
+                                },
+                                "node_id": "project_activities_refresh"
+                              }]
+                            },
+                            "content": { "sources": [{ "source_id": "block", "source": { "plugin_id": "views_block:activities-project" }, "node_id": "project_activities_list" }] }
+                          }
                         }
                       },
                       "node_id": "project_activities"
+
                     },
                     {
                       "source_id": "bb_project_overview",

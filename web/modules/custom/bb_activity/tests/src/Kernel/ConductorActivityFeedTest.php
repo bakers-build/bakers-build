@@ -43,7 +43,7 @@ final class ConductorActivityFeedTest extends KernelTestBase {
     'better_exposed_filters', 'ui_patterns', 'ui_patterns_views',
     'ui_patterns_field', 'ui_patterns_field_formatters',
     'display_builder', 'display_builder_views', 'display_builder_entity_view',
-    'bb_core', 'bb_activity',
+    'block', 'bb_core', 'bb_activity',
   ];
 
   /**
@@ -406,6 +406,8 @@ final class ConductorActivityFeedTest extends KernelTestBase {
   private function renderFull(BbConductorInterface $conductor): string {
     $this->container->get('theme_installer')->install(['bb_theme']);
     $this->installShippedView('views.view.conductor_tickets');
+    $this->installShippedView('views.view.activities');
+    $this->onEntityRoute($conductor);
     $build = $this->container->get('entity_type.manager')
       ->getViewBuilder('bb_conductor')
       ->view($conductor, 'full');

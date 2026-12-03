@@ -1,0 +1,11 @@
+uuid: 7b9d702f-d57f-4341-aab8-6b166fba28a8
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_activity
+id: bb_activity.compact
+label: Compact
+description: "One line per activity, for the project feed."
+targetEntityType: bb_activity
+cache: true

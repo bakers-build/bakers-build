@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_activity\Kernel;
 
 use Drupal\Component\Serialization\Yaml;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\bb_core\Kernel\ProjectsViewTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
@@ -43,6 +44,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 final class TeamActivityFeedTest extends KernelTestBase {
 
+  use ProjectsViewTestTrait;
   use UserCreationTrait;
 
   /**
@@ -54,7 +56,7 @@ final class TeamActivityFeedTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'link', 'text', 'field', 'filter', 'markdown_easy', 'og', 'island',
-    'bb_core', 'bb_activity', 'views',
+    'bb_core', 'bb_activity', 'views', 'block',
     'display_builder', 'display_builder_entity_view',
     'ui_patterns', 'ui_patterns_field', 'ui_patterns_field_formatters',
   ];
@@ -77,7 +79,7 @@ final class TeamActivityFeedTest extends KernelTestBase {
     foreach ($types as $type) {
       $this->installEntitySchema($type);
     }
-    $this->installConfig(['system', 'user', 'display_builder']);
+    $this->installConfig(['system', 'user', 'display_builder', 'views']);
     $this->installTeamOverviewDisplay();
     $this->setUpCurrentUser(['uid' => 1], ['administer bakers']);
     $this->container->get('router.builder')->rebuild();
@@ -135,6 +137,8 @@ final class TeamActivityFeedTest extends KernelTestBase {
    */
   private function buildFull(?BbTeamInterface $team = NULL): array {
     $this->container->get('theme_installer')->install(['bb_theme']);
+    $this->installShippedView('views.view.activities');
+    $this->onEntityRoute($team ?? $this->team);
     return $this->container->get('entity_type.manager')
       ->getViewBuilder('bb_team')
       ->view($team ?? $this->team, 'full');
