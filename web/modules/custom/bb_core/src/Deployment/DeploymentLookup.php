@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Deployment;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 
 /**
@@ -19,39 +18,20 @@ final class DeploymentLookup {
   }
 
   /**
-   * Accessible project deployments, newest first, with project work counts.
-   *
-   * @return list<array{ticket: \Drupal\bb_core\Entity\BbTicketInterface, environments: list<string>, created: int, count: int}>
-   *   Deployment rows.
+   * The accessible work tickets a deployment carries in its own project.
    */
-  public function projectDeployments(BbProjectInterface $project): array {
-    $storage = $this->entityTypeManager->getStorage('bb_ticket');
-    $ids = $storage->getQuery()->accessCheck(TRUE)
-      ->condition('project_id', $project->id())
-      ->condition('ticket_type.entity.name', 'ship')
-      ->sort('created', 'DESC')->sort('id', 'DESC')->execute();
-    $rows = [];
-    foreach ($storage->loadMultiple($ids) as $deployment) {
-      assert($deployment instanceof BbTicketInterface);
-      $carried = array_column($deployment->get('referenced_tickets')->getValue(), 'target_id');
-      $count = 0;
-      if ($carried !== []) {
-        $query = $storage->getQuery()->accessCheck(TRUE)
-          ->condition('id', $carried, 'IN')
-          ->condition('project_id', $project->id());
-        $query->condition($query->orConditionGroup()
-          ->notExists('ticket_type')
-          ->condition('ticket_type.entity.name', 'ship', '<>'));
-        $count = (int) $query->count()->execute();
-      }
-      $rows[] = [
-        'ticket' => $deployment,
-        'environments' => $this->environmentLabels($deployment),
-        'created' => $deployment->getCreatedTime(),
-        'count' => $count,
-      ];
+  public function carriedCount(BbTicketInterface $deployment): int {
+    $carried = array_column($deployment->get('referenced_tickets')->getValue(), 'target_id');
+    if ($carried === []) {
+      return 0;
     }
-    return $rows;
+    $query = $this->entityTypeManager->getStorage('bb_ticket')->getQuery()->accessCheck(TRUE)
+      ->condition('id', $carried, 'IN')
+      ->condition('project_id', $deployment->get('project_id')->target_id);
+    $query->condition($query->orConditionGroup()
+      ->notExists('ticket_type')
+      ->condition('ticket_type.entity.name', 'ship', '<>'));
+    return (int) $query->count()->execute();
   }
 
   /**
@@ -108,7 +88,7 @@ final class DeploymentLookup {
    * @return list<string>
    *   Environment labels.
    */
-  private function environmentLabels(BbTicketInterface $deployment): array {
+  public function environmentLabels(BbTicketInterface $deployment): array {
     $labels = [];
     foreach ($deployment->get('environments')->referencedEntities() as $environment) {
       $labels[] = (string) $environment->label();

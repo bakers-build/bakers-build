@@ -9,11 +9,9 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Field\BaseBranchItemList;
 use Drupal\bb_core\Field\CommentsItemList;
 use Drupal\bb_core\Field\DeploymentsItemList;
-use Drupal\bb_core\Field\HandoffCommentsItemList;
 use Drupal\bb_core\Field\PendingReviewsItemList;
 use Drupal\bb_core\Field\RunsItemList;
 use Drupal\bb_core\Field\SubTicketsItemList;
-use Drupal\bb_core\Field\SummaryCommentItemList;
 use Drupal\bb_core\Field\TargetBranchItemList;
 use Drupal\bb_core\Ticket\BranchName;
 
@@ -43,27 +41,6 @@ final class BbTicketFieldMap {
       ->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED)
       ->setComputed(TRUE)
       ->setClass(CommentsItemList::class)
-      ->setDisplayConfigurable('view', TRUE);
-    // `comments` split in two for the ticket_detail body: the
-    // handoff stream is every comment that is NOT a summary, oldest first, and
-    // the status band wants the newest summary alone. A field formatter renders
-    // every referenced entity and has no predicate, so the filtering lives here
-    // and the display stays pure config.
-    $fields['handoff_comments'] = BaseFieldDefinition::create('entity_reference')
-      ->setLabel(new TranslatableMarkup('Handoff comments'))
-      ->setDescription(new TranslatableMarkup('Every comment on the ticket whose type is not "summary", oldest first (computed; never writable).'))
-      ->setSetting('target_type', 'bb_comment')
-      ->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED)
-      ->setComputed(TRUE)
-      ->setClass(HandoffCommentsItemList::class)
-      ->setDisplayConfigurable('view', TRUE);
-    $fields['summary_comment'] = BaseFieldDefinition::create('entity_reference')
-      ->setLabel(new TranslatableMarkup('Summary comment'))
-      ->setDescription(new TranslatableMarkup('The newest comment on the ticket typed "summary" — the latest phase handoff (computed; never writable).'))
-      ->setSetting('target_type', 'bb_comment')
-      ->setCardinality(1)
-      ->setComputed(TRUE)
-      ->setClass(SummaryCommentItemList::class)
       ->setDisplayConfigurable('view', TRUE);
     $fields['pending_reviews'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Pending reviews'))

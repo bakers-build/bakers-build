@@ -414,7 +414,6 @@ hidden:
   env_vars: true
   frozen: true
   frozen_at: true
-  handoff_comments: true
   number: true
   owner_initials: true
   owner_name: true
@@ -428,7 +427,6 @@ hidden:
   stall_reason: true
   state_flow: true
   sub_tickets: true
-  summary_comment: true
   target_branch: true
   template_id: true
   ticket_type: true

@@ -277,9 +277,6 @@ final class ReviewCommentLifecycleTest extends KernelTestBase {
     self::assertContains((string) $legacy->id(), $comment_ids);
     self::assertContains((string) $summary->id(), $comment_ids);
     self::assertNotContains((string) $draft->id(), $comment_ids);
-    self::assertNotContains((string) $draft->id(), $this->targetIds($ticket->get('handoff_comments')));
-    $summary_ids = $this->targetIds($ticket->get('summary_comment'));
-    self::assertSame([(string) $summary->id()], $summary_ids);
   }
 
   /**

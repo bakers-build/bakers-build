@@ -8,7 +8,6 @@ use Drupal\Core\Database\Database;
 use Drupal\bb_core\Derive\TicketRunDeriver;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\Project\AttentionItem;
 use Drupal\bb_core\Project\ProjectHealth;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -22,6 +21,8 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('bb_core')]
 final class ProjectHealthTest extends ClaimKernelTestBase {
 
+  use ProjectsViewTestTrait;
+
   private const DAY = 86400;
 
   /**
@@ -33,7 +34,7 @@ final class ProjectHealthTest extends ClaimKernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'file', 'image',
     'link', 'text', 'filter', 'search_api', 'search_api_db',
-    'bb_core', 'bb_activity',
+    'views', 'bb_core', 'bb_activity',
   ];
 
   /**
@@ -70,6 +71,8 @@ final class ProjectHealthTest extends ClaimKernelTestBase {
     $this->viewer = $this->createViewer('health-viewer', [$this->project]);
     $this->container->get('current_user')->setAccount($this->viewer);
     $this->health = $this->container->get('bb_core.project_health');
+    $this->installConfig(['views']);
+    $this->installShippedView('views.view.project_overview');
   }
 
   /**
@@ -109,9 +112,11 @@ final class ProjectHealthTest extends ClaimKernelTestBase {
     $ticket = $this->seedAssignedTicket('working');
     $this->label($ticket, 'technical problem');
     $this->seedRun($ticket, 'working', 'failed');
-    $items = $this->health->attention($this->project);
-    self::assertCount(1, $items);
-    self::assertSame('Technical problem', $items[0]->reason);
+    self::assertSame([(int) $ticket->id()], $this->attentionIds($this->project));
+    $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->loadUnchanged($ticket->id());
+    self::assertInstanceOf(BbTicketInterface::class, $ticket);
+    self::assertSame('technical_problem', $ticket->get('health_reason')->value);
+    self::assertSame('Technical problem', (string) $this->container->get('bb_core.ticket_health')->reasonText('technical_problem', 0, $this->now()));
   }
 
   /**
@@ -155,10 +160,6 @@ final class ProjectHealthTest extends ClaimKernelTestBase {
 
     $ids = $this->attentionIds($this->project);
     self::assertSame([(int) $mine->id()], $ids);
-    self::assertSame(
-      $ids,
-      array_map(static fn (AttentionItem $item): int => (int) $item->ticket->id(), $this->health->attention($this->project)),
-    );
     self::assertSame([], $this->attentionIds($hidden), 'A project the account cannot read has no attention set for it.');
   }
 
@@ -271,7 +272,7 @@ final class ProjectHealthTest extends ClaimKernelTestBase {
    */
   private function countRunAndActivityQueries(string $key): int {
     Database::startLog($key);
-    $this->health->attention($this->project);
+    $this->attentionIds($this->project);
     $count = 0;
     foreach (Database::getLog($key) as $entry) {
       if (preg_match('/\b(bb_run|bb_activity)\b/', (string) $entry['query'])) {
@@ -371,7 +372,8 @@ final class ProjectHealthTest extends ClaimKernelTestBase {
   private function createViewer(string $name, array $projects): UserInterface {
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'r_' . $name, 'label' => $name])->save();
-    user_role_grant_permissions('r_' . $name, ['view bb_ticket']);
+    // The attention set is read on the project page, which needs project view.
+    user_role_grant_permissions('r_' . $name, ['view bb_ticket', 'view bb_project']);
     $account = $etm->getStorage('user')->create(['name' => $name, 'status' => 1, 'roles' => ['r_' . $name]]);
     $account->save();
     self::assertInstanceOf(UserInterface::class, $account);
@@ -422,7 +424,8 @@ final class ProjectHealthTest extends ClaimKernelTestBase {
    *   Visible unhealthy ticket ids.
    */
   private function attentionIds(BbProjectInterface $project): array {
-    return array_map(static fn (AttentionItem $item): int => (int) $item->ticket->id(), $this->health->attention($project));
+    $ids = $this->viewResultIds('project_overview', [(string) $project->id()], 'attention');
+    return array_values(array_map('intval', $ids));
   }
 
 }

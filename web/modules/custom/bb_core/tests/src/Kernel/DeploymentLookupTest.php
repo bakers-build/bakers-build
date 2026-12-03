@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Deployment\DeploymentLookup;
-use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\Tests\bb_core\Kernel\Tool\BakersToolTestBase;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -18,11 +17,9 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 final class DeploymentLookupTest extends BakersToolTestBase {
 
   /**
-   * Project rows are newest first and count only accessible project work.
+   * A shipment counts only accessible project work and names its targets.
    */
-  public function testProjectListNewestFirstWithCounts(): void {
-    $project = $this->project;
-    self::assertInstanceOf(BbProjectInterface::class, $project);
+  public function testShipmentCountsAndEnvironments(): void {
     $this->installEntitySchema('bb_environment');
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_environment');
     $develop = $storage->create(['name' => 'develop', 'project_id' => $this->project->id()]);
@@ -47,45 +44,27 @@ final class DeploymentLookupTest extends BakersToolTestBase {
       'referenced_tickets' => [$first->id(), $older->id()],
       'environments' => [$develop->id()],
     ]);
-    $rows = $this->container->get('bb_core.deployment_lookup')->projectDeployments($project);
-    self::assertSame([$newer->id(), $older->id()], array_map(static fn(array $row) => $row['ticket']->id(), $rows));
-    self::assertSame([1, 2], array_column($rows, 'count'));
-    self::assertSame([['develop'], ['develop', 'production']], array_column($rows, 'environments'));
-    self::assertSame([200, 100], array_column($rows, 'created'));
-  }
-
-  /**
-   * A foreign project's deployment contributes badges, but no project row.
-   */
-  public function testForeignProjectDeploymentNotListed(): void {
-    $project = $this->project;
-    self::assertInstanceOf(BbProjectInterface::class, $project);
-    $foreign = $this->project->createDuplicate();
-    $foreign->save();
-    $ticket = $this->ticket('LOOK-1');
-    $this->ticket('OTHER-D1', [
-      'project_id' => $foreign->id(),
-      'ticket_type' => $this->term('type', 'ship')->id(),
-      'referenced_tickets' => [$ticket->id()],
-    ]);
-    self::assertSame([], $this->container->get('bb_core.deployment_lookup')->projectDeployments($project));
+    $lookup = $this->container->get('bb_core.deployment_lookup');
+    self::assertSame([1, 2], [$lookup->carriedCount($newer), $lookup->carriedCount($older)]);
+    self::assertSame(
+      [['develop'], ['develop', 'production']],
+      [$lookup->environmentLabels($newer), $lookup->environmentLabels($older)],
+    );
   }
 
   /**
    * A viewer without read access receives neither rows nor badges.
    */
   public function testUnreadableDeploymentHidden(): void {
-    $project = $this->project;
-    self::assertInstanceOf(BbProjectInterface::class, $project);
     $ticket = $this->ticket('LOOK-1');
-    $this->ticket('LOOK-D1', [
+    $deployment = $this->ticket('LOOK-D1', [
       'ticket_type' => $this->term('type', 'ship')->id(),
       'referenced_tickets' => [$ticket->id()],
       'closed' => TRUE,
     ]);
     $this->container->get('current_user')->setAccount($this->account('outsider'));
     $lookup = $this->container->get('bb_core.deployment_lookup');
-    self::assertSame([], $lookup->projectDeployments($project));
+    self::assertSame(0, $lookup->carriedCount($deployment));
     self::assertSame([], $lookup->deployedEnvironments($ticket));
   }
 
@@ -127,17 +106,15 @@ final class DeploymentLookupTest extends BakersToolTestBase {
    * A deployment without a target is listed but contributes no badge.
    */
   public function testDeploymentWithoutEnvironment(): void {
-    $project = $this->project;
-    self::assertInstanceOf(BbProjectInterface::class, $project);
     $this->installEntitySchema('bb_environment');
     $ticket = $this->ticket('LOOK-1');
-    $this->ticket('LOOK-D1', [
+    $deployment = $this->ticket('LOOK-D1', [
       'ticket_type' => $this->term('type', 'ship')->id(),
       'referenced_tickets' => [$ticket->id()],
       'closed' => TRUE,
     ]);
     $lookup = $this->container->get('bb_core.deployment_lookup');
-    self::assertSame([], $lookup->projectDeployments($project)[0]['environments']);
+    self::assertSame([], $lookup->environmentLabels($deployment));
     self::assertSame([], $lookup->deployedEnvironments($ticket));
   }
 

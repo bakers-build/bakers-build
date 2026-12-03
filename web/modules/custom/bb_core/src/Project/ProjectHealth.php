@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Project;
 
-use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\bb_core\Ticket\TicketHealth;
 use Drupal\bb_core\Entity\BbProjectInterface;
-use Drupal\bb_core\Entity\BbTicketInterface;
 
 /**
  * Names the open tickets of a project where a person has to act now.
@@ -19,43 +17,16 @@ final class ProjectHealth {
 
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
-    private readonly TimeInterface $time,
-    private readonly TicketHealth $health,
   ) {
   }
 
   /**
-   * The attention set: red before yellow, priority, oldest movement, id.
-   *
-   * @return list<\Drupal\bb_core\Project\AttentionItem>
-   *   One item per unhealthy ticket the current user may view.
+   * The open unhealthy tickets of a project the current user may view.
    */
-  public function attention(BbProjectInterface $project): array {
-    $storage = $this->entityTypeManager->getStorage('bb_ticket');
-    $ids = $storage->getQuery()->accessCheck(TRUE)
+  public function unhealthyCount(BbProjectInterface $project): int {
+    return (int) $this->entityTypeManager->getStorage('bb_ticket')->getQuery()->accessCheck(TRUE)
       ->condition('project_id', $project->id())->condition('closed', 0)
-      ->condition('health', TicketHealth::UNHEALTHY, 'IN')->execute();
-    $rows = [];
-    foreach ($storage->loadMultiple($ids) as $ticket) {
-      if (!$ticket instanceof BbTicketInterface) {
-        continue;
-      }
-      $moved = (int) $ticket->get('health_moved')->value;
-      $code = (string) $ticket->get('health_reason')->value;
-      $priority = (int) $ticket->get('priority')->value;
-      $rows[] = [
-        new AttentionItem($ticket, (string) $ticket->get('health')->value,
-          (string) $this->health->reasonText($code, $moved, $this->time->getRequestTime()),
-          str_starts_with($code, 'idle_') || $code === 'not_picked_up' ? intdiv(max(0, $this->time->getRequestTime() - $moved), 86400) : NULL),
-        $ticket->get('health')->value === 'critical' ? 0 : 1,
-        $priority > 0 ? $priority : PHP_INT_MAX,
-        $moved,
-        (string) $ticket->get('identifier')->value,
-      ];
-    }
-    // Empty priorities sort last, consistently across database drivers.
-    usort($rows, static fn (array $a, array $b): int => array_slice($a, 1) <=> array_slice($b, 1));
-    return array_column($rows, 0);
+      ->condition('health', TicketHealth::UNHEALTHY, 'IN')->count()->execute();
   }
 
   /**

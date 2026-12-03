@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_activity\Kernel;
 
-use Drupal\bb_activity\Activity\EntityDetailActivities;
+use Drupal\bb_activity\Entity\BbActivity;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\bb_core\Kernel\ProjectsViewTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\UserInterface;
+use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -20,7 +22,13 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 final class ProjectActivitiesTest extends KernelTestBase {
 
+  use ProjectsViewTestTrait;
   use UserCreationTrait;
+
+  /**
+   * How many rows the feed shows.
+   */
+  private const LIMIT = 20;
 
   /**
    * {@inheritdoc}
@@ -30,7 +38,7 @@ final class ProjectActivitiesTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og',
+    'field', 'og', 'views',
     'link', 'text', 'bb_core', 'bb_activity',
   ];
 
@@ -50,7 +58,8 @@ final class ProjectActivitiesTest extends KernelTestBase {
     ] as $type) {
       $this->installEntitySchema($type);
     }
-    $this->installConfig(['user']);
+    $this->installConfig(['user', 'views']);
+    $this->installShippedView('views.view.activities');
     // Activity queries check access. administer bakers bypasses the
     // workspace read-scope narrowing so these tests measure stocks, not
     // tenancy. The access test below switches to an outsider.
@@ -83,7 +92,7 @@ final class ProjectActivitiesTest extends KernelTestBase {
     $away->getState()->applyTransitionById('qualify');
     $away->save();
 
-    $rows = $this->service()->activities($this->project);
+    $rows = $this->rows();
     self::assertNotSame([], $rows);
     foreach ($rows as $activity) {
       $ticket = $activity->get('ticket_id')->entity;
@@ -104,8 +113,8 @@ final class ProjectActivitiesTest extends KernelTestBase {
       $ids[] = (int) $ticket->id();
     }
 
-    $rows = $this->service()->activities($this->project);
-    self::assertCount(EntityDetailActivities::LIMIT, $rows);
+    $rows = $this->rows();
+    self::assertCount(self::LIMIT, $rows);
     $ticket_ids = [];
     foreach ($rows as $activity) {
       $ticket_ids[] = (int) $activity->get('ticket_id')->target_id;
@@ -115,7 +124,7 @@ final class ProjectActivitiesTest extends KernelTestBase {
     foreach (array_reverse($ids) as $id) {
       array_push($expected, $id, $id);
     }
-    self::assertSame(array_slice($expected, 0, EntityDetailActivities::LIMIT), $ticket_ids);
+    self::assertSame(array_slice($expected, 0, self::LIMIT), $ticket_ids);
   }
 
   /**
@@ -145,7 +154,7 @@ final class ProjectActivitiesTest extends KernelTestBase {
       $away->save();
     }
 
-    $rows = $this->service()->activities($this->project);
+    $rows = $this->rows();
     self::assertCount(6, $rows, 'A created and a status row per visible ticket.');
     $seen = [];
     foreach ($rows as $activity) {
@@ -163,7 +172,7 @@ final class ProjectActivitiesTest extends KernelTestBase {
     $here->getState()->applyTransitionById('qualify');
     $here->save();
 
-    self::assertNotSame([], $this->service()->activities($this->project));
+    self::assertNotSame([], $this->rows());
 
     $outsider = $this->createUser([], 'overview-outsider');
     self::assertInstanceOf(UserInterface::class, $outsider);
@@ -175,14 +184,27 @@ final class ProjectActivitiesTest extends KernelTestBase {
       ->getAccessControlHandler('bb_ticket')
       ->resetCache();
 
-    self::assertSame([], $this->service()->activities($this->project));
+    self::assertSame([], $this->rows());
   }
 
   /**
-   * The detail activities service.
+   * The project display of the activities view, as activities.
+   *
+   * @return list<\Drupal\bb_activity\Entity\BbActivity>
+   *   The rows, in feed order.
    */
-  private function service(): EntityDetailActivities {
-    return $this->container->get(EntityDetailActivities::class);
+  private function rows(): array {
+    $view = Views::getView('activities');
+    self::assertNotNull($view);
+    $view->setDisplay('project');
+    $view->setArguments([(string) $this->project->id()]);
+    $view->execute();
+    $rows = [];
+    foreach ($view->result as $row) {
+      self::assertInstanceOf(BbActivity::class, $row->_entity);
+      $rows[] = $row->_entity;
+    }
+    return $rows;
   }
 
   /**

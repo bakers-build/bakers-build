@@ -8,6 +8,7 @@ use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Datetime\Entity\DateFormat;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\bb_core\Kernel\ProjectsViewTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -23,6 +24,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 final class RunActivityViewTest extends KernelTestBase {
 
+  use ProjectsViewTestTrait;
   use UserCreationTrait;
 
   /**
@@ -33,7 +35,7 @@ final class RunActivityViewTest extends KernelTestBase {
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine', 'views',
     'field', 'og', 'link', 'text', 'filter', 'file', 'image',
-    'markdown_easy', 'bb_core', 'bb_activity', 'island',
+    'markdown_easy', 'bb_core', 'bb_activity', 'island', 'block',
     'display_builder', 'display_builder_entity_view',
     'ui_patterns', 'ui_patterns_field', 'ui_patterns_field_formatters',
   ];
@@ -74,7 +76,7 @@ final class RunActivityViewTest extends KernelTestBase {
     }
     $this->installSchema('file', ['file_usage']);
     $this->setSetting('file_private_path', $this->siteDirectory . '/private');
-    $this->installConfig(['system', 'user', 'display_builder']);
+    $this->installConfig(['system', 'user', 'display_builder', 'views']);
     $this->config('system.date')
       ->set('timezone.default', 'UTC')
       ->set('timezone.user.configurable', FALSE)
@@ -85,6 +87,11 @@ final class RunActivityViewTest extends KernelTestBase {
       'pattern' => 'j M Y, H:i',
       'status' => TRUE,
     ])->save();
+    foreach (['bb_comment' => 'Comment', 'review' => 'Review'] as $id => $label) {
+      $this->container->get('entity_type.manager')->getStorage('bb_comment_type')
+        ->create(['id' => $id, 'label' => $label])->save();
+    }
+    $this->container->get('entity_type.bundle.info')->clearCachedBundles();
     $this->installRunCanonicalDisplays();
     $this->setUpCurrentUser(['uid' => 1], ['administer bakers']);
     $this->container->get('router.builder')->rebuild();
@@ -211,6 +218,9 @@ final class RunActivityViewTest extends KernelTestBase {
    * Renders the run in a shipped view mode.
    */
   private function renderMode(string $mode): string {
+    $this->installShippedView('views.view.ticket_comments');
+    $this->installShippedView('views.view.activities');
+    $this->onEntityRoute($this->run);
     $build = $this->container->get('entity_type.manager')
       ->getViewBuilder('bb_run')
       ->view($this->run, $mode);

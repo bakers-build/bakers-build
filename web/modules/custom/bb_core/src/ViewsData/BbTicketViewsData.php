@@ -53,10 +53,12 @@ final class BbTicketViewsData extends EntityViewsData {
       }
     }
 
-    if (isset($data['bb_ticket']['workflow']['filter'])) {
-      $data['bb_ticket']['workflow']['filter']['id'] = 'list_field';
-      $data['bb_ticket']['workflow']['filter']['field_name'] = 'workflow';
-      $data['bb_ticket']['workflow']['filter']['entity_type'] = 'bb_ticket';
+    foreach (['workflow', 'health'] as $field_name) {
+      if (isset($data['bb_ticket'][$field_name]['filter'])) {
+        $data['bb_ticket'][$field_name]['filter']['id'] = 'list_field';
+        $data['bb_ticket'][$field_name]['filter']['field_name'] = $field_name;
+        $data['bb_ticket'][$field_name]['filter']['entity_type'] = 'bb_ticket';
+      }
     }
 
     if (isset($data['bb_ticket']['state']['filter'])) {
