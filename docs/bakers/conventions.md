@@ -51,6 +51,7 @@ Views free of row operations.
 
 Exempt: the time-sheet grids (Submission review, Worklog week) and the `bakers ui` ticket Addons
 tab, whose rows are the actions; Drupal core admin views under `/admin/*`; the global keys `R` and `W`.
+A table row (the ticket list) needs no whole-row hit area: the title and identifier links open it.
 
 ## Designbook owns the theme's artifacts
 
