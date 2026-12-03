@@ -581,6 +581,57 @@ content:
           multiple: false
           computed: true
           readonly: true
+        event_tag:
+          type: string
+          title: Event tag
+          description: >-
+            Design-only: the event tag BbActivityEventSource derives from kind
+            (created, started, the run outcome, or status).
+          required: false
+          multiple: false
+          design_only: true
+        statement:
+          type: string
+          title: Statement
+          description: >-
+            Design-only: the sentence after the subject, as
+            BbActivityEventSource words it ("started work in working", "plan →
+            working").
+          required: false
+          multiple: false
+          design_only: true
+        event_role:
+          type: string
+          title: Event role
+          description: >-
+            Design-only: agent when the activity belongs to a run, human for a
+            status change without one, else empty.
+          required: false
+          multiple: false
+          design_only: true
+        subject_url:
+          type: string
+          title: Subject URL
+          description: 'Design-only: the ticket link of the event subject.'
+          required: false
+          multiple: false
+          design_only: true
+        event_facts:
+          type: string
+          title: Event facts
+          description: >-
+            Design-only: the run harness, conductor label and duration that are
+            set, in that order.
+          required: false
+          multiple: true
+          design_only: true
+        event_links:
+          type: string
+          title: Event links
+          description: 'Design-only: the Summary and Run links {title, url} the event shows.'
+          required: false
+          multiple: true
+          design_only: true
       omitted:
         id: Entity key, not a modelled field.
         uuid: Entity key.
