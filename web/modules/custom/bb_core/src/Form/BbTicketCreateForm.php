@@ -10,7 +10,6 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Url;
 use Drupal\bb_core\Reference\ReferenceOptions;
-use Drupal\bb_core\Ticket\OriginUrl;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -18,6 +17,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 class BbTicketCreateForm extends BbCreateDialogFormBase {
 
+  use OriginFormTrait;
   use ProjectScopedRelationsTrait;
 
   /**
@@ -198,23 +198,6 @@ class BbTicketCreateForm extends BbCreateDialogFormBase {
     $entity = parent::validateForm($form, $form_state);
     $this->rejectProjectScopedRelations($this->getFormDisplay($form_state), $entity, $form_state);
     return $entity;
-  }
-
-  /**
-   * Trims the origin and refuses anything but an absolute http(s) URL.
-   */
-  private function validateOrigin(FormStateInterface $form_state): void {
-    $origin = $form_state->getValue(['origin', 0, 'value']);
-    if (!is_string($origin)) {
-      return;
-    }
-    try {
-      $form_state->setValue(['origin', 0, 'value'], OriginUrl::clean($origin));
-    }
-    catch (\InvalidArgumentException) {
-      $form_state->setValue(['origin', 0, 'value'], trim($origin));
-      $form_state->setErrorByName('origin][0][value', $this->t('Enter a full http or https URL.'));
-    }
   }
 
   /**

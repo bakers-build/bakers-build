@@ -469,6 +469,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
         'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id', 'blocked_by',
+        'origin',
       ],
       array_keys(json_decode(base64_decode(strtr($input['property_baseline'], '-_', '+/')), TRUE)),
     );
@@ -786,44 +787,139 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The estimate row's value cell in an answered property form.
+   * The origin is an editable Properties row holding the stored URL.
+   */
+  public function testOriginIsAnEditableRow(): void {
+    $this->ticket->set('origin', 'https://github.com/acme/app/issues/7')->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
+
+    self::assertSame('rendered', $this->estimateCell($form, 'Origin')['kind']);
+    $input = $this->estimateInput((string) $this->container->get('renderer')->renderInIsolation($form), 'origin');
+    self::assertNotNull($input, 'The row carries the origin input.');
+    self::assertSame('https://github.com/acme/app/issues/7', $input->getAttribute('value'));
+  }
+
+  /**
+   * A typed URL is saved trimmed and the row says so; empty clears.
+   */
+  public function testOriginSavesTrimmedAndClears(): void {
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $opening = $this->openForm($this->ticket, 'property');
+
+    [$form, $state] = $this->postForm($this->ticket, 'property', ['origin' => [['value' => ' https://github.com/acme/app/issues/7 ']]] + $opening);
+
+    self::assertSame([], $state->getErrors());
+    self::assertSame('https://github.com/acme/app/issues/7', $this->stored($this->ticket)->get('origin')->value);
+    self::assertStringContainsString('Saved', $this->renderedEstimate($form, 'Origin'));
+
+    $opening = $this->openForm($this->ticket, 'property');
+    [, $state] = $this->postForm($this->ticket, 'property', ['origin' => [['value' => '']]] + $opening);
+
+    self::assertSame([], $state->getErrors());
+    self::assertTrue($this->stored($this->ticket)->get('origin')->isEmpty());
+  }
+
+  /**
+   * Text that is no http(s) URL is refused at the row; nothing is saved.
+   */
+  public function testInvalidOriginIsRefusedAtTheRow(): void {
+    $this->ticket->set('origin', 'https://github.com/acme/app/issues/7')->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    foreach (['ftp://x.example/1', 'javascript:alert(1)', '#19'] as $typed) {
+      $opening = $this->openForm($this->ticket, 'property');
+
+      [$form, $state] = $this->postForm($this->ticket, 'property', ['origin' => [['value' => $typed]]] + $opening);
+
+      self::assertSame(['origin][0][value'], array_keys($state->getErrors()), $typed);
+      self::assertSame('https://github.com/acme/app/issues/7', $this->stored($this->ticket)->get('origin')->value, $typed);
+      $html = $this->renderedEstimate($form, 'Origin');
+      self::assertStringContainsString('Enter a full http or https URL.', $html, $typed);
+      self::assertSame($typed, $this->estimateInput($html, 'origin')?->getAttribute('value'), 'The typed text stays for correction.');
+    }
+  }
+
+  /**
+   * An older unchecked origin left as it is does not block other properties.
+   */
+  public function testUnchangedLegacyOriginDoesNotBlockOtherProperties(): void {
+    $this->ticket->set('origin', '#19')->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $opening = $this->openForm($this->ticket, 'property');
+
+    [, $state] = $this->postForm($this->ticket, 'property', ['priority' => '1', 'origin' => [['value' => '#19']]] + $opening);
+
+    self::assertSame([], $state->getErrors());
+    self::assertEquals(1, $this->stored($this->ticket)->get('priority')->value);
+    self::assertSame('#19', $this->stored($this->ticket)->get('origin')->value);
+  }
+
+  /**
+   * Without edit access to the field the origin is shown, not offered.
+   *
+   * A forged value in the POST is ignored.
+   */
+  public function testOriginIsReadOnlyWithoutFieldEditAccess(): void {
+    $this->ticket->set('origin', 'https://github.com/acme/app/issues/7')->save();
+    $this->container->get('state')->set('bb_property_access_test.denied', ['edit' => ['origin']]);
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
+
+    self::assertSame(['kind' => 'text', 'value' => 'https://github.com/acme/app/issues/7'], $this->estimateCell($form, 'Origin'));
+    self::assertNull($this->estimateInput((string) $this->container->get('renderer')->renderInIsolation($form), 'origin'));
+
+    $opening = $this->openForm($this->ticket, 'property');
+    $this->postForm($this->ticket, 'property', ['origin' => [['value' => 'https://evil.example/1']]] + $opening);
+    self::assertSame('https://github.com/acme/app/issues/7', $this->stored($this->ticket)->get('origin')->value);
+  }
+
+  /**
+   * A Properties row's value cell in an answered property form.
    *
    * @param array<string, mixed> $form
    *   The answered form.
+   * @param string $label
+   *   The row label.
    *
    * @return array<string, mixed>
    *   The cell.
    */
-  private function estimateCell(array $form): array {
+  private function estimateCell(array $form, string $label = 'Estimate'): array {
     foreach ($form['inspector']['#slots']['content']['#props']['items'] as $item) {
-      if ((string) ($item['cells']['label']['value'] ?? '') === 'Estimate') {
+      if ((string) ($item['cells']['label']['value'] ?? '') === $label) {
         return $item['cells']['value'];
       }
     }
-    self::fail('The Properties have no Estimate row.');
+    self::fail("The Properties have no $label row.");
   }
 
   /**
-   * The estimate row's rendered value cell, in the site's theme.
+   * A Properties row's rendered value cell, in the site's theme.
    *
    * @param array<string, mixed> $form
    *   The answered form.
+   * @param string $label
+   *   The row label.
    */
-  private function renderedEstimate(array $form): string {
-    // The status is the bb_time template's, which only the active theme uses.
+  private function renderedEstimate(array $form, string $label = 'Estimate'): string {
+    // The status is the input templates', which only the active theme uses.
     $this->config('system.theme')->set('default', 'bb_theme')->save();
     $this->container->get('theme.manager')->resetActiveTheme();
-    $markup = $this->estimateCell($form)['markup'] ?? [];
+    $markup = $this->estimateCell($form, $label)['markup'] ?? [];
     return (string) $this->container->get('renderer')->renderInIsolation($markup);
   }
 
   /**
-   * The estimate input in this markup, if any.
+   * The input of this field in this markup, if any.
    */
-  private function estimateInput(string $html): ?\DOMElement {
+  private function estimateInput(string $html, string $field = 'time_estimate'): ?\DOMElement {
     $document = new \DOMDocument();
     @$document->loadHTML('<?xml encoding="utf-8"?>' . $html);
-    $inputs = (new \DOMXPath($document))->query('//input[@name="time_estimate[0][value]"]');
+    $inputs = (new \DOMXPath($document))->query('//input[@name="' . $field . '[0][value]"]');
     $input = $inputs === FALSE ? NULL : $inputs->item(0);
     return $input instanceof \DOMElement ? $input : NULL;
   }
@@ -1145,6 +1241,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
         'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id', 'blocked_by',
+        'origin',
       ],
       array_keys($display->getComponents()),
     );
@@ -1183,7 +1280,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $source->setContextValue('entity', $this->ticket);
     $form = $source->getPropValue();
     self::assertSame('bb_theme:zone', $form['readonly']['#component']);
-    self::assertCount(12, $form['readonly']['#slots']['content']['#props']['items']);
+    self::assertCount(13, $form['readonly']['#slots']['content']['#props']['items']);
     self::assertFalse($form['actions']['submit']['#access']);
     $ordinary = $this->container->get('plugin.manager.ui_patterns_source')->createInstance('entity_form', [
       'settings' => ['operation' => 'default'],
@@ -1248,6 +1345,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
         'Env vars' => 'masked',
         'Parent' => 'badge',
         'Blocked by' => 'badge',
+        'Origin' => 'text',
         'Referenced' => 'badge',
       ],
       array_diff_key($kinds, array_flip(['Assignee', 'Reviewers', 'Conductor', 'Priority', 'Type', 'Recipe', 'Labels'])),

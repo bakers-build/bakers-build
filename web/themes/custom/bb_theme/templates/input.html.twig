@@ -11,12 +11,31 @@
  * their own theme-suggestion overrides; hidden inputs fall here but carry no
  * visual. An element with `#compact` set renders the 32 px toolbar field.
  *
+ * With `#autosave` a committed change submits the enclosing form, as an inline
+ * picker's pick does, and `#status` says "Saved" or names the refusal; it is
+ * an alert when `#invalid`.
+ *
  * @see web/themes/custom/bb_theme/components/form_input/form_input.twig
  */
 #}
+{% set autosave = element['#autosave']|default(false) %}
+{% set invalid = element['#invalid']|default(false) %}
+{% set status_id = element['#id'] ~ '--status' %}
+{% if autosave %}
+  {% set attributes = attributes
+    .setAttribute('x-data', '{}')
+    .setAttribute('x-on:change', '$el.form?.requestSubmit()')
+    .setAttribute('aria-describedby', ((attributes['aria-describedby'] ?? '') ~ ' ' ~ status_id)|trim) %}
+  {% if invalid %}
+    {% set attributes = attributes.setAttribute('aria-invalid', 'true') %}
+  {% endif %}
+{% endif %}
 {{ include('bb_theme:form_input', {
   attributes: attributes,
   disabled: attributes.offsetExists('disabled'),
   readonly: attributes.offsetExists('readonly'),
   compact: element['#compact']|default(false),
 }, with_context = false) }}{{ children }}
+{%- if autosave %}
+<span id="{{ status_id }}" data-input-status role="{{ invalid ? 'alert' : 'status' }}"{% if invalid %} data-invalid{% endif %} class="empty:hidden text-meta text-text-light data-invalid:text-state-attention-ink">{{ element['#status'] }}</span>
+{%- endif %}

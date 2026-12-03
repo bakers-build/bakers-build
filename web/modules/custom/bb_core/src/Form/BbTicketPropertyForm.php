@@ -7,6 +7,7 @@ namespace Drupal\bb_core\Form;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Field\Plugin\Field\FieldWidget\StringTextfieldWidget;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Render\RendererInterface;
@@ -22,6 +23,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCallbackInterface {
 
+  use OriginFormTrait;
   use ProjectScopedRelationsTrait;
 
   /**
@@ -136,7 +138,8 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    *
    * An editable picker is its row's value cell; fields the visitor may not
    * edit render as read-only rows. A picker says "Saved" after its field was
-   * just written, or the error that refused it; so does a typed duration.
+   * just written, or the error that refused it; so does a typed duration or
+   * URL.
    */
   public function prepareSurface(array $element, FormStateInterface $form_state, ?BbTicketInterface $entity = NULL): array {
     $entity ??= $this->buildEntity($element, $form_state);
@@ -145,7 +148,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     $statuses = $this->fieldStatuses($form_state);
     foreach (array_keys($display->getComponents()) as $field) {
       $widget = $display->getRenderer($field);
-      $typed = $widget instanceof DurationWidget;
+      $typed = $widget instanceof DurationWidget || $widget instanceof StringTextfieldWidget;
       if (!isset($element[$field]) || !($widget instanceof PickerWidgetInterface || $typed) || !isset($rows[$field])) {
         continue;
       }
@@ -302,6 +305,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    * {@inheritdoc}
    */
   public function validateForm(array &$form, FormStateInterface $form_state): EntityInterface {
+    $this->validateOrigin($form_state);
     $entity = parent::validateForm($form, $form_state);
     assert($entity instanceof BbTicketInterface);
     if ($form_state->getErrors()) {

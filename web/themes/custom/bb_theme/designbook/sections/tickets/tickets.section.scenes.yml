@@ -1779,6 +1779,14 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
+                                          value: Origin
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: https://gitlab.example.com/bakers/bakers/-/issues/142
+                                    - cells:
+                                        label:
+                                          kind: text
                                           value: Referenced
                                           emphasis: faint
                                         value:
@@ -2086,6 +2094,15 @@ scenes:
                                         label:
                                           kind: text
                                           value: Blocked by
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: —
+                                          emphasis: faint
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Origin
                                           emphasis: faint
                                         value:
                                           kind: text
@@ -3362,6 +3379,14 @@ scenes:
                                           tone: neutral
                                           mono: true
                                           url: /_workspace/1/ticket/5
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Origin
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: https://gitlab.example.com/bakers/bakers/-/issues/142
                       footer:
                         - component: bb_theme:button
                           props:
@@ -4064,6 +4089,14 @@ scenes:
                                           tone: neutral
                                           mono: true
                                           url: /_workspace/1/ticket/5
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Origin
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: https://gitlab.example.com/bakers/bakers/-/issues/142
                       footer:
                         - component: bb_theme:button
                           props:
@@ -5653,6 +5686,14 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
+                                          value: Origin
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: https://gitlab.example.com/bakers/bakers/-/issues/142
+                                    - cells:
+                                        label:
+                                          kind: text
                                           value: Referenced
                                           emphasis: faint
                                         value:
@@ -6130,6 +6171,14 @@ scenes:
                                   value:
                                     kind: mono
                                     value: BB-110, BB-105
+                              - cells:
+                                  label:
+                                    kind: text
+                                    value: Origin
+                                    emphasis: faint
+                                  value:
+                                    kind: text
+                                    value: https://gitlab.example.com/bakers/bakers/-/issues/142
                               - cells:
                                   label:
                                     kind: text
