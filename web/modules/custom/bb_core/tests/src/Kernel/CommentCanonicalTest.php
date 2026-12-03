@@ -215,6 +215,19 @@ final class CommentCanonicalTest extends KernelTestBase {
   }
 
   /**
+   * A summary teaser clamps its body to two lines with Show more.
+   *
+   * It heads the ticket's summary band, which must stay compact.
+   */
+  public function testSummaryTeaserClampsToTwoLines(): void {
+    // Prose: a body with a table is never clamped.
+    $this->comment->set('body', ['value' => 'Component scaffolding is in place.', 'format' => 'bb_rich'])->save();
+    $html = $this->renderMode('teaser');
+    self::assertStringContainsString("'line-clamp-2'", $html);
+    self::assertStringContainsString('Show more', $html);
+  }
+
+  /**
    * Canonical breadcrumb is Workspace → Ticket → Comment, empty off that route.
    */
   public function testBreadcrumbTrailOnCanonicalAndEmptyOffIt(): void {

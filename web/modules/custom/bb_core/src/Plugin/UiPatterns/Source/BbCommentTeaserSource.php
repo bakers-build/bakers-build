@@ -63,6 +63,10 @@ final class BbCommentTeaserSource extends SourcePluginBase implements ContainerF
       'tag' => $type !== 'comment' ? $type : '',
       'body' => $comment->get('body')->processed,
     ], static fn (mixed $value): bool => $value !== '' && $value !== NULL);
+    // A summary heads the ticket's summary band, which must stay compact.
+    if ($type === 'summary') {
+      $props += ['clamp' => TRUE, 'clamp_lines' => 2];
+    }
     $time = $this->date->time($comment->getCreatedTime());
     $props += [
       'timestamp' => $time['#props']['label'],

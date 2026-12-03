@@ -1244,6 +1244,25 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * Created by names the creator with the ticket's age.
+   */
+  public function testCreatedByCarriesTheTicketsAge(): void {
+    $owner = $this->createUser([], 'Ada Lovelace');
+    self::assertInstanceOf(UserInterface::class, $owner);
+    // A day over three weeks, so a daylight-saving shift cannot make it two.
+    $this->ticket->set('owner_user_id', $owner->id())
+      ->set('created', $this->container->get('datetime.time')->getRequestTime() - 22 * 86400)
+      ->save();
+    $values = [];
+    foreach ($this->inspectorItems() as $item) {
+      $values[(string) $item['cells']['label']['value']] = $item['cells']['value'];
+    }
+
+    self::assertSame('text', $values['Created by']['kind']);
+    self::assertSame('Ada Lovelace · 3 weeks ago', (string) $values['Created by']['value']);
+  }
+
+  /**
    * An EMPTY reference row degrades to a faint dash rather than a blank mono.
    *
    * The scene's long-handoff variant is where this is visible: the same four

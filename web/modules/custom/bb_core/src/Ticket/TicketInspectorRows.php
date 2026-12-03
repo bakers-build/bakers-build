@@ -82,6 +82,9 @@ final class TicketInspectorRows extends InspectorRows {
     if ($field === 'runs') {
       return $this->runsRow($label, $entity);
     }
+    if ($field === 'owner_user_id') {
+      return $this->createdByRow($label, $entity);
+    }
     if (in_array($field, self::RELATIONS, TRUE)) {
       return $this->relationRow($label, $entity, $field);
     }
@@ -326,6 +329,21 @@ final class TicketInspectorRows extends InspectorRows {
       $chips[] = $chip + ($entity->access('view') ? ['url' => $entity->toUrl()->toString()] : []);
     }
     return $this->chipsRow($label, $chips);
+  }
+
+  /**
+   * The Created by row: the creator, then the ticket's age.
+   *
+   * @return array<string, mixed>
+   *   The `list` item, with the age's `#cache`.
+   */
+  private function createdByRow(string $label, BbTicketInterface $ticket): array {
+    $owner = $this->labelsOf($ticket, 'owner_user_id');
+    if ($owner === '') {
+      return $this->row($label, $this->dash());
+    }
+    $age = $this->date->age((int) $ticket->get('created')->value);
+    return $this->row($label, $this->text($owner . ' · ' . $age['#props']['label'])) + ['#cache' => $age['#cache']];
   }
 
   /**
