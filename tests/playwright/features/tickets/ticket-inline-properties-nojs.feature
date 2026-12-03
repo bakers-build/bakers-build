@@ -18,3 +18,7 @@ Feature: Ticket properties persist inline without JavaScript
   @nojs
   Scenario: The estimate is saved with the manual Save button without JavaScript
     Then saving the estimate "2:00" with the manual Save button persists it
+
+  @nojs
+  Scenario: The origin is saved with the manual Save button without JavaScript
+    Then saving the origin "https://github.com/acme/app/issues/8" with the manual Save button persists it

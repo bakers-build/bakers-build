@@ -12,16 +12,6 @@ targetEntityType: bb_ticket
 bundle: bb_ticket
 mode: settings
 content:
-  blocked_by:
-    type: entity_reference_autocomplete
-    weight: 3
-    region: content
-    settings:
-      match_operator: CONTAINS
-      match_limit: 10
-      size: 60
-      placeholder: ''
-    third_party_settings: {  }
   description:
     type: text_textarea
     weight: 1
@@ -38,16 +28,6 @@ content:
       rows: 5
       placeholder: ''
     third_party_settings: {  }
-  parent_id:
-    type: entity_reference_autocomplete
-    weight: 2
-    region: content
-    settings:
-      match_operator: CONTAINS
-      match_limit: 10
-      size: 60
-      placeholder: ''
-    third_party_settings: {  }
   title:
     type: string_textfield
     weight: 0
@@ -58,6 +38,7 @@ content:
     third_party_settings: {  }
 hidden:
   assignee_user_id: true
+  blocked_by: true
   cleaned_up: true
   cleaned_up_date: true
   closed: true
@@ -73,6 +54,7 @@ hidden:
   metrics: true
   origin: true
   owner_user_id: true
+  parent_id: true
   priority: true
   project_id: true
   recipe: true

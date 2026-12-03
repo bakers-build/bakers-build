@@ -99,6 +99,27 @@ final class TicketLinkGroupsTest extends UnitTestCase {
   }
 
   /**
+   * The origin is its own first group: one row, the URL as its title.
+   */
+  public function testOriginGroupComesFirst(): void {
+    $origin = 'https://github.com/a/b/issues/7';
+    $alone = TicketLinkGroups::build([], $origin);
+    self::assertSame(['Origin'], $this->labels($alone));
+    self::assertSame([['url' => $origin, 'title' => $origin, 'kind' => LinkKind::fromUri($origin)]], $alone[0]['#props']['links']);
+    $groups = TicketLinkGroups::build([$this->link('https://gitlab.example.com/a/b/-/merge_requests/8', 'MR')], $origin);
+    self::assertSame(['Origin', 'Code'], $this->labels($groups));
+  }
+
+  /**
+   * An empty origin, or a stored one that is no http(s) URL, renders no group.
+   */
+  public function testNoOriginGroupForEmptyOrUnsafeOrigin(): void {
+    foreach (['', 'javascript:alert(1)', '#19'] as $origin) {
+      self::assertSame([], TicketLinkGroups::build([], $origin), $origin);
+    }
+  }
+
+  /**
    * A row keeps the field's order inside its group.
    */
   public function testRowsKeepTheFieldOrderWithinOneGroup(): void {
