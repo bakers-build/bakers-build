@@ -383,7 +383,7 @@ type StatusLabel = ConductorLiveness;
  * process is gone beats a lease-derived guess. The printed word always stays
  * one of `online | stale | offline` — no fourth word is invented.
  */
-function classify(
+export function classify(
   hub: ConductorStatus,
   thisHostKey?: string,
   probe?: ProcProbe,

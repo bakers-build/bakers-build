@@ -74,7 +74,7 @@ function unitEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   );
 }
 
-function writeState(path: string, patch: Record<string, unknown>): void {
+export function writeState(path: string, patch: Record<string, unknown>): void {
   let prev = {};
   try {
     prev = JSON.parse(readFileSync(path, 'utf8'));

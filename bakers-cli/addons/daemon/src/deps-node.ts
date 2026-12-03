@@ -2,12 +2,19 @@ import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import { promisify } from 'node:util';
 import {
+  classify,
   daemonStatePath,
   machineRemote,
   readDaemonState,
+  spawnDetachedConductor,
 } from '@bakers-build/conductor';
-import { type BbCommandHost, readMachineContext } from '@bakers-build/core';
+import {
+  type BbCommandHost,
+  readCliVersion,
+  readMachineContext,
+} from '@bakers-build/core';
 import type { DaemonDeps } from './install.js';
+import type { RunDeps } from './run.js';
 
 /** The real machine: service managers, this process's env and the machine connection. */
 export function nodeDaemonDeps(host?: BbCommandHost): DaemonDeps {
@@ -32,5 +39,31 @@ export function nodeDaemonDeps(host?: BbCommandHost): DaemonDeps {
         );
       return id;
     },
+  };
+}
+
+/** The real loop: this process, its timers and signals, and detached conductors. */
+export function nodeRunDeps(host?: BbCommandHost): RunDeps {
+  const d = nodeDaemonDeps(host);
+  return {
+    statePath: d.statePath,
+    remote: () => machineRemote(host),
+    hostKey: d.hostKey,
+    spawn: spawnDetachedConductor,
+    running: (row, hostKey) => classify(row, hostKey) !== 'offline',
+    readVersion: () => readCliVersion(),
+    now: Date.now,
+    setTimer: (fn, ms) => {
+      const t = setTimeout(fn, ms);
+      return () => clearTimeout(t);
+    },
+    onSignal: (signal, fn) => {
+      process.on(signal, fn);
+    },
+    exit: (code) => process.exit(code),
+    log: (msg) => console.log(msg),
+    pid: process.pid,
+    execPath: process.execPath,
+    env: process.env,
   };
 }

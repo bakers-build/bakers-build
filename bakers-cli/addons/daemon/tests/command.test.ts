@@ -5,6 +5,7 @@ import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerDaemon } from '../src/index.js';
 import type { DaemonDeps } from '../src/install.js';
+import type { RunDeps } from '../src/run.js';
 
 describe('bakers daemon', () => {
   let root: string;
@@ -23,15 +24,28 @@ describe('bakers daemon', () => {
     conductors: async () => [],
     hostKey: async () => '',
   });
+  let exits: number[];
+  const runDeps = (): RunDeps =>
+    ({
+      statePath: join(root, 'daemon.json'),
+      remote: async () => {
+        throw new Error('not logged in');
+      },
+      log: () => {},
+      exit: (code: number) => {
+        exits.push(code);
+      },
+    }) as unknown as RunDeps;
   const run = async (platform: NodeJS.Platform, sub: string) => {
     const program = new Command();
-    registerDaemon(program, () => deps(platform));
+    registerDaemon(program, () => deps(platform), runDeps);
     await program.parseAsync(['node', 'bakers', 'daemon', sub]);
   };
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'bakers-daemon-cli-'));
     calls = [];
+    exits = [];
   });
 
   afterEach(() => {
@@ -59,5 +73,10 @@ describe('bakers daemon', () => {
     await run('win32', 'status');
     expect(process.exitCode).toBe(1);
     expect(err.mock.calls[0]?.[0]).toMatch(/Linux.*macOS/);
+  });
+
+  it('run starts the supervisor loop', async () => {
+    await run('linux', 'run');
+    expect(exits).toEqual([1]);
   });
 });

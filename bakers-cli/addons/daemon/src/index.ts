@@ -1,6 +1,6 @@
 import type { BbCommandHost, BbCommandPlugin } from '@bakers-build/core';
 import type { Command } from 'commander';
-import { nodeDaemonDeps } from './deps-node.js';
+import { nodeDaemonDeps, nodeRunDeps } from './deps-node.js';
 import {
   type DaemonDeps,
   type DaemonStatus,
@@ -8,6 +8,7 @@ import {
   status,
   uninstall,
 } from './install.js';
+import { type RunDeps, run } from './run.js';
 
 const describe =
   'install, remove or inspect the background service that starts autostart conductors';
@@ -24,18 +25,21 @@ function print(s: DaemonStatus): void {
   if (s.hint) console.log(s.hint);
 }
 
-/** `bakers daemon install|uninstall|status`. */
-export function registerDaemon(program: Command, deps: () => DaemonDeps): void {
+/** `bakers daemon install|uninstall|status|run`. */
+export function registerDaemon(
+  program: Command,
+  deps: () => DaemonDeps,
+  runDeps: () => RunDeps,
+): void {
   const daemon = program.command('daemon').description(describe);
-  const action =
-    (run: (d: DaemonDeps) => Promise<DaemonStatus>) => async () => {
-      try {
-        print(await run(deps()));
-      } catch (err) {
-        console.error(err instanceof Error ? err.message : String(err));
-        process.exitCode = 1;
-      }
-    };
+  const action = (fn: (d: DaemonDeps) => Promise<DaemonStatus>) => async () => {
+    try {
+      print(await fn(deps()));
+    } catch (err) {
+      console.error(err instanceof Error ? err.message : String(err));
+      process.exitCode = 1;
+    }
+  };
   daemon
     .command('install')
     .description('install and start the daemon as a user service')
@@ -50,6 +54,12 @@ export function registerDaemon(program: Command, deps: () => DaemonDeps): void {
       'whether the daemon is installed and running, and what it starts',
     )
     .action(action((d) => status(d)));
+  daemon
+    .command('run')
+    .description(
+      "the service itself: start this machine's autostart conductors and keep them running",
+    )
+    .action(() => run(runDeps()));
 }
 
 const daemonCommandPlugin: BbCommandPlugin = {
@@ -57,7 +67,11 @@ const daemonCommandPlugin: BbCommandPlugin = {
   name: 'daemon',
   describe,
   register(program: Command, host: BbCommandHost): void {
-    registerDaemon(program, () => nodeDaemonDeps(host));
+    registerDaemon(
+      program,
+      () => nodeDaemonDeps(host),
+      () => nodeRunDeps(host),
+    );
   },
 };
 
