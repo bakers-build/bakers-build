@@ -21,12 +21,11 @@ function quietProgram() {
   return program;
 }
 
-it('mounts the conductor group with autostart, start, once, check, clean, stop, ls, status and tools', () => {
+it('mounts the conductor group with start, once, check, clean, stop, ls, status and tools', () => {
   const oven = buildConductorProgram().commands.find(
     (c) => c.name() === 'conductor',
   );
   expect(oven?.commands.map((c) => c.name()).sort()).toEqual([
-    'autostart',
     'check',
     'clean',
     'ls',
@@ -127,7 +126,7 @@ describe('conductor start --dry-run', () => {
   });
 });
 
-describe('conductor autostart and ls', () => {
+describe('conductor ls', () => {
   afterEach(() => {
     process.exitCode = undefined;
     vi.restoreAllMocks();
@@ -140,24 +139,6 @@ describe('conductor autostart and ls', () => {
     buildConductorProgram(deps).parseAsync(['conductor', ...args], {
       from: 'user',
     });
-
-  it('autostart on writes the flag for this checkout conductor', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    const remote = new FakeBbRemote();
-    const update = vi.spyOn(remote, 'updateConductor');
-    await run({ remote, config }, 'autostart', 'on');
-    expect(update).toHaveBeenCalledWith('cid-1', { autostart: true });
-  });
-
-  it('autostart maybe exits non-zero without writing', async () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const remote = new FakeBbRemote();
-    const update = vi.spyOn(remote, 'updateConductor');
-    await run({ remote, config }, 'autostart', 'maybe');
-    expect(process.exitCode).toBe(1);
-    expect(err).toHaveBeenCalledWith(expect.stringMatching(/usage/));
-    expect(update).not.toHaveBeenCalled();
-  });
 
   it('ls prints the autostart column per row', async () => {
     const lines: string[] = [];

@@ -256,16 +256,6 @@ export class FakeBbRemote implements BbRemote {
     return [];
   }
 
-  /** Autostart flags written through `updateConductor`, by conductor id. */
-  readonly autostart = new Map<string, boolean>();
-
-  async updateConductor(
-    uuid: string,
-    patch: { autostart: boolean },
-  ): Promise<void> {
-    this.autostart.set(uuid, patch.autostart);
-  }
-
   async activeRunCount(_conductorId: string): Promise<number> {
     return this.internalActiveRuns().length;
   }

@@ -631,18 +631,6 @@ export class DrupalBbRemote implements BbRemote {
     });
   }
 
-  async updateConductor(
-    id: string,
-    patch: { autostart: boolean },
-  ): Promise<void> {
-    const c = await this.api
-      .collection('bb_conductor')
-      .where('conductor_id', '=', id)
-      .first();
-    if (!c) throw new Error(`updateConductor: no conductor ${id}`);
-    await this.api.update('bb_conductor', c.id, { attributes: patch });
-  }
-
   async listConductors(owner?: 'me'): Promise<ConductorStatus[]> {
     let col = this.api.collection('bb_conductor');
     if (owner === 'me') {

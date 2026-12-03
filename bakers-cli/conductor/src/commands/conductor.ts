@@ -1649,20 +1649,6 @@ async function cmdLs(deps: BbCliDeps): Promise<void> {
   printRows(rows);
 }
 
-/** `autostart on|off`: sets the flag on this checkout's conductor row. */
-async function cmdAutostart(deps: BbCliDeps, value: string): Promise<void> {
-  if (value !== 'on' && value !== 'off') {
-    console.error('usage: bakers conductor autostart on|off');
-    process.exitCode = 1;
-    return;
-  }
-  const config = await resolveConfig(deps);
-  const remote = await resolveRemote(deps, config);
-  const id = conductorIdOf(config);
-  await remote.updateConductor(id, { autostart: value === 'on' });
-  console.log(`autostart ${value} for conductor ${id}`);
-}
-
 async function cmdStatus(deps: BbCliDeps): Promise<void> {
   const config = await resolveConfig(deps);
   const remote = await resolveRemote(deps, config);
@@ -1821,15 +1807,6 @@ Examples:
     .description('list conductors on this machine + status')
     .action(async () => {
       await cmdLs(deps);
-    });
-
-  conductor
-    .command('autostart <value>')
-    .description(
-      'let the daemon start this conductor at boot or login: on or off',
-    )
-    .action(async (value: string) => {
-      await cmdAutostart(deps, value);
     });
 
   conductor

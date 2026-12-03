@@ -1149,28 +1149,6 @@ describe('DrupalBbRemote', () => {
     if (sent) expect(body.data.attributes.daemon).toBe('running');
   });
 
-  it('updateConductor looks the row up by conductor_id and PATCHes autostart', async () => {
-    const col = fakeCollection({ first: fakeResource('row-uuid') });
-    const update = vi.fn(async () => fakeResource('row-uuid'));
-    const remote = new DrupalBbRemote(
-      fakeClient({ collection: vi.fn(() => col), update }),
-    );
-    await remote.updateConductor('cid-1', { autostart: true });
-    expect(col.where).toHaveBeenCalledWith('conductor_id', '=', 'cid-1');
-    expect(update).toHaveBeenCalledWith('bb_conductor', 'row-uuid', {
-      attributes: { autostart: true },
-    });
-  });
-
-  it('updateConductor throws when no conductor row matches', async () => {
-    const update = vi.fn();
-    const remote = new DrupalBbRemote(fakeClient({ update }));
-    await expect(
-      remote.updateConductor('nope', { autostart: false }),
-    ).rejects.toThrow(/no conductor nope/);
-    expect(update).not.toHaveBeenCalled();
-  });
-
   it('markRunning patches state=running + heartbeat', async () => {
     const update = vi.fn(async () => fakeResource('x'));
     const api = fakeClient({ update });

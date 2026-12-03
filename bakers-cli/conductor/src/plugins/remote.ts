@@ -379,8 +379,6 @@ export interface BbRemote {
   getConductorStatus(conductorId: string): Promise<string | null>;
   setConductorStatus(conductorId: string, status: 'offline'): Promise<void>;
   listConductors(owner?: 'me'): Promise<ConductorStatus[]>;
-  /** Sets the autostart flag of the conductor with this conductor id (owner only). */
-  updateConductor(uuid: string, patch: { autostart: boolean }): Promise<void>;
   activeRunCount(conductorId: string): Promise<number>;
   /**
    * Shared host capacity for this `host_key` (bb_machine, BB-353 D5).
