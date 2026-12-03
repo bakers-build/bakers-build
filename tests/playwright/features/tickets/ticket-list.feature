@@ -638,6 +638,11 @@ Feature: The ticket list is the nav home
     And the ticket family "Brood" is assigned to me
     When I visit the ticket list of the "bakers" workspace
     And I type the key of "Brood parent" in the "Parent" facet search
+    Then the "Parent" facet shows the key of "Brood parent" beside its title
+    # The heading counts the rows the search leaves.
+    When I type "no such parent" in the "Parent" facet search
+    Then the "Parent" facet heading reads "Parent tickets · 0 matches"
+    When I type the key of "Brood parent" in the "Parent" facet search
     And I click "Brood parent" in the "Parent" facet with a pointer
     Then the address carries the key of "Brood parent" as "parent"
     And the active filters read the key and title of "Brood parent" as "Parent"

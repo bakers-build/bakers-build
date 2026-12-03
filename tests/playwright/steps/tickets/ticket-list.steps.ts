@@ -548,6 +548,28 @@ When(
   async ({ page }, title: string, facet: string) => typeInFacetSearch(page, familyKey(title), facet),
 );
 
+/** The open panel of a facet, located through its trigger. */
+async function facetPanel(page: Page, facet: string): Promise<Locator> {
+  const target = active(page);
+  const panelId = await facetTrigger(target, facet).getAttribute('aria-controls');
+  return target.locator(`#${panelId}`);
+}
+
+Then(
+  'the {string} facet shows the key of {string} beside its title',
+  async ({ page }, facet: string, title: string) => {
+    const row = (await facetPanel(page, facet)).getByRole('option').filter({ hasText: title });
+    await expect(row.locator('.option-list__key')).toHaveText(familyKey(title));
+  },
+);
+
+Then(
+  'the {string} facet heading reads {string}',
+  async ({ page }, facet: string, heading: string) => {
+    await expect((await facetPanel(page, facet)).locator('[data-option-list-heading]')).toHaveText(heading);
+  },
+);
+
 /**
  * Picks one facet value the way everyone else does: with the mouse.
  *

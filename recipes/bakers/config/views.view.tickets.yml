@@ -146,6 +146,8 @@ display:
                 clear_label: 'Any parent'
                 icon: ''
                 searchable: true
+                keyed: true
+                heading: 'Parent tickets'
               bb_has_children:
                 plugin_id: bef_single
                 advanced:

@@ -202,6 +202,34 @@ final class BbOptionPickerWidgetTest extends KernelTestBase {
   }
 
   /**
+   * A keyed facet lists each ticket's key beside its title, under a heading.
+   *
+   * The parent facet's value is the ticket key and its label "KEY · Title";
+   * a label without that prefix keeps its whole text.
+   */
+  public function testKeyedFacetShowsKeyColumnHeadingAndHint(): void {
+    $element = $this->selectElement(FALSE, 'All', ['BB-90', 'BB-7']);
+    $element['#options'] = ['BB-90' => 'BB-90 · Ticket detail overhaul', 'BB-7' => 'BB-7'];
+
+    $form = $this->alter($element, ['keyed' => TRUE, 'heading' => 'Parent tickets']);
+    $list = $form['state']['#slots']['options']['#props'];
+
+    self::assertSame(
+      [
+        ['value' => 'BB-90', 'label' => 'Ticket detail overhaul', 'selected' => FALSE, 'key' => 'BB-90'],
+        ['value' => 'BB-7', 'label' => 'BB-7', 'selected' => FALSE],
+      ],
+      $list['options'],
+    );
+    self::assertSame('Parent tickets', $list['heading']);
+    self::assertSame('↑↓ select · Enter apply · Esc close', $list['hint']);
+
+    $plain = $this->alter($this->selectElement(TRUE, []))['state']['#slots']['options']['#props'];
+    self::assertArrayNotHasKey('heading', $plain);
+    self::assertArrayNotHasKey('hint', $plain);
+  }
+
+  /**
    * Runs the widget over an exposed form holding one `state` element.
    *
    * @param array<string, mixed> $element

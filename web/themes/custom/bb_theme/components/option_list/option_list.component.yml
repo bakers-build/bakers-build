@@ -39,7 +39,8 @@ description: >-
   summary row (`<k> of <m> selected`, with Apply) is pinned to the bottom of a
   scrolling panel, so it stays visible however long the list is. The same footer
   carries the quick choices and their Clear (Figma 102:13055, "Only open
-  states").
+  states"). A keyed picker (the ticket Parent facet) adds a key column, a
+  heading with the live match count and a keyboard hint.
 provider: bb_theme
 props:
   type: object
@@ -194,6 +195,12 @@ props:
               - offline
             title: Mark colour
             description: The person mark's colour key, as `person` declares them.
+          key:
+            type: string
+            title: Key
+            description: >-
+              A mono key column before the label, e.g. a ticket key; part of the
+              label, so the picker search matches it too.
     bulk_actions:
       type: boolean
       title: Bulk actions
@@ -245,6 +252,18 @@ props:
             description: The option values the choice selects.
             items:
               type: string
+    heading:
+      type: string
+      title: Heading
+      description: >-
+        Names the rows above them, followed by the count of rows the picker
+        search leaves ("Parent tickets · 3 matches"). Absent renders no heading.
+    hint:
+      type: string
+      title: Hint
+      description: >-
+        A quiet last row, such as the keyboard hint of a searchable picker ("↑↓
+        select · Enter apply · Esc close"). Absent renders none.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true
