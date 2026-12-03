@@ -1195,6 +1195,17 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * Without view access to the field the band shows no origin.
+   */
+  public function testTheOriginIsHiddenWithoutFieldViewAccess(): void {
+    $origin = 'https://gitlab.example.com/bakers/bakers/-/issues/142';
+    $this->ticket->set('origin', $origin)->save();
+    $this->container->get('state')->set('bb_property_access_test.denied', ['view' => ['origin']]);
+    self::assertSame([], $this->bandPart('links'));
+    self::assertStringNotContainsString($origin, $this->renderScreen());
+  }
+
+  /**
    * Every row's label cell is a faint `text` cell — the rail's quiet column.
    */
   public function testEveryRowLabelIsFaintTextCell(): void {
