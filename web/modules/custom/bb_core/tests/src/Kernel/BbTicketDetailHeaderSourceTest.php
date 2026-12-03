@@ -185,7 +185,7 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
    *
    * The badge must not take over the creator's age max-age on `#cache`.
    */
-  public function testSublineShowsTheConductorAsALeaseBadge(): void {
+  public function testSublineShowsTheConductorAsLeaseBadge(): void {
     $owner = $this->createUser([], 'Ada Lovelace');
     self::assertInstanceOf(UserInterface::class, $owner);
     $conductor = $this->container->get('entity_type.manager')->getStorage('bb_conductor')->create([
