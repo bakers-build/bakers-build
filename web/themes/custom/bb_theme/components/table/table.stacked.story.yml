@@ -1,0 +1,73 @@
+component: bb_theme:table
+name: Stacked
+props:
+  columns:
+    - key: title
+      label: Ticket
+    - key: state
+      label: State
+    - key: conductor
+      label: Conductor
+    - key: changed
+      label: Updated
+  rows:
+    - accent: running
+      cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Add designbook entity view-mode for bb_ticket
+                url: '#'
+            - - kind: link
+                value: BB-142
+                url: '#'
+                mono: true
+              - kind: text
+                value: by Christian Wiedemann
+                emphasis: faint
+              - kind: badge
+                label: 3 runs · last running
+                tone: running
+                icon: run
+        state:
+          kind: badge
+          label: Working
+        conductor:
+          kind: badge
+          label: cw · framework
+          mono: true
+        changed:
+          kind: text
+          value: 2 hours ago
+          emphasis: faint
+    - cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Comment feed region in ticket_detail
+                url: '#'
+              - kind: badge
+                label: frozen
+                tone: wait
+                dot: true
+                suffix: 2h
+            - - kind: link
+                value: BB-145
+                url: '#'
+                mono: true
+              - kind: text
+                value: by Christian Wiedemann
+                emphasis: faint
+        state:
+          kind: badge
+          label: Working
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: text
+          value: 2 days ago
+          emphasis: faint

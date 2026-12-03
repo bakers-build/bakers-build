@@ -436,6 +436,18 @@
   {%- elseif c.kind == 'time' -%}
     {#- A point in time, already formatted by BbDate. #}
     {{ include('bb_theme:time', { label: c.label, datetime: c.datetime, title: c.title|default('') }, with_context = false) }}
+  {%- elseif c.kind == 'stack' -%}
+    {#- SEVERAL FACTS OF ONE COLUMN, ONE LINE PER ROLE: the first line names the
+        row (its link and badges), each further line is quieter meta. Every part
+        is a cell of another kind, rendered by this same macro. #}
+    {%- import _self as stack_cells -%}
+    <span class="flex flex-col gap-inline-xs min-w-0">
+      {%- for line in c.lines|default([]) -%}
+      <span class="flex flex-wrap items-center gap-x-inline gap-y-inline-xs min-w-0{{ loop.first ? ' [&>a]:font-semibold' : ' text-meta text-text-light' }}">
+        {%- for part in line -%}{{ stack_cells.cell(part) }}{%- endfor -%}
+      </span>
+      {%- endfor -%}
+    </span>
   {%- elseif c.kind == 'rendered' -%}
     {#- MARKUP ANOTHER LAYER ALREADY PRODUCED, and a ninth KIND rather than a
         second slot. The ticket list is bound by core's own `table` views style
