@@ -457,7 +457,7 @@ function printRows(rows: LsRow[]): void {
   }
   for (const r of rows) {
     console.log(
-      `${r.label}\t${r.status}\t${r.autostart ? 'yes' : 'no'}\t${r.project}\t${r.workspaceRoot}\t${r.id}`,
+      `${r.label}\t${r.status}\t${r.project}\t${r.workspaceRoot}\t${r.autostart ? 'yes' : 'no'}\t${r.id}`,
     );
   }
 }

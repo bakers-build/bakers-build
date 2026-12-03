@@ -180,7 +180,10 @@ describe('conductor autostart and ls', () => {
       { ...row, id: 'b', autostart: false },
     ]);
     await run({ remote, config }, 'ls');
-    expect(lines.find((l) => l.endsWith('\ta'))).toMatch(/\tyes\t/);
-    expect(lines.find((l) => l.endsWith('\tb'))).toMatch(/\tno\t/);
+    // label, status, project, workspaceRoot, autostart, id (id stays last).
+    const cols = (id: string) =>
+      lines.find((l) => l.endsWith(`\t${id}`))?.split('\t');
+    expect(cols('a')).toEqual(['l', expect.any(String), 'p', '/w', 'yes', 'a']);
+    expect(cols('b')).toEqual(['l', expect.any(String), 'p', '/w', 'no', 'b']);
   });
 });

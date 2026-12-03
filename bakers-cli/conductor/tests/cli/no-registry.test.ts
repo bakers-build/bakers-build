@@ -125,7 +125,7 @@ describe('the local conductor registry is gone', () => {
     // The label leads; the registration key is the last column (AC-2, AC-5).
     const line = out.find((l) => l.includes('mid-a')) ?? '';
     expect(line.split('\t')[0]).toBe('alpha');
-    expect(line.split('\t').slice(1, 4)).toContain('bakers');
+    expect(line.split('\t').slice(1, 3)).toContain('bakers');
     expect(line.split('\t').at(-1)).toBe('mid-a');
   });
 
