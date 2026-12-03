@@ -30,6 +30,7 @@ describe('selectToStart', () => {
     ).toEqual(['a']);
   });
   it('skips other hosts, missing roots and running rows', () => {
+    expect(names([row({})])).toEqual(['c']);
     expect(names([row({ hostKey: 'x' })])).toEqual([]);
     expect(names([row({})], { exists: () => false })).toEqual([]);
     expect(names([row({})], { running: () => true })).toEqual([]);

@@ -10,7 +10,7 @@ const o = {
 describe('systemdUnit', () => {
   const u = systemdUnit(o);
   it('runs the daemon with restart and process kill mode', () => {
-    expect(u).toContain('ExecStart=/usr/bin/bakers daemon run');
+    expect(u).toContain('ExecStart="/usr/bin/bakers" daemon run');
     expect(u).toContain('Restart=always');
     expect(u).toContain('KillMode=process');
     expect(u).toContain('WantedBy=default.target');
@@ -19,6 +19,17 @@ describe('systemdUnit', () => {
     expect(u.match(/^Environment=/gm)).toHaveLength(2);
     expect(u).toContain('Environment="PATH=/a:/b"');
     expect(u).toContain('Environment="ODD=x \\"y\\" <&>"');
+  });
+});
+
+describe('systemdUnit escaping', () => {
+  it('doubles % in Environment values', () => {
+    const u = systemdUnit({ ...o, env: { P: '100%h' } });
+    expect(u).toContain('Environment="P=100%%h"');
+  });
+  it('quotes ExecStart and doubles % in it', () => {
+    const u = systemdUnit({ ...o, bakersBin: '/opt/my dir/100%/bakers' });
+    expect(u).toContain('ExecStart="/opt/my dir/100%%/bakers" daemon run');
   });
 });
 

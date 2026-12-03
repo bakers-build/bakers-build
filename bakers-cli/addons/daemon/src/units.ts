@@ -5,7 +5,7 @@ export type UnitOpts = {
 };
 
 const systemdQuote = (v: string) =>
-  `"${v.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n')}"`;
+  `"${v.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n').replace(/%/g, '%%')}"`;
 
 export function systemdUnit(o: UnitOpts): string {
   const env = Object.entries(o.env).map(
@@ -16,7 +16,7 @@ export function systemdUnit(o: UnitOpts): string {
     'Description=bakers.build daemon: starts autostart conductors',
     '',
     '[Service]',
-    `ExecStart=${o.bakersBin} daemon run`,
+    `ExecStart=${systemdQuote(o.bakersBin)} daemon run`,
     'Restart=always',
     'KillMode=process',
     ...env,
