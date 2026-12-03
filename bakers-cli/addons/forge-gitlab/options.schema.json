@@ -32,7 +32,7 @@
     "token_env": {
       "type": "string",
       "minLength": 1,
-      "description": "Names the conductor environment variable that holds the credential."
+      "description": "Names the variable that holds the credential: the conductor's shell, then the project env file, then ~/.bakers/.bakers.env."
     }
   }
 }
