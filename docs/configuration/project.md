@@ -24,7 +24,7 @@ export default {
 
 herdr's preset fills the executor and the worktree. The generator also writes a `hooks` block when you answered its questions. `--server`, `--executor` and `--worktree` write an explicit choice instead of the defaults ([Conductor slots](/addons/slots)).
 
-The file carries no identity and is identical for everyone. bakers derives the conductor id `<machine_id>-<project>-<variant>` at runtime from the [machine file](/configuration/machine)'s `machine_id`, `project.name` and the variant (`conductor` for `project.config.js`, `review` for `project.review.config.js`); it is never written to a config, and `bakers conductor ls` prints it as the last column. A new conductor is named `<machine label> · <project>`, plus `/<variant>` for a variant other than `conductor`; rename it on its **Settings** tab. When this machine, project and variant already have a conductor under an older id, the first `bakers conductor start` offers to take it over ([bakers conductor](/cli/conductor)).
+The file carries no identity and is identical for everyone. bakers derives the conductor id `<machine_id>-<project>-<variant>` at runtime from the [machine file](/configuration/machine)'s `machine_id`, `project.name` and the variant (`conductor` for `project.config.js`, `review` for `project.review.config.js`); it is never written to a config, and `bakers conductor ls` prints it as the last column, after the `autostart` flag. A new conductor is named `<machine label> · <project>`, plus `/<variant>` for a variant other than `conductor`; rename it on its **Settings** tab. When this machine, project and variant already have a conductor under an older id, the first `bakers conductor start` offers to take it over ([bakers conductor](/cli/conductor)).
 
 ## Fields
 

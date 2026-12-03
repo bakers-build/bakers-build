@@ -38,20 +38,21 @@ BAKERS_LOG_LEVEL=debug bakers conductor once
 | `status` | none | One line for this checkout's conductor |
 | `ls` | none | One line per conductor the control plane holds for you |
 | `stop` | `--now` | Stop the conductor: graceful by default, hard kill with `--now` |
+| `autostart` | `on` or `off` | Set this checkout's conductor flag so the [daemon](/addons/daemon) starts it at boot or login |
 | `clean` | none | Tear down herdr worktrees of finished tickets that were never cleaned up |
 | `tools` | `[name]`, `--data <json\|@file>`, `--schema` | List or call the conductor's addon tools from inside a run |
 
 ### start
 
-By default `start` launches the loop as a detached background process: it has its own session and no terminal, so closing the starting shell does not end it, and its output goes to `.bakers/log.txt` in the checkout. `start` then waits until the control plane shows a fresh heartbeat from the new process. It ends with exactly one of three outcomes: **started** (naming the pid and host), **already running** (the live pid and the age of its heartbeat) or **failed** (the reason and the log file, with a non-zero exit status). The detached process does not survive a logout that ends all user processes or a reboot; for that, run `bakers conductor start --foreground` under a service manager such as systemd or Docker.
+By default `start` launches the loop as a detached background process: it has its own session and no terminal, so closing the starting shell does not end it, and its output goes to `.bakers/log.txt` in the checkout. `start` then waits for a fresh heartbeat. It ends with exactly one of three outcomes: **started** (naming the pid and host), **already running** (the live pid and the age of its heartbeat) or **failed** (the reason and the log file, with a non-zero exit status). The detached process does not survive a logout that ends all user processes or a reboot; for that, turn on [`autostart`](#autostart) and install the [daemon](/addons/daemon).
 
-- `--foreground` runs the loop in this process instead. It refuses to start while a verified live conductor already serves the checkout. Every foreground start, and every CI or non-TTY start, prints an update notice only and never prompts. It restarts itself in place when a loaded config or addon build changes; see [Restart on change](#restart-on-change).
+- `--foreground` runs the loop in this process instead. It refuses to start while a verified live conductor already serves the checkout. Every foreground start, and every CI or non-TTY start, prints an update notice only and never prompts.
 - `--dry-run` loads what a start would load (the config with its project, the executor, the worktree and the agents) and exits before registering: 0 when everything loads, 1 with the error on stderr. The self-restart uses it to check a changed config.
 - `--no-update-check` skips the lookup, cache, prompt and notice; the version banner still prints.
 - When the control plane does not know this conductor's id yet but this machine, project and variant already have a conductor under another id (for example from before the upgrade), `start` asks once in a terminal whether to take it over, or which one when there are several; it keeps its tickets and runs. Without a terminal it stops and names `--adopt <uuid>` (take it over) and `--new` (register another conductor); the two cannot be combined.
 - `--force` turns "already running" into a restart: a verified `SIGTERM`, a grace period, then `SIGKILL`, then the normal start. It fails rather than starting a second conductor when the running one cannot be verified or stopped.
 
-An interactive plain start (TTY stdin and stdout, empty `CI`, no `--foreground`) offers to install a newer release and migrate configuration before any lifecycle work. After the install and migration the start continues on the new release. The procedure, decline window and failure behaviour are in [Update bakers.build](/configuration/guides/update-bakers-build).
+An interactive plain start (TTY stdin and stdout, empty `CI`, no `--foreground`) offers to install a newer release and migrate configuration before any lifecycle work. After the install and migration the start continues on the new release. See [Update bakers.build](/configuration/guides/update-bakers-build).
 
 A start on a machine where an enabled agent cannot start its sandbox prints `warning: sandbox unavailable: <agent>: <cause> — <fix>` and still starts; the loop then claims nothing until the cause is fixed (see `check`).
 
@@ -82,15 +83,19 @@ A failed step is logged as `config upgrade failed` or `config check failed` with
 
 `stop` sends `SIGTERM` to the pid recorded on the control plane once verified as this host and user's conductor (Linux and macOS only); the exiting conductor writes its own `offline` status. `--now` sends `SIGKILL`; a killed process writes nothing, so the status follows at lease expiry. A conductor on another machine cannot be stopped. Another record naming the same checkout is reported and left untouched.
 
+### autostart
+
+`autostart on|off` sets the `autostart` flag on the control plane for this checkout's conductor; only its owner may change it. The [daemon addon](/addons/daemon) starts the flagged conductors.
+
 ### status and ls
 
 Both print tab-separated columns, `status` only for this checkout's conductor and `ls` for every conductor you own, on any machine:
 
 ```
-<label>	<liveness>	<project>	<workspace_root>	<conductor_id>
+<label>	<liveness>	<project>	<workspace_root>	<autostart>	<conductor_id>
 ```
 
-Liveness is derived, and uses the same three words as the cockpit and the control plane: `online` (heartbeating within its lease), `stale` (registered as online, but the heartbeat is older than 600 seconds or the lease has lapsed, which is what a crash looks like) and `offline` (shut down cleanly). For a conductor on this host whose recorded process no longer exists, the listing reports `offline`. With no conductors, the output is `no conductors on the control plane`. The `bakers conductor ls --help` text says "on this machine"; the listing is not limited to it.
+`autostart` is `yes` or `no`. Liveness is derived, and uses the same three words as the cockpit and the control plane: `online` (heartbeating within its lease), `stale` (registered as online, but the heartbeat is older than 600 seconds or the lease has lapsed, which is what a crash looks like) and `offline` (shut down cleanly). For a conductor on this host whose recorded process no longer exists, the listing reports `offline`. With no conductors, the output is `no conductors on the control plane`.
 
 ### tools
 

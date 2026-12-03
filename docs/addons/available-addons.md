@@ -64,6 +64,7 @@ The [DDEV addon](/addons/ddev) and [Compose discovery](/addons/docker-compose) f
 
 | Addon | What it adds |
 |---|---|
+| [Daemon](/addons/daemon) | Starts autostart conductors at boot or login |
 | [Agent catalog](/addons/agents) | Lists agent aliases and routes |
 | [Deployment tickets](/addons/deployment) | Tickets in a release range |
 

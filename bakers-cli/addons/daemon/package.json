@@ -9,7 +9,8 @@
     "./preset": "./dist/src/preset.js"
   },
   "files": [
-    "dist/src"
+    "dist/src",
+    "options.schema.json"
   ],
   "scripts": {
     "build": "tsc",
@@ -29,8 +30,5 @@
     "commander": "^12.1.0",
     "typescript": "^5.9.0",
     "vitest": "^4.1.0"
-  },
-  "bakers": {
-    "stability": "internal"
   }
 }
