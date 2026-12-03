@@ -75,7 +75,7 @@ describe('bakers daemon', () => {
     expect(err.mock.calls[0]?.[0]).toMatch(/Linux.*macOS/);
   });
 
-  it('run starts the supervisor loop', async () => {
+  it('run exits 1 without a machine login', async () => {
     await run('linux', 'run');
     expect(exits).toEqual([1]);
   });

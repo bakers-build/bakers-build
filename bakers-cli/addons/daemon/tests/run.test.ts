@@ -158,9 +158,64 @@ describe('bakers daemon run', () => {
     expect(state()).toEqual({
       installed: true,
       pid: 4242,
-      last_exit: null,
+      last_exit: 'restart',
       bakers: '/opt/bakers',
     });
+  });
+
+  it('keeps stopped conductors down after a daemon crash', async () => {
+    writeFileSync(
+      statePath,
+      JSON.stringify({ ...state(), last_exit: 'shutdown' }),
+    );
+    const one = row('one');
+    rows = [one];
+    await run(deps);
+    expect(started()).toEqual(['one']);
+    // The conductor was stopped on purpose, then the daemon crashed.
+    writeFileSync(marker(one), '');
+    exits.get('id-one')?.(0);
+    await flush();
+    await run(deps);
+    expect(started()).toEqual(['one']);
+    expect(existsSync(marker(one))).toBe(true);
+  });
+
+  it('respawns a 75 exit once even when its row still shows the old pid online', async () => {
+    rows = [row('one')];
+    await run(deps);
+    // Off Linux the pid probe is unavailable: the row stays online.
+    rows[0] = { ...rows[0], status: 'online', lastPid: 1001 };
+    deps.running = (r) => r.lastPid != null;
+    exits.get('id-one')?.(75);
+    await flush();
+    expect(started()).toEqual(['one', 'one']);
+    await advance(30_000);
+    await advance(30_000);
+    expect(started()).toEqual(['one', 'one']);
+  });
+
+  it('survives a pass that throws and tries again on the next tick', async () => {
+    rows = [row('one')];
+    let fail = true;
+    deps.running = () => {
+      if (fail) throw new Error('EACCES');
+      return false;
+    };
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown) => unhandled.push(e);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      await run(deps);
+      await flush();
+      expect(started()).toEqual([]);
+      fail = false;
+      await advance(30_000);
+      expect(started()).toEqual(['one']);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 
   it('respawns a child that exits 75 exactly once, at once, with no duplicate', async () => {

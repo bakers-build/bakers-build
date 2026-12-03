@@ -72,10 +72,13 @@ export async function run(d: RunDeps): Promise<void> {
     d.exit(1);
     return;
   }
-  writeState(d.statePath, { pid: d.pid });
+  // Until a signal records a shutdown, a crash must read as one that keeps the markers.
+  writeState(d.statePath, { pid: d.pid, last_exit: 'restart' });
   const startVersion = d.readVersion();
   /** Conductor id → pid of the live child this daemon started. */
   const children = new Map<string, number>();
+  /** Conductor id → pid of its last child that exited; its row may still show it alive. */
+  const exited = new Map<string, number>();
   const backoff = new Map<string, { attempts: number; notBefore: number }>();
   let serverAttempts = 0;
   let cancel = () => {};
@@ -140,6 +143,7 @@ export async function run(d: RunDeps): Promise<void> {
       );
       void child.exited.then((code) => {
         children.delete(row.id);
+        exited.set(row.id, child.pid);
         if (done) return;
         d.log(`bakers daemon: ${row.label} (${row.id}) exited with ${code}`);
         // A requested restart is respawned at once.
@@ -162,6 +166,7 @@ export async function run(d: RunDeps): Promise<void> {
     }
     let rows: ConductorStatus[];
     try {
+      // shortcut: one page of 200 conductors, page further when remote-drupal exposes a next page
       rows = await remote.listConductors('me');
       serverAttempts = 0;
     } catch (err) {
@@ -176,7 +181,10 @@ export async function run(d: RunDeps): Promise<void> {
       firstPass,
       exists: existsSync,
       // A live child counts too: its row may not show it yet.
-      running: (r) => children.has(r.id) || d.running(r, hostKey),
+      running: (r) =>
+        children.has(r.id) ||
+        (!(exited.has(r.id) && r.lastPid === exited.get(r.id)) &&
+          d.running(r, hostKey)),
       stopped: (r) => existsSync(marker(r)),
     });
     const clear = firstPass;
@@ -204,6 +212,9 @@ export async function run(d: RunDeps): Promise<void> {
     busy = true;
     try {
       await selectAndStart();
+    } catch (err) {
+      d.log(`bakers daemon: pass failed: ${message(err)}`);
+      schedule(TICK);
     } finally {
       busy = false;
     }
