@@ -29,6 +29,8 @@ export default defineConfig({
       'conductor/tests/integration/**/*.test.ts',
     ],
     environment: 'node',
+    // An agent run's marker would make every foreground start re-exec itself (BAKERS-433).
+    env: { BAKERS_RUN_UUID: '' },
     reporters: process.env.CI
       ? ['default', ['junit', { outputFile: './junit-vitest.xml' }]]
       : ['default'],
