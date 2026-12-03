@@ -116,9 +116,9 @@
   conductor_mine: true
   stall_reason: ''
   stall_suffix: ''
-  run_summary: 5 runs · last running
-  run_summary_tone: running
-  run_summary_suffix: 12 minutes ago
+  run_summary: 6 runs · last cancelled
+  run_summary_tone: stale
+  run_summary_suffix: 2 hours ago
   row_accent: running
   __designbook:
     section: bb_ticket
