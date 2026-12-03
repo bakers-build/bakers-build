@@ -14,14 +14,14 @@ description: >
   Global Dashboard, Board, Runs and Conductors are **not** sections here. Board
   lives on **project
 
-  detail** (`projects`). Team stats live on **team** (`settings`, BB-454).
-  Runs appear on ticket
+  detail** (`projects`). Team stats live on **team** (`settings`, BB-454). Runs
+  appear on ticket
 
   detail and on project/team lead zones — not as rail destinations.
 
 
-  BB-335 built the ticket list/detail/action surfaces; they render in
-  Storybook on Designbook
+  BB-335 built the ticket list/detail/action surfaces; they render in Storybook
+  on Designbook
 
   sample data and are not wired into Drupal yet. Action scenes live here (not in
   the design system).
@@ -43,12 +43,11 @@ description: >
   as the positive side
     of the conditional that says the add affordance is owned by the screen which can receive it. Read
     it against `Shell`, which is the negative side.
-  - `my-time` — **My work > My time** (BB-613). The page header is **My
-  time**,
+  - `my-time` — **My work > My time** (BB-613). The page header is **My time**,
     the sub-line names recorded hours in the workspace, **Record time** is the
     plus, and the My work tabs sit in the header with My time current.
-  - `ticket-detail` — **three regions of one `canvas`**, not two columns.
-  BB-331 fixed a
+  - `ticket-detail` — **three regions of one `canvas`**, not two columns. BB-331
+  fixed a
     chronological two-column order and BB-335 superseded it at the design gate, because the
     developer who opens this screen reads it for four questions — what is this about · what was done ·
     what was tested · how can I test it — and not for the order the AI wrote things in. BB-378 then
@@ -123,8 +122,8 @@ description: >
   inline-editable, and whoever gives the web UI a transition again owns the
   confirmation rules in
 
-  `action-pattern.md` along with it. BB-332's transition-confirmation scene
-  was dropped rather than
+  `action-pattern.md` along with it. BB-332's transition-confirmation scene was
+  dropped rather than
 
   moved here, for the same reason: moving it would have reintroduced the
   surface. What it proved
@@ -164,8 +163,8 @@ ui_requirements: >
     `priority`, `ticket_type`, `recipe`, `labels`, `time_estimate`, `time_spent`, `branch_name`, `base_branch`,
     `environments`, `env_vars`, `parent_id`, `sub_tickets`, `blocked_by`, `referenced_tickets`,
     `links`.
-  - `bb_comment.bb_comment` — the latest `summary` in the band and the
-  handoff stream at the
+  - `bb_comment.bb_comment` — the latest `summary` in the band and the handoff
+  stream at the
     bottom of the main region. Reads `body`, `bb_comment_type`, `author_name`, `created`.
   - `bb_comment.review` — private reviews in draft, submitted, accepted and
     rejected states. The current assignee's submitted queue is `pending_reviews`
@@ -173,9 +172,9 @@ ui_requirements: >
   - `bb_run.bb_run` — the run history in the main region. Reads `state`,
   `started_at`,
     `duration`, `agent`.
-  - `bb_term.type`, `bb_term.recipe`, `bb_term.label` — the Type, Recipe
-  and Labels rows in the inspector (Type and Recipe right before Labels), the
-  label facet, and the matching pickers on
+  - `bb_term.type`, `bb_term.recipe`, `bb_term.label` — the Type, Recipe and
+  Labels rows in the inspector (Type and Recipe right before Labels), the label
+  facet, and the matching pickers on
     the create dialog.
   - `user.user` — the assignee column, the assignee facet, and the assignee
   picker in the rail.
@@ -189,16 +188,14 @@ ui_requirements: >
 
   - `bb_group.bb_group` — the group filter, through `bb_project.group_id`.
 
-  - `bb_team.bb_team` — the team column and filter, through
-  `bb_project.teams`.
+  - `bb_team.bb_team` — the team column and filter, through `bb_project.teams`.
 
 
   **Filters**: `group`, `project`, `team`, `state`, `workflow`, `assignee`,
   `priority`, `label`
 
 
-  **Not a filter**: the workspace — it switches globally in the shell
-  (BB-327).
+  **Not a filter**: the workspace — it switches globally in the shell (BB-327).
 
 
   **The eight facets are chosen in a collapsible sidebar, and what is chosen is
@@ -331,8 +328,8 @@ ui_requirements: >
   `designbook/design-system/action-pattern.md`, without variation. The inline
   edits in the inspector
 
-  commit on an explicit Save beneath them (BB-638), and `state` is
-  deliberately not among them — a property form cannot
+  commit on an explicit Save beneath them (BB-638), and `state` is deliberately
+  not among them — a property form cannot
 
   carry a confirmation, and with no transition surface there is nowhere for one
   to live at all. Where
@@ -367,8 +364,8 @@ ui_requirements: >
   exception.
 
 
-  **Open for BB-335**: the sample data is tagged with an entity-type name
-  where a section id
+  **Open for BB-335**: the sample data is tagged with an entity-type name where
+  a section id
 
   belongs, so no record is tagged for this section; the scenes below pin the
   record ids they select.
@@ -377,60 +374,37 @@ scenes:
     group: Screens
     section: tickets
     docs: >-
-      The tickets list inside the BB-330 shell (C1, C22). The content header
-      owns the icon-only primary add action — the POSITIVE side of BB-332's
-      conditional, because this screen can receive an addition and the shell
-      chrome deliberately carries none.
+      The tickets list inside the shell. The content header owns the primary add
+      action.
 
-      Beneath it the filters aside holds the eight facets of the section
-      contract down the leading edge, and its panel COLLAPSES: the Filters
-      heading is a real <summary> over a native <details>, so the controls can
-      be put away once they are set and the list takes the width back. It is the
-      one control on this screen that actually works when clicked, for the same
-      reason the handoff collapsible is — see the note at the bottom of this
-      docs block.
 
-      The selected-facet summary sits directly ABOVE THE ROWS, left-aligned with
-      the rows' leading edge, stating what the facets narrowed the list to:
-      Project is bakers.build Platform, State is either of working and review. Its meta
-      slot carries the BB-312 position indicator, which until this ticket
-      existed only in the TUI as countLabel(). The list below it is
-      `view.tickets`: the eight rows come from one view mapping as
-      `bb_theme:list` rows sharing the listing `pattern` — headline
-      identifier, title, state and priority; meta project, conductor and
-      updated; the assignee in the right-hand column. There is no column header:
-      ordering is the exposed "Sort by" dropdown (Updated, newest first by
-      default), depicted in the search toolbar directly above the results —
-      `filters` with `layout: bar`, a Title search beside a `form_label` "Sort
-      by" and its native `form_select` (BEF combines field and direction into
-      one `sort_bef_combine` select). The facets stay in the aside.
+      The filters aside holds the My work facets in the order the app renders
+      them: the
 
-      That summary spent the third iteration at the top of the aside and the
-      human moved it back out here at the fourth gate: it describes the results,
-      so it belongs above them rather than among the controls that produced it.
-      It renders in one place only — the same statement made twice in two
-      layouts is two things to keep in agreement.
+      Open / Closed / All switch, then Group, Project, Template, State, Parent,
+      Workflow, Created by, Priority and Labels. State counts the open tickets
 
-      This replaced a row of filter-bar pills. Choosing and summarising are two
-      jobs, and one pill row did both: with eight pills the row said what was
-      available and left the operator to read the current selection off the
-      pills themselves. The sidebar chooses and the summary states, each where
-      it belongs: the controls beside the list they narrow, the statement above
-      the rows it describes. The state facet shows the +N rendering that
-      multi-select gained in the same pass.
+      listed below and offers the quick choice "Only open states"; Parent offers
+      the tickets
 
-      There is no workspace facet: the workspace switches globally in the shell,
-      so filtering by it would offer to narrow the thing that already scopes the
-      whole screen. And nothing here is wired — no query runs, no URL is
-      written, and no filter set is saved.
+      that have sub-tickets, with their counts (the baa8 filter states). The
+      app's "Has
 
-      Note for whoever reviews this in Storybook: no pill opens on click.
-      Storybook never calls Drupal.attachBehaviors, so none of this theme's
-      behaviour runs on the review surface — every rule here is a property of
-      the markup, which is why the open states in these scenes are rendered from
-      props. The Filters heading is the exception and the reason it is one: it
-      collapses a native <details>, which needs no behaviour at all, so it is
-      the single control on this screen that a reviewer can genuinely operate.
+      sub-tickets" checkbox is not depicted: form_check gets its type from
+      Drupal attributes.
+
+
+      Above the rows the chosen-facet summary states what the list shows ("My
+      open tickets")
+
+      with the position indicator. The rows are `view.tickets` as the app's
+      views table:
+
+      Ticket (title, identifier, "by" owner, run summary and stall reason),
+      State, Conductor
+
+      and Updated, newest first. Nothing here is wired: no query runs and no
+      filter set is saved.
     items:
       - scene: design-system:shell
         with:
@@ -464,13 +438,26 @@ scenes:
                       label: Ticket facets
                     slots:
                       controls:
+                        - component: bb_theme:segmented_control
+                          props:
+                            label: Closed rows
+                            items:
+                              - label: Open
+                                url: '?'
+                                active: true
+                              - label: Closed
+                                url: '?closed=only'
+                                active: false
+                              - label: All
+                                url: '?closed=all'
+                                active: false
                         - component: bb_theme:option_picker
                           props:
                             variant: facet
                             name: group
                             label: Group
                             icon: settings
-                            aria_label: Filter by group. Currently any group.
+                            aria_label: Filter by group. Currently any.
                             id: filter-group
                             open: false
                           slots:
@@ -479,7 +466,6 @@ scenes:
                               props:
                                 multiple: false
                                 clearable: true
-                                clear_label: Any group
                                 options:
                                   - value: keytec
                                     label: keytec
@@ -487,104 +473,134 @@ scenes:
                                   - value: northwind
                                     label: Northwind
                                     selected: false
+                                clear_label: Any group
                         - component: bb_theme:option_picker
                           props:
                             variant: facet
                             name: project
                             label: Project
                             icon: dashboard
-                            aria_label: Filter by project. Currently bakers.build Platform.
+                            aria_label: Filter by project. Currently any.
                             id: filter-project
                             open: false
                             searchable: true
                             search_placeholder: Search projects
                             search_label: Search projects
-                            value_label: bakers.build Platform
-                            values:
-                              - bakers
                           slots:
                             options:
                               component: bb_theme:option_list
                               props:
                                 multiple: false
                                 clearable: true
-                                clear_label: Any project
                                 options:
                                   - value: bakers
                                     label: bakers.build Platform
-                                    selected: true
+                                    selected: false
                                   - value: northwind-shop
                                     label: Northwind Shop
                                     selected: false
+                                clear_label: Any project
                         - component: bb_theme:option_picker
                           props:
                             variant: facet
-                            name: team
-                            label: Team
-                            icon: team
-                            aria_label: Filter by team. Currently any team.
-                            id: filter-team
+                            name: template
+                            label: Template
+                            aria_label: Filter by template. Currently any.
+                            id: filter-template
                             open: false
+                            searchable: true
+                            search_placeholder: Search templates
+                            search_label: Search templates
                           slots:
                             options:
                               component: bb_theme:option_list
                               props:
                                 multiple: false
                                 clearable: true
-                                clear_label: Any team
-                                options:
-                                  - value: platform-crew
-                                    label: Platform crew
-                                    selected: false
-                                  - value: commerce-crew
-                                    label: Commerce crew
-                                    selected: false
+                                options: []
+                                clear_label: Any template
                         - component: bb_theme:option_picker
                           props:
                             variant: facet
                             name: state
                             label: State
                             icon: board
-                            aria_label: Filter by state. Currently working and review.
+                            aria_label: Filter by state. Currently any.
                             id: filter-state
                             open: false
                             multiple: true
-                            value_labels:
-                              - working
-                              - review
-                            values:
-                              - working
-                              - review
                           slots:
                             options:
                               component: bb_theme:option_list
                               props:
                                 multiple: true
                                 clearable: true
-                                clear_label: Any state
                                 options:
-                                  - value: qualification
-                                    label: qualification
-                                    selected: false
-                                  - value: plan
-                                    label: plan
-                                    selected: false
                                   - value: working
-                                    label: working
-                                    selected: true
-                                  - value: review
-                                    label: review
-                                    selected: true
-                                  - value: done
-                                    label: done
+                                    label: Working
                                     selected: false
+                                    count: '3'
+                                  - value: review
+                                    label: Review
+                                    selected: false
+                                    count: '3'
+                                  - value: qualification
+                                    label: Qualification
+                                    selected: false
+                                    count: '1'
+                                  - value: plan
+                                    label: Plan
+                                    selected: false
+                                    count: '1'
+                                input_name: state
+                                input_type: checkbox
+                                clear_label: Any state
+                                clear_url: '?closed=all'
+                                quick_choices:
+                                  - label: Only open states
+                                    values:
+                                      - qualification
+                                      - plan
+                                      - working
+                                      - review
+                        - component: bb_theme:option_picker
+                          props:
+                            variant: facet
+                            name: parent
+                            label: Parent
+                            aria_label: Filter by parent. Currently any.
+                            id: filter-parent
+                            open: false
+                            searchable: true
+                            search_placeholder: Search parents
+                            search_label: Search parents
+                          slots:
+                            options:
+                              component: bb_theme:option_list
+                              props:
+                                multiple: false
+                                clearable: true
+                                options:
+                                  - value: '2'
+                                    label: >-
+                                      BB-100 · Designbook coverage for core
+                                      bakers.build entities
+                                    selected: false
+                                    count: '3'
+                                  - value: '1'
+                                    label: >-
+                                      BB-142 · Add designbook entity view-mode
+                                      for bb_ticket
+                                    selected: false
+                                    count: '2'
+                                clear_label: Any parent
                         - component: bb_theme:option_picker
                           props:
                             variant: facet
                             name: workflow
                             label: Workflow
                             icon: run
-                            aria_label: Filter by workflow. Currently any workflow.
+                            aria_label: Filter by workflow. Currently any.
                             id: filter-workflow
                             open: false
                           slots:
@@ -593,20 +609,19 @@ scenes:
                               props:
                                 multiple: false
                                 clearable: true
-                                clear_label: Any workflow
                                 options:
                                   - value: bb_work
-                                    label: bb_work
-                                    description: Work — plan before working
+                                    label: Plan/Work/Review
                                     selected: false
+                                clear_label: Any workflow
                         - component: bb_theme:option_picker
                           props:
                             variant: facet
-                            name: assignee
-                            label: Assignee
+                            name: owner
+                            label: Created by
                             icon: user
-                            aria_label: Filter by assignee. Currently any assignee.
-                            id: filter-assignee
+                            aria_label: Filter by created by. Currently any.
+                            id: filter-owner
                             open: false
                             searchable: true
                             search_placeholder: Search people
@@ -617,7 +632,6 @@ scenes:
                               props:
                                 multiple: false
                                 clearable: true
-                                clear_label: Anyone
                                 options:
                                   - value: '1'
                                     label: Christian Wiedemann
@@ -628,12 +642,16 @@ scenes:
                                   - value: '3'
                                     label: Marieke van Dijk
                                     selected: false
+                                  - value: '4'
+                                    label: bakers.build agent
+                                    selected: false
+                                clear_label: Anyone
                         - component: bb_theme:option_picker
                           props:
                             variant: facet
                             name: priority
                             label: Priority
-                            aria_label: Filter by priority. Currently any priority.
+                            aria_label: Filter by priority. Currently any.
                             id: filter-priority
                             open: false
                             multiple: true
@@ -643,27 +661,27 @@ scenes:
                               props:
                                 multiple: true
                                 clearable: true
-                                clear_label: Any priority
                                 options:
                                   - value: '1'
                                     label: P1
-                                    description: High
                                     selected: false
+                                    description: High
                                   - value: '2'
                                     label: P2
-                                    description: Medium
                                     selected: false
+                                    description: Medium
                                   - value: '3'
                                     label: P3
-                                    description: Low
                                     selected: false
+                                    description: Low
+                                clear_label: Any priority
                         - component: bb_theme:option_picker
                           props:
                             variant: facet
                             name: label
                             label: Labels
                             icon: tag
-                            aria_label: Filter by label. Currently any label.
+                            aria_label: Filter by labels. Currently any.
                             id: filter-label
                             open: false
                             multiple: true
@@ -673,9 +691,6 @@ scenes:
                               props:
                                 multiple: true
                                 clearable: true
-                                clear_label: Any label
-                                creatable: true
-                                create_label: label
                                 options:
                                   - value: '1'
                                     label: backend
@@ -686,6 +701,9 @@ scenes:
                                   - value: '3'
                                     label: bug
                                     selected: false
+                                clear_label: Any label
+                                creatable: true
+                                create_label: label
                 main:
                   - component: bb_theme:filters
                     props:
@@ -746,42 +764,35 @@ scenes:
                   - component: bb_theme:active-filters
                     props:
                       label: Chosen facets
-                      empty_label: All tickets
-                      facets:
-                        - field: Project
-                          values:
-                            - bakers.build Platform
-                        - field: State
-                          values:
-                            - working
-                            - review
+                      empty_label: My open tickets
+                      facets: []
                     slots:
                       meta:
                         component: bb_theme:collection-position
                         props:
                           from: 1
                           to: 8
-                          total: 11
+                          total: 8
                           noun: tickets
                   - entity: view.tickets
                     view_mode: default
+                    record: 0
   - name: ticket-list (add action)
     group: Screens
     section: tickets
     docs: >-
-      The POSITIVE side of BB-332's D16 conditional, isolated: a screen that
-      CAN add, and therefore owns the add action itself. The `+` is icon-only,
+      The POSITIVE side of BB-332's D16 conditional, isolated: a screen that CAN
+      add, and therefore owns the add action itself. The `+` is icon-only,
       primary and right-aligned in the content header, and it opens the create
       dialog of the four scenes below.
 
       It is a BUTTON, deliberately — not a link to an add route. A create
       surface is a dialog in the shell's overlay slot precisely because a
       standalone route loses the list context (action-pattern.md, "Create and
-      edit surfaces"), so a `+` pointing at /bakers/ticket/add would
-      contradict the pattern it is supposed to demonstrate. Like the dialog's
-      own close control it carries no handler here: opening the dialog is
-      runtime work and sits on the same side of the boundary as modality and
-      focus trapping.
+      edit surfaces"), so a `+` pointing at /bakers/ticket/add would contradict
+      the pattern it is supposed to demonstrate. Like the dialog's own close
+      control it carries no handler here: opening the dialog is runtime work and
+      sits on the same side of the boundary as modality and focus trapping.
 
       Read this beside the Shell scene in design-system.scenes.yml, which is the
       negative side — a screen with no add action, and a shell whose chrome
@@ -838,6 +849,7 @@ scenes:
                 main:
                   - entity: view.tickets
                     view_mode: default
+                    record: 0
   - name: my-time
     group: Screens
     section: tickets
@@ -1477,10 +1489,10 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: >-
-                        BB-142 · Add designbook entity view-mode for
-                        bb_ticket
-                      description: bakers.build Platform · bb_work · claimed by cw-framework
+                      title: BB-142 · Add designbook entity view-mode for bb_ticket
+                      description: >-
+                        bakers.build Platform · bb_work · claimed by
+                        cw-framework
                   - component: bb_theme:summary-band
                     slots:
                       flow:
@@ -2115,10 +2127,10 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: >-
-                        BB-142 · Add designbook entity view-mode for
-                        bb_ticket
-                      description: bakers.build Platform · bb_work · claimed by cw-framework
+                      title: BB-142 · Add designbook entity view-mode for bb_ticket
+                      description: >-
+                        bakers.build Platform · bb_work · claimed by
+                        cw-framework
                 main:
                   - component: bb_theme:zone
                     props:
@@ -2201,10 +2213,10 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: >-
-                        BB-142 · Add designbook entity view-mode for
-                        bb_ticket
-                      description: bakers.build Platform · bb_work · claimed by cw-framework
+                      title: BB-142 · Add designbook entity view-mode for bb_ticket
+                      description: >-
+                        bakers.build Platform · bb_work · claimed by
+                        cw-framework
                 main:
                   - component: bb_theme:zone
                     props:
@@ -2325,10 +2337,10 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: >-
-                        BB-142 · Add designbook entity view-mode for
-                        bb_ticket
-                      description: bakers.build Platform · bb_work · claimed by cw-framework
+                      title: BB-142 · Add designbook entity view-mode for bb_ticket
+                      description: >-
+                        bakers.build Platform · bb_work · claimed by
+                        cw-framework
                 main:
                   - component: bb_theme:zone
                     props:
@@ -2440,10 +2452,10 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: >-
-                        BB-142 · Add designbook entity view-mode for
-                        bb_ticket
-                      description: bakers.build Platform · bb_work · claimed by cw-framework
+                      title: BB-142 · Add designbook entity view-mode for bb_ticket
+                      description: >-
+                        bakers.build Platform · bb_work · claimed by
+                        cw-framework
                 main:
                   - component: bb_theme:zone
                     props:
@@ -2551,10 +2563,10 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: >-
-                        BB-142 · Add designbook entity view-mode for
-                        bb_ticket
-                      description: bakers.build Platform · bb_work · claimed by cw-framework
+                      title: BB-142 · Add designbook entity view-mode for bb_ticket
+                      description: >-
+                        bakers.build Platform · bb_work · claimed by
+                        cw-framework
                 main:
                   - component: bb_theme:collapsible
                     props:
@@ -2643,9 +2655,9 @@ scenes:
       transition buttons and no tab row — and the INTERVENTIONS put where they
       act. The page header carries no buttons at all. Freeze ticket (bordered)
       and Cancel ticket sit in the inspector's intervention footer, below a
-      divider, as GitHub's issue sidebar ends. A Run history row only opens
-      its run (BAKERS-338): the state badge is the link and the whole row the
-      hit area, and Cancel run, Retry, Re-dispatch and the log live on the run
+      divider, as GitHub's issue sidebar ends. A Run history row only opens its
+      run (BAKERS-338): the state badge is the link and the whole row the hit
+      area, and Cancel run, Retry, Re-dispatch and the log live on the run
       detail.
 
 
@@ -2664,8 +2676,8 @@ scenes:
       mode: Run history is one composed `list` whose five items carry exactly
       the cells the teaser emits, each row linking to its run with no trailing
       action, and the handoffs are the two `event` nodes the comment mapping
-      emits. Entity references side by side in a scene slot are what contract
-      B5 forbids — a listing is a View or is rendered by its parent entity — so
+      emits. Entity references side by side in a scene slot are what contract B5
+      forbids — a listing is a View or is rendered by its parent entity — so
       restoring the `bb_ticket` route-bearer here is the follow-up.
 
 
@@ -2696,12 +2708,10 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: >-
-                        BB-142 · Add designbook entity view-mode for
-                        bb_ticket
+                      title: BB-142 · Add designbook entity view-mode for bb_ticket
                       description: >-
-                        bakers.build Platform · bb_work · claimed by cw-framework ·
-                        frozen 2 minutes ago
+                        bakers.build Platform · bb_work · claimed by
+                        cw-framework · frozen 2 minutes ago
                   - component: bb_theme:summary-band
                     slots:
                       flow:
@@ -2781,24 +2791,24 @@ scenes:
                         props:
                           body: >-
                             <p>We need a <strong>full</strong> view-mode render
-                            for <code>bb_ticket</code> so designers can
-                            preview ticket detail layouts without hitting live
-                            Drupal data. The render has to stay faithful to what
-                            Drupal produces, so it is built from the same
-                            mapping the site uses rather than from a
-                            hand-written fixture.</p><p>Scope includes the
-                            state-flow bar, the comment timeline, and reference
-                            chips for labels, parent and blockers. Each of those
-                            reads a different entity, so the sample data has to
-                            cover every reference the full view mode reaches,
-                            not only the ticket itself.</p><ul><li>Render the
-                            state-flow bar from the workflow
-                            states</li><li>Group the comment timeline by
-                            type</li><li>Link every related ticket by
-                            identifier</li></ul><p>Out of scope: editing from
-                            the preview, and any run-history change. Both are
-                            tracked separately and must not be pulled in here,
-                            because the preview is read-only by design.</p>
+                            for <code>bb_ticket</code> so designers can preview
+                            ticket detail layouts without hitting live Drupal
+                            data. The render has to stay faithful to what Drupal
+                            produces, so it is built from the same mapping the
+                            site uses rather than from a hand-written
+                            fixture.</p><p>Scope includes the state-flow bar,
+                            the comment timeline, and reference chips for
+                            labels, parent and blockers. Each of those reads a
+                            different entity, so the sample data has to cover
+                            every reference the full view mode reaches, not only
+                            the ticket itself.</p><ul><li>Render the state-flow
+                            bar from the workflow states</li><li>Group the
+                            comment timeline by type</li><li>Link every related
+                            ticket by identifier</li></ul><p>Out of scope:
+                            editing from the preview, and any run-history
+                            change. Both are tracked separately and must not be
+                            pulled in here, because the preview is read-only by
+                            design.</p>
                           clamp: true
                   - component: bb_theme:zone
                     props:
@@ -3391,7 +3401,8 @@ scenes:
                 body: >-
                   <p class="m-0 text-body text-text leading-normal">The ticket
                   becomes cancelled and cannot be reopened. Run
-                  <strong>#25</strong> on <strong>srv01-bakers</strong> stops.</p>
+                  <strong>#25</strong> on <strong>srv01-bakers</strong>
+                  stops.</p>
                 actions:
                   - component: bb_theme:button
                     props:
@@ -3408,10 +3419,10 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: >-
-                        BB-142 · Add designbook entity view-mode for
-                        bb_ticket
-                      description: bakers.build Platform · bb_work · claimed by cw-framework
+                      title: BB-142 · Add designbook entity view-mode for bb_ticket
+                      description: >-
+                        bakers.build Platform · bb_work · claimed by
+                        cw-framework
                   - component: bb_theme:summary-band
                     slots:
                       flow:
@@ -3485,24 +3496,24 @@ scenes:
                         props:
                           body: >-
                             <p>We need a <strong>full</strong> view-mode render
-                            for <code>bb_ticket</code> so designers can
-                            preview ticket detail layouts without hitting live
-                            Drupal data. The render has to stay faithful to what
-                            Drupal produces, so it is built from the same
-                            mapping the site uses rather than from a
-                            hand-written fixture.</p><p>Scope includes the
-                            state-flow bar, the comment timeline, and reference
-                            chips for labels, parent and blockers. Each of those
-                            reads a different entity, so the sample data has to
-                            cover every reference the full view mode reaches,
-                            not only the ticket itself.</p><ul><li>Render the
-                            state-flow bar from the workflow
-                            states</li><li>Group the comment timeline by
-                            type</li><li>Link every related ticket by
-                            identifier</li></ul><p>Out of scope: editing from
-                            the preview, and any run-history change. Both are
-                            tracked separately and must not be pulled in here,
-                            because the preview is read-only by design.</p>
+                            for <code>bb_ticket</code> so designers can preview
+                            ticket detail layouts without hitting live Drupal
+                            data. The render has to stay faithful to what Drupal
+                            produces, so it is built from the same mapping the
+                            site uses rather than from a hand-written
+                            fixture.</p><p>Scope includes the state-flow bar,
+                            the comment timeline, and reference chips for
+                            labels, parent and blockers. Each of those reads a
+                            different entity, so the sample data has to cover
+                            every reference the full view mode reaches, not only
+                            the ticket itself.</p><ul><li>Render the state-flow
+                            bar from the workflow states</li><li>Group the
+                            comment timeline by type</li><li>Link every related
+                            ticket by identifier</li></ul><p>Out of scope:
+                            editing from the preview, and any run-history
+                            change. Both are tracked separately and must not be
+                            pulled in here, because the preview is read-only by
+                            design.</p>
                           clamp: true
                   - component: bb_theme:zone
                     props:
@@ -4074,9 +4085,9 @@ scenes:
       because it decides the whole state flow, the remaining properties as one
       wrapping row of pills, no visible label anywhere, exactly one submit plus
       cancel — and what this scene adds is rule 8 doing its actual job: the
-      context picker in the dialog head is pre-filled with bakers.build Platform,
-      because that is the project the list behind the dialog is scoped to.
-      Context is resolved, not routed.
+      context picker in the dialog head is pre-filled with bakers.build
+      Platform, because that is the project the list behind the dialog is scoped
+      to. Context is resolved, not routed.
 
       There is no assignee pill: an assignee follows from the conductor, so
       asking for it separately would be a redundant decision taken at the moment
@@ -4112,6 +4123,7 @@ scenes:
                 main:
                   - entity: view.tickets
                     view_mode: default
+                    record: 0
           overlay:
             - component: bb_theme:dialog
               props:
@@ -4302,14 +4314,14 @@ scenes:
     section: tickets
     docs: >-
       The create dialog as it opens, centered in the shell's overlay slot (C1),
-      on Linear's widget grammar (BB-332 D14 — the human rejected that
-      ticket's first iteration labelled form at its own approval gate). Two
-      borderless text lines carry the title and the description in their
-      placeholders, and the three remaining properties sit beneath them as one
-      wrapping row of pills: parent, conductor, labels. There are NO visible
-      labels anywhere — each pill shows the field name, and the value beside it
-      once one is set — so every control names itself for assistive technology
-      through an aria-label instead.
+      on Linear's widget grammar (BB-332 D14 — the human rejected that ticket's
+      first iteration labelled form at its own approval gate). Two borderless
+      text lines carry the title and the description in their placeholders, and
+      the three remaining properties sit beneath them as one wrapping row of
+      pills: parent, conductor, labels. There are NO visible labels anywhere —
+      each pill shows the field name, and the value beside it once one is set —
+      so every control names itself for assistive technology through an
+      aria-label instead.
 
       WORKFLOW IS NOT IN THE PILL ROW AT ALL. It sits on its own separated row
       directly beneath the head, above the title line, because it is not a peer
@@ -4319,11 +4331,11 @@ scenes:
       first in a row still reads as "the first of these", and it is not one of
       these (BB-332 D16).
 
-      It is deliberately NOT in the head breadcrumb either. bakers.build > Feature > New
-      ticket was considered and rejected: the head already carries the context
-      picker, and two pickers in one breadcrumb read as a single compound
-      control rather than as two independent choices. The head says WHERE this
-      acts; the workflow row says WHAT KIND of thing it is.
+      It is deliberately NOT in the head breadcrumb either. bakers.build >
+      Feature > New ticket was considered and rejected: the head already carries
+      the context picker, and two pickers in one breadcrumb read as a single
+      compound control rather than as two independent choices. The head says
+      WHERE this acts; the workflow row says WHAT KIND of thing it is.
 
       There is NO assignee pill. An assignee follows from the conductor, so a
       second control for it would be a redundant decision at exactly the moment
@@ -4369,6 +4381,7 @@ scenes:
                 main:
                   - entity: view.tickets
                     view_mode: default
+                    record: 0
           overlay:
             - component: bb_theme:dialog
               props:
@@ -4583,6 +4596,7 @@ scenes:
                 main:
                   - entity: view.tickets
                     view_mode: default
+                    record: 0
           overlay:
             - component: bb_theme:dialog
               props:
@@ -4794,8 +4808,8 @@ scenes:
       name, Project, and asks; the message names the missing value and points at
       the control rather than telling the operator to navigate away.
 
-      BB-420 TASK 34 MOVED THE CONTROL AGAIN, out of the dialog's head and
-      into the peer pill row beside a new `team` field — "sowohl team als auch
+      BB-420 TASK 34 MOVED THE CONTROL AGAIN, out of the dialog's head and into
+      the peer pill row beside a new `team` field — "sowohl team als auch
       projekt soll eine pille sein" was the operator's own instruction. The
       state this scene depicts did not go with it: a required value can still be
       missing, the operator can still resolve it without leaving the dialog, and
@@ -4854,6 +4868,7 @@ scenes:
                 main:
                   - entity: view.tickets
                     view_mode: default
+                    record: 0
           overlay:
             - component: bb_theme:dialog
               props:
@@ -5324,10 +5339,10 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: >-
-                        BB-142 · Add designbook entity view-mode for
-                        bb_ticket
-                      description: bakers.build Platform · bb_work · claimed by cw-framework
+                      title: BB-142 · Add designbook entity view-mode for bb_ticket
+                      description: >-
+                        bakers.build Platform · bb_work · claimed by
+                        cw-framework
                   - component: bb_theme:summary-band
                     slots:
                       flow:
@@ -5640,9 +5655,9 @@ scenes:
               slots:
                 body: >-
                   <p class="m-0 text-body text-text leading-normal">Cancel
-                  <strong>BB-142</strong>. The ticket is discarded, its open
-                  run on <strong>cw-framework</strong> is retired, and no
-                  further agent work is dispatched for it. Its branch
+                  <strong>BB-142</strong>. The ticket is discarded, its open run
+                  on <strong>cw-framework</strong> is retired, and no further
+                  agent work is dispatched for it. Its branch
                   <code>bakers/bb-142-designbook-entity-view-mode</code> and
                   everything already pushed to it stay where they are.</p>
                 actions:
@@ -5659,19 +5674,19 @@ scenes:
     group: Screens
     section: tickets
     docs: >-
-      The project Runs tab LISTING (BB-592), the route
-      `view.runs.project_runs`. One list row per run through the `view.runs`
-      mapping and the shared listing `pattern`: headline = the ticket identifier
-      (it links to the ticket, because a run has no detail surface), the run
-      state and the state it started from ("From"); meta = conductor, agent and
-      start time ("Started"); right = the duration ("Took", with an explicit `s`
-      unit — a zero duration reads "0 s", an absent one a faint dash). There is
-      no column header: ordering is the exposed "Sort by" dropdown (Started,
-      newest first by default), depicted in the search toolbar directly above
-      the rows — `filters` with `layout: bar`, a Title search beside a
-      `form_label` "Sort by" and its native `form_select` (one
-      `sort_bef_combine` select). The run STATISTICS for the same project are
-      `project-detail-runs` in the projects section.
+      The project Runs tab LISTING (BB-592), the route `view.runs.project_runs`.
+      One list row per run through the `view.runs` mapping and the shared
+      listing `pattern`: headline = the ticket identifier (it links to the
+      ticket, because a run has no detail surface), the run state and the state
+      it started from ("From"); meta = conductor, agent and start time
+      ("Started"); right = the duration ("Took", with an explicit `s` unit — a
+      zero duration reads "0 s", an absent one a faint dash). There is no column
+      header: ordering is the exposed "Sort by" dropdown (Started, newest first
+      by default), depicted in the search toolbar directly above the rows —
+      `filters` with `layout: bar`, a Title search beside a `form_label` "Sort
+      by" and its native `form_select` (one `sort_bef_combine` select). The run
+      STATISTICS for the same project are `project-detail-runs` in the projects
+      section.
     items:
       - scene: design-system:shell
         with:
@@ -5683,7 +5698,9 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: Project runs
-                      description: bakers.build Platform · every run of this project's tickets
+                      description: >-
+                        bakers.build Platform · every run of this project's
+                        tickets
                     slots:
                       tabs:
                         component: bb_theme:tabs
@@ -5803,10 +5820,9 @@ scenes:
 
       The shell is REFERENCED rather than inlined, and the band and inspector
       are aliased rather than retyped, exactly as `ticket-cancel` beside it
-      does. BB-336's D1 originally copied the chrome because a referenced
-      scene could not take an overlay without printing a literal placeholder;
-      BB-378 removed that constraint along with `page`, so the workaround goes
-      with it.
+      does. BB-336's D1 originally copied the chrome because a referenced scene
+      could not take an overlay without printing a literal placeholder; BB-378
+      removed that constraint along with `page`, so the workaround goes with it.
 
       Nothing opens or closes this. `open: true` is a prop; modality, the focus
       trap and Escape belong to the ticket that makes these dialogs interactive.
@@ -5819,10 +5835,10 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: >-
-                        BB-142 · Add designbook entity view-mode for
-                        bb_ticket
-                      description: bakers.build Platform · bb_work · claimed by cw-framework
+                      title: BB-142 · Add designbook entity view-mode for bb_ticket
+                      description: >-
+                        bakers.build Platform · bb_work · claimed by
+                        cw-framework
                   - component: bb_theme:ticket_status_band
                     slots:
                       flow:
@@ -6114,8 +6130,8 @@ scenes:
     docs: >-
       The ticket-relative canonical run page. It is a SCREEN, not an overlay:
       the scene owns the canvas, the page_header (breadcrumb, title, Overview
-      tab) and the inspector. `bb_run.bb_run` `full` emits only the
-      left-column body — latest ticket summary, then one newest run activity.
+      tab) and the inspector. `bb_run.bb_run` `full` emits only the left-column
+      body — latest ticket summary, then one newest run activity.
 
       Breadcrumb is Workspace → Ticket → current Run, inside the shared header,
       not a Drupal breadcrumb region. Linked parents, unlinked current crumb.
@@ -6677,10 +6693,9 @@ scenes:
     section: tickets
     docs: >-
       Canonical comment page inside the workspace shell. The scene owns the
-      canvas, the page_header and the inspector. `bb_comment.bb_comment`
-      `full` emits only the event. Ticket and previous/next sit in the
-      inspector. Breadcrumb is Workspace → Ticket → current Comment. Overlay is
-      empty.
+      canvas, the page_header and the inspector. `bb_comment.bb_comment` `full`
+      emits only the event. Ticket and previous/next sit in the inspector.
+      Breadcrumb is Workspace → Ticket → current Comment. Overlay is empty.
     items:
       - scene: design-system:shell
         with:
@@ -6764,10 +6779,9 @@ scenes:
     section: tickets
     docs: >-
       Canonical comment page inside the workspace shell. The scene owns the
-      canvas, the page_header and the inspector. `bb_comment.bb_comment`
-      `full` emits only the event. Ticket and previous/next sit in the
-      inspector. Breadcrumb is Workspace → Ticket → current Comment. Overlay is
-      empty.
+      canvas, the page_header and the inspector. `bb_comment.bb_comment` `full`
+      emits only the event. Ticket and previous/next sit in the inspector.
+      Breadcrumb is Workspace → Ticket → current Comment. Overlay is empty.
     items:
       - scene: design-system:shell
         with:
@@ -6848,10 +6862,9 @@ scenes:
     section: tickets
     docs: >-
       Canonical comment page inside the workspace shell. The scene owns the
-      canvas, the page_header and the inspector. `bb_comment.bb_comment`
-      `full` emits only the event. Ticket and previous/next sit in the
-      inspector. Breadcrumb is Workspace → Ticket → current Comment. Overlay is
-      empty.
+      canvas, the page_header and the inspector. `bb_comment.bb_comment` `full`
+      emits only the event. Ticket and previous/next sit in the inspector.
+      Breadcrumb is Workspace → Ticket → current Comment. Overlay is empty.
     items:
       - scene: design-system:shell
         with:
@@ -6932,10 +6945,9 @@ scenes:
     section: tickets
     docs: >-
       Canonical comment page inside the workspace shell. The scene owns the
-      canvas, the page_header and the inspector. `bb_comment.bb_comment`
-      `full` emits only the event. Ticket and previous/next sit in the
-      inspector. Breadcrumb is Workspace → Ticket → current Comment. Overlay is
-      empty.
+      canvas, the page_header and the inspector. `bb_comment.bb_comment` `full`
+      emits only the event. Ticket and previous/next sit in the inspector.
+      Breadcrumb is Workspace → Ticket → current Comment. Overlay is empty.
     items:
       - scene: design-system:shell
         with:
@@ -7016,10 +7028,9 @@ scenes:
     section: tickets
     docs: >-
       Canonical comment page inside the workspace shell. The scene owns the
-      canvas, the page_header and the inspector. `bb_comment.bb_comment`
-      `full` emits only the event. Ticket and previous/next sit in the
-      inspector. Breadcrumb is Workspace → Ticket → current Comment. Overlay is
-      empty.
+      canvas, the page_header and the inspector. `bb_comment.bb_comment` `full`
+      emits only the event. Ticket and previous/next sit in the inspector.
+      Breadcrumb is Workspace → Ticket → current Comment. Overlay is empty.
     items:
       - scene: design-system:shell
         with:
@@ -7089,11 +7100,12 @@ scenes:
       rendered as markup.
 
       Every figure keeps the shape its `display` kind declares, and each kind is
-      one component — `stat-windows` for three trailing totals, `stat-comparison`
-      for the daily series, `stat-ratio` for a derived quotient, `stat-breakdown`
-      for a per-axis split. Four strict schemas rather than one lax one, because
-      an invalid SDC prop is dropped silently and a figure that arrives without
-      its data must fail visibly instead of rendering an empty box.
+      one component — `stat-windows` for three trailing totals,
+      `stat-comparison` for the daily series, `stat-ratio` for a derived
+      quotient, `stat-breakdown` for a per-axis split. Four strict schemas
+      rather than one lax one, because an invalid SDC prop is dropped silently
+      and a figure that arrives without its data must fail visibly instead of
+      rendering an empty box.
 
       The ratio's values are NOT computed here. The server divides and formats
       them, em-dash included, so the terminal and the browser cannot drift; this
