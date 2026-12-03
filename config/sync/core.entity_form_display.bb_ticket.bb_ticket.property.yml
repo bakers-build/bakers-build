@@ -84,6 +84,14 @@ content:
       note_prefix: ''
       note_suffix: ''
     third_party_settings: {  }
+  origin:
+    type: string_textfield
+    weight: 7
+    region: content
+    settings:
+      size: 60
+      placeholder: 'https://…'
+    third_party_settings: {  }
   parent_id:
     type: bb_picker
     weight: 5
@@ -208,7 +216,6 @@ hidden:
   links: true
   metrics: true
   number: true
-  origin: true
   owner_user_id: true
   project_id: true
   referenced_tickets: true

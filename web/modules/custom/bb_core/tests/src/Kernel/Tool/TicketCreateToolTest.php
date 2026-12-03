@@ -143,6 +143,36 @@ final class TicketCreateToolTest extends BakersToolTestBase {
   }
 
   /**
+   * A given origin is stored trimmed and returned; a blank one stores none.
+   */
+  public function testCreatesWithOrigin(): void {
+    $values = ['title' => 'From Jira', 'workflow' => 'bb_work', 'project' => $this->project->uuid()];
+    $repository = $this->container->get('entity.repository');
+    $out = $this->outputs($this->runTool('bakers_ticket_create', $values + ['origin' => ' https://jira.example.com/browse/LE-7 ']));
+    self::assertSame('https://jira.example.com/browse/LE-7', $out['origin']);
+    $stored = $repository->loadEntityByUuid('bb_ticket', $out['id']);
+    self::assertInstanceOf(BbTicketInterface::class, $stored);
+    self::assertSame('https://jira.example.com/browse/LE-7', $stored->get('origin')->value);
+    $blank = $repository->loadEntityByUuid('bb_ticket', $this->outputs($this->runTool('bakers_ticket_create', $values + ['origin' => '  ']))['id']);
+    self::assertInstanceOf(BbTicketInterface::class, $blank);
+    self::assertTrue($blank->get('origin')->isEmpty());
+  }
+
+  /**
+   * An origin that is no absolute http(s) URL creates nothing.
+   */
+  public function testInvalidOriginCreatesNothing(): void {
+    $before = $this->ticketCount();
+    $this->assertFailure($this->runTool('bakers_ticket_create', [
+      'title' => 'Never',
+      'workflow' => 'bb_work',
+      'project' => $this->project->uuid(),
+      'origin' => 'ftp://x.example/1',
+    ]), 'Origin must be a full http or https URL of at most 2048 characters.');
+    self::assertSame($before, $this->ticketCount());
+  }
+
+  /**
    * A negative time estimate creates nothing.
    */
   public function testNegativeTimeEstimateIsRefused(): void {

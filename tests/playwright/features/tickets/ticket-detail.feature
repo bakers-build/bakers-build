@@ -96,11 +96,17 @@ Feature: The ticket detail screen is one canvas inside the shell's island
 
   # AC 6's grouping, observed on the surface rather than on the grouper. BB-142
   # carries six links spanning mr, ci, report, design, ddev and chat — so all
-  # four groups have rows. An empty group must be ABSENT, which is what the
-  # exact list asserts; TicketLinkGroupsTest covers a ticket without one.
+  # four groups have rows, and its origin adds the Origin group first. An
+  # empty group must be ABSENT, which is what the exact list asserts;
+  # TicketLinkGroupsTest covers a ticket without one.
   Scenario: The link groups that have rows are shown
     When I visit the ticket "BB-142"
-    Then the band shows exactly the link groups "Code, Test results, Try it yourself, More"
+    Then the band shows exactly the link groups "Origin, Code, Test results, Try it yourself, More"
+
+  # The origin is the issue the work came from, linked as itself.
+  Scenario: The origin is a link in its own group
+    When I visit the ticket "BB-142"
+    Then the link group "Origin" has a row for "https://gitlab.example.com/bakers/bakers/-/issues/142" with the icon "link"
 
   # A Slack thread permalink is a chat link: listed under More, with the inbox
   # icon, not the doc icon.

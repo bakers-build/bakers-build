@@ -158,3 +158,31 @@ Feature: Ticket properties save each pick on their own
     And I am logged in as the account "north-guest"
     When I visit the ticket "BB-142"
     Then the Properties show the estimate "6h 30m" without an input
+
+  # The origin writes run on BB-146: ticket-detail.feature reads BB-142's origin
+  # from another worker at the same time.
+  Scenario: The origin is typed as a URL, saved on its own and cleared
+    Given I visit the ticket "BB-146"
+    And I remember the inline properties for cleanup
+    When I type the inline origin "https://github.com/acme/app/issues/7"
+    Then the inline origin save succeeds without navigation
+    When I reload the page
+    Then the inline origin is "https://github.com/acme/app/issues/7"
+    When I type the inline origin ""
+    Then the inline origin save succeeds without navigation
+    When I reload the page
+    Then the inline origin is ""
+
+  Scenario: An origin that is no http or https URL is refused and kept for correction
+    Given I visit the ticket "BB-146"
+    And I remember the inline properties for cleanup
+    When I type the inline origin "ftp://example.com/1"
+    Then the inline origin says "Enter a full http or https URL."
+    And the inline origin is "ftp://example.com/1"
+    When I reload the page
+    Then the inline origin is "https://gitlab.example.com/bakers/bakers/-/issues/146"
+
+  Scenario: A reader without edit rights sees the origin but cannot change it
+    Given I am logged in as the account "north-guest"
+    When I visit the ticket "BB-142"
+    Then the Properties show the origin "https://gitlab.example.com/bakers/bakers/-/issues/142" without an input

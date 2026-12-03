@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "@bakers-build/addon-runtime-microsandbox options",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "readPaths": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^/" },
+      "default": [],
+      "description": "Additional absolute host paths mounted read-only in the VM. Never grant the host root or the operator home."
+    },
+    "shared": {
+      "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/shared"
+    },
+    "msbHome": {
+      "type": "string",
+      "pattern": "^/",
+      "description": "msb's state directory (images, sandboxes); default $MSB_HOME. No ancestor may be group- or world-writable."
+    }
+  }
+}
