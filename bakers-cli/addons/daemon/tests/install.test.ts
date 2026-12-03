@@ -1,9 +1,12 @@
 import {
+  chmodSync,
   existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,6 +48,14 @@ describe('daemon install/uninstall/status', () => {
         TMPDIR: '/tmp/u',
         BAKERS_HOME: '/home/u/.bakers',
         SECRET_TOKEN: 'no',
+        BAKERS_CONDUCTOR: 'other',
+        BAKERS_CONDUCTOR_CONFIG: '/w/x.config.js',
+        BAKERS_CONDUCTOR_LOG: 'silent',
+        BAKERS_CONDUCTOR_TOKEN: 'run-secret',
+        BAKERS_CONDUCTOR_URL: 'http://run',
+        BAKERS_RUN_UUID: 'run-1',
+        BAKERS_RESTART_SINCE: '1',
+        BAKERS_SUPERVISED: '1',
       },
       uid: 501,
       bakersBin: '/opt/bakers/bin/bakers',
@@ -80,6 +91,9 @@ describe('daemon install/uninstall/status', () => {
     expect(text).toContain('Environment="BAKERS_HOME=/home/u/.bakers"');
     expect(text).toContain('Environment="TMPDIR=/tmp/u"');
     expect(text).not.toContain('SECRET_TOKEN');
+    // Run- and process-scoped variables would mislead the daemon and its children.
+    expect(text.match(/^Environment=/gm)).toHaveLength(4);
+    expect(statSync(unit()).mode & 0o777).toBe(0o600);
     expect(result.hint).toContain('loginctl enable-linger $USER');
     expect(state()).toEqual({
       installed: true,
@@ -141,7 +155,10 @@ describe('daemon install/uninstall/status', () => {
       throw new Error('no machine id');
     };
     await expect(install(deps)).rejects.toThrow(/machine id/);
-    await expect(status(deps)).rejects.toThrow(/machine id/);
+    expect(await status(deps)).toMatchObject({
+      conductors: [],
+      error: 'no machine id',
+    });
     expect(calls).toEqual([]);
     expect(existsSync(deps.home)).toBe(false);
   });
@@ -202,6 +219,22 @@ describe('daemon install/uninstall/status', () => {
         { id: 'c1', label: 'one', project: 'p', workspace_root: '/w/one' },
       ],
     });
+  });
+
+  it('reinstall tightens an existing unit file to the owner', async () => {
+    await install(deps);
+    writeFileSync(unit(), 'old', { mode: 0o644 });
+    await install(deps);
+    expect(statSync(unit()).mode & 0o777).toBe(0o600);
+  });
+
+  it('replaces the state file through a rename, leaving no temp file', async () => {
+    await install(deps);
+    // Only a rename replaces a file that cannot be written in place.
+    chmodSync(deps.statePath, 0o444);
+    await uninstall(deps);
+    expect(state().installed).toBe(false);
+    expect(readdirSync(join(root, 'bakers'))).toEqual(['daemon.json']);
   });
 
   it('status still answers when the server is unreachable', async () => {

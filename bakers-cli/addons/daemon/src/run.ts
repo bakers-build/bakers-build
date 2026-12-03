@@ -11,7 +11,7 @@ import type {
   DetachedSpawnRequest,
 } from '@bakers-build/conductor';
 import { configHomeOf, UNKNOWN_VERSION } from '@bakers-build/core';
-import { writeState } from './install.js';
+import { RUN_SCOPED, writeState } from './install.js';
 import { nextDelay, selectToStart } from './select.js';
 
 export type RunDeps = {
@@ -75,6 +75,7 @@ export async function run(d: RunDeps): Promise<void> {
   // Until a signal records a shutdown, a crash must read as one that keeps the markers.
   writeState(d.statePath, { pid: d.pid, last_exit: 'restart' });
   const startVersion = d.readVersion();
+  let lastVersion: string | undefined;
   /** Conductor id → pid of the live child this daemon started. */
   const children = new Map<string, number>();
   /** Conductor id → pid of its last child that exited; its row may still show it alive. */
@@ -133,7 +134,14 @@ export async function run(d: RunDeps): Promise<void> {
           '--no-update-check',
         ],
         cwd: row.workspaceRoot,
-        env: { ...d.env, BAKERS_CONDUCTOR_LOG: 'file', BAKERS_SUPERVISED: '1' },
+        // The argv alone selects the conductor; the daemon's own run variables do not leak.
+        env: {
+          ...Object.fromEntries(
+            Object.entries(d.env).filter(([k]) => !RUN_SCOPED.includes(k)),
+          ),
+          BAKERS_CONDUCTOR_LOG: 'file',
+          BAKERS_SUPERVISED: '1',
+        },
         logPath: join(configHomeOf(row.workspaceRoot), 'log.txt'),
       });
       const startedAt = d.now();
@@ -159,7 +167,14 @@ export async function run(d: RunDeps): Promise<void> {
 
   const selectAndStart = async () => {
     const version = d.readVersion();
-    if (version !== UNKNOWN_VERSION && version !== startVersion) {
+    const previous = lastVersion;
+    lastVersion = version;
+    // A half-written install reads differently on the next pass, as in the conductor.
+    if (
+      version !== UNKNOWN_VERSION &&
+      version !== startVersion &&
+      version === previous
+    ) {
       d.log(`bakers daemon: CLI version changed ${startVersion} → ${version}`);
       finish('restart', 1);
       return;
@@ -181,6 +196,7 @@ export async function run(d: RunDeps): Promise<void> {
       firstPass,
       exists: existsSync,
       // A live child counts too: its row may not show it yet.
+      // shortcut: a daemon restart between spawn and the child's first heartbeat can start a duplicate, add an exclusive lock in .bakers when that shows up
       running: (r) =>
         children.has(r.id) ||
         (!(exited.has(r.id) && r.lastPid === exited.get(r.id)) &&

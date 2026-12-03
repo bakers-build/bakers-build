@@ -12,6 +12,8 @@ describe('systemdUnit', () => {
   it('runs the daemon with restart and process kill mode', () => {
     expect(u).toContain('ExecStart="/usr/bin/bakers" daemon run');
     expect(u).toContain('Restart=always');
+    // A fast exit loop must not hit the default start limit.
+    expect(u).toContain('RestartSec=10');
     expect(u).toContain('KillMode=process');
     expect(u).toContain('WantedBy=default.target');
   });

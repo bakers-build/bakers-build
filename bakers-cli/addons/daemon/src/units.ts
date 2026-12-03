@@ -19,6 +19,8 @@ export function systemdUnit(o: UnitOpts): string {
     // systemd expands $VAR in ExecStart only; $$ is the literal dollar.
     `ExecStart=${systemdQuote(o.bakersBin.replace(/\$/g, '$$$$'))} daemon run`,
     'Restart=always',
+    // Without a delay a fast exit loop hits the start limit and the unit stays failed.
+    'RestartSec=10',
     'KillMode=process',
     ...env,
     '',

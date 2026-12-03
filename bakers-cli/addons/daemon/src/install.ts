@@ -3,9 +3,11 @@
 // injected, so tests run on any OS without systemd or launchd.
 
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -62,14 +64,26 @@ function unitPath(d: DaemonDeps): string {
   );
 }
 
-/** PATH, HOME, TMPDIR and every BAKERS_* variable of the installing shell. */
+/** Scoped to one run, conductor or process: never baked into the unit or passed to a child. */
+export const RUN_SCOPED = [
+  'BAKERS_CONDUCTOR',
+  'BAKERS_CONDUCTOR_CONFIG',
+  'BAKERS_CONDUCTOR_LOG',
+  'BAKERS_CONDUCTOR_TOKEN',
+  'BAKERS_CONDUCTOR_URL',
+  'BAKERS_RESTART_SINCE',
+  'BAKERS_RUN_UUID',
+  'BAKERS_SUPERVISED',
+];
+
+/** PATH, HOME, TMPDIR and the machine-wide BAKERS_* variables of the installing shell. */
 function unitEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return Object.fromEntries(
     Object.entries(env).filter(
       (e): e is [string, string] =>
         e[1] !== undefined &&
         (['PATH', 'HOME', 'TMPDIR'].includes(e[0]) ||
-          e[0].startsWith('BAKERS_')),
+          (e[0].startsWith('BAKERS_') && !RUN_SCOPED.includes(e[0]))),
     ),
   );
 }
@@ -80,7 +94,10 @@ export function writeState(path: string, patch: Record<string, unknown>): void {
     prev = JSON.parse(readFileSync(path, 'utf8'));
   } catch {}
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify({ ...prev, ...patch })}\n`);
+  // A reader never sees a half-written file.
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify({ ...prev, ...patch })}\n`);
+  renameSync(tmp, path);
 }
 
 export async function status(
@@ -89,12 +106,14 @@ export async function status(
 ): Promise<DaemonStatus> {
   const unit = unitPath(d);
   let error: string | undefined;
+  let hostKey = '';
   try {
     rows ??= await d.conductors();
+    hostKey = await d.hostKey();
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
+    rows = [];
   }
-  const hostKey = await d.hostKey();
   const managed = selectToStart(rows ?? [], {
     hostKey,
     firstPass: true,
@@ -126,7 +145,10 @@ export async function install(d: DaemonDeps): Promise<DaemonStatus> {
   writeFileSync(
     unit,
     d.platform === 'linux' ? systemdUnit(opts) : launchdPlist(opts),
+    { mode: 0o600 },
   );
+  // The mode above applies to a new file only; a reinstall keeps the old one.
+  chmodSync(unit, 0o600);
   // Before the service starts, so the daemon's own pid write is not overwritten.
   writeState(d.statePath, {
     installed: true,

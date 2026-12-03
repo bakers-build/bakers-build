@@ -36,6 +36,7 @@ export async function machineRemote(
     connection.config_path,
   );
   // A remote reads only the connection half of the config; no project is selected.
+  // shortcut: one site per daemon, take a site list when a machine serves several sites
   return plugin.createRemote({
     site: connection.site,
     plugins: connection.plugins,

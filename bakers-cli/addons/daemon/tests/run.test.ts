@@ -319,12 +319,45 @@ describe('bakers daemon run', () => {
     expect(started()).toEqual(['one']);
   });
 
-  it('a new CLI version records a restart and exits non-zero', async () => {
+  it('a new CLI version read twice records a restart and exits non-zero', async () => {
     await run(deps);
     version = '1.1.0';
     await advance(30_000);
+    expect(exitCodes).toEqual([]);
+    await advance(30_000);
     expect(exitCodes).toEqual([1]);
     expect(state()).toMatchObject({ pid: null, last_exit: 'restart' });
+  });
+
+  it('ignores a half-written install: one new read, then the old one again', async () => {
+    await run(deps);
+    version = '1.1.0';
+    await advance(30_000);
+    version = '1.0.0';
+    await advance(30_000);
+    await advance(30_000);
+    expect(exitCodes).toEqual([]);
+  });
+
+  it('starts children without the installing run and conductor variables', async () => {
+    rows = [row('one')];
+    deps.env = {
+      PATH: '/usr/bin',
+      BAKERS_HOME: '/h/.bakers',
+      BAKERS_CONDUCTOR: 'other',
+      BAKERS_CONDUCTOR_CONFIG: '/x.js',
+      BAKERS_RUN_UUID: 'r1',
+      BAKERS_CONDUCTOR_TOKEN: 't',
+      BAKERS_CONDUCTOR_URL: 'http://u',
+      BAKERS_RESTART_SINCE: '1',
+    };
+    await run(deps);
+    expect(spawns[0]?.env).toEqual({
+      PATH: '/usr/bin',
+      BAKERS_HOME: '/h/.bakers',
+      BAKERS_CONDUCTOR_LOG: 'file',
+      BAKERS_SUPERVISED: '1',
+    });
   });
 
   it('exits non-zero when the machine connection or login is missing', async () => {
