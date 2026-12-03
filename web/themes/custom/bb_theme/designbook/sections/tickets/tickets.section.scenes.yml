@@ -1502,6 +1502,15 @@ scenes:
                       links:
                         - component: bb_theme:link-group
                           props:
+                            label: Origin
+                            links:
+                              - url: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                title: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                kind: doc
+                        - component: bb_theme:link-group
+                          props:
                             label: Code
                             links:
                               - url: >-
@@ -2729,6 +2738,15 @@ scenes:
                       links:
                         - component: bb_theme:link-group
                           props:
+                            label: Origin
+                            links:
+                              - url: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                title: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                kind: doc
+                        - component: bb_theme:link-group
+                          props:
                             label: Code
                             links:
                               - url: >-
@@ -3431,6 +3449,15 @@ scenes:
                         view_mode: teaser
                         select: $[ticket_id='1' and type = 'summary'][-1]
                       links:
+                        - component: bb_theme:link-group
+                          props:
+                            label: Origin
+                            links:
+                              - url: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                title: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                kind: doc
                         - component: bb_theme:link-group
                           props:
                             label: Code
@@ -5349,6 +5376,15 @@ scenes:
                       links:
                         - component: bb_theme:link-group
                           props:
+                            label: Origin
+                            links:
+                              - url: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                title: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                kind: doc
+                        - component: bb_theme:link-group
+                          props:
                             label: Code
                             links:
                               - url: >-
@@ -5842,6 +5878,15 @@ scenes:
                         view_mode: teaser
                         select: $[ticket_id='1' and type = 'summary'][-1]
                       links:
+                        - component: bb_theme:link-group
+                          props:
+                            label: Origin
+                            links:
+                              - url: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                title: >-
+                                  https://gitlab.example.com/bakers/bakers/-/issues/142
+                                kind: doc
                         - component: bb_theme:link-group
                           props:
                             label: Code

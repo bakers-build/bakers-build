@@ -1088,6 +1088,17 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * A ticket's origin renders as a link in the band's first group.
+   */
+  public function testTheOriginIsTheBandsFirstLink(): void {
+    $origin = 'https://gitlab.example.com/bakers/bakers/-/issues/142';
+    $this->ticket->set('origin', $origin)->save();
+    $links = $this->bandPart('links');
+    self::assertSame('Origin', (string) ($links[0]['#props']['label'] ?? ''));
+    self::assertStringContainsString('href="' . $origin . '"', $this->renderScreen());
+  }
+
+  /**
    * Every row's label cell is a faint `text` cell — the rail's quiet column.
    */
   public function testEveryRowLabelIsFaintTextCell(): void {

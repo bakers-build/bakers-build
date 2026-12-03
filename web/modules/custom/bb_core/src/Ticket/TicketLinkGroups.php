@@ -7,11 +7,11 @@ namespace Drupal\bb_core\Ticket;
 use Drupal\bb_core\Link\LinkKind;
 
 /**
- * Groups a ticket's links into the band's four link groups.
+ * Groups a ticket's origin and links into the band's link groups.
  *
  * Reads the `options.bakers.kind` that `LinkNormalizer` stores on save; its
- * values are exactly `link-group`'s `kind` enum. Groups: Code, Test results,
- * Try it yourself, More; an empty group renders nothing. A `report` row is a
+ * values are exactly `link-group`'s `kind` enum. Groups: Origin, Code, Test
+ * results, Try it yourself, More; an empty group renders nothing. A `report` row is a
  * titled link only — it fetches no artifact. Pure: no loads, no services.
  */
 final class TicketLinkGroups {
@@ -41,15 +41,31 @@ final class TicketLinkGroups {
    * @param array<int, array<string, mixed>> $values
    *   The raw `links` field value: a list of `{uri, title, options?}` items, as
    *   `$ticket->get('links')->getValue()` returns it.
+   * @param string $origin
+   *   The ticket's origin URL, '' for none; shown as the first group.
    *
    * @return array<int, array<string, mixed>>
-   *   Zero to four `bb_theme:link-group` render arrays, in the fixed order.
+   *   Zero to five `bb_theme:link-group` render arrays, in the fixed order.
    *   A group with no rows is absent entirely.
    */
-  public static function build(array $values): array {
+  public static function build(array $values, string $origin = ''): array {
     $rows = array_map(static fn(array $value): array => self::row($value), $values);
 
     $groups = [];
+    try {
+      // Older writers stored unchecked text; such a value renders no link.
+      $origin = OriginUrl::clean($origin);
+    }
+    catch (\InvalidArgumentException) {
+      $origin = '';
+    }
+    if ($origin !== '') {
+      $groups[] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:link-group',
+        '#props' => ['label' => 'Origin', 'links' => [['url' => $origin, 'title' => $origin, 'kind' => LinkKind::fromUri($origin)]]],
+      ];
+    }
     foreach (self::GROUPS as $label => $kinds) {
       // Filtered in FIELD order rather than collected kind by kind: within a
       // group the order a human curated on the ticket is the order they meant,
