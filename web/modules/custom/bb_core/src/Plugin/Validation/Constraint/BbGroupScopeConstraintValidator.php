@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Access\BbAnchorGrantInterface;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
 use Drupal\bb_core\Access\BbRankEntityFence;
 use Drupal\bb_core\Access\BbWorkspaceReadScope;
@@ -150,7 +151,11 @@ final class BbGroupScopeConstraintValidator extends ConstraintValidator implemen
       return FALSE;
     }
 
-    return $this->fence->mayCreateIn($this->currentUser, $entity->getEntityTypeId(), $target);
+    if ($this->fence->mayCreateIn($this->currentUser, $entity->getEntityTypeId(), $target)) {
+      return TRUE;
+    }
+    $handler = $this->entityTypeManager->getAccessControlHandler($entity->getEntityTypeId());
+    return $handler instanceof BbAnchorGrantInterface && $handler->grantsAnchor($entity, $field_name, $this->currentUser);
   }
 
   /**
