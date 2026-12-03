@@ -24,8 +24,8 @@ description: >-
   them in a second column of the body row, and the human read that as two things
   competing for the one glance the band exists to serve. Stacked, the band reads
   top to bottom in the order the questions are asked, and with the full width
-  the link groups lay out as one wrapping row of groups instead of a narrow
-  gutter that wraps every label.
+  the link groups lay out as one row of groups (wrapping below `lg`, a single
+  row from `lg` up) instead of a narrow gutter that wraps every label.
 
 
   IT IS COMPACT: about 150 px for a one-line summary at compact density. Its

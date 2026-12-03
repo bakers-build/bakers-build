@@ -88,7 +88,7 @@
           and author this entry already displays; an untagged entry falls back
           to Note. Two entries with the same tag and author share a name. #}
       {% set body_label = (tag|default('Note')) ~ ' by ' ~ author_name %}
-      {{ include('bb_theme:rich-text', { body: body, label: body_label }, with_context = false) }}
+      {{ include('bb_theme:rich-text', { body: body, label: body_label, clamp: clamp|default(false), clamp_lines: clamp_lines|default(5) }, with_context = false) }}
     {% endif %}
   </div>
 </article>

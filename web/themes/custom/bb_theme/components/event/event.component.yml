@@ -120,6 +120,24 @@ props:
     timestamp_title:
       type: string
       title: Posted-at full date and time, shown on hover
+    clamp:
+      type: boolean
+      default: false
+      title: Clamp a long body
+      description: >-
+        Passed to the body's `rich-text`: a long prose body is clamped with a
+        `Show more` toggle. The summary band's latest summary sets it so the
+        band stays compact; feeds keep the full entry.
+    clamp_lines:
+      type: integer
+      enum:
+        - 2
+        - 5
+      default: 5
+      title: Clamped lines
+      description: >-
+        Lines a clamped body shows, passed to `rich-text`. Ignored unless
+        `clamp` is true.
     compact:
       type: boolean
       default: false
