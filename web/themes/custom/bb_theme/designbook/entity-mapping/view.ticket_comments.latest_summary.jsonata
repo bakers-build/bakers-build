@@ -5,8 +5,8 @@
       "component": "bb_theme:zone",
       "props": {
         "inset": "none",
-        "gap": "sm",
-        "columns": 1
+        "gap": "md",
+        "direction": "row"
       },
       "slots": {
         "content": $fields.latest_summary_rows
