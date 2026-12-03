@@ -133,6 +133,14 @@ final class MachineListToolTest extends BakersToolTestBase {
   }
 
   /**
+   * A machine stored before the daemon field existed lists none.
+   */
+  public function testEmptyDaemonListsNone(): void {
+    $this->machine($this->actor, 'box-a')->set('daemon', NULL)->save();
+    self::assertSame(['none'], array_column($this->outputs($this->runTool('bakers_machine_list', []))['machines'], 'daemon'));
+  }
+
+  /**
    * The inputs are an explicit allowlist.
    */
   public function testInputAllowlist(): void {

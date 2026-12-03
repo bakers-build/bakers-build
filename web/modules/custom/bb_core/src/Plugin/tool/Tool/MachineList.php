@@ -157,7 +157,8 @@ final class MachineList extends ToolBase {
         'max_parallel' => $machine->getMaxParallel(),
         'current_load' => $machine->getCurrentLoad(),
         'assignment' => $machine->getAssignment(),
-        'daemon' => (string) $machine->get('daemon')->value,
+        // A row stored before the field existed may still be empty.
+        'daemon' => $machine->get('daemon')->value ?: 'none',
       ];
     }
     return ExecutableResult::success(new TranslatableMarkup('@count machines found.', ['@count' => count($machines)]), [
