@@ -15,6 +15,9 @@
    directly below the chips. On a narrow region the row wraps and the position
    takes a line of its own, still at the right edge. `inline` differs only in
    keeping the position beside the last chip, as the Board filter bar shows it.
+   The default row carries NO BOTTOM PADDING: it renders in the canvas column,
+   whose gap already spaces it from the table, and a padding of its own doubled
+   that gap. `inline` keeps its padding, as the Board and Insights place it.
 
    The horizontal padding matches the table's cells (`px-[10px]`) so the first
    chip starts on the same vertical line as the first column heading. Aligning it
@@ -148,7 +151,7 @@
     line. Chips and the meta stay at every width. When that statement is all
     there is, the wrapper hides too, so no empty padded box keeps the space. -#}
 {%- set bb_empty = bb_slot is empty and bb_facets is empty -%}
-<div{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-row', 'flex-wrap', 'items-center']|merge(['gap-inline', 'px-stack', 'pb-group'])|merge(bb_empty and not meta ? ['max-lg:hidden'] : [])) }}
+<div{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-row', 'flex-wrap', 'items-center']|merge(['gap-inline', 'px-stack'])|merge(bb_inline ? ['pb-group'] : [])|merge(bb_empty and not meta ? ['max-lg:hidden'] : [])) }}
   {%- if label %} aria-label="{{ label }}"{% endif %}>
   <div data-active-filters="chips" class="flex flex-row flex-wrap items-center gap-x-inline gap-y-inline">
     {%- if bb_slot is not empty %}
