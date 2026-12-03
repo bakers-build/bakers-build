@@ -102,8 +102,10 @@ final class SiteWideRoleResidueTest extends KernelTestBase {
     'create bb_team',
     'create bb_term',
     'create bb_ticket',
-    // Krew creates one group webhook per customer through JSON:API.
+    // Krew creates one group webhook per customer through JSON:API, and
+    // provisioner service accounts manage the webhooks of groups they own.
     'create bb_webhook',
+    'delete bb_webhook',
     'edit bb_project',
     // The time tools record, correct and delete the owner's own worklogs.
     'record own worklog',
