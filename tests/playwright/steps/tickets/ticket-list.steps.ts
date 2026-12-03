@@ -559,7 +559,7 @@ Then(
   'the {string} facet shows the key of {string} beside its title',
   async ({ page }, facet: string, title: string) => {
     const row = (await facetPanel(page, facet)).getByRole('option').filter({ hasText: title });
-    await expect(row.locator('.option-list__key')).toHaveText(familyKey(title));
+    await expect(row.locator('[data-option-list-key]')).toHaveText(familyKey(title));
   },
 );
 

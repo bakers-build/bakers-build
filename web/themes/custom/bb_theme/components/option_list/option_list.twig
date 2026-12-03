@@ -196,7 +196,7 @@
     <span class="option-list__text flex flex-col min-w-0 flex-1">
       {#- A KEY sits inside the label, so the picker search matches it as well as the title. #}
       <span class="option-list__label truncate">
-        {%- if option.key %}<span class="option-list__key inline-block w-20 font-mono text-data text-text">{{ option.key }}</span>{% endif -%}
+        {%- if option.key %}<span class="inline-block w-20 font-mono text-data text-text" data-option-list-key>{{ option.key }}</span>{% endif -%}
         {{ option.label }}</span>
       {%- if option.description %}<span class="option-list__description text-meta text-text-faint">{{ option.description }}</span>{% endif %}
     </span>
