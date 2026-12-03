@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { launchdPlist, systemdUnit } from '../src/units.js';
+
+const o = {
+  bakersBin: '/usr/bin/bakers',
+  env: { PATH: '/a:/b', ODD: 'x "y" <&>' },
+  home: '/home/u',
+};
+
+describe('systemdUnit', () => {
+  const u = systemdUnit(o);
+  it('runs the daemon with restart and process kill mode', () => {
+    expect(u).toContain('ExecStart=/usr/bin/bakers daemon run');
+    expect(u).toContain('Restart=always');
+    expect(u).toContain('KillMode=process');
+    expect(u).toContain('WantedBy=default.target');
+  });
+  it('has one quoted Environment line per variable', () => {
+    expect(u.match(/^Environment=/gm)).toHaveLength(2);
+    expect(u).toContain('Environment="PATH=/a:/b"');
+    expect(u).toContain('Environment="ODD=x \\"y\\" <&>"');
+  });
+});
+
+describe('launchdPlist', () => {
+  const p = launchdPlist(o);
+  it('declares the service keys and log path', () => {
+    expect(p).toContain('<string>build.bakers.daemon</string>');
+    for (const k of ['RunAtLoad', 'KeepAlive', 'AbandonProcessGroup'])
+      expect(p).toMatch(new RegExp(`<key>${k}</key>\\s*<true/>`));
+    expect(
+      p.match(/\/home\/u\/Library\/Logs\/bakers-daemon\.log/g),
+    ).toHaveLength(2);
+  });
+  it('XML-escapes env values', () => {
+    expect(p).toContain('x &quot;y&quot; &lt;&amp;&gt;');
+    expect(p).not.toContain('<&>');
+  });
+});

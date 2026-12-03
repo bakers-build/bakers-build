@@ -98,7 +98,8 @@ describe('BB-326 runtime packaging', () => {
     // External Bubblewrap runtime adds one independently published addon.
     // 40 since `@bakers-build/addon-rex` (the Rex executor); it sets no
     // `engines`.
-    expect(dirs).toHaveLength(40);
+    // 41 since `@bakers-build/addon-daemon`; it sets no `engines`.
+    expect(dirs).toHaveLength(41);
     for (const dir of dirs) {
       const engines = manifestOf(dir).engines?.node;
       if (engines !== undefined)
