@@ -29,6 +29,7 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
     Then the Settings offer "Label"
     And the Settings offer "States"
     And the Settings offer "Assignment"
+    And the Settings offer "Autostart"
     When I set "Label" to "Owner renamed conductor" on the Settings
     And I choose "plan, working" for "States" on the Settings
     And I save the Settings
@@ -37,6 +38,12 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
     When I visit the fixture conductor "conductor.properties"
     Then the page heading is "Owner renamed conductor"
     And the "Identity" card shows "Label" as "Owner renamed conductor"
+    When I click the tab "Settings"
+    And I tick "Autostart" on the Settings
+    And I save the Settings
+    And I visit the fixture conductor "conductor.properties"
+    And I click the tab "Settings"
+    Then the Settings show "Autostart" ticked
 
   Scenario: The owner disables and enables the conductor behind a confirmation
     Given I am logged in as the account "fixture-conductor-owner"

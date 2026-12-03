@@ -210,7 +210,8 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
     $fields['autostart'] = BaseFieldDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('Autostart'))
       ->setDescription(new TranslatableMarkup('Whether the machine daemon starts this conductor after a boot or login.'))
-      ->setDefaultValue(FALSE);
+      ->setDefaultValue(FALSE)
+      ->setDisplayConfigurable('form', TRUE);
     $fields['assignment_effective'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('Effective assignment'))
       ->setDescription(new TranslatableMarkup('The assignment setting in force and its source.'))

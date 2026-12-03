@@ -318,6 +318,14 @@ When('I choose {string} for {string} on the Settings', async ({ page }, values: 
   await settingsForm(page).getByLabel(label, { exact: true }).selectOption(values.split(', '));
 });
 
+When('I tick {string} on the Settings', async ({ page }, label: string) => {
+  await settingsForm(page).getByLabel(label, { exact: true }).check();
+});
+
+Then('the Settings show {string} ticked', async ({ page }, label: string) => {
+  await expect(settingsForm(page).getByLabel(label, { exact: true })).toBeChecked();
+});
+
 Then('the Settings offer {string}', async ({ page }, label: string) => {
   await expect(settingsForm(page).getByLabel(label, { exact: true })).toBeEditable({ timeout: 10000 });
 });
