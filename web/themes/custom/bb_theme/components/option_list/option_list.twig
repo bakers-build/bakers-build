@@ -160,6 +160,15 @@
       @click="$el.closest('[role=listbox]').querySelectorAll('[role=option]:not([hidden]) input[type=checkbox]').forEach((i) => { i.checked = false; i.closest('[role=option]').setAttribute('aria-selected', 'false'); }); $dispatch('change')">Clear</button>
   </li>
   {%- endif %}
+  {#- A HEADING names the rows and counts the ones the picker search leaves: the search filters by
+      setting `hidden` on rows, then this recounts within its own panel. #}
+  {%- if heading %}
+  {%- set match_total = options|default([])|length %}
+  <li class="px-inline pt-inline pb-inline-xs text-eyebrow uppercase text-text-faint" role="presentation" data-option-list-heading
+    x-data="{ matches: {{ match_total }} }"
+    @input.window="const panel = $el.closest('[data-option-picker-panel]'); if (panel && $event.target.closest('[data-option-picker-panel]') === panel) $nextTick(() => { matches = $el.closest('[role=listbox]').querySelectorAll('[role=option]:not([hidden]):not([data-option-list-clear])').length; })">
+    {{- heading }} · <span x-text="matches + (matches === 1 ? ' match' : ' matches')">{{ match_total }} {{ match_total == 1 ? 'match' : 'matches' }}</span></li>
+  {%- endif %}
   {#- Declared before the loop so each iteration sees the previous row's group. #}
   {%- set previous_group = '' %}
   {%- for option in options|default([]) %}
@@ -185,7 +194,10 @@
     }, with_context = false) -}}
     {%- endif %}
     <span class="option-list__text flex flex-col min-w-0 flex-1">
-      <span class="option-list__label truncate">{{ option.label }}</span>
+      {#- A KEY sits inside the label, so the picker search matches it as well as the title. #}
+      <span class="option-list__label truncate">
+        {%- if option.key %}<span class="inline-block w-20 font-mono text-data text-text" data-option-list-key>{{ option.key }}</span>{% endif -%}
+        {{ option.label }}</span>
       {%- if option.description %}<span class="option-list__description text-meta text-text-faint">{{ option.description }}</span>{% endif %}
     </span>
     {%- if option.count is defined and option.count is not same as(null) %}<span class="shrink-0 text-meta tabular-nums text-text-light">{{ option.count }}</span>{% endif %}
@@ -269,5 +281,8 @@
     {{- include('bb_theme:button', { label: apply_label, type: 'submit', variant: 'primary' }, with_context = false) -}}
     {%- endif %}
   </li>
+  {%- endif %}
+  {%- if hint %}
+  <li class="mt-inline-xs pt-inline px-inline border-t border-border-2 text-meta text-text-faint" role="presentation" data-option-list-hint>{{ hint }}</li>
   {%- endif %}
 </ul>

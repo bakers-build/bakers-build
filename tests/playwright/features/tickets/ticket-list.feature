@@ -638,6 +638,11 @@ Feature: The ticket list is the nav home
     And the ticket family "Brood" is assigned to me
     When I visit the ticket list of the "bakers" workspace
     And I type the key of "Brood parent" in the "Parent" facet search
+    Then the "Parent" facet shows the key of "Brood parent" beside its title
+    # The heading counts the rows the search leaves.
+    When I type "no such parent" in the "Parent" facet search
+    Then the "Parent" facet heading reads "Parent tickets · 0 matches"
+    When I type the key of "Brood parent" in the "Parent" facet search
     And I click "Brood parent" in the "Parent" facet with a pointer
     Then the address carries the key of "Brood parent" as "parent"
     And the active filters read the key and title of "Brood parent" as "Parent"
@@ -682,16 +687,23 @@ Feature: The ticket list is the nav home
     When I visit the tickets tab of team "Design Crew"
     Then the search is named "Search" and the sort "Sort by"
 
-  # BAKERS-56 AC-8/D16: every row on My work is the reader's own, so it shows no
-  # assignee; the conductor has its own column on the right. Projects › Tickets
-  # still shows whose each ticket is.
-  Scenario: My work rows read like every ticket row
+  # The ticket list is a table. Every row on My work is the reader's own, so it
+  # has no Assignee column; All tickets, a project's and a team's tab still show whose each ticket is.
+  Scenario: The ticket table's columns
     Given I am signed in as a member of the "bakers" workspace
     And the ticket "Conductor column fixture" held by the conductor "srv01-bakers" is assigned to me
     When I visit the ticket list of the "bakers" workspace
-    And I search the ticket list for "Conductor column fixture"
-    Then the ticket "Conductor column fixture" shows the conductor "srv01-bakers"
-    And the ticket "Conductor column fixture" shows its assignee
+    Then the ticket table has the columns "Ticket, State, Conductor, Updated"
+    When I search the ticket list for "Conductor column fixture"
+    Then the ticket "Conductor column fixture" shows "srv01-bakers" in its "Conductor" column
+    When I visit the tickets tab of project "bakers.build Platform"
+    Then the ticket table has the columns "Ticket, State, Conductor, Assignee, Updated"
+    When I search the ticket list for "Conductor column fixture"
+    Then the ticket "Conductor column fixture" shows its assignee
+    When I visit the full ticket list of the "bakers" workspace
+    Then the ticket table has the columns "Ticket, State, Conductor, Assignee, Updated"
+    When I visit the tickets tab of team "Design Crew"
+    Then the ticket table has the columns "Ticket, State, Conductor, Assignee, Updated"
 
   Scenario: Has sub-tickets
     Given I am signed in as a member of the "bakers" workspace

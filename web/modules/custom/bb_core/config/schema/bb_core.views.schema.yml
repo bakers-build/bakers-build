@@ -47,6 +47,12 @@ better_exposed_filters.filter.bb_option_picker:
     open_states:
       type: boolean
       label: 'Offer "Only open states"'
+    keyed:
+      type: boolean
+      label: 'Key column'
+    heading:
+      type: label
+      label: 'Heading'
 
 # The label processor for the `state` facet. Facets types processor settings
 # as `plugin.plugin_configuration.facets_processor.<processor id>` (keyed by

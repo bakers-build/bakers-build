@@ -104,6 +104,8 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
       'icon' => '',
       'searchable' => FALSE,
       'open_states' => FALSE,
+      'keyed' => FALSE,
+      'heading' => '',
     ];
   }
 
@@ -143,6 +145,18 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
       '#default_value' => $this->configuration['open_states'],
       '#description' => $this->t('A quick choice that selects every ticket state a workflow can still leave. Only for a ticket state facet.'),
     ];
+    $form['keyed'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Key column'),
+      '#default_value' => $this->configuration['keyed'],
+      '#description' => $this->t('Show a label "KEY · Title" whose key is the value as a key column beside the title. For the ticket parent facet.'),
+    ];
+    $form['heading'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Heading'),
+      '#default_value' => $this->configuration['heading'],
+      '#description' => $this->t('Names the rows above them, with the count of rows the search leaves, and adds the keyboard hint below them. Leave empty for none.'),
+    ];
     return $form;
   }
 
@@ -169,6 +183,8 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
     $this->configuration['open_states'] = (bool) $this->configuration['open_states'];
     $this->configuration['clear_label'] = (string) $this->configuration['clear_label'];
     $this->configuration['icon'] = (string) $this->configuration['icon'];
+    $this->configuration['keyed'] = (bool) $this->configuration['keyed'];
+    $this->configuration['heading'] = (string) $this->configuration['heading'];
   }
 
   /**
@@ -248,17 +264,46 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
             'input_name' => $key,
             'input_type' => $multiple ? 'checkbox' : 'radio',
             'options' => array_map(
-              static fn (string $value, string $label): array => [
+              fn (string $value, string $label): array => [
                 'value' => $value,
-                'label' => $label,
+                'label' => $this->keyOf($value, $label) === NULL ? $label : substr($label, strlen($value . ' · ')),
                 'selected' => in_array($value, $values, TRUE),
-              ] + (isset($counts[$value]) ? ['count' => $counts[$value]] : []),
+              ] + array_filter(['key' => $this->keyOf($value, $label)])
+                + (isset($counts[$value]) ? ['count' => $counts[$value]] : []),
               array_map(strval(...), array_keys($options)),
               $options,
             ),
-          ] + $this->quickChoices($options),
+          ] + $this->quickChoices($options) + $this->heading(),
         ],
       ],
+    ];
+  }
+
+  /**
+   * The key a keyed facet shows beside a row's title.
+   *
+   * @return string|null
+   *   The value, when the facet is keyed and the label reads "<value> · Title";
+   *   otherwise NULL and the row keeps its whole label.
+   */
+  private function keyOf(string $value, string $label): ?string {
+    return $this->configuration['keyed'] && str_starts_with($label, $value . ' · ') ? $value : NULL;
+  }
+
+  /**
+   * The heading above the rows and the keyboard hint below them, if any.
+   *
+   * @return array{heading?: string, hint?: string}
+   *   Both, or neither for a facet without a heading.
+   */
+  private function heading(): array {
+    $heading = (string) $this->configuration['heading'];
+    if ($heading === '') {
+      return [];
+    }
+    return [
+      'heading' => $heading,
+      'hint' => (string) $this->t('↑↓ select · Enter apply · Esc close'),
     ];
   }
 

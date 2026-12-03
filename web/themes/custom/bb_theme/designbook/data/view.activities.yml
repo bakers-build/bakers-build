@@ -1,0 +1,55 @@
+- id: '1'
+  rows:
+    - type: entity
+      entity_type: bb_activity
+      bundle: bb_activity
+      view_mode: full
+      record: 0
+  empty: No activity for this run
+  __designbook:
+    section: tickets
+- id: '2'
+  rows:
+    - type: entity
+      entity_type: bb_activity
+      bundle: bb_activity
+      view_mode: full
+      record: 1
+  empty: No activity for this run
+  __designbook:
+    section: tickets
+- id: '3'
+  rows:
+    - type: entity
+      entity_type: bb_activity
+      bundle: bb_activity
+      view_mode: full
+      record: 3
+  empty: No activity for this run
+  __designbook:
+    section: tickets
+- id: '4'
+  rows: []
+  empty: No activity for this run
+  __designbook:
+    section: tickets
+- id: '5'
+  rows: []
+  empty: No activity for this run
+  __designbook:
+    section: tickets
+- id: '6'
+  rows: []
+  empty: No activity for this run
+  __designbook:
+    section: tickets
+- id: '7'
+  rows: []
+  empty: No activity for this run
+  __designbook:
+    section: tickets
+- id: '8'
+  rows: []
+  empty: No activity for this run
+  __designbook:
+    section: tickets

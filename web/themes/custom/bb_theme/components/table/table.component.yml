@@ -279,7 +279,10 @@ props:
               covered. `meter` is a load against a capacity (BAKERS-55 Active
               conductors): a 120 px bar filled to `share` and the caller's
               `label` ("2 / 3 parallel runs"); without `share` only the label
-              ("Unknown capacity").
+              ("Unknown capacity"). `stack` is the eleventh: several facts of
+              one column on lines of their own, such as a ticket's title and
+              stall badge above its identifier, owner and runs. Each part is a
+              cell of another kind, so a stack adds layout and no new face.
             additionalProperties:
               type: object
               properties:
@@ -299,6 +302,7 @@ props:
                     - status
                     - input
                     - meter
+                    - stack
                   title: Cell kind
                 value:
                   type: string
@@ -673,13 +677,13 @@ props:
                   title: Action htmx request
                   description: >-
                     An `action` cell's htmx request, as the attribute set a
-                    create trigger carries (`CreateActionSource`): each key
-                    that is set becomes a `data-hx-<key>` attribute on the
-                    control, so an action can open a dialog — `get` the
-                    wrapper-format dialog URL, `target` the overlay
-                    (`#bakers-overlay`), `select` `dialog`, `swap` `innerHTML`.
-                    Normally paired with `href`. An `input` cell uses the same
-                    set on its corner entry link, paired with `url`.
+                    create trigger carries (`CreateActionSource`): each key that
+                    is set becomes a `data-hx-<key>` attribute on the control,
+                    so an action can open a dialog — `get` the wrapper-format
+                    dialog URL, `target` the overlay (`#bakers-overlay`),
+                    `select` `dialog`, `swap` `innerHTML`. Normally paired with
+                    `href`. An `input` cell uses the same set on its corner
+                    entry link, paired with `url`.
                   additionalProperties: false
                   properties:
                     get:
@@ -809,6 +813,18 @@ props:
                     A `meter` cell: the filled share of the bar, 0 to 100,
                     computed by the caller. Absent, the cell shows its label
                     alone (faint): an unknown capacity is not zero.
+                lines:
+                  type: array
+                  title: Stacked lines
+                  description: >-
+                    For `stack`: the cell's lines, each a list of cells of the
+                    other kinds rendered side by side. The first line names the
+                    row (its link and badges); every further line is quieter
+                    meta.
+                  items:
+                    type: array
+                    items:
+                      type: object
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

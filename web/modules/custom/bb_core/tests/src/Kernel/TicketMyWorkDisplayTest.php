@@ -180,7 +180,7 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
 
     self::assertSame(
       1,
-      substr_count($html, 'data-list-item'),
+      substr_count($html, 'data-table-row'),
       'One of the four seeded tickets is mine and open.',
     );
     self::assertStringContainsString('Mine and open', $html);
@@ -215,7 +215,7 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
   public function testTheFullListStillShowsEveryTicket(): void {
     self::assertSame(
       4,
-      substr_count($this->screen('page_1', ['closed' => 'all']), 'data-list-item'),
+      substr_count($this->screen('page_1', ['closed' => 'all']), 'data-table-row'),
       'Everything the reader may see is on the find-a-ticket table.',
     );
   }
@@ -360,29 +360,17 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
   }
 
   /**
-   * My work rows read like every ticket row.
+   * My work has no Assignee column; every other ticket list has one.
    *
-   * Every ticket list renders the list item: the conductor in the meta line
-   * and the assignee mark on the right, on My work too.
+   * Every row on My work is the reader's own.
    */
-  public function testMyWorkRendersTheListItem(): void {
-    foreach (['my_work', 'page_1', 'project_tickets', 'team_tickets'] as $display_id) {
-      $options = $this->options($display_id);
-      self::assertSame('list_item', $options['row']['options']['view_modes']['entity:bb_ticket']['bb_ticket'], $display_id);
-    }
-
-    $row = (new Crawler($this->screen('my_work')))->filter('li[data-list-item]');
-    self::assertCount(1, $row);
-    self::assertSame(
-      ['assignee'],
-      $row->filter('[data-list-region="right"] > [data-cell]')->each(
-        static fn (Crawler $cell): string => (string) $cell->attr('data-cell'),
-      ),
-    );
+  public function testOnlyMyWorkDropsTheAssigneeColumn(): void {
+    self::assertSame(['Ticket', 'State', 'Conductor', 'Updated'], $this->headers($this->screen('my_work')));
+    self::assertSame(['Ticket', 'State', 'Conductor', 'Assignee', 'Updated'], $this->headers($this->screen('page_1')));
   }
 
   /**
-   * A My work row names its conductor in the meta line.
+   * A My work row names its conductor in the Conductor column.
    */
   public function testMyWorkNamesTheConductor(): void {
     $conductor = $this->create('bb_conductor', [
@@ -396,11 +384,22 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
     $ticket->set('conductor_id', $conductor->id())->save();
     Index::load('bb_tickets')?->indexItems();
 
-    $row = (new Crawler($this->screen('my_work')))->filter('li[data-list-item]');
+    $html = $this->screen('my_work');
+    $row = (new Crawler($html))->filter('tr[data-table-row]');
     self::assertCount(1, $row);
-    $cell = $row->filter('[data-list-region="meta"] > [data-cell="conductor"]');
-    self::assertCount(1, $cell);
-    self::assertSame('cw-framework', trim($cell->text()));
+    $column = array_search('Conductor', $this->headers($html), TRUE);
+    self::assertIsInt($column);
+    self::assertSame('cw-framework', trim($row->children()->eq($column)->text()));
+  }
+
+  /**
+   * The table's header labels, in column order.
+   *
+   * @return list<string>
+   *   The labels.
+   */
+  private function headers(string $html): array {
+    return (new Crawler($html))->filter('thead th')->each(static fn (Crawler $th): string => trim($th->text()));
   }
 
   /**

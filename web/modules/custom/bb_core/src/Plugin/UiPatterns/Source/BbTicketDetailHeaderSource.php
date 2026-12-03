@@ -145,7 +145,9 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
       }
       if (is_array($part)) {
         // On top too, where the plain-text description reads it.
-        $element['#cache'] = $part['#cache'];
+        CacheableMetadata::createFromRenderArray($element)
+          ->merge(CacheableMetadata::createFromRenderArray($part))
+          ->applyTo($element);
       }
       $element[] = is_array($part) ? $part : ['#plain_text' => $part];
     }
@@ -156,7 +158,8 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    * The sub-line's parts in order.
    *
    * @return list<string|array<string, mixed>>
-   *   Plain-text parts, and the creator's age as a `bb_theme:time` element.
+   *   Plain-text parts, the creator's age as a `bb_theme:time` element and the
+   *   claiming conductor as a `bb_theme:badge`.
    */
   private static function sublineParts(BbTicketInterface $ticket): array {
     $parts = [];
@@ -178,7 +181,18 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     }
     $conductor = $ticket->getConductor();
     if ($conductor !== NULL) {
-      $parts[] = 'claimed by ' . (string) $conductor->label();
+      // The lease badge the ticket list's Conductor column shows.
+      $parts[] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:badge',
+        '#props' => [
+          'label' => (string) $conductor->label(),
+          'tone' => 'lease',
+          'mono' => TRUE,
+          'icon' => 'lock',
+        ],
+        '#cache' => ['tags' => $conductor->getCacheTags()],
+      ];
     }
     // The stall's age is the stall badge's, as a time element with the date.
     $stall = (string) $ticket->get('stall_reason')->value;

@@ -109,7 +109,9 @@ content:
         key:
           type: string
           title: Identifier prefix
-          description: Ticket identifier prefix, e.g. BB in BB-328. A change applies only to tickets created afterwards.
+          description: >-
+            Ticket identifier prefix, e.g. BB in BB-328. A change applies only
+            to tickets created afterwards.
           required: false
           multiple: false
         next_number:
@@ -139,8 +141,8 @@ content:
           type: integer
           title: Open tickets
           description: >-
-            Computed, internal: the project's tickets not yet closed. The listing
-            row shows it as a ticket badge.
+            Computed, internal: the project's tickets not yet closed. The
+            listing row shows it as a ticket badge.
           required: false
           multiple: false
           computed: true
@@ -201,9 +203,9 @@ content:
           type: string
           title: Avatar picture
           description: >-
-            Design-only. Not a Drupal field: the URL Drupal derives from
-            `image` in the avatar image style; empty for initials. Present so
-            the avatar component has a prop.
+            Design-only. Not a Drupal field: the URL Drupal derives from `image`
+            in the avatar image style; empty for initials. Present so the avatar
+            component has a prop.
           required: false
           multiple: false
           computed: true
@@ -277,6 +279,48 @@ content:
           multiple: false
           computed: true
           readonly: true
+        tag:
+          type: string
+          title: Tag
+          description: 'Event tag: the comment type, empty for a plain comment.'
+          required: false
+          multiple: false
+          design_only: true
+        comment_links:
+          type: string
+          title: Comment links
+          description: 'link-group links: the canonical comment link {url, title, target}.'
+          required: false
+          multiple: true
+          design_only: true
+        clamp:
+          type: boolean
+          title: Clamp
+          description: >-
+            Design-only: true on a summary, whose teaser BbCommentTeaserSource
+            clamps so the summary band stays compact.
+          required: false
+          multiple: false
+          design_only: true
+        clamp_lines:
+          type: integer
+          title: Clamp lines
+          description: >-
+            Design-only: 2 on a summary, the lines its clamped teaser body shows
+            before Show more.
+          required: false
+          multiple: false
+          design_only: true
+        lead_inline:
+          type: boolean
+          title: Lead inline
+          description: >-
+            Design-only: true on a summary, whose teaser BbCommentTeaserSource
+            lays out with the lead beside the body so the summary band stays
+            compact.
+          required: false
+          multiple: false
+          design_only: true
       omitted:
         id: Entity key, not a modelled field.
         uuid: Entity key.
@@ -565,6 +609,57 @@ content:
           multiple: false
           computed: true
           readonly: true
+        event_tag:
+          type: string
+          title: Event tag
+          description: >-
+            Design-only: the event tag BbActivityEventSource derives from kind
+            (created, started, the run outcome, or status).
+          required: false
+          multiple: false
+          design_only: true
+        statement:
+          type: string
+          title: Statement
+          description: >-
+            Design-only: the sentence after the subject, as
+            BbActivityEventSource words it ("started work in working", "plan →
+            working").
+          required: false
+          multiple: false
+          design_only: true
+        event_role:
+          type: string
+          title: Event role
+          description: >-
+            Design-only: agent when the activity belongs to a run, human for a
+            status change without one, else empty.
+          required: false
+          multiple: false
+          design_only: true
+        subject_url:
+          type: string
+          title: Subject URL
+          description: 'Design-only: the ticket link of the event subject.'
+          required: false
+          multiple: false
+          design_only: true
+        event_facts:
+          type: string
+          title: Event facts
+          description: >-
+            Design-only: the run harness, conductor label and duration that are
+            set, in that order.
+          required: false
+          multiple: true
+          design_only: true
+        event_links:
+          type: string
+          title: Event links
+          description: 'Design-only: the Summary and Run links {title, url} the event shows.'
+          required: false
+          multiple: true
+          design_only: true
       omitted:
         id: Entity key, not a modelled field.
         uuid: Entity key.
@@ -729,8 +824,8 @@ content:
           title: Owner
           description: >-
             Design-only. Not a Drupal field: the entity_reference_label
-            formatter prints the owner's display name. Present so the row has
-            a value for the Owner cell.
+            formatter prints the owner's display name. Present so the row has a
+            value for the Owner cell.
           required: false
           multiple: false
           computed: true
@@ -739,9 +834,9 @@ content:
           type: string
           title: Status label
           description: >-
-            Design-only. Not a Drupal field: the bb_status_badge
-            formatter labels the status from its allowed values. Present so the
-            badge component has a prop.
+            Design-only. Not a Drupal field: the bb_status_badge formatter
+            labels the status from its allowed values. Present so the badge
+            component has a prop.
           required: false
           multiple: false
           computed: true
@@ -750,9 +845,9 @@ content:
           type: string
           title: Status tone
           description: >-
-            Design-only. Not a Drupal field: the bb_status_badge
-            formatter keys the tone on the status (online running, offline
-            offline). Present so the badge component has a prop.
+            Design-only. Not a Drupal field: the bb_status_badge formatter keys
+            the tone on the status (online running, offline offline). Present so
+            the badge component has a prop.
           required: false
           multiple: false
           computed: true
@@ -761,9 +856,9 @@ content:
           type: integer
           title: Open tickets
           description: >-
-            The conductor's open tickets, counted for the page in one query.
-            The board row shows it as a ticket badge ("5 open tickets") and
-            renders nothing for none.
+            The conductor's open tickets, counted for the page in one query. The
+            board row shows it as a ticket badge ("5 open tickets") and renders
+            nothing for none.
           required: false
           multiple: false
           computed: true
@@ -784,9 +879,9 @@ content:
           title: Load share
           description: >-
             Design-only. Not a Drupal field: the bb_conductor_utilization
-            formatter fills the meter to current / max parallel runs, 0 to
-            100, and omits it when the capacity is unknown. Present so the
-            meter component has a prop.
+            formatter fills the meter to current / max parallel runs, 0 to 100,
+            and omits it when the capacity is unknown. Present so the meter
+            component has a prop.
           required: false
           multiple: false
           computed: true
@@ -997,9 +1092,9 @@ content:
           type: string
           title: Avatar picture
           description: >-
-            Design-only. Not a Drupal field: the URL Drupal derives from
-            `image` in the avatar image style; empty for initials. Present so
-            the avatar component has a prop.
+            Design-only. Not a Drupal field: the URL Drupal derives from `image`
+            in the avatar image style; empty for initials. Present so the avatar
+            component has a prop.
           required: false
           multiple: false
           computed: true
@@ -1015,9 +1110,6 @@ content:
           builder: entity-binding
         full:
           builder: entity-binding
-        list_item:
-          builder: entity-binding
-          label: List item
         list_item_compact:
           builder: entity-binding
           label: List item (compact)
@@ -1382,8 +1474,9 @@ content:
           type: string
           title: Row accent
           description: >-
-            Computed, internal: the listing row's accent rail, attention in the review
-            phase, running while a conductor holds the ticket, otherwise none.
+            Computed, internal: the listing row's accent rail, attention in the
+            review phase, running while a conductor holds the ticket, otherwise
+            none.
           required: false
           multiple: false
           computed: true
@@ -1402,8 +1495,8 @@ content:
           type: string
           title: Run summary tone
           description: >-
-            Design-only. Not a Drupal field: bb_run_summary keys the badge tone on the
-            latest run's state. Present so the badge has a prop.
+            Design-only. Not a Drupal field: bb_run_summary keys the badge tone
+            on the latest run's state. Present so the badge has a prop.
           required: false
           multiple: false
           computed: true
@@ -1412,8 +1505,8 @@ content:
           type: string
           title: Run summary time
           description: >-
-            Design-only. Not a Drupal field: bb_run_summary appends the latest run's
-            relative time. Present so the badge has a prop.
+            Design-only. Not a Drupal field: bb_run_summary appends the latest
+            run's relative time. Present so the badge has a prop.
           required: false
           multiple: false
           computed: true
@@ -1422,8 +1515,8 @@ content:
           type: string
           title: Stall time
           description: >-
-            Design-only. Not a Drupal field: bb_stall_reason appends how long a frozen
-            ticket has been frozen. Present so the badge has a prop.
+            Design-only. Not a Drupal field: bb_stall_reason appends how long a
+            frozen ticket has been frozen. Present so the badge has a prop.
           required: false
           multiple: false
           computed: true
@@ -1433,20 +1526,9 @@ content:
           title: Identifier link
           description: >-
             Design-only. Not a Drupal field: bb_ticket_identifier_cell renders
-            `identifier` as a mono link to the ticket, while the compact row prints
-            it plain. The value is the identifier; its `_formatted` companion
-            carries the link.
-          required: false
-          multiple: false
-          computed: true
-          readonly: true
-        state_icon:
-          type: string
-          title: State icon
-          description: >-
-            Design-only. Not a Drupal field: bb_ticket_state_icon_cell draws the state
-            as an icon labelled with the state (running phase full, otherwise faint).
-            The value is the label; its `_formatted` companion carries the mark.
+            `identifier` as a mono link to the ticket, while the compact row
+            prints it plain. The value is the identifier; its `_formatted`
+            companion carries the link.
           required: false
           multiple: false
           computed: true
@@ -1455,8 +1537,8 @@ content:
           type: string
           title: Priority label
           description: >-
-            Design-only. Not a Drupal field: bb_ticket_priority_cell labels the priority
-            from its allowed values. Present so the badge has a prop.
+            Design-only. Not a Drupal field: bb_ticket_priority_cell labels the
+            priority from its allowed values. Present so the badge has a prop.
           required: false
           multiple: false
           computed: true
@@ -1465,8 +1547,8 @@ content:
           type: string
           title: Priority tone
           description: >-
-            Design-only. Not a Drupal field: bb_ticket_priority_cell marks the highest
-            priority critical. Present so the badge has a prop.
+            Design-only. Not a Drupal field: bb_ticket_priority_cell marks the
+            highest priority critical. Present so the badge has a prop.
           required: false
           multiple: false
           computed: true
@@ -1476,7 +1558,8 @@ content:
           title: Conductor label
           description: >-
             Design-only. Not a Drupal field: bb_ticket_conductor_cell prints the
-            conductor's label as a mono lease badge. Present so the badge has a prop.
+            conductor's label as a mono lease badge. Present so the badge has a
+            prop.
           required: false
           multiple: false
           computed: true
@@ -1485,8 +1568,9 @@ content:
           type: boolean
           title: Conductor is the reader's
           description: >-
-            Design-only. Not a Drupal field: bb_ticket_conductor_cell marks the badge
-            when the conductor belongs to the reader. Present so the badge has a prop.
+            Design-only. Not a Drupal field: bb_ticket_conductor_cell marks the
+            badge when the conductor belongs to the reader. Present so the badge
+            has a prop.
           required: false
           multiple: false
           computed: true
@@ -1495,8 +1579,8 @@ content:
           type: string
           title: Owner name
           description: >-
-            Design-only. Not a Drupal field: bb_ticket_owner_cell draws the owner as a
-            person cell. Present so the person component has a prop.
+            Design-only. Not a Drupal field: bb_ticket_owner_cell draws the
+            owner as a person cell. Present so the person component has a prop.
           required: false
           multiple: false
           computed: true
@@ -1505,8 +1589,8 @@ content:
           type: string
           title: Owner initials
           description: >-
-            Design-only. Not a Drupal field: the owner's person initials. Present so the
-            person component has a prop.
+            Design-only. Not a Drupal field: the owner's person initials.
+            Present so the person component has a prop.
           required: false
           multiple: false
           computed: true
@@ -1515,12 +1599,34 @@ content:
           type: string
           title: Owner colour
           description: >-
-            Design-only. Not a Drupal field: the owner's person colour. Present so the
-            person component has a prop.
+            Design-only. Not a Drupal field: the owner's person colour. Present
+            so the person component has a prop.
           required: false
           multiple: false
           computed: true
           readonly: true
+        ticket_runs:
+          type: reference
+          title: View ticket_runs
+          description: >-
+            Design-only: the id of the view.ticket_runs record the full display
+            embeds, which is this ticket's id (Drupal passes it as the
+            contextual argument).
+          required: false
+          multiple: false
+          reference: view
+          design_only: true
+        ticket_comments:
+          type: reference
+          title: View ticket_comments
+          description: >-
+            Design-only: the id of the view.ticket_comments record the full
+            display embeds (summary band and handoffs), which is this ticket's
+            id.
+          required: false
+          multiple: false
+          reference: view
+          design_only: true
       omitted:
         id: >-
           Entity key, not a modelled field; sample data carries it as the record
@@ -1719,6 +1825,7 @@ content:
               - done
               - expired
               - failed
+              - cancelled
         claim_expires_at:
           type: datetime
           title: Claim expires at
@@ -1856,8 +1963,9 @@ content:
           title: Ticket identifier
           description: >-
             Design-only. Not a Drupal field: the row reaches the ticket's
-            identifier through ticket_id, rendered by bb_ticket_identifier_cell as
-            a mono link to the ticket. Present so the headline cell has a value.
+            identifier through ticket_id, rendered by bb_ticket_identifier_cell
+            as a mono link to the ticket. Present so the headline cell has a
+            value.
           required: false
           multiple: false
           computed: true
@@ -1876,8 +1984,8 @@ content:
           type: string
           title: State tone
           description: >-
-            Design-only. Not a Drupal field: bb_ticket_state_cell keys the tone on
-            the state (BbRun::STATE_MARKS). Present so the badge has a prop.
+            Design-only. Not a Drupal field: bb_ticket_state_cell keys the tone
+            on the state (BbRun::STATE_MARKS). Present so the badge has a prop.
           required: false
           multiple: false
           computed: true
@@ -1887,7 +1995,8 @@ content:
           title: Conductor label
           description: >-
             Design-only. Not a Drupal field: bb_ticket_conductor_cell prints the
-            conductor's label as a mono lease badge. Present so the badge has a prop.
+            conductor's label as a mono lease badge. Present so the badge has a
+            prop.
           required: false
           multiple: false
           computed: true
@@ -1897,12 +2006,70 @@ content:
           title: Conductor is the reader's
           description: >-
             Design-only. Not a Drupal field: bb_ticket_conductor_cell marks the
-            badge when the conductor belongs to the reader. Present so the badge has
-            a prop.
+            badge when the conductor belongs to the reader. Present so the badge
+            has a prop.
           required: false
           multiple: false
           computed: true
           readonly: true
+        teaser_items:
+          type: string
+          title: Teaser items
+          description: >-
+            The run row as list items (accent and cells), as BbRunRowSource
+            builds it.
+          required: false
+          multiple: true
+          design_only: true
+        overlay_items:
+          type: string
+          title: Overlay hero items
+          description: 'The overlay hero line as list items: state, from-state and duration.'
+          required: false
+          multiple: true
+          design_only: true
+        origin_items:
+          type: string
+          title: Origin items
+          description: 'Label/value list items: agent, conductor, worktree.'
+          required: false
+          multiple: true
+          design_only: true
+        measurement_items:
+          type: string
+          title: Measurement items
+          description: Label/value list items of the six run measurements that are set.
+          required: false
+          multiple: true
+          design_only: true
+        timeline_items:
+          type: string
+          title: Timeline items
+          description: 'Label/value list items: created, started, heartbeat, closed.'
+          required: false
+          multiple: true
+          design_only: true
+        ticket_comments:
+          type: reference
+          title: View ticket_comments
+          description: >-
+            Design-only: the id of the view.ticket_comments record the full
+            display embeds as the latest ticket summary, which is the run's
+            ticket id (Drupal reads it from ticket_id).
+          required: false
+          multiple: false
+          reference: view
+          design_only: true
+        activities:
+          type: reference
+          title: View activities
+          description: >-
+            Design-only: the id of the view.activities record the full display
+            embeds as the run's activity, which is this run's id.
+          required: false
+          multiple: false
+          reference: view
+          design_only: true
       omitted:
         id: Entity key, not a modelled field.
         uuid: Entity key.
@@ -2246,8 +2413,8 @@ content:
           description: >-
             Optional single image (png, gif, jpg, webp; 2 MB), stored privately
             under team-images, square-cropped on the team's Settings form and
-            shown in the team page header and the rail's team row; initials
-            when absent.
+            shown in the team page header and the rail's team row; initials when
+            absent.
           required: false
           multiple: false
         projects:
@@ -2445,7 +2612,8 @@ content:
           title: Label
           description: >-
             Design-only. Not a Drupal field: the bb_addon_definition formatter
-            prints the definition's label. Present so the headline cell has a value.
+            prints the definition's label. Present so the headline cell has a
+            value.
           required: false
           multiple: false
           computed: true
@@ -2476,7 +2644,8 @@ content:
           title: Avatar colour
           description: >-
             Design-only. Not a Drupal field: the bb_addon_definition formatter
-            keys the avatar colour on the addon id. Present so the avatar has a prop.
+            keys the avatar colour on the addon id. Present so the avatar has a
+            prop.
           required: false
           multiple: false
           computed: true
@@ -2487,9 +2656,9 @@ content:
           description: >-
             Design-only. Not a Drupal field: the bb_addon_conductors formatter
             renders `conductors` as one dotted badge per conductor and version
-            ("<conductor> <version>", running when online, offline otherwise), or
-            "No conductor in this workspace". The value lists the badges as text;
-            its `_formatted` companion carries the rendered badges.
+            ("<conductor> <version>", running when online, offline otherwise),
+            or "No conductor in this workspace". The value lists the badges as
+            text; its `_formatted` companion carries the rendered badges.
           required: false
           multiple: false
           computed: true
@@ -2516,13 +2685,6 @@ config:
     bb_core.bb_vocabulary: >-
       The vocabulary IS the bb_term bundle; no screen renders it as an object of
       its own.
-    view.environments: >-
-      Drupal has no environments View, and no list of environments exists yet.
-      The bb_project environments field is hidden on the project full display;
-      only its referenced names show on the project properties detail card
-      (BbEntityDetailCardForm). Ship tickets show their environments as
-      chips in the ticket inspector. The view.environments mapping is ahead of
-      the backend and has no Drupal counterpart.
   og_role:
     og_role:
       title: OG role
@@ -2659,8 +2821,8 @@ config:
           type: view_rows
           title: Rows
           description: >-
-            bb_addon records the View lists; Drupal renders each row as the addon
-            in its `list_item` view mode.
+            bb_addon records the View lists; Drupal renders each row as the
+            addon in its `list_item` view mode.
           required: true
           multiple: true
         items_per_page:
@@ -2799,8 +2961,8 @@ config:
           type: view_rows
           title: Rows
           description: >-
-            bb_group records the View lists; Drupal renders each row as the group
-            in its `list_item` view mode.
+            bb_group records the View lists; Drupal renders each row as the
+            group in its `list_item` view mode.
           required: true
           multiple: true
         items_per_page:
@@ -2841,8 +3003,8 @@ config:
           type: view_rows
           title: Rows
           description: >-
-            bb_machine records the View lists; Drupal renders each row as the machine
-            in its `list_item` view mode.
+            bb_machine records the View lists; Drupal renders each row as the
+            machine in its `list_item` view mode.
           required: true
           multiple: true
         items_per_page:
@@ -3148,8 +3310,8 @@ config:
           type: view_rows
           title: Rows
           description: >-
-            bb_run records the View lists; Drupal renders each row as the run in its
-            `list_item` view mode.
+            bb_run records the View lists; Drupal renders each row as the run in
+            its `list_item` view mode.
           required: true
           multiple: true
         items_per_page:
@@ -3174,16 +3336,11 @@ config:
       base_table: search_api_index_bb_tickets
       items_per_page: 10
       columns:
-        - state
         - title
-        - priority
-        - identifier
-        - created
-        - owner
+        - state
         - conductor
-        - stall_reason
-        - run_count
         - assignee
+        - changed
       displays:
         default:
           plugin: default
@@ -3201,14 +3358,14 @@ config:
           path: /_workspace/%bb_workspace/team/%bb_team/tickets
       view_modes:
         default:
-          builder: list-binding
+          builder: entity-binding
       fields:
         rows:
           type: view_rows
           title: Rows
           description: >-
-            bb_ticket records the View lists; Drupal renders each row as the
-            ticket in its `list_item` view mode.
+            bb_ticket records the View lists; Drupal renders them with the core
+            table style, one row per ticket.
           required: true
           multiple: true
         items_per_page:
@@ -3228,3 +3385,195 @@ config:
           description: 'Drupal empty area: bb_contextual_empty.'
           required: false
           multiple: false
+        table_columns:
+          type: string
+          title: Table columns
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: the table header as views-view-table builds it, one
+            column per Views column (key, label, sort); My work has no Assignee.
+        table_rows:
+          type: string
+          title: Table rows
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: each listed ticket as views-view-table builds the row
+            (accent and cells keyed by column), the cell faces the Views field
+            formatters render.
+    ticket_runs:
+      title: Ticket runs
+      purpose: >-
+        A ticket's runs, newest first, each as the run in its `teaser` view
+        mode; the ticket full display embeds it under Run history.
+      base_table: bb_run
+      displays:
+        default:
+          plugin: default
+        ticket_runs:
+          plugin: block
+      view_modes:
+        default:
+          builder: entity-binding
+      fields:
+        rows:
+          type: view_rows
+          title: Rows
+          description: >-
+            The ticket's bb_run records; Drupal renders each in its `teaser`
+            view mode.
+          required: true
+          multiple: true
+    ticket_comments:
+      title: Ticket comments
+      purpose: >-
+        A ticket's published comments. The ticket full display embeds the newest
+        summary (latest_summary) and the other comments (handoffs); the run full
+        display embeds the newest summary of the run's ticket
+        (run_latest_summary). Each row is the comment in its `teaser` view mode.
+      base_table: bb_comment
+      displays:
+        default:
+          plugin: default
+        handoffs:
+          plugin: block
+        latest_summary:
+          plugin: block
+        run_latest_summary:
+          plugin: block
+      view_modes:
+        default:
+          builder: entity-binding
+        handoffs:
+          builder: entity-binding
+          label: Handoffs
+        latest_summary:
+          builder: entity-binding
+          label: Latest summary
+        run_latest_summary:
+          builder: entity-binding
+          label: 'Run: latest summary'
+      fields:
+        rows:
+          type: view_rows
+          title: Rows
+          description: >-
+            The ticket's published bb_comment records, oldest first; Drupal
+            renders each in its `teaser` view mode.
+          required: true
+          multiple: true
+        handoffs_rows:
+          type: view_rows
+          title: Handoff rows
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: the rows of the handoffs display, the comments that are
+            not summaries.
+        latest_summary_rows:
+          type: view_rows
+          title: Latest summary rows
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: the rows of the latest_summary and run_latest_summary
+            displays, the newest summary (at most one).
+        empty:
+          type: text
+          title: Empty
+          description: 'Drupal empty area: bb_empty, "No ticket summary".'
+          required: false
+          multiple: false
+    activities:
+      title: Activities
+      purpose: >-
+        Activity of one subject. Only the run_latest display is modelled: a
+        run's newest activity, as the activity in its `full` view mode, embedded
+        by the run full display. The conductor, group, machine, project and team
+        displays are out of scope.
+      base_table: bb_activity
+      displays:
+        default:
+          plugin: default
+        run_latest:
+          plugin: block
+      view_modes:
+        default:
+          builder: entity-binding
+        run_latest:
+          builder: entity-binding
+          label: 'Run: latest'
+      fields:
+        rows:
+          type: view_rows
+          title: Rows
+          description: >-
+            The run's newest bb_activity record; Drupal renders it in its `full`
+            view mode.
+          required: true
+          multiple: true
+        empty:
+          type: text
+          title: Empty
+          description: 'Drupal empty area: bb_empty, "No activity for this run".'
+          required: false
+          multiple: false
+    bb_environments:
+      title: Project environments
+      purpose: >-
+        The project Environments tab: the environments of the project in the
+        URL, by name. Each row opens the environment's edit form in the dialog.
+      base_table: bb_environment
+      items_per_page: 50
+      columns:
+        - name
+        - project_id
+        - tier
+        - base_url
+        - branch
+      displays:
+        default:
+          plugin: default
+        project_list:
+          plugin: page
+          path: /_workspace/%bb_workspace/project/%bb_project/environments
+      view_modes:
+        default:
+          builder: entity-binding
+      fields:
+        rows:
+          type: view_rows
+          title: Rows
+          required: true
+          multiple: true
+          description: >-
+            bb_environment records of the project the View lists; Drupal renders
+            them with the bb_list style.
+        items_per_page:
+          type: integer
+          title: Items per page
+          required: false
+          multiple: false
+        empty:
+          type: text
+          title: Empty
+          required: false
+          multiple: false
+          description: >-
+            Drupal empty area: bb_contextual_empty, 'This project has no
+            environments yet.'
+        list_items:
+          type: string
+          title: List items
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: each listed environment as views-view-bb-list builds
+            the item, the cells keyed by field and the faces the Views field
+            formatters render.

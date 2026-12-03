@@ -1202,8 +1202,12 @@ for path in mappings:
     # keyed by the `pattern` regions instead of a column set. The Project Board mapping emits
     # `columns` of cards. Every other view mapping is a table. BAKERS-365: a listing whose rows are
     # entities in a row view mode fills `list`'s `rows` slot instead of `items`.
+    # A `bb_rows` view with `list: false` (ticket_runs, ticket_comments, activities) hands its
+    # rendered rows over bare; the mapping stacks them in a `zone`'s `content` slot.
     if ':list"' in src:
         required = ('"rows"',) if '"rows"' in src else ('"items"', '"pattern"')
+    elif ':zone"' in src:
+        required = ('"content"',)
     elif ':board"' in src:
         required = ('"columns"',)
     else:

@@ -235,11 +235,11 @@ final class TicketListCanvasTest extends KernelTestBase {
   public function testTheRowsArriveInTheSameCanvasAsTheFacets(): void {
     $html = $this->screen();
 
-    // COUNTED ON `data-list-item`, the attribute the list component puts
-    // on every `<li>` it renders.
+    // COUNTED ON `data-table-row`, the attribute the table component puts
+    // on every body `<tr>` it renders.
     self::assertSame(
       3,
-      substr_count($html, 'data-list-item'),
+      substr_count($html, 'data-table-row'),
       'Three seeded tickets, three rows, from the one pass the facets came from.',
     );
   }

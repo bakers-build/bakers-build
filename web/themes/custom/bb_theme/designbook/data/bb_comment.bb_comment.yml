@@ -15,6 +15,11 @@
     to sibling tickets by identifier.</p>
   __designbook:
     section: bb_ticket
+  comment_links:
+    - url: /comment/1
+      title: Open spec comment
+      target: _self
+  tag: spec
 - id: '2'
   created: '2026-06-15T13:30:00+00:00'
   changed: '2026-06-15T13:30:00+00:00'
@@ -28,6 +33,14 @@
     <p><strong>Summary:</strong> Component scaffolding for
     <code>ticket_detail</code> and <code>comment_event</code> is in place.
     Sample data now covers all six ticket states and three comment types.</p>
+  comment_links:
+    - url: /comment/2
+      title: Open summary comment
+      target: _self
+  tag: summary
+  clamp: true
+  clamp_lines: 2
+  lead_inline: true
   __designbook:
     section: bb_ticket
 - id: '3'
@@ -44,6 +57,10 @@
     correctly when a ticket has more than one blocker?</p>
   __designbook:
     section: bb_ticket
+  comment_links:
+    - url: /comment/3
+      title: Open comment comment
+      target: _self
 - id: '4'
   created: '2026-06-29T15:05:00+00:00'
   changed: '2026-06-29T15:05:00+00:00'
@@ -59,6 +76,11 @@
     The step order itself does not change.</p>
   __designbook:
     section: bb_ticket
+  comment_links:
+    - url: /comment/4
+      title: Open spec comment
+      target: _self
+  tag: spec
 - id: '5'
   created: '2026-06-29T16:20:00+00:00'
   changed: '2026-06-29T16:20:00+00:00'
@@ -104,6 +126,14 @@
     run; the report link carries the fourteen format cases as named scenarios,
     which is faster to read than the diff if the question is "does it handle my
     country".</p>
+  comment_links:
+    - url: /comment/5
+      title: Open summary comment
+      target: _self
+  tag: summary
+  clamp: true
+  clamp_lines: 2
+  lead_inline: true
   __designbook:
     section: bb_ticket
 - id: '6'
@@ -132,6 +162,11 @@
     had preserved.</p>
   __designbook:
     section: bb_ticket
+  comment_links:
+    - url: /comment/6
+      title: Open test comment
+      target: _self
+  tag: test
 - id: '7'
   created: '2026-06-29T17:05:00+00:00'
   changed: '2026-06-29T17:05:00+00:00'
@@ -155,6 +190,11 @@
     than the cache itself.</p>
   __designbook:
     section: bb_ticket
+  comment_links:
+    - url: /comment/7
+      title: Open review comment
+      target: _self
+  tag: review
 - id: '8'
   created: '2026-06-28T17:00:00+00:00'
   changed: '2026-06-28T17:00:00+00:00'
@@ -169,6 +209,11 @@
     <code>handoff-v3</code> with the neutral accent.</p>
   __designbook:
     section: bb_ticket
+  comment_links:
+    - url: /comment/8
+      title: Open handoff-v3 comment
+      target: _self
+  tag: handoff-v3
 - id: '9'
   created: '2026-06-29T18:00:00+00:00'
   changed: '2026-06-29T18:00:00+00:00'
@@ -689,6 +734,11 @@
     <p>BB-657-END-MARKER</p>
   __designbook:
     section: bb_ticket
+  comment_links:
+    - url: /comment/9
+      title: Open spec comment
+      target: _self
+  tag: spec
 - id: '10'
   created: '2026-06-10T10:00:00+00:00'
   changed: '2026-06-10T10:00:00+00:00'
@@ -703,3 +753,7 @@
     next.</p>
   __designbook:
     section: bb_ticket
+  comment_links:
+    - url: /comment/10
+      title: Open comment comment
+      target: _self

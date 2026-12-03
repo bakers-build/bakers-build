@@ -10,27 +10,17 @@
       entity_type: bb_ticket
       bundle: bb_ticket
       view_mode: default
-      record: 3
-    - type: entity
-      entity_type: bb_ticket
-      bundle: bb_ticket
-      view_mode: default
-      record: 4
-    - type: entity
-      entity_type: bb_ticket
-      bundle: bb_ticket
-      view_mode: default
       record: 6
     - type: entity
       entity_type: bb_ticket
       bundle: bb_ticket
       view_mode: default
-      record: 7
+      record: 8
     - type: entity
       entity_type: bb_ticket
       bundle: bb_ticket
       view_mode: default
-      record: 8
+      record: 7
     - type: entity
       entity_type: bb_ticket
       bundle: bb_ticket
@@ -41,5 +31,547 @@
       bundle: bb_ticket
       view_mode: default
       record: 10
+    - type: entity
+      entity_type: bb_ticket
+      bundle: bb_ticket
+      view_mode: default
+      record: 4
+    - type: entity
+      entity_type: bb_ticket
+      bundle: bb_ticket
+      view_mode: default
+      record: 3
   __designbook:
     section: tickets
+  table_columns:
+    - key: title
+      label: Ticket
+    - key: state
+      label: State
+    - key: conductor
+      label: Conductor
+    - key: changed
+      label: Updated
+  table_rows:
+    - accent: running
+      cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Add designbook entity view-mode for bb_ticket
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+            - - kind: link
+                value: BB-142
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Christian Wiedemann
+                emphasis: faint
+              - kind: badge
+                label: 6 runs · last cancelled
+                tone: stale
+                icon: run
+                suffix: 2 hours ago
+                suffix_datetime: '2026-07-02T10:00:00+00:00'
+                suffix_title: Thu, 02 Jul 2026 10:00:00 UTC
+        state:
+          kind: badge
+          label: Working
+        conductor:
+          kind: badge
+          label: cw · framework
+          tone: lease
+          mono: true
+          icon: lock
+          mine: true
+        changed:
+          kind: time
+          label: 2 days ago
+          datetime: '2026-06-30T16:45:00+00:00'
+          title: Tue, 30 Jun 2026 16:45:00 UTC
+    - cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Comment feed region in ticket_detail
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+              - kind: badge
+                label: frozen
+                tone: wait
+                dot: true
+                suffix: 2 hours ago
+            - - kind: link
+                value: BB-145
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Christian Wiedemann
+                emphasis: faint
+        state:
+          kind: badge
+          label: Working
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: time
+          label: 2 days ago
+          datetime: '2026-06-30T16:40:00+00:00'
+          title: Tue, 30 Jun 2026 16:40:00 UTC
+    - accent: running
+      cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Checkout address step rewrite
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+            - - kind: link
+                value: NWS-80
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Marieke van Dijk
+                emphasis: faint
+              - kind: badge
+                label: 1 run · last done
+                tone: idle
+                icon: run
+                suffix: 3 days ago
+                suffix_datetime: '2026-06-29T15:10:00+00:00'
+                suffix_title: Mon, 29 Jun 2026 15:10:00 UTC
+        state:
+          kind: badge
+          label: Working
+        conductor:
+          kind: badge
+          label: mvd · shop
+          tone: lease
+          mono: true
+          icon: lock
+        changed:
+          kind: time
+          label: 3 days ago
+          datetime: '2026-06-29T16:20:00+00:00'
+          title: Mon, 29 Jun 2026 16:20:00 UTC
+    - accent: attention
+      cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Runs, sub-tickets and footprint sections
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+            - - kind: link
+                value: BB-146
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by bakers.build agent
+                emphasis: faint
+        state:
+          kind: badge
+          label: Review
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: time
+          label: 3 days ago
+          datetime: '2026-06-29T14:10:00+00:00'
+          title: Mon, 29 Jun 2026 14:10:00 UTC
+    - accent: attention
+      cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Cart total ignores per-item discounts
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+            - - kind: link
+                value: NWS-81
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Marieke van Dijk
+                emphasis: faint
+        state:
+          kind: badge
+          label: Review
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: time
+          label: 5 days ago
+          datetime: '2026-06-27T09:45:00+00:00'
+          title: Sat, 27 Jun 2026 09:45:00 UTC
+    - cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Move the staging deploy onto the shared runner
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+            - - kind: link
+                value: NWS-82
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Marieke van Dijk
+                emphasis: faint
+        state:
+          kind: badge
+          label: Qualification
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: time
+          label: 6 days ago
+          datetime: '2026-06-26T08:10:00+00:00'
+          title: Fri, 26 Jun 2026 08:10:00 UTC
+    - accent: attention
+      cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Review comment-event rendering for typed comments
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+            - - kind: link
+                value: BB-105
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Sven Gruber
+                emphasis: faint
+        state:
+          kind: badge
+          label: Review
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: time
+          label: 1 week ago
+          datetime: '2026-06-25T17:20:00+00:00'
+          title: Thu, 25 Jun 2026 17:20:00 UTC
+    - cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Draft ticket_detail component spec
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+              - kind: badge
+                label: no conductor
+                tone: wait
+                dot: true
+            - - kind: link
+                value: BB-118
+                url: >-
+                  /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Christian Wiedemann
+                emphasis: faint
+        state:
+          kind: badge
+          label: Plan
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: time
+          label: 3 weeks ago
+          datetime: '2026-06-10T09:15:00+00:00'
+          title: Wed, 10 Jun 2026 09:15:00 UTC
+- id: tickets_state_filter
+  items_per_page: 10
+  rows:
+    - type: entity
+      entity_type: bb_ticket
+      bundle: bb_ticket
+      view_mode: default
+      record: 0
+    - type: entity
+      entity_type: bb_ticket
+      bundle: bb_ticket
+      view_mode: default
+      record: 6
+    - type: entity
+      entity_type: bb_ticket
+      bundle: bb_ticket
+      view_mode: default
+      record: 8
+    - type: entity
+      entity_type: bb_ticket
+      bundle: bb_ticket
+      view_mode: default
+      record: 7
+    - type: entity
+      entity_type: bb_ticket
+      bundle: bb_ticket
+      view_mode: default
+      record: 9
+    - type: entity
+      entity_type: bb_ticket
+      bundle: bb_ticket
+      view_mode: default
+      record: 4
+    - type: entity
+      entity_type: bb_ticket
+      bundle: bb_ticket
+      view_mode: default
+      record: 3
+  __designbook:
+    section: tickets
+  table_columns:
+    - key: title
+      label: Ticket
+    - key: state
+      label: State
+    - key: conductor
+      label: Conductor
+    - key: changed
+      label: Updated
+  table_rows:
+    - accent: running
+      cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Add designbook entity view-mode for bb_ticket
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+            - - kind: link
+                value: BB-142
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Christian Wiedemann
+                emphasis: faint
+              - kind: badge
+                label: 6 runs · last cancelled
+                tone: stale
+                icon: run
+                suffix: 2 hours ago
+                suffix_datetime: 2026-07-02T10:00:00+00:00
+                suffix_title: Thu, 02 Jul 2026 10:00:00 UTC
+        state:
+          kind: badge
+          label: Working
+        conductor:
+          kind: badge
+          label: cw · framework
+          tone: lease
+          mono: true
+          icon: lock
+          mine: true
+        changed:
+          kind: time
+          label: 2 days ago
+          datetime: 2026-06-30T16:45:00+00:00
+          title: Tue, 30 Jun 2026 16:45:00 UTC
+    - cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Comment feed region in ticket_detail
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+              - kind: badge
+                label: frozen
+                tone: wait
+                dot: true
+                suffix: 2 hours ago
+            - - kind: link
+                value: BB-145
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Christian Wiedemann
+                emphasis: faint
+        state:
+          kind: badge
+          label: Working
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: time
+          label: 2 days ago
+          datetime: 2026-06-30T16:40:00+00:00
+          title: Tue, 30 Jun 2026 16:40:00 UTC
+    - accent: running
+      cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Checkout address step rewrite
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+            - - kind: link
+                value: NWS-80
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Marieke van Dijk
+                emphasis: faint
+              - kind: badge
+                label: 1 run · last done
+                tone: idle
+                icon: run
+                suffix: 3 days ago
+                suffix_datetime: 2026-06-29T15:10:00+00:00
+                suffix_title: Mon, 29 Jun 2026 15:10:00 UTC
+        state:
+          kind: badge
+          label: Working
+        conductor:
+          kind: badge
+          label: mvd · shop
+          tone: lease
+          mono: true
+          icon: lock
+        changed:
+          kind: time
+          label: 3 days ago
+          datetime: 2026-06-29T16:20:00+00:00
+          title: Mon, 29 Jun 2026 16:20:00 UTC
+    - accent: attention
+      cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Runs, sub-tickets and footprint sections
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+            - - kind: link
+                value: BB-146
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by bakers.build agent
+                emphasis: faint
+        state:
+          kind: badge
+          label: Review
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: time
+          label: 3 days ago
+          datetime: 2026-06-29T14:10:00+00:00
+          title: Mon, 29 Jun 2026 14:10:00 UTC
+    - accent: attention
+      cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Cart total ignores per-item discounts
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+            - - kind: link
+                value: NWS-81
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Marieke van Dijk
+                emphasis: faint
+        state:
+          kind: badge
+          label: Review
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: time
+          label: 5 days ago
+          datetime: 2026-06-27T09:45:00+00:00
+          title: Sat, 27 Jun 2026 09:45:00 UTC
+    - accent: attention
+      cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Review comment-event rendering for typed comments
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+            - - kind: link
+                value: BB-105
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Sven Gruber
+                emphasis: faint
+        state:
+          kind: badge
+          label: Review
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: time
+          label: 1 week ago
+          datetime: 2026-06-25T17:20:00+00:00
+          title: Thu, 25 Jun 2026 17:20:00 UTC
+    - cells:
+        title:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Draft ticket_detail component spec
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+              - kind: badge
+                label: no conductor
+                tone: wait
+                dot: true
+            - - kind: link
+                value: BB-118
+                url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
+                mono: true
+              - kind: text
+                value: by Christian Wiedemann
+                emphasis: faint
+        state:
+          kind: badge
+          label: Plan
+        conductor:
+          kind: text
+          value: —
+          emphasis: faint
+        changed:
+          kind: time
+          label: 3 weeks ago
+          datetime: 2026-06-10T09:15:00+00:00
+          title: Wed, 10 Jun 2026 09:15:00 UTC

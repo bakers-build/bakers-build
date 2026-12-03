@@ -13,6 +13,15 @@
   conductor_id: '1'
   conductor_label: cw-framework
   claim_key: run-1
+  event_tag: started
+  statement: started work in working
+  subject_url: '#ticket-1'
+  event_role: agent
+  event_facts:
+    - cw-framework
+  event_links:
+    - title: Run
+      url: '#run-1'
   __designbook:
     section: projects
 - id: '2'
@@ -33,6 +42,19 @@
   comment_id: '1'
   run_harness: claude-code
   run_duration: 14 min
+  event_tag: status
+  statement: plan → working
+  subject_url: '#ticket-4'
+  event_role: agent
+  event_facts:
+    - claude-code
+    - cw-framework
+    - 14 min
+  event_links:
+    - title: Summary
+      url: '#summary-1'
+    - title: Run
+      url: '#run-2'
   __designbook:
     section: projects
 - id: '3'
@@ -48,6 +70,13 @@
   previous_state: review
   new_state: done
   comment_id: '2'
+  event_tag: status
+  statement: review → done
+  subject_url: '#ticket-5'
+  event_role: human
+  event_links:
+    - title: Summary
+      url: '#summary-2'
   __designbook:
     section: projects
 - id: '4'
@@ -68,6 +97,17 @@
   run_duration: 40 min
   run_outcome: failed
   run_error_line: 'Error: ddev phpunit exited with status 2'
+  event_tag: failed
+  statement: run failed in review
+  subject_url: '#ticket-5'
+  event_role: agent
+  event_facts:
+    - claude-code
+    - cw-framework
+    - 40 min
+  event_links:
+    - title: Run
+      url: '#run-3'
   __designbook:
     section: projects
 - id: '5'
@@ -81,5 +121,8 @@
   author_color: unassigned
   workflow: bb_work
   new_state: qualification
+  event_tag: created
+  statement: created (work, qualification)
+  subject_url: '#ticket-5'
   __designbook:
     section: projects

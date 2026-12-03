@@ -56,11 +56,22 @@ props:
       title: Clamp a long body
       description: >-
         Default false. When true and Alpine runs, a prose body is clamped to
-        five lines and a `Show more` / `Show less` toggle appears only if it
-        overflows; without JavaScript the full text shows. A body containing a
-        table ignores clamp and always renders in full, scrolling horizontally
-        inside the component when it is wider than the region. In clamp mode
-        `attributes` go on a wrapper around body and toggle.
+        `clamp_lines` lines and a `Show more` / `Show less` toggle appears only
+        if it overflows; without JavaScript the full text shows. A body
+        containing a table ignores clamp and always renders in full, scrolling
+        horizontally inside the component when it is wider than the region. In
+        clamp mode `attributes` go on a wrapper around body and toggle.
+    clamp_lines:
+      type: integer
+      enum:
+        - 2
+        - 5
+      default: 5
+      title: Clamped lines
+      description: >-
+        Lines a clamped prose body shows before `Show more`: 5 for an About
+        body, 2 where a band must stay compact (the ticket's latest summary in
+        the summary band). Ignored unless `clamp` is true.
     label:
       type: string
       title: Accessible name of the table scroll region

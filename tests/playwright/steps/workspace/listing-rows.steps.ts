@@ -1,4 +1,5 @@
-// The four workspace listings as `bb_theme:list` rows with one sort dropdown.
+// The workspace listings with one sort dropdown: projects, groups and runs as
+// `bb_theme:list` rows, tickets as `bb_theme:table` rows.
 // Consumer: features/workspace/listing-rows.feature. `I am signed in as a
 // member of the {string} workspace` and `the sort dropdown still reads
 // {string}` come from support/steps/listing.steps.ts.
@@ -12,7 +13,13 @@ import { CONTENT_ISLAND } from '../../support/shell';
 type RowListing = 'Projects' | 'Groups' | 'Tickets' | 'Runs';
 
 const LIST = `${CONTENT_ISLAND} [data-component-id="bb_theme:list"]`;
-const ROW = `${LIST} li[data-list-item]`;
+const TABLE = `${CONTENT_ISLAND} [data-component-id="bb_theme:table"]`;
+const LIST_ROW = `${LIST} li[data-list-item]`;
+const TABLE_ROW = `${TABLE} tr[data-table-row]`;
+// `:is()` keeps a descendant suffix scoped to both row shapes.
+const ROW = `:is(${LIST_ROW}, ${TABLE_ROW})`;
+/** A ticket identifier such as `BAKERS-214`: the text of a ticket row's identifier link. */
+const IDENTIFIER = /^[A-Z][A-Z0-9]*-\d+$/;
 
 /** The listing in context, its address and the last detail target followed. */
 const state: {
@@ -70,7 +77,7 @@ function searchField(page: Page): Locator {
 /** Waits until no htmx request is in flight and the rows are back. */
 async function settle(page: Page): Promise<void> {
   await page.waitForFunction(() => !document.querySelector('.htmx-request'), null, { timeout: 20000 });
-  await expect(page.locator(LIST).first()).toBeAttached({ timeout: 20000 });
+  await expect(page.locator(`${LIST}, ${TABLE}`).first()).toBeAttached({ timeout: 20000 });
 }
 
 /** A BbDate label: relative under seven days, else "15 Jun, 13:30" or "15 Jun 2025". */
@@ -78,6 +85,11 @@ const DATE_LABEL = '(.+ ago|in .+|\\d{1,2} [A-Z][a-z]{2}(, \\d{2}:\\d{2}| \\d{4}
 
 /** A row value without its visible label, read off `[data-cell="key"]`. */
 async function rowValues(page: Page, key: string): Promise<string[]> {
+  if (state.listing === 'Tickets') {
+    // Table cells carry no key; a ticket row's identifier is its identifier link.
+    expect(key, 'The ticket table reads only its identifier').toBe('identifier');
+    return (await page.locator(`${TABLE_ROW} a[href]`).allInnerTexts()).map((text) => text.trim()).filter((text) => IDENTIFIER.test(text));
+  }
   return page.locator(`${ROW} [data-cell="${key}"]`).evaluateAll((cells) =>
     cells.map((cell) => {
       // A date compares by its machine value: its label is relative or day-first and does not sort as text.
@@ -164,10 +176,11 @@ Then('no row is listed', async ({ page }) => {
   await expect(page.locator(ROW)).toHaveCount(0);
 });
 
-Then('the rows are list items and no table is rendered', async ({ page }) => {
-  await expect.poll(() => page.locator(ROW).count(), { timeout: 10000 }).toBeGreaterThan(0);
-  await expect(page.locator(`${CONTENT_ISLAND} table`)).toHaveCount(0);
-  await expect(page.locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:table"]`)).toHaveCount(0);
+Then('the rows are rendered as {string}', async ({ page }, shape: string) => {
+  const [own, other] = shape === 'table rows' ? [TABLE_ROW, LIST_ROW] : [LIST_ROW, `${CONTENT_ISLAND} table`];
+  expect(['list items', 'table rows']).toContain(shape);
+  await expect.poll(() => page.locator(own).count(), { timeout: 10000 }).toBeGreaterThan(0);
+  await expect(page.locator(other)).toHaveCount(0);
 });
 
 /**
@@ -176,7 +189,7 @@ Then('the rows are list items and no table is rendered', async ({ page }) => {
  */
 Then('the search toolbar sits directly above the rows', async ({ page }) => {
   const chips = page.locator(`${CONTENT_ISLAND} [data-facet]`);
-  const below = (await chips.count()) > 0 ? `${CONTENT_ISLAND} [data-facet]` : LIST;
+  const below = (await chips.count()) > 0 ? `${CONTENT_ISLAND} [data-facet]` : `:is(${LIST}, ${TABLE})`;
   await expectToolbarAbove(page, CONTENT_ISLAND, below);
   await expect(page.getByLabel('Sort by', { exact: true })).toHaveCount(1);
 });
@@ -250,7 +263,9 @@ When('I reload the row listing', async ({ page }) => {
 });
 
 When("I follow the first row's {string} link", async ({ page }, key: string) => {
-  const link = page.locator(`${ROW} [data-cell="${key}"] a[href]`).first();
+  const link = state.listing === 'Tickets'
+    ? page.locator(TABLE_ROW).first().locator('a[href]', { hasText: IDENTIFIER })
+    : page.locator(`${ROW} [data-cell="${key}"] a[href]`).first();
   await expect(link).toBeVisible();
   state.detail = (await link.getAttribute('href')) ?? '';
   expect(state.detail).not.toBe('');
@@ -484,50 +499,6 @@ When('I clear the listing search', async ({ page }) => {
 Then('the rows before the search are listed again', async ({ page }) => {
   await expect(searchField(page)).toHaveValue('');
   await expect.poll(() => page.locator(ROW).count(), { timeout: 20000 }).toBeGreaterThanOrEqual(state.baseline);
-});
-
-Then('every ticket row leads with a state glyph named by its state', async ({ page }) => {
-  const glyphs = await page.locator(ROW).evaluateAll((items) =>
-    items.map((item) => {
-      const glyph = item.querySelector('[data-list-region="avatar"] [role="img"]');
-      return glyph ? `${glyph.getAttribute('title')}|${glyph.getAttribute('aria-label')}|${glyph.querySelector('svg') ? 'svg' : ''}` : '';
-    }),
-  );
-  expect(glyphs.length, 'The listing rendered no row').toBeGreaterThan(0);
-  for (const glyph of glyphs) {
-    expect(glyph).toMatch(/^([^|]+)\|\1\|svg$/);
-  }
-});
-
-Then('every ticket row reads its identifier and {string} beneath the title', async ({ page }, caption: string) => {
-  const [word] = caption.split(' ');
-  const rows = await page.locator(ROW).evaluateAll((items) =>
-    items.map((item) => ({
-      identifier: (item.querySelector('[data-list-region="meta"] [data-cell="identifier"]')?.textContent ?? '').trim(),
-      created: (item.querySelector('[data-list-region="meta"] [data-cell="created"]')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
-      headlineBottom: item.querySelector('[data-list-region="headline"]')?.getBoundingClientRect().bottom ?? 0,
-      metaTop: item.querySelector('[data-list-region="meta"]')?.getBoundingClientRect().top ?? -1,
-    })),
-  );
-  for (const row of rows) {
-    expect(row.identifier, "A row has no identifier").toMatch(/^\S+$/);
-    expect(row.created).toMatch(new RegExp(`^${word} ${DATE_LABEL}$`));
-    expect(row.metaTop, 'The meta line does not sit beneath the title').toBeGreaterThanOrEqual(row.headlineBottom - 1);
-  }
-});
-
-Then("every ticket row ends with the assignee's mark, named by its tooltip", async ({ page }) => {
-  const marks = await page.locator(ROW).evaluateAll((items) =>
-    items.map((item) => {
-      const mark = item.querySelector('[data-list-region="right"] [data-cell="assignee"] [role="img"]');
-      return mark ? { title: mark.getAttribute('title') ?? '', text: (mark.textContent ?? '').trim() } : null;
-    }),
-  );
-  for (const mark of marks) {
-    expect(mark, 'A row has no assignee mark').not.toBeNull();
-    expect(mark!.title.length).toBeGreaterThan(0);
-    expect(mark!.text.length, 'The mark shows more than initials').toBeLessThanOrEqual(3);
-  }
 });
 
 /**
