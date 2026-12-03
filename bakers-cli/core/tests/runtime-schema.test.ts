@@ -138,12 +138,21 @@ describe('slot keys', () => {
     );
   });
 
-  it('gives image to Docker only, shared to Docker and Bubblewrap', () => {
+  it('gives image to Docker only, shared to Docker, Bubblewrap and microsandbox', () => {
     expect(
       runtimeValidator('runtime-docker')({ image: 'php:8.3', shared: true }),
     ).toBe(true);
     expect(runtimeValidator('runtime-bwrap')({ shared: true })).toBe(true);
     expect(runtimeValidator('runtime-bwrap')({ image: 'php:8.3' })).toBe(false);
+    expect(
+      runtimeValidator('runtime-microsandbox')({
+        shared: true,
+        msbHome: '/srv/msb',
+      }),
+    ).toBe(true);
+    expect(runtimeValidator('runtime-microsandbox')({ image: 'php:8.3' })).toBe(
+      false,
+    );
   });
 });
 
@@ -189,6 +198,7 @@ it.each([
 it.each([
   'runtime-docker',
   'runtime-bwrap',
+  'runtime-microsandbox',
 ])('%s no longer takes a read_only list', (addon) => {
   const validate = runtimeValidator(addon);
   expect(validate({ read_only: ['.ddev'] })).toBe(false);
