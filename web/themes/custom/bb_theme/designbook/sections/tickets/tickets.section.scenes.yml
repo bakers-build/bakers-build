@@ -542,10 +542,18 @@ scenes:
                             name: state
                             label: State
                             icon: board
-                            aria_label: Filter by state. Currently any.
+                            aria_label: Filter by state. Currently Working, Review, Plan.
                             id: filter-state
                             open: false
                             multiple: true
+                            values:
+                              - working
+                              - review
+                              - plan
+                            value_labels:
+                              - Working
+                              - Review
+                              - Plan
                           slots:
                             options:
                               component: bb_theme:option_list
@@ -555,11 +563,11 @@ scenes:
                                 options:
                                   - value: working
                                     label: Working
-                                    selected: false
+                                    selected: true
                                     count: '3'
                                   - value: review
                                     label: Review
-                                    selected: false
+                                    selected: true
                                     count: '3'
                                   - value: qualification
                                     label: Qualification
@@ -567,7 +575,7 @@ scenes:
                                     count: '1'
                                   - value: plan
                                     label: Plan
-                                    selected: false
+                                    selected: true
                                     count: '1'
                                 input_name: state
                                 input_type: checkbox
@@ -597,17 +605,17 @@ scenes:
                               props:
                                 multiple: false
                                 clearable: true
+                                heading: Parent tickets
+                                hint: ↑↓ select · Enter apply · Esc close
                                 options:
-                                  - value: '2'
-                                    label: >-
-                                      BB-100 · Designbook coverage for core
-                                      bakers.build entities
+                                  - value: BB-100
+                                    key: BB-100
+                                    label: Designbook coverage for core bakers.build entities
                                     selected: false
                                     count: '3'
-                                  - value: '1'
-                                    label: >-
-                                      BB-142 · Add designbook entity view-mode
-                                      for bb_ticket
+                                  - value: BB-142
+                                    key: BB-142
+                                    label: Add designbook entity view-mode for bb_ticket
                                     selected: false
                                     count: '2'
                                 clear_label: Any parent
@@ -782,18 +790,25 @@ scenes:
                     props:
                       label: Chosen facets
                       empty_label: My open tickets
-                      facets: []
+                      facets:
+                        - field: State
+                          operator: is any of
+                          values:
+                            - Working
+                            - Review
+                            - Plan
+                          remove_url: '?'
                     slots:
                       meta:
                         component: bb_theme:collection-position
                         props:
                           from: 1
-                          to: 8
-                          total: 8
+                          to: 7
+                          total: 7
                           noun: tickets
                   - entity: view.tickets
                     view_mode: default
-                    record: 0
+                    record: 1
   - name: ticket-list (add action)
     group: Screens
     section: tickets
