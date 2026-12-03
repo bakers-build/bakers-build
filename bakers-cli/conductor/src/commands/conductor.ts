@@ -418,6 +418,7 @@ interface LsRow {
   /** The `.bakers` dir it last registered from; '' when it never reported one. */
   workspaceRoot: string;
   status: StatusLabel;
+  autostart: boolean;
 }
 
 async function buildLsRows(
@@ -445,6 +446,7 @@ async function buildLsRows(
       label: c.label,
       workspaceRoot: c.workspaceRoot,
       status: classify(c, thisHostKey, probe),
+      autostart: c.autostart,
     }));
 }
 
@@ -455,7 +457,7 @@ function printRows(rows: LsRow[]): void {
   }
   for (const r of rows) {
     console.log(
-      `${r.label}\t${r.status}\t${r.project}\t${r.workspaceRoot}\t${r.id}`,
+      `${r.label}\t${r.status}\t${r.autostart ? 'yes' : 'no'}\t${r.project}\t${r.workspaceRoot}\t${r.id}`,
     );
   }
 }
@@ -1611,6 +1613,20 @@ async function cmdLs(deps: BbCliDeps): Promise<void> {
   printRows(rows);
 }
 
+/** `autostart on|off`: sets the flag on this checkout's conductor row. */
+async function cmdAutostart(deps: BbCliDeps, value: string): Promise<void> {
+  if (value !== 'on' && value !== 'off') {
+    console.error('usage: bakers conductor autostart on|off');
+    process.exitCode = 1;
+    return;
+  }
+  const config = await resolveConfig(deps);
+  const remote = await resolveRemote(deps, config);
+  const id = conductorIdOf(config);
+  await remote.updateConductor(id, { autostart: value === 'on' });
+  console.log(`autostart ${value} for conductor ${id}`);
+}
+
 async function cmdStatus(deps: BbCliDeps): Promise<void> {
   const config = await resolveConfig(deps);
   const remote = await resolveRemote(deps, config);
@@ -1769,6 +1785,15 @@ Examples:
     .description('list conductors on this machine + status')
     .action(async () => {
       await cmdLs(deps);
+    });
+
+  conductor
+    .command('autostart <value>')
+    .description(
+      'let the control plane start this conductor on demand: on or off',
+    )
+    .action(async (value: string) => {
+      await cmdAutostart(deps, value);
     });
 
   conductor
