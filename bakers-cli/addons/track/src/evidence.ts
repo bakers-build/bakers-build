@@ -41,6 +41,11 @@ function rows(value: unknown): value is Row[] {
   );
 }
 
+/** JSON:API caps every page at 50 rows. */
+const PAGE = 50;
+/** Pages fetched at once after the first. */
+const WAVE = 4;
+
 async function collect(
   client: Pick<Client, 'get'>,
   type: string,
@@ -49,15 +54,22 @@ async function collect(
   const data = new Map<string, Row>();
   const included = new Map<string, Row>();
   let complete = true;
-  let offset = 0;
-  while (true) {
-    params.addPageLimit(50).addPageOffset(offset);
-    const raw = await client.get(`${type}/${type}`, params);
+  const fetchPage = async (offset: number) => {
+    // A copy per request: pages of one wave run concurrently.
+    const query = new DrupalJsonApiParams()
+      .initializeWithQueryObject(params.getQueryObject())
+      .addPageLimit(PAGE)
+      .addPageOffset(offset);
+    const raw = await client.get(`${type}/${type}`, query);
     if (!raw || typeof raw !== 'object' || !('data' in raw) || !rows(raw.data))
       throw new Error(`Invalid ${type} collection response.`);
     const page = raw as Page;
     if (page.included !== undefined && !rows(page.included))
       throw new Error(`Invalid ${type} included resources.`);
+    return page;
+  };
+  // Returns the next offset, or null on the last page.
+  const take = (page: Page, offset: number): number | null => {
     if (page.meta?.omitted) complete = false;
     for (const row of page.data) {
       if (row.type !== `${type}--${type}`)
@@ -66,7 +78,7 @@ async function collect(
     }
     for (const row of page.included ?? [])
       included.set(`${row.type}/${row.id}`, row);
-    if (!page.links?.next) break;
+    if (!page.links?.next) return null;
     const href =
       typeof page.links.next === 'string'
         ? page.links.next
@@ -76,14 +88,20 @@ async function collect(
     const next = new URL(href, 'https://pagination.invalid').searchParams.get(
       'page[offset]',
     );
-    if (
-      next === null ||
-      !/^\d+$/.test(next) ||
-      !Number.isSafeInteger(Number(next)) ||
-      Number(next) <= offset
-    )
+    // Later pages were requested at fixed steps, so any other offset would skip or repeat rows.
+    if (next === null || !/^\d+$/.test(next) || Number(next) !== offset + PAGE)
       throw new Error(`Non-advancing ${type} pagination.`);
-    offset = Number(next);
+    return Number(next);
+  };
+  let offset: number | null = take(await fetchPage(0), 0);
+  while (offset !== null) {
+    const start = offset;
+    const offsets = Array.from({ length: WAVE }, (_, i) => start + i * PAGE);
+    const pages = await Promise.all(offsets.map(fetchPage));
+    for (const [i, page] of pages.entries()) {
+      offset = take(page, offsets[i] as number);
+      if (offset === null) break;
+    }
   }
   return {
     data: [...data.values()],
@@ -103,59 +121,76 @@ type Worklog = {
   ticket_id?: string | null;
   submission_id?: string | null;
 };
-type WorklogPage = {
-  data: Worklog[];
+type RunRow = {
+  id: string;
+  started_at?: unknown;
+  closed_date?: unknown;
+  state?: unknown;
+  state_at_start?: unknown;
+  ticket_id?: string | null;
+  conductor_id?: string | null;
+};
+type ToolTicket = {
+  id: string;
+  identifier?: unknown;
+  title?: unknown;
+  project_id?: string | null;
+};
+type ToolPage<T> = {
+  data: T[];
   projects: { id: string; name?: unknown }[];
-  tickets: {
-    id: string;
-    identifier?: unknown;
-    title?: unknown;
-    project_id?: string | null;
-  }[];
+  tickets: ToolTicket[];
   omitted?: unknown;
   next_offset?: unknown;
 };
 /** The slice of `@dropsh/plugin-tool`'s ToolClient this reader needs. */
-export type WorklogTool = {
+export type EvidenceTools = {
+  get(name: string): Promise<unknown>;
   call(
     name: string,
     args: Record<string, unknown>,
   ): Promise<{ structuredContent?: unknown }>;
 };
+const RUN_TOOL = 'tool_api__bakers_track_run_list';
 const ided = (value: unknown) =>
   Array.isArray(value) &&
   value.every(
     (row) => row && typeof row === 'object' && typeof row.id === 'string',
   );
 
-/** Page `tool_api__bakers_worklog_list` (the owner's own worklogs) until next_offset is null. */
-async function collectWorklogs(tool: WorklogTool, from: string, to: string) {
-  const data = new Map<string, Worklog>();
-  const tickets = new Map<string, WorklogPage['tickets'][number]>();
-  const projects = new Map<string, WorklogPage['projects'][number]>();
+/** Page one of the owner's own list tools until next_offset is null. */
+async function collectTool<T extends { id: string }>(
+  tool: EvidenceTools,
+  name: string,
+  label: string,
+  args: Record<string, unknown>,
+) {
+  const data = new Map<string, T>();
+  const tickets = new Map<string, ToolTicket>();
+  const projects = new Map<string, ToolPage<T>['projects'][number]>();
   let complete = true;
   let offset = 0;
   while (true) {
-    const { structuredContent: page } = await tool.call(
-      'tool_api__bakers_worklog_list',
-      { from, to, limit: 50, offset },
-    );
+    const { structuredContent: page } = await tool.call(name, {
+      ...args,
+      offset,
+    });
     if (
       !page ||
       typeof page !== 'object' ||
-      !ided((page as WorklogPage).data) ||
-      !ided((page as WorklogPage).tickets) ||
-      !ided((page as WorklogPage).projects)
+      !ided((page as ToolPage<T>).data) ||
+      !ided((page as ToolPage<T>).tickets) ||
+      !ided((page as ToolPage<T>).projects)
     )
-      throw new Error('Invalid worklog tool response.');
-    const { data: rows, omitted, next_offset: next } = page as WorklogPage;
+      throw new Error(`Invalid ${label} tool response.`);
+    const { data: rows, omitted, next_offset: next } = page as ToolPage<T>;
     if (omitted) complete = false;
     for (const row of rows) data.set(row.id, row);
-    for (const row of (page as WorklogPage).tickets) tickets.set(row.id, row);
-    for (const row of (page as WorklogPage).projects) projects.set(row.id, row);
+    for (const row of (page as ToolPage<T>).tickets) tickets.set(row.id, row);
+    for (const row of (page as ToolPage<T>).projects) projects.set(row.id, row);
     if (next === null || next === undefined) break;
     if (!Number.isSafeInteger(next) || (next as number) <= offset)
-      throw new Error('Non-advancing worklog pagination.');
+      throw new Error(`Non-advancing ${label} pagination.`);
     offset = next as number;
   }
   return {
@@ -164,6 +199,59 @@ async function collectWorklogs(tool: WorklogTool, from: string, to: string) {
     projects: [...projects.values()],
     complete,
   };
+}
+
+const ref = (type: string, id: string | null | undefined) => ({
+  data: id ? { type, id } : null,
+});
+/**
+ * The owner's runs from the run tool, shaped like the JSON:API collection the
+ * rest of this reader consumes; null when the server predates the tool.
+ */
+async function collectRuns(
+  tool: EvidenceTools,
+  owner: string,
+  from: number,
+  to: number,
+) {
+  if ((await tool.get(RUN_TOOL)) === undefined) return null;
+  const page = await collectTool<RunRow>(tool, RUN_TOOL, 'run', {
+    from: iso(from),
+    to: iso(to),
+    limit: 1000,
+  });
+  const data: Row[] = page.data.map((run) => ({
+    id: run.id,
+    type: 'bb_run--bb_run',
+    attributes: {
+      started_at: run.started_at,
+      closed_date: run.closed_date,
+      state: run.state,
+      state_at_start: run.state_at_start,
+    },
+    // The tool lists only the caller's runs.
+    relationships: {
+      owner_user_id: ref('user--user', owner),
+      ticket_id: ref('bb_ticket--bb_ticket', run.ticket_id),
+      conductor_id: ref('bb_conductor--bb_conductor', run.conductor_id),
+    },
+  }));
+  const included: Row[] = [
+    ...page.tickets.map((ticket) => ({
+      id: ticket.id,
+      type: 'bb_ticket--bb_ticket',
+      attributes: { identifier: ticket.identifier, title: ticket.title },
+      relationships: {
+        project_id: ref('bb_project--bb_project', ticket.project_id),
+      },
+    })),
+    ...page.projects.map((project) => ({
+      id: project.id,
+      type: 'bb_project--bb_project',
+      attributes: { name: project.name },
+    })),
+  ];
+  return { data, included, complete: page.complete };
 }
 
 function context(params: DrupalJsonApiParams) {
@@ -176,7 +264,7 @@ function context(params: DrupalJsonApiParams) {
 export async function loadEvidence(
   client: Client,
   selection: Selection,
-  worklogTool: WorklogTool,
+  tools: EvidenceTools,
 ) {
   const dates = selectedDates(selection.from, selection.to);
   if (selection.timezone) calendar(selection.timezone);
@@ -245,9 +333,16 @@ export async function loadEvidence(
     .addFields('bb_comment--bb_comment', ['body'])
     .addSort('drupal_internal__id');
   const [runPage, activityPage, worklogPage] = await Promise.all([
-    collect(client, 'bb_run', runParams),
+    // A server without the run tool keeps the slower JSON:API read.
+    collectRuns(tools, owner, historyStart, end).then(
+      (page) => page ?? collect(client, 'bb_run', runParams),
+    ),
     collect(client, 'bb_activity', activityParams),
-    collectWorklogs(worklogTool, weekStart, weekEnd),
+    collectTool<Worklog>(tools, 'tool_api__bakers_worklog_list', 'worklog', {
+      from: weekStart,
+      to: weekEnd,
+      limit: 50,
+    }),
   ]);
   for (const [name, page] of [
     ['runs', runPage],

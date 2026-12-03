@@ -72,8 +72,60 @@ function page(
     ...extra,
   };
 }
-async function fixture(overrides: Record<string, unknown> = {}) {
+const runTool = 'tool_api__bakers_track_run_list';
+type Doc = {
+  data?: unknown;
+  included?: ReturnType<typeof row>[];
+  links?: { next?: string | { href?: string } };
+  meta?: { omitted?: unknown };
+};
+const related = (r: ReturnType<typeof row>, key: string) =>
+  (r.relationships[key]?.data as { id?: string } | undefined)?.id ?? null;
+/** What the server's run tool answers for the same stored runs as a JSON:API document. */
+function runToolPage(doc: unknown) {
+  if (doc instanceof Error) return doc;
+  const { data, included = [], links, meta } = doc as Doc;
+  if (!Array.isArray(data)) return { data: 'invalid' };
+  const next = typeof links?.next === 'string' ? links.next : links?.next?.href;
+  return {
+    data: (data as ReturnType<typeof row>[])
+      .filter((r) => related(r, 'owner_user_id') === owner)
+      .map((r) => ({
+        id: r.id,
+        started_at: r.attributes.started_at,
+        closed_date: r.attributes.closed_date,
+        state: r.attributes.state,
+        state_at_start: r.attributes.state_at_start,
+        ticket_id: related(r, 'ticket_id'),
+        conductor_id: related(r, 'conductor_id'),
+      })),
+    tickets: included
+      .filter((r) => r.type === 'bb_ticket--bb_ticket')
+      .map((r) => ({
+        id: r.id,
+        identifier: r.attributes.identifier,
+        title: r.attributes.title,
+        project_id: related(r, 'project_id'),
+      })),
+    projects: included
+      .filter((r) => r.type === 'bb_project--bb_project')
+      .map((r) => ({ id: r.id, name: r.attributes.name })),
+    omitted: Boolean(meta?.omitted),
+    next_offset: next
+      ? Number(
+          new URL(next, 'https://x.invalid').searchParams.get('page[offset]'),
+        )
+      : null,
+  };
+}
+/** `legacy`: a server without the run tool, so runs come from JSON:API. */
+async function fixture(
+  overrides: Record<string, unknown> = {},
+  { legacy = false } = {},
+) {
   const urls: URL[] = [];
+  const inFlight: Record<string, number> = {};
+  const peak: Record<string, number> = {};
   const documents: Record<string, unknown> = {
     '/jsonapi/': { meta: { links: { me: { meta: { id: owner } } } } },
     [`/jsonapi/user/user/${owner}`]: {
@@ -168,6 +220,20 @@ async function fixture(overrides: Record<string, unknown> = {}) {
         const offset = url.searchParams.get('page[offset]');
         const key =
           url.pathname + (offset && offset !== '0' ? `:${offset}` : '');
+        inFlight[url.pathname] = (inFlight[url.pathname] ?? 0) + 1;
+        peak[url.pathname] = Math.max(
+          peak[url.pathname] ?? 0,
+          inFlight[url.pathname],
+        );
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        inFlight[url.pathname] -= 1;
+        // Collections answer an empty last page past their end.
+        if (
+          !(key in documents) &&
+          key !== url.pathname &&
+          url.pathname in documents
+        )
+          return { status: 200, headers: {}, body: '{"data":[]}' };
         if (!(key in documents)) throw new Error(`Unexpected request ${url}`);
         const body = documents[key];
         if (body instanceof Error) throw body;
@@ -183,24 +249,37 @@ async function fixture(overrides: Record<string, unknown> = {}) {
     options,
   );
   const calls: { name: string; args: Record<string, unknown> }[] = [];
-  // The `tool_api__bakers_worklog_list` MCP tool; `worklogs` is page 0, `worklogs:<offset>` later pages.
+  // MCP tools. Worklogs: `worklogs` is page 0, `worklogs:<offset>` later pages.
+  // Runs: the run tool's answer for the same offset's bb_run document.
   const worklogClient = {
+    get: async (name: string) =>
+      legacy && name === runTool ? undefined : { name },
     call: async (name: string, args: Record<string, unknown>) => {
       calls.push({ name, args });
       const offset = Number(args.offset ?? 0);
+      if (name === runTool) {
+        if (legacy) throw new Error(`Unknown tool ${name}`);
+        const body = runToolPage(
+          documents[`/jsonapi/bb_run/bb_run${offset ? `:${offset}` : ''}`] ?? {
+            data: [],
+          },
+        );
+        if (body instanceof Error) throw body;
+        return { content: [], structuredContent: body };
+      }
       const body = documents[offset ? `worklogs:${offset}` : 'worklogs'];
       if (body === undefined) throw new Error(`Unexpected call ${offset}`);
       if (body instanceof Error) throw body;
       return { content: [], structuredContent: body };
     },
   };
-  return { client, worklogClient, urls, calls };
+  return { client, worklogClient, urls, calls, peak };
 }
 const selection = { from: '2026-10-12', to: '2026-10-13' };
 
 describe('personal track evidence', () => {
   it('collects owned runs across pages, merges overlaps and retains independent worklog totals', async () => {
-    const { client, worklogClient, urls } = await fixture();
+    const { client, worklogClient, urls, calls } = await fixture();
     const report = await loadEvidence(client, selection, worklogClient);
     expect(report.owner_id).toBe(owner);
     expect(report.days.map((d: { date: string }) => d.date)).toEqual([
@@ -238,8 +317,41 @@ describe('personal track evidence', () => {
     expect(report.days[1].run_count).toBe(0);
     expect(report.tickets['ticket-a'].title).toBe('Example');
     expect(report.days[0].activities).toHaveLength(1);
-    const runUrls = urls.filter((url) => url.pathname.endsWith('/bb_run'));
-    expect(runUrls).toHaveLength(2);
+    expect(urls.some((url) => url.pathname.endsWith('/bb_run'))).toBe(false);
+    expect(calls.filter((call) => call.name === runTool)).toEqual(
+      [0, 50].map((offset) => ({
+        name: runTool,
+        // The 28-day baseline start up to the end of the last selected day.
+        args: {
+          from: '2026-09-13T22:00:00.000Z',
+          to: '2026-10-13T22:00:00.000Z',
+          limit: 1000,
+          offset,
+        },
+      })),
+    );
+    expect(
+      urls.some((url) => /bb_ticket\/bb_ticket\//.test(url.pathname)),
+    ).toBe(false);
+  });
+
+  it('falls back to JSON:API runs with the same evidence on a server without the run tool', async () => {
+    const current = await fixture();
+    const legacy = await fixture({}, { legacy: true });
+    const report = await loadEvidence(
+      current.client,
+      selection,
+      current.worklogClient,
+    );
+    expect(
+      await loadEvidence(legacy.client, selection, legacy.worklogClient),
+    ).toEqual(report);
+    expect(legacy.calls.some((call) => call.name === runTool)).toBe(false);
+    const runUrls = legacy.urls.filter((url) =>
+      url.pathname.endsWith('/bb_run'),
+    );
+    // The first page, then one parallel wave of four.
+    expect(runUrls).toHaveLength(5);
     const query = decodeURIComponent(runUrls[0].search);
     expect(query).toContain('owner_user_id.id');
     expect(query).toContain(owner);
@@ -247,9 +359,68 @@ describe('personal track evidence', () => {
     expect(query).not.toContain('assignee_user_id');
     expect(query).not.toContain('run_log');
     expect(query).toContain('ticket_id.project_id');
-    expect(
-      urls.some((url) => /bb_ticket\/bb_ticket\//.test(url.pathname)),
-    ).toBe(false);
+  });
+
+  it('discloses runs the run tool omitted', async () => {
+    const { client, worklogClient } = await fixture({
+      '/jsonapi/bb_run/bb_run': {
+        data: [run('r1', '2026-10-12T06:00:00Z', '2026-10-12T07:00:00Z')],
+        meta: { omitted: true },
+      },
+    });
+    const report = await loadEvidence(client, selection, worklogClient);
+    expect(report.complete).toBe(false);
+    expect(report.evidence_gaps).toContain(
+      'Some runs or included resources were omitted by the server.',
+    );
+    expect(report.days[0].run_count).toBeNull();
+  });
+
+  it('fetches activity pages in parallel waves without losing or repeating rows', async () => {
+    const page = (id: string, next?: number) => ({
+      data: [
+        row(
+          'bb_activity',
+          id,
+          { created: '2026-10-12T09:00:00Z', kind: 'status_changed' },
+          { actor: owner, ticket_id: 'ticket-a' },
+        ),
+      ],
+      ...(next ? { links: { next: `/x?page[offset]=${next}` } } : {}),
+    });
+    const { client, worklogClient, peak } = await fixture({
+      '/jsonapi/bb_activity/bb_activity': page('a0', 50),
+      '/jsonapi/bb_activity/bb_activity:50': page('a1', 100),
+      '/jsonapi/bb_activity/bb_activity:100': page('a2', 150),
+      '/jsonapi/bb_activity/bb_activity:150': page('a2', 200),
+      '/jsonapi/bb_activity/bb_activity:200': page('a4', 250),
+      '/jsonapi/bb_activity/bb_activity:250': page('a5'),
+    });
+    const report = await loadEvidence(client, selection, worklogClient);
+    expect(report.days[0].activities.map((a: { id: string }) => a.id)).toEqual([
+      'a0',
+      'a1',
+      'a2',
+      'a4',
+      'a5',
+    ]);
+    expect(peak['/jsonapi/bb_activity/bb_activity']).toBeGreaterThanOrEqual(4);
+  });
+
+  it('rejects an activity page whose next offset skips rows', async () => {
+    const { client, worklogClient } = await fixture({
+      '/jsonapi/bb_activity/bb_activity': {
+        data: [],
+        links: { next: '/x?page[offset]=50' },
+      },
+      '/jsonapi/bb_activity/bb_activity:50': {
+        data: [],
+        links: { next: '/x?page[offset]=500' },
+      },
+    });
+    await expect(
+      loadEvidence(client, selection, worklogClient),
+    ).rejects.toThrow(/pagination/);
   });
 
   it('uses 25-hour civil days and keeps open endpoints unknown', async () => {
@@ -417,11 +588,10 @@ it('uses a 23-hour spring day and excludes runs ending exactly at its start', as
 
 it('retains a zero-duration run at the earliest historical midnight', async () => {
   const instant = '2026-09-13T22:00:00Z';
-  const { client, worklogClient, urls } = await fixture({
-    '/jsonapi/bb_run/bb_run': {
-      data: [run('instant', instant, instant)],
-    },
-  });
+  const { client, worklogClient, urls } = await fixture(
+    { '/jsonapi/bb_run/bb_run': { data: [run('instant', instant, instant)] } },
+    { legacy: true },
+  );
   const report = await loadEvidence(client, selection, worklogClient);
   expect(report.days[0].baseline[3]).toMatchObject({
     date: '2026-09-14',
@@ -496,7 +666,7 @@ it.each([
 });
 
 it('filters Drupal timestamp fields with Unix seconds so real runs and activities are not excluded', async () => {
-  const { client, worklogClient, urls } = await fixture();
+  const { client, worklogClient, urls } = await fixture({}, { legacy: true });
   await loadEvidence(client, selection, worklogClient);
   const runQuery = urls.find((url) =>
     url.pathname.endsWith('/bb_run'),
@@ -521,7 +691,7 @@ it('pages the worklog tool by next_offset over the whole selected weeks', async 
     'worklogs:50': page([worklog('w3', { work_date: '2026-10-13' })]),
   });
   const report = await loadEvidence(client, selection, worklogClient);
-  expect(calls).toEqual([
+  expect(calls.filter((call) => call.name !== runTool)).toEqual([
     {
       name: 'tool_api__bakers_worklog_list',
       args: { from: '2026-10-12', to: '2026-10-18', limit: 50, offset: 0 },
