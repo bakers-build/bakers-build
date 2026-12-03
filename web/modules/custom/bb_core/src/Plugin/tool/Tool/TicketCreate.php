@@ -28,7 +28,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_ticket_create',
   label: new TranslatableMarkup('Create a ticket'),
-  description: new TranslatableMarkup('Creates a ticket in a project, in its workflow’s initial state. Type and recipe are term names of the project’s workspace, created there when missing and the caller may. An assignee user UUID assigns that user when they may be assigned in the project’s workspace; otherwise the ticket is created unassigned and the message says so. Each reviewer user UUID adds that user as a reviewer when they may review in the project’s workspace; otherwise it adds no one and the message says so. Each blocker (ticket identifier or UUID) must be a readable, open ticket of the same project; otherwise no ticket is created. An optional priority is 1 (High), 2 (Medium) or 3 (Low); any other value creates nothing. An optional time estimate is in seconds; a negative one creates nothing. Returns the new ticket’s UUID, identifier, state, assignee and reviewers (each with UUID, name and mail) and URL.'),
+  description: new TranslatableMarkup('Creates a ticket in a project, in its workflow’s initial state. Type and recipe are term names of the project’s workspace, created there when missing and the caller may. An assignee user UUID assigns that user when they may be assigned in the project’s workspace; otherwise the ticket is created unassigned and the message says so. Each reviewer user UUID adds that user as a reviewer when they may review in the project’s workspace; otherwise it adds no one and the message says so. Each blocker (ticket identifier or UUID) must be a readable, open ticket of the same project; otherwise no ticket is created. An optional priority is 1 (High), 2 (Medium) or 3 (Low); any other value creates nothing. An optional time estimate is in seconds; a negative one creates nothing. An optional origin is the absolute http(s) URL of the source issue; any other value creates nothing. Returns the new ticket’s UUID, identifier, state, assignee and reviewers (each with UUID, name and mail) and URL.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   permission: 'view bb_ticket',
@@ -120,6 +120,12 @@ use Drupal\tool\TypedData\OutputDefinition;
       data_type: 'integer',
       label: new TranslatableMarkup('Time estimate'),
       description: new TranslatableMarkup('Estimated effort in seconds, e.g. 23400 for 6h 30m; 0 or omitted for none. A negative value creates nothing.'),
+      required: FALSE,
+    ),
+    'origin' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Origin'),
+      description: new TranslatableMarkup('The source issue the work came from, an absolute http or https URL of at most 2048 characters, trimmed; empty or omitted for none. Any other value creates nothing.'),
       required: FALSE,
     ),
   ],
@@ -244,6 +250,7 @@ final class TicketCreate extends ToolBase {
       'parent_id' => empty($values['parent']) ? NULL : $this->readableTicket($values['parent'])->id(),
       'priority' => $this->priority($values['priority'] ?? NULL, FALSE),
       'time_estimate' => $this->timeEstimate($values['time_estimate'] ?? NULL, FALSE),
+      'origin' => $this->origin($values['origin'] ?? NULL),
     ];
     foreach (array_intersect_key(['type' => 'ticket_type', 'recipe' => 'recipe'], array_filter($values)) as $vid => $field) {
       $fields[$field] = $this->term($project->getGroup()?->getWorkspace(), $vid, $values[$vid])->id();
@@ -284,7 +291,7 @@ final class TicketCreate extends ToolBase {
       'id' => $ticket->uuid(),
       'identifier' => $ticket->getIdentifier() ?: NULL,
       'title' => $ticket->label(),
-      'origin' => $ticket->get('origin')->access('view', $this->currentUser) ? $ticket->get('origin')->value : NULL,
+      'origin' => $this->originOf($ticket),
       'state' => $ticket->get('state')->value,
       'branch_name' => $ticket->get('branch_name')->value,
       ...$this->ticketPeople($ticket),
