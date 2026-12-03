@@ -7,7 +7,9 @@ import { createSign } from 'node:crypto';
 import {
   type CheckStatus,
   cliToken,
+  envCredential,
   type ForgeBackend,
+  type ForgeBackendContext,
   type ForgeBackendFactory,
   type ForgeCheck,
   type ForgePr,
@@ -27,7 +29,7 @@ interface Settings {
   privateKey: string;
 }
 
-function settingsOf(raw: unknown): Settings {
+function settingsOf(raw: unknown, context: ForgeBackendContext): Settings {
   const s = (raw ?? {}) as Record<string, unknown>;
   if (
     typeof s.repository !== 'string' ||
@@ -47,12 +49,12 @@ function settingsOf(raw: unknown): Settings {
   for (const k of ['app_id', 'installation_id'])
     if (typeof s[k] !== 'number' && (typeof s[k] !== 'string' || s[k] === ''))
       throw new Error(`${k} must be the App's numeric ${k.replace('_', ' ')}`);
-  const fromEnv =
-    typeof s.private_key_env === 'string'
-      ? process.env[s.private_key_env]
-      : undefined;
   const privateKey =
-    typeof s.private_key === 'string' ? s.private_key : fromEnv;
+    typeof s.private_key === 'string'
+      ? s.private_key
+      : typeof s.private_key_env === 'string' && s.private_key_env
+        ? envCredential(context, 'private_key_env', s.private_key_env)
+        : undefined;
   if (!privateKey)
     throw new Error(
       'private_key or private_key_env (naming a set environment variable) must give the App private key',
@@ -129,7 +131,7 @@ const unsupported = async (): Promise<never> => {
 };
 
 const factory: ForgeBackendFactory = async (raw, context) => {
-  const s = settingsOf(raw);
+  const s = settingsOf(raw, context);
   const doFetch = context.fetch ?? fetch;
   const [owner] = s.repository.split('/');
   const repo = `${API}/repos/${s.repository}`;

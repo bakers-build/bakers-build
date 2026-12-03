@@ -18,6 +18,7 @@ import {
   transferIsolatedCommit,
 } from '@bakers-build/core';
 import type {
+  AddonEnv,
   ForgeBackend,
   ForgeCheck,
   ForgePr,
@@ -509,7 +510,10 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
 }
 
 /** The live tools for the conductor's effective forge entry `with`. */
-export function toolsFor(options: unknown): Record<string, ToolHandler> {
+export function toolsFor(
+  options: unknown,
+  env?: () => AddonEnv,
+): Record<string, ToolHandler> {
   const backend = (options as { backend?: { use?: unknown } } | undefined)
     ?.backend;
   // Fail closed: a forge entry without a backend stops the conductor's start.
@@ -519,7 +523,7 @@ export function toolsFor(options: unknown): Record<string, ToolHandler> {
   return forgeTools({
     settings: options,
     backend: () => {
-      loaded ??= loadForgeBackend(options, homeBbDir()).catch((err) => {
+      loaded ??= loadForgeBackend(options, homeBbDir(), env?.()).catch((err) => {
         loaded = undefined;
         throw err;
       });
