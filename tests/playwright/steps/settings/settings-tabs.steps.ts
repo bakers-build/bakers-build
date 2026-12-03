@@ -326,6 +326,10 @@ Then('the Settings show {string} ticked', async ({ page }, label: string) => {
   await expect(settingsForm(page).getByLabel(label, { exact: true })).toBeChecked();
 });
 
+Then('the Settings do not offer {string}', async ({ page }, label: string) => {
+  await expect(settingsForm(page).getByLabel(label, { exact: true })).toHaveCount(0);
+});
+
 Then('the Settings offer {string}', async ({ page }, label: string) => {
   await expect(settingsForm(page).getByLabel(label, { exact: true })).toBeEditable({ timeout: 10000 });
 });
