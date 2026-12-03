@@ -39,6 +39,7 @@ const MACHINE = 'machine-1';
 function harness(
   rows: ReturnType<typeof conductor>[] = [conductor()],
   machineOwner: string | null = 'user-cw',
+  conductorOwner = 'user-cw',
 ) {
   const collection = (type: string): Collection => {
     const c = {
@@ -106,7 +107,7 @@ function harness(
                 // user's own, so the list's default `mine` filter never hides
                 // it: these tests exercise the table and the log, not the
                 // filter itself (that is `tests/Screen/conductors-mine-filter.test.ts`).
-                owner_user_id: { data: { id: 'user-cw' } },
+                owner_user_id: { data: { id: conductorOwner } },
               },
             })),
             included: [
@@ -199,6 +200,57 @@ describe('the Conductors screen', () => {
       expect(screen.actionForInput('r') !== undefined).toBe(offered);
       screen.leave();
     }
+  });
+
+  it("the conductor overview offers edit only to the conductor's owner", async () => {
+    for (const [owner, offered] of [
+      ['user-cw', true],
+      // Owning the machine is not enough: `e` is the conductor owner's.
+      ['user-other', false],
+    ] as const) {
+      const screen = new ConductorOverviewScreen();
+      const context = {
+        ...harness([conductor()], 'user-cw', owner),
+        params: { conductorId: 'c-1' },
+      };
+      screen.enter(context);
+      await tick();
+      await tick();
+      await tick();
+      const keys = (screen.present(context).actions ?? []).map((a) => a.key);
+      expect(keys.includes('e')).toBe(offered);
+      expect(screen.actionForInput('e')).toEqual(
+        offered
+          ? {
+              type: 'navigate',
+              routeId: 'conductor.edit',
+              params: { conductorId: 'c-1' },
+            }
+          : undefined,
+      );
+      screen.leave();
+    }
+  });
+
+  it('the conductor overview shows autostart and reloads after an edit', async () => {
+    const screen = new ConductorOverviewScreen();
+    const rows = [conductor({ autostart: true })];
+    const context = {
+      ...harness(rows),
+      params: { conductorId: 'c-1' },
+    };
+    screen.enter(context);
+    await tick();
+    await tick();
+    await tick();
+    expect(screen.renderNonInteractive(context)).toContain('Autostart: yes');
+    rows[0] = conductor({ autostart: false });
+    screen.receiveResult({ type: 'conductor-updated' }, context);
+    await tick();
+    await tick();
+    await tick();
+    expect(screen.renderNonInteractive(context)).toContain('Autostart: no');
+    screen.leave();
   });
 
   it('hands over the conductor rows as a keyed tree', async () => {

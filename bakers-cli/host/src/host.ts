@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { commands as agentsCommands } from '@bakers-build/addon-agents/preset';
+import { commands as daemonCommands } from '@bakers-build/addon-daemon/preset';
 import { commands as deploymentCommands } from '@bakers-build/addon-deployment/preset';
 import { commands as dropshCommands } from '@bakers-build/addon-dropsh/preset';
 import { commands as infoCommands } from '@bakers-build/addon-info/preset';
@@ -45,6 +46,7 @@ function composeCommandSurface(): CommandDescriptor[] {
     deploymentCommands,
     agentsCommands,
     infoCommands,
+    daemonCommands,
     portsCommands,
     trackCommands,
   ];

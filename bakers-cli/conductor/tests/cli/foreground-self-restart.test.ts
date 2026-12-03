@@ -100,6 +100,86 @@ describe('bakers conductor start --foreground self-restart', () => {
     expect(log()).toContain('config check passed; restarting conductor');
   });
 
+  /** The daemon state file names a live pid: this test process. */
+  const daemonRunning = () =>
+    writeFileSync(
+      join(process.env.BAKERS_HOME as string, 'daemon.json'),
+      JSON.stringify({ installed: true, pid: process.pid }),
+    );
+
+  it('supervised restart exits 75 without execve and logs the reason', async () => {
+    daemonRunning();
+    const remote = new TickRemote();
+    const h = harness(remote, async () => undefined);
+    remote.onTick = (n) => {
+      if (n === 1) void h.change();
+    };
+    process.env.BAKERS_SUPERVISED = '1';
+    try {
+      await h.run();
+      expect(process.exitCode).toBe(75);
+    } finally {
+      delete process.env.BAKERS_SUPERVISED;
+      process.exitCode = undefined;
+    }
+
+    expect(h.execve).not.toHaveBeenCalled();
+    expect(remote.statusWrites).toEqual([]);
+    expect(log()).toContain(
+      'restart requested; exiting for supervisor (restart)',
+    );
+  });
+
+  it('supervised without process.execve still watches and exits 75 while the daemon runs', async () => {
+    daemonRunning();
+    const remote = new TickRemote();
+    const h = harness(remote, async () => undefined, {}, false);
+    remote.onTick = (n) => {
+      if (n === 1) void h.change();
+    };
+    const saved = Object.getOwnPropertyDescriptor(process, 'execve');
+    Object.defineProperty(process, 'execve', {
+      value: undefined,
+      configurable: true,
+    });
+    process.env.BAKERS_SUPERVISED = '1';
+    try {
+      await h.run();
+      expect(process.exitCode).toBe(75);
+    } finally {
+      delete process.env.BAKERS_SUPERVISED;
+      process.exitCode = undefined;
+      if (saved) Object.defineProperty(process, 'execve', saved);
+      else delete (process as { execve?: unknown }).execve;
+    }
+
+    expect(h.watched).toBe(true);
+    expect(remote.statusWrites).toEqual([]);
+  });
+
+  it('supervised but the daemon is gone: restarts itself with execve', async () => {
+    // Installed, but its pid is dead: nobody would restart an exit 75.
+    writeFileSync(
+      join(process.env.BAKERS_HOME as string, 'daemon.json'),
+      JSON.stringify({ installed: true, pid: null }),
+    );
+    const remote = new TickRemote();
+    const h = harness(remote, async () => undefined);
+    remote.onTick = (n) => {
+      if (n === 1) void h.change();
+    };
+    process.env.BAKERS_SUPERVISED = '1';
+    try {
+      await h.run();
+      expect(process.exitCode).not.toBe(75);
+    } finally {
+      delete process.env.BAKERS_SUPERVISED;
+      process.exitCode = undefined;
+    }
+
+    expect(h.execve).toHaveBeenCalledTimes(1);
+  });
+
   it('on a failing check, logs the error and keeps serving; the next change re-checks', async () => {
     const remote = new TickRemote();
     const results = ['SyntaxError: Unexpected token }', undefined];

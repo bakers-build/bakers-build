@@ -58,7 +58,8 @@ final class ConductorRegistrar {
    * @param array<string, mixed> $attrs
    *   Registration attributes: conductor_id, host_key (the machine_id),
    *   machine_label, project, states, label, workspace_root, current_load,
-   *   lease_seconds, last_pid, conductor_name.
+   *   lease_seconds, last_pid, conductor_name, daemon (none, installed or
+   *   running; stored on the machine).
    *
    * @return \Drupal\bb_core\Entity\BbConductorInterface
    *   The upserted conductor.
@@ -168,6 +169,9 @@ final class ConductorRegistrar {
     $machine = $this->loadOrCreateMachine($owner, $hostKey, $attrs);
     if (array_key_exists('connection_url', $attrs)) {
       $machine->set('connection_url', $attrs['connection_url']);
+    }
+    if (in_array($attrs['daemon'] ?? NULL, ['none', 'installed', 'running'], TRUE)) {
+      $machine->set('daemon', $attrs['daemon']);
     }
     $machine->save();
 

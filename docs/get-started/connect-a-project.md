@@ -61,11 +61,12 @@ To change the defaults later, see [Use your client](/get-started/use-your-client
 
 - **`.bakers/project.config.js`** names the server project, the client and the skill plugins each run installs. It is committed and the same for everyone. See [Project configuration](/configuration/project).
 - **`WORKFLOW.md`** starts with the entry line for the agents and lists the project's checks. See [Configure your workflow](/skills-and-workflows/workflow-file).
-- **`.gitignore`** gains three entries for per-run and private files:
+- **`.gitignore`** gains four entries for per-run and private files:
 
 ```text
 /assets-ai/
 /.bakers/log.txt
+/.bakers/stopped*
 /.bakers/connection.config.js
 ```
 

@@ -3,7 +3,7 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
   The conductor Overview is a detail page: Activities beside one read-only
   Identity card, with Disable or Enable below it. The page shows none of the
   conductor's status, last seen and load: the heartbeat writes them. The
-  owner's Settings tab edits the label, served states and assignment, and
+  owner's Settings tab edits the label, served states, assignment and autostart, and
   offers Delete to whoever may delete it, the instance admin; the owner disables or enables the conductor through a
   confirmation. A peer only reads the card and gets no Settings. There is no
   administrative edit form.
@@ -29,6 +29,7 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
     Then the Settings offer "Label"
     And the Settings offer "States"
     And the Settings offer "Assignment"
+    And the Settings offer "Autostart"
     When I set "Label" to "Owner renamed conductor" on the Settings
     And I choose "plan, working" for "States" on the Settings
     And I save the Settings
@@ -37,6 +38,12 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
     When I visit the fixture conductor "conductor.properties"
     Then the page heading is "Owner renamed conductor"
     And the "Identity" card shows "Label" as "Owner renamed conductor"
+    When I click the tab "Settings"
+    And I tick "Autostart" on the Settings
+    And I save the Settings
+    And I visit the fixture conductor "conductor.properties"
+    And I click the tab "Settings"
+    Then the Settings show "Autostart" ticked
 
   Scenario: The owner disables and enables the conductor behind a confirmation
     Given I am logged in as the account "fixture-conductor-owner"
@@ -78,6 +85,7 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
     And the "Identity" card offers no Save and no inputs
     When I click the tab "Settings"
     Then the Settings offer the action "Delete conductor"
+    And the Settings do not offer "Autostart"
     When I visit the fixture conductor "conductor.properties"
     And I open "Disable conductor"
     And I choose "Keep enabled" in the dialog

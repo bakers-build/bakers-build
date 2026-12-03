@@ -65,6 +65,7 @@ import {
 } from '../plugins/slot-catalog.js';
 import { loadTools, type ToolBinding } from '../plugins/tools.js';
 import type { BbWorkspace, EnsuredWorkspace } from '../plugins/workspace.js';
+import { readDaemonState } from '../process/daemon-state.js';
 import type { ConductorFileConfig } from '../types.js';
 import { ActionQueue } from './action-queue.js';
 import { attemptFamily } from './attempt.js';
@@ -281,6 +282,7 @@ export function registrationOf(
     label: config.label,
     ...(config.machine_label ? { machine_label: config.machine_label } : {}),
     conductor_name: stem ?? config.variant,
+    daemon: readDaemonState(),
   };
 }
 

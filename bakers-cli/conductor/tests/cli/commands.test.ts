@@ -125,3 +125,46 @@ describe('conductor start --dry-run', () => {
     expect(errors.join('\n')).toMatch(error);
   });
 });
+
+describe('conductor ls', () => {
+  afterEach(() => {
+    process.exitCode = undefined;
+    vi.restoreAllMocks();
+  });
+  const config = {
+    config_path: '/tmp/x/project.config.js',
+    conductor_id: 'cid-1',
+  } as ConductorFileConfig;
+  const run = (deps: BbCliDeps, ...args: string[]) =>
+    buildConductorProgram(deps).parseAsync(['conductor', ...args], {
+      from: 'user',
+    });
+
+  it('ls prints the autostart column per row', async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((m) => {
+      lines.push(String(m));
+    });
+    const remote = new FakeBbRemote();
+    const row = {
+      project: 'p',
+      label: 'l',
+      status: 'online',
+      lastSeen: 0,
+      load: 0,
+      workspaceRoot: '/w',
+      leaseExpiresAt: 0,
+      maxParallel: 1,
+    };
+    vi.spyOn(remote, 'listConductors').mockResolvedValue([
+      { ...row, id: 'a', autostart: true },
+      { ...row, id: 'b', autostart: false },
+    ]);
+    await run({ remote, config }, 'ls');
+    // label, status, project, workspaceRoot, autostart, id (id stays last).
+    const cols = (id: string) =>
+      lines.find((l) => l.endsWith(`\t${id}`))?.split('\t');
+    expect(cols('a')).toEqual(['l', expect.any(String), 'p', '/w', 'yes', 'a']);
+    expect(cols('b')).toEqual(['l', expect.any(String), 'p', '/w', 'no', 'b']);
+  });
+});

@@ -480,6 +480,32 @@ final class ConductorRegistrarTest extends KernelTestBase {
   }
 
   /**
+   * A heartbeat stores the daemon state on the machine, never autostart.
+   */
+  public function testHeartbeatStoresDaemonNotAutostart(): void {
+    $owner = $this->createUser('owner-daemon');
+    $attrs = [
+      'conductor_id' => 'mid-daemon',
+      'host_key' => 'f4a82708-a5ea-5344-8904-adae5645ac15',
+      'project' => 'default-project',
+    ];
+    $conductor = $this->registrar()->heartbeat($owner, $attrs);
+    $this->assertSame('none', $conductor->getMachine()?->get('daemon')->value);
+    $this->assertFalse((bool) $conductor->get('autostart')->value);
+
+    $conductor->set('autostart', TRUE)->save();
+    $conductor = $this->registrar()->heartbeat($owner, ['daemon' => 'running', 'autostart' => FALSE] + $attrs);
+    $this->assertSame('running', $conductor->getMachine()?->get('daemon')->value);
+    $this->assertTrue((bool) $conductor->get('autostart')->value);
+
+    // An unknown value or an absent key leaves the stored state.
+    $conductor = $this->registrar()->heartbeat($owner, ['daemon' => 'bogus'] + $attrs);
+    $this->assertSame('running', $conductor->getMachine()?->get('daemon')->value);
+    $conductor = $this->registrar()->heartbeat($owner, $attrs);
+    $this->assertSame('running', $conductor->getMachine()?->get('daemon')->value);
+  }
+
+  /**
    * A bound conductor cannot be re-registered from another machine.
    *
    * Another machine means another conductor: the second host is refused

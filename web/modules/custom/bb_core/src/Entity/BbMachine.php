@@ -117,6 +117,13 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setDefaultValue('forbid')
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'options_select', 'weight' => 4]);
+    $fields['daemon'] = BaseFieldDefinition::create('list_string')
+      ->setLabel(new TranslatableMarkup('Daemon'))
+      ->setDescription(new TranslatableMarkup('Whether the conductor daemon is installed or running on this machine, as the last heartbeat reported it.'))
+      ->setSetting('allowed_values', ['none' => 'None', 'installed' => 'Installed', 'running' => 'Running'])
+      ->setDefaultValue('none')
+      // Fills the existing rows when bb_core_update_11005 installs the field.
+      ->setInitialValue('none');
     // The listing row's caption: the latest heartbeat of its conductors.
     $fields['last_run'] = BaseFieldDefinition::create('timestamp')
       ->setLabel(new TranslatableMarkup('Last run'))

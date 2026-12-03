@@ -479,6 +479,7 @@ export class DrupalBbRemote implements BbRemote {
             ? { connection_url: reg.connection_url }
             : {}),
           ...(reg.adopt ? { adopt: reg.adopt } : {}),
+          ...(reg.daemon ? { daemon: reg.daemon } : {}),
           ...(reg.create_new ? { create_new: true } : {}),
           project: reg.project,
           states: reg.states,
@@ -685,6 +686,7 @@ export class DrupalBbRemote implements BbRemote {
           r.attr<number>('current_load') ??
           0,
         workspaceRoot: r.attr<string>('workspace_root') ?? '',
+        autostart: r.attr<boolean>('autostart') === true,
         leaseExpiresAt: toUnixSeconds(r.attr('lease_expires_at')) ?? 0,
         maxParallel: machine?.maxParallel ?? 0,
         ...(typeof pid === 'number' ? { lastPid: pid } : {}),

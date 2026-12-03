@@ -82,7 +82,7 @@ member routes use workspace-wide user lists.
 ticket row its ticket, a run row its run detail, a machine row its machine, a conductor row its
 conductor. No key acts on a row. List-level controls stay: filters, search, paging, `R` reload and
 `W` workspace. The actions live on the detail screens: `e`, `y`/`Y`, `x`, `r` and `f` on a ticket,
-`x` on a run detail, `r` on a machine's Overview, `r`/`s`/`x` on a conductor's Overview. The ticket
+`x` on a run detail, `r` on a machine's Overview, `e`/`r`/`s`/`x` on a conductor's Overview. The ticket
 **Addons** tab is the one exception: its rows are the actions.
 
 | Screen | Keys |
@@ -96,7 +96,7 @@ conductor. No key acts on a row. List-level controls stay: filters, search, pagi
 | Machines | `↑↓` select · `Enter` open the machine · `Tab`/`Shift-Tab` cycle tabs · `R` reload |
 | Machine | Overview: `r` restart the runs of a machine you own (confirmation dialog) · Conductors: `↑↓` select · `Enter` open the conductor · `m` mine · `c` clear · `Tab`/`Shift-Tab` switch tab · `R` reload · `Esc` back |
 | Conductors | `↑↓` select · `Enter` open the conductor · `m` mine · `c` clear · `R` reload · `←`/`→` previous/next page · `Esc` back |
-| Conductor | Overview: `s` start and `x` stop a conductor of this machine · `r` restart the runs of a conductor whose machine you own (confirmation dialog) · each reloads the Overview · Held work: `Enter` open the run detail · `Tab`/`Shift-Tab` switch tab · `Esc` back |
+| Conductor | Overview: `e` edit autostart of a conductor you own (`←→` on/off · `Ctrl+S` save · `Esc` close, writes nothing) · `s` start and `x` stop a conductor of this machine · `r` restart the runs of a conductor whose machine you own (confirmation dialog) · each reloads the Overview · Held work: `Enter` open the run detail · `Tab`/`Shift-Tab` switch tab · `Esc` back |
 
 ### Auto-refresh (`.bakers/ui-refresh`)
 

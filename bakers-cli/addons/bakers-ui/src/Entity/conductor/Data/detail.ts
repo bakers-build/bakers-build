@@ -26,6 +26,8 @@ export interface ConductorDetail {
   maxParallel: number;
   /** THIS record's machine host_key, for the `mine` derivation. */
   hostKey: string | undefined;
+  /** Whether its machine's daemon starts it (the `autostart` field). */
+  autostart: boolean;
   /** The conductor's owner, `null` when unowned. */
   ownerUserId: string | null;
   /** The machine's owner; `null` when unreadable, `undefined` without a machine. */
@@ -88,6 +90,7 @@ export async function loadConductorDetail(
     currentLoad: num(machineAttrs.current_load) ?? num(attrs.current_load) ?? 0,
     maxParallel: num(machineAttrs.max_parallel) ?? num(attrs.max_parallel) ?? 0,
     hostKey,
+    autostart: attrs.autostart === true,
     ownerUserId: singleRelId(raw, 'owner_user_id'),
     machineOwnerUserId: machine
       ? singleRelId(machine, 'owner_user_id')

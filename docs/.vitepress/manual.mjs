@@ -150,6 +150,9 @@ export const SIDEBAR = {
       ["Cloudflare Quick tunnel", "/addons/ports-cloudflare-quick"],
       ["frp tunnel", "/addons/ports-frp"],
     ]),
+    group("Commands", [
+      ["Daemon", "/addons/daemon"],
+    ]),
     group("Delivery", [
       ["Forge", "/addons/forge"],
       ["Forge for GitHub", "/addons/forge-github"],

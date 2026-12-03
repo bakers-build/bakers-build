@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
@@ -33,6 +33,7 @@ import {
   setDefaultCommandRunner,
   signalVerifiedProcess,
   stemForConfigFile,
+  stopMarkerOf,
   UNKNOWN_VERSION,
   type UpdateCheckOptions,
   updateNotice,
@@ -63,6 +64,7 @@ import {
   sandboxFailures,
 } from '../plugins/sandbox-preflight.js';
 import type { BbWorkspace } from '../plugins/workspace.js';
+import { readDaemonState } from '../process/daemon-state.js';
 import {
   type DetachedChild,
   type DetachedSpawnRequest,
@@ -398,7 +400,7 @@ type StatusLabel = ConductorLiveness;
  * process is gone beats a lease-derived guess. The printed word always stays
  * one of `online | stale | offline` — no fourth word is invented.
  */
-function classify(
+export function classify(
   hub: ConductorStatus,
   thisHostKey?: string,
   probe?: ProcProbe,
@@ -433,6 +435,7 @@ interface LsRow {
   /** The `.bakers` dir it last registered from; '' when it never reported one. */
   workspaceRoot: string;
   status: StatusLabel;
+  autostart: boolean;
 }
 
 async function buildLsRows(
@@ -460,6 +463,7 @@ async function buildLsRows(
       label: c.label,
       workspaceRoot: c.workspaceRoot,
       status: classify(c, thisHostKey, probe),
+      autostart: c.autostart,
     }));
 }
 
@@ -470,7 +474,7 @@ function printRows(rows: LsRow[]): void {
   }
   for (const r of rows) {
     console.log(
-      `${r.label}\t${r.status}\t${r.project}\t${r.workspaceRoot}\t${r.id}`,
+      `${r.label}\t${r.status}\t${r.project}\t${r.workspaceRoot}\t${r.autostart ? 'yes' : 'no'}\t${r.id}`,
     );
   }
 }
@@ -678,6 +682,15 @@ async function cmdStartForeground(
   const config = await resolveConfig(deps, undefined, true);
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
+  // A supervisor reads this as "stopped on purpose, do not restart"; a start clears it.
+  const stoppedMarker = stopMarkerOf(
+    checkoutRoot,
+    registrationOf(config, checkoutRoot).conductor_name,
+  );
+  // A daemon restarts the process on exit 75, so no execve is needed; a
+  // daemon stopped or removed since the spawn restarts nothing.
+  const supervised = () =>
+    process.env.BAKERS_SUPERVISED === '1' && readDaemonState() === 'running';
   const execve =
     deps.execve ?? (process as { execve?: Execve }).execve?.bind(process);
   const reExec = (env: NodeJS.ProcessEnv) =>
@@ -712,6 +725,8 @@ async function cmdStartForeground(
   const thisHostKey = config.host_key?.trim() ?? '';
   if (await refuseIfAlreadyRunning(remote, id, thisHostKey, force, deps))
     return;
+  // After the takeover: a process replaced by --force writes its marker as it exits.
+  rmSync(stoppedMarker, { force: true });
   // This process is the conductor: its takeover registration carries its pid.
   const serve = {
     ...registrationOf(config, checkoutRoot),
@@ -746,9 +761,11 @@ async function cmdStartForeground(
   const controller = new AbortController();
   let restart = false;
   let reason = 'serve ended';
+  let signalled = false;
   // A stop wins over a restart already decided: `oven stop` must stay a stop.
   const onSignal = (signal: NodeJS.Signals) => {
     restart = false;
+    signalled = true;
     reason = signal;
     logger.info({ signal }, `stopping on ${signal}`);
     controller.abort();
@@ -813,7 +830,7 @@ async function cmdStartForeground(
   for (const level of ['project', 'runtime', 'agent'])
     mkdirSync(join(envsDir(), level), { recursive: true, mode: 0o700 });
   if (config.restart_on_change !== false && config.watch_paths) {
-    if (!execve) {
+    if (!execve && !supervised()) {
       logger.warn(
         { node: process.version },
         'restart_on_change needs process.execve (Node >= 22.15); the conductor does not restart itself on config changes',
@@ -928,7 +945,7 @@ async function cmdStartForeground(
       );
       return;
     }
-    if (!execve) {
+    if (!execve && !supervised()) {
       logger.error(
         { from: startVersion, to: read, node: process.version },
         `${changed}; restarting needs process.execve (Node >= 22.15), restart with \`${prefix} oven start --force\``,
@@ -983,6 +1000,8 @@ async function cmdStartForeground(
     // out must still exit, and the reaper flips it on lease expiry anyway.
     // A self-restart skips it: the same conductor id comes straight back.
     if (!restart) {
+      // First: the offline call below may hang or fail.
+      if (signalled) writeFileSync(stoppedMarker, '');
       try {
         await remote.setConductorStatus(conductor.id, 'offline');
       } catch (err) {
@@ -993,6 +1012,14 @@ async function cmdStartForeground(
       }
     }
     logger.info({ reason }, 'conductor stopped');
+  }
+  if (restart && supervised()) {
+    logger.info(
+      { reason },
+      `restart requested; exiting for supervisor (${reason})`,
+    );
+    process.exitCode = 75;
+    return;
   }
   // Same pid and log.
   if (restart) reExec(process.env);

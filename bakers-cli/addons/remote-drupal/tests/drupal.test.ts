@@ -1135,6 +1135,20 @@ describe('DrupalBbRemote', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['present', { daemon: 'running' as const }, true],
+    ['absent', {}, false],
+  ])('registerConductor sends daemon only when %s', async (_n, extra, sent) => {
+    const post = vi.fn(async () => ({ data: { id: 'uuid' } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    await remote.registerConductor({ ...takeoverReg, ...extra });
+    const body = post.mock.calls[0]?.[1] as {
+      data: { attributes: Record<string, unknown> };
+    };
+    expect(Object.hasOwn(body.data.attributes, 'daemon')).toBe(sent);
+    if (sent) expect(body.data.attributes.daemon).toBe('running');
+  });
+
   it('markRunning patches state=running + heartbeat', async () => {
     const update = vi.fn(async () => fakeResource('x'));
     const api = fakeClient({ update });

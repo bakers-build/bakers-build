@@ -149,6 +149,7 @@ export {
   defaultRootGitExec,
   deriveCheckoutRoot,
   type RootGitExec,
+  stopMarkerOf,
 } from './core/checkout-root.js';
 export {
   CommandRunner,

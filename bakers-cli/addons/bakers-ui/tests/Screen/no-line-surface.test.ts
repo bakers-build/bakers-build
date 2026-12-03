@@ -25,7 +25,7 @@ describe('the boundary is a renderable tree (BB-340 A1)', () => {
   const session = routes.createSession({ services: {}, nowSeconds: () => 0 });
   const screens = [...session.screens().values()];
 
-  it('registers twenty-nine screens', () => {
+  it('registers thirty screens', () => {
     // The count is `src/Routing/routes.ts`'s own list. It is pinned so that a
     // screen added without a line in this suite fails here rather than being
     // silently unchecked. BB-377 added Users + three user-level screens.
@@ -47,7 +47,8 @@ describe('the boundary is a renderable tree (BB-340 A1)', () => {
     // The shared confirmation dialog replaced the run-edit screen, 26 → 26.
     // The Machines root tab, 26 → 27.
     // The machine detail scope (Overview, Conductors), 27 → 29.
-    expect(screens).toHaveLength(29);
+    // The conductor edit form, 29 → 30.
+    expect(screens).toHaveLength(30);
   });
 
   for (const screen of screens) {
