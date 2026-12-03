@@ -1491,8 +1491,9 @@ scenes:
                     props:
                       title: BB-142 · Add designbook entity view-mode for bb_ticket
                       description: >-
-                        bakers.build Platform · bb_work · claimed by
-                        cw-framework
+                        bakers.build Platform · Plan/Work/Review · assigned to
+                        Christian Wiedemann · created by Christian Wiedemann · 1
+                        month ago
                   - component: bb_theme:summary-band
                     slots:
                       flow:
@@ -1774,6 +1775,16 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
+                                          value: ''
+                                          emphasis: faint
+                                        value:
+                                          kind: link
+                                          value: Show in list →
+                                          url: >-
+                                            /?path=/story/designbook-sections-my-work-scenes--ticket-list
+                                    - cells:
+                                        label:
+                                          kind: text
                                           value: Blocked by
                                           emphasis: faint
                                         value:
@@ -1788,6 +1799,25 @@ scenes:
                                           kind: text
                                           value: —
                                           emphasis: faint
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Created by
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Christian Wiedemann
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Runs
+                                          emphasis: faint
+                                        value:
+                                          kind: badge
+                                          label: 6 runs · last cancelled
+                                          tone: stale
+                                          icon: run
+                                          suffix: 2 hours ago
                             actions:
                               - component: bb_theme:button
                                 props:
@@ -2710,8 +2740,9 @@ scenes:
                     props:
                       title: BB-142 · Add designbook entity view-mode for bb_ticket
                       description: >-
-                        bakers.build Platform · bb_work · claimed by
-                        cw-framework · frozen 2 minutes ago
+                        bakers.build Platform · Plan/Work/Review · assigned to
+                        Christian Wiedemann · created by Christian Wiedemann · 1
+                        month ago · frozen 2 minutes ago
                   - component: bb_theme:summary-band
                     slots:
                       flow:
@@ -2991,6 +3022,12 @@ scenes:
                                 took:
                                   kind: mono
                                   value: 1800s
+                      actions:
+                        component: bb_theme:badge
+                        props:
+                          label: 5 runs · last expired
+                          tone: stale
+                          icon: run
                   - component: bb_theme:collapsible
                     props:
                       open: false
@@ -3199,6 +3236,16 @@ scenes:
                                             value:
                                               kind: text
                                               value: Christian Wiedemann
+                                        - cells:
+                                            label:
+                                              kind: text
+                                              value: Runs
+                                              emphasis: faint
+                                            value:
+                                              kind: badge
+                                              label: 5 runs · last expired
+                                              tone: stale
+                                              icon: run
                                 actions:
                                   - component: bb_theme:button
                                     props:
@@ -3337,6 +3384,16 @@ scenes:
                                           tone: neutral
                                           mono: true
                                           url: /_workspace/1/ticket/8
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: ''
+                                          emphasis: faint
+                                        value:
+                                          kind: link
+                                          value: Show in list →
+                                          url: >-
+                                            /?path=/story/designbook-sections-my-work-scenes--ticket-list
                                     - cells:
                                         label:
                                           kind: text
