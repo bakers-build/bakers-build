@@ -6,11 +6,8 @@ namespace Drupal\Tests\bb_core\Kernel\Workspace;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\Tests\bb_core\Kernel\OgScopeFixtureTrait;
-use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
-use Drupal\bb_core\Workspace\Transfer\WorkspaceTransfer;
 use Drupal\bb_core\Workspace\Transfer\WorkspaceTransferRefused;
 use Drupal\og\Og;
 use Drupal\user\UserInterface;
@@ -24,8 +21,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 final class WorkspaceTransferTest extends KernelTestBase {
 
-  use UserCreationTrait;
-  use OgScopeFixtureTrait;
+  use WorkspaceTransferFixtureTrait;
 
   /**
    * {@inheritdoc}
@@ -39,70 +35,11 @@ final class WorkspaceTransferTest extends KernelTestBase {
   ];
 
   /**
-   * The owner of both workspaces.
-   */
-  private UserInterface $owner;
-
-  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
     parent::setUp();
-    foreach ([
-      'user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_group', 'bb_project',
-      'bb_invite', 'bb_ticket', 'bb_ticket_template', 'bb_term', 'bb_profile',
-      'bb_conductor', 'bb_machine', 'bb_environment', 'bb_comment', 'bb_run',
-    ] as $type) {
-      $this->installEntitySchema($type);
-    }
-    $this->installSchema('user', ['users_data']);
-    $this->installConfig(['system', 'user']);
-    $this->installOgScopeFixture();
-    // Uid 1 bypasses every access check, so it is never an actor here.
-    $this->createUser([], 'uid1-dummy');
-    $owner = $this->createUser([], 'owner');
-    self::assertInstanceOf(UserInterface::class, $owner);
-    $this->owner = $owner;
-    $this->setCurrentUser($owner);
-  }
-
-  /**
-   * A workspace as provisioning leaves it, owned by the given account.
-   */
-  private function provision(string $name, ?UserInterface $owner = NULL): BbWorkspaceInterface {
-    $owner ??= $this->owner;
-    // Provisioning runs as its owner, as the create form does.
-    $this->setCurrentUser($owner);
-    try {
-      return $this->container->get('bb_core.workspace_provisioner')->provision($name, $owner, $name . ' crew');
-    }
-    finally {
-      $this->setCurrentUser($this->owner);
-    }
-  }
-
-  /**
-   * Creates and saves an entity.
-   *
-   * @param string $type
-   *   The entity type ID.
-   * @param array<string, mixed> $values
-   *   The field values.
-   */
-  private function make(string $type, array $values): ContentEntityInterface {
-    $entity = $this->container->get('entity_type.manager')->getStorage($type)->create($values);
-    assert($entity instanceof ContentEntityInterface);
-    $entity->save();
-    return $entity;
-  }
-
-  /**
-   * The transfer service.
-   */
-  private function transfer(): WorkspaceTransfer {
-    $service = $this->container->get('bb_core.workspace_transfer');
-    self::assertInstanceOf(WorkspaceTransfer::class, $service);
-    return $service;
+    $this->installTransferFixture();
   }
 
   /**
@@ -157,24 +94,6 @@ final class WorkspaceTransferTest extends KernelTestBase {
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_group');
     $storage->resetCache();
     $this->assertSame((int) $source->id(), (int) $storage->load($sourceGroup->id())?->get('workspace_id')->target_id);
-  }
-
-  /**
-   * Loads an entity fresh from storage.
-   */
-  private function reload(string $type, int|string $id): ContentEntityInterface {
-    $storage = $this->container->get('entity_type.manager')->getStorage($type);
-    $storage->resetCache([$id]);
-    $entity = $storage->load($id);
-    self::assertInstanceOf(ContentEntityInterface::class, $entity);
-    return $entity;
-  }
-
-  /**
-   * The workspace id an entity's workspace_id holds, read fresh.
-   */
-  private function workspaceOf(ContentEntityInterface $entity): int {
-    return (int) $this->reload($entity->getEntityTypeId(), $entity->id())->get('workspace_id')->target_id;
   }
 
   /**

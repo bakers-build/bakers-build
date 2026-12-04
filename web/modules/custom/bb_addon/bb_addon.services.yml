@@ -33,3 +33,8 @@ services:
     class: Drupal\bb_addon\AddonActionSender
     arguments: ['@bb_inbox.sender', '@messenger']
   Drupal\bb_addon\AddonActionSender: '@bb_addon.action_sender'
+  bb_addon.workspace_transfer_step:
+    class: Drupal\bb_addon\WorkspaceTransfer\AddonStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 50 }
