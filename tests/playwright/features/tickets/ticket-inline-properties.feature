@@ -187,11 +187,12 @@ Feature: Ticket properties save each pick on their own
     When I visit the ticket "BB-142"
     Then the Properties show the origin "https://gitlab.example.com/bakers/bakers/-/issues/142" without an input
 
-  # A done ticket cannot be reopened, so these run on a throwaway done copy.
+  # A done ticket cannot be reopened, so these run on a disposable one.
   Scenario: A closed ticket keeps the estimate and the origin editable
-    Given a done copy of the ticket "BB-146"
+    Given a disposable "bb_work" ticket in state "done"
     And I am logged in as the account "north-lead"
-    And I visit the done copy
+    And I visit the disposable ticket
+    And I remember the inline properties for cleanup
     Then the Properties offer no picker
     When I type the inline estimate "6:30"
     Then the inline estimate save succeeds without navigation
@@ -202,8 +203,9 @@ Feature: Ticket properties save each pick on their own
     And the inline origin is "https://github.com/acme/app/issues/7"
 
   Scenario: A reader cannot change a closed ticket's estimate or origin
-    Given a done copy of the ticket "BB-146" with the estimate 23400 seconds and the origin "https://github.com/acme/app/issues/7"
+    Given a disposable "bb_work" ticket in state "done"
+    And the disposable ticket has the estimate 23400 seconds and the origin "https://github.com/acme/app/issues/7"
     And I am logged in as the account "north-guest"
-    And I visit the done copy
+    And I visit the disposable ticket
     Then the Properties show the estimate "6h 30m" without an input
     And the Properties show the origin "https://github.com/acme/app/issues/7" without an input

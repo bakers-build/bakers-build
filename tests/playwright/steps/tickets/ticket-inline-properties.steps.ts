@@ -1,6 +1,7 @@
 import { Given, When, Then } from '../../bdd.fixtures';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
-import { Drush, php } from '../../support/drush';
+import { Drush } from '../../support/drush';
+import { deleteDisposableTicket, lastLine, subject } from '../../support/disposable-ticket';
 import { createBdd } from 'playwright-bdd';
 import { test } from '../../bdd.fixtures';
 import world from '../../support/contract-world.json';
@@ -10,9 +11,6 @@ const { After } = createBdd(test);
 const snapshots = new WeakMap<Page, { url: string; title: string; values: Record<string, string[]> }>();
 const rejectedStatuses = new WeakMap<Page, number>();
 const authenticatedCookies = new WeakMap<Page, Awaited<ReturnType<BrowserContext['cookies']>>>();
-// A throwaway done ticket per page: a done ticket cannot be reopened, so no
-// seed ticket is ever closed.
-const doneCopies = new WeakMap<Page, string>();
 const fields: Record<string, string> = { Assignee: 'assignee_user_id', Reviewers: 'reviewers', Conductor: 'conductor_id', Priority: 'priority', Type: 'ticket_type', Recipe: 'recipe', Labels: 'labels', Parent: 'parent_id', 'Blocked by': 'blocked_by' };
 const propertyForm = (page: Page) => page.locator('form[data-form-save]');
 const savedMessage = (page: Page) => propertyForm(page).locator('#messages-status');
@@ -329,10 +327,9 @@ Given('I remember the inline properties for cleanup', async ({ page }) => {
 // visits its own fixture ticket, so no scenario's restore ever touches
 // another scenario's page.
 After({ tags: '@feature:ticket-inline-properties' }, async ({ page, authProvider }) => {
-    const copy = doneCopies.get(page);
-    if (copy) {
-        php(`foreach (\\Drupal::entityTypeManager()->getStorage("bb_ticket")->loadByProperties(["identifier" => "${copy}"]) as $t) { $t->delete(); }`);
-        doneCopies.delete(page);
+    // A disposable ticket replaces the seed restore: it is deleted whole.
+    if (hasDisposableTicket(page)) {
+        deleteDisposableTicket(page);
         snapshots.delete(page);
         return;
     }
@@ -655,21 +652,18 @@ Then(/^saving the (estimate|origin) "([^"]*)" with the manual Save button persis
     await expect(typedInput(page, name)).toHaveValue(text);
 });
 
-// A new done ticket in the given ticket's project; the feature's After deletes it.
-Given(/^a done copy of the ticket "([^"]*)"(?: with the estimate (\d+) seconds and the origin "([^"]*)")?$/, async ({ page }, identifier: string, seconds?: string, origin?: string) => {
-    const source = identifier.replace(/[^A-Z0-9-]/g, '');
-    const values = seconds ? `, "time_estimate" => ${Number(seconds)}, "origin" => "${(origin ?? '').replace(/["'\\$]/g, '')}"` : '';
-    const out = php(`$s = \\Drupal::entityTypeManager()->getStorage("bb_ticket"); $o = current($s->loadByProperties(["identifier" => "${source}"])); $t = $s->create(["workflow" => $o->getWorkflow(), "title" => "Done copy of ${source}", "project_id" => $o->get("project_id")->target_id, "state" => "done"${values}]); $t->save(); print $t->getIdentifier();`);
-    const copy = out.split('\n').pop()!.trim();
-    expect(copy).toMatch(/^[A-Z0-9]+-\d+$/);
-    doneCopies.set(page, copy);
-});
+function hasDisposableTicket(page: Page): boolean {
+    try {
+        subject(page);
+        return true;
+    } catch {
+        return false;
+    }
+}
 
-Given('I visit the done copy', async ({ page }) => {
-    const copy = doneCopies.get(page)!;
-    await page.goto(php(`print current(\\Drupal::entityTypeManager()->getStorage("bb_ticket")->loadByProperties(["identifier" => "${copy}"]))->toUrl()->toString();`));
-    await markDocument(page);
-    snapshots.set(page, { url: page.url(), title: await page.title(), values: {} });
+Given('the disposable ticket has the estimate {int} seconds and the origin {string}', async ({ page }, seconds: number, origin: string) => {
+    const out = lastLine(`$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}"); $t->set("time_estimate", ${seconds})->set("origin", base64_decode("${Buffer.from(origin).toString('base64')}"))->save(); print $t->get("time_estimate")->value;`);
+    expect(out).toBe(String(seconds));
 });
 
 Then('the Properties offer no picker', async ({ page }) => {
