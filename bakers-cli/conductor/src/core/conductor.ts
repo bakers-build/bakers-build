@@ -1840,7 +1840,8 @@ export class Conductor {
       log();
       const message = `plugins: ${harness} install failed: ${entry.failure}`;
       // A block (e.g. a missing login) keeps its recheck, so the ticket is held.
-      if (isDispatchBlocked(err)) throw new DispatchBlocked(message, err.recheck);
+      if (isDispatchBlocked(err))
+        throw new DispatchBlocked(message, err.recheck);
       throw new Error(message);
     }
     log();
