@@ -86,6 +86,11 @@ services:
     arguments: ['@current_user', '@current_route_match']
     tags:
       - { name: event_subscriber }
+  bb_core.mcp_server_icons_subscriber:
+    class: Drupal\bb_core\EventSubscriber\McpServerIconsSubscriber
+    arguments: ['@file_url_generator']
+    tags:
+      - { name: event_subscriber }
   bb_core.workspace_sign_in_subscriber:
     class: Drupal\bb_core\EventSubscriber\WorkspaceSignInSubscriber
     arguments: ['@current_user']
