@@ -47,8 +47,8 @@ Feature: Deleting a workspace from its Settings
 
   Scenario Outline: <account>, not the owner, gets no Delete workspace
     Given I am logged in as the account "<account>"
-    Then the Settings page of the workspace "bakers" offers no Delete workspace
-    And the delete page of the workspace "bakers" answers 403
+    Then the Settings page of the workspace "bakers" offers no "Delete workspace"
+    And the "delete" page of the workspace "bakers" answers 403
 
     Examples:
       | account      |

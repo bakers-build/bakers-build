@@ -34,6 +34,9 @@ export const KINDS: Record<string, string> = {
   // A group nobody in the workspace created, so only the owner deletes it.
   'group in an owned workspace': OWNED_WORKSPACE + '$extra[] = $e; $e = $etm->getStorage("bb_group")->create(["name" => $l, "workspace_id" => $e->id()]); $e->save(); $manage = $e->toUrl()->toString() . "/settings";',
   'owned workspace with a group': OWNED_WORKSPACE + '$g = $etm->getStorage("bb_group")->create(["name" => $l, "workspace_id" => $e->id()]); $g->save(); $extra[] = $g; $manage = "/" . $e->getSlug() . "/settings";',
+  // A second owned workspace (the transfer target, the second helper), and a
+  // group, project and ticket in the subject that a transfer moves.
+  'owned workspace with a transfer target': OWNED_WORKSPACE + '$extra[] = \\Drupal::service("bb_core.workspace_provisioner")->provision($l . " target", $o, "Target crew"); $g = $etm->getStorage("bb_group")->create(["name" => $l, "workspace_id" => $e->id()]); $g->save(); $pr = $etm->getStorage("bb_project")->create(["name" => $l, "key" => "T" . substr($n, -7), "group_id" => $g->id(), "teams" => [$extra[0]->id()]]); $pr->save(); $t = $etm->getStorage("bb_ticket")->create(["project_id" => $pr->id(), "title" => $l, "workflow" => "bb_work"]); $t->save(); array_push($extra, $t, $pr, $g); $manage = "/" . $e->getSlug() . "/settings";',
 };
 
 /**

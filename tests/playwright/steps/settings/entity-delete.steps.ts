@@ -33,7 +33,7 @@ function exists(reference: string): boolean {
   return lastLine(`print \\Drupal::entityTypeManager()->getStorage("${type}")->load("${id}") ? "yes" : "no";`) === 'yes';
 }
 
-After({ tags: '@feature:entity-delete or @feature:delete-dialog or @feature:workspace-delete' }, async ({ page }) => {
+After({ tags: '@feature:entity-delete or @feature:delete-dialog or @feature:workspace-delete or @feature:workspace-transfer' }, async ({ page }) => {
   const record = disposables.get(page);
   disposables.delete(page);
   if (!record) return;
@@ -136,15 +136,16 @@ Then('I land on the workspace overview', async ({ page }) => {
   expect(new URL(page.url()).pathname).toBe('/home');
 });
 
-Then('the Settings page of the workspace {string} offers no Delete workspace', async ({ page }, slug: string) => {
+Then('the Settings page of the workspace {string} offers no {string}', async ({ page }, slug: string, label: string) => {
   // A member may be refused Settings itself; either way no action shows.
   const response = await page.goto(`/${slug}/settings`);
   expect([200, 403]).toContain(response?.status());
-  await expect(page.locator(`a[href^="/${slug}/delete"]`)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: label, exact: true })).toHaveCount(0);
 });
 
-Then('the delete page of the workspace {string} answers {int}', async ({ page }, slug: string, status: number) => {
-  const response = await page.goto(`/${slug}/delete`);
+// The workspace action page by its last path segment, e.g. "delete" or "transfer".
+Then('the {string} page of the workspace {string} answers {int}', async ({ page }, action: string, slug: string, status: number) => {
+  const response = await page.goto(`/${slug}/${action}`);
   expect(response?.status()).toBe(status);
 });
 
@@ -251,4 +252,54 @@ When('I confirm the deletion in the dialog', async ({ page }) => {
   // dialog to leave rather than for the address to change.
   await deleteDialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.locator('dialog[data-dialog]:has(form[id$="-delete-form"])')).toHaveCount(0);
+});
+
+// Workspace transfer: the disposable workspace's second helper is the target.
+function transferTarget(page: Page): { id: string; label: string } {
+  const reference = subject(page).created.slice(1).find((r) => r.startsWith('bb_workspace:'));
+  if (!reference) throw new Error('The disposable workspace has no transfer target.');
+  const id = reference.split(':')[1];
+  return { id, label: lastLine(`print \\Drupal::entityTypeManager()->getStorage("bb_workspace")->load("${id}")->label();`) };
+}
+
+Then('the page offers the action {string}', async ({ page }, label: string) => {
+  await expect(page.getByRole('link', { name: label, exact: true })).toBeVisible();
+});
+
+When('I open the transfer page of the disposable workspace', async ({ page }) => {
+  // The managing page is /<slug>/settings.
+  const response = await page.goto(`/${subject(page).manage.split('/')[1]}/transfer`);
+  expect(response?.status()).toBe(200);
+});
+
+Then('the transfer page offers only the target workspace', async ({ page }) => {
+  const options = page.getByLabel('Move everything of').locator('option:not([value=""])');
+  await expect(options).toHaveText([transferTarget(page).label]);
+});
+
+When('I choose the target workspace and continue', async ({ page }) => {
+  await page.getByLabel('Move everything of').selectOption(transferTarget(page).id);
+  await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Continue', exact: true }).click(),
+  ]);
+  await page.waitForLoadState();
+});
+
+When('I confirm the transfer', async ({ page }) => {
+  await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Transfer workspace', exact: true }).click(),
+  ]);
+  await page.waitForLoadState();
+});
+
+Then('the ticket of the disposable workspace opens under the target workspace', async ({ page }) => {
+  const ticket = subject(page).created.find((r) => r.startsWith('bb_ticket:'))?.split(':')[1];
+  const target = transferTarget(page).id;
+  const slug = lastLine(`print \\Drupal::entityTypeManager()->getStorage("bb_workspace")->load("${target}")->getSlug();`);
+  const path = lastLine(`print \\Drupal::entityTypeManager()->getStorage("bb_ticket")->load("${ticket}")->toUrl()->toString();`);
+  expect(path.startsWith(`/${slug}/`)).toBe(true);
+  const response = await page.goto(path);
+  expect(response?.status()).toBe(200);
 });
