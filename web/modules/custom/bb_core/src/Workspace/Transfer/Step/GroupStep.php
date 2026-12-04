@@ -51,6 +51,21 @@ final class GroupStep implements WorkspaceTransferStepInterface {
    * {@inheritdoc}
    */
   public function apply(TransferContext $context): void {
+    $groups = $this->groupIds((int) $context->source->id());
+    if ($groups === []) {
+      return;
+    }
+    $this->database->update('bb_group')
+      ->fields(['workspace_id' => $context->target->id()])
+      ->condition('id', $groups, 'IN')
+      ->execute();
+    $projects = array_keys($this->projectNames($groups));
+    $tickets = $this->ticketIds($projects);
+    $context->movedGroupIds = $groups;
+    $context->movedTicketIds = $tickets;
+    $context->touch('bb_group', $groups);
+    $context->touch('bb_project', $projects);
+    $context->touch('bb_ticket', $tickets);
   }
 
   /**

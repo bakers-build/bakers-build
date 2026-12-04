@@ -586,3 +586,34 @@ services:
     arguments: ['@database']
     tags:
       - { name: bb_core.workspace_transfer_step, priority: 100 }
+  bb_core.workspace_transfer.team:
+    class: Drupal\bb_core\Workspace\Transfer\Step\TeamStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 95 }
+  # Before members: adding a membership provides a profile.
+  bb_core.workspace_transfer.profile:
+    class: Drupal\bb_core\Workspace\Transfer\Step\ProfileStep
+    arguments: ['@database', '@entity_type.manager']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 90 }
+  bb_core.workspace_transfer.member:
+    class: Drupal\bb_core\Workspace\Transfer\Step\MemberStep
+    arguments: ['@entity_type.manager', '@bb_core.workspace_provisioner']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 80 }
+  bb_core.workspace_transfer.term:
+    class: Drupal\bb_core\Workspace\Transfer\Step\TermStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 70 }
+  bb_core.workspace_transfer.invite:
+    class: Drupal\bb_core\Workspace\Transfer\Step\InviteStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 60 }
+  bb_core.workspace_transfer.template:
+    class: Drupal\bb_core\Workspace\Transfer\Step\TemplateStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 60 }
