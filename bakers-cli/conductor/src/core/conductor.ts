@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import {
   type ConductorLogger,
+  type DispatchBlocked,
   type EnvFiles,
+  isDispatchBlocked,
   killRunProcesses,
   layeredEnv,
   loadRunClone,
@@ -325,6 +327,12 @@ export class Conductor {
 
   /** The runtime alias of each run this process dispatched. */
   private readonly runRuntimes = new Map<string, string>();
+  /**
+   * Tickets whose dispatch failed for a reason that cannot heal by itself, by
+   * ticket uuid; the server does not claim them until the recheck passes.
+   * shortcut: in memory, so a restart costs one more failed run before the hold returns; persist beside the frozen-state file if that matters.
+   */
+  private readonly heldTickets = new Map<string, DispatchBlocked>();
 
   /** Serializes git worktree add/remove: parallel ones fight over git locks. */
   private gitLock: Promise<unknown> = Promise.resolve();
@@ -757,6 +765,7 @@ export class Conductor {
     for (const line of unavailable) {
       this.logger.warn({ conductorId: this.id }, `claims withheld: ${line}`);
     }
+    await this.releaseHeals();
     let claimed = 0;
     // A refusal backs off silently: counted as withheld, so no idle line.
     let withheld =
@@ -769,6 +778,9 @@ export class Conductor {
         run = await this.remote.claimNext({
           leaseSeconds: this.config.lease_seconds,
           conductorId: this.id,
+          ...(this.heldTickets.size
+            ? { excludeTickets: [...this.heldTickets.keys()] }
+            : {}),
         });
       } catch (err) {
         if (!(err instanceof HttpError) || err.status !== 426) throw err;
@@ -1710,6 +1722,20 @@ export class Conductor {
     return this.tunnel;
   }
 
+  /** Releases every held ticket whose cause is gone; a failing recheck keeps the hold. */
+  private async releaseHeals(): Promise<void> {
+    for (const [ticket, blocked] of this.heldTickets) {
+      if (
+        !(await Promise.resolve()
+          .then(() => blocked.recheck())
+          .catch(() => false))
+      )
+        continue;
+      this.heldTickets.delete(ticket);
+      this.logger.info({ ticket }, 'dispatch unblocked');
+    }
+  }
+
   /** Dispatches one claimed run; a failure terminalises it (BB-149). */
   private async dispatchOrFail(run: ClaimedRun): Promise<void> {
     const at: { worktree?: string } = {};
@@ -1734,6 +1760,13 @@ export class Conductor {
       // A failed dispatch keeps no per-run runtime state behind.
       this.runRuntimes.delete(run.runUuid);
       if (at.worktree) this.config.runtime_isolation?.delete(at.worktree);
+      if (isDispatchBlocked(err)) {
+        this.heldTickets.set(run.ticketUuid, err);
+        this.logger.warn(
+          { run: run.runUuid, ticket: run.ticketUuid, err: err.message },
+          'dispatch blocked',
+        );
+      }
       try {
         await this.remote.markFailed(run.runUuid, String(err));
         this.signalUi(at.worktree);

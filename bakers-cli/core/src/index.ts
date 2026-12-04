@@ -152,6 +152,10 @@ export {
   stopMarkerOf,
 } from './core/checkout-root.js';
 export {
+  DispatchBlocked,
+  isDispatchBlocked,
+} from './core/dispatch-blocked.js';
+export {
   CommandRunner,
   ExecError,
   exec,

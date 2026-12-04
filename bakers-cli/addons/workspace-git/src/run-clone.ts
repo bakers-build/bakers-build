@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { WorktreeTeardown } from '@bakers-build/conductor/contract';
 import {
   createRunClone,
+  DispatchBlocked,
   loadRunClone,
   type RunClone,
   type RunCloneOptions,
@@ -59,14 +60,21 @@ export function leaveRunClone(workspace: string): void {
   saveRunClone({ ...record, expected: tip });
   // Registered, host Git reads the work tree with the host's overrides, never the run's config.
   registerRunCloneWorktree({ ...record, expected: tip });
-  const changes = execFileSync(
-    'git',
-    ['--git-dir', join(workspace, '.git'), 'status', '--porcelain'],
-    { cwd: workspace, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-  ).trim();
+  const status = () =>
+    execFileSync(
+      'git',
+      ['--git-dir', join(workspace, '.git'), 'status', '--porcelain'],
+      { cwd: workspace, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    ).trim();
+  const changes = status();
   if (changes)
-    throw new Error(
-      `run clone: ${workspace} has uncommitted work; commit or remove it, then dispatch again`,
+    throw new DispatchBlocked(
+      [
+        `run clone: ${workspace} has uncommitted work`,
+        changes,
+        `Commit it in ${workspace}, or discard it (git -C ${workspace} stash -u, or checkout and clean); the next dispatch then starts the run.`,
+      ].join('\n'),
+      () => !existsSync(workspace) || !loadRunClone(workspace) || !status(),
     );
   if (removeRunCloneWorkspace(workspace) !== 'removed')
     throw new Error(`run clone: ${workspace} could not be removed`);

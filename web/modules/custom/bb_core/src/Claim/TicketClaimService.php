@@ -187,11 +187,14 @@ final class TicketClaimService {
    *   The conductor requesting the next assignment.
    * @param int|null $lease_seconds
    *   Requested lease duration in seconds.
+   * @param string[] $exclude_tickets
+   *   UUIDs of tickets the conductor holds after a dispatch that cannot heal
+   *   by itself; they are not claimed.
    *
    * @return \Drupal\bb_core\Claim\ClaimNextResult
    *   A run, an observed capacity refusal, or an empty result.
    */
-  public function claimNextResult(BbConductorInterface $conductor, ?int $lease_seconds = NULL): ClaimNextResult {
+  public function claimNextResult(BbConductorInterface $conductor, ?int $lease_seconds = NULL, array $exclude_tickets = []): ClaimNextResult {
     if (!(bool) $conductor->get('active')->value) {
       return new ClaimNextResult();
     }
@@ -232,6 +235,9 @@ final class TicketClaimService {
       ->sort('changed', 'DESC')
       ->sort('id', 'DESC')
       ->range(0, self::CANDIDATE_LIMIT);
+    if ($exclude_tickets !== []) {
+      $query->condition('uuid', $exclude_tickets, 'NOT IN');
+    }
     // Include classified tickets assigned to this conductor, plus unclassified
     // tickets (no workflow) that any conductor may qualify. A configured state
     // list narrows the classified candidates to those states; an empty list
