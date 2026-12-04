@@ -51,7 +51,8 @@ final class RunLogStep implements WorkspaceTransferStepInterface {
         $destination = $to . substr($uri, strlen($from));
         $directory = $this->fileSystem->dirname($destination);
         $this->fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY);
-        $copies[] = $this->fileSystem->copy($uri, $destination, FileExists::Error);
+        // Replace: a copy left by a transfer that died is the same log.
+        $copies[] = $this->fileSystem->copy($uri, $destination, FileExists::Replace);
         $this->database->update('file_managed')->fields(['uri' => $destination])->condition('fid', $fid)->execute();
         $originals[] = $uri;
         $context->touch('file', [$fid]);

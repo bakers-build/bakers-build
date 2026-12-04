@@ -10,6 +10,7 @@ use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Workspace\Transfer\WorkspaceTransferRefused;
 use Drupal\og\Og;
+use Drupal\og\OgMembershipInterface;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -235,6 +236,44 @@ final class WorkspaceTransferTest extends KernelTestBase {
     $profiles->resetCache();
     $this->assertNull($profiles->load($dropped->id()));
     $this->assertSame('New', (string) $this->reload('bb_profile', $kept->id())->get('position')->value);
+  }
+
+  /**
+   * A pending target seat becomes active; a blocked one stays and is named.
+   */
+  public function testPendingSeatActivatesAndBlockedSeatIsNamed(): void {
+    $source = $this->provision('Source');
+    $target = $this->provision('Target');
+    $pending = $this->account('pending');
+    $blocked = $this->account('blocked');
+    $this->addMembership($source, $pending, ['contributor']);
+    $this->addMembership($source, $blocked, ['contributor']);
+    $this->addMembership($target, $pending)->setState(OgMembershipInterface::STATE_PENDING)->save();
+    $this->addMembership($target, $blocked)->setState(OgMembershipInterface::STATE_BLOCKED)->save();
+
+    $this->assertStringContainsString('blocked', implode(' ', $this->transfer()->preview($source, $target, $this->owner)->warnings()));
+    $this->transfer()->transfer($source, $target, $this->owner);
+    $this->container->get('cache.static')->deleteAll();
+
+    $seat = Og::getMembership($target, $pending, OgMembershipInterface::ALL_STATES);
+    self::assertNotNull($seat);
+    $this->assertSame(OgMembershipInterface::STATE_ACTIVE, $seat->getState());
+    $this->assertContains('bb_workspace-bb_workspace-contributor', $seat->getRolesIds());
+    $this->assertSame(OgMembershipInterface::STATE_BLOCKED, Og::getMembership($target, $blocked, OgMembershipInterface::ALL_STATES)?->getState());
+  }
+
+  /**
+   * Active runs keep running; the confirmation counts them.
+   */
+  public function testActiveRunsAreNamed(): void {
+    $source = $this->provision('Source');
+    $target = $this->provision('Target');
+    $group = $this->make('bb_group', ['name' => 'Clients', 'workspace_id' => $source->id()]);
+    $project = $this->make('bb_project', ['name' => 'Shop', 'group_id' => $group->id()]);
+    $ticket = $this->make('bb_ticket', ['title' => 'T', 'workflow' => 'bb_work', 'project_id' => $project->id()]);
+    $this->make('bb_run', ['ticket_id' => $ticket->id(), 'state' => 'running']);
+
+    $this->assertStringContainsString('1 active run', implode(' ', $this->transfer()->preview($source, $target, $this->owner)->warnings()));
   }
 
 }

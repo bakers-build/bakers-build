@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel\Workspace;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\File\FileSystemInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
@@ -157,6 +158,26 @@ final class RunLogTransferTest extends KernelTestBase {
     $build = $source->getPropValue();
     self::assertIsArray($build);
     return $build;
+  }
+
+  /**
+   * A copy left by a transfer that died mid-request does not block a retry.
+   */
+  public function testLeftoverCopyDoesNotBlockRetry(): void {
+    $source = $this->provision('Source');
+    $target = $this->provision('Target');
+    $run = $this->failedRun($source, 'Error: boom');
+    $old = (string) $this->errorLogFile($run)->getFileUri();
+    $leftover = str_replace((string) $source->uuid(), (string) $target->uuid(), $old);
+    $directory = dirname($leftover);
+    $this->container->get('file_system')->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY);
+    file_put_contents($leftover, 'stale');
+
+    $this->transfer()->transfer($source, $target, $this->owner);
+
+    $run = $this->reload('bb_run', $run->id());
+    self::assertInstanceOf(BbRunInterface::class, $run);
+    $this->assertSame('Error: boom', $run->readErrorLog());
   }
 
 }

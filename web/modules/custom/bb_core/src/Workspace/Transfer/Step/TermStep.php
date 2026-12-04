@@ -59,7 +59,8 @@ final class TermStep implements WorkspaceTransferStepInterface {
         foreach ($columns as $column) {
           $ids = $this->database->select($table, 'e')->fields('e', ['id'])->condition($column, $old)->execute()->fetchCol();
           if ($ids !== []) {
-            $this->database->update($table)->fields([$column => $new])->condition('id', $ids, 'IN')->execute();
+            // By the old value: a common type spans too many ids to list.
+            $this->database->update($table)->fields([$column => $new])->condition($column, $old)->execute();
             $context->touch($table, $ids);
           }
         }

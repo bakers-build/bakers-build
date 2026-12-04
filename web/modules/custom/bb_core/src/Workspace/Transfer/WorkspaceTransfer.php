@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Workspace\Transfer;
 
+use Drupal\Component\Utility\Environment;
 use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\ContentEntityInterface;
@@ -123,7 +124,9 @@ final class WorkspaceTransfer {
    *   A step's failure, after everything was rolled back.
    */
   public function transfer(BbWorkspaceInterface $source, BbWorkspaceInterface $target, AccountInterface $actor): TransferInventory {
-    if (!$this->lock->acquire(self::LOCK, 120.0)) {
+    // A large workspace moves many rows and run-log files.
+    Environment::setTimeLimit(600);
+    if (!$this->lock->acquire(self::LOCK, 600.0)) {
       throw new WorkspaceTransferRefused('Another workspace transfer is running. Try again in a moment.');
     }
     try {
@@ -183,11 +186,16 @@ final class WorkspaceTransfer {
     if ($this->workspaceResolver instanceof WorkspaceResolver) {
       $this->workspaceResolver->reset();
     }
-    if ($this->tracking !== NULL && $context->movedTicketIds !== []) {
-      foreach ($this->entityTypeManager->getStorage('bb_ticket')->loadMultiple($context->movedTicketIds) as $ticket) {
-        if ($ticket instanceof ContentEntityInterface) {
-          $this->tracking->trackEntityChange($ticket);
+    if ($this->tracking !== NULL) {
+      $storage = $this->entityTypeManager->getStorage('bb_ticket');
+      // In chunks, so a large workspace does not hold every ticket at once.
+      foreach (array_chunk($context->movedTicketIds, 50) as $ids) {
+        foreach ($storage->loadMultiple($ids) as $ticket) {
+          if ($ticket instanceof ContentEntityInterface) {
+            $this->tracking->trackEntityChange($ticket);
+          }
         }
+        $storage->resetCache($ids);
       }
     }
   }

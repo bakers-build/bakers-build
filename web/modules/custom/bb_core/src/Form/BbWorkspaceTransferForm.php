@@ -226,6 +226,16 @@ final class BbWorkspaceTransferForm extends EntityForm {
       $form_state->setRebuild();
       return;
     }
+    catch (\Throwable $error) {
+      // Everything was rolled back; say so instead of an error page.
+      $this->logger('bb_core')->error('Transfer of workspace @id failed: @message', [
+        '@id' => $this->workspace()->id(),
+        '@message' => $error->getMessage(),
+      ]);
+      $this->messenger()->addError($this->t('The transfer failed; nothing was moved.'));
+      $form_state->setRebuild();
+      return;
+    }
     $this->messenger()->addStatus($this->t('Moved everything into @target. @source can now be deleted.', [
       '@target' => $target->label(),
       '@source' => $this->workspace()->label(),

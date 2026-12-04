@@ -45,10 +45,16 @@ final class MemberStep implements WorkspaceTransferStepInterface {
    * {@inheritdoc}
    */
   public function inventory(BbWorkspaceInterface $source, BbWorkspaceInterface $target): TransferInventory {
-    [$joining, $raised] = $this->plan($source, $target);
-    return (new TransferInventory())
+    [$joining, $raised, $blocked] = $this->plan($source, $target);
+    $inventory = (new TransferInventory())
       ->count((string) $this->t('Members joining the target'), count($joining))
-      ->count((string) $this->t('Member ranks raised'), count($raised));
+      ->count((string) $this->t('Member ranks raised or seats activated'), count($raised));
+    foreach ($blocked as $membership) {
+      $inventory->warn($this->t('%name is blocked in the target workspace and stays blocked.', [
+        '%name' => $membership->getOwner()?->getDisplayName() ?? $membership->getOwnerId(),
+      ]));
+    }
+    return $inventory;
   }
 
   /**
@@ -66,34 +72,45 @@ final class MemberStep implements WorkspaceTransferStepInterface {
     foreach ($raised as [$membership, $role]) {
       $loaded = $roles->load($role);
       assert($loaded instanceof OgRoleInterface);
-      $membership->setRoles($loaded->getName() === 'member' ? [] : [$loaded])->save();
+      $membership->setRoles($loaded->getName() === 'member' ? [] : [$loaded])
+        ->setState(OgMembershipInterface::STATE_ACTIVE)
+        ->save();
     }
   }
 
   /**
-   * Who joins the target, and whose target rank is raised.
+   * Who joins the target, whose target seat is raised, and who stays blocked.
    *
-   * @return array{0: list<array{0: \Drupal\og\OgMembershipInterface, 1: string}>, 1: list<array{0: \Drupal\og\OgMembershipInterface, 1: string}>}
+   * A pending target seat counts as raised: it is activated with the higher
+   * of both ranks. A blocked one is left as the target's lead decided.
+   *
+   * @return array{0: list<array{0: \Drupal\og\OgMembershipInterface, 1: string}>, 1: list<array{0: \Drupal\og\OgMembershipInterface, 1: string}>, 2: list<\Drupal\og\OgMembershipInterface>}
    *   Source memberships to copy and target memberships to raise, each with
-   *   the role id to write.
+   *   the role id to write, then the blocked target memberships.
    */
   private function plan(BbWorkspaceInterface $source, BbWorkspaceInterface $target): array {
     $present = [];
     foreach ($this->memberships($target, NULL) as $membership) {
       $present[(int) $membership->getOwnerId()] = $membership;
     }
-    $joining = $raised = [];
+    $joining = $raised = $blocked = [];
     foreach ($this->memberships($source, OgMembershipInterface::STATE_ACTIVE) as $membership) {
       $role = $this->rank($membership);
       $existing = $present[(int) $membership->getOwnerId()] ?? NULL;
       if ($existing === NULL) {
         $joining[] = [$membership, $role];
+        continue;
       }
-      elseif (array_search($role, self::RANKS, TRUE) > array_search($this->rank($existing), self::RANKS, TRUE)) {
-        $raised[] = [$existing, $role];
+      if ($existing->getState() === OgMembershipInterface::STATE_BLOCKED) {
+        $blocked[] = $existing;
+        continue;
+      }
+      $higher = array_search($role, self::RANKS, TRUE) > array_search($this->rank($existing), self::RANKS, TRUE);
+      if ($higher || $existing->getState() === OgMembershipInterface::STATE_PENDING) {
+        $raised[] = [$existing, $higher ? $role : $this->rank($existing)];
       }
     }
-    return [$joining, $raised];
+    return [$joining, $raised, $blocked];
   }
 
   /**

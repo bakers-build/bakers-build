@@ -38,6 +38,13 @@ final class GroupStep implements WorkspaceTransferStepInterface {
     $projects = $this->projectNames($groups);
     $inventory->count((string) $this->t('Projects'), count($projects));
     $inventory->count((string) $this->t('Tickets'), count($this->ticketIds(array_keys($projects))));
+    $active = $this->activeRuns((int) $source->id());
+    if ($active > 0) {
+      $inventory->warn($this->formatPlural($active,
+        '1 active run keeps running; a log it writes during the transfer may stay unreadable.',
+        '@count active runs keep running; a log one writes during the transfer may stay unreadable.',
+      ));
+    }
     $taken = array_map('mb_strtolower', $this->projectNames($this->groupIds((int) $target->id())));
     foreach ($projects as $name) {
       if (in_array(mb_strtolower($name), $taken, TRUE)) {
@@ -66,6 +73,21 @@ final class GroupStep implements WorkspaceTransferStepInterface {
     $context->touch('bb_group', $groups);
     $context->touch('bb_project', $projects);
     $context->touch('bb_ticket', $tickets);
+  }
+
+  /**
+   * How many runs of the workspace's tickets are claimed or running.
+   */
+  private function activeRuns(int $workspaceId): int {
+    $query = $this->database->select('bb_run', 'r');
+    $query->join('bb_ticket', 't', '[t].[id] = [r].[ticket_id]');
+    $query->join('bb_project', 'p', '[p].[id] = [t].[project_id]');
+    $query->join('bb_group', 'g', '[g].[id] = [p].[group_id]');
+    return (int) $query->condition('g.workspace_id', $workspaceId)
+      ->condition('r.state', ['claimed', 'running'], 'IN')
+      ->countQuery()
+      ->execute()
+      ->fetchField();
   }
 
   /**

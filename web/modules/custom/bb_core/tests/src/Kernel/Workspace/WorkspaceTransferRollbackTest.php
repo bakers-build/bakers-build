@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel\Workspace;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbVocabulary;
@@ -29,7 +30,7 @@ final class WorkspaceTransferRollbackTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'filter', 'og', 'bb_core',
+    'link', 'text', 'field', 'filter', 'og', 'island', 'bb_core',
   ];
 
   /**
@@ -106,6 +107,24 @@ final class WorkspaceTransferRollbackTest extends KernelTestBase {
     $run = $this->reload('bb_run', $run->id());
     self::assertInstanceOf(BbRunInterface::class, $run);
     $this->assertSame('Error: boom', $run->readErrorLog());
+  }
+
+  /**
+   * A failed transfer tells the owner that nothing moved; no error page.
+   */
+  public function testFormReportsFailedTransfer(): void {
+    $source = $this->provision('Source');
+    $target = $this->provision('Target');
+    $group = $this->make('bb_group', ['name' => 'Clients', 'workspace_id' => $source->id()]);
+    $form_object = $this->container->get('entity_type.manager')->getFormObject('bb_workspace', 'transfer');
+    $form_object->setEntity($source);
+    $form_state = (new FormState())->setStorage(['target' => (int) $target->id()])->setValue('confirm_slug', $source->getSlug());
+
+    $this->container->get('form_builder')->submitForm($form_object, $form_state);
+
+    $errors = array_map(fn($m) => strip_tags((string) $m), $this->container->get('messenger')->messagesByType('error'));
+    $this->assertSame(['The transfer failed; nothing was moved.'], $errors);
+    $this->assertSame((int) $source->id(), $this->workspaceOf($group));
   }
 
 }
