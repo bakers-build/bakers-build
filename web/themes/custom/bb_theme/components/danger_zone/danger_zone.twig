@@ -1,14 +1,9 @@
-{# A heading over a danger-framed row: title and description left, the action right.
-   The row wraps under the text on a narrow column such as a detail-page card. #}
+{# A heading over a danger-framed box of rows: the caller's own action first,
+   then any further actions from the `actions` slot, divided by the frame's line. #}
 <section{{ (attributes ?: create_attribute()).addClass(['danger-zone', 'flex', 'flex-col', 'gap-inline']) }}>
   <h2 class="m-0 text-section-title text-title">{{ heading|default('Danger zone'|t) }}</h2>
-  <div class="flex flex-wrap items-center justify-between gap-stack p-group border border-state-unassigned rounded-sm">
-    <div class="flex flex-col min-w-0">
-      <span class="text-body font-semibold text-text">{{ title }}</span>
-      {%- if description %}
-      <span class="text-meta text-text-light">{{ description }}</span>
-      {%- endif %}
-    </div>
-    <div class="shrink-0">{% block action %}{% if action %}{{ action }}{% endif %}{% endblock %}</div>
+  <div class="flex flex-col divide-y divide-state-unassigned border border-state-unassigned rounded-sm">
+    {{ include('bb_theme:danger_action', { title: title, description: description, action: action }, with_context = false) }}
+    {%- block actions %}{% if actions %}{{ actions }}{% endif %}{% endblock %}
   </div>
 </section>

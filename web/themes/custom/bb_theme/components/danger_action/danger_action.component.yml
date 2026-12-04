@@ -1,0 +1,31 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: "Danger Action"
+status: stable
+group: Layout
+description: >-
+  One irreversible action inside a danger zone: what the action does on the
+  left, its button on the right, wrapping under the text on a narrow column.
+  A danger zone renders its first row itself and takes any further ones in its
+  `actions` slot.
+provider: bb_theme
+props:
+  type: object
+  properties:
+    title:
+      type: string
+      title: Title
+      description: "What the action is, e.g. \"Transfer workspace\"."
+    description:
+      type: string
+      title: Description
+      description: One sentence on what the action does or what blocks it.
+  required:
+    - title
+slots:
+  action:
+    title: Action
+    description: The control that performs the action, normally a `button` with variant `danger`.
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true
