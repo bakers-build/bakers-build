@@ -102,13 +102,11 @@ export default {
     },
     {
       url: 'https://github.com/pen-drop/designbook.git',
-      ref: 'v0.14.0',
-      plugins: [
-        'designbook',
-        'designbook-drupal',
-        'designbook-css-tailwind',
-        'designbook-figma',
-      ],
+      // From v0.21.0 the workflow and integration skills ship inside the
+      // storybook-addon-designbook npm package; `designbook` is the entry
+      // skill and `designbook-bakers` the bb-recipe-designbook recipe.
+      ref: 'v0.21.0',
+      plugins: ['designbook', 'designbook-bakers'],
     },
     {
       url: 'https://github.com/DietrichGebert/ponytail.git',
