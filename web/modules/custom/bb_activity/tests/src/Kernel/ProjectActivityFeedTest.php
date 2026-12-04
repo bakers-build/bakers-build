@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_activity\Kernel;
 
-use Drupal\bb_activity\Activity\EntityDetailActivities;
 use Drupal\bb_core\Entity\BbTerm;
 use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\Tests\bb_core\Kernel\OgScopeFixtureTrait;
+use Drupal\Tests\bb_core\Kernel\ProjectsViewTestTrait;
+use Drupal\views\Views;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Entity\EntityInterface;
-use Drupal\ui_patterns\SourcePluginBase;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
@@ -35,6 +34,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 final class ProjectActivityFeedTest extends KernelTestBase {
 
   use OgScopeFixtureTrait;
+  use ProjectsViewTestTrait;
   use UserCreationTrait;
 
   /**
@@ -47,7 +47,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine',
     'link', 'text', 'field', 'filter', 'markdown_easy', 'og', 'island',
     'search_api',
-    'bb_core', 'bb_activity', 'views',
+    'bb_core', 'bb_activity', 'views', 'block',
     'display_builder', 'display_builder_entity_view',
     'ui_patterns', 'ui_patterns_field', 'ui_patterns_field_formatters',
     'bb_property_access_test',
@@ -77,15 +77,16 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_group',
-      'bb_project', 'bb_environment', 'bb_conductor', 'bb_ticket',
+      'bb_project', 'bb_environment', 'bb_machine', 'bb_conductor', 'bb_ticket',
       'bb_run', 'bb_comment', 'bb_activity', 'bb_notification_setting', 'file', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
     }
     $this->installSchema('file', ['file_usage']);
     $this->setSetting('file_private_path', $this->siteDirectory . '/private');
-    $this->installConfig(['system', 'user', 'display_builder']);
+    $this->installConfig(['system', 'user', 'display_builder', 'views']);
     $this->installOverviewDisplay();
+    $this->installShippedView('views.view.activities');
     $this->setUpCurrentUser(['uid' => 1], ['administer bakers']);
     $this->container->get('router.builder')->rebuild();
 
@@ -122,12 +123,18 @@ final class ProjectActivityFeedTest extends KernelTestBase {
   }
 
   /**
-   * A project without tickets has no Activities zone; one with tickets does.
+   * A project without activities shows the empty feed with its Refresh.
+   *
+   * The zone used to be hidden while the viewer saw no ticket of the project;
+   * that needed a ticket query in a source, so the empty feed shows instead.
    */
-  public function testNoActivitiesZoneForProjectWithoutTickets(): void {
+  public function testProjectWithoutActivitiesShowsTheEmptyFeed(): void {
     $html = $this->renderMode('full');
-    self::assertStringNotContainsString('Activities', $html);
-    self::assertStringNotContainsString('No activity yet.', $html);
+    self::assertStringContainsString('Activities', $html);
+    self::assertStringContainsString('No activity yet.', $html);
+    self::assertStringContainsString('id="entity-detail-activities"', $html);
+    self::assertStringContainsString('data-hx-select="#entity-detail-activities"', $html);
+    self::assertStringContainsString('data-hx-get="' . $this->project->toUrl()->toString(), $html);
 
     $ticket = $this->workTicket('Quiet ticket');
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_activity');
@@ -158,12 +165,38 @@ final class ProjectActivityFeedTest extends KernelTestBase {
    * The Overview's compact rows sit edge to edge; full rows keep the gap.
    */
   public function testZoneGapFollowsTheRowKind(): void {
-    $this->workTicket('Gap work');
-    $team = $this->project->get('teams')->entity;
-    self::assertInstanceOf(EntityInterface::class, $team);
+    self::assertSame('none', $this->activitiesZone('bb_project')['source']['component']['props']['gap']['source']['value'] ?? NULL);
+    self::assertSame('sm', $this->activitiesZone('bb_team')['source']['component']['props']['gap']['source']['value'] ?? NULL);
+  }
 
-    self::assertSame('none', $this->activitiesZone($this->project)['#props']['gap'] ?? NULL);
-    self::assertSame('sm', $this->activitiesZone($team)['#props']['gap'] ?? NULL);
+  /**
+   * Each feed caches by its list tags and the viewer's access.
+   */
+  public function testFeedsCarryListTagsAndAccessContexts(): void {
+    $this->workTicket('Cached work');
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $team = (string) $this->project->get('teams')->target_id;
+    $group = (string) $this->project->get('group_id')->target_id;
+    foreach ([
+      ['project', (string) $this->project->id(), 'bb_ticket_list'],
+      ['team', $team, 'bb_project_list'],
+      ['group', $group, 'bb_project_list'],
+      ['conductor', '1', 'bb_run_list'],
+      ['machine', '1', 'bb_conductor_list'],
+      ['run_latest', '1', 'bb_activity_list'],
+    ] as [$display, $argument, $tag]) {
+      $view = Views::getView('activities');
+      self::assertNotNull($view);
+      $build = $view->buildRenderable($display, [$argument]);
+      self::assertIsArray($build);
+      $this->container->get('renderer')->renderInIsolation($build);
+      foreach (['bb_activity_list', $tag] as $expected) {
+        self::assertContains($expected, $build['#cache']['tags'] ?? [], "$display: $expected");
+      }
+      foreach (['user', 'user.permissions'] as $context) {
+        self::assertContains($context, $build['#cache']['contexts'] ?? [], "$display: $context");
+      }
+    }
   }
 
   /**
@@ -177,7 +210,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $main = $canvas['source']['component']['slots']['main']['sources'];
     $ids = array_column($main, 'node_id');
     self::assertSame('project_activities', $ids[4] ?? NULL, 'Activities follow metrics, Needs attention, Epics and Deployments.');
-    self::assertSame('bb_entity_detail_activities', $main[4]['source_id']);
+    self::assertSame('views_block:activities-project', $main[4]['source']['component']['slots']['content']['sources'][0]['source']['plugin_id'] ?? NULL);
   }
 
   /**
@@ -399,6 +432,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
    */
   private function renderMode(string $mode): string {
     $this->container->get('theme_installer')->install(['bb_theme']);
+    $this->onEntityRoute($this->project);
     $build = $this->container->get('entity_type.manager')
       ->getViewBuilder('bb_project')
       ->view($this->project, $mode);
@@ -406,20 +440,19 @@ final class ProjectActivityFeedTest extends KernelTestBase {
   }
 
   /**
-   * The Activities zone the detail-page source builds for an entity.
+   * The Activities zone node of an entity type's shipped full display.
    *
    * @return array<string, mixed>
-   *   The `bb_theme:zone` render array.
+   *   The zone's source configuration.
    */
-  private function activitiesZone(EntityInterface $entity): array {
-    $schema = $this->container->get('plugin.manager.ui_patterns_prop_type')->getDefinition('slot')['schema'];
-    $source = $this->container->get('plugin.manager.ui_patterns_source')
-      ->createInstance('bb_entity_detail_activities', SourcePluginBase::buildConfiguration('content', $schema, ['source' => []], []));
-    self::assertInstanceOf(SourcePluginBase::class, $source);
-    $source->setContextValue('entity', $entity);
-    $zone = $source->getPropValue();
-    self::assertIsArray($zone);
-    return $zone;
+  private function activitiesZone(string $entity_type_id): array {
+    $display = Yaml::decode((string) file_get_contents(
+      dirname(DRUPAL_ROOT) . "/recipes/bakers/config/core.entity_view_display.$entity_type_id.$entity_type_id.full.yml",
+    ));
+    $main = $display['third_party_settings']['display_builder']['sources'][0]['source']['component']['slots']['main']['sources'];
+    $zones = array_values(array_filter($main, static fn (array $node): bool => str_ends_with($node['node_id'], '_activities')));
+    self::assertCount(1, $zones);
+    return $zones[0];
   }
 
   /**
@@ -428,8 +461,13 @@ final class ProjectActivityFeedTest extends KernelTestBase {
   private function fullRows(): string {
     $this->container->get('theme_installer')->install(['bb_theme']);
     $builder = $this->container->get('entity_type.manager')->getViewBuilder('bb_activity');
+    $view = Views::getView('activities');
+    self::assertNotNull($view);
+    $view->setDisplay('project');
+    $view->setArguments([(string) $this->project->id()]);
+    $view->execute();
     $html = '';
-    foreach ($this->container->get(EntityDetailActivities::class)->activities($this->project) as $activity) {
+    foreach (array_column($view->result, '_entity') as $activity) {
       $build = $builder->view($activity, 'full');
       $html .= (string) $this->container->get('renderer')->renderInIsolation($build);
     }

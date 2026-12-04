@@ -5,21 +5,58 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 
+// A head carrying the search and share metadata check-site.mjs requires on its sampled pages.
+const head = (path, description = 'An open source, ticket-driven AI software factory. Eine KI-Softwarefabrik, Open Source.') =>
+  `<title>bakers.build</title><meta name="description" content="${description}"><link rel="canonical" href="https://bakers.build/${path}">` +
+  ['og:title', 'og:description', 'twitter:card', 'twitter:title', 'twitter:description'].map((tag) => `<meta property="${tag}" content="x">`).join('') +
+  `<meta property="og:url" content="https://bakers.build/${path}"><meta property="og:image" content="https://bakers.build/og-image.png">` +
+  `<meta name="twitter:image" content="https://bakers.build/og-image.png"><a href="https://github.com/bakers-build/bakers-build">GitHub</a>`
+
 function site(t, files, routes = {}) {
   const root = mkdtempSync(join(tmpdir(), 'manual-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   mkdirSync(join(root, 'scripts'))
   copyFileSync(new URL('./check-site.mjs', import.meta.url), join(root, 'scripts/check-site.mjs'))
   writeFileSync(join(root, 'routes.json'), JSON.stringify(routes))
-  // check-site.mjs also requires the bundled frameworks' license notices.
-  files = { 'THIRD-PARTY-LICENSES.txt': '\n@vue/runtime-core@3\nvitepress@1\n', ...files }
+  // check-site.mjs also requires the bundled frameworks' license notices and search and share metadata.
+  files = {
+    'THIRD-PARTY-LICENSES.txt': '\n@vue/runtime-core@3\nvitepress@1\n',
+    'robots.txt': 'User-agent: *\nSitemap: https://bakers.build/sitemap.xml\n',
+    'index.html': head(''),
+    'get-started/index.html': head('get-started/'),
+    'de/index.html': head('de/'),
+    ...files,
+  }
   for (const [name, html] of Object.entries(files)) {
+    if (html === undefined) continue
     const path = join(root, '.vitepress/dist', name)
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, html)
   }
   return spawnSync(process.execPath, [join(root, 'scripts/check-site.mjs')], { encoding: 'utf8' })
 }
+
+test('rejects sampled pages without share metadata on the canonical host', t => {
+  const result = site(t, {
+    'get-started/index.html': head('get-started/').replace(/<meta property="og:image"[^>]*>/, '').replaceAll('https://bakers.build/get-started/"', 'https://docs-develop.dev.bakers.build/get-started/"'),
+    'de/index.html': undefined,
+    'robots.txt': 'User-agent: *\n',
+  })
+  assert.equal(result.status, 1, result.stdout)
+  assert.match(result.stdout, /\/get-started\/: has no og:image meta tag/)
+  assert.match(result.stdout, /\/get-started\/: canonical is https:\/\/docs-develop/)
+  assert.match(result.stdout, /\/get-started\/: share URL https:\/\/docs-develop/)
+  assert.match(result.stdout, /\/de\/: is missing/)
+  assert.match(result.stdout, /\/robots\.txt: missing or does not list the sitemap/)
+})
+
+test('rejects a landing description without the target terms or repo link', t => {
+  const result = site(t, { 'index.html': head('', 'Agents work every ticket.').replace(/<a href="https:\/\/github[^<]*<\/a>/, '') })
+  assert.equal(result.status, 1, result.stdout)
+  assert.match(result.stdout, /\/: description lacks "open source"/)
+  assert.match(result.stdout, /\/: description lacks "ticket-driven AI software factory"/)
+  assert.match(result.stdout, /\/: does not link the repo/)
+})
 
 test('rejects a missing destination in the landing page', t => {
   const result = site(t, { 'index.html': '<a href="/missing">Start</a>' })
@@ -29,7 +66,7 @@ test('rejects a missing destination in the landing page', t => {
 
 test('accepts queries, encoded fragments, relative pages and assets', t => {
   const result = site(t, {
-    'index.html': '<a href="/guide?from=home#hello%20world">Guide</a><a href="/logo.svg?v=1">Logo</a>',
+    'index.html': head('') + '<a href="/guide?from=home#hello%20world">Guide</a><a href="/logo.svg?v=1">Logo</a>',
     'guide.html': '<main id="hello world"><a href="./?from=guide">Home</a></main>',
   })
   assert.equal(result.status, 0, result.stdout)

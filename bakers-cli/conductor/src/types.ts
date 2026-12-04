@@ -110,6 +110,8 @@ export interface ConductorSettings {
   slot_options?: SlotKeyReport[];
   /** Project slot values the machine's `allow` does not list. */
   slot_options_rejected?: { slot: OptionSlot; key: string; value: unknown }[];
+  /** Per tool addon, the variables its `*_env` options name; addons without any are left out. */
+  addon_env?: Record<string, string[]>;
 }
 
 export type OptionSlot = 'agent' | 'runtime';

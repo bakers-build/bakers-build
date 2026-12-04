@@ -282,9 +282,9 @@ dispatch exec designbook -- build
 [ "$rc" = 0 ] || fail "build: exit $rc: $out"
 [ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 8 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash -c cd web/themes/custom/bb_theme && npx storybook build --output-dir storybook-static' ] || fail "calls: $(cat "$TRACE")"
 # A Drupal target is a path on this container's site, observed as a signed-in persona.
-dispatch exec designbook -- capture-image 0123456789abcdef/fedcba9876543210 north-lead@/bakers/project/bb/tickets desktop row default 1280 none '[data-list-item]'
+dispatch exec designbook -- capture-image 0123456789abcdef/fedcba9876543210 north-lead@/bakers/project/bb/tickets desktop row default 1280 none '[data-table-row]'
 [ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 25 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference capture-image --reference /var/www/html/web/themes/custom/bb_theme/designbook/references/0123456789abcdef/fedcba9876543210 --path desktop--row--default.png --url http://localhost/bakers/project/bb/tickets --width 1280 --view desktop --state default --selector [data-list-item] --session north-lead' ] || fail "calls: $(cat "$TRACE")"
+[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 25 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference capture-image --reference /var/www/html/web/themes/custom/bb_theme/designbook/references/0123456789abcdef/fedcba9876543210 --path desktop--row--default.png --url http://localhost/bakers/project/bb/tickets --width 1280 --view desktop --state default --selector [data-table-row] --session north-lead' ] || fail "calls: $(cat "$TRACE")"
 dispatch exec designbook -- session north-lead
 [ "$rc" = 0 ] || fail "exit $rc: $out"
 [ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 10 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash -c cd web/themes/custom/bb_theme && node /var/www/html/.bakers/scripts/designbook-session.mjs "$(drush uli --name "$1" --uri http://localhost --no-browser)" "designbook/sessions/$1.json" session north-lead' ] || fail "calls: $(cat "$TRACE")"
@@ -292,6 +292,10 @@ dispatch exec designbook -- session north-lead
 dispatch exec designbook -- to need.json reference approval-check --reference 0123456789abcdef/fedcba9876543210 --need designbook/plans/x/need.json
 [ "$rc" = 0 ] || fail "exit $rc: $out"
 [ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 14 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright OUT=designbook/out/need.json bash .bakers/scripts/designbook-cli.sh reference approval-check --reference /var/www/html/web/themes/custom/bb_theme/designbook/references/0123456789abcdef/fedcba9876543210 --need @json:designbook/plans/x/need.json' ] || fail "calls: $(cat "$TRACE")"
+# The CLI reads --capture and --contract from the file, so those paths pass through unchanged.
+dispatch exec designbook -- reference publish --capture designbook/out/cap.json --workflow-id extract-reference --owner designbook/plans/x/plan.md --contract designbook/out/contract.json
+[ "$rc" = 0 ] || fail "exit $rc: $out"
+[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 17 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference publish --capture designbook/out/cap.json --workflow-id extract-reference --owner /var/www/html/web/themes/custom/bb_theme/designbook/plans/x/plan.md --contract designbook/out/contract.json' ] || fail "calls: $(cat "$TRACE")"
 for args in 'nope' 'intake --config=x' 'intake x --config-dir y' 'plan build w --output /x' 'plan done ../../p --task t --data-file r' 'intake a;id' 'build x' 'compare-images --reference -x'; do
   # shellcheck disable=SC2086
   dispatch exec designbook -- $args

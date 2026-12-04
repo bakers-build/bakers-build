@@ -21,6 +21,7 @@ use Drupal\bb_core\Workflow\ReviewTransitionHandler;
 use Drupal\bb_core\Routing\BbCommentRouteProvider;
 use Drupal\user\EntityOwnerInterface;
 use Drupal\user\EntityOwnerTrait;
+use Drupal\views\EntityViewsData;
 
 /**
  * Represents a bakers.build comment entity.
@@ -49,6 +50,7 @@ use Drupal\user\EntityOwnerTrait;
     // Narrowed to the account's OG read scope by
     // WorkspaceReadScopeSubscriber.
     'query_access' => BbCommentQueryAccessHandler::class,
+    'views_data' => EntityViewsData::class,
     'permission_provider' => EntityPermissionProvider::class,
     'list_builder' => BbCommentListBuilder::class,
     'form' => [

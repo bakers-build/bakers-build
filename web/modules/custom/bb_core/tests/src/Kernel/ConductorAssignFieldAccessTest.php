@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\UserInterface;
@@ -103,6 +104,23 @@ final class ConductorAssignFieldAccessTest extends KernelTestBase {
       self::assertTrue($ticket->get('conductor_id')->access('edit', $admin));
     }
     self::assertArrayNotHasKey('assign bakers conductor', $this->container->get('user.permissions')->getPermissions());
+  }
+
+  /**
+   * The autostart flag is the owner's alone, admins included.
+   */
+  public function testAutostartIsOwnerOnly(): void {
+    $owner = $this->createUser('conductor-owner', []);
+    $admin = $this->createUser('conductor-admin', ['administer bakers']);
+    $other = $this->createUser('conductor-other', ['update any bb_conductor']);
+    $conductor = $this->container->get('entity_type.manager')->getStorage('bb_conductor')
+      ->create(['conductor_id' => 'auto-1', 'owner_user_id' => $owner->id()]);
+    self::assertInstanceOf(BbConductorInterface::class, $conductor);
+    $conductor->save();
+
+    self::assertTrue($conductor->get('autostart')->access('edit', $owner));
+    self::assertFalse($conductor->get('autostart')->access('edit', $admin));
+    self::assertFalse($conductor->get('autostart')->access('edit', $other));
   }
 
 }

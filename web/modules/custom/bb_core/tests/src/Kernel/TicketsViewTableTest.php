@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * The tickets view renders as patterned `bb_theme:list` rows, end to end.
+ * The tickets view renders as the theme's `bb_theme:table`, end to end.
  *
  * WHY THE WHOLE VIEW AND NOT A PIECE OF IT. Spec R9 is explicit about what has
  * to replace the deleted `TicketTableStyleTest`: "whatever replaces it must
@@ -54,6 +54,11 @@ final class TicketsViewTableTest extends KernelTestBase {
    * the URL throws `InvalidParameterException`.
    */
   private const WORKSPACE_SLUG = 'bakers';
+
+  /**
+   * The run summary's text, such as "2 runs · last failed".
+   */
+  private const RUN_SUMMARY = '/\d+ runs? · last /';
 
   use WorkspaceReadScopeTestTrait;
   use ProjectsViewTestTrait;
@@ -167,24 +172,21 @@ final class TicketsViewTableTest extends KernelTestBase {
   private UserInterface $reader;
 
   /**
-   * The listing renders as the theme's list, with no table anywhere.
+   * The listing is the theme's table with the reference's columns.
    */
-  public function testTheViewRendersThePatternedListAndNoTable(): void {
+  public function testTheViewRendersTheTicketTable(): void {
     $this->ticket(['state' => 'working', 'priority' => 2]);
     $html = $this->renderList($this->executed());
 
-    self::assertStringContainsString('data-component-id="bb_theme:list"', $html);
-    self::assertStringNotContainsString('<table', $html);
-    self::assertStringNotContainsString('bb_theme:table', $html);
-    foreach (['headline', 'meta', 'right'] as $region) {
-      self::assertStringContainsString('data-list-region="' . $region . '"', $html);
-    }
+    self::assertStringContainsString('data-component-id="bb_theme:table"', $html);
+    self::assertStringNotContainsString('data-list-item', $html);
+    self::assertSame(['Ticket', 'State', 'Conductor', 'Assignee', 'Updated'], $this->headers($html));
   }
 
   /**
-   * Every approved field renders its formatter's face in its own region.
+   * Every column renders its formatter's face.
    */
-  public function testEachFieldRendersItsFaceInItsRegion(): void {
+  public function testEachColumnRendersItsFace(): void {
     $conductor = $this->createEntity('bb_conductor', [
       'label' => 'cw-framework',
       'project_id' => $this->fixture('a', 'bb_project')->id(),
@@ -198,65 +200,43 @@ final class TicketsViewTableTest extends KernelTestBase {
       'conductor_id' => $conductor->id(),
       'owner_user_id' => $this->reader->id(),
     ]);
-    $item = $this->itemOf($this->renderList($this->executed()), $ticket);
+    $html = $this->renderList($this->executed());
 
-    // The state is a glyph named by the workflow's own label; working is
-    // the filled disc, occupancy is the rail.
-    $avatar = $this->regionOf($item, 'avatar');
-    self::assertStringContainsString('role="img"', $avatar);
-    self::assertStringContainsString('title="Working"', $avatar);
-    self::assertStringContainsString('#status-running', $avatar, 'Working is the working disc.');
-    self::assertStringContainsString('bg-state-running', $item, 'A conductor paints the running rail.');
+    $cell = $this->cellOf($html, $ticket, 'Ticket');
+    self::assertStringContainsString('Wire the ticket list', $cell);
+    self::assertStringContainsString('font-mono text-data', $cell, 'The identifier is the monospaced link.');
+    self::assertStringContainsString('href="' . $ticket->toUrl()->toString() . '"', $cell);
+    self::assertStringContainsString('by ' . $this->reader->getDisplayName(), (new Crawler($cell))->text(), 'The creator is named as "by <name>".');
+    self::assertStringNotContainsString('High', $cell, 'Priority is not shown.');
 
-    $headline = $this->regionOf($item, 'headline');
-    self::assertStringContainsString('Wire the ticket list', $headline);
-    self::assertMatchesRegularExpression('/data-badge-label(="")?>High</', $headline);
-    self::assertStringNotContainsString('P1', $item);
-
-    $meta = $this->regionOf($item, 'meta');
-    self::assertStringContainsString('font-mono text-data', $meta, 'The identifier leads the meta line.');
-    self::assertStringContainsString('href="' . $ticket->toUrl()->toString() . '"', $meta);
-    self::assertStringContainsString('Created', $meta);
-    self::assertMatchesRegularExpression('/\d+ \w+ ago|in \d+ \w+/', $meta);
-    self::assertMatchesRegularExpression('/>by<.*' . preg_quote((string) $this->reader->getDisplayName(), '/') . '/s', $meta, 'The creator is named after "by".');
-    self::assertStringContainsString('bg-state-lease-tint', $meta);
-    self::assertStringContainsString('cw-framework', $meta);
-    self::assertStringNotContainsString('data-cell="stall_reason"', $item, 'A ticket with a conductor is not standing still.');
-    self::assertStringNotContainsString('project-a', $item, 'The project left the row.');
-
-    $right = $this->regionOf($item, 'right');
-    self::assertStringContainsString('data-cell="assignee"', $right);
-    self::assertStringContainsString('role="img"', $right, 'The assignee is a mark named by its tooltip.');
+    self::assertStringContainsString('Working', $this->cellOf($html, $ticket, 'State'));
+    self::assertStringContainsString('cw-framework', $this->cellOf($html, $ticket, 'Conductor'));
+    self::assertStringContainsString('data-component-id="bb_theme:person"', $this->cellOf($html, $ticket, 'Assignee'), 'The assignee is a person mark.');
+    self::assertMatchesRegularExpression('/just now|\d+ \w+ ago/', $this->cellOf($html, $ticket, 'Updated'));
+    $this->assertRail($this->itemOf($html, $ticket), 'bg-state-running');
   }
 
   /**
-   * Absent optional values leave no cell, and dropped columns never render.
+   * An absent conductor or creator is a dash or nothing, never a stale name.
    */
-  public function testAbsentOptionalValuesAndDroppedColumnsRenderNothing(): void {
+  public function testAbsentOptionalValuesRenderNoName(): void {
     $ticket = $this->ticket(['state' => 'working']);
-    $item = $this->itemOf($this->renderList($this->executed()), $ticket);
+    $html = $this->renderList($this->executed());
 
-    self::assertStringNotContainsString('data-cell="priority"', $item);
-    self::assertStringNotContainsString('data-cell="conductor"', $item);
-    self::assertStringNotContainsString('data-cell="owner"', $item, 'No creator is no "by", not "by Unassigned".');
-    self::assertStringNotContainsString('data-cell="team"', $item);
-    self::assertStringNotContainsString('—', $this->regionOf($item, 'headline'));
-    self::assertStringNotContainsString('—', $this->regionOf($item, 'meta'));
-    self::assertStringContainsString('title="Unassigned"', $this->regionOf($item, 'right'), 'An unclaimed ticket is named, not dashed.');
+    self::assertSame('—', trim((new Crawler($this->cellOf($html, $ticket, 'Conductor')))->text()));
+    self::assertStringNotContainsString('by', (new Crawler($this->cellOf($html, $ticket, 'Ticket')))->text(), 'No creator is no "by".');
+    self::assertStringContainsString('Unassigned', $this->cellOf($html, $ticket, 'Assignee'), 'An unclaimed ticket is named, not dashed.');
   }
 
   /**
-   * A frozen ticket names why it is standing still on the listing row.
+   * A frozen ticket names why it is standing still in its ticket cell.
    */
   public function testFrozenTicketNamesItsStallReason(): void {
     $ticket = $this->ticket(['state' => 'working']);
     $ticket->setFrozen(TRUE)->save();
-    $item = $this->itemOf($this->renderList($this->executed()), $ticket);
-    $meta = $this->regionOf($item, 'meta');
-    self::assertStringContainsString('data-cell="stall_reason"', $meta);
-    $stall = (new Crawler($meta))->filter('[data-cell="stall_reason"]')->text();
-    self::assertStringContainsString('frozen', $stall);
-    self::assertMatchesRegularExpression('/just now|.+ ago/', $stall);
+    $text = (new Crawler($this->cellOf($this->renderList($this->executed()), $ticket, 'Ticket')))->text();
+    self::assertStringContainsString('frozen', $text);
+    self::assertMatchesRegularExpression('/just now|.+ ago/', $text);
   }
 
   /**
@@ -308,7 +288,7 @@ final class TicketsViewTableTest extends KernelTestBase {
   }
 
   /**
-   * The runs summary shows in the meta line, toned by the newest run.
+   * The runs summary shows in the ticket cell, toned by the newest run.
    */
   public function testTheRunsSummaryShowsOnlyWhenThereAreRuns(): void {
     $conductor = $this->createEntity('bb_conductor', [
@@ -330,14 +310,13 @@ final class TicketsViewTableTest extends KernelTestBase {
     }
     $html = $this->renderList($this->executed());
 
-    $summary = (new Crawler($this->regionOf($this->itemOf($html, $with), 'meta')))->filter('[data-cell="run_summary"]');
-    self::assertCount(1, $summary);
-    self::assertSame('2 runs · last failed', $summary->filter('[data-badge-label]')->text());
-    self::assertSame('1 hour ago', $summary->filter('time')->text());
-    self::assertStringContainsString('bg-state-unassigned-tint', $summary->html(), 'Failed is the danger role.');
-    self::assertStringNotContainsString(
-      'data-cell="run_summary"',
-      $this->itemOf($html, $without),
+    $cell = new Crawler($this->cellOf($html, $with, 'Ticket'));
+    self::assertContains('2 runs · last failed', $cell->filter('[data-badge-label]')->each(fn (Crawler $badge): string => $badge->text()));
+    self::assertStringContainsString('1 hour ago', $cell->text());
+    self::assertStringContainsString('bg-state-unassigned-tint', $cell->html(), 'Failed is the danger role.');
+    self::assertDoesNotMatchRegularExpression(
+      self::RUN_SUMMARY,
+      (new Crawler($this->cellOf($html, $without, 'Ticket')))->text(),
       'A ticket without runs shows neither count nor state.',
     );
   }
@@ -373,9 +352,9 @@ final class TicketsViewTableTest extends KernelTestBase {
     );
     self::assertCount(1, $summaries);
     foreach ($with as $ticket) {
-      self::assertStringContainsString('data-cell="run_summary"', $this->itemOf($html, $ticket));
+      self::assertMatchesRegularExpression(self::RUN_SUMMARY, (new Crawler($this->cellOf($html, $ticket, 'Ticket')))->text());
     }
-    self::assertStringNotContainsString('data-cell="run_summary"', $this->itemOf($html, $without));
+    self::assertDoesNotMatchRegularExpression(self::RUN_SUMMARY, (new Crawler($this->cellOf($html, $without, 'Ticket')))->text());
   }
 
   /**
@@ -403,8 +382,7 @@ final class TicketsViewTableTest extends KernelTestBase {
     ];
     $html = $this->renderList($this->executed());
     foreach ($tickets as $state => $ticket) {
-      $item = $this->itemOf($html, $ticket);
-      self::assertStringNotContainsString('data-cell="stall_reason"', $item, $state);
+      self::assertStringNotContainsString('data-component-id="bb_theme:badge"', $this->cellOf($html, $ticket, 'Ticket'), $state);
     }
   }
 
@@ -497,7 +475,7 @@ final class TicketsViewTableTest extends KernelTestBase {
     $this->ticket();
     $view = $this->executed(['sort_bef_combine' => 'bogus_SIDEWAYS'], FALSE);
     self::assertSame([], $view->result);
-    self::assertStringNotContainsString('data-list-item', $this->renderList($view));
+    self::assertStringNotContainsString('data-table-row', $this->renderList($view));
   }
 
   /**
@@ -609,22 +587,40 @@ final class TicketsViewTableTest extends KernelTestBase {
   }
 
   /**
-   * The `<li>` of one ticket, found by the link in its identifier cell.
-   *
-   * @param string $html
-   *   The rendered list.
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The ticket whose item is wanted.
-   *
-   * @return string
-   *   The item markup.
+   * The `<tr>` of one ticket, found by the link to the ticket.
+   */
+  private function rowOf(string $html, BbTicketInterface $ticket): Crawler {
+    $href = $ticket->toUrl()->toString();
+    $rows = (new Crawler($html))->filter('tr[data-table-row]')
+      ->reduce(fn (Crawler $row): bool => $row->filter('a[href="' . $href . '"]')->count() > 0);
+    self::assertCount(1, $rows, sprintf('No single row links to %s.', $href));
+    return $rows;
+  }
+
+  /**
+   * The row markup of one ticket.
    */
   private function itemOf(string $html, BbTicketInterface $ticket): string {
-    $href = $ticket->toUrl()->toString();
-    $items = (new Crawler($html))->filter('li[data-list-item]')
-      ->reduce(fn (Crawler $item): bool => $item->filter('a[href="' . $href . '"]')->count() > 0);
-    self::assertCount(1, $items, sprintf('No single item links to %s.', $href));
-    return $items->outerHtml();
+    return $this->rowOf($html, $ticket)->outerHtml();
+  }
+
+  /**
+   * The header labels, in column order.
+   *
+   * @return list<string>
+   *   The labels.
+   */
+  private function headers(string $html): array {
+    return (new Crawler($html))->filter('thead th')->each(fn (Crawler $th): string => trim($th->text()));
+  }
+
+  /**
+   * The cell of one ticket's row under the column with this header label.
+   */
+  private function cellOf(string $html, BbTicketInterface $ticket, string $label): string {
+    $index = array_search($label, $this->headers($html), TRUE);
+    self::assertIsInt($index, sprintf('No %s column.', $label));
+    return $this->rowOf($html, $ticket)->children()->eq($index)->outerHtml();
   }
 
   /**
@@ -635,23 +631,6 @@ final class TicketsViewTableTest extends KernelTestBase {
       '/w-1 rounded-xs ' . preg_quote($accent, '/') . '/',
       $item,
     );
-  }
-
-  /**
-   * The markup of one region of an item.
-   *
-   * @param string $item
-   *   The item markup.
-   * @param string $region
-   *   The region: `headline`, `meta` or `right`.
-   *
-   * @return string
-   *   The region markup.
-   */
-  private function regionOf(string $item, string $region): string {
-    $nodes = (new Crawler($item))->filter(sprintf('[data-list-region="%s"]', $region));
-    self::assertCount(1, $nodes, sprintf('The item has no single %s region.', $region));
-    return $nodes->outerHtml();
   }
 
 }

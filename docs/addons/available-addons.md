@@ -64,6 +64,7 @@ The [DDEV addon](/addons/ddev) and [Compose discovery](/addons/docker-compose) f
 
 | Addon | What it adds |
 |---|---|
+| [Daemon](/addons/daemon) | Starts autostart conductors at boot or login |
 | [Agent catalog](/addons/agents) | Lists agent aliases and routes |
 | [Deployment tickets](/addons/deployment) | Tickets in a release range |
 
@@ -74,5 +75,6 @@ The [DDEV addon](/addons/ddev) and [Compose discovery](/addons/docker-compose) f
 | [Tailscale](/addons/tailscale) | Detects a private SSH address once at conductor start |
 | [Docker runtime](/addons/runtime-docker) | Starts each agent run in its own container |
 | [Bubblewrap runtime](/addons/runtime-bwrap) | Isolates complete agent processes on Linux |
+| [microsandbox runtime](/addons/runtime-microsandbox) | Starts each agent run in its own microVM on Linux/KVM (experimental) |
 
 [Configure addons](/addons/configure-addons) · [Build your own](/addons/build/build-your-first-addon)

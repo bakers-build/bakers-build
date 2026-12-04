@@ -1,0 +1,11 @@
+decided_at: '2026-12-02T06:17:54.378Z'
+fingerprint: 454c6d95359b1ff71649c77b919d53657b77d0eaf787afd4be71ae0ad8b02c71
+note: Approved by cw in session; suitable as D7 regression baseline
+scope:
+  states:
+    - default
+  subjects:
+    - run-canonical-missing-content
+  views:
+    - desktop
+status: approved

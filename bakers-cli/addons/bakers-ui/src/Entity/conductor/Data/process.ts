@@ -156,9 +156,9 @@ export function createConductorProcessHost(
         };
       }
       try {
-        // Awaited, so "starting …" is claimed only once the fork has really
-        // happened — and so an `'error'` event becomes a reported failure
-        // instead of an unhandled one.
+        // Awaited, so "starting …" is claimed only once `conductor start`
+        // succeeded — and a spawn error or its failure line becomes the
+        // reported reason instead of an unhandled one.
         await spawn({
           command: 'bakers',
           args: ['conductor', 'start'],
@@ -231,13 +231,14 @@ export function createConductorProcessHost(
 }
 
 /**
- * The real launch: detached and fully disowned.
+ * The real launch: `bakers conductor start`, detached, awaited until it exits.
  *
  * `bakers ui` must not become the conductor's parent — the operator quits the
  * cockpit far more often than they stop a conductor, and a child tied to this
- * process would die with it. The streams are ignored for the same reason a
- * separate logger exists: anything the child printed would land on the TUI's
- * frame.
+ * process would die with it. The CLI detaches the conductor itself and waits
+ * for its first heartbeat, so its exit code is the outcome; its output is
+ * captured, never printed onto the TUI's frame, and a failure rejects with its
+ * last line.
  *
  * The `'error'` listener is not defensive tidiness, it is the whole point
  * (BB-232 review finding F2). `child_process.spawn` does not throw on a
@@ -246,7 +247,7 @@ export function createConductorProcessHost(
  * out of a tick nobody is in — so `bakers` missing from the TUI's `PATH`, or a
  * `workspaceRoot` deleted since the last 5 s read, took the whole cockpit down.
  *
- * Node guarantees exactly one of `'spawn'` / `'error'`, so the promise always
+ * Node emits `'error'` or `'close'` for every child, so the promise always
  * settles. The listener deliberately stays attached afterwards: a post-spawn
  * `'error'` on a settled promise is a harmless no-op, and removing it would
  * restore the crash for the rarer case.
@@ -260,12 +261,25 @@ export function defaultSpawn(request: SpawnRequest): Promise<void> {
       cwd: request.cwd,
       env: request.env,
       detached: true,
-      stdio: 'ignore',
+      // `bakers conductor start` detaches the conductor onto its log file and
+      // exits; on failure its last line says why.
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
+    let output = '';
+    const collect = (chunk: Buffer) => {
+      output += chunk.toString();
+    };
+    child.stdout?.on('data', collect);
+    child.stderr?.on('data', collect);
     child.on('error', reject);
-    child.once('spawn', () => {
-      child.unref();
-      resolve();
+    child.once('close', (code, signal) => {
+      if (code === 0) return resolve();
+      const last = output.trim().split('\n').at(-1)?.trim();
+      reject(
+        new Error(
+          last || `${request.command} exited with ${signal ?? `code ${code}`}`,
+        ),
+      );
     });
   });
 }

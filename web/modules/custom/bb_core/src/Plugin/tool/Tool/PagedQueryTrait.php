@@ -21,17 +21,19 @@ trait PagedQueryTrait {
    *   The query, already filtered and sorted.
    * @param array<string, mixed> $values
    *   The tool inputs.
+   * @param int $max
+   *   The largest page the caller may ask for.
    *
    * @return array{0: array<int|string>, 1: int|null}
    *   The page's entity ids and the next offset, NULL when none is left.
    *
    * @throws \InvalidArgumentException
    */
-  protected function page(QueryInterface $query, array $values): array {
+  protected function page(QueryInterface $query, array $values, int $max = 100): array {
     $limit = (int) ($values['limit'] ?? 50);
     $offset = (int) ($values['offset'] ?? 0);
-    if ($limit < 1 || $limit > 100 || $offset < 0) {
-      throw new \InvalidArgumentException('limit must be 1-100 and offset 0 or more.');
+    if ($limit < 1 || $limit > $max || $offset < 0) {
+      throw new \InvalidArgumentException(sprintf('limit must be 1-%d and offset 0 or more.', $max));
     }
     // One extra row tells whether another page exists without a count query.
     $ids = $query->range($offset, $limit + 1)->execute();

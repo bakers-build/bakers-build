@@ -45,6 +45,8 @@ export interface ConductorRegistration {
    */
   adopt?: string;
   create_new?: boolean;
+  /** The machine daemon's state, reported on each heartbeat; absent leaves the stored value. */
+  daemon?: 'none' | 'installed' | 'running';
 }
 
 /**
@@ -156,6 +158,8 @@ export interface ConductorStatus {
    * conductor on another host. Empty when never reported.
    */
   hostKey?: string;
+  /** Whether the daemon starts this conductor at boot or login. */
+  autostart: boolean;
 }
 
 export interface FinalizableRun {

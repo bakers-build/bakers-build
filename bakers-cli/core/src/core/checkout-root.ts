@@ -61,3 +61,14 @@ export async function deriveCheckoutRoot(
 export function configHomeOf(checkoutRoot: string): string {
   return join(checkoutRoot, '.bakers');
 }
+
+/**
+ * The "stopped on purpose" marker of one conductor variant: `stopped` for
+ * `conductor` (or none), `stopped.<variant>` otherwise, so variants that share a
+ * checkout never read or clear each other's.
+ */
+export function stopMarkerOf(checkoutRoot: string, variant?: string): string {
+  const name =
+    !variant || variant === 'conductor' ? 'stopped' : `stopped.${variant}`;
+  return join(configHomeOf(checkoutRoot), name);
+}

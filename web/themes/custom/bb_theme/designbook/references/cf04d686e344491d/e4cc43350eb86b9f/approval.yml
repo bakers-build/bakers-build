@@ -1,0 +1,11 @@
+decided_at: '2026-12-02T06:18:05.408Z'
+fingerprint: d56a1052ea1f304270fc1d26b4ed02073944882ab9fd88d230c9d444778684e3
+note: Approved by cw in session; suitable as D7 regression baseline
+scope:
+  states:
+    - default
+  subjects:
+    - ticket-create
+  views:
+    - desktop
+status: approved

@@ -1,0 +1,43 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - core.entity_view_mode.bb_activity.compact
+  module:
+    - bb_activity
+    - display_builder
+  enforced:
+    config:
+      - bb_core.bb_vocabulary.label
+      - bb_core.bb_vocabulary.recipe
+      - bb_core.bb_vocabulary.type
+third_party_settings:
+  display_builder:
+    profile: default
+    sources:
+      -
+        source_id: bb_activity_event
+        source:
+          compact: true
+          context_mapping:
+            entity: entity
+        node_id: event_component
+id: bb_activity.bb_activity.compact
+targetEntityType: bb_activity
+bundle: bb_activity
+mode: compact
+content: {  }
+hidden:
+  actor: true
+  changed: true
+  claim_key: true
+  conductor_id: true
+  created: true
+  kind: true
+  new_state: true
+  previous_state: true
+  run_id: true
+  search_api_excerpt: true
+  step: true
+  ticket_id: true
+  workflow: true

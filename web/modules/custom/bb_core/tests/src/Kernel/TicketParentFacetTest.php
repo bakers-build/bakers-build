@@ -238,6 +238,9 @@ final class TicketParentFacetTest extends KernelTestBase {
   /**
    * The picker offers the parents of the listed tickets, with child counts.
    *
+   * Each option carries the parent's key in its own column and the title as
+   * its label.
+   *
    * Priority 1 leaves G and both of Q's children but not C, so P is no
    * parent of any listed ticket and is not offered.
    */
@@ -246,14 +249,14 @@ final class TicketParentFacetTest extends KernelTestBase {
 
     $options = [];
     foreach ($picker['#slots']['options']['#props']['options'] as $option) {
-      $options[$option['value']] = [$option['label'], $option['count'] ?? NULL];
+      $options[$option['value']] = [$option['key'] ?? NULL, $option['label'], $option['count'] ?? NULL];
     }
     ksort($options);
     $child = $this->key('Child ticket');
     $other = $this->key('Other parent');
     $expected = [
-      $child => [$child . ' · Child ticket', '1'],
-      $other => [$other . ' · Other parent', '2'],
+      $child => [$child, 'Child ticket', '1'],
+      $other => [$other, 'Other parent', '2'],
     ];
     ksort($expected);
     self::assertSame($expected, $options);

@@ -17,6 +17,13 @@ content:
     region: content
     settings: {  }
     third_party_settings: {  }
+  autostart:
+    type: boolean_checkbox
+    weight: 18
+    region: content
+    settings:
+      display_label: true
+    third_party_settings: {  }
   label:
     type: string_textfield
     weight: 1

@@ -1,0 +1,28 @@
+component: bb_theme:option_list
+name: Parent combobox
+props:
+  name: parent
+  multiple: false
+  input_name: parent
+  input_type: radio
+  clearable: true
+  clear_label: Any parent
+  clear_url: '?'
+  heading: Parent tickets
+  hint: ↑↓ select · Enter apply · Esc close
+  options:
+    - value: BB-90
+      key: BB-90
+      label: Ticket detail overhaul
+      count: '5'
+      selected: false
+    - value: BB-91
+      key: BB-91
+      label: First-time setup
+      count: '2'
+      selected: false
+    - value: BB-96
+      key: BB-96
+      label: Billing account cleanup
+      count: '1'
+      selected: false

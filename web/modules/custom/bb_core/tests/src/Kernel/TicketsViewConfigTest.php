@@ -8,7 +8,6 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\views\Entity\View;
 use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
-use Symfony\Component\Yaml\Yaml;
 
 /**
  * The tickets view is core's table over ten fields, and exposes ten facets.
@@ -198,69 +197,52 @@ final class TicketsViewConfigTest extends KernelTestBase {
   }
 
   /**
-   * A row is the ticket in its list-item mode, with the approved pattern.
+   * The list is core's table with the reference's columns.
+   *
+   * Every list but My work also names the assignee.
    */
-  public function testTheRowIsTheTicketWithTheTicketPattern(): void {
-    $display = $this->display();
-    self::assertSame('bb_rows', $display['style']['type']);
-    self::assertSame('search_api', $display['row']['type']);
-    self::assertSame('list_item', $display['row']['options']['view_modes']['entity:bb_ticket']['bb_ticket']);
-    self::assertSame([
-      'avatar' => ['state'],
-      'headline' => ['title', 'priority'],
-      'meta' => ['identifier', 'created', 'owner', 'conductor', 'stall_reason', 'run_summary'],
-      'right' => ['assignee'],
-    ], array_map('array_keys', $this->rowCells('list_item')));
+  public function testTheListIsTheTableOfTheReference(): void {
+    foreach (['default' => TRUE, 'my_work' => FALSE] as $display_id => $assignee) {
+      $display = View::load('tickets')->getDisplay($display_id)['display_options'];
+      self::assertSame('table', $display['style']['type'], $display_id);
+      self::assertSame('fields', $display['row']['type'], $display_id);
+      $columns = $assignee
+        ? ['title', 'state', 'conductor', 'assignee', 'changed']
+        : ['title', 'state', 'conductor', 'changed'];
+      self::assertSame($columns, array_values(array_unique($display['style']['options']['columns'])), $display_id);
+      self::assertSame(
+        $assignee
+          ? ['Ticket', 'State', 'Conductor', 'Assignee', 'Updated']
+          : ['Ticket', 'State', 'Conductor', 'Updated'],
+        array_map(fn (string $key): string => $display['fields'][$key]['label'], $columns),
+        $display_id,
+      );
+    }
   }
 
   /**
-   * The ten cells are entity fields, in row order.
-   *
-   * The cell keys are what the Designbook entity mapping addresses. Project
-   * and team left the row: both repeat context the listing already has, and
-   * both stay available as filters.
+   * The ticket column is one field: its facts are one cell, not merged fields.
    */
-  public function testTheTenCellsAreThePatternsOwn(): void {
-    $fields = array_merge(...array_values($this->rowCells('list_item')));
-    self::assertSame(
-      [
-        'state',
-        'title',
-        'priority',
-        'identifier',
-        'created',
-        'owner',
-        'conductor',
-        'stall_reason',
-        'run_summary',
-        'assignee',
-      ],
-      array_keys($fields),
-    );
-    self::assertSame(['created', 'Created'], [$fields['created']['field'], $fields['created']['caption']]);
-    self::assertSame(['owner_user_id', 'by'], [$fields['owner']['field'], $fields['owner']['caption']]);
+  public function testTheTicketColumnIsOneField(): void {
+    $columns = $this->display()['style']['options']['columns'];
+    self::assertSame(array_keys($columns), array_values($columns));
+    self::assertArrayNotHasKey('priority', $columns);
   }
 
   /**
    * Each field renders itself, through a formatter of its own.
    */
   public function testEveryFieldCarriesTheFormatterItsFaceNeeds(): void {
-    $fields = array_merge(...array_values($this->rowCells('list_item')));
-
+    $fields = $this->display()['fields'];
     foreach ([
-      'identifier' => 'bb_ticket_identifier_cell',
-      'title' => 'string',
-      'state' => 'bb_ticket_state_icon_cell',
-      'priority' => 'bb_ticket_priority_cell',
-      'created' => 'bb_time',
-      'owner' => 'bb_ticket_owner_cell',
-      'assignee' => 'bb_ticket_assignee_avatar_cell',
+      'title' => 'bb_ticket_cell',
+      'state' => 'bb_ticket_state_cell',
       'conductor' => 'bb_ticket_conductor_cell',
+      'assignee' => 'bb_ticket_assignee_cell',
+      'changed' => 'bb_time',
     ] as $key => $formatter) {
-      self::assertSame($formatter, $fields[$key]['formatter'] ?? NULL, sprintf('Field %s.', $key));
+      self::assertSame($formatter, $fields[$key]['type'] ?? NULL, sprintf('Field %s.', $key));
     }
-    self::assertSame('bb_run_summary', $fields['run_summary']['formatter'] ?? NULL);
-    self::assertSame('bb_stall_reason', $fields['stall_reason']['formatter'] ?? NULL);
   }
 
   /**
@@ -515,42 +497,6 @@ final class TicketsViewConfigTest extends KernelTestBase {
     );
     self::assertFalse($filters['bb_assignee_is_current_user']['exposed']);
     self::assertSame('bb_search_api_current_user', $filters['bb_assignee_is_current_user']['plugin_id']);
-  }
-
-  /**
-   * My work renders the same row as every other ticket list.
-   */
-  public function testMyWorkRendersTheListItem(): void {
-    $my_work = View::load('tickets')->getDisplay('my_work')['display_options'];
-    self::assertSame('list_item', $my_work['row']['options']['view_modes']['entity:bb_ticket']['bb_ticket']);
-  }
-
-  /**
-   * The cells of a shipped ticket row display, by region.
-   *
-   * @return array<string, array<string, array<string, mixed>>>
-   *   Per region, per cell key: the field, its formatter, its caption and
-   *   its fallback.
-   */
-  private function rowCells(string $mode): array {
-    $file = dirname(__DIR__, 7) . "/config/sync/core.entity_view_display.bb_ticket.bb_ticket.$mode.yml";
-    $sources = Yaml::parseFile($file)['third_party_settings']['display_builder']['sources'];
-    $regions = [];
-    foreach ($sources[0]['source']['component']['slots'] as $region => $slot) {
-      foreach ($slot['sources'] as $cell) {
-        $props = $cell['source']['component']['props'];
-        $field = $cell['source']['component']['slots']['value']['sources'][0]['source'];
-        // A `bb_field` cell names its field and formatter directly.
-        $formatter = isset($field['derivable_context']) ? $field[$field['derivable_context']]['value']['sources'][0]['source'] : $field;
-        $regions[$region][$props['key']['source']['value']] = [
-          'field' => $field['field'] ?? substr($field['derivable_context'], strrpos($field['derivable_context'], ':') + 1),
-          'formatter' => $formatter['type'],
-          'caption' => $props['caption']['source']['value'] ?? NULL,
-          'fallback' => $props['fallback']['source']['value'] ?? NULL,
-        ];
-      }
-    }
-    return $regions;
   }
 
   /**

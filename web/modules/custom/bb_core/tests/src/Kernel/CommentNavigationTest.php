@@ -15,7 +15,9 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Previous/next comment selection: order, isolation, access, cache.
+ * The comment inspector's ticket zone and its previous/next link rows.
+ *
+ * Which comments are the neighbours is TicketRelatedViewsTest's.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -40,11 +42,6 @@ final class CommentNavigationTest extends KernelTestBase {
    * Home ticket for the chain under test.
    */
   private BbTicketInterface $ticket;
-
-  /**
-   * A second ticket whose comments must never appear as neighbors.
-   */
-  private BbTicketInterface $foreign;
 
   /**
    * Comment author.
@@ -84,7 +81,6 @@ final class CommentNavigationTest extends KernelTestBase {
     ]);
     $project->save();
     $this->ticket = $this->ticket('Home', $project->id(), 'BB-1');
-    $this->foreign = $this->ticket('Foreign', $project->id(), 'BB-2');
     $author = $this->createUser([], 'Nav Author');
     self::assertInstanceOf(UserInterface::class, $author);
     $this->author = $author;
@@ -92,82 +88,43 @@ final class CommentNavigationTest extends KernelTestBase {
   }
 
   /**
-   * First, middle, last and single comments expose the exact neighbor UUIDs.
+   * A denied ticket discloses no metadata.
    */
-  public function testFirstMiddleLastAndSingleNeighborUuids(): void {
-    $first = $this->comment($this->ticket, 'spec', 100);
-    $middle = $this->comment($this->ticket, 'summary', 200);
-    $last = $this->comment($this->ticket, 'handoff-v3', 300);
-    $this->comment($this->foreign, 'spec', 250);
-
-    self::assertSame([NULL, $middle->uuid()], $this->neighborUuids($first));
-    self::assertSame([$first->uuid(), $last->uuid()], $this->neighborUuids($middle));
-    self::assertSame([$middle->uuid(), NULL], $this->neighborUuids($last));
-
-    $lonely = $this->comment(
-      $this->ticket('Single', $this->ticket->get('project_id')->target_id, 'BB-3'),
-      'comment',
-      10,
-    );
-    self::assertSame([NULL, NULL], $this->neighborUuids($lonely));
-  }
-
-  /**
-   * Equal timestamps order by numeric id ASC.
-   */
-  public function testEqualTimestampsOrderByNumericId(): void {
-    $a = $this->comment($this->ticket, 'spec', 500);
-    $b = $this->comment($this->ticket, 'summary', 500);
-    $c = $this->comment($this->ticket, 'test', 500);
-    self::assertLessThan((int) $b->id(), (int) $a->id());
-    self::assertLessThan((int) $c->id(), (int) $b->id());
-    self::assertSame([NULL, $b->uuid()], $this->neighborUuids($a));
-    self::assertSame([$a->uuid(), $c->uuid()], $this->neighborUuids($b));
-    self::assertSame([$b->uuid(), NULL], $this->neighborUuids($c));
-  }
-
-  /**
-   * A comment the reader may not view is skipped, not named.
-   */
-  public function testDeniedTargetsAreSkipped(): void {
-    $first = $this->comment($this->ticket, 'spec', 100);
-    $hidden = $this->comment($this->ticket, 'summary', 200);
-    $last = $this->comment($this->ticket, 'test', 300);
-    $this->container->get('state')->set('bb_property_access_test.denied_comments', [(int) $hidden->id()]);
-
-    self::assertSame([NULL, $last->uuid()], $this->neighborUuids($first));
-    $html = $this->renderContext($first);
-    self::assertStringNotContainsString($hidden->uuid(), $html);
-    self::assertStringNotContainsString('summary', $html);
-  }
-
-  /**
-   * Appending a comment after a terminal one invalidates the empty next link.
-   */
-  public function testAppendInvalidatesCachedTerminalLink(): void {
-    $only = $this->comment($this->ticket, 'spec', 100);
-    $build = $this->contextSource($only)->getPropValue();
-    self::assertIsArray($build);
-    self::assertContains('bb_ticket:' . $this->ticket->id(), $build['#cache']['tags'] ?? []);
-    self::assertSame([NULL, NULL], $this->neighborUuids($only));
-
-    $next = $this->comment($this->ticket, 'summary', 200);
-    self::assertSame([NULL, $next->uuid()], $this->neighborUuids($only));
-  }
-
-  /**
-   * A denied ticket discloses neither its metadata nor sibling links.
-   */
-  public function testDeniedTicketHidesMetadataAndSiblingLinks(): void {
-    $this->comment($this->ticket, 'spec', 100);
+  public function testDeniedTicketHidesMetadata(): void {
     $target = $this->comment($this->ticket, 'summary', 200);
-    $this->comment($this->ticket, 'test', 300);
-    $this->container->get('state')->set('bb_property_access_test.denied_tickets', [(int) $this->ticket->id()]);
+    $build = $this->contextSource($target)->getPropValue();
+    self::assertIsArray($build);
+    self::assertArrayHasKey('ticket', $build);
 
+    $this->container->get('state')->set('bb_property_access_test.denied_tickets', [(int) $this->ticket->id()]);
+    $this->container->get('entity_type.manager')->getAccessControlHandler('bb_ticket')->resetCache();
     $build = $this->contextSource($target)->getPropValue();
     self::assertIsArray($build);
     self::assertArrayNotHasKey('ticket', $build);
-    self::assertArrayNotHasKey('comments', $build);
+  }
+
+  /**
+   * A neighbour row links its comment as "Previous: <type>" or "Next: <type>".
+   */
+  public function testContextLinkNamesDirectionAndType(): void {
+    $plan = $this->comment($this->ticket, 'plan', 100);
+    foreach (['previous' => 'Previous: plan', 'next' => 'Next: plan'] as $direction => $title) {
+      $definition = $this->container->get('plugin.manager.ui_patterns_prop_type')
+        ->getDefinition('slot')['schema'];
+      $source = $this->container->get('plugin.manager.ui_patterns_source')
+        ->createInstance(
+          'bb_comment_context_link',
+          SourcePluginBase::buildConfiguration('content', $definition, ['source' => ['direction' => $direction]], []),
+        );
+      self::assertInstanceOf(SourcePluginBase::class, $source);
+      $source->setContextValue('entity', $plan);
+      $build = $source->getPropValue();
+      self::assertIsArray($build);
+      $link = $build['#props']['links'][0];
+      self::assertSame($title, $link['title']);
+      self::assertStringContainsString((string) $plan->uuid(), $link['url']);
+      self::assertSame('_self', $link['target']);
+    }
   }
 
   /**
@@ -204,63 +161,6 @@ final class CommentNavigationTest extends KernelTestBase {
     $comment->setCreatedTime($created);
     $comment->save();
     return $comment;
-  }
-
-  /**
-   * Previous and next UUIDs for a comment, or NULL when that side is empty.
-   *
-   * @return array{0: ?string, 1: ?string}
-   *   Previous UUID, next UUID.
-   */
-  private function neighborUuids(BbCommentInterface $comment): array {
-    $links = $this->navLinks($comment);
-    $prev = $next = NULL;
-    foreach ($links as $link) {
-      $title = (string) ($link['title'] ?? '');
-      $url = (string) ($link['url'] ?? '');
-      if (str_starts_with($title, 'Previous:')) {
-        $prev = $this->uuidFromUrl($url);
-      }
-      if (str_starts_with($title, 'Next:')) {
-        $next = $this->uuidFromUrl($url);
-      }
-    }
-    return [$prev, $next];
-  }
-
-  /**
-   * Link-group rows from the comments zone.
-   *
-   * @return list<array{url?: string, title?: string}>
-   *   The previous/next links.
-   */
-  private function navLinks(BbCommentInterface $comment): array {
-    $build = $this->contextSource($comment)->getPropValue();
-    if (!is_array($build)) {
-      return [];
-    }
-    $zone = $build['comments'] ?? [];
-    $content = $zone['#slots']['content'] ?? [];
-    return $content['#props']['links'] ?? [];
-  }
-
-  /**
-   * The UUID segment of a comment canonical URL.
-   */
-  private function uuidFromUrl(string $url): string {
-    if (preg_match('/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/', $url, $match) !== 1) {
-      self::fail('Neighbor URL does not carry a UUID: ' . $url);
-    }
-    return $match[0];
-  }
-
-  /**
-   * Renders the context source for a comment.
-   */
-  private function renderContext(BbCommentInterface $comment): string {
-    $build = $this->contextSource($comment)->getPropValue();
-    self::assertIsArray($build);
-    return (string) $this->container->get('renderer')->renderInIsolation($build);
   }
 
   /**

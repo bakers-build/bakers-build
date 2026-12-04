@@ -1,7 +1,8 @@
 {
   "name": "@bakers-build/bakers",
   "version": "0.0.1",
-  "description": "bakers.build meta package: the `bakers` plugin-host CLI + all runtime plugins. Global install target.",
+  "description": "bakers.build, the open source AI software factory: meta package: the `bakers` plugin-host CLI + all runtime plugins. Global install target.",
+  "keywords": ["software-factory", "ai-software-factory", "open-source", "ticket-driven", "ai-agents", "coding-agents", "bakers", "cli", "conductor", "drupal"],
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -30,6 +31,7 @@
     "@bakers-build/addon-auth-basic": "workspace:^",
     "@bakers-build/addon-claude": "workspace:^",
     "@bakers-build/addon-codex": "workspace:^",
+    "@bakers-build/addon-daemon": "workspace:^",
     "@bakers-build/addon-ddev": "workspace:^",
     "@bakers-build/addon-deployment": "workspace:^",
     "@bakers-build/addon-dropsh": "workspace:^",
@@ -55,6 +57,7 @@
     "@bakers-build/addon-rex": "workspace:^",
     "@bakers-build/addon-runtime-docker": "workspace:^",
     "@bakers-build/addon-runtime-bwrap": "workspace:^",
+    "@bakers-build/addon-runtime-microsandbox": "workspace:^",
     "@bakers-build/addon-tailscale": "workspace:^",
     "@bakers-build/addon-track": "workspace:^",
     "@bakers-build/addon-workspace": "workspace:^",

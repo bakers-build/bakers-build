@@ -1,0 +1,58 @@
+- id: bb_environments
+  items_per_page: 50
+  rows:
+    - type: entity
+      entity_type: bb_environment
+      bundle: bb_environment
+      view_mode: default
+      record: 1
+    - type: entity
+      entity_type: bb_environment
+      bundle: bb_environment
+      view_mode: default
+      record: 0
+  list_items:
+    - cells:
+        name:
+          kind: link
+          value: develop
+          url: >-
+            /?path=/story/designbook-sections-projects-scenes--project-detail-settings
+        project_id:
+          kind: link
+          value: bakers.build Platform
+          url: >-
+            /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+        tier:
+          kind: text
+          value: Development
+        base_url:
+          kind: link
+          value: https://bakers-develop.example.com
+          url: https://bakers-develop.example.com
+        branch:
+          kind: text
+          value: develop
+    - cells:
+        name:
+          kind: link
+          value: production
+          url: >-
+            /?path=/story/designbook-sections-projects-scenes--project-detail-settings
+        project_id:
+          kind: link
+          value: bakers.build Platform
+          url: >-
+            /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+        tier:
+          kind: text
+          value: Production
+        base_url:
+          kind: link
+          value: https://bakers.example.com
+          url: https://bakers.example.com
+        branch:
+          kind: text
+          value: main
+  __designbook:
+    section: projects

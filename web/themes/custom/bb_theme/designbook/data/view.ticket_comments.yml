@@ -1,0 +1,121 @@
+- id: '1'
+  rows:
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 0
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 1
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 2
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 7
+  handoffs_rows:
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 0
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 2
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 7
+  latest_summary_rows:
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 1
+  empty: No ticket summary
+  __designbook:
+    section: tickets
+- id: '9'
+  rows:
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 3
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 4
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 5
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 6
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 8
+  handoffs_rows:
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 3
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 5
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 6
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 8
+  latest_summary_rows:
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 4
+  empty: No ticket summary
+  __designbook:
+    section: tickets
+- id: '4'
+  rows:
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 9
+  handoffs_rows:
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: teaser
+      record: 9
+  latest_summary_rows: []
+  empty: No ticket summary
+  __designbook:
+    section: tickets

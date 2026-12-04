@@ -136,6 +136,7 @@ export const SIDEBAR = {
       ["Tailscale", "/addons/tailscale"],
       ["Docker runtime", "/addons/runtime-docker"],
       ["Bubblewrap runtime", "/addons/runtime-bwrap"],
+      ["microsandbox runtime", "/addons/runtime-microsandbox"],
     ]),
     group("Runtimes", [
       ["DDEV", "/addons/ddev"],
@@ -148,6 +149,9 @@ export const SIDEBAR = {
       ["Named Cloudflare tunnel", "/addons/ports-cloudflare"],
       ["Cloudflare Quick tunnel", "/addons/ports-cloudflare-quick"],
       ["frp tunnel", "/addons/ports-frp"],
+    ]),
+    group("Commands", [
+      ["Daemon", "/addons/daemon"],
     ]),
     group("Delivery", [
       ["Forge", "/addons/forge"],

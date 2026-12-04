@@ -55,7 +55,7 @@ When('I follow the shipment ticket count {string}', async ({ page }, count: stri
 });
 
 Then('the shipment ticket list shows only {string}', async ({ page }, titles: string) => {
-  const rows = page.locator('[data-canvas-region="main"] [data-list-item]');
+  const rows = page.locator('[data-canvas-region="main"] [data-component-id="bb_theme:table"] tr[data-table-row]');
   await expect(rows).toHaveCount(titles.split(', ').length);
   for (const title of titles.split(', ')) await expect(rows.getByText(title, { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Remove the Shipment filter', exact: true })).toBeVisible();
@@ -87,7 +87,7 @@ When('I clear the deployment filter', async ({ page }) => {
 Then('the deployment filter is cleared', async ({ page }) => {
   await expect.poll(() => new URL(page.url()).searchParams.has('deployment')).toBe(false);
   await expect(page.getByRole('link', { name: 'Remove the Shipment filter', exact: true })).toHaveCount(0);
-  const rows = page.locator('[data-canvas-region="main"] [data-list-item]');
+  const rows = page.locator('[data-canvas-region="main"] [data-component-id="bb_theme:table"] tr[data-table-row]');
   await expect(rows).toHaveCount(3);
   await expect(rows.getByText('Other work', { exact: true })).toBeVisible();
 });

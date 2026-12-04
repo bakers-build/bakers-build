@@ -31,7 +31,7 @@ Use `--data @file` beyond one-word values; it avoids shell quoting.
 | `--connections-dir <path>` | Directory that holds the named connections (`$DROPSH_CONNECTIONS_DIR`) |
 | `--auth-profile <id>` | Auth profile to use; overrides the active profile and `$DROPSH_AUTH_PROFILE` |
 
-Global options follow the subcommand: `bakers tools --connection staging`. The connection is chosen by the same rule as in `bakers ui`: [Connection selection](/configuration/connection#which-connection-is-used). Sign-in and profiles are covered in [bakers auth](/cli/auth).
+Global options follow the subcommand: `bakers tools --connection staging`. The connection is chosen by the same rule as in `bakers ui`: [Connection selection](/configuration/connection#which-connection-is-used). Sign-in and profiles: [bakers auth](/cli/auth).
 
 ## Results and exit codes
 
@@ -51,7 +51,7 @@ Results print to stdout as JSON, errors to stderr as structured JSON.
 
 ## Tools
 
-Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0) and return `next_offset`, which is `null` on the last page. `bakers tools <wire name> --schema` is authoritative for every argument.
+Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0) and return `next_offset`, `null` on the last page. `bakers tools <wire name> --schema` is authoritative for every argument.
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -68,15 +68,16 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_project_create` | `group`, `name`; optional `teams`, `description`, `repository`, `coder_config` | Create a project |
 | `bakers_project_update` | `project`; `repository` (`url`, `default_branch`, `branch_convention`) or `key` | Change repository or prefix (new tickets only); needs `edit bb_project` or `update own bb_project` |
 | `bakers_environment_create`, `_update`, `_delete` | `project`, `environment`, `name`, `branch`, `base_url` | Manage environments |
-| `bakers_conductor_list` | `project` | A project's conductors and their status, with each conductor's `machine` (machine_id), `owner` and `assignment` |
-| `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid` | Machines you may view, with `machine_id`, `label`, `connection_url`, `max_parallel`, `current_load` and `assignment` |
+| `bakers_conductor_list` | `project` | A project's conductors with status, `machine` (machine_id), `owner`, `assignment` and `autostart` |
+| `bakers_conductor_update` | `conductor`, `autostart` | Set [daemon](/addons/daemon) autostart; owner only |
+| `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid` | Machines you may view, with `machine_id`, `label`, `connection_url`, `max_parallel`, `current_load`, `assignment` and `daemon` state |
 | `bakers_label_list` | `workspace`; optional `query` | A workspace's labels |
 | `bakers_ticket_read` | `ticket` (identifier or UUID); optional `newest` (default 2), `types` | A ticket with canonical absolute `url`, stored `origin`, `priority`, `reviewers` and `assignee` (see below), its `newest` comments per `types`, oldest first; `comment_facets`: per comment `type` and `author`, the `count` and `newest` time of all readable comments; and `deployments`: each ship ticket that carries it, with its `identifier` and `environments` |
 | `bakers_comment_read` | `ticket`; optional `ids`, `type`, `author` (lists), `newest` (per type when `type` is given) | A ticket's readable comments matching every given filter, oldest first; no filter returns all |
 | `bakers_ticket_search` | `query`, `branch_name` or `filters`/`facets`; optional `project` | Tickets by text, branch or [filters](/cli/ticket-search) |
 | `bakers_ticket_list` | `project` (UUID); `limit`, `offset`; optional `closed` (bool), `sort` (`id` or `-changed`) | Readable tickets, closed ones too, oldest first: `id` (UUID), `identifier`, `title`, `url`, `origin`, `state`, `links` (`uri`, `title`), `labels` (names), `frozen`, `frozen_at` (ISO 8601 or `null`), `parent` (UUID, `null` when unreadable), `closed`, `ticket_type`, `changed` and `active_run` (`id`, `state` or `null`) |
-| `bakers_ticket_create` | `title`, `workflow`, `project`; optional `description`, `type`, `recipe`, `parent`, `branch_name`, `assignee`, `reviewers` (user UUIDs), `blocked_by`, `priority` | Create a ticket; returns `title`, `url` and stored `origin` too. Ineligible people are skipped |
-| `bakers_ticket_update` | `ticket`; any of `title`, `description`, `conductor`, `assignee`, `labels_add`, `labels_remove`, `frozen`, `priority`, `environments_add`, `referenced_tickets_add`, `reviewers_add`, `reviewers_remove`, `links_add`, `links_remove`, `blocked_by_add`, `blocked_by_remove` | Edit a ticket; omitted values are kept, `labels_remove` drops only the named labels, `environments_add` and `referenced_tickets_add` only add; `assignee` takes a user UUID or `""`; `priority: 0` clears it; a [forbidden](/configuration/project/conductors-and-variants#who-may-assign-this-conductor) `conductor` is refused; a closed ticket refuses every edit |
+| `bakers_ticket_create` | `title`, `workflow`, `project`; optional `description`, `type`, `recipe`, `parent`, `branch_name`, `assignee`, `reviewers` (user UUIDs), `blocked_by`, `priority`, `origin` | Create a ticket; returns `title`, `url` and `origin` too. Ineligible people are skipped |
+| `bakers_ticket_update` | `ticket`; any of `title`, `description`, `conductor`, `assignee`, `labels_add`, `labels_remove`, `frozen`, `priority`, `origin`, `environments_add`, `referenced_tickets_add`, `reviewers_add`, `reviewers_remove`, `links_add`, `links_remove`, `blocked_by_add`, `blocked_by_remove` | Edit a ticket; omitted values stay, `labels_remove` drops only named labels, `environments_add` and `referenced_tickets_add` only add; `assignee` takes a user UUID or `""`; `priority: 0` and `origin: ""` clear them; a [forbidden](/configuration/project/conductors-and-variants#who-may-assign-this-conductor) `conductor` is refused; a closed ticket refuses every edit |
 | `bakers_ticket_classify` | `ticket`; `recipe`, `type` or both | Set recipe and type by name |
 | `bakers_ticket_transition` | `ticket`; `state`, `links` or both | Change the state or add links |
 | `bakers_ticket_template_run` | `template` (UUID); optional `title`, `description`, `workflow`, `project`, `conductor`, `labels`, `target_state` | Create a ticket from a ticket template |
@@ -106,7 +107,7 @@ Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: 
 
 Conventional comment types and who writes them: [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments, such as submitted reviews that are not yet published.
 
-Anything without a tool, such as uploading a file or editing a ticket template, is done on the web application's own screens.
+Anything without a tool, such as uploading a file or editing a ticket template, is done in the web application.
 
 ## Examples
 

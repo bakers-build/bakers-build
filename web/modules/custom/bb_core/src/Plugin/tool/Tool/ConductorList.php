@@ -115,6 +115,11 @@ use Drupal\user\UserInterface;
             label: new TranslatableMarkup('Assignment'),
             description: new TranslatableMarkup('allow or forbid in force: whether others may assign this conductor; the owner always may.'),
           ),
+          'autostart' => new OutputDefinition(
+            data_type: 'boolean',
+            label: new TranslatableMarkup('Autostart'),
+            description: new TranslatableMarkup('Whether the machine daemon starts this conductor after a boot or login.'),
+          ),
         ],
       ),
     ),
@@ -160,6 +165,7 @@ final class ConductorList extends ToolBase {
         'owner' => $owner instanceof UserInterface ? ['uuid' => $owner->uuid(), 'name' => $owner->getDisplayName()] : NULL,
         'assignment_setting' => $conductor->getAssignment(),
         'assignment' => $conductor->getEffectiveAssignment()['value'],
+        'autostart' => (bool) $conductor->get('autostart')->value,
       ];
     }
     return ExecutableResult::success(new TranslatableMarkup('@count conductors found.', ['@count' => count($conductors)]), [

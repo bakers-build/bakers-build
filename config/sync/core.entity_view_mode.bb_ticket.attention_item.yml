@@ -1,0 +1,11 @@
+uuid: 1c83d058-03e8-4681-87a4-93802c49354d
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_ticket.attention_item
+label: 'Attention item'
+description: 'An unhealthy ticket in Needs attention, with its reason.'
+targetEntityType: bb_ticket
+cache: true

@@ -170,7 +170,7 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
     $value = static fn(string $field): string => (string) ($rows[$field]['cells']['value']['value'] ?? '');
     self::assertSame('Plain Reader, Other Reviewer', $value('reviewers'));
     self::assertSame('Assigned Person', $value('assignee_user_id'));
-    self::assertSame('Ticket Creator', $value('owner_user_id'));
+    self::assertMatchesRegularExpression('/^Ticket Creator · \S/u', $value('owner_user_id'));
   }
 
   /**

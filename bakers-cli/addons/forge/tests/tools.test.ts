@@ -1,4 +1,5 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolRequest } from '@bakers-build/conductor/contract';
 import { createRunClone, loadRunClone, saveRunClone } from '@bakers-build/core';
@@ -11,7 +12,7 @@ import {
   type IssueLabel,
   tail,
 } from '../src/backend.js';
-import { mergeRule } from '../src/config.js';
+import { loadForgeBackend, mergeRule } from '../src/config.js';
 import { tools as presetTools } from '../src/preset.js';
 import { FORGE_TOOL_DEFINITIONS } from '../src/tool-definitions.js';
 import {
@@ -182,6 +183,31 @@ describe('forge tools', () => {
       'forge_push',
       'forge_update_branch',
     ]);
+  });
+
+  it("hands the addon's resolved env to the backend factory", async () => {
+    const home = mkdtempSync(join(tmpdir(), 'forge-env-'));
+    const pkg = join(home, 'node_modules', 'fake-forge-backend');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(
+      join(pkg, 'package.json'),
+      '{"name":"fake-forge-backend","type":"module","main":"index.js"}',
+    );
+    writeFileSync(
+      join(pkg, 'index.js'),
+      'export default async (_s, ctx) => { globalThis.forgeEnvSeen = ctx.env; throw new Error("stop"); };',
+    );
+    const env = {
+      values: { BB_T: 'tok' },
+      sources: { BB_T: 'shell' },
+      searched: ['shell'],
+    };
+    await expect(
+      loadForgeBackend({ backend: { use: 'fake-forge-backend' } }, home, env),
+    ).rejects.toThrow(/stop/);
+    expect((globalThis as { forgeEnvSeen?: unknown }).forgeEnvSeen).toEqual(
+      env,
+    );
   });
 
   it('fails closed without a backend', () => {

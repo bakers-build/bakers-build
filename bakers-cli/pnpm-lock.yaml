@@ -188,6 +188,24 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
+  addons/daemon:
+    devDependencies:
+      '@bakers-build/conductor':
+        specifier: workspace:^
+        version: link:../../conductor
+      '@bakers-build/core':
+        specifier: workspace:^
+        version: link:../../core
+      commander:
+        specifier: ^12.1.0
+        version: 12.1.0
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.0
+        version: 4.1.10(@types/node@20.19.43)(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(tsx@4.23.1)(yaml@2.9.0))
+
   addons/ddev:
     dependencies:
       '@bakers-build/addon-docker-compose':
@@ -635,6 +653,18 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
+  addons/runtime-microsandbox:
+    devDependencies:
+      '@bakers-build/conductor':
+        specifier: workspace:^
+        version: link:../../conductor
+      '@bakers-build/core':
+        specifier: workspace:^
+        version: link:../../core
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
   addons/tailscale:
     devDependencies:
       '@bakers-build/conductor':
@@ -788,6 +818,9 @@ importers:
       '@bakers-build/addon-codex':
         specifier: workspace:^
         version: link:../addons/codex
+      '@bakers-build/addon-daemon':
+        specifier: workspace:^
+        version: link:../addons/daemon
       '@bakers-build/addon-ddev':
         specifier: workspace:^
         version: link:../addons/ddev
@@ -857,6 +890,9 @@ importers:
       '@bakers-build/addon-runtime-docker':
         specifier: workspace:^
         version: link:../addons/runtime-docker
+      '@bakers-build/addon-runtime-microsandbox':
+        specifier: workspace:^
+        version: link:../addons/runtime-microsandbox
       '@bakers-build/addon-tailscale':
         specifier: workspace:^
         version: link:../addons/tailscale

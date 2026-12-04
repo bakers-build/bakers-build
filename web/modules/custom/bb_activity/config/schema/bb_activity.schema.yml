@@ -1,0 +1,7 @@
+ui_patterns_source.bb_activity_event:
+  type: mapping
+  label: 'Source: bakers.build activity event'
+  mapping:
+    compact:
+      type: boolean
+      label: 'One-line row'

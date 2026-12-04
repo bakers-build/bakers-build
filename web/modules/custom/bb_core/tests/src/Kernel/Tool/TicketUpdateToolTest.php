@@ -185,6 +185,7 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
       'frozen' => FALSE,
       'priority' => NULL,
       'time_estimate' => NULL,
+      'origin' => NULL,
       'environments' => [],
       'referenced_tickets' => [],
       'blocked_by' => [],
@@ -327,13 +328,64 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
   }
 
   /**
+   * An origin is set, changed and returned; empty clears it, absent keeps it.
+   */
+  public function testSetsChangesAndClearsOrigin(): void {
+    $ticket = $this->ticket('TU-origin');
+    $update = fn (array $values): array => $this->outputs($this->runTool('bakers_ticket_update', ['ticket' => $ticket->getIdentifier()] + $values));
+    $out = $update(['origin' => ' https://github.com/a/b/issues/1 ']);
+    self::assertSame('https://github.com/a/b/issues/1', $out['origin']);
+    $out = $update(['origin' => 'https://jira.example.com/browse/LE-7']);
+    self::assertSame('https://jira.example.com/browse/LE-7', $out['origin']);
+    $out = $update(['title' => 'Renamed', 'origin' => NULL]);
+    self::assertSame('https://jira.example.com/browse/LE-7', $out['origin']);
+    self::assertSame('https://jira.example.com/browse/LE-7', $this->reload($ticket)->get('origin')->value);
+    $out = $update(['origin' => '']);
+    self::assertNull($out['origin']);
+    self::assertTrue($this->reload($ticket)->get('origin')->isEmpty());
+  }
+
+  /**
+   * An invalid origin, or a valid one beside a refused input, saves nothing.
+   */
+  public function testInvalidOriginSavesNothing(): void {
+    $ticket = $this->ticket('TU-origin-bad', ['origin' => 'https://github.com/a/b/issues/1']);
+    $this->assertFailure($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'title' => 'Never saved',
+      'origin' => 'javascript:alert(1)',
+    ]), 'Origin must be a full http or https URL of at most 2048 characters.');
+    $this->assertFailure($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'origin' => 'https://github.com/a/b/issues/2',
+      'priority' => 9,
+    ]), 'Priority must be');
+    $stored = $this->reload($ticket);
+    self::assertSame('https://github.com/a/b/issues/1', $stored->get('origin')->value);
+    self::assertSame('TU-origin-bad', $stored->label());
+  }
+
+  /**
+   * A reader who may view but not edit the ticket cannot set its origin.
+   */
+  public function testReaderCannotSetOrigin(): void {
+    $ticket = $this->ticket('TU-origin-reader', ['origin' => 'https://github.com/a/b/issues/1']);
+    $this->actAsReader();
+    $this->assertFailure($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'origin' => 'https://github.com/a/b/issues/2',
+    ]), 'You may not change origin of ticket');
+    self::assertSame('https://github.com/a/b/issues/1', $this->reload($ticket)->get('origin')->value);
+  }
+
+  /**
    * A call without any changeable field is refused.
    */
   public function testNothingToChangeFails(): void {
     $ticket = $this->ticket('TU-3');
     $this->assertFailure($this->runTool('bakers_ticket_update', [
       'ticket' => $ticket->getIdentifier(),
-    ]), 'Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, environments to add, referenced tickets to add or blockers to add or remove.');
+    ]), 'Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments to add, referenced tickets to add or blockers to add or remove.');
     self::assertSame('TU-3', $this->reload($ticket)->label());
   }
 
@@ -534,7 +586,7 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
     $definition = $this->container->get('plugin.manager.tool')->getDefinition('bakers_ticket_update');
     self::assertSame([
       'ticket', 'title', 'description', 'conductor', 'assignee', 'labels_add', 'labels_remove', 'frozen', 'priority',
-      'time_estimate', 'environments_add', 'referenced_tickets_add', 'reviewers_add', 'reviewers_remove', 'links_add', 'links_remove',
+      'time_estimate', 'origin', 'environments_add', 'referenced_tickets_add', 'reviewers_add', 'reviewers_remove', 'links_add', 'links_remove',
       'blocked_by_add', 'blocked_by_remove',
     ], array_keys($definition->getInputDefinitions()));
   }

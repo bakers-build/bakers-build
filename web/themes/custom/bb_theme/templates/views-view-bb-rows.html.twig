@@ -2,8 +2,13 @@
 
    Each row is already an entity rendered in its row view mode (a
    `bb_theme:list-item`), so the row's look lives on the entity and this file
-   only hands the rows over. It emits no markup of its own.
+   only hands the rows over. It emits no markup of its own. With `list` off,
+   rows that are no list items (events, comments, run teasers) stay bare.
 
    @see \Drupal\bb_core\Plugin\views\style\BbRows
 #}
-{{ include('bb_theme:list', { rows: rows }, with_context = false) }}
+{% if options.list ?? true %}
+  {{ include('bb_theme:list', { rows: rows }, with_context = false) }}
+{% else %}
+  {{ rows }}
+{% endif %}

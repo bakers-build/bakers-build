@@ -11,7 +11,6 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Routing\RouteObjectInterface;
-use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Controller\BbTicketDetailController;
@@ -470,6 +469,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
         'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id', 'blocked_by',
+        'origin',
       ],
       array_keys(json_decode(base64_decode(strtr($input['property_baseline'], '-_', '+/')), TRUE)),
     );
@@ -787,44 +787,139 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The estimate row's value cell in an answered property form.
+   * The origin is an editable Properties row holding the stored URL.
+   */
+  public function testOriginIsAnEditableRow(): void {
+    $this->ticket->set('origin', 'https://github.com/acme/app/issues/7')->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
+
+    self::assertSame('rendered', $this->estimateCell($form, 'Origin')['kind']);
+    $input = $this->estimateInput((string) $this->container->get('renderer')->renderInIsolation($form), 'origin');
+    self::assertNotNull($input, 'The row carries the origin input.');
+    self::assertSame('https://github.com/acme/app/issues/7', $input->getAttribute('value'));
+  }
+
+  /**
+   * A typed URL is saved trimmed and the row says so; empty clears.
+   */
+  public function testOriginSavesTrimmedAndClears(): void {
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $opening = $this->openForm($this->ticket, 'property');
+
+    [$form, $state] = $this->postForm($this->ticket, 'property', ['origin' => [['value' => ' https://github.com/acme/app/issues/7 ']]] + $opening);
+
+    self::assertSame([], $state->getErrors());
+    self::assertSame('https://github.com/acme/app/issues/7', $this->stored($this->ticket)->get('origin')->value);
+    self::assertStringContainsString('Saved', $this->renderedEstimate($form, 'Origin'));
+
+    $opening = $this->openForm($this->ticket, 'property');
+    [, $state] = $this->postForm($this->ticket, 'property', ['origin' => [['value' => '']]] + $opening);
+
+    self::assertSame([], $state->getErrors());
+    self::assertTrue($this->stored($this->ticket)->get('origin')->isEmpty());
+  }
+
+  /**
+   * Text that is no http(s) URL is refused at the row; nothing is saved.
+   */
+  public function testInvalidOriginIsRefusedAtTheRow(): void {
+    $this->ticket->set('origin', 'https://github.com/acme/app/issues/7')->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    foreach (['ftp://x.example/1', 'javascript:alert(1)', '#19'] as $typed) {
+      $opening = $this->openForm($this->ticket, 'property');
+
+      [$form, $state] = $this->postForm($this->ticket, 'property', ['origin' => [['value' => $typed]]] + $opening);
+
+      self::assertSame(['origin][0][value'], array_keys($state->getErrors()), $typed);
+      self::assertSame('https://github.com/acme/app/issues/7', $this->stored($this->ticket)->get('origin')->value, $typed);
+      $html = $this->renderedEstimate($form, 'Origin');
+      self::assertStringContainsString('Enter a full http or https URL.', $html, $typed);
+      self::assertSame($typed, $this->estimateInput($html, 'origin')?->getAttribute('value'), 'The typed text stays for correction.');
+    }
+  }
+
+  /**
+   * An older unchecked origin left as it is does not block other properties.
+   */
+  public function testUnchangedLegacyOriginDoesNotBlockOtherProperties(): void {
+    $this->ticket->set('origin', '#19')->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $opening = $this->openForm($this->ticket, 'property');
+
+    [, $state] = $this->postForm($this->ticket, 'property', ['priority' => '1', 'origin' => [['value' => '#19']]] + $opening);
+
+    self::assertSame([], $state->getErrors());
+    self::assertEquals(1, $this->stored($this->ticket)->get('priority')->value);
+    self::assertSame('#19', $this->stored($this->ticket)->get('origin')->value);
+  }
+
+  /**
+   * Without edit access to the field the origin is shown, not offered.
+   *
+   * A forged value in the POST is ignored.
+   */
+  public function testOriginIsReadOnlyWithoutFieldEditAccess(): void {
+    $this->ticket->set('origin', 'https://github.com/acme/app/issues/7')->save();
+    $this->container->get('state')->set('bb_property_access_test.denied', ['edit' => ['origin']]);
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
+
+    self::assertSame(['kind' => 'text', 'value' => 'https://github.com/acme/app/issues/7'], $this->estimateCell($form, 'Origin'));
+    self::assertNull($this->estimateInput((string) $this->container->get('renderer')->renderInIsolation($form), 'origin'));
+
+    $opening = $this->openForm($this->ticket, 'property');
+    $this->postForm($this->ticket, 'property', ['origin' => [['value' => 'https://evil.example/1']]] + $opening);
+    self::assertSame('https://github.com/acme/app/issues/7', $this->stored($this->ticket)->get('origin')->value);
+  }
+
+  /**
+   * A Properties row's value cell in an answered property form.
    *
    * @param array<string, mixed> $form
    *   The answered form.
+   * @param string $label
+   *   The row label.
    *
    * @return array<string, mixed>
    *   The cell.
    */
-  private function estimateCell(array $form): array {
+  private function estimateCell(array $form, string $label = 'Estimate'): array {
     foreach ($form['inspector']['#slots']['content']['#props']['items'] as $item) {
-      if ((string) ($item['cells']['label']['value'] ?? '') === 'Estimate') {
+      if ((string) ($item['cells']['label']['value'] ?? '') === $label) {
         return $item['cells']['value'];
       }
     }
-    self::fail('The Properties have no Estimate row.');
+    self::fail("The Properties have no $label row.");
   }
 
   /**
-   * The estimate row's rendered value cell, in the site's theme.
+   * A Properties row's rendered value cell, in the site's theme.
    *
    * @param array<string, mixed> $form
    *   The answered form.
+   * @param string $label
+   *   The row label.
    */
-  private function renderedEstimate(array $form): string {
-    // The status is the bb_time template's, which only the active theme uses.
+  private function renderedEstimate(array $form, string $label = 'Estimate'): string {
+    // The status is the input templates', which only the active theme uses.
     $this->config('system.theme')->set('default', 'bb_theme')->save();
     $this->container->get('theme.manager')->resetActiveTheme();
-    $markup = $this->estimateCell($form)['markup'] ?? [];
+    $markup = $this->estimateCell($form, $label)['markup'] ?? [];
     return (string) $this->container->get('renderer')->renderInIsolation($markup);
   }
 
   /**
-   * The estimate input in this markup, if any.
+   * The input of this field in this markup, if any.
    */
-  private function estimateInput(string $html): ?\DOMElement {
+  private function estimateInput(string $html, string $field = 'time_estimate'): ?\DOMElement {
     $document = new \DOMDocument();
     @$document->loadHTML('<?xml encoding="utf-8"?>' . $html);
-    $inputs = (new \DOMXPath($document))->query('//input[@name="time_estimate[0][value]"]');
+    $inputs = (new \DOMXPath($document))->query('//input[@name="' . $field . '[0][value]"]');
     $input = $inputs === FALSE ? NULL : $inputs->item(0);
     return $input instanceof \DOMElement ? $input : NULL;
   }
@@ -918,7 +1013,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $sources = $inspector['source']['component']['slots']['rows']['sources'];
     self::assertSame(
       [
-        'ticket_reviews', 'ticket_properties', 'ticket_property_group_effort',
+        'zone_reviews', 'ticket_properties', 'ticket_property_group_effort',
         'ticket_billing', 'ticket_property_group_code',
         'ticket_property_group_relations',
       ],
@@ -987,9 +1082,13 @@ final class TicketDetailScreenTest extends KernelTestBase {
   public function testTheBandFillsItsThreeSlotsAndNoFourth(): void {
     $this->giveTheTicketItsLinks();
     $this->giveTheTicketItsSummary();
-    $band = $this->band();
+    $this->band();
+    $html = $this->renderScreen();
 
-    self::assertSame(['flow', 'summary', 'links'], array_keys($band['#slots']));
+    foreach (['flow', 'summary', 'links'] as $region) {
+      self::assertStringContainsString('summary-band__' . $region, $html);
+    }
+    self::assertStringNotContainsString('summary-band__actions', $html);
   }
 
   /**
@@ -999,7 +1098,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
    * read from the workflow definition, so a state added there shows here.
    */
   public function testTheFlowIsTheTicketsWorkflowWithItsCurrentState(): void {
-    $flow = $this->stateFlowOf($this->band());
+    $flow = $this->stateFlowOf(['#slots' => ['flow' => $this->bandPart('flow')]]);
 
     self::assertSame('bb_theme:state-flow', $flow['#component']);
     self::assertSame(
@@ -1020,7 +1119,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $this->ticket->set('state', NULL);
     $this->ticket->save();
 
-    $flow = $this->band()['#slots']['flow'] ?? [];
+    $flow = $this->bandPart('flow');
     self::assertNotSame(
       'bb_theme:state-flow',
       $flow['#component'] ?? NULL,
@@ -1031,20 +1130,17 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
   /**
    * The summary is the newest `summary` comment, rendered in `teaser`.
+   *
+   * The band's summary slot is the `ticket_comments:latest_summary` view.
    */
   public function testTheSummaryIsTheSummaryCommentInTheTeaserViewMode(): void {
-    $summary = $this->giveTheTicketItsSummary();
-    $slot = $this->band()['#slots']['summary'];
+    $this->giveTheTicketItsSummary();
+    $summary = $this->giveTheTicketItsSummary(3000);
 
-    self::assertSame('teaser', $slot['#view_mode'] ?? NULL);
-    self::assertSame(
-      $summary->id(),
-      ($slot['#bb_comment'] ?? NULL)?->id(),
-      'The band shows the LATEST summary and not merely a comment.',
-    );
     $html = $this->renderScreen();
     self::assertStringContainsString('Open summary comment', $html);
-    self::assertStringContainsString($summary->uuid(), $html);
+    self::assertStringContainsString($summary->uuid(), $html, 'The band shows the LATEST summary.');
+    self::assertSame(1, substr_count($html, 'Open summary comment'), 'The band shows one summary.');
     self::assertStringNotContainsString(
       'Open summary comment<span class="sr-only"> (opens in a new tab)</span>',
       $html,
@@ -1056,13 +1152,11 @@ final class TicketDetailScreenTest extends KernelTestBase {
   /**
    * A ticket with no summary renders no summary region at all.
    *
-   * The slot is ABSENT rather than empty, and both halves matter: SDC rejects
-   * an empty array for a slot outright, and the component renders a region only
-   * when its slot is filled — so a ticket with no summary yet gets a band of
-   * two rather than a band with a gap where the summary would go.
+   * The component renders a region only when its slot is filled, so a ticket
+   * with no summary yet gets a band of two rather than a band with a gap.
    */
   public function testTheSummarySlotIsAbsentWithoutAnySummaryComment(): void {
-    self::assertArrayNotHasKey('summary', $this->band()['#slots']);
+    self::assertStringNotContainsString('summary-band__summary', $this->renderScreen());
   }
 
   /**
@@ -1070,7 +1164,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   public function testTheBandsLinksAreTheGroupedLinkGroups(): void {
     $this->giveTheTicketItsLinks();
-    $links = $this->band()['#slots']['links'];
+    $links = $this->bandPart('links');
 
     self::assertSame(
       ['Code', 'Test results', 'Try it yourself', 'More'],
@@ -1085,7 +1179,30 @@ final class TicketDetailScreenTest extends KernelTestBase {
    * A ticket with no links renders no group at all.
    */
   public function testTheLinksSlotIsAbsentWithoutLinks(): void {
-    self::assertArrayNotHasKey('links', $this->band()['#slots']);
+    self::assertSame([], $this->bandPart('links'));
+    self::assertStringNotContainsString('summary-band__links', $this->renderScreen());
+  }
+
+  /**
+   * A ticket's origin renders as a link in the band's first group.
+   */
+  public function testTheOriginIsTheBandsFirstLink(): void {
+    $origin = 'https://gitlab.example.com/bakers/bakers/-/issues/142';
+    $this->ticket->set('origin', $origin)->save();
+    $links = $this->bandPart('links');
+    self::assertSame('Origin', (string) ($links[0]['#props']['label'] ?? ''));
+    self::assertStringContainsString('href="' . $origin . '"', $this->renderScreen());
+  }
+
+  /**
+   * Without view access to the field the band shows no origin.
+   */
+  public function testTheOriginIsHiddenWithoutFieldViewAccess(): void {
+    $origin = 'https://gitlab.example.com/bakers/bakers/-/issues/142';
+    $this->ticket->set('origin', $origin)->save();
+    $this->container->get('state')->set('bb_property_access_test.denied', ['view' => ['origin']]);
+    self::assertSame([], $this->bandPart('links'));
+    self::assertStringNotContainsString($origin, $this->renderScreen());
   }
 
   /**
@@ -1127,6 +1244,14 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * More settings keep only the fields the Properties cannot edit.
+   */
+  public function testMoreSettingsOfferOnlyTheExceptionFields(): void {
+    $display = Yaml::decode((string) file_get_contents(dirname(DRUPAL_ROOT) . '/recipes/bakers/config/core.entity_form_display.bb_ticket.bb_ticket.settings.yml'));
+    self::assertEqualsCanonicalizing(['title', 'description', 'env_vars'], array_keys($display['content']));
+  }
+
+  /**
    * Only the approved properties are editable, each with an empty choice.
    */
   public function testTheFourPropertiesAreIdentifiedAndClearable(): void {
@@ -1135,6 +1260,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
         'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id', 'blocked_by',
+        'origin',
       ],
       array_keys($display->getComponents()),
     );
@@ -1173,7 +1299,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $source->setContextValue('entity', $this->ticket);
     $form = $source->getPropValue();
     self::assertSame('bb_theme:zone', $form['readonly']['#component']);
-    self::assertCount(12, $form['readonly']['#slots']['content']['#props']['items']);
+    self::assertCount(13, $form['readonly']['#slots']['content']['#props']['items']);
     self::assertFalse($form['actions']['submit']['#access']);
     $ordinary = $this->container->get('plugin.manager.ui_patterns_source')->createInstance('entity_form', [
       'settings' => ['operation' => 'default'],
@@ -1235,15 +1361,33 @@ final class TicketDetailScreenTest extends KernelTestBase {
         'Branch' => 'mono',
         'Base branch' => 'mono',
         'Environments' => 'text',
-        'Deployed to' => 'text',
         'Env vars' => 'masked',
         'Parent' => 'badge',
-        'Sub-tickets' => 'badge',
         'Blocked by' => 'badge',
+        'Origin' => 'text',
         'Referenced' => 'badge',
       ],
       array_diff_key($kinds, array_flip(['Assignee', 'Reviewers', 'Conductor', 'Priority', 'Type', 'Recipe', 'Labels'])),
     );
+  }
+
+  /**
+   * Created by names the creator with the ticket's age.
+   */
+  public function testCreatedByCarriesTheTicketsAge(): void {
+    $owner = $this->createUser([], 'Ada Lovelace');
+    self::assertInstanceOf(UserInterface::class, $owner);
+    // A day over three weeks, so a daylight-saving shift cannot make it two.
+    $this->ticket->set('owner_user_id', $owner->id())
+      ->set('created', $this->container->get('datetime.time')->getRequestTime() - 22 * 86400)
+      ->save();
+    $values = [];
+    foreach ($this->inspectorItems() as $item) {
+      $values[(string) $item['cells']['label']['value']] = $item['cells']['value'];
+    }
+
+    self::assertSame('text', $values['Created by']['kind']);
+    self::assertSame('Ada Lovelace · 3 weeks ago', (string) $values['Created by']['value']);
   }
 
   /**
@@ -1259,7 +1403,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       $kinds[(string) $item['cells']['label']['value']] = $item['cells']['value'];
     }
 
-    foreach (['Parent', 'Sub-tickets', 'Blocked by', 'Referenced', 'Environments'] as $row) {
+    foreach (['Parent', 'Blocked by', 'Referenced', 'Environments'] as $row) {
       self::assertSame('text', $kinds[$row]['kind'], sprintf('%s degrades to text.', $row));
       self::assertSame('—', $kinds[$row]['value']);
       self::assertSame('faint', $kinds[$row]['emphasis']);
@@ -1331,7 +1475,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     foreach ([
       'Assignee', 'Reviewers', 'Conductor', 'Priority', 'Labels', 'Created by', 'Estimate', 'Spent',
       'Branch', 'Base branch', 'Environments', 'Env vars', 'Parent',
-      'Sub-tickets', 'Blocked by', 'Referenced',
+      'Blocked by', 'Referenced',
     ] as $label) {
       self::assertStringContainsString($label, $html, sprintf('The %s row is visible.', $label));
     }
@@ -1546,67 +1690,17 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * Sub-tickets offer "Show in list →", the parent-filtered list with closed.
+   * The Relations block holds the sub-tickets view with its Show in list.
    */
-  public function testShowInListLinksToTheParentFilteredList(): void {
-    $rows_service = $this->container->get('bb_core.ticket_inspector_rows');
-    $links = static function (array $block): array {
-      $found = [];
-      foreach ($block['#slots']['content']['#props']['items'] ?? [] as $item) {
-        foreach ($item['cells'] as $cell) {
-          if (($cell['kind'] ?? '') === 'link') {
-            $found[] = $cell;
-          }
-        }
-      }
-      return $found;
-    };
-
-    // A Referenced row alone fills the block, yet there is no link.
-    $this->ticket->set('referenced_tickets', [$this->ticket->id()]);
-    self::assertSame([], $links($rows_service->groupBlock('relations', $rows_service->build($this->ticket), $this->ticket)), 'No sub-tickets, no link.');
-
+  public function testRelationsHoldTheSubTicketsView(): void {
     $this->enrichTheTicket();
-    $block = $rows_service->groupBlock('relations', $rows_service->build($this->ticket), $this->ticket);
-    $found = $links($block);
-    self::assertCount(1, $found);
-    self::assertSame('Show in list →', $found[0]['value']);
-    $expected = Url::fromRoute(
-      'view.tickets.project_tickets',
-      ['bb_project' => $this->ticket->getProjectId()],
-      ['query' => ['parent' => $this->ticket->getIdentifier(), 'closed' => 'all']],
-    )->toString();
-    self::assertSame($expected, $found[0]['url']);
-    self::assertStringContainsString('parent=' . $this->ticket->getIdentifier(), $found[0]['url']);
-    self::assertStringContainsString('closed=all', $found[0]['url']);
+    $html = $this->renderScreen();
+    $relations = strstr((string) strstr($html, '>Relations<'), '</details>', TRUE);
 
-    // A ticket without an identifier has no parent to filter by.
-    $identifier = $this->ticket->getIdentifier();
-    $this->ticket->setIdentifier('');
-    self::assertSame([], $links($rows_service->groupBlock('relations', $rows_service->build($this->ticket), $this->ticket)), 'No identifier, no link.');
-    $this->ticket->setIdentifier($identifier);
-
-    // A ticket without a project has no list to open.
-    $this->ticket->set('project_id', NULL);
-    self::assertSame([], $links($rows_service->groupBlock('relations', $rows_service->build($this->ticket), $this->ticket)), 'No project, no link.');
-  }
-
-  /**
-   * A reader who opens none of the sub-tickets gets no link.
-   */
-  public function testShowInListNeedsOneReadableSubTicket(): void {
-    $this->enrichTheTicket();
-    $rows_service = $this->container->get('bb_core.ticket_inspector_rows');
-    $this->setUpCurrentUser(['uid' => 77]);
-    $block = $rows_service->groupBlock('relations', $rows_service->build($this->ticket), $this->ticket);
-    $cells = [];
-    foreach ($block['#slots']['content']['#props']['items'] as $item) {
-      $cells = array_merge($cells, array_values($item['cells']));
-    }
-    $badges = array_filter($cells, static fn(array $cell): bool => ($cell['kind'] ?? '') === 'badge');
-    self::assertNotEmpty($badges);
-    self::assertSame([], array_filter($badges, static fn(array $cell): bool => isset($cell['url'])), 'The reader opens none of the related tickets.');
-    self::assertSame([], array_filter($cells, static fn(array $cell): bool => ($cell['kind'] ?? '') === 'link'), 'No readable sub-ticket, no link.');
+    self::assertIsString($relations, 'The Relations block renders.');
+    self::assertStringContainsString('Sub-tickets', $relations);
+    self::assertStringContainsString('Show in list →', $relations);
+    self::assertStringContainsString('Referenced', $relations);
   }
 
   /**
@@ -2145,6 +2239,22 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * One part of the band, `flow` or `links`, from the header source.
+   *
+   * @return array<mixed>
+   *   The part's render array.
+   */
+  private function bandPart(string $part): array {
+    $source = $this->container->get('plugin.manager.ui_patterns_source')
+      ->createInstance('bb_ticket_detail_header', SourcePluginBase::buildConfiguration('content', [], ['source' => ['part' => $part]], []));
+    self::assertInstanceOf(SourcePluginBase::class, $source);
+    $source->setContextValue('entity', $this->ticket);
+    $value = $source->getPropValue();
+    self::assertIsArray($value);
+    return $value;
+  }
+
+  /**
    * The screen's one `summary-band`.
    *
    * @return array<mixed>
@@ -2182,7 +2292,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
    * @return \Drupal\Core\Entity\EntityInterface
    *   The saved summary comment.
    */
-  private function giveTheTicketItsSummary() {
+  private function giveTheTicketItsSummary(int $created = 2000) {
     $storage = $this->container->get('entity_type.manager');
     $author = $storage->getStorage('user')->create(['name' => 'cw' . uniqid()]);
     $author->save();
@@ -2193,7 +2303,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'author' => $author->id(),
       'body' => ['value' => 'Coding done.', 'format' => 'bb_rich'],
       'type' => 'summary',
-      'created' => 2000,
+      'created' => $created,
     ]);
     $comment->save();
     return $comment;
@@ -2255,6 +2365,15 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'core.entity_view_mode.bb_comment.teaser' => $module . '/config/optional',
       'core.entity_view_display.bb_comment.bb_comment.teaser' => $recipe,
       'core.entity_view_display.bb_comment.review.teaser' => $recipe,
+      // Run history, handoffs and the band's summary are these views.
+      'views.view.ticket_runs' => $recipe,
+      'views.view.ticket_comments' => $recipe,
+      // Sub-tickets and deployments are the ticket_relations view.
+      'core.entity_view_mode.bb_ticket.list_item_compact' => $module . '/config/optional',
+      'core.entity_view_display.bb_ticket.bb_ticket.list_item_compact' => $recipe,
+      'core.entity_view_mode.bb_ticket.chip' => $recipe,
+      'core.entity_view_display.bb_ticket.bb_ticket.chip' => $recipe,
+      'views.view.ticket_relations' => $recipe,
     ] as $name => $directory) {
       $this->writeShippedConfig($target, $directory, $name);
     }

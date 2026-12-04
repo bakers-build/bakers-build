@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
 use Drupal\Core\Cache\CacheableMetadata;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Session\AccountInterface;
@@ -23,26 +23,21 @@ use Drupal\ui_patterns\SourcePluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Places the summary band in the canvas header.
+ * One part of the summary band in the canvas header: its flow or its links.
  *
- * The ticket headline is the shell page_header island; this source keeps
- * the status band that sits under it.
+ * The ticket headline is the shell page_header island. The band and its
+ * summary, a view of the latest summary comment, are display config.
  */
 #[Source(
   id: 'bb_ticket_detail_header',
   label: new TranslatableMarkup('[bakers.build] Ticket detail header'),
-  description: new TranslatableMarkup('Ticket workflow state, summary, and links.'),
+  description: new TranslatableMarkup('Ticket workflow state or links of the summary band.'),
   prop_types: ['slot'],
   context_definitions: [
     'entity' => new EntityContextDefinition('entity:bb_ticket', label: new TranslatableMarkup('Ticket'), required: TRUE),
   ],
 )]
 final class BbTicketDetailHeaderSource extends SourcePluginBase implements ContainerFactoryPluginInterface {
-
-  /**
-   * Builds the summary comment view.
-   */
-  protected EntityTypeManagerInterface $entityTypeManager;
 
   /**
    * Reads the ticket's completed deployment targets.
@@ -54,9 +49,40 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $instance->entityTypeManager = $container->get('entity_type.manager');
     $instance->deploymentLookup = $container->get('bb_core.deployment_lookup');
     return $instance;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @return array<string, string>
+   *   The default part.
+   */
+  public function defaultSettings(): array {
+    return ['part' => 'flow'];
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @param array<string, mixed> $form
+   *   The form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   *
+   * @return array<string, mixed>
+   *   The form.
+   */
+  public function settingsForm(array $form, FormStateInterface $form_state): array {
+    $form['part'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Part'),
+      '#options' => ['flow' => $this->t('Flow'), 'links' => $this->t('Links')],
+      '#default_value' => $this->getSetting('part') ?? 'flow',
+      '#required' => TRUE,
+    ];
+    return $form;
   }
 
   /**
@@ -64,7 +90,15 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    */
   public function getPropValue(): mixed {
     $ticket = $this->ticket();
-    return $ticket === NULL ? [] : [$this->band($ticket)];
+    if ($ticket === NULL) {
+      return [];
+    }
+    return $this->getSetting('part') === 'links'
+      ? TicketLinkGroups::build(
+        $ticket->get('links')->getValue(),
+        $ticket->get('origin')->access('view') ? (string) $ticket->get('origin')->value : '',
+      )
+      : $this->flow($ticket);
   }
 
   /**
@@ -73,7 +107,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
   public function alterComponent(array $element): array {
     $element = parent::alterComponent($element);
     $metadata = CacheableMetadata::createFromRenderArray($element)
-      ->addCacheTags(['bb_comment_list', 'bb_run_list', 'bb_ticket_list', 'bb_environment_list', 'og_membership_list'])
+      ->addCacheTags(['bb_run_list', 'bb_ticket_list', 'bb_environment_list', 'og_membership_list'])
       ->addCacheContexts(['user']);
     $ticket = $this->ticket();
     if ($ticket !== NULL) {
@@ -111,7 +145,9 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
       }
       if (is_array($part)) {
         // On top too, where the plain-text description reads it.
-        $element['#cache'] = $part['#cache'];
+        CacheableMetadata::createFromRenderArray($element)
+          ->merge(CacheableMetadata::createFromRenderArray($part))
+          ->applyTo($element);
       }
       $element[] = is_array($part) ? $part : ['#plain_text' => $part];
     }
@@ -122,7 +158,8 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    * The sub-line's parts in order.
    *
    * @return list<string|array<string, mixed>>
-   *   Plain-text parts, and the creator's age as a `bb_theme:time` element.
+   *   Plain-text parts, the creator's age as a `bb_theme:time` element and the
+   *   claiming conductor as a `bb_theme:badge`.
    */
   private static function sublineParts(BbTicketInterface $ticket): array {
     $parts = [];
@@ -144,7 +181,18 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     }
     $conductor = $ticket->getConductor();
     if ($conductor !== NULL) {
-      $parts[] = 'claimed by ' . (string) $conductor->label();
+      // The lease badge the ticket list's Conductor column shows.
+      $parts[] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:badge',
+        '#props' => [
+          'label' => (string) $conductor->label(),
+          'tone' => 'lease',
+          'mono' => TRUE,
+          'icon' => 'lock',
+        ],
+        '#cache' => ['tags' => $conductor->getCacheTags()],
+      ];
     }
     // The stall's age is the stall badge's, as a time element with the date.
     $stall = (string) $ticket->get('stall_reason')->value;
@@ -152,21 +200,6 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
       $parts[] = TicketStallReason::label($stall);
     }
     return $parts;
-  }
-
-  /**
-   * Builds the summary band.
-   */
-  private function band(BbTicketInterface $ticket): array {
-    return [
-      '#type' => 'component',
-      '#component' => 'bb_theme:summary-band',
-      '#slots' => array_filter([
-        'flow' => $this->flow($ticket),
-        'summary' => $this->summary($ticket),
-        'links' => TicketLinkGroups::build($ticket->get('links')->getValue()),
-      ]),
-    ];
   }
 
   /**
@@ -246,17 +279,6 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
         'label' => (string) $this->t('Workflow'),
       ],
     ];
-  }
-
-  /**
-   * Builds the newest summary comment when the ticket has one.
-   */
-  private function summary(BbTicketInterface $ticket): array {
-    $comments = $ticket->get('summary_comment')->referencedEntities();
-    $comment = reset($comments);
-    return $comment === FALSE ? [] : $this->entityTypeManager
-      ->getViewBuilder('bb_comment')
-      ->view($comment, 'teaser');
   }
 
   /**

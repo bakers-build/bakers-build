@@ -181,6 +181,38 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   }
 
   /**
+   * The claiming conductor is a lease badge on the sub-line, not a sentence.
+   *
+   * The badge must not take over the creator's age max-age on `#cache`.
+   */
+  public function testSublineShowsTheConductorAsLeaseBadge(): void {
+    $owner = $this->createUser([], 'Ada Lovelace');
+    self::assertInstanceOf(UserInterface::class, $owner);
+    $conductor = $this->container->get('entity_type.manager')->getStorage('bb_conductor')->create([
+      'conductor_id' => 'cw-framework',
+      'label' => 'cw · framework',
+      'owner_user_id' => $owner->id(),
+      'status' => 'online',
+    ]);
+    $conductor->save();
+    $ticket = $this->createTicket([
+      'owner_user_id' => $owner->id(),
+      'conductor_id' => $conductor->id(),
+    ]);
+
+    $element = BbTicketDetailHeaderSource::sublineElement($ticket);
+    $badges = array_values(array_filter($element, static fn (mixed $part): bool => is_array($part) && ($part['#component'] ?? '') === 'bb_theme:badge'));
+    self::assertCount(1, $badges);
+    self::assertSame('cw · framework', $badges[0]['#props']['label']);
+    self::assertSame('lease', $badges[0]['#props']['tone']);
+    self::assertSame('lock', $badges[0]['#props']['icon']);
+    self::assertTrue($badges[0]['#props']['mono']);
+    self::assertStringNotContainsString('claimed by', $this->headerDescription($ticket));
+    self::assertNotSame(Cache::PERMANENT, $element['#cache']['max-age']);
+    self::assertContains('bb_conductor:' . $conductor->id(), $element['#cache']['tags']);
+  }
+
+  /**
    * A frozen ticket names that stall on the sub-line, without its age.
    *
    * The age belongs to the stall badge, which renders it as a time element

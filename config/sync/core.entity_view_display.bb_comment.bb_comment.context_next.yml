@@ -1,0 +1,38 @@
+uuid: fd90d13e-b9a7-4d78-a5b6-2b11f09f45e3
+langcode: en
+status: true
+dependencies:
+  config:
+    - bb_core.bb_comment_type.bb_comment
+    - core.entity_view_mode.bb_comment.context_next
+  module:
+    - display_builder
+third_party_settings:
+  display_builder:
+    profile: default
+    sources:
+      -
+        source_id: bb_comment_context_link
+        source:
+          direction: next
+          context_mapping:
+            entity: entity
+        node_id: context_next
+id: bb_comment.bb_comment.context_next
+targetEntityType: bb_comment
+bundle: bb_comment
+mode: context_next
+content: {  }
+hidden:
+  author: true
+  author_color: true
+  author_initials: true
+  author_name: true
+  body: true
+  created: true
+  decided_at: true
+  decided_by: true
+  review_state: true
+  search_api_excerpt: true
+  submitted_at: true
+  type: true

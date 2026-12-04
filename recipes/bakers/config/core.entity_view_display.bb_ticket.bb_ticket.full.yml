@@ -27,10 +27,38 @@ third_party_settings:
               header:
                 sources:
                   -
-                    source_id: bb_ticket_detail_header
+                    source_id: component
                     source:
-                      context_mapping:
-                        entity: entity
+                      component:
+                        component_id: 'bb_theme:summary-band'
+                        variant_id: null
+                        props: {  }
+                        slots:
+                          flow:
+                            sources:
+                              -
+                                source_id: bb_ticket_detail_header
+                                source:
+                                  part: flow
+                                  context_mapping:
+                                    entity: entity
+                                node_id: ticket_band_flow
+                          summary:
+                            sources:
+                              -
+                                source_id: block
+                                source:
+                                  plugin_id: 'views_block:ticket_comments-latest_summary'
+                                node_id: ticket_band_summary
+                          links:
+                            sources:
+                              -
+                                source_id: bb_ticket_detail_header
+                                source:
+                                  part: links
+                                  context_mapping:
+                                    entity: entity
+                                node_id: ticket_band_links
                     node_id: ticket_detail_header
               main:
                 sources:
@@ -122,13 +150,9 @@ third_party_settings:
                           content:
                             sources:
                               -
-                                source_id: 'field_formatter:bb_ticket:bb_ticket:runs'
+                                source_id: block
                                 source:
-                                  type: entity_reference_entity_view
-                                  settings:
-                                    view_mode: teaser
-                                    link: false
-                                  third_party_settings: {  }
+                                  plugin_id: 'views_block:ticket_runs-ticket_runs'
                                 node_id: zone_runs_list
                     node_id: zone_runs
                   -
@@ -153,13 +177,9 @@ third_party_settings:
                           content:
                             sources:
                               -
-                                source_id: 'field_formatter:bb_ticket:bb_ticket:handoff_comments'
+                                source_id: block
                                 source:
-                                  type: entity_reference_entity_view
-                                  settings:
-                                    view_mode: teaser
-                                    link: false
-                                  third_party_settings: {  }
+                                  plugin_id: 'views_block:ticket_comments-handoffs'
                                 node_id: collapsible_handoffs_stream
                     node_id: collapsible_handoffs
               inspector:
@@ -183,11 +203,48 @@ third_party_settings:
                           rows:
                             sources:
                               -
-                                source_id: bb_ticket_reviews
+                                source_id: component
                                 source:
-                                  context_mapping:
-                                    entity: entity
-                                node_id: ticket_reviews
+                                  component:
+                                    component_id: 'bb_theme:zone'
+                                    variant_id: null
+                                    props:
+                                      inset:
+                                        source_id: select
+                                        source:
+                                          value: none
+                                      gap:
+                                        source_id: select
+                                        source:
+                                          value: sm
+                                      columns:
+                                        source_id: select
+                                        source:
+                                          value: 1
+                                    slots:
+                                      heading:
+                                        sources:
+                                          -
+                                            source_id: token
+                                            source:
+                                              value: Reviews
+                                            node_id: zone_reviews_heading
+                                      actions:
+                                        sources:
+                                          -
+                                            source_id: bb_review_write
+                                            source:
+                                              context_mapping:
+                                                entity: entity
+                                            node_id: zone_reviews_write
+                                      content:
+                                        sources:
+                                          -
+                                            source_id: block
+                                            source:
+                                              plugin_id: 'views_block:ticket_comments-reviews'
+                                            node_id: zone_reviews_list
+                                node_id: zone_reviews
                               -
                                 source_id: entity_form
                                 source:
@@ -209,18 +266,80 @@ third_party_settings:
                                     entity: entity
                                 node_id: ticket_billing
                               -
-                                source_id: bb_ticket_property_group
+                                source_id: component
                                 source:
-                                  group: code
-                                  context_mapping:
-                                    entity: entity
+                                  component:
+                                    component_id: 'bb_theme:collapsible'
+                                    variant_id: null
+                                    props:
+                                      open:
+                                        source_id: checkbox
+                                        source:
+                                          value: false
+                                    slots:
+                                      label:
+                                        sources:
+                                          -
+                                            source_id: bb_ticket_property_group
+                                            source:
+                                              group: code
+                                              part: label
+                                              context_mapping:
+                                                entity: entity
+                                            node_id: ticket_property_group_code_label
+                                      content:
+                                        sources:
+                                          -
+                                            source_id: bb_ticket_property_group
+                                            source:
+                                              group: code
+                                              part: rows
+                                              context_mapping:
+                                                entity: entity
+                                            node_id: ticket_property_group_code_rows
+                                          -
+                                            source_id: block
+                                            source:
+                                              plugin_id: 'views_block:ticket_relations-deployments'
+                                            node_id: ticket_property_group_code_view
                                 node_id: ticket_property_group_code
                               -
-                                source_id: bb_ticket_property_group
+                                source_id: component
                                 source:
-                                  group: relations
-                                  context_mapping:
-                                    entity: entity
+                                  component:
+                                    component_id: 'bb_theme:collapsible'
+                                    variant_id: null
+                                    props:
+                                      open:
+                                        source_id: checkbox
+                                        source:
+                                          value: false
+                                    slots:
+                                      label:
+                                        sources:
+                                          -
+                                            source_id: bb_ticket_property_group
+                                            source:
+                                              group: relations
+                                              part: label
+                                              context_mapping:
+                                                entity: entity
+                                            node_id: ticket_property_group_relations_label
+                                      content:
+                                        sources:
+                                          -
+                                            source_id: block
+                                            source:
+                                              plugin_id: 'views_block:ticket_relations-sub_tickets'
+                                            node_id: ticket_property_group_relations_view
+                                          -
+                                            source_id: bb_ticket_property_group
+                                            source:
+                                              group: relations
+                                              part: rows
+                                              context_mapping:
+                                                entity: entity
+                                            node_id: ticket_property_group_relations_rows
                                 node_id: ticket_property_group_relations
                           footer:
                             sources:
@@ -319,7 +438,6 @@ hidden:
   env_vars: true
   frozen: true
   frozen_at: true
-  handoff_comments: true
   number: true
   owner_initials: true
   owner_name: true
@@ -333,7 +451,6 @@ hidden:
   stall_reason: true
   state_flow: true
   sub_tickets: true
-  summary_comment: true
   target_branch: true
   template_id: true
   ticket_type: true

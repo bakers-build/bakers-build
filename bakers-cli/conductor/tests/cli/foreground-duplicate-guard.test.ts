@@ -1,4 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claudeAgent } from '@bakers-build/addon-claude';
@@ -151,6 +157,58 @@ describe('bakers conductor start --foreground duplicate guard (BB-474)', () => {
     // second registration under the same identity.
     expect(lines.some((l) => l.includes('already running'))).toBe(true);
     expect(remote.registrations).toHaveLength(0);
+  });
+
+  it('--force removes the stopped marker the replaced process writes as it exits', async () => {
+    const marker = join(home, '.bakers', 'stopped');
+    let alive = true;
+    let markerAtRegister: boolean | undefined;
+    class ForceRemote extends RunningRemote {
+      override async registerConductor(
+        reg: ConductorRegistration,
+      ): Promise<string> {
+        markerAtRegister ??= existsSync(marker);
+        return super.registerConductor(reg);
+      }
+      override async heartbeat(
+        reg: ConductorRegistration,
+        load: number,
+        lease?: number,
+      ): Promise<string> {
+        process.emit('SIGTERM');
+        return super.heartbeat(reg, load, lease);
+      }
+    }
+    const deps: BbCliDeps = {
+      remote: new ForceRemote(),
+      config: makeConfig(),
+      executor: new FakeExecutor({ outcome: 'exited' }),
+      workspace: new FakeWorkspace(),
+      agents: [{ id: 'claude', agent: claudeAgent() }],
+      procProbe: {
+        ...fakeProcProbe(4242),
+        cmdlineOf: (p) => (alive && p === 4242 ? CONDUCTOR_CMDLINE : undefined),
+        // The old conductor writes its marker on SIGTERM, then exits.
+        send: () => {
+          mkdirSync(join(home, '.bakers'), { recursive: true });
+          writeFileSync(marker, '');
+          alive = false;
+        },
+      },
+      sleep: async () => {},
+    };
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await buildConductorProgram(deps).parseAsync(
+        ['conductor', 'start', '--foreground', '--force', '--no-update-check'],
+        { from: 'user' },
+      );
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    expect(alive).toBe(false);
+    expect(markerAtRegister).toBe(false);
   });
 
   it('starts when the live record is this very process, as after a self-restart', async () => {

@@ -12,12 +12,36 @@ third_party_settings:
     profile: default
     sources:
       -
-        source_id: bb_project_overview
+        source_id: component
         source:
-          section: epics
-          context_mapping:
-            entity: entity
-        node_id: overview_epics
+          component:
+            component_id: 'bb_theme:zone'
+            variant_id: null
+            props:
+              inset:
+                source_id: select
+                source:
+                  value: none
+              gap:
+                source_id: select
+                source:
+                  value: sm
+            slots:
+              heading:
+                sources:
+                  -
+                    source_id: token
+                    source:
+                      value: Epics
+                    node_id: project_epics_heading
+              content:
+                sources:
+                  -
+                    source_id: block
+                    source:
+                      plugin_id: 'views_block:project_overview-epics'
+                    node_id: project_epics_list
+        node_id: project_epics
 id: bb_project.bb_project.epics
 targetEntityType: bb_project
 bundle: bb_project

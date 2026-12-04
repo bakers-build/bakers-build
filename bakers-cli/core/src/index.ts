@@ -149,6 +149,7 @@ export {
   defaultRootGitExec,
   deriveCheckoutRoot,
   type RootGitExec,
+  stopMarkerOf,
 } from './core/checkout-root.js';
 export {
   CommandRunner,
@@ -206,9 +207,13 @@ export {
 } from './core/run-clone.js';
 export { cliRootOf } from './core/runtime-paths.js';
 export {
+  type AddonEnv,
+  addonEnv,
+  addonEnvSources,
   type EnvFiles,
   type EnvKey,
   envLayerPaths,
+  envOptionNames,
   envsDir,
   layeredEnv,
   loadEnvFiles,

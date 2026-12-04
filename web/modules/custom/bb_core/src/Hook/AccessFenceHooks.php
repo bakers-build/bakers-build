@@ -53,7 +53,7 @@ final class AccessFenceHooks {
       'coder_config', 'teams',
     ],
     'bb_machine' => ['name', 'max_parallel', 'assignment'],
-    'bb_conductor' => ['label', 'active', 'states', 'assignment'],
+    'bb_conductor' => ['label', 'active', 'states', 'assignment', 'autostart'],
   ];
 
   public function __construct(
@@ -158,7 +158,7 @@ final class AccessFenceHooks {
   }
 
   /**
-   * The assignment setting is the owner's alone, admins included.
+   * Owner-only settings: assignment and autostart, admins included.
    *
    * Returns NULL when this rule does not apply or the account is the owner,
    * so the owner still passes the saved-row allowlist and the rank fence.
@@ -170,13 +170,13 @@ final class AccessFenceHooks {
     ?FieldItemListInterface $items,
   ): ?AccessResultInterface {
     $entity = $items?->getEntity();
-    if ($operation !== 'edit' || $field_definition->getName() !== 'assignment' || !$entity instanceof EntityOwnerInterface) {
+    if ($operation !== 'edit' || !in_array($field_definition->getName(), ['assignment', 'autostart'], TRUE) || !$entity instanceof EntityOwnerInterface) {
       return NULL;
     }
     if ((int) $account->id() !== 0 && (int) $entity->getOwnerId() === (int) $account->id()) {
       return NULL;
     }
-    return AccessResult::forbidden('Only the owner may change the assignment setting.')
+    return AccessResult::forbidden(sprintf('Only the owner may change the %s setting.', $field_definition->getName()))
       ->cachePerUser()
       ->addCacheableDependency($entity);
   }

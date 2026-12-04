@@ -697,7 +697,7 @@ Then('the inspector offers no {string} link', async ({ page }, name: string) => 
 Then('the list shows the parent filter for the disposable ticket and exactly its sub-tickets', async ({ page }) => {
   const { identifier, title } = subject(page);
   await expect(page.locator('[data-facet]').filter({ hasText: `Parent is ${identifier} · ${title}` })).toHaveCount(1);
-  const rows = page.locator('[data-component-id="bb_theme:list"] li[data-list-item]');
+  const rows = page.locator('[data-component-id="bb_theme:table"] tr[data-table-row]');
   await expect(rows.filter({ hasText: `Sub-ticket open ${identifier}` })).toHaveCount(1);
   await expect(rows.filter({ hasText: `Sub-ticket closed ${identifier}` })).toHaveCount(1);
   await expect(rows).toHaveCount(2);

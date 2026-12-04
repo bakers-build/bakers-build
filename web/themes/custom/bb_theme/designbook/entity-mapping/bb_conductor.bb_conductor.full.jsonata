@@ -10,7 +10,7 @@
      Enable conductor when not. States, status, last seen and load are not
      shown (heartbeat values; states set at registration).
 
-     Drupal fills the Activities zone (`bb_entity_detail_activities`), the
+     Drupal fills the Activities zone (the `activities` view), the
      Identity card (the shared detail-card `entity_form`) and the footer
      (`bb_conductor_actions`) from sources, so the preview pins their
      reader output as text and names exactly the generator's components.
@@ -44,7 +44,7 @@
         "props": { "inset": "none", "gap": "sm" },
         "slots": {
           "heading": "Activities",
-          "actions": "Refresh",
+          "actions": [{ "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:button", "props": { "label": "Refresh", "variant": "neutral" } }],
           "content": $count($activities) > 0 ? $join($activities, "<br>") : "No activity yet."
         }
       }],

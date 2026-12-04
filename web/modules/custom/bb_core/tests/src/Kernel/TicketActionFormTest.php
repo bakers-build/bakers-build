@@ -431,12 +431,11 @@ final class TicketActionFormTest extends KernelTestBase {
   }
 
   /**
-   * Settings carry title, description, env vars and the two relation fields.
+   * Settings carry only title, description and env vars.
    *
-   * BB-664 added `parent_id` and `blocked_by`: editable relations an
-   * operator may need to correct outside the create dialog's own picker.
-   * `team` is gone from the list entirely — the base field itself was
-   * removed, not merely hidden here.
+   * `parent_id` and `blocked_by` are edited in the Properties, so the
+   * settings display hides them. `team` is gone from the list entirely —
+   * the base field itself was removed, not merely hidden here.
    */
   public function testTheSettingsDisplayCarriesOnlyTheApprovedFields(): void {
     $root = dirname(DRUPAL_ROOT);
@@ -445,13 +444,13 @@ final class TicketActionFormTest extends KernelTestBase {
       $display = Yaml::decode((string) file_get_contents($root . $directory . $name));
       $content = $display['content'];
       ksort($content);
-      self::assertSame(['blocked_by', 'description', 'env_vars', 'parent_id', 'title'], array_keys($content), $directory);
+      self::assertSame(['description', 'env_vars', 'title'], array_keys($content), $directory);
       $removed = [
         'conductor_id', 'environments', 'cleaned_up', 'cleaned_up_date', 'metrics',
         'owner_user_id', 'workflow', 'state', 'project_id', 'assignee_user_id',
         'links', 'origin', 'time_spent', 'time_estimate', 'labels',
         'referenced_tickets', 'priority',
-        'frozen', 'stall_reason',
+        'frozen', 'stall_reason', 'parent_id', 'blocked_by',
       ];
       foreach ($removed as $field) {
         self::assertTrue($display['hidden'][$field] ?? FALSE, $field . ' is hidden');

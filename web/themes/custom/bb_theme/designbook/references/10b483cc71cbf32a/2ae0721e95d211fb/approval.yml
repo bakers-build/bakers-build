@@ -1,0 +1,11 @@
+decided_at: '2026-12-02T06:17:53.207Z'
+fingerprint: 3bf9049bf47edee97bc67aae9d82b5027bb06c018decb0856298a507da91f0ae
+note: Approved by cw in session; suitable as D7 regression baseline
+scope:
+  states:
+    - default
+  subjects:
+    - run-canonical-finished
+  views:
+    - desktop
+status: approved

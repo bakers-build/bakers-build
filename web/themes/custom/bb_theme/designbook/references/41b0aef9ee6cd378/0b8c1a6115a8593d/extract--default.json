@@ -1,0 +1,5043 @@
+{
+  "source_kind": "url-dom",
+  "source_ref": "http://localhost:6006/iframe.html?id=designbook-sections-my-work-scenes--ticket-detail-reviews-accepted&viewMode=story",
+  "captured_at": "2026-12-01T23:31:50.277Z",
+  "viewport": {
+    "width": 1440,
+    "height": 1600
+  },
+  "adapter_version": "url-playwright/0.1.0",
+  "nodes": [
+    {
+      "id": "n_6443d400",
+      "child_ids": [
+        "n_582977c8",
+        "n_76abddf4",
+        "n_eee4d680"
+      ],
+      "label": "body",
+      "kind": "container",
+      "bbox": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 1600
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "#f7f2e8",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body"
+      }
+    },
+    {
+      "id": "n_582977c8",
+      "parent_id": "n_6443d400",
+      "child_ids": [
+        "n_bb9f956a"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 1600
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "#f7f2e8",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5)"
+      }
+    },
+    {
+      "id": "n_bb9f956a",
+      "parent_id": "n_582977c8",
+      "child_ids": [
+        "n_900d46b8",
+        "n_f6653334",
+        "n_b0a5ac58"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 1600
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "stretch",
+        "padding": "0",
+        "margin": "0",
+        "background": "#fffdf8",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div"
+      }
+    },
+    {
+      "id": "n_900d46b8",
+      "parent_id": "n_bb9f956a",
+      "child_ids": [
+        "n_b159fb28"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 1600
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_b159fb28",
+      "parent_id": "n_900d46b8",
+      "child_ids": [
+        "n_4946bfa4",
+        "n_afe3e5d8",
+        "n_2c3c08a8",
+        "n_989bcdb0"
+      ],
+      "label": "Workspace navigation",
+      "kind": "container",
+      "role": "complementary",
+      "bbox": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 1600
+      },
+      "style": {
+        "layout": "flex-col",
+        "padding": "0",
+        "margin": "0",
+        "background": "#f7f2e8",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside"
+      }
+    },
+    {
+      "id": "n_4946bfa4",
+      "parent_id": "n_b159fb28",
+      "child_ids": [
+        "n_88b5f420"
+      ],
+      "label": "Collapse sidebar",
+      "kind": "button",
+      "bbox": {
+        "x": 217,
+        "y": 8,
+        "width": 28,
+        "height": 28
+      },
+      "style": {
+        "layout": "grid",
+        "cross_axis_align": "center",
+        "padding": "0",
+        "margin": "0",
+        "border": "1px solid #e0d6c4",
+        "border_radius": "3.35544e+07px",
+        "background": "#f0e9dc",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > button"
+      }
+    },
+    {
+      "id": "n_88b5f420",
+      "parent_id": "n_4946bfa4",
+      "child_ids": [
+        "n_aa9f96a4"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "bbox": {
+        "x": 223,
+        "y": 14,
+        "width": 16,
+        "height": 16
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > button > svg"
+      }
+    },
+    {
+      "id": "n_aa9f96a4",
+      "parent_id": "n_88b5f420",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "bbox": {
+        "x": 225,
+        "y": 16,
+        "width": 12,
+        "height": 12
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#panel-left",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > button > svg > use"
+      }
+    },
+    {
+      "id": "n_afe3e5d8",
+      "parent_id": "n_b159fb28",
+      "child_ids": [
+        "n_445e55f8"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 0,
+        "y": 0,
+        "width": 231,
+        "height": 65
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "16 12",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_445e55f8",
+      "parent_id": "n_afe3e5d8",
+      "child_ids": [
+        "n_0912dc2e"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 12,
+        "y": 16,
+        "width": 207,
+        "height": 32
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(1) > div"
+      }
+    },
+    {
+      "id": "n_0912dc2e",
+      "parent_id": "n_445e55f8",
+      "child_ids": [
+        "n_9e0e25f0"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 12,
+        "y": 16,
+        "width": 207,
+        "height": 32
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(1) > div > div"
+      }
+    },
+    {
+      "id": "n_9e0e25f0",
+      "parent_id": "n_0912dc2e",
+      "child_ids": [
+        "n_e7a2f748",
+        "n_8b091e30",
+        "n_86de1575"
+      ],
+      "label": "button",
+      "kind": "button",
+      "bbox": {
+        "x": 12,
+        "y": 16,
+        "width": 207,
+        "height": 32
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "8px",
+        "padding": "0 4",
+        "margin": "0",
+        "border_radius": "5px",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(1) > div > div > button"
+      }
+    },
+    {
+      "id": "n_e7a2f748",
+      "parent_id": "n_9e0e25f0",
+      "child_ids": [
+        "n_61ee4f9c"
+      ],
+      "label": "span",
+      "kind": "text",
+      "bbox": {
+        "x": 16,
+        "y": 20,
+        "width": 24,
+        "height": 24
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(1) > div > div > button > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_61ee4f9c",
+      "parent_id": "n_e7a2f748",
+      "child_ids": [],
+      "label": "img",
+      "kind": "image",
+      "bbox": {
+        "x": 16,
+        "y": 20,
+        "width": 24,
+        "height": 24
+      },
+      "src": "/themes/custom/bb_theme/logo.svg",
+      "style": {
+        "layout": "grid",
+        "cross_axis_align": "center",
+        "padding": "0",
+        "margin": "0",
+        "border": "1px solid #ede6d8",
+        "border_radius": "3.35544e+07px",
+        "background": "#f0e9dc",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(1) > div > div > button > span:nth-of-type(1) > img"
+      }
+    },
+    {
+      "id": "n_8b091e30",
+      "parent_id": "n_9e0e25f0",
+      "child_ids": [],
+      "label": "keytec",
+      "kind": "text",
+      "bbox": {
+        "x": 48,
+        "y": 22,
+        "width": 145,
+        "height": 20
+      },
+      "text": "keytec",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(1) > div > div > button > span:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_86de1575",
+      "parent_id": "n_9e0e25f0",
+      "child_ids": [
+        "n_94084e2c"
+      ],
+      "label": "span",
+      "kind": "text",
+      "bbox": {
+        "x": 201,
+        "y": 25,
+        "width": 14,
+        "height": 14
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(1) > div > div > button > span:nth-of-type(3)"
+      }
+    },
+    {
+      "id": "n_94084e2c",
+      "parent_id": "n_86de1575",
+      "child_ids": [
+        "n_fb6fc081"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "bbox": {
+        "x": 201,
+        "y": 25,
+        "width": 14,
+        "height": 14
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(1) > div > div > button > span:nth-of-type(3) > svg"
+      }
+    },
+    {
+      "id": "n_fb6fc081",
+      "parent_id": "n_94084e2c",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "bbox": {
+        "x": 204.5,
+        "y": 30.25,
+        "width": 7,
+        "height": 3.5
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#chevron-down",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(1) > div > div > button > span:nth-of-type(3) > svg > use"
+      }
+    },
+    {
+      "id": "n_2c3c08a8",
+      "parent_id": "n_b159fb28",
+      "child_ids": [
+        "n_2a57942c"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 0,
+        "y": 65,
+        "width": 231,
+        "height": 1481
+      },
+      "style": {
+        "layout": "flex-col",
+        "padding": "12",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_2a57942c",
+      "parent_id": "n_2c3c08a8",
+      "child_ids": [
+        "n_7bf7b6f0"
+      ],
+      "label": "Primary",
+      "kind": "container",
+      "role": "navigation",
+      "bbox": {
+        "x": 12,
+        "y": 77,
+        "width": 207,
+        "height": 1457
+      },
+      "style": {
+        "layout": "flex-col",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav"
+      }
+    },
+    {
+      "id": "n_7bf7b6f0",
+      "parent_id": "n_2a57942c",
+      "child_ids": [
+        "n_53b67134",
+        "n_bdb4cdd4",
+        "n_a442c49c",
+        "n_8f229014",
+        "n_0cf24526"
+      ],
+      "label": "ul",
+      "kind": "list",
+      "bbox": {
+        "x": 12,
+        "y": 77,
+        "width": 207,
+        "height": 1457
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul"
+      }
+    },
+    {
+      "id": "n_53b67134",
+      "parent_id": "n_7bf7b6f0",
+      "child_ids": [
+        "n_3b695060"
+      ],
+      "label": "li",
+      "kind": "list-item",
+      "bbox": {
+        "x": 12,
+        "y": 77,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_3b695060",
+      "parent_id": "n_53b67134",
+      "child_ids": [
+        "n_8fcf83d4"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 12,
+        "y": 77,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(1) > div"
+      }
+    },
+    {
+      "id": "n_8fcf83d4",
+      "parent_id": "n_3b695060",
+      "child_ids": [
+        "n_08d6a536",
+        "n_0308589e"
+      ],
+      "label": "My work",
+      "kind": "link",
+      "bbox": {
+        "x": 12,
+        "y": 77,
+        "width": 207,
+        "height": 40
+      },
+      "href": "/bakers/work",
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "12px",
+        "padding": "0 12",
+        "margin": "0",
+        "border_radius": "7px",
+        "background": "oklab(0.256128 0.0088519 0.0230798 / 0.1)",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(1) > div > a"
+      }
+    },
+    {
+      "id": "n_08d6a536",
+      "parent_id": "n_8fcf83d4",
+      "child_ids": [
+        "n_41eb7bb0"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "bbox": {
+        "x": 24,
+        "y": 89,
+        "width": 16,
+        "height": 16
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(1) > div > a > svg"
+      }
+    },
+    {
+      "id": "n_41eb7bb0",
+      "parent_id": "n_08d6a536",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "bbox": {
+        "x": 25.33333396911621,
+        "y": 92.33333587646484,
+        "width": 13.333333969116211,
+        "height": 9.333328247070312
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#ticket",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(1) > div > a > svg > use"
+      }
+    },
+    {
+      "id": "n_0308589e",
+      "parent_id": "n_8fcf83d4",
+      "child_ids": [],
+      "label": "My work",
+      "kind": "text",
+      "bbox": {
+        "x": 52,
+        "y": 87,
+        "width": 52,
+        "height": 20
+      },
+      "text": "My work",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(1) > div > a > span"
+      }
+    },
+    {
+      "id": "n_bdb4cdd4",
+      "parent_id": "n_7bf7b6f0",
+      "child_ids": [
+        "n_33b9f150"
+      ],
+      "label": "li",
+      "kind": "list-item",
+      "bbox": {
+        "x": 12,
+        "y": 121,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_33b9f150",
+      "parent_id": "n_bdb4cdd4",
+      "child_ids": [
+        "n_fcb04f84"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 12,
+        "y": 121,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(2) > div"
+      }
+    },
+    {
+      "id": "n_fcb04f84",
+      "parent_id": "n_33b9f150",
+      "child_ids": [
+        "n_5c607ec4",
+        "n_361d3718"
+      ],
+      "label": "Groups",
+      "kind": "link",
+      "bbox": {
+        "x": 12,
+        "y": 121,
+        "width": 207,
+        "height": 40
+      },
+      "href": "/bakers/group",
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "12px",
+        "padding": "0 12",
+        "margin": "0",
+        "border_radius": "7px",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(2) > div > a"
+      }
+    },
+    {
+      "id": "n_5c607ec4",
+      "parent_id": "n_fcb04f84",
+      "child_ids": [
+        "n_5a03f8a8"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "bbox": {
+        "x": 24,
+        "y": 133,
+        "width": 16,
+        "height": 16
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(2) > div > a > svg"
+      }
+    },
+    {
+      "id": "n_5a03f8a8",
+      "parent_id": "n_5c607ec4",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "bbox": {
+        "x": 26,
+        "y": 135,
+        "width": 12,
+        "height": 12
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#dashboard",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(2) > div > a > svg > use"
+      }
+    },
+    {
+      "id": "n_361d3718",
+      "parent_id": "n_fcb04f84",
+      "child_ids": [],
+      "label": "Groups",
+      "kind": "text",
+      "bbox": {
+        "x": 52,
+        "y": 131,
+        "width": 45,
+        "height": 20
+      },
+      "text": "Groups",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(2) > div > a > span"
+      }
+    },
+    {
+      "id": "n_a442c49c",
+      "parent_id": "n_7bf7b6f0",
+      "child_ids": [
+        "n_cd78d19c"
+      ],
+      "label": "li",
+      "kind": "list-item",
+      "bbox": {
+        "x": 12,
+        "y": 165,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(3)"
+      }
+    },
+    {
+      "id": "n_cd78d19c",
+      "parent_id": "n_a442c49c",
+      "child_ids": [
+        "n_abded7bc"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 12,
+        "y": 165,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(3) > div"
+      }
+    },
+    {
+      "id": "n_abded7bc",
+      "parent_id": "n_cd78d19c",
+      "child_ids": [
+        "n_7656364a",
+        "n_5387b59a"
+      ],
+      "label": "Projects",
+      "kind": "link",
+      "bbox": {
+        "x": 12,
+        "y": 165,
+        "width": 207,
+        "height": 40
+      },
+      "href": "/bakers/project",
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "12px",
+        "padding": "0 12",
+        "margin": "0",
+        "border_radius": "7px",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(3) > div > a"
+      }
+    },
+    {
+      "id": "n_7656364a",
+      "parent_id": "n_abded7bc",
+      "child_ids": [
+        "n_a3fdc9e8"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "bbox": {
+        "x": 24,
+        "y": 177,
+        "width": 16,
+        "height": 16
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(3) > div > a > svg"
+      }
+    },
+    {
+      "id": "n_a3fdc9e8",
+      "parent_id": "n_7656364a",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "bbox": {
+        "x": 25.33333396911621,
+        "y": 179,
+        "width": 13.333333969116211,
+        "height": 12
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#project",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(3) > div > a > svg > use"
+      }
+    },
+    {
+      "id": "n_5387b59a",
+      "parent_id": "n_abded7bc",
+      "child_ids": [],
+      "label": "Projects",
+      "kind": "text",
+      "bbox": {
+        "x": 52,
+        "y": 175,
+        "width": 52,
+        "height": 20
+      },
+      "text": "Projects",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(3) > div > a > span"
+      }
+    },
+    {
+      "id": "n_8f229014",
+      "parent_id": "n_7bf7b6f0",
+      "child_ids": [
+        "n_f76c8014"
+      ],
+      "label": "li",
+      "kind": "list-item",
+      "bbox": {
+        "x": 12,
+        "y": 209,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(4)"
+      }
+    },
+    {
+      "id": "n_f76c8014",
+      "parent_id": "n_8f229014",
+      "child_ids": [
+        "n_ae278bcc"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 12,
+        "y": 209,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(4) > div"
+      }
+    },
+    {
+      "id": "n_ae278bcc",
+      "parent_id": "n_f76c8014",
+      "child_ids": [
+        "n_de3de460",
+        "n_0db840e0"
+      ],
+      "label": "Settings",
+      "kind": "link",
+      "bbox": {
+        "x": 12,
+        "y": 209,
+        "width": 207,
+        "height": 40
+      },
+      "href": "/bakers/settings",
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "12px",
+        "padding": "0 12",
+        "margin": "0",
+        "border_radius": "7px",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(4) > div > a"
+      }
+    },
+    {
+      "id": "n_de3de460",
+      "parent_id": "n_ae278bcc",
+      "child_ids": [
+        "n_50cb2840"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "bbox": {
+        "x": 24,
+        "y": 221,
+        "width": 16,
+        "height": 16
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(4) > div > a > svg"
+      }
+    },
+    {
+      "id": "n_50cb2840",
+      "parent_id": "n_de3de460",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "bbox": {
+        "x": 24.66666603088379,
+        "y": 221.6666717529297,
+        "width": 14.666666030883789,
+        "height": 14.666656494140625
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#settings",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(4) > div > a > svg > use"
+      }
+    },
+    {
+      "id": "n_0db840e0",
+      "parent_id": "n_ae278bcc",
+      "child_ids": [],
+      "label": "Settings",
+      "kind": "text",
+      "bbox": {
+        "x": 52,
+        "y": 219,
+        "width": 51,
+        "height": 20
+      },
+      "text": "Settings",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(4) > div > a > span"
+      }
+    },
+    {
+      "id": "n_0cf24526",
+      "parent_id": "n_7bf7b6f0",
+      "child_ids": [
+        "n_aa2c9134",
+        "n_8da027b4"
+      ],
+      "label": "li",
+      "kind": "list-item",
+      "bbox": {
+        "x": 12,
+        "y": 253,
+        "width": 207,
+        "height": 128
+      },
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5)"
+      }
+    },
+    {
+      "id": "n_aa2c9134",
+      "parent_id": "n_0cf24526",
+      "child_ids": [
+        "n_75dd0d98",
+        "n_f4292afc"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 12,
+        "y": 253,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div"
+      }
+    },
+    {
+      "id": "n_75dd0d98",
+      "parent_id": "n_aa2c9134",
+      "child_ids": [
+        "n_bffb64f8",
+        "n_90b0d08a",
+        "n_8f1835da"
+      ],
+      "label": "Teams",
+      "kind": "button",
+      "bbox": {
+        "x": 12,
+        "y": 253,
+        "width": 173,
+        "height": 40
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0 12",
+        "margin": "0",
+        "border_radius": "7px",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > button"
+      }
+    },
+    {
+      "id": "n_bffb64f8",
+      "parent_id": "n_75dd0d98",
+      "child_ids": [
+        "n_29909182"
+      ],
+      "label": "span",
+      "kind": "text",
+      "bbox": {
+        "x": 24,
+        "y": 265,
+        "width": 14,
+        "height": 16
+      },
+      "style": {
+        "layout": "flex-row",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > button > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_29909182",
+      "parent_id": "n_bffb64f8",
+      "child_ids": [
+        "n_e18e5350"
+      ],
+      "label": "span",
+      "kind": "text",
+      "bbox": {
+        "x": 24,
+        "y": 265,
+        "width": 14,
+        "height": 16
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > button > span:nth-of-type(1) > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_e18e5350",
+      "parent_id": "n_29909182",
+      "child_ids": [
+        "n_1f947b0c"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "bbox": {
+        "x": 24,
+        "y": 266.734375,
+        "width": 14,
+        "height": 14
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > button > span:nth-of-type(1) > span:nth-of-type(1) > svg"
+      }
+    },
+    {
+      "id": "n_1f947b0c",
+      "parent_id": "n_e18e5350",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "bbox": {
+        "x": 27.5,
+        "y": 271.984375,
+        "width": 7,
+        "height": 3.5
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#chevron-down",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > button > span:nth-of-type(1) > span:nth-of-type(1) > svg > use"
+      }
+    },
+    {
+      "id": "n_90b0d08a",
+      "parent_id": "n_75dd0d98",
+      "child_ids": [
+        "n_1468dd48"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "bbox": {
+        "x": 42,
+        "y": 265,
+        "width": 16,
+        "height": 16
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > button > svg"
+      }
+    },
+    {
+      "id": "n_1468dd48",
+      "parent_id": "n_90b0d08a",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "bbox": {
+        "x": 43.33333206176758,
+        "y": 267,
+        "width": 13.333335876464844,
+        "height": 12
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#team",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > button > svg > use"
+      }
+    },
+    {
+      "id": "n_8f1835da",
+      "parent_id": "n_75dd0d98",
+      "child_ids": [],
+      "label": "Teams",
+      "kind": "text",
+      "bbox": {
+        "x": 62,
+        "y": 265,
+        "width": 38,
+        "height": 16
+      },
+      "text": "Teams",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > button > span:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_f4292afc",
+      "parent_id": "n_aa2c9134",
+      "child_ids": [
+        "n_e01bc484"
+      ],
+      "label": "span",
+      "kind": "text",
+      "bbox": {
+        "x": 189,
+        "y": 258,
+        "width": 30,
+        "height": 30
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > span"
+      }
+    },
+    {
+      "id": "n_e01bc484",
+      "parent_id": "n_f4292afc",
+      "child_ids": [
+        "n_88ee74e4"
+      ],
+      "label": "New team",
+      "kind": "button",
+      "bbox": {
+        "x": 189,
+        "y": 258,
+        "width": 30,
+        "height": 30
+      },
+      "style": {
+        "layout": "flex-row",
+        "main_axis_align": "center",
+        "cross_axis_align": "center",
+        "gap": "6px",
+        "padding": "0",
+        "margin": "0",
+        "border": "1px solid rgba(0, 0, 0, 0)",
+        "border_radius": "7px",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > span > button"
+      }
+    },
+    {
+      "id": "n_88ee74e4",
+      "parent_id": "n_e01bc484",
+      "child_ids": [
+        "n_4582d12c"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "bbox": {
+        "x": 197,
+        "y": 266,
+        "width": 14,
+        "height": 14
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > span > button > svg"
+      }
+    },
+    {
+      "id": "n_4582d12c",
+      "parent_id": "n_88ee74e4",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "bbox": {
+        "x": 199.9166717529297,
+        "y": 268.9166564941406,
+        "width": 8.166656494140625,
+        "height": 8.16668701171875
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#plus",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > div > span > button > svg > use"
+      }
+    },
+    {
+      "id": "n_8da027b4",
+      "parent_id": "n_0cf24526",
+      "child_ids": [
+        "n_c411f7dc",
+        "n_c1f512e4"
+      ],
+      "label": "ul",
+      "kind": "list",
+      "bbox": {
+        "x": 12,
+        "y": 293,
+        "width": 207,
+        "height": 88
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "4px",
+        "padding": "4 0 0 0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul"
+      }
+    },
+    {
+      "id": "n_c411f7dc",
+      "parent_id": "n_8da027b4",
+      "child_ids": [
+        "n_85d8bde8"
+      ],
+      "label": "li",
+      "kind": "list-item",
+      "bbox": {
+        "x": 12,
+        "y": 297,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_85d8bde8",
+      "parent_id": "n_c411f7dc",
+      "child_ids": [
+        "n_8e4e1644"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 12,
+        "y": 297,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(1) > div"
+      }
+    },
+    {
+      "id": "n_8e4e1644",
+      "parent_id": "n_85d8bde8",
+      "child_ids": [
+        "n_22413720",
+        "n_4e65d9b8"
+      ],
+      "label": "Team A",
+      "kind": "link",
+      "bbox": {
+        "x": 12,
+        "y": 297,
+        "width": 207,
+        "height": 40
+      },
+      "href": "/bakers/team/team-a",
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "12px",
+        "padding": "0 12",
+        "margin": "0",
+        "border_radius": "7px",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(1) > div > a"
+      }
+    },
+    {
+      "id": "n_22413720",
+      "parent_id": "n_8e4e1644",
+      "child_ids": [
+        "n_e5a656b8"
+      ],
+      "label": "span",
+      "kind": "text",
+      "bbox": {
+        "x": 24,
+        "y": 305,
+        "width": 24,
+        "height": 24
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(1) > div > a > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_e5a656b8",
+      "parent_id": "n_22413720",
+      "child_ids": [],
+      "label": "TA",
+      "kind": "text",
+      "bbox": {
+        "x": 24,
+        "y": 305,
+        "width": 24,
+        "height": 24
+      },
+      "text": "TA",
+      "style": {
+        "layout": "grid",
+        "cross_axis_align": "center",
+        "padding": "0",
+        "margin": "0",
+        "border_radius": "3.35544e+07px",
+        "background": "#cfe69a",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(1) > div > a > span:nth-of-type(1) > span"
+      }
+    },
+    {
+      "id": "n_4e65d9b8",
+      "parent_id": "n_8e4e1644",
+      "child_ids": [],
+      "label": "Team A",
+      "kind": "text",
+      "bbox": {
+        "x": 60,
+        "y": 307,
+        "width": 43,
+        "height": 20
+      },
+      "text": "Team A",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(1) > div > a > span:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_c1f512e4",
+      "parent_id": "n_8da027b4",
+      "child_ids": [
+        "n_e702515c"
+      ],
+      "label": "li",
+      "kind": "list-item",
+      "bbox": {
+        "x": 12,
+        "y": 341,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_e702515c",
+      "parent_id": "n_c1f512e4",
+      "child_ids": [
+        "n_3ce679ec"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 12,
+        "y": 341,
+        "width": 207,
+        "height": 40
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(2) > div"
+      }
+    },
+    {
+      "id": "n_3ce679ec",
+      "parent_id": "n_e702515c",
+      "child_ids": [
+        "n_1fa20758",
+        "n_fc63dbf0"
+      ],
+      "label": "Team B",
+      "kind": "link",
+      "bbox": {
+        "x": 12,
+        "y": 341,
+        "width": 207,
+        "height": 40
+      },
+      "href": "/bakers/team/team-b",
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "12px",
+        "padding": "0 12",
+        "margin": "0",
+        "border_radius": "7px",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(2) > div > a"
+      }
+    },
+    {
+      "id": "n_1fa20758",
+      "parent_id": "n_3ce679ec",
+      "child_ids": [
+        "n_b8a9e358"
+      ],
+      "label": "span",
+      "kind": "text",
+      "bbox": {
+        "x": 24,
+        "y": 349,
+        "width": 24,
+        "height": 24
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(2) > div > a > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_b8a9e358",
+      "parent_id": "n_1fa20758",
+      "child_ids": [],
+      "label": "TB",
+      "kind": "text",
+      "bbox": {
+        "x": 24,
+        "y": 349,
+        "width": 24,
+        "height": 24
+      },
+      "text": "TB",
+      "style": {
+        "layout": "grid",
+        "cross_axis_align": "center",
+        "padding": "0",
+        "margin": "0",
+        "border_radius": "3.35544e+07px",
+        "background": "#eac6a4",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(2) > div > a > span:nth-of-type(1) > span"
+      }
+    },
+    {
+      "id": "n_fc63dbf0",
+      "parent_id": "n_3ce679ec",
+      "child_ids": [],
+      "label": "Team B",
+      "kind": "text",
+      "bbox": {
+        "x": 60,
+        "y": 351,
+        "width": 43,
+        "height": 20
+      },
+      "text": "Team B",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(2) > nav > ul > li:nth-of-type(5) > ul > li:nth-of-type(2) > div > a > span:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_989bcdb0",
+      "parent_id": "n_b159fb28",
+      "child_ids": [
+        "n_86795b58",
+        "n_90a56cb0"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 0,
+        "y": 1546,
+        "width": 231,
+        "height": 53
+      },
+      "style": {
+        "layout": "flex-row",
+        "main_axis_align": "space-between",
+        "cross_axis_align": "center",
+        "gap": "8px",
+        "padding": "12",
+        "margin": "0",
+        "border": "1px 0px 0px solid #ede6d8",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(3)"
+      }
+    },
+    {
+      "id": "n_86795b58",
+      "parent_id": "n_989bcdb0",
+      "child_ids": [
+        "n_7ae0eb20",
+        "n_055610a8"
+      ],
+      "label": "span",
+      "kind": "text",
+      "bbox": {
+        "x": 12,
+        "y": 1559,
+        "width": 55,
+        "height": 28
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "8px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(3) > span"
+      }
+    },
+    {
+      "id": "n_7ae0eb20",
+      "parent_id": "n_86795b58",
+      "child_ids": [],
+      "label": "CW",
+      "kind": "text",
+      "bbox": {
+        "x": 12,
+        "y": 1559,
+        "width": 28,
+        "height": 28
+      },
+      "text": "CW",
+      "style": {
+        "layout": "grid",
+        "cross_axis_align": "center",
+        "padding": "0",
+        "margin": "0",
+        "border_radius": "3.35544e+07px",
+        "background": "#f4afc0",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(3) > span > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_055610a8",
+      "parent_id": "n_86795b58",
+      "child_ids": [],
+      "label": "cw",
+      "kind": "text",
+      "bbox": {
+        "x": 48,
+        "y": 1563,
+        "width": 19,
+        "height": 20
+      },
+      "text": "cw",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(3) > span > span:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_90a56cb0",
+      "parent_id": "n_989bcdb0",
+      "child_ids": [
+        "n_6ab68cc8"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 191,
+        "y": 1559,
+        "width": 28,
+        "height": 28
+      },
+      "style": {
+        "layout": "flex-row",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(3) > div"
+      }
+    },
+    {
+      "id": "n_6ab68cc8",
+      "parent_id": "n_90a56cb0",
+      "child_ids": [
+        "n_e234cd86"
+      ],
+      "label": "Choose appearance",
+      "kind": "button",
+      "bbox": {
+        "x": 191,
+        "y": 1559,
+        "width": 28,
+        "height": 28
+      },
+      "style": {
+        "layout": "grid",
+        "cross_axis_align": "center",
+        "padding": "0",
+        "margin": "0",
+        "border_radius": "3.35544e+07px",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(3) > div > button"
+      }
+    },
+    {
+      "id": "n_e234cd86",
+      "parent_id": "n_6ab68cc8",
+      "child_ids": [
+        "n_1c24a8d2"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "bbox": {
+        "x": 197,
+        "y": 1565,
+        "width": 16,
+        "height": 16
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(3) > div > button > svg"
+      }
+    },
+    {
+      "id": "n_1c24a8d2",
+      "parent_id": "n_e234cd86",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "bbox": {
+        "x": 198.3333282470703,
+        "y": 1566.3333740234375,
+        "width": 13.333343505859375,
+        "height": 13.333251953125
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#sun-moon",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(1) > aside > div:nth-of-type(3) > div > button > svg > use"
+      }
+    },
+    {
+      "id": "n_f6653334",
+      "parent_id": "n_bb9f956a",
+      "child_ids": [
+        "n_f04831c2",
+        "n_80e0b238"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 232,
+        "y": 0,
+        "width": 1208,
+        "height": 1600
+      },
+      "style": {
+        "layout": "flex-col",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_f04831c2",
+      "parent_id": "n_f6653334",
+      "child_ids": [
+        "n_7d3f7c0c"
+      ],
+      "label": "main",
+      "kind": "container",
+      "role": "main",
+      "bbox": {
+        "x": 232,
+        "y": 0,
+        "width": 1208,
+        "height": 1572
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main"
+      }
+    },
+    {
+      "id": "n_7d3f7c0c",
+      "parent_id": "n_f04831c2",
+      "child_ids": [
+        "n_cfdd305b",
+        "n_ae9b0d6f"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 232,
+        "y": 0,
+        "width": 1208,
+        "height": 394
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "16px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div"
+      }
+    },
+    {
+      "id": "n_cfdd305b",
+      "parent_id": "n_7d3f7c0c",
+      "child_ids": [
+        "n_c8825920"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 232,
+        "y": 0,
+        "width": 1208,
+        "height": 79
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_c8825920",
+      "parent_id": "n_cfdd305b",
+      "child_ids": [
+        "n_9a70e19f"
+      ],
+      "label": "header",
+      "kind": "container",
+      "role": "banner",
+      "bbox": {
+        "x": 232,
+        "y": 0,
+        "width": 1208,
+        "height": 79
+      },
+      "style": {
+        "layout": "flex-col",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(1) > header"
+      }
+    },
+    {
+      "id": "n_9a70e19f",
+      "parent_id": "n_c8825920",
+      "child_ids": [
+        "n_2a10bae8",
+        "n_05cf8038"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 232,
+        "y": 0,
+        "width": 1208,
+        "height": 78
+      },
+      "style": {
+        "layout": "flex-row",
+        "main_axis_align": "space-between",
+        "cross_axis_align": "center",
+        "gap": "16px",
+        "padding": "16 24",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(1) > header > div"
+      }
+    },
+    {
+      "id": "n_2a10bae8",
+      "parent_id": "n_9a70e19f",
+      "child_ids": [
+        "n_e048a060"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 256,
+        "y": 16,
+        "width": 640.046875,
+        "height": 46
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "12px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(1) > header > div > div:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_e048a060",
+      "parent_id": "n_2a10bae8",
+      "child_ids": [
+        "n_d69a0478",
+        "n_18d170a2"
+      ],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 256,
+        "y": 16,
+        "width": 640.046875,
+        "height": 46
+      },
+      "style": {
+        "layout": "flex-col",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(1) > header > div > div:nth-of-type(1) > div:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_d69a0478",
+      "parent_id": "n_e048a060",
+      "child_ids": [],
+      "label": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "kind": "heading",
+      "bbox": {
+        "x": 256,
+        "y": 16,
+        "width": 640.046875,
+        "height": 30
+      },
+      "text": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Bricolage Grotesque\", \"Spline Sans\", system-ui, sans-serif",
+        "font_size": "24px",
+        "font_weight": "700",
+        "line_height": "30px",
+        "letter_spacing": "-0.24px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(1) > header > div > div:nth-of-type(1) > div:nth-of-type(2) > h1"
+      }
+    },
+    {
+      "id": "n_18d170a2",
+      "parent_id": "n_e048a060",
+      "child_ids": [],
+      "label": "bakers.build Platform · bb_work · claimed by cw-framework",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 46,
+        "width": 640.046875,
+        "height": 16
+      },
+      "text": "bakers.build Platform · bb_work · claimed by cw-framework",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(1) > header > div > div:nth-of-type(1) > div:nth-of-type(2) > p"
+      }
+    },
+    {
+      "id": "n_05cf8038",
+      "parent_id": "n_9a70e19f",
+      "child_ids": [],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 1416,
+        "y": 39,
+        "width": 0,
+        "height": 0
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "12px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(1) > header > div > div:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_ae9b0d6f",
+      "parent_id": "n_7d3f7c0c",
+      "child_ids": [
+        "n_662193f0",
+        "n_cc990974"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 232,
+        "y": 95,
+        "width": 1208,
+        "height": 299
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "start",
+        "gap": "24px",
+        "padding": "0 24 32 24",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_662193f0",
+      "parent_id": "n_ae9b0d6f",
+      "child_ids": [
+        "n_0c3104ea"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 95,
+        "width": 816,
+        "height": 20
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "32px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_0c3104ea",
+      "parent_id": "n_662193f0",
+      "child_ids": [
+        "n_588711d8",
+        "n_4e250dd6"
+      ],
+      "label": "details",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 95,
+        "width": 816,
+        "height": 20
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details"
+      }
+    },
+    {
+      "id": "n_588711d8",
+      "parent_id": "n_0c3104ea",
+      "child_ids": [
+        "n_aa529565"
+      ],
+      "label": "Handoffs — what the agents wrote",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 95,
+        "width": 816,
+        "height": 20
+      },
+      "text": "Handoffs — what the agents wrote",
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "6px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > summary"
+      }
+    },
+    {
+      "id": "n_aa529565",
+      "parent_id": "n_588711d8",
+      "child_ids": [
+        "n_129cb97c"
+      ],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 98,
+        "width": 14,
+        "height": 14
+      },
+      "style": {
+        "layout": "flex-row",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > summary > span"
+      }
+    },
+    {
+      "id": "n_129cb97c",
+      "parent_id": "n_aa529565",
+      "child_ids": [
+        "n_2767d170"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 98,
+        "width": 14,
+        "height": 14
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > summary > span > svg"
+      }
+    },
+    {
+      "id": "n_2767d170",
+      "parent_id": "n_129cb97c",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 261.25,
+        "y": 101.5,
+        "width": 3.5,
+        "height": 7
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#chevron-right",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > summary > span > svg > use"
+      }
+    },
+    {
+      "id": "n_4e250dd6",
+      "parent_id": "n_0c3104ea",
+      "child_ids": [
+        "n_441d8c54",
+        "n_5850c508"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 115,
+        "width": 816,
+        "height": 112
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "8 0 0 0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div"
+      }
+    },
+    {
+      "id": "n_441d8c54",
+      "parent_id": "n_4e250dd6",
+      "child_ids": [
+        "n_4787ab04",
+        "n_c51a06b4"
+      ],
+      "label": "article",
+      "kind": "section",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 123,
+        "width": 816,
+        "height": 65
+      },
+      "style": {
+        "layout": "flex-row",
+        "gap": "10px",
+        "padding": "10 0 10 14",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > article"
+      }
+    },
+    {
+      "id": "n_4787ab04",
+      "parent_id": "n_441d8c54",
+      "child_ids": [
+        "n_ee84b826"
+      ],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 270,
+        "y": 133,
+        "width": 28,
+        "height": 45
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "8px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > article > span"
+      }
+    },
+    {
+      "id": "n_ee84b826",
+      "parent_id": "n_4787ab04",
+      "child_ids": [],
+      "label": "MD",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 270,
+        "y": 141.5,
+        "width": 28,
+        "height": 28
+      },
+      "text": "MD",
+      "style": {
+        "layout": "grid",
+        "cross_axis_align": "center",
+        "padding": "0",
+        "margin": "0",
+        "border_radius": "3.35544e+07px",
+        "background": "#eac6a4",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > article > span > span"
+      }
+    },
+    {
+      "id": "n_c51a06b4",
+      "parent_id": "n_441d8c54",
+      "child_ids": [
+        "n_7005af86",
+        "n_6b753511"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 308,
+        "y": 133,
+        "width": 764,
+        "height": 45
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > article > div"
+      }
+    },
+    {
+      "id": "n_7005af86",
+      "parent_id": "n_c51a06b4",
+      "child_ids": [
+        "n_c2f16688",
+        "n_3856d5ec",
+        "n_ffa93d82"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 308,
+        "y": 133,
+        "width": 764,
+        "height": 20
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "8px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > article > div > div:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_c2f16688",
+      "parent_id": "n_7005af86",
+      "child_ids": [],
+      "label": "Marieke van Dijk",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 308,
+        "y": 133,
+        "width": 100,
+        "height": 20
+      },
+      "text": "Marieke van Dijk",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > article > div > div:nth-of-type(1) > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_3856d5ec",
+      "parent_id": "n_7005af86",
+      "child_ids": [],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 416,
+        "y": 143,
+        "width": 486,
+        "height": 0
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > article > div > div:nth-of-type(1) > span:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_ffa93d82",
+      "parent_id": "n_7005af86",
+      "child_ids": [],
+      "label": "2026-06-28T08:00:00+00:00",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 910,
+        "y": 135,
+        "width": 162,
+        "height": 16
+      },
+      "text": "2026-06-28T08:00:00+00:00",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > article > div > div:nth-of-type(1) > time"
+      }
+    },
+    {
+      "id": "n_6b753511",
+      "parent_id": "n_c51a06b4",
+      "child_ids": [
+        "n_623804eb"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 308,
+        "y": 157,
+        "width": 764,
+        "height": 21
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "21px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > article > div > div:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_623804eb",
+      "parent_id": "n_6b753511",
+      "child_ids": [],
+      "label": "Accepted earlier: the sticky inspector is the right call for a long handoff.",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 308,
+        "y": 157,
+        "width": 520,
+        "height": 21
+      },
+      "text": "Accepted earlier: the sticky inspector is the right call for a long handoff.",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "21px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > article > div > div:nth-of-type(2) > p"
+      }
+    },
+    {
+      "id": "n_5850c508",
+      "parent_id": "n_4e250dd6",
+      "child_ids": [
+        "n_5c6fc8e8",
+        "n_318c267e"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 188,
+        "width": 816,
+        "height": 39
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "5px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > div"
+      }
+    },
+    {
+      "id": "n_5c6fc8e8",
+      "parent_id": "n_5850c508",
+      "child_ids": [],
+      "label": "Comment",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 188,
+        "width": 816,
+        "height": 14
+      },
+      "text": "Comment",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px",
+        "letter_spacing": "0.44px",
+        "text_transform": "uppercase"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > div > div:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_318c267e",
+      "parent_id": "n_5850c508",
+      "child_ids": [
+        "n_2decaf30"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 207,
+        "width": 816,
+        "height": 20
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "3px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > div > div:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_2decaf30",
+      "parent_id": "n_318c267e",
+      "child_ids": [
+        "n_16e51edc",
+        "n_e6af8968"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 207,
+        "width": 816,
+        "height": 20
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "6px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > div > div:nth-of-type(2) > div"
+      }
+    },
+    {
+      "id": "n_16e51edc",
+      "parent_id": "n_2decaf30",
+      "child_ids": [
+        "n_42c41458"
+      ],
+      "label": "svg",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 256,
+        "y": 210,
+        "width": 14,
+        "height": 14
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > div > div:nth-of-type(2) > div > svg"
+      }
+    },
+    {
+      "id": "n_42c41458",
+      "parent_id": "n_16e51edc",
+      "child_ids": [],
+      "label": "use",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 257.57293701171875,
+        "y": 210.9895782470703,
+        "width": 10.854156494140625,
+        "height": 12.020828247070312
+      },
+      "href": "/themes/custom/bb_theme/dist/assets/icons/sprite.svg#link",
+      "style": {
+        "layout": "none",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > div > div:nth-of-type(2) > div > svg > use"
+      }
+    },
+    {
+      "id": "n_e6af8968",
+      "parent_id": "n_2decaf30",
+      "child_ids": [],
+      "label": "Open comment comment",
+      "kind": "link",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 276,
+        "y": 207,
+        "width": 151,
+        "height": 20
+      },
+      "text": "Open comment comment",
+      "href": "/comment/10",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > details > div > div > div:nth-of-type(2) > div > a"
+      }
+    },
+    {
+      "id": "n_cc990974",
+      "parent_id": "n_ae9b0d6f",
+      "child_ids": [
+        "n_6d66c978"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 1096,
+        "y": 95,
+        "width": 320,
+        "height": 267
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "16px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_6d66c978",
+      "parent_id": "n_cc990974",
+      "child_ids": [
+        "n_6b5be581"
+      ],
+      "label": "aside",
+      "kind": "container",
+      "role": "complementary",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 1096,
+        "y": 95,
+        "width": 320,
+        "height": 267
+      },
+      "style": {
+        "layout": "flex-col",
+        "padding": "16",
+        "margin": "0",
+        "border": "1px solid #ede6d8",
+        "border_radius": "7px",
+        "background": "#fffdf8",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside"
+      }
+    },
+    {
+      "id": "n_6b5be581",
+      "parent_id": "n_6d66c978",
+      "child_ids": [
+        "n_52cee2f4",
+        "n_c98c2d3c"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 1113,
+        "y": 112,
+        "width": 286,
+        "height": 233
+      },
+      "style": {
+        "layout": "flex-col",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div"
+      }
+    },
+    {
+      "id": "n_52cee2f4",
+      "parent_id": "n_6b5be581",
+      "child_ids": [
+        "n_7cfed6b8",
+        "n_a3866fee"
+      ],
+      "label": "section",
+      "kind": "section",
+      "role": "region",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 1113,
+        "y": 112,
+        "width": 286,
+        "height": 119
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "12px",
+        "padding": "0 0 16 0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_7cfed6b8",
+      "parent_id": "n_52cee2f4",
+      "child_ids": [
+        "n_9dad62a0"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 1113,
+        "y": 112,
+        "width": 286,
+        "height": 22
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "12px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_9dad62a0",
+      "parent_id": "n_7cfed6b8",
+      "child_ids": [
+        "n_cb6ff5d0"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 1113,
+        "y": 112,
+        "width": 65.453125,
+        "height": 22
+      },
+      "style": {
+        "layout": "flex-col",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(1) > div"
+      }
+    },
+    {
+      "id": "n_cb6ff5d0",
+      "parent_id": "n_9dad62a0",
+      "child_ids": [],
+      "label": "Reviews",
+      "kind": "heading",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 1113,
+        "y": 112,
+        "width": 65.453125,
+        "height": 22
+      },
+      "text": "Reviews",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "16px",
+        "font_weight": "700",
+        "line_height": "22px",
+        "letter_spacing": "-0.08px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(1) > div > h2"
+      }
+    },
+    {
+      "id": "n_a3866fee",
+      "parent_id": "n_52cee2f4",
+      "child_ids": [
+        "n_64eebd88"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 146,
+        "width": 286,
+        "height": 68
+      },
+      "style": {
+        "layout": "grid",
+        "gap": "12px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_64eebd88",
+      "parent_id": "n_a3866fee",
+      "child_ids": [
+        "n_18d10b44"
+      ],
+      "label": "section",
+      "kind": "section",
+      "role": "region",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 146,
+        "width": 286,
+        "height": 68
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "12px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2) > section"
+      }
+    },
+    {
+      "id": "n_18d10b44",
+      "parent_id": "n_64eebd88",
+      "child_ids": [
+        "n_0da00bc0",
+        "n_d76bbb48"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 146,
+        "width": 286,
+        "height": 68
+      },
+      "style": {
+        "layout": "grid",
+        "gap": "12px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2) > section > div"
+      }
+    },
+    {
+      "id": "n_0da00bc0",
+      "parent_id": "n_18d10b44",
+      "child_ids": [
+        "n_a0bc6f38",
+        "n_247c15f0"
+      ],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 146,
+        "width": 286,
+        "height": 36
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2) > section > div > span"
+      }
+    },
+    {
+      "id": "n_a0bc6f38",
+      "parent_id": "n_0da00bc0",
+      "child_ids": [],
+      "label": "MD",
+      "kind": "text",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 152,
+        "width": 24,
+        "height": 24
+      },
+      "text": "MD",
+      "style": {
+        "layout": "grid",
+        "cross_axis_align": "center",
+        "padding": "0",
+        "margin": "0",
+        "border_radius": "3.35544e+07px",
+        "background": "#eac6a4",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2) > section > div > span > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_247c15f0",
+      "parent_id": "n_0da00bc0",
+      "child_ids": [
+        "n_82e6d4d8",
+        "n_b562270a"
+      ],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1141,
+        "y": 146,
+        "width": 134,
+        "height": 36
+      },
+      "style": {
+        "layout": "flex-col",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "15.6px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2) > section > div > span > span:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_82e6d4d8",
+      "parent_id": "n_247c15f0",
+      "child_ids": [],
+      "label": "Marieke van Dijk",
+      "kind": "text",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1141,
+        "y": 146,
+        "width": 134,
+        "height": 20
+      },
+      "text": "Marieke van Dijk",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "500",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2) > section > div > span > span:nth-of-type(2) > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_b562270a",
+      "parent_id": "n_247c15f0",
+      "child_ids": [],
+      "label": "Sun, 28 Jun 2026 - 12:00",
+      "kind": "text",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1141,
+        "y": 166,
+        "width": 134,
+        "height": 16
+      },
+      "text": "Sun, 28 Jun 2026 - 12:00",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2) > section > div > span > span:nth-of-type(2) > span:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_d76bbb48",
+      "parent_id": "n_18d10b44",
+      "child_ids": [
+        "n_4d9802e8"
+      ],
+      "label": "section",
+      "kind": "section",
+      "role": "region",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 194,
+        "width": 286,
+        "height": 20
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "12px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2) > section > div > section"
+      }
+    },
+    {
+      "id": "n_4d9802e8",
+      "parent_id": "n_d76bbb48",
+      "child_ids": [
+        "n_ef9acfc8"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 194,
+        "width": 286,
+        "height": 20
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "start",
+        "gap": "12px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2) > section > div > section > div"
+      }
+    },
+    {
+      "id": "n_ef9acfc8",
+      "parent_id": "n_4d9802e8",
+      "child_ids": [
+        "n_4fdc3360"
+      ],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 194,
+        "width": 70,
+        "height": 20
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0 8",
+        "margin": "0",
+        "border_radius": "7px",
+        "background": "#efe9de",
+        "foreground": "#3d3224",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2) > section > div > section > div > span"
+      }
+    },
+    {
+      "id": "n_4fdc3360",
+      "parent_id": "n_ef9acfc8",
+      "child_ids": [],
+      "label": "Accepted",
+      "kind": "text",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1121,
+        "y": 197,
+        "width": 54,
+        "height": 14
+      },
+      "text": "Accepted",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#3d3224",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(1) > div:nth-of-type(2) > section > div > section > div > span > span"
+      }
+    },
+    {
+      "id": "n_c98c2d3c",
+      "parent_id": "n_6b5be581",
+      "child_ids": [
+        "n_8ac4d10c",
+        "n_4a2ff37c"
+      ],
+      "label": "section",
+      "kind": "section",
+      "role": "region",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 231,
+        "width": 286,
+        "height": 114
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "12px",
+        "padding": "16 0 0 0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_8ac4d10c",
+      "parent_id": "n_c98c2d3c",
+      "child_ids": [
+        "n_a34ceb34"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 247,
+        "width": 286,
+        "height": 22
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "12px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_a34ceb34",
+      "parent_id": "n_8ac4d10c",
+      "child_ids": [
+        "n_6611b3ae"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 247,
+        "width": 82.203125,
+        "height": 22
+      },
+      "style": {
+        "layout": "flex-col",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(1) > div"
+      }
+    },
+    {
+      "id": "n_6611b3ae",
+      "parent_id": "n_a34ceb34",
+      "child_ids": [],
+      "label": "Properties",
+      "kind": "heading",
+      "heading_context": "Reviews",
+      "bbox": {
+        "x": 1113,
+        "y": 247,
+        "width": 82.203125,
+        "height": 22
+      },
+      "text": "Properties",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "16px",
+        "font_weight": "700",
+        "line_height": "22px",
+        "letter_spacing": "-0.08px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(1) > div > h2"
+      }
+    },
+    {
+      "id": "n_4a2ff37c",
+      "parent_id": "n_c98c2d3c",
+      "child_ids": [
+        "n_b8abfa98"
+      ],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1113,
+        "y": 281,
+        "width": 286,
+        "height": 64
+      },
+      "style": {
+        "layout": "grid",
+        "gap": "12px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_b8abfa98",
+      "parent_id": "n_4a2ff37c",
+      "child_ids": [
+        "n_40c1fce0",
+        "n_cdaedbc8"
+      ],
+      "label": "ul",
+      "kind": "list",
+      "role": "list",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1113,
+        "y": 281,
+        "width": 286,
+        "height": 64
+      },
+      "style": {
+        "layout": "flex-col",
+        "gap": "0px",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul"
+      }
+    },
+    {
+      "id": "n_40c1fce0",
+      "parent_id": "n_b8abfa98",
+      "child_ids": [
+        "n_2732b3c8",
+        "n_f3dddccc",
+        "n_7bbc8b36"
+      ],
+      "label": "li",
+      "kind": "list-item",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1113,
+        "y": 281,
+        "width": 286,
+        "height": 32
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px 8px",
+        "padding": "4 0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_2732b3c8",
+      "parent_id": "n_40c1fce0",
+      "child_ids": [],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1113,
+        "y": 289,
+        "width": 4,
+        "height": 16
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "border_radius": "5px",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(1) > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_f3dddccc",
+      "parent_id": "n_40c1fce0",
+      "child_ids": [
+        "n_6a9ca744"
+      ],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1113,
+        "y": 285,
+        "width": 96,
+        "height": 24
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "24px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(1) > span:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_6a9ca744",
+      "parent_id": "n_f3dddccc",
+      "child_ids": [],
+      "label": "Assignee",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1113,
+        "y": 285,
+        "width": 96,
+        "height": 24
+      },
+      "text": "Assignee",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "24px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(1) > span:nth-of-type(2) > span"
+      }
+    },
+    {
+      "id": "n_7bbc8b36",
+      "parent_id": "n_40c1fce0",
+      "child_ids": [
+        "n_ee3f5226"
+      ],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1217,
+        "y": 287,
+        "width": 182,
+        "height": 20
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(1) > span:nth-of-type(3)"
+      }
+    },
+    {
+      "id": "n_ee3f5226",
+      "parent_id": "n_7bbc8b36",
+      "child_ids": [
+        "n_f9690a78"
+      ],
+      "label": "Christian Wiedemann",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1213,
+        "y": 283,
+        "width": 186,
+        "height": 28
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "4",
+        "margin": "-4 0 -4 -4",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(1) > span:nth-of-type(3) > span"
+      }
+    },
+    {
+      "id": "n_f9690a78",
+      "parent_id": "n_ee3f5226",
+      "child_ids": [],
+      "label": "Christian Wiedemann",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1217,
+        "y": 287,
+        "width": 126,
+        "height": 20
+      },
+      "text": "Christian Wiedemann",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(1) > span:nth-of-type(3) > span > span"
+      }
+    },
+    {
+      "id": "n_cdaedbc8",
+      "parent_id": "n_b8abfa98",
+      "child_ids": [
+        "n_7c7afce8",
+        "n_ce37f9e2",
+        "n_5d885920"
+      ],
+      "label": "li",
+      "kind": "list-item",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1113,
+        "y": 313,
+        "width": 286,
+        "height": 32
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px 8px",
+        "padding": "4 0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_7c7afce8",
+      "parent_id": "n_cdaedbc8",
+      "child_ids": [],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1113,
+        "y": 321,
+        "width": 4,
+        "height": 16
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "border_radius": "5px",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(2) > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_ce37f9e2",
+      "parent_id": "n_cdaedbc8",
+      "child_ids": [
+        "n_d5602708"
+      ],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1113,
+        "y": 317,
+        "width": 96,
+        "height": 24
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "24px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(2) > span:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_d5602708",
+      "parent_id": "n_ce37f9e2",
+      "child_ids": [],
+      "label": "Reviewers",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1113,
+        "y": 317,
+        "width": 96,
+        "height": 24
+      },
+      "text": "Reviewers",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "24px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(2) > span:nth-of-type(2) > span"
+      }
+    },
+    {
+      "id": "n_5d885920",
+      "parent_id": "n_cdaedbc8",
+      "child_ids": [
+        "n_0beb7a86"
+      ],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1217,
+        "y": 319,
+        "width": 182,
+        "height": 20
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(2) > span:nth-of-type(3)"
+      }
+    },
+    {
+      "id": "n_0beb7a86",
+      "parent_id": "n_5d885920",
+      "child_ids": [
+        "n_a57a7d88"
+      ],
+      "label": "Sven Gruber",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1213,
+        "y": 315,
+        "width": 186,
+        "height": 28
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "4",
+        "margin": "-4 0 -4 -4",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(2) > span:nth-of-type(3) > span"
+      }
+    },
+    {
+      "id": "n_a57a7d88",
+      "parent_id": "n_0beb7a86",
+      "child_ids": [],
+      "label": "Sven Gruber",
+      "kind": "text",
+      "heading_context": "Properties",
+      "bbox": {
+        "x": 1217,
+        "y": 319,
+        "width": 75,
+        "height": 20
+      },
+      "text": "Sven Gruber",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside > div > section:nth-of-type(2) > div:nth-of-type(2) > ul > li:nth-of-type(2) > span:nth-of-type(3) > span > span"
+      }
+    },
+    {
+      "id": "n_80e0b238",
+      "parent_id": "n_f6653334",
+      "child_ids": [
+        "n_9d300300"
+      ],
+      "label": "footer",
+      "kind": "container",
+      "role": "contentinfo",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 232,
+        "y": 1572,
+        "width": 1208,
+        "height": 28
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > footer"
+      }
+    },
+    {
+      "id": "n_9d300300",
+      "parent_id": "n_80e0b238",
+      "child_ids": [
+        "n_edb8b07a"
+      ],
+      "label": "div",
+      "kind": "container",
+      "role": "status",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 232,
+        "y": 1572,
+        "width": 1208,
+        "height": 28
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "8px",
+        "padding": "0 12",
+        "margin": "0",
+        "border": "1px 0px 0px solid #e0d6c4",
+        "background": "#f7f2e8",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > footer > div"
+      }
+    },
+    {
+      "id": "n_edb8b07a",
+      "parent_id": "n_9d300300",
+      "child_ids": [
+        "n_f02a6a88"
+      ],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 244,
+        "y": 1576.5,
+        "width": 1184,
+        "height": 20
+      },
+      "style": {
+        "layout": "flex-row",
+        "main_axis_align": "start",
+        "cross_axis_align": "center",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > footer > div > span"
+      }
+    },
+    {
+      "id": "n_f02a6a88",
+      "parent_id": "n_edb8b07a",
+      "child_ids": [
+        "n_44c00078",
+        "n_603f5eec",
+        "n_11c38570"
+      ],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 244,
+        "y": 1576.5,
+        "width": 206,
+        "height": 20
+      },
+      "style": {
+        "layout": "flex-row",
+        "cross_axis_align": "center",
+        "gap": "4px",
+        "padding": "0 8",
+        "margin": "0",
+        "border_radius": "7px",
+        "background": "#efe9de",
+        "foreground": "#3d3224",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > footer > div > span > span"
+      }
+    },
+    {
+      "id": "n_44c00078",
+      "parent_id": "n_f02a6a88",
+      "child_ids": [],
+      "label": "span",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 252,
+        "y": 1582.5,
+        "width": 8,
+        "height": 8
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "border_radius": "3.35544e+07px",
+        "background": "#8a7860",
+        "foreground": "#3d3224",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > footer > div > span > span > span:nth-of-type(1)"
+      }
+    },
+    {
+      "id": "n_603f5eec",
+      "parent_id": "n_f02a6a88",
+      "child_ids": [],
+      "label": "Auto-refresh on",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 264,
+        "y": 1579.5,
+        "width": 90,
+        "height": 14
+      },
+      "text": "Auto-refresh on",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#3d3224",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > footer > div > span > span > span:nth-of-type(2)"
+      }
+    },
+    {
+      "id": "n_11c38570",
+      "parent_id": "n_f02a6a88",
+      "child_ids": [],
+      "label": "updated 4s ago",
+      "kind": "text",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 358,
+        "y": 1579.5,
+        "width": 84,
+        "height": 14
+      },
+      "text": "updated 4s ago",
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#63584a",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "11px",
+        "font_weight": "600",
+        "line_height": "14px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > footer > div > span > span > span:nth-of-type(3)"
+      }
+    },
+    {
+      "id": "n_b0a5ac58",
+      "parent_id": "n_bb9f956a",
+      "child_ids": [],
+      "label": "div",
+      "kind": "container",
+      "heading_context": "BB-142 · Add designbook entity view-mode for bb_ticket",
+      "bbox": {
+        "x": 1440,
+        "y": 0,
+        "width": 0,
+        "height": 1600
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(5) > div > div:nth-of-type(3)"
+      }
+    },
+    {
+      "id": "n_76abddf4",
+      "parent_id": "n_6443d400",
+      "child_ids": [],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 0,
+        "y": 1600,
+        "width": 1440,
+        "height": 0
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(7)"
+      }
+    },
+    {
+      "id": "n_eee4d680",
+      "parent_id": "n_6443d400",
+      "child_ids": [],
+      "label": "div",
+      "kind": "container",
+      "bbox": {
+        "x": 0,
+        "y": 1600,
+        "width": 1440,
+        "height": 0
+      },
+      "style": {
+        "layout": "stack",
+        "padding": "0",
+        "margin": "0",
+        "background": "",
+        "foreground": "#2b2116",
+        "font_family": "\"Spline Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "font_size": "13px",
+        "font_weight": "400",
+        "line_height": "20px"
+      },
+      "source": {
+        "locator": "body > div:nth-of-type(8)"
+      }
+    }
+  ],
+  "font_faces": [
+    {
+      "family": "Spline Sans",
+      "weight": "300 700",
+      "style": "normal",
+      "urls": [
+        "http://localhost:6006/css/fonts/spline-sans.woff2"
+      ]
+    },
+    {
+      "family": "Bricolage Grotesque",
+      "weight": "200 800",
+      "style": "normal",
+      "urls": [
+        "http://localhost:6006/css/fonts/bricolage-grotesque.woff2"
+      ]
+    }
+  ]
+}

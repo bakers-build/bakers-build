@@ -56,6 +56,17 @@ final class BbTicketPropertyGroupSource extends SourcePluginBase implements Cont
       '#default_value' => $this->getSetting('group') ?? 'effort',
       '#required' => TRUE,
     ];
+    // The parts let a display wrap the rows and a view in one collapsible.
+    $form['part'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Part'),
+      '#options' => [
+        'block' => $this->t('Collapsible block'),
+        'label' => $this->t('Label'),
+        'rows' => $this->t('Rows'),
+      ],
+      '#default_value' => $this->getSetting('part') ?? 'block',
+    ];
     return $form;
   }
 
@@ -68,7 +79,12 @@ final class BbTicketPropertyGroupSource extends SourcePluginBase implements Cont
     if ($ticket === NULL || !isset(TicketInspectorRows::GROUPS[$group])) {
       return [];
     }
-    $build = $this->inspectorRows->groupBlock($group, $this->inspectorRows->build($ticket), $ticket);
+    $rows = $this->inspectorRows->build($ticket);
+    $build = match ($this->getSetting('part') ?? 'block') {
+      'label' => $this->inspectorRows->groupLabel($group, $rows),
+      'rows' => $this->inspectorRows->groupRows($group, $rows),
+      default => $this->inspectorRows->groupBlock($group, $rows),
+    };
     CacheableMetadata::createFromRenderArray($build)
       ->addCacheableDependency($ticket)
       ->addCacheContexts(['user'])
