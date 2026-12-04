@@ -4,8 +4,8 @@ name: "Danger Action"
 status: stable
 group: Layout
 description: >-
-  One irreversible action inside a danger zone: what the action does on the
-  left, its button on the right, wrapping under the text on a narrow column.
+  One irreversible action inside a danger zone, in its own box framed in the
+  danger role: what the action does on the left, its button on the right, wrapping under the text on a narrow column.
   A danger zone renders its first row itself and takes any further ones in its
   `actions` slot.
 provider: bb_theme
