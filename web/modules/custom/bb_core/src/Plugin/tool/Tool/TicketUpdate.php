@@ -446,12 +446,7 @@ final class TicketUpdate extends ToolBase {
       throw new \InvalidArgumentException('Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments to add, referenced tickets to add or blockers to add or remove.');
     }
     $this->assertDisjointLists($given);
-    // Closed tickets take only estimate and origin; say why before the access
-    // check, and refuse the whole call so nothing is saved.
-    if ($this->readableTicket($values['ticket'])->isClosed()
-      && array_diff_key($given, array_flip(['time_estimate', 'origin'])) !== []) {
-      throw new \InvalidArgumentException(sprintf('Ticket %s is closed and can no longer be changed.', $values['ticket']));
-    }
+    $this->assertChangeableWhenClosed($values['ticket'], $given);
     $ticket = $this->writableTicket($values['ticket'], array_values(array_intersect_key(self::FIELDS, $given)));
     if (isset($given['description'])) {
       TicketWriteBudget::check($given['description']);
@@ -521,6 +516,23 @@ final class TicketUpdate extends ToolBase {
       'referenced_tickets' => array_map(static fn (BbTicketInterface $ref) => $ref->getIdentifier(), $saved->getReferencedTickets()),
       'blocked_by' => $this->blockers($saved),
     ]);
+  }
+
+  /**
+   * Refuses a closed ticket any input but estimate and origin, as a whole.
+   *
+   * Says why before the access check, and before anything is saved.
+   *
+   * @param string $identifier
+   *   The ticket identifier or UUID.
+   * @param array<string, mixed> $given
+   *   The supplied update inputs.
+   */
+  private function assertChangeableWhenClosed(string $identifier, array $given): void {
+    if ($this->readableTicket($identifier)->isClosed()
+      && array_diff_key($given, array_flip(['time_estimate', 'origin'])) !== []) {
+      throw new \InvalidArgumentException(sprintf('Ticket %s is closed and can no longer be changed.', $identifier));
+    }
   }
 
   /**
