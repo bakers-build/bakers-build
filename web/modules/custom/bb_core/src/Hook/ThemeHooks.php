@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Hook;
 
 use Drupal\Core\Asset\AssetQueryStringInterface;
+use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Render\Element;
 
@@ -19,8 +20,19 @@ use Drupal\Core\Render\Element;
  */
 final class ThemeHooks {
 
+  /**
+   * The PNG app icon, rendered from logo.svg.
+   */
+  public const ICON_PNG = 'themes/custom/bb_theme/icon-192.png';
+
+  /**
+   * The apple-touch icon, rendered from logo.svg.
+   */
+  public const APPLE_TOUCH_ICON = 'themes/custom/bb_theme/apple-touch-icon.png';
+
   public function __construct(
     private readonly AssetQueryStringInterface $assetQueryString,
+    private readonly FileUrlGeneratorInterface $fileUrlGenerator,
   ) {
   }
 
@@ -104,6 +116,29 @@ final class ThemeHooks {
     ], TRUE)) {
       $uri .= '?v=' . $this->assetQueryString->get();
     }
+  }
+
+  /**
+   * Links the PNG and apple-touch icons in every page head.
+   *
+   * @param array<string, mixed> $attachments
+   *   The page attachments.
+   */
+  #[Hook('page_attachments')]
+  public function pageAttachments(array &$attachments): void {
+    $attachments['#attached']['html_head_link'][] = [[
+      'rel' => 'icon',
+      'type' => 'image/png',
+      'sizes' => '192x192',
+      'href' => $this->fileUrlGenerator->generateString(self::ICON_PNG),
+    ],
+    ];
+    $attachments['#attached']['html_head_link'][] = [[
+      'rel' => 'apple-touch-icon',
+      'sizes' => '180x180',
+      'href' => $this->fileUrlGenerator->generateString(self::APPLE_TOUCH_ICON),
+    ],
+    ];
   }
 
 }
