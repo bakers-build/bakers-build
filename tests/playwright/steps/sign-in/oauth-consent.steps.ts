@@ -81,20 +81,33 @@ Given('an OAuth client registered itself with the redirect URI {string}', async 
   await register(page, redirectUri);
 });
 
-When("I open the client's authorization request", async ({ page }) => {
+async function openAuthorizationRequest(page: import('@playwright/test').Page, scope: string): Promise<void> {
   state = base64url(randomBytes(16));
   verifier = base64url(randomBytes(32));
   const query = new URLSearchParams({
     response_type: 'code',
     client_id: client!.id,
     redirect_uri: client!.redirectUri,
-    scope: 'bb:session',
+    scope,
     state,
     code_challenge: base64url(createHash('sha256').update(verifier).digest()),
     code_challenge_method: 'S256',
   });
   await page.goto(`/oauth/authorize?${query}`);
   await expect(page.getByRole('button', { name: 'Allow' })).toBeVisible();
+}
+
+When("I open the client's authorization request", async ({ page }) => {
+  await openAuthorizationRequest(page, 'bb:session');
+});
+
+When("I open the client's authorization request for every advertised scope", async ({ page }) => {
+  // A dynamically registered client may copy the discovery document's scope list as is.
+  const metadata = await page.request.get('/.well-known/oauth-authorization-server');
+  expect(metadata.status()).toBe(200);
+  const scopes: string[] = (await metadata.json()).scopes_supported;
+  expect(scopes).toContain('bb:session');
+  await openAuthorizationRequest(page, scopes.join(' '));
 });
 
 When('I answer the consent with {string}', async ({ page }, answer: string) => {
