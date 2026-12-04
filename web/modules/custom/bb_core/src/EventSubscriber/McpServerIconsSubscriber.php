@@ -16,7 +16,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 /**
  * Announces the bakers logo in the MCP server info icons.
  *
- * mcp_server's final factory sets the server info without icons, so the
+ * The final mcp_server factory sets the server info without icons, so the
  * initialize result is rebuilt here with every other field kept.
  */
 final class McpServerIconsSubscriber implements EventSubscriberInterface {

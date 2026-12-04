@@ -58,9 +58,12 @@ final class McpServerIconsSubscriberTest extends KernelTestBase {
     $out = $response->result;
     self::assertInstanceOf(InitializeResult::class, $out);
     self::assertSame($capabilities, $out->capabilities);
-    self::assertSame(['instr', ['m' => 1], ProtocolVersion::V2025_06_18], [$out->instructions, $out->meta, $out->protocolVersion]);
+    self::assertSame('instr', $out->instructions);
+    self::assertSame(['m' => 1], $out->meta);
+    self::assertSame(ProtocolVersion::V2025_06_18, $out->protocolVersion);
     $info = $out->serverInfo;
-    self::assertSame(['n', '1', 'd', 'https://w', 't'], [$info->name, $info->version, $info->description, $info->websiteUrl, $info->title]);
+    self::assertSame(['n', '1', 'd'], [$info->name, $info->version, $info->description]);
+    self::assertSame(['https://w', 't'], [$info->websiteUrl, $info->title]);
     self::assertCount(2, $info->icons ?? []);
     [$png, $svg] = $info->icons;
     self::assertSame(['image/png', ['192x192']], [$png->mimeType, $png->sizes]);

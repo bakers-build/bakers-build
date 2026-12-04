@@ -31,11 +31,7 @@ final class AppIconHeadLinksTest extends KernelTestBase {
    * An anonymous page carries both icon links with generated URLs.
    */
   public function testHeadLinks(): void {
-    $attachments = [];
-    $this->container->get('module_handler')->invokeAllWith('page_attachments', function (callable $hook) use (&$attachments): void {
-      $hook($attachments);
-    });
-    $links = array_column($attachments['#attached']['html_head_link'] ?? [], 0);
+    $links = array_column($this->pageAttachments()['#attached']['html_head_link'] ?? [], 0);
     $urls = $this->container->get('file_url_generator');
 
     self::assertContains([
@@ -49,6 +45,20 @@ final class AppIconHeadLinksTest extends KernelTestBase {
       'sizes' => '180x180',
       'href' => $urls->generateString('themes/custom/bb_theme/apple-touch-icon.png'),
     ], $links);
+  }
+
+  /**
+   * The attachments the modules add to a page.
+   *
+   * @return array<string, mixed>
+   *   The page attachments.
+   */
+  private function pageAttachments(): array {
+    $attachments = [];
+    $this->container->get('module_handler')->invokeAllWith('page_attachments', function (callable $hook) use (&$attachments): void {
+      $hook($attachments);
+    });
+    return $attachments;
   }
 
 }
