@@ -78,7 +78,7 @@ Native columns describe adapter integration; runtime columns describe the outer 
 | Pi | Not integrated: no Bakers OS sandbox | Not integrated | Not prepared: dispatch fails | Not integrated | Not prepared: dispatch fails; needs own image | Not prepared: dispatch fails; needs own image |
 | Kimi | Not integrated: no permissions policy | Not integrated | Not prepared: dispatch fails | Not integrated | Not prepared: dispatch fails; needs own image | Not prepared: dispatch fails; needs own image |
 
-**Windows / WSL2: Unverified for the complete bakers.build chain.** Upstream support alone does not establish support here. The outer Bubblewrap backend targets Linux only.
+**Windows / WSL2: Experimental.** Inside a WSL2 distribution, a ticket run with herdr and Claude started on the `system` runtime and in `runtime-bwrap` on Windows 11; other agents and `runtime-docker` are not checked there. Native Windows is not supported. Setup and limits: [Compatibility](/get-started/compatibility#windows-through-wsl2).
 
 Grok's MCP deny-rule enforcement, macOS managed profiles and unattended container execution remain unverified. Native prerequisites are listed in [Run security](/provision/security/execution#sandbox-prerequisites).
 

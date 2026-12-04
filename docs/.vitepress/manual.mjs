@@ -30,6 +30,7 @@ export const SIDEBAR = {
   "/get-started/": [
     group("Start here", [
       ["Overview", "/get-started/"],
+      ["Compatibility", "/get-started/compatibility"],
       ["Use your client", "/get-started/use-your-client"],
       ["Prepare your project", "/get-started/connect-a-project"],
       ["Run the first ticket", "/get-started/run-the-first-ticket"],
