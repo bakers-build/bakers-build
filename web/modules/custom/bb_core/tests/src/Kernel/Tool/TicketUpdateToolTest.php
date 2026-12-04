@@ -774,6 +774,95 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
   }
 
   /**
+   * A closed ticket takes estimate and origin and stays closed, without a run.
+   */
+  public function testClosedTicketAcceptsEstimateAndOrigin(): void {
+    $ticket = $this->ticket('TU-C1', ['state' => 'done']);
+    $closed_date = $this->reload($ticket)->get('closed_date')->value;
+    self::assertNotEmpty($closed_date);
+    $update = fn (array $values): array => $this->outputs($this->runTool('bakers_ticket_update', ['ticket' => $ticket->getIdentifier()] + $values));
+
+    $out = $update(['time_estimate' => 23400, 'origin' => 'https://github.com/acme/app/issues/7']);
+    self::assertSame(23400, $out['time_estimate']);
+    self::assertSame('https://github.com/acme/app/issues/7', $out['origin']);
+    $out = $update(['time_estimate' => 7200, 'origin' => 'https://jira.example.com/browse/LE-7']);
+    self::assertSame(7200, $out['time_estimate']);
+    self::assertSame('https://jira.example.com/browse/LE-7', $out['origin']);
+    $stored = $this->reload($ticket);
+    self::assertSame('7200', (string) $stored->get('time_estimate')->value);
+    self::assertSame('https://jira.example.com/browse/LE-7', $stored->get('origin')->value);
+    $out = $update(['time_estimate' => 0, 'origin' => '']);
+    self::assertNull($out['time_estimate']);
+    self::assertNull($out['origin']);
+
+    $stored = $this->reload($ticket);
+    self::assertTrue($stored->get('time_estimate')->isEmpty());
+    self::assertTrue($stored->get('origin')->isEmpty());
+    self::assertSame('done', $stored->get('state')->value);
+    self::assertTrue($stored->isClosed());
+    self::assertSame($closed_date, $stored->get('closed_date')->value);
+    self::assertSame('TU-C1', $stored->label());
+    self::assertSame([], $this->container->get('entity_type.manager')->getStorage('bb_run')->loadByProperties(['ticket_id' => $ticket->id()]));
+  }
+
+  /**
+   * Any other input beside estimate or origin refuses the whole call.
+   */
+  public function testClosedTicketRefusesMixedCall(): void {
+    $ticket = $this->ticket('TU-C2', ['state' => 'done']);
+    $this->assertFailure($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'time_estimate' => 3600,
+      'origin' => 'https://github.com/acme/app/issues/7',
+      'title' => 'Rewritten history',
+    ]), sprintf('Ticket %s is closed and can no longer be changed.', $ticket->getIdentifier()));
+    $stored = $this->reload($ticket);
+    self::assertTrue($stored->get('time_estimate')->isEmpty());
+    self::assertTrue($stored->get('origin')->isEmpty());
+    self::assertSame('TU-C2', $stored->label());
+  }
+
+  /**
+   * A closed ticket validates estimate and origin like an open one.
+   */
+  public function testClosedTicketValidatesLikeAnOpenOne(): void {
+    $ticket = $this->ticket('TU-C3', [
+      'state' => 'done',
+      'time_estimate' => 3600,
+      'origin' => 'https://github.com/acme/app/issues/7',
+    ]);
+    $this->assertFailure($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'time_estimate' => -1,
+    ]), 'Time estimate must be whole seconds from 0 to 2147483647; 0 clears it.');
+    foreach (['ftp://x/1', 'https://example.com/' . str_repeat('a', 2029)] as $url) {
+      $this->assertFailure($this->runTool('bakers_ticket_update', [
+        'ticket' => $ticket->getIdentifier(),
+        'origin' => $url,
+      ]), 'Origin must be a full http or https URL of at most 2048 characters.');
+    }
+    $stored = $this->reload($ticket);
+    self::assertSame('3600', (string) $stored->get('time_estimate')->value);
+    self::assertSame('https://github.com/acme/app/issues/7', $stored->get('origin')->value);
+  }
+
+  /**
+   * A reader who may view but not edit a closed ticket sets neither field.
+   */
+  public function testViewOnlyAccountCannotSetEstimateOnClosedTicket(): void {
+    $ticket = $this->ticket('TU-C4', ['state' => 'done']);
+    $this->actAsReader();
+    $this->assertFailure($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'time_estimate' => 3600,
+      'origin' => 'https://github.com/acme/app/issues/7',
+    ]), 'You may not change');
+    $stored = $this->reload($ticket);
+    self::assertTrue($stored->get('time_estimate')->isEmpty());
+    self::assertTrue($stored->get('origin')->isEmpty());
+  }
+
+  /**
    * Referenced tickets are added by identifier or UUID, each one only once.
    */
   public function testAddsReferencedTicketsKeepingExisting(): void {

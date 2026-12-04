@@ -30,7 +30,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'bakers_ticket_update',
   label: new TranslatableMarkup('Update a ticket'),
-  description: new TranslatableMarkup('Changes an open ticket’s title, description (Markdown, replaced whole), conductor, assignee (a user UUID, empty to clear), labels (added or removed by name, every other one kept), frozen flag, priority (1 High, 2 Medium, 3 Low, 0 to clear; any other value saves nothing), time estimate (seconds, 0 to clear; a negative value saves nothing), origin (the source issue’s absolute http or https URL, empty to clear; any other value saves nothing), reviewers (added or removed by user UUID), links (upserted by exact URI or removed), environments and referenced tickets (both add-only, existing ones kept), blockers (added or removed by ticket identifier or UUID; an added blocker must be a readable, open ticket of the same project that creates no cycle, else nothing is saved); fields left out keep their values. A closed ticket can no longer be changed. Setting a conductor dispatches a run on the ticket’s current state and fills an empty assignee with the conductor’s owner, also after the assignee is cleared; changing the assignee keeps the conductor. Returns the saved values.'),
+  description: new TranslatableMarkup('Changes an open ticket’s title, description (Markdown, replaced whole), conductor, assignee (a user UUID, empty to clear), labels (added or removed by name, every other one kept), frozen flag, priority (1 High, 2 Medium, 3 Low, 0 to clear; any other value saves nothing), time estimate (seconds, 0 to clear; a negative value saves nothing), origin (the source issue’s absolute http or https URL, empty to clear; any other value saves nothing), reviewers (added or removed by user UUID), links (upserted by exact URI or removed), environments and referenced tickets (both add-only, existing ones kept), blockers (added or removed by ticket identifier or UUID; an added blocker must be a readable, open ticket of the same project that creates no cycle, else nothing is saved); fields left out keep their values. A closed ticket accepts only time estimate and origin; any other input refuses the whole call. Setting a conductor dispatches a run on the ticket’s current state and fills an empty assignee with the conductor’s owner, also after the assignee is cleared; changing the assignee keeps the conductor. Returns the saved values.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   permission: 'view bb_ticket',
@@ -446,10 +446,7 @@ final class TicketUpdate extends ToolBase {
       throw new \InvalidArgumentException('Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments to add, referenced tickets to add or blockers to add or remove.');
     }
     $this->assertDisjointLists($given);
-    // Closed tickets deny every field edit; say why before the access check.
-    if ($this->readableTicket($values['ticket'])->isClosed()) {
-      throw new \InvalidArgumentException(sprintf('Ticket %s is closed and can no longer be changed.', $values['ticket']));
-    }
+    $this->assertChangeableWhenClosed($values['ticket'], $given);
     $ticket = $this->writableTicket($values['ticket'], array_values(array_intersect_key(self::FIELDS, $given)));
     if (isset($given['description'])) {
       TicketWriteBudget::check($given['description']);
@@ -519,6 +516,23 @@ final class TicketUpdate extends ToolBase {
       'referenced_tickets' => array_map(static fn (BbTicketInterface $ref) => $ref->getIdentifier(), $saved->getReferencedTickets()),
       'blocked_by' => $this->blockers($saved),
     ]);
+  }
+
+  /**
+   * Refuses a closed ticket any input but estimate and origin, as a whole.
+   *
+   * Says why before the access check, and before anything is saved.
+   *
+   * @param string $identifier
+   *   The ticket identifier or UUID.
+   * @param array<string, mixed> $given
+   *   The supplied update inputs.
+   */
+  private function assertChangeableWhenClosed(string $identifier, array $given): void {
+    if ($this->readableTicket($identifier)->isClosed()
+      && array_diff_key($given, array_flip(['time_estimate', 'origin'])) !== []) {
+      throw new \InvalidArgumentException(sprintf('Ticket %s is closed and can no longer be changed.', $identifier));
+    }
   }
 
   /**

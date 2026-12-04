@@ -37,18 +37,6 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
   ];
 
   /**
-   * Fields still writable on a closed ticket, keyed by `cleaned_up`.
-   *
-   * The reaper's cleanup fields.
-   *
-   * @var array<int, array<string>>
-   */
-  private const CLOSED_WRITABLE_FIELDS = [
-    0 => ['cleaned_up', 'metrics'],
-    1 => ['cleaned_up'],
-  ];
-
-  /**
    * Constructs a BbTicketAccessControlHandler.
    *
    * @param \Drupal\Core\Entity\EntityTypeInterface $entity_type
@@ -272,7 +260,8 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
    * On ANY terminal ticket written OUTSIDE any active run's scope — `done`,
    * `cancelled`, or any other no-exit state a workflow declares — a
    * session-scoped writer may only touch `cleaned_up`, and `metrics` until
-   * teardown (isClosedWritable()). `closed`,
+   * teardown (ClosedTicketFields::isWritable()). The estimate and origin take
+   * the account's ordinary update right instead. `closed`,
    * `closed_date` and `cleaned_up_date` are stamped by BbTicket::preSave(),
    * so no client writes them. In-scope run writes are unaffected and defer to
    * the parent handler.
@@ -297,7 +286,17 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
       return NULL;
     }
     assert($ticket instanceof BbTicketInterface);
-    if (!$this->isClosedWritable($field_definition, $ticket)) {
+    $field = $field_definition->getName();
+    // The wind-up grant does not reach these: the account's own right does.
+    if (ClosedTicketFields::isEditable($field, $this->isTerminal($ticket))) {
+      $ordinary = parent::checkAccess($ticket, 'update', $account);
+      return AccessResult::allowedIf($ordinary->isAllowed())
+        ->addCacheableDependency($ordinary)
+        ->setCacheMaxAge(0)
+        ->cachePerUser()
+        ->addCacheableDependency($ticket);
+    }
+    if (!ClosedTicketFields::isWritable($field, $ticket)) {
       return AccessResult::forbidden('A terminal ticket may only receive its cleanup fields outside a run scope.')
         ->setCacheMaxAge(0)
         ->cachePerUser()
@@ -310,14 +309,15 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
   }
 
   /**
-   * Freezes a closed ticket: no field may be edited, whoever asks.
+   * Freezes a closed ticket: no other field may be edited, whoever asks.
    *
    * Keyed on the stored `closed` flag, not the in-memory state, so an illegal
    * transition into a terminal state still fails validation. `cleaned_up`
-   * (and `metrics` until teardown) stays writable for the reaper. An account
-   * with `administer bakers` may edit `state` while the current state is still
-   * non-terminal, so a legacy closed intermediate row can be corrected; the
-   * save then cancels it.
+   * (and `metrics` until teardown) stays writable for the reaper; the
+   * estimate and origin of a terminal ticket fall through to the ordinary
+   * gates. An account with `administer bakers` may edit `state` while the
+   * current state is still non-terminal, so a legacy closed intermediate row
+   * can be corrected; the save then cancels it.
    *
    * @return \Drupal\Core\Access\AccessResultInterface|null
    *   Forbidden for every other field of a closed ticket; NULL otherwise.
@@ -326,7 +326,7 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
     $ticket = $items?->getEntity();
     if ($operation !== 'edit' || !$ticket instanceof BbTicketInterface || $ticket->isNew()
       || !$ticket->isClosed()
-      || $this->isClosedWritable($field_definition, $ticket)) {
+      || ClosedTicketFields::isOpen($field_definition->getName(), $ticket, $this->isTerminal($ticket))) {
       return NULL;
     }
     if ($field_definition->getName() === 'state'
@@ -335,16 +335,6 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
       return NULL;
     }
     return AccessResult::forbidden('A closed ticket can no longer be edited.')->addCacheableDependency($ticket);
-  }
-
-  /**
-   * Whether this field is still writable on a closed ticket.
-   *
-   * `cleaned_up` always; `metrics` only until teardown, so
-   * the reaper can record the merge-request measurement first.
-   */
-  private function isClosedWritable(FieldDefinitionInterface $field_definition, BbTicketInterface $ticket): bool {
-    return in_array($field_definition->getName(), self::CLOSED_WRITABLE_FIELDS[(int) $ticket->isCleanedUp()], TRUE);
   }
 
   /**

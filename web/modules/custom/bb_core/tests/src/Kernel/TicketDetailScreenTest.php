@@ -1584,11 +1584,12 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * A closed ticket renders every property read-only and offers no Cancel.
+   * A closed ticket offers only estimate and origin inline, and no Cancel.
    */
-  public function testClosedTicketsOfferNoEditing(): void {
+  public function testClosedTicketsOfferOnlyEstimateAndOrigin(): void {
     $this->ticket->set('state', 'done')->save();
     self::assertTrue($this->ticket->isClosed());
+    $closed_date = $this->stored($this->ticket)->get('closed_date')->value;
     foreach (['assignee_user_id', 'reviewers', 'conductor_id', 'priority', 'labels', 'title', 'description'] as $field) {
       self::assertFalse($this->ticket->get($field)->access('edit'), $field . ' is frozen.');
     }
@@ -1599,6 +1600,51 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertStringNotContainsString('>Unfreeze ticket<', $html);
     self::assertStringNotContainsString('>More settings<', $html);
     self::assertStringContainsString('Properties', $html);
+
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $form = $this->container->get('entity.form_builder')->getForm($this->stored($this->ticket), 'property');
+    self::assertSame('rendered', $this->estimateCell($form)['kind']);
+    self::assertSame('rendered', $this->estimateCell($form, 'Origin')['kind']);
+    $markup = (string) $this->container->get('renderer')->renderInIsolation($form);
+    self::assertNotNull($this->estimateInput($markup), 'The estimate stays editable.');
+    self::assertNotNull($this->estimateInput($markup, 'origin'), 'The origin stays editable.');
+
+    $opening = $this->openForm($this->ticket, 'property');
+    [, $state] = $this->postForm($this->ticket, 'property', ['time_estimate' => [['value' => '6:30']]] + $opening);
+    self::assertSame([], $state->getErrors());
+    $opening = $this->openForm($this->ticket, 'property');
+    [, $state] = $this->postForm($this->ticket, 'property', ['origin' => [['value' => 'https://github.com/acme/app/issues/7']]] + $opening);
+    self::assertSame([], $state->getErrors());
+
+    $stored = $this->stored($this->ticket);
+    self::assertEquals(23400, $stored->get('time_estimate')->value);
+    self::assertSame('https://github.com/acme/app/issues/7', $stored->get('origin')->value);
+    self::assertSame('done', $stored->get('state')->value);
+    self::assertSame($closed_date, $stored->get('closed_date')->value);
+  }
+
+  /**
+   * A view-only reader gets a closed ticket's estimate and origin read-only.
+   */
+  public function testClosedTicketsOfferNothingWithoutUpdateAccess(): void {
+    $this->ticket->set('state', 'done')->set('time_estimate', 23400)->save();
+    $account = $this->createUser(['view bb_ticket']);
+    self::assertInstanceOf(UserInterface::class, $account);
+    $this->container->get('current_user')->setAccount($account);
+    self::assertFalse($this->ticket->access('update'));
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $source = $this->container->get('plugin.manager.ui_patterns_source')->createInstance('entity_form', [
+      'settings' => ['operation' => 'property'],
+    ]);
+    self::assertInstanceOf(EntityFormSource::class, $source);
+    $source->setContextValue('entity', $this->ticket);
+    $form = $source->getPropValue();
+    self::assertSame('bb_theme:zone', $form['readonly']['#component']);
+    $markup = (string) $this->container->get('renderer')->renderInIsolation($form);
+    self::assertNull($this->estimateInput($markup));
+    self::assertNull($this->estimateInput($markup, 'origin'));
   }
 
   /**
