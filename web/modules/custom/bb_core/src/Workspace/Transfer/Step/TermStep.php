@@ -80,13 +80,17 @@ final class TermStep implements WorkspaceTransferStepInterface {
    */
   private function repointLabels(string $table, int $old, int $new, TransferContext $context): void {
     $labels = $table . '__labels';
-    $rows = $this->database->select($labels, 'l')->fields('l', ['entity_id', 'delta'])->condition('labels_target_id', $old)->execute()->fetchAll();
-    foreach ($rows as $row) {
+    $rows = $this->database->select($labels, 'l')
+      ->fields('l', ['entity_id', 'delta'])
+      ->condition('labels_target_id', $old)
+      ->execute()
+      ->fetchAll(\PDO::FETCH_ASSOC);
+    foreach ($rows as ['entity_id' => $entityId, 'delta' => $delta]) {
       $has = (bool) $this->database->select($labels, 'l')->fields('l', ['entity_id'])
-        ->condition('entity_id', $row->entity_id)->condition('labels_target_id', $new)->range(0, 1)->execute()->fetchField();
+        ->condition('entity_id', $entityId)->condition('labels_target_id', $new)->range(0, 1)->execute()->fetchField();
       $query = $has ? $this->database->delete($labels) : $this->database->update($labels)->fields(['labels_target_id' => $new]);
-      $query->condition('entity_id', $row->entity_id)->condition('delta', $row->delta)->execute();
-      $context->touch($table, [$row->entity_id]);
+      $query->condition('entity_id', $entityId)->condition('delta', $delta)->execute();
+      $context->touch($table, [$entityId]);
     }
   }
 
@@ -99,42 +103,54 @@ final class TermStep implements WorkspaceTransferStepInterface {
   private function plan(int $sourceId, int $targetId): array {
     $byKey = [];
     $byName = [];
-    foreach ($this->terms($targetId) as $term) {
-      if ((string) $term->key !== '') {
-        $byKey[$term->vid][mb_strtolower((string) $term->key)] = (int) $term->id;
+    foreach ($this->terms($targetId) as $id => [$vid, $name, $key]) {
+      if ($key !== '') {
+        $byKey[$vid . ':' . $key] = $id;
       }
-      $byName[$term->vid][mb_strtolower((string) $term->name)] = (int) $term->id;
+      $byName[$vid . ':' . $name] = $id;
     }
     $matches = $moves = $ambiguous = [];
-    foreach ($this->terms($sourceId) as $term) {
-      $key = (string) $term->key !== '' ? ($byKey[$term->vid][mb_strtolower((string) $term->key)] ?? NULL) : NULL;
-      $name = $byName[$term->vid][mb_strtolower((string) $term->name)] ?? NULL;
-      if ($key !== NULL && $name !== NULL && $key !== $name) {
-        $ambiguous[] = (string) $term->name;
+    foreach ($this->terms($sourceId) as $id => [$vid, $name, $key, $label]) {
+      $byItsKey = $key === '' ? NULL : ($byKey[$vid . ':' . $key] ?? NULL);
+      $byItsName = $byName[$vid . ':' . $name] ?? NULL;
+      if ($byItsKey !== NULL && $byItsName !== NULL && $byItsKey !== $byItsName) {
+        $ambiguous[] = $label;
+        continue;
       }
-      elseif (($key ?? $name) !== NULL) {
-        $matches[(int) $term->id] = $key ?? $name;
+      $match = $byItsKey ?? $byItsName;
+      if ($match === NULL) {
+        $moves[] = $id;
+        continue;
       }
-      else {
-        $moves[] = (int) $term->id;
-      }
+      $matches[$id] = $match;
     }
     return [$matches, $moves, $ambiguous];
   }
 
   /**
-   * The terms of a workspace.
+   * The terms of a workspace, keyed by id.
    *
-   * @return list<object>
-   *   Rows with id, vid, name and key.
+   * @return array<int, array{0: string, 1: string, 2: string, 3: string}>
+   *   Vocabulary, lower-cased name, lower-cased key (empty when none) and
+   *   the name as written.
    */
   private function terms(int $workspaceId): array {
-    return $this->database->select('bb_term', 't')
+    $terms = [];
+    $result = $this->database->select('bb_term', 't')
       ->fields('t', ['id', 'vid', 'name', 'key'])
       ->condition('workspace_id', $workspaceId)
       ->orderBy('id')
-      ->execute()
-      ->fetchAll();
+      ->execute();
+    foreach ($result->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+      $name = (string) $row['name'];
+      $terms[(int) $row['id']] = [
+        (string) $row['vid'],
+        mb_strtolower($name),
+        mb_strtolower((string) $row['key']),
+        $name,
+      ];
+    }
+    return $terms;
   }
 
 }

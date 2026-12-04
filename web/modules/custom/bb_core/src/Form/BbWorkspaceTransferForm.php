@@ -65,6 +65,8 @@ final class BbWorkspaceTransferForm extends EntityForm {
    *
    * @param array<string, mixed> $form
    *   The form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
    *
    * @return array<string, mixed>
    *   The form.
@@ -90,6 +92,8 @@ final class BbWorkspaceTransferForm extends EntityForm {
    *
    * @param array<string, mixed> $form
    *   The form.
+   * @param \Drupal\bb_core\Entity\BbWorkspaceInterface $target
+   *   The chosen target.
    *
    * @return array<string, mixed>
    *   The form.
@@ -185,6 +189,8 @@ final class BbWorkspaceTransferForm extends EntityForm {
    *
    * @param array<string, mixed> $form
    *   The form; unused.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
    *
    * @SuppressWarnings("PHPMD.UnusedFormalParameter")
    */

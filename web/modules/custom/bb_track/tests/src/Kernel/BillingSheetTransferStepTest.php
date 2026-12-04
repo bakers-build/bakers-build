@@ -43,8 +43,16 @@ final class BillingSheetTransferStepTest extends KernelTestBase {
   public function testSheetsMoveWithTheirNumbers(): void {
     $source = $this->provision('Source');
     $target = $this->provision('Target');
-    $sheet = $this->make('bb_track_billing_sheet', ['workspace_id' => $source->id(), 'number' => 'BS-2026-0001', 'sequence' => 1]);
-    $this->make('bb_track_billing_sheet', ['workspace_id' => $target->id(), 'number' => 'BS-2026-0001', 'sequence' => 1]);
+    $sheet = $this->make('bb_track_billing_sheet', [
+      'workspace_id' => $source->id(),
+      'number' => 'BS-2026-0001',
+      'sequence' => 1,
+    ]);
+    $this->make('bb_track_billing_sheet', [
+      'workspace_id' => $target->id(),
+      'number' => 'BS-2026-0001',
+      'sequence' => 1,
+    ]);
 
     $this->assertStringContainsString('BS-2026-0001', implode(' ', $this->transfer()->preview($source, $target, $this->owner)->warnings()));
     $this->transfer()->transfer($source, $target, $this->owner);

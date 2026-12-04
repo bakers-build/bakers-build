@@ -44,8 +44,17 @@ final class WebhookTransferStepTest extends KernelTestBase {
     $source = $this->provision('Source');
     $target = $this->provision('Target');
     $group = $this->make('bb_group', ['name' => 'Clients', 'workspace_id' => $source->id()]);
-    $wide = $this->make('bb_webhook', ['name' => 'Everything', 'url' => 'https://example.com/a', 'workspace_id' => $source->id()]);
-    $scoped = $this->make('bb_webhook', ['name' => 'Clients only', 'url' => 'https://example.com/b', 'workspace_id' => $source->id(), 'group_id' => $group->id()]);
+    $wide = $this->make('bb_webhook', [
+      'name' => 'Everything',
+      'url' => 'https://example.com/a',
+      'workspace_id' => $source->id(),
+    ]);
+    $scoped = $this->make('bb_webhook', [
+      'name' => 'Clients only',
+      'url' => 'https://example.com/b',
+      'workspace_id' => $source->id(),
+      'group_id' => $group->id(),
+    ]);
 
     $this->assertStringContainsString('Everything', implode(' ', $this->transfer()->preview($source, $target, $this->owner)->warnings()));
     $this->transfer()->transfer($source, $target, $this->owner);

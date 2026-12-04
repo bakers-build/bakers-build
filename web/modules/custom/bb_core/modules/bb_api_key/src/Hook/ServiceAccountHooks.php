@@ -36,6 +36,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * teams only inside that workspace). Entity validation covers the UI/API
  * paths; these presave/predelete guards are the fail-closed layer that also
  * rejects a direct `->save()` that skips validation.
+ *
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 final class ServiceAccountHooks {
 
@@ -120,14 +122,7 @@ final class ServiceAccountHooks {
     $original = $user->original ?? NULL;
 
     if ($original instanceof UserInterface) {
-      $originalTarget = $original->get($field)->target_id;
-      // `ServiceAccountManager::rebind()` is the sole exception: a workspace
-      // transfer moves a bound account to another workspace with a syncing
-      // save. Clearing the marker is never allowed.
-      $rebind = $user->isSyncing() && $originalTarget !== NULL && $workspaceTarget !== NULL;
-      if ($originalTarget !== $workspaceTarget && !$rebind) {
-        throw new EntityStorageException('The service account workspace binding cannot be changed once set.');
-      }
+      $this->assertBindingUnchanged($original, $user);
       $this->assertProvisionerFieldsUnchanged($original, $user);
     }
 
@@ -159,6 +154,21 @@ final class ServiceAccountHooks {
     if ($user->getRoles(TRUE) !== []) {
       throw new EntityStorageException('A service account cannot hold site-wide Drupal roles.');
     }
+  }
+
+  /**
+   * Rejects a change of the workspace binding, also clearing or setting it.
+   *
+   * `ServiceAccountManager::rebind()` is the sole exception: a workspace
+   * transfer moves a bound account to another workspace with a syncing save.
+   */
+  private function assertBindingUnchanged(UserInterface $original, UserInterface $user): void {
+    $from = $original->get(ServiceAccountManager::MARKER_FIELD)->target_id;
+    $to = $user->get(ServiceAccountManager::MARKER_FIELD)->target_id;
+    if ($from === $to || ($user->isSyncing() && $from !== NULL && $to !== NULL)) {
+      return;
+    }
+    throw new EntityStorageException('The service account workspace binding cannot be changed once set.');
   }
 
   /**

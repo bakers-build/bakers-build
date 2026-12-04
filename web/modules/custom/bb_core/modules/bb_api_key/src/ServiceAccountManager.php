@@ -29,6 +29,8 @@ use Drupal\user\UserInterface;
  * `ApiKeyManager`'s key mechanics; `ogMembershipPresave()` in
  * `ServiceAccountHooks` is the fail-closed layer every one of these paths —
  * and any other write, however reached — still has to pass.
+ *
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
 final class ServiceAccountManager {
 

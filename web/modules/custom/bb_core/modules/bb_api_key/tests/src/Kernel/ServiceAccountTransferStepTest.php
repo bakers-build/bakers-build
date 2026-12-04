@@ -49,7 +49,11 @@ final class ServiceAccountTransferStepTest extends KernelTestBase {
     $team = $this->make('bb_team', ['name' => 'Bots', 'workspace_id' => $source->id()]);
     $group = $this->make('bb_group', ['name' => 'Clients', 'workspace_id' => $source->id()]);
     $project = $this->make('bb_project', ['name' => 'Shop', 'group_id' => $group->id(), 'teams' => [$team->id()]]);
-    $account = $this->make('user', ['name' => 'service-bot', 'status' => 1, ServiceAccountManager::MARKER_FIELD => $source->id()]);
+    $account = $this->make('user', [
+      'name' => 'service-bot',
+      'status' => 1,
+      ServiceAccountManager::MARKER_FIELD => $source->id(),
+    ]);
     self::assertInstanceOf(UserInterface::class, $account);
     $this->addMembership($source, $account, ['contributor']);
     $this->addMembership($team, $account);

@@ -43,7 +43,11 @@ final class TriggerTransferStepTest extends KernelTestBase {
   public function testTriggersMove(): void {
     $source = $this->provision('Source');
     $target = $this->provision('Target');
-    $trigger = $this->make('bb_ticket_trigger', ['bundle' => 'template', 'workspace_id' => $source->id(), 'enabled' => FALSE]);
+    $trigger = $this->make('bb_ticket_trigger', [
+      'bundle' => 'template',
+      'workspace_id' => $source->id(),
+      'enabled' => FALSE,
+    ]);
 
     $this->assertSame(1, $this->transfer()->preview($source, $target, $this->owner)->counts()['Ticket triggers'] ?? 0);
     $this->transfer()->transfer($source, $target, $this->owner);

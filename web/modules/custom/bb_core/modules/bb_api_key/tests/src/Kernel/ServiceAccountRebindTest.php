@@ -58,7 +58,8 @@ final class ServiceAccountRebindTest extends KernelTestBase {
    * Creates a workspace.
    */
   private function workspace(string $slug): BbWorkspaceInterface {
-    $workspace = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->create(['name' => $slug, 'slug' => $slug]);
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_workspace');
+    $workspace = $storage->create(['name' => $slug, 'slug' => $slug]);
     self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
     $workspace->save();
     return $workspace;
@@ -103,7 +104,8 @@ final class ServiceAccountRebindTest extends KernelTestBase {
   public function testRebindMovesMarkerAndWorkspaceMembership(): void {
     $source = $this->workspace('source');
     $target = $this->workspace('target');
-    $team = $this->container->get('entity_type.manager')->getStorage('bb_team')->create(['name' => 'Bots', 'workspace_id' => $source->id()]);
+    $team = $this->container->get('entity_type.manager')->getStorage('bb_team')
+      ->create(['name' => 'Bots', 'workspace_id' => $source->id()]);
     self::assertInstanceOf(BbTeamInterface::class, $team);
     $team->save();
     $user = $this->serviceAccount($source, $team);
@@ -126,7 +128,8 @@ final class ServiceAccountRebindTest extends KernelTestBase {
   public function testPlainSaveStillCannotChangeBinding(): void {
     $source = $this->workspace('source');
     $target = $this->workspace('target');
-    $team = $this->container->get('entity_type.manager')->getStorage('bb_team')->create(['name' => 'Bots', 'workspace_id' => $source->id()]);
+    $team = $this->container->get('entity_type.manager')->getStorage('bb_team')
+      ->create(['name' => 'Bots', 'workspace_id' => $source->id()]);
     self::assertInstanceOf(BbTeamInterface::class, $team);
     $team->save();
     $user = $this->reload($this->serviceAccount($source, $team));

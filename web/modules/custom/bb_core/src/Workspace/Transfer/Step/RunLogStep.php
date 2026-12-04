@@ -46,27 +46,44 @@ final class RunLogStep implements WorkspaceTransferStepInterface {
     $to = $this->prefix($context->target);
     $originals = [];
     $copies = [];
-    $context->onRollback(function () use (&$copies): void {
-      foreach ($copies as $copy) {
-        $this->fileSystem->delete($copy);
-        $this->removeIfEmpty($this->fileSystem->dirname($copy));
+    try {
+      foreach ($this->files($context->source) as $fid => $uri) {
+        $destination = $to . substr($uri, strlen($from));
+        $directory = $this->fileSystem->dirname($destination);
+        $this->fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY);
+        $copies[] = $this->fileSystem->copy($uri, $destination, FileExists::Error);
+        $this->database->update('file_managed')->fields(['uri' => $destination])->condition('fid', $fid)->execute();
+        $originals[] = $uri;
+        $context->touch('file', [$fid]);
       }
-    });
-    foreach ($this->files($context->source) as $fid => $uri) {
-      $destination = $to . substr($uri, strlen($from));
-      $directory = $this->fileSystem->dirname($destination);
-      $this->fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY);
-      $copies[] = $this->fileSystem->copy($uri, $destination, FileExists::Error);
-      $this->database->update('file_managed')->fields(['uri' => $destination])->condition('fid', $fid)->execute();
-      $originals[] = $uri;
-      $context->touch('file', [$fid]);
     }
+    catch (\Throwable $error) {
+      $this->deleteCopies($copies);
+      throw $error;
+    }
+    // A later step can still fail; the copies go with its rollback.
+    $context->onRollback(function () use ($copies): void {
+      $this->deleteCopies($copies);
+    });
     $context->afterCommit(function () use ($originals): void {
       foreach ($originals as $uri) {
         $this->fileSystem->delete($uri);
         $this->removeIfEmpty($this->fileSystem->dirname($uri));
       }
     });
+  }
+
+  /**
+   * Deletes copied logs and the directories they emptied.
+   *
+   * @param list<string> $copies
+   *   The copied URIs.
+   */
+  private function deleteCopies(array $copies): void {
+    foreach ($copies as $copy) {
+      $this->fileSystem->delete($copy);
+      $this->removeIfEmpty($this->fileSystem->dirname($copy));
+    }
   }
 
   /**

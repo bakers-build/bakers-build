@@ -8,6 +8,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_api_key\ServiceAccountManager;
 use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\user\UserInterface;
 use Drupal\search_api\Entity\Index;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -74,7 +75,12 @@ final class WorkspaceTransferGuaranteesTest extends KernelTestBase {
       'labels' => [$auto->id(), $review->id()],
     ]);
     $run = $this->make('bb_run', ['ticket_id' => $ticket->id(), 'state' => 'claimed']);
-    $bot = $this->make('user', ['name' => 'service-bot', 'status' => 1, ServiceAccountManager::MARKER_FIELD => $source->id()]);
+    $bot = $this->make('user', [
+      'name' => 'service-bot',
+      'status' => 1,
+      ServiceAccountManager::MARKER_FIELD => $source->id(),
+    ]);
+    self::assertInstanceOf(UserInterface::class, $bot);
     $this->addMembership($source, $bot, ['contributor']);
     $this->addMembership($team, $bot);
     return ['ticket' => $ticket, 'run' => $run, 'project' => $project];
@@ -127,7 +133,7 @@ final class WorkspaceTransferGuaranteesTest extends KernelTestBase {
 
     $this->transfer()->transfer($source, $target, $this->owner);
     // A profile written after the transfer, e.g. by a later visit.
-    $other = $this->createUser([], 'late');
+    $other = $this->account('late');
     $this->make('bb_profile', ['uid' => $other->id(), 'workspace_id' => $source->id(), 'position' => 'Late']);
     $this->reload('bb_workspace', $source->id())->delete();
 

@@ -114,7 +114,9 @@ final class RunLogTransferTest extends KernelTestBase {
     self::assertInstanceOf(BbRunInterface::class, $run);
     $run->setErrorLog('Error: late')->save();
     $this->assertStringContainsString('/' . $target->uuid() . '/', (string) $this->errorLogFile($run)->getFileUri());
-    $this->assertSame('Error: late', $this->reload('bb_run', $run->id())->readErrorLog());
+    $run = $this->reload('bb_run', $run->id());
+    self::assertInstanceOf(BbRunInterface::class, $run);
+    $this->assertSame('Error: late', $run->readErrorLog());
   }
 
   /**
@@ -124,7 +126,7 @@ final class RunLogTransferTest extends KernelTestBase {
     $workspace = $this->provision('Source');
     $run = $this->failedRun($workspace, 'Error: boom');
     // A reader who may read the run's logs.
-    $this->setCurrentUser($this->createUser(['administer bakers']));
+    $this->setCurrentUser($this->account('reader', ['administer bakers']));
     $this->assertArrayHasKey('log', $this->overlay($run), 'A readable log shows.');
 
     // A file whose path names another workspace, as after a manual move.

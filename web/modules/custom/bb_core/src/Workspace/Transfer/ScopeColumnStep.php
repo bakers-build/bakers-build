@@ -60,11 +60,11 @@ abstract class ScopeColumnStep implements WorkspaceTransferStepInterface {
    *   The ids.
    */
   protected function ids(int $workspaceId): array {
-    return array_map('intval', $this->database->select($this->entityTypeId(), 'e')
+    return array_values(array_map('intval', $this->database->select($this->entityTypeId(), 'e')
       ->fields('e', ['id'])
       ->condition('workspace_id', $workspaceId)
       ->execute()
-      ->fetchCol());
+      ->fetchCol()));
   }
 
   /**

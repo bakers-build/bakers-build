@@ -67,11 +67,16 @@ final class WorkspaceTransferRollbackTest extends KernelTestBase {
     $group = $this->make('bb_group', ['name' => 'Clients', 'workspace_id' => $source->id()]);
     $team = $this->make('bb_team', ['name' => 'Second', 'workspace_id' => $source->id()]);
     $project = $this->make('bb_project', ['name' => 'Shop', 'group_id' => $group->id()]);
-    $ticket = $this->make('bb_ticket', ['title' => 'T', 'workflow' => 'bb_work', 'project_id' => $project->id(), 'labels' => [$urgent->id(), $backend->id()]]);
+    $ticket = $this->make('bb_ticket', [
+      'title' => 'T',
+      'workflow' => 'bb_work',
+      'project_id' => $project->id(),
+      'labels' => [$urgent->id(), $backend->id()],
+    ]);
     $run = $this->make('bb_run', ['ticket_id' => $ticket->id()]);
     self::assertInstanceOf(BbRunInterface::class, $run);
     $run->setErrorLog('Error: boom')->save();
-    $joiner = $this->createUser([], 'joiner');
+    $joiner = $this->account('joiner');
     $this->addMembership($source, $joiner, ['contributor']);
     $profile = $this->make('bb_profile', ['uid' => $joiner->id(), 'workspace_id' => $source->id(), 'position' => 'Dev']);
     $logFile = $this->reload('bb_run', $run->id())->get('error_log_file')->entity;
@@ -98,7 +103,9 @@ final class WorkspaceTransferRollbackTest extends KernelTestBase {
     $this->assertSame($logUri, (string) $this->reload('file', $logFile->id())->get('uri')->value);
     $this->assertFileExists($logUri);
     $this->assertDirectoryDoesNotExist('private://bakers-run-logs/' . $target->uuid() . '/' . $run->uuid());
-    $this->assertSame('Error: boom', $this->reload('bb_run', $run->id())->readErrorLog());
+    $run = $this->reload('bb_run', $run->id());
+    self::assertInstanceOf(BbRunInterface::class, $run);
+    $this->assertSame('Error: boom', $run->readErrorLog());
   }
 
 }

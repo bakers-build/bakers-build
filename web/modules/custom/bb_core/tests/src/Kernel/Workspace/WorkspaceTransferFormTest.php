@@ -55,6 +55,8 @@ final class WorkspaceTransferFormTest extends KernelTestBase {
   /**
    * The transfer form, built at the given step.
    *
+   * @param \Drupal\bb_core\Entity\BbWorkspaceInterface $source
+   *   The workspace to transfer.
    * @param array<string, mixed> $storage
    *   Form state storage, e.g. the chosen target.
    *
@@ -95,9 +97,9 @@ final class WorkspaceTransferFormTest extends KernelTestBase {
     self::assertSame(Url::fromRoute('entity.bb_workspace.transfer_form', ['bb_workspace' => $source->id()])->toString(), $button['#props']['href']);
     self::assertTrue($this->mayTransfer($source, $this->owner));
 
-    $lead = $this->createUser([], 'other-lead');
+    $lead = $this->account('other-lead');
     $this->addMembership($source, $lead, ['lead']);
-    $admin = $this->createUser(['administer bakers'], 'site-admin');
+    $admin = $this->account('site-admin', ['administer bakers']);
     foreach ([$lead, $admin] as $account) {
       self::assertFalse($this->mayTransfer($source, $account), $account->getAccountName() . ' may not transfer');
     }
@@ -113,13 +115,13 @@ final class WorkspaceTransferFormTest extends KernelTestBase {
   public function testTargetsAreOtherOwnedWorkspaces(): void {
     $source = $this->provision('Source');
     $target = $this->provision('Target');
-    $other = $this->createUser([], 'other');
+    $other = $this->account('other');
     $this->provision('Foreign', $other);
 
     $form = $this->build($source);
     self::assertSame([(int) $target->id() => 'Target'], array_map('strval', array_diff_key($form['target']['#options'], ['' => TRUE])));
 
-    $single = $this->createUser([], 'single');
+    $single = $this->account('single');
     $lonely = $this->provision('Lonely', $single);
     $this->setCurrentUser($single);
     $form = $this->build($lonely);

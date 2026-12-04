@@ -40,8 +40,24 @@ final class WorkspaceTransfer {
   private array $steps;
 
   /**
+   * Constructs the transfer service.
+   *
    * @param iterable<\Drupal\bb_core\Workspace\Transfer\WorkspaceTransferStepInterface> $steps
    *   The tagged steps, highest priority first.
+   * @param \Drupal\Core\Database\Connection $database
+   *   The database the steps write to.
+   * @param \Drupal\Core\Lock\LockBackendInterface $lock
+   *   Keeps two transfers from running at once.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
+   *   The entity type manager.
+   * @param \Drupal\Core\Cache\CacheTagsInvalidatorInterface $cacheTagsInvalidator
+   *   Invalidates the tags of everything moved.
+   * @param \Drupal\bb_core\Access\BbWorkspaceReadScopeInterface $readScope
+   *   The read scope, reset after the commit.
+   * @param \Drupal\bb_core\Access\WorkspaceResolverInterface $workspaceResolver
+   *   The workspace resolver, whose memo is reset after the commit.
+   * @param \Drupal\search_api\Plugin\search_api\datasource\ContentEntityTrackingManager|null $tracking
+   *   Queues moved tickets for the search index; absent without Search API.
    */
   public function __construct(
     iterable $steps,
@@ -53,7 +69,10 @@ final class WorkspaceTransfer {
     private readonly WorkspaceResolverInterface $workspaceResolver,
     private readonly ?ContentEntityTrackingManager $tracking = NULL,
   ) {
-    $this->steps = [...$steps];
+    $this->steps = [];
+    foreach ($steps as $step) {
+      $this->steps[] = $step;
+    }
   }
 
   /**
@@ -105,7 +124,7 @@ final class WorkspaceTransfer {
    */
   public function transfer(BbWorkspaceInterface $source, BbWorkspaceInterface $target, AccountInterface $actor): TransferInventory {
     if (!$this->lock->acquire(self::LOCK, 120.0)) {
-      throw new WorkspaceTransferRefused((string) $this->t('Another workspace transfer is running. Try again in a moment.'));
+      throw new WorkspaceTransferRefused('Another workspace transfer is running. Try again in a moment.');
     }
     try {
       $inventory = $this->preview($source, $target, $actor);

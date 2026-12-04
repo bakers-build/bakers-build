@@ -75,11 +75,11 @@ final class GroupStep implements WorkspaceTransferStepInterface {
    *   The ids.
    */
   private function groupIds(int $workspaceId): array {
-    return array_map('intval', $this->database->select('bb_group', 'g')
+    return array_values(array_map('intval', $this->database->select('bb_group', 'g')
       ->fields('g', ['id'])
       ->condition('workspace_id', $workspaceId)
       ->execute()
-      ->fetchCol());
+      ->fetchCol()));
   }
 
   /**
@@ -115,11 +115,11 @@ final class GroupStep implements WorkspaceTransferStepInterface {
     if ($projectIds === []) {
       return [];
     }
-    return array_map('intval', $this->database->select('bb_ticket', 't')
+    return array_values(array_map('intval', $this->database->select('bb_ticket', 't')
       ->fields('t', ['id'])
       ->condition('project_id', $projectIds, 'IN')
       ->execute()
-      ->fetchCol());
+      ->fetchCol()));
   }
 
 }

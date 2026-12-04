@@ -76,37 +76,38 @@ final class AddonStep implements WorkspaceTransferStepInterface {
    *   Merges (source id => target id) and moves.
    */
   private function plan(int $sourceId, int $targetId): array {
-    $identity = fn(object $row): string => implode("\0", [$row->name, $row->version, $row->fingerprint]);
     $targets = [];
-    foreach ($this->rows($targetId) as $row) {
-      $targets[$identity($row)] ??= (int) $row->id;
+    foreach ($this->rows($targetId) as $id => $identity) {
+      $targets[$identity] ??= $id;
     }
     $plan = ['merge' => [], 'move' => []];
-    foreach ($this->rows($sourceId) as $row) {
-      $match = $targets[$identity($row)] ?? NULL;
-      if ($match === NULL) {
-        $plan['move'][] = (int) $row->id;
+    foreach ($this->rows($sourceId) as $id => $identity) {
+      if (isset($targets[$identity])) {
+        $plan['merge'][$id] = $targets[$identity];
+        continue;
       }
-      else {
-        $plan['merge'][(int) $row->id] = $match;
-      }
+      $plan['move'][] = $id;
     }
     return $plan;
   }
 
   /**
-   * The addon rows of a workspace.
+   * The identity (name, version, fingerprint) of each addon row of a workspace.
    *
-   * @return list<object>
-   *   Rows with id, name, version and fingerprint.
+   * @return array<int, string>
+   *   Identities keyed by row id, in id order.
    */
   private function rows(int $workspaceId): array {
-    return $this->database->select('bb_addon', 'a')
+    $rows = [];
+    $result = $this->database->select('bb_addon', 'a')
       ->fields('a', ['id', 'name', 'version', 'fingerprint'])
       ->condition('workspace_id', $workspaceId)
       ->orderBy('id')
-      ->execute()
-      ->fetchAll();
+      ->execute();
+    foreach ($result->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+      $rows[(int) $row['id']] = implode("\0", [$row['name'], $row['version'], $row['fingerprint']]);
+    }
+    return $rows;
   }
 
   /**
@@ -116,11 +117,11 @@ final class AddonStep implements WorkspaceTransferStepInterface {
    *   The ids.
    */
   private function conductors(int $addonId): array {
-    return array_map('intval', $this->database->select('bb_addon__conductors', 'c')
+    return array_values(array_map('intval', $this->database->select('bb_addon__conductors', 'c')
       ->fields('c', ['conductors_target_id'])
       ->condition('entity_id', $addonId)
       ->execute()
-      ->fetchCol());
+      ->fetchCol()));
   }
 
 }

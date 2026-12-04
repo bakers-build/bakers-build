@@ -52,6 +52,20 @@ trait WorkspaceTransferFixtureTrait {
   }
 
   /**
+   * Creates an account.
+   *
+   * @param string $name
+   *   The account name.
+   * @param list<string> $permissions
+   *   Site permissions.
+   */
+  protected function account(string $name, array $permissions = []): UserInterface {
+    $account = $this->createUser($permissions, $name);
+    self::assertInstanceOf(UserInterface::class, $account);
+    return $account;
+  }
+
+  /**
    * A workspace as provisioning leaves it, owned by the given account.
    */
   protected function provision(string $name, ?UserInterface $owner = NULL): BbWorkspaceInterface {

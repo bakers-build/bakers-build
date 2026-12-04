@@ -148,7 +148,10 @@ final class BbRunOverlaySource extends SourcePluginBase implements ContainerFact
     }
     catch (RunLogException $e) {
       // One unreadable log leaves the overlay without its log zone.
-      $this->logger->warning('Error log of run @id is unreadable: @message', ['@id' => $run->id(), '@message' => $e->getMessage()]);
+      $this->logger->warning('Error log of run @id is unreadable: @message', [
+        '@id' => $run->id(),
+        '@message' => $e->getMessage(),
+      ]);
       return [];
     }
     if ($text === NULL || $text === '') {

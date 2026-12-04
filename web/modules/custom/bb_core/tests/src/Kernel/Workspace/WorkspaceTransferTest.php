@@ -68,8 +68,7 @@ final class WorkspaceTransferTest extends KernelTestBase {
    * The actor must own both workspaces.
    */
   public function testRefusesNonOwnerOfEither(): void {
-    $other = $this->createUser([], 'other');
-    self::assertInstanceOf(UserInterface::class, $other);
+    $other = $this->account('other');
     $source = $this->provision('Source');
     $target = $this->provision('Target');
     $foreign = $this->provision('Foreign', $other);
@@ -91,9 +90,7 @@ final class WorkspaceTransferTest extends KernelTestBase {
     $this->make('bb_project', ['name' => 'shop', 'group_id' => $targetGroup->id()]);
 
     $this->assertStringContainsString('Shop', $this->refusal($source, $target, $this->owner));
-    $storage = $this->container->get('entity_type.manager')->getStorage('bb_group');
-    $storage->resetCache();
-    $this->assertSame((int) $source->id(), (int) $storage->load($sourceGroup->id())?->get('workspace_id')->target_id);
+    $this->assertSame((int) $source->id(), $this->workspaceOf($sourceGroup));
   }
 
   /**
@@ -183,8 +180,11 @@ final class WorkspaceTransferTest extends KernelTestBase {
         $this->assertNotContains($violation->getPropertyPath(), ['labels', 'ticket_type', 'recipe'], (string) $violation->getMessage());
       }
     }
-    $names = $this->container->get('database')->query("SELECT vid, LOWER(name) FROM {bb_term} WHERE workspace_id = :id", [':id' => $target->id()])->fetchAll(\PDO::FETCH_NUM);
-    $this->assertSame(count($names), count(array_unique(array_map(fn($row) => implode(':', $row), $names))), 'No duplicate target terms.');
+    $names = $this->container->get('database')
+      ->query("SELECT vid, LOWER(name) FROM {bb_term} WHERE workspace_id = :id", [':id' => $target->id()])
+      ->fetchAll(\PDO::FETCH_NUM);
+    $keys = array_map(fn($row) => implode(':', $row), $names);
+    $this->assertCount(count($keys), array_unique($keys), 'No duplicate target terms.');
   }
 
   /**
@@ -207,9 +207,14 @@ final class WorkspaceTransferTest extends KernelTestBase {
     $profiles = $this->container->get('entity_type.manager')->getStorage('bb_profile');
     $profiles->delete($profiles->loadByProperties(['uid' => $people['joiner']->id()]));
     $profiles->delete($profiles->loadByProperties(['uid' => $people['raised']->id()]));
-    $moved = $this->make('bb_profile', ['uid' => $people['joiner']->id(), 'workspace_id' => $source->id(), 'position' => 'Developer']);
-    $dropped = $this->make('bb_profile', ['uid' => $people['raised']->id(), 'workspace_id' => $source->id(), 'position' => 'Old']);
-    $kept = $this->make('bb_profile', ['uid' => $people['raised']->id(), 'workspace_id' => $target->id(), 'position' => 'New']);
+    $profile = fn(UserInterface $account, BbWorkspaceInterface $workspace, string $position) => $this->make('bb_profile', [
+      'uid' => $account->id(),
+      'workspace_id' => $workspace->id(),
+      'position' => $position,
+    ]);
+    $moved = $profile($people['joiner'], $source, 'Developer');
+    $dropped = $profile($people['raised'], $source, 'Old');
+    $kept = $profile($people['raised'], $target, 'New');
 
     $this->transfer()->transfer($source, $target, $this->owner);
     $this->container->get('cache.static')->deleteAll();
