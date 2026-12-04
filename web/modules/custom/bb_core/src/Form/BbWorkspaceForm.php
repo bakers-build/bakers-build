@@ -53,7 +53,7 @@ final class BbWorkspaceForm extends BbContentEntityFormBase {
    *   The `danger_action` component.
    */
   private function transferAction(BbWorkspaceInterface $workspace): array {
-    $url = Url::fromRoute('entity.bb_workspace.transfer_form', ['bb_workspace' => $workspace->id()]);
+    $url = $workspace->toUrl('transfer-form');
     $label = (string) $this->t('Transfer workspace');
     return [
       '#type' => 'component',

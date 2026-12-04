@@ -10,6 +10,7 @@ Feature: Transferring a workspace from its Settings
     And I am logged in as the account "fixture-workspace-owner"
     When I open the page where the disposable entity is managed
     Then the page offers the action "Transfer workspace"
+    And the Transfer action opens its dialog with the target workspace
     When I open the transfer page of the disposable workspace
     Then the transfer page offers the target workspace, not the disposable one
     When I choose the target workspace and continue

@@ -266,6 +266,27 @@ Then('the page offers the action {string}', async ({ page }, label: string) => {
   await expect(page.getByRole('link', { name: label, exact: true })).toBeVisible();
 });
 
+// The danger zone's Transfer action opens the transfer form in the shell's dialog.
+Then('the Transfer action opens its dialog with the target workspace', async ({ page }) => {
+  const trigger = page.locator('a[data-hx-get]', { hasText: 'Transfer workspace' }).first();
+  await expect(trigger, 'The Transfer action does not open the overlay').toBeAttached();
+  await expect
+    .poll(() => trigger.evaluate((el: Element) => !!(el as unknown as Record<string, unknown>)['htmx-internal-data']), {
+      message: 'htmx never processed the Transfer action',
+      timeout: 20000,
+    })
+    .toBe(true);
+  const answered = page.waitForResponse(
+    (candidate) => candidate.request().method() === 'GET' && candidate.url().includes('_wrapper_format=island_dialog'),
+    { timeout: 20000 },
+  );
+  await trigger.click();
+  expect((await answered).status()).toBe(200);
+  const dialog = page.locator('dialog[data-dialog][open]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Move everything of').locator('option', { hasText: transferTarget(page).label })).toHaveCount(1);
+});
+
 When('I open the transfer page of the disposable workspace', async ({ page }) => {
   // The managing page is /<slug>/settings.
   const response = await page.goto(`/${subject(page).manage.split('/')[1]}/transfer`);

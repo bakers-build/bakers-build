@@ -94,7 +94,7 @@ final class WorkspaceTransferFormTest extends KernelTestBase {
     self::assertSame('Transfer workspace', (string) $transfer['#props']['title']);
     $button = $transfer['#slots']['action'];
     self::assertSame('danger', $button['#props']['variant']);
-    self::assertSame(Url::fromRoute('entity.bb_workspace.transfer_form', ['bb_workspace' => $source->id()])->toString(), $button['#props']['href']);
+    self::assertSame('/' . $source->getSlug() . '/transfer', $button['#props']['href']);
     self::assertTrue($this->mayTransfer($source, $this->owner));
 
     $lead = $this->account('other-lead');
