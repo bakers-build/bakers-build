@@ -272,9 +272,12 @@ When('I open the transfer page of the disposable workspace', async ({ page }) =>
   expect(response?.status()).toBe(200);
 });
 
-Then('the transfer page offers only the target workspace', async ({ page }) => {
-  const options = page.getByLabel('Move everything of').locator('option:not([value=""])');
-  await expect(options).toHaveText([transferTarget(page).label]);
+// Other workspaces the fixture account owns may exist in parallel scenarios;
+// the kernel test pins the exact option list.
+Then('the transfer page offers the target workspace, not the disposable one', async ({ page }) => {
+  const select = page.getByLabel('Move everything of');
+  await expect(select.locator('option', { hasText: transferTarget(page).label })).toHaveCount(1);
+  await expect(select.locator('option', { hasText: subject(page).label })).toHaveCount(0);
 });
 
 When('I choose the target workspace and continue', async ({ page }) => {

@@ -26,8 +26,12 @@ final class BbWorkspaceTransferForm extends EntityForm {
 
   /**
    * The transfer service.
+   *
+   * Protected, not private: the form object is serialized into the form cache
+   * between the steps, and its service references are restored from the
+   * parent class, which cannot reach a private property.
    */
-  private WorkspaceTransfer $transfer;
+  protected WorkspaceTransfer $transfer;
 
   /**
    * {@inheritdoc}

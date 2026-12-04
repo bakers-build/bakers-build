@@ -11,7 +11,7 @@ Feature: Transferring a workspace from its Settings
     When I open the page where the disposable entity is managed
     Then the page offers the action "Transfer workspace"
     When I open the transfer page of the disposable workspace
-    Then the transfer page offers only the target workspace
+    Then the transfer page offers the target workspace, not the disposable one
     When I choose the target workspace and continue
     Then the delete page names "Projects: 1"
     And the delete page names "Tickets: 1"
