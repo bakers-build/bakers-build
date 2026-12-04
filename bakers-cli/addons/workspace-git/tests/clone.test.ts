@@ -248,11 +248,14 @@ it('names the changed files and both ways out, and rechecks until the clone is c
   );
   expect(message).toContain('pending');
   expect(message).toMatch(/commit/);
-  expect(message).toMatch(/discard/);
+  expect(message).toContain(
+    `discard it (git -C ${cloned.path} checkout . && git -C ${cloned.path} clean -fd)`,
+  );
   const { recheck } = refusal as DispatchBlocked;
   expect(await recheck()).toBe(false);
 
-  git(cloned.path, ...ident, 'stash', '-u');
+  git(cloned.path, 'checkout', '.');
+  git(cloned.path, 'clean', '-fd');
   expect(await recheck()).toBe(true);
 });
 

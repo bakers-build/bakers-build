@@ -72,7 +72,7 @@ export function leaveRunClone(workspace: string): void {
       [
         `run clone: ${workspace} has uncommitted work`,
         changes,
-        `Commit it in ${workspace}, or discard it (git -C ${workspace} stash -u, or checkout and clean); the next dispatch then starts the run.`,
+        `Commit it in ${workspace}, or discard it (git -C ${workspace} checkout . && git -C ${workspace} clean -fd); the next dispatch then starts the run.`,
       ].join('\n'),
       () => !existsSync(workspace) || !loadRunClone(workspace) || !status(),
     );

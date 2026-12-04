@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import {
   type ConductorLogger,
-  type DispatchBlocked,
+  DispatchBlocked,
   type EnvFiles,
   isDispatchBlocked,
   killRunProcesses,
@@ -1838,7 +1838,10 @@ export class Conductor {
     } catch (err) {
       entry.failure = err instanceof Error ? err.message : String(err);
       log();
-      throw new Error(`plugins: ${harness} install failed: ${entry.failure}`);
+      const message = `plugins: ${harness} install failed: ${entry.failure}`;
+      // A block (e.g. a missing login) keeps its recheck, so the ticket is held.
+      if (isDispatchBlocked(err)) throw new DispatchBlocked(message, err.recheck);
+      throw new Error(message);
     }
     log();
     return { env: launch.env, args: launch.args };
