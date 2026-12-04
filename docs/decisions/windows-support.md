@@ -1,7 +1,8 @@
 # Windows support for the CLI and conductor: cost estimate
 
 - **Status:** Proposed 2026-12-03, spike added 2026-12-05. A cost estimate and a recommendation.
-  Follow-ups 1 (spike) and 3 (docs) are done; nothing else is built.
+  Follow-ups 1 (spike, without the Docker Desktop and `/mnt/c` repeats) and 3 (docs) are done;
+  nothing else is built.
 - **Scope:** the bakers CLI, the conductor, its addons and `bakers ui` on Windows. Out of scope: the
   bakers server (web-only already), and building any of it.
 - **Checked revision:** `origin/next @ d21371135093c8fde28f84e37c5caff81f6bf773`. Every `path:line`
@@ -78,7 +79,7 @@ Inside the live bwrap run, `/init`, `/mnt/c/WINDOWS`, `system32`, PowerShell and
 
 | | Native Windows | WSL2 only | Both |
 |---|---|---|---|
-| **What the user gets** | bakers in PowerShell or cmd, next to Windows tools. No outer isolation. Rex is blocked. | bakers inside a Linux distro on Windows: the Linux feature set, bwrap and Docker included, with Windows editors over `\\wsl$`. | Either route, their choice. |
+| **What the user gets** | bakers in PowerShell or cmd, next to Windows tools. No outer isolation. Rex is blocked. | bakers inside a Linux distro on Windows: the Linux feature set with bwrap (`runtime-docker` unverified; Docker CE serves DDEV), with Windows editors over `\\wsl$`. | Either route, their choice. |
 | **What we build** | A shell choice (Git Bash `sh.exe`) and a Windows launch-script variant; a `win32` process probe, a stop over IPC, a restart without `execve`, a secrets ACL check, tree kill; a cross-platform ports lock; a CIM process backend for the Cloudflare quick tunnel; `.cmd` spawning; path normalization; agent adapter fixes; a Windows CI lane | Preflight checks in `conductor start` (a `/mnt/*` checkout, Windows binaries on `PATH`, WSL1, Docker Desktop vs Docker CE, systemd); a filter for Windows directories in bwrap's `softwarePaths`; one docs page; a manual smoke run | Everything in both columns |
 | **One-time** | about 48.5 days (51.5 with the Task Scheduler daemon) | 6 to 11.5 days (7 to 12.5 with the daemon; see [Cost](#cost)) | about 55 to 64 days |
 | **Ongoing** | 4 to 4.3 days/month best effort, 13 to 13.5 first-class | 0.7 days/month best effort, 1.75 first-class | the sum, about 5 to 15 days/month |
@@ -229,7 +230,8 @@ Notes on the figures:
 
 What stays unsupported under the recommended path (WSL2, best effort):
 
-- Native Windows (PowerShell or cmd). `bakers conductor start` refuses on `win32` and points at WSL2.
+- Native Windows (PowerShell or cmd). Follow-up 2 makes `bakers conductor start` refuse on `win32`
+  and point at WSL2.
 - WSL1. bwrap needs WSL2's kernel.
 - Checkouts and `~/.bakers` on `/mnt/c` (slow, and file modes are emulated).
 - Windows-side executors driving a conductor in WSL: herdr.exe, desktop Orca, the Windows Rex client.
@@ -245,8 +247,8 @@ sandbox mode.
 
 - Nobody is asking for Windows today. The assignee stated this while planning, and no ticket or
   comment records a requester.
-- The only prior art in the repository marks Windows and WSL2 as unverified
-  (`docs/agents/isolation-models.md:81`). `code-read`
+- At the pinned SHA, the only prior art in the repository marked Windows and WSL2 as unverified
+  (`docs/agents/isolation-models.md:81`; this change updates that line). `code-read`
 - This report records no user numbers, because none exist.
 
 Open questions only people can answer:
@@ -262,7 +264,8 @@ Open questions only people can answer:
 
 ### 1. Spike: run bakers in WSL2 on Windows 11
 
-**Done in BAKERS-435**, see [WSL2 spike](#wsl2-spike).
+**Done in BAKERS-435** except the Docker Desktop and `/mnt/c` repeats, which were not run, and the
+risks no step covered, which stay `unverified`; see [WSL2 spike](#wsl2-spike).
 
 - **Goal:** turn this report's `unverified` WSL2 risks into facts before anything is built.
 - **Scope:** on one Windows 11 machine, with Ubuntu in WSL2 and the repository on ext4:
