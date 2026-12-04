@@ -568,3 +568,21 @@ services:
   Drupal\entity\QueryAccess\ViewsQueryAlter:
     class: Drupal\bb_core\Access\BbViewsQueryAlter
     arguments: ['@database', '@entity_field.manager', '@entity_type.manager', '@renderer', '@request_stack']
+  # Moves everything of one workspace into another the actor owns.
+  bb_core.workspace_transfer:
+    class: Drupal\bb_core\Workspace\Transfer\WorkspaceTransfer
+    arguments:
+      - !tagged_iterator bb_core.workspace_transfer_step
+      - '@database'
+      - '@lock'
+      - '@entity_type.manager'
+      - '@cache_tags.invalidator'
+      - '@bb_core.workspace_read_scope'
+      - '@?search_api.entity_datasource.tracking_manager'
+  Drupal\bb_core\Workspace\Transfer\WorkspaceTransfer:
+    alias: bb_core.workspace_transfer
+  bb_core.workspace_transfer.group:
+    class: Drupal\bb_core\Workspace\Transfer\Step\GroupStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 100 }
