@@ -339,6 +339,50 @@ final class ServiceAccountManager {
   }
 
   /**
+   * Binds a service account and its workspace membership to another workspace.
+   *
+   * The privileged path a workspace transfer takes: the binding is otherwise
+   * immutable. Both saves are syncing, the signal
+   * `ServiceAccountHooks::userPresave()` admits; the membership is written
+   * after the marker, so `ogMembershipPresave()` checks it against the new
+   * workspace. Team memberships stay: their teams move with the transfer.
+   * The caller authorizes and wraps this in its transaction.
+   *
+   * @throws \InvalidArgumentException
+   *   When the account is not a service account.
+   * @throws \RuntimeException
+   *   When another operation holds this account's lock; nothing changed.
+   */
+  public function rebind(UserInterface $user, BbWorkspaceInterface $target): void {
+    $this->withUserLock((int) $user->id(), function () use ($user, $target): void {
+      $user = $this->reload($user);
+      $sourceId = $this->workspaceId($user);
+      if ($sourceId === NULL) {
+        throw new \InvalidArgumentException('This account is not a service account.');
+      }
+      if ($sourceId === (int) $target->id()) {
+        return;
+      }
+      $user->set(self::MARKER_FIELD, $target->id());
+      $user->setSyncing(TRUE);
+      $user->save();
+
+      $storage = $this->entityTypeManager->getStorage('og_membership');
+      $memberships = $storage->loadByProperties([
+        'uid' => $user->id(),
+        'entity_type' => 'bb_workspace',
+        'entity_id' => (string) $sourceId,
+      ]);
+      foreach ($memberships as $membership) {
+        assert($membership instanceof OgMembershipInterface);
+        $membership->setGroup($target);
+        $membership->setSyncing(TRUE);
+        $membership->save();
+      }
+    });
+  }
+
+  /**
    * Every managed consumer owned by this account.
    *
    * Public: the Service Accounts listing (`ServiceAccountKeys` views field)

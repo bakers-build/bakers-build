@@ -121,7 +121,11 @@ final class ServiceAccountHooks {
 
     if ($original instanceof UserInterface) {
       $originalTarget = $original->get($field)->target_id;
-      if ($originalTarget !== $workspaceTarget) {
+      // `ServiceAccountManager::rebind()` is the sole exception: a workspace
+      // transfer moves a bound account to another workspace with a syncing
+      // save. Clearing the marker is never allowed.
+      $rebind = $user->isSyncing() && $originalTarget !== NULL && $workspaceTarget !== NULL;
+      if ($originalTarget !== $workspaceTarget && !$rebind) {
         throw new EntityStorageException('The service account workspace binding cannot be changed once set.');
       }
       $this->assertProvisionerFieldsUnchanged($original, $user);
