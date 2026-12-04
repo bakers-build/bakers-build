@@ -72,6 +72,7 @@ final class EntityDeleteRules {
       // Their triggers follow through TicketTriggerHooks::entityDelete().
       [self::CASCADE, 'bb_ticket_template', 'project_id'],
       [self::CASCADE, 'bb_webhook', 'project_id'],
+      [self::DETACH, 'bb_profile', 'favorite_projects'],
     ],
     'bb_track_account' => [
       [self::BLOCK, 'bb_track_worklog', 'account_id'],
@@ -127,6 +128,7 @@ final class EntityDeleteRules {
       [self::CASCADE, 'bb_addon', 'workspace_id'],
       [self::CASCADE, 'bb_ticket_template', 'workspace_id'],
       [self::CASCADE, 'bb_term', 'workspace_id'],
+      [self::CASCADE, 'bb_profile', 'workspace_id'],
     ],
   ];
 
