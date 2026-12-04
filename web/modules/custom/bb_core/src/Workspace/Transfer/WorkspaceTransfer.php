@@ -70,7 +70,29 @@ final class WorkspaceTransfer {
     foreach ($this->steps as $step) {
       $inventory->merge($step->inventory($source, $target));
     }
+    $inventory->warn($this->t('Addresses under /%slug/ stop working; they do not redirect to the target.', ['%slug' => $source->getSlug()]));
+    $inventory->warn($this->t('A conductor configured with the workspace %name or its id fails to register until it names the target instead.', ['%name' => $source->label()]));
     return $inventory;
+  }
+
+  /**
+   * The workspaces the actor may transfer the source into, by id.
+   *
+   * @return array<int, string>
+   *   Labels keyed by workspace id: the actor's other owned workspaces.
+   */
+  public function targets(BbWorkspaceInterface $source, AccountInterface $actor): array {
+    $storage = $this->entityTypeManager->getStorage('bb_workspace');
+    $ids = $storage->getQuery()->accessCheck(FALSE)
+      ->condition('owner_user_id', (int) $actor->id())
+      ->condition('id', (int) $source->id(), '<>')
+      ->sort('name')
+      ->execute();
+    $targets = [];
+    foreach ($storage->loadMultiple($ids) as $workspace) {
+      $targets[(int) $workspace->id()] = (string) $workspace->label();
+    }
+    return $targets;
   }
 
   /**

@@ -19,14 +19,14 @@ final class TransferInventory {
   /**
    * Reasons the transfer cannot run.
    *
-   * @var list<string>
+   * @var list<string|\Stringable>
    */
   private array $refusals = [];
 
   /**
    * Consequences the actor confirms.
    *
-   * @var list<string>
+   * @var list<string|\Stringable>
    */
   private array $warnings = [];
 
@@ -42,7 +42,7 @@ final class TransferInventory {
    * Records a reason the transfer cannot run.
    */
   public function refuse(string|\Stringable $reason): self {
-    $this->refusals[] = (string) $reason;
+    $this->refusals[] = $reason;
     return $this;
   }
 
@@ -50,7 +50,7 @@ final class TransferInventory {
    * Records a consequence the actor confirms.
    */
   public function warn(string|\Stringable $warning): self {
-    $this->warnings[] = (string) $warning;
+    $this->warnings[] = $warning;
     return $this;
   }
 
@@ -79,7 +79,7 @@ final class TransferInventory {
   /**
    * Reasons the transfer cannot run.
    *
-   * @return list<string>
+   * @return list<string|\Stringable>
    *   The refusals.
    */
   public function refusals(): array {
@@ -89,7 +89,7 @@ final class TransferInventory {
   /**
    * Consequences the actor confirms.
    *
-   * @return list<string>
+   * @return list<string|\Stringable>
    *   The warnings.
    */
   public function warnings(): array {
