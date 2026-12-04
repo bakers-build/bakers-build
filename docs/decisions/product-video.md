@@ -15,6 +15,25 @@ State of the build (2026-12-03):
 - Subtitles as a caption track: [product-video.en.vtt](product-video.en.vtt), 36 cues, the same lines and times as in the film.
 - Not done yet: the owner's review of the film, the export, the mux and the sync check.
 
+## Third cut (2026-12-04, draft, not yet reviewed by the owner)
+
+The owner was not happy with the second cut: its hook shows a ticket table that is not the app, and the first cut's app surface was closer to the real one. Christian can re-record, so the script changed. The rest of this document still describes the second cut.
+
+- Film: Motion film "bakers.build Product Video · Cut 3", https://claude.ai/artifact/LUPWMhzmhEhkWj9LSViS5a, a duplicate of Cut 2 rebuilt in claude.ai. 15 scenes, 2:53, silent, burned-in captions. Cut 1 and Cut 2 are untouched.
+- Script: Google Doc "bakers Product Video Manuskript", tab "v3" (15 spoken lines, 391 words). It restores everything v2 said and puts a problem statement and "the line" in front.
+- Storyboard: same Figma page, frame "Storyboard v4 · Problem zuerst, Ticket auf der Linie (Entwurf 04.12.)" (1059:788), shots P.1 to E.2.
+- Structure: problem first (code written in minutes, waiting days for review), then one guiding picture, the line `qualification → plan → working → review → done` with butter "you" marks where a ticket waits for a person. The line stays on screen as a station bar above every app and terminal shot and replaces the chapter rail. The app is a window in the real app's cool grey and indigo; Herdr stays a dark terminal. Ticket settings (recipe, labels, route, conductor) are shown as changes to the line. The film closes on "what you control, plus your own".
+- Timing is estimated at 2.6 words per second with 0.6 s between lines. Line times are in `W.LINES` in the film's `shared.js`, scene lengths in `scenes.json`.
+- Voice: none yet. The recording of 2026-12-01 speaks script v2 and does not fit. Christian records v3; then the line times and scene lengths are set to the recording, the owner exports the MP4, and the voice is muxed under it as for Cut 2.
+
+Open on the third cut:
+
+- The owner's review. Only four stills were checked after the rebuild; the weeks-grid problem scene was not seen.
+- The station bar replacing the chapter rail is Claude's call, not agreed.
+- Invented and to be confirmed: "4 min" and "9 days" in the problem scene, the provider chips ("provider B/C/D") in the route scene, extra ticket keys and titles, two "verified when" lines in the ticket dialog. The app, Herdr and bakery screens are drawn from a description, not taken from the Figma screens.
+- The speaker shots still use the old clip as a placeholder.
+- [product-video.en.vtt](product-video.en.vtt) still holds the second cut's cues.
+
 ## Intent
 
 A two-minute product video that explains bakers.build to an agency's technology lead: you create a ticket, an AI worker runs it by your team's rules, twenty tickets run in parallel, and you step in wherever you want. Christian Wiedemann speaks; the picture shows what he is talking about, one focus at a time.
