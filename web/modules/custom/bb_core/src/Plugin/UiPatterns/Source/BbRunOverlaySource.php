@@ -10,10 +10,12 @@ use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbRun;
 use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\RunLog\RunLogException;
 use Drupal\bb_core\Run\BbRunOverlayRows;
 use Drupal\bb_core\Time\BbDate;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -43,12 +45,18 @@ final class BbRunOverlaySource extends SourcePluginBase implements ContainerFact
   protected BbRunOverlayRows $rows;
 
   /**
+   * Records an error log the overlay could not read.
+   */
+  protected LoggerInterface $logger;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->date = $container->get(BbDate::class);
     $instance->rows = new BbRunOverlayRows();
+    $instance->logger = $container->get('logger.channel.bb_core');
     return $instance;
   }
 
@@ -135,7 +143,14 @@ final class BbRunOverlaySource extends SourcePluginBase implements ContainerFact
    *   The log-viewer, or empty.
    */
   private function errorLog(BbRunInterface $run): array {
-    $text = $run->readErrorLog();
+    try {
+      $text = $run->readErrorLog();
+    }
+    catch (RunLogException $e) {
+      // One unreadable log leaves the overlay without its log zone.
+      $this->logger->warning('Error log of run @id is unreadable: @message', ['@id' => $run->id(), '@message' => $e->getMessage()]);
+      return [];
+    }
     if ($text === NULL || $text === '') {
       return [];
     }

@@ -35,6 +35,7 @@ trait WorkspaceTransferFixtureTrait {
       'user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_group', 'bb_project',
       'bb_invite', 'bb_ticket', 'bb_ticket_template', 'bb_term', 'bb_profile',
       'bb_conductor', 'bb_machine', 'bb_environment', 'bb_comment', 'bb_run',
+      'file',
       ...$types,
     ] as $type) {
       $this->installEntitySchema($type);

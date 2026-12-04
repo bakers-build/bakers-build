@@ -13,6 +13,7 @@ use Drupal\bb_activity\Attribute\BbActivityKind;
 use Drupal\bb_activity\Entity\BbActivity;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\RunLog\RunLogException;
 
 /**
  * A run that ended failed, expired or cancelled.
@@ -83,8 +84,13 @@ final class RunEnded extends ActivityKindBase {
     $step = (string) ($activity->get('step')->value ?? '');
     $detail = NULL;
     if ($run !== NULL && $state === 'failed') {
-      $lines = array_filter(array_map('trim', explode("\n", (string) $run->readErrorLog())));
-      $detail = (string) (reset($lines) ?: '');
+      try {
+        $lines = array_filter(array_map('trim', explode("\n", (string) $run->readErrorLog())));
+        $detail = (string) (reset($lines) ?: '');
+      }
+      catch (RunLogException) {
+        // One unreadable log costs its row the detail, not the feed.
+      }
     }
     return new FeedMessage(
       $outcome !== '' ? $outcome : 'ended',

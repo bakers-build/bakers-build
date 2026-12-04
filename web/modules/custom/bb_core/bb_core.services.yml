@@ -578,6 +578,7 @@ services:
       - '@entity_type.manager'
       - '@cache_tags.invalidator'
       - '@bb_core.workspace_read_scope'
+      - '@bb_core.workspace_resolver'
       - '@?search_api.entity_datasource.tracking_manager'
   Drupal\bb_core\Workspace\Transfer\WorkspaceTransfer:
     alias: bb_core.workspace_transfer
@@ -617,3 +618,8 @@ services:
     arguments: ['@database']
     tags:
       - { name: bb_core.workspace_transfer_step, priority: 60 }
+  bb_core.workspace_transfer.run_log:
+    class: Drupal\bb_core\Workspace\Transfer\Step\RunLogStep
+    arguments: ['@database', '@file_system']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 40 }

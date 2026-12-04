@@ -12,6 +12,8 @@ use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
+use Drupal\bb_core\Access\WorkspaceResolver;
+use Drupal\bb_core\Access\WorkspaceResolverInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\search_api\Plugin\search_api\datasource\ContentEntityTrackingManager;
 
@@ -48,6 +50,7 @@ final class WorkspaceTransfer {
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly CacheTagsInvalidatorInterface $cacheTagsInvalidator,
     private readonly BbWorkspaceReadScopeInterface $readScope,
+    private readonly WorkspaceResolverInterface $workspaceResolver,
     private readonly ?ContentEntityTrackingManager $tracking = NULL,
   ) {
     $this->steps = [...$steps];
@@ -136,6 +139,9 @@ final class WorkspaceTransfer {
     }
     $this->cacheTagsInvalidator->invalidateTags(array_values(array_unique($tags)));
     $this->readScope->reset();
+    if ($this->workspaceResolver instanceof WorkspaceResolver) {
+      $this->workspaceResolver->reset();
+    }
     if ($this->tracking !== NULL && $context->movedTicketIds !== []) {
       foreach ($this->entityTypeManager->getStorage('bb_ticket')->loadMultiple($context->movedTicketIds) as $ticket) {
         if ($ticket instanceof ContentEntityInterface) {
