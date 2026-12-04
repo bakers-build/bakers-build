@@ -15,6 +15,13 @@ Feature: OAuth consent for a self-registered client
     And the browser arrives at the client's redirect URI with a code and the original state
     And the client exchanges the code for an access token
 
+  Scenario: Allow with every scope the server advertises returns a code
+    Given an OAuth client registered itself with a loopback redirect URI
+    When I open the client's authorization request for every advertised scope
+    And I answer the consent with "Allow"
+    Then the browser arrives at the client's redirect URI with a code and the original state
+    And the client exchanges the code for an access token
+
   Scenario: Deny returns access_denied to a loopback client
     Given an OAuth client registered itself with a loopback redirect URI
     When I open the client's authorization request
