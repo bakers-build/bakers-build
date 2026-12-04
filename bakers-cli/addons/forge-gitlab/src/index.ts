@@ -187,11 +187,17 @@ const factory: ForgeBackendFactory = async (raw, context) => {
     }),
     forkTarget: async (issueUrl, title) => {
       if (typeof s.fork !== 'string') return undefined;
-      let i: ReturnType<typeof issue>;
+      let i: { path: string; iid: string };
       try {
         i = issue(issueUrl);
       } catch {
-        return undefined;
+        // A classic drupal.org issue: its node id names the fork.
+        const m =
+          /^https:\/\/www\.drupal\.org\/project\/([a-z0-9_]+)\/issues\/(\d+)\/?(?:#.*)?$/.exec(
+            issueUrl,
+          );
+        if (!m) return undefined;
+        i = { path: `project/${m[1]}`, iid: m[2] ?? '' };
       }
       if (i.path !== s.project) return undefined;
       const path = s.fork.replaceAll('{iid}', i.iid);

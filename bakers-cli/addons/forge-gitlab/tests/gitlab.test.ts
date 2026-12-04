@@ -593,6 +593,26 @@ describe('issue fork (drupal.org)', () => {
     ]);
   });
 
+  it('takes a classic drupal.org issue of the project as origin, its node id as {iid}; another project is no fork', async () => {
+    const { b } = await make({
+      [`GET ${FK}`]: () => FORK,
+      [`GET ${FK}/repository/branches`]: branches('3632355-x'),
+    });
+    for (const url of [
+      'https://www.drupal.org/project/ui_patterns/issues/3632355',
+      'https://www.drupal.org/project/ui_patterns/issues/3632355#comment-1',
+    ])
+      expect((await b.forkTarget!(url, 't'))?.path).toBe(
+        'issue/ui_patterns-3632355',
+      );
+    expect(
+      await b.forkTarget!(
+        'https://www.drupal.org/project/daisy_cms/issues/3632355',
+        't',
+      ),
+    ).toBeUndefined();
+  });
+
   it('accepts an origin with a note fragment or a trailing slash', async () => {
     const { b } = await make({
       [`GET ${FK}`]: () => FORK,
