@@ -49,6 +49,15 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
   ];
 
   /**
+   * Fields a closed terminal ticket keeps editable under the ordinary right.
+   *
+   * Billing and provenance data, often filled in after the work is done.
+   *
+   * @var array<string>
+   */
+  private const CLOSED_EDITABLE_FIELDS = ['time_estimate', 'origin'];
+
+  /**
    * Constructs a BbTicketAccessControlHandler.
    *
    * @param \Drupal\Core\Entity\EntityTypeInterface $entity_type
@@ -272,7 +281,8 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
    * On ANY terminal ticket written OUTSIDE any active run's scope — `done`,
    * `cancelled`, or any other no-exit state a workflow declares — a
    * session-scoped writer may only touch `cleaned_up`, and `metrics` until
-   * teardown (isClosedWritable()). `closed`,
+   * teardown (isClosedWritable()). The estimate and origin take the account's
+   * ordinary update right instead (isClosedEditable()). `closed`,
    * `closed_date` and `cleaned_up_date` are stamped by BbTicket::preSave(),
    * so no client writes them. In-scope run writes are unaffected and defer to
    * the parent handler.
@@ -297,6 +307,15 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
       return NULL;
     }
     assert($ticket instanceof BbTicketInterface);
+    // The wind-up grant does not reach these: the account's own right does.
+    if ($this->isClosedEditable($field_definition, $ticket)) {
+      $ordinary = parent::checkAccess($ticket, 'update', $account);
+      return AccessResult::allowedIf($ordinary->isAllowed())
+        ->addCacheableDependency($ordinary)
+        ->setCacheMaxAge(0)
+        ->cachePerUser()
+        ->addCacheableDependency($ticket);
+    }
     if (!$this->isClosedWritable($field_definition, $ticket)) {
       return AccessResult::forbidden('A terminal ticket may only receive its cleanup fields outside a run scope.')
         ->setCacheMaxAge(0)
@@ -310,11 +329,12 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
   }
 
   /**
-   * Freezes a closed ticket: no field may be edited, whoever asks.
+   * Freezes a closed ticket: no other field may be edited, whoever asks.
    *
    * Keyed on the stored `closed` flag, not the in-memory state, so an illegal
    * transition into a terminal state still fails validation. `cleaned_up`
-   * (and `metrics` until teardown) stays writable for the reaper. An account
+   * (and `metrics` until teardown) stays writable for the reaper; the estimate
+   * and origin of a terminal ticket fall through to the ordinary gates. An account
    * with `administer bakers` may edit `state` while the current state is still
    * non-terminal, so a legacy closed intermediate row can be corrected; the
    * save then cancels it.
@@ -326,7 +346,8 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
     $ticket = $items?->getEntity();
     if ($operation !== 'edit' || !$ticket instanceof BbTicketInterface || $ticket->isNew()
       || !$ticket->isClosed()
-      || $this->isClosedWritable($field_definition, $ticket)) {
+      || $this->isClosedWritable($field_definition, $ticket)
+      || $this->isClosedEditable($field_definition, $ticket)) {
       return NULL;
     }
     if ($field_definition->getName() === 'state'
@@ -345,6 +366,16 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
    */
   private function isClosedWritable(FieldDefinitionInterface $field_definition, BbTicketInterface $ticket): bool {
     return in_array($field_definition->getName(), self::CLOSED_WRITABLE_FIELDS[(int) $ticket->isCleanedUp()], TRUE);
+  }
+
+  /**
+   * Whether this field stays editable on a closed ticket by the ordinary right.
+   *
+   * Only in a terminal state: a save of a closed non-terminal row cancels it.
+   */
+  private function isClosedEditable(FieldDefinitionInterface $field_definition, BbTicketInterface $ticket): bool {
+    return in_array($field_definition->getName(), self::CLOSED_EDITABLE_FIELDS, TRUE)
+      && $this->isTerminal($ticket);
   }
 
   /**
