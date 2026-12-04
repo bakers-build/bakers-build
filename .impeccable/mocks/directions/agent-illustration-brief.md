@@ -13,9 +13,24 @@ Four tool figures, one per station of the line. They are the agents: they **work
 | Plan | Kitchen scale with a paper ticket on its plate | careful, attentive | looks at the ticket, the dial needle moves |
 | Build | Oven with a terminal window `>_` (also the product mark) | diligent, calm, warm | steam rises, a prompt in the window |
 | Review | Magnifier | precise, curious, a second look | looks closely through the lens |
-| Ship | Bun (the finished roll) | content, done | sits ready, a small sparkle |
+| Ship | Sandwich-loaf slice, built on the toast brand mark (359:862) | content, done | sits ready, a small sparkle |
 
 Decided 2026-11-03: scale, oven and bun stay; the magnifier replaces the pastry brush, because glazing adds something while review checks it.
+
+Decided 2026-11-10: the bun is replaced for Ship by the toast brand mark drawn as a sandwich-loaf slice, with the typical indents under the crown; face, brows and sparkle as in the mark. Draft: Figma page "Video", `CI A / Illustration / Ship · Kastenbrot-Scheibe (Entwurf 10.11.)` (783:1192) in section "Ship-Figur · Varianten (Entwurf 10.11.)" (779:1013). The other sketches there (bun, loaf, pretzel, baguette, toaster) were not chosen.
+
+## The bot figure
+
+Decided 2026-11-10: the bakers bot gets its own figure. It is not a station; it takes the request in chat (Slack, Teams or Google Chat), asks back and turns the answers into the ticket.
+
+| Role | Tool | Character | Pose / action |
+|---|---|---|---|
+| bakers bot | Order pad with spiral binding and a pencil | attentive, listening, takes notes | the pencil writes on the top sheet, a small "?" while it asks back |
+
+- **Accent:** butter `#F3CE3A` on the pad's top band, because its questions wait for a person.
+- **Keep it apart from the scale's ticket:** the spiral binding and the butter top band make it a pad, not a loose slip.
+- **Not the `>_` mark:** that belongs to the oven and the product. The bot's chat avatar is the 24 px pad.
+- **Draft:** Figma page "Video" (772:868), section "Bot-Figur · Bestellblock (Entwurf 10.11.)" (778:965): `CI A / Illustration / Bot · Bestellblock (Entwurf 10.11.)` (778:963) and `CI A / Avatar 24 / Bot · Bestellblock (Entwurf 10.11.)` (778:971).
 
 Fix in the current bun: it holds a small magnifier of its own. It goes, because the magnifier now belongs to review. Its "o" mouth was replaced by the shared small smile on 2026-11-03.
 
@@ -55,7 +70,8 @@ Final art may still go to an illustrator (brand foundation, section 10).
 - **Scale:** "A kitchen scale character with a paper ticket on its plate, eyes looking attentively at the ticket, needle on the dial moving, accent color butter yellow (#F3CE3A)."
 - **Oven:** "A small oven character, its window shows a terminal prompt '>_', three gentle steam lines rising, eyes on the control panel, accent color crust brown (#B8692E) only on the window frame."
 - **Magnifier:** "A magnifying glass character, the lens is its face, two equal googly eyes inside the lens, a small shine mark on the glass, curious and attentive, accent color rose (#F4AFC0) on the handle."
-- **Bun:** "A round bread roll character with a scored top, sitting ready, content and calm, small sparkle marks, accent color butter yellow (#F3CE3A) on the crust."
+- **Slice (Ship):** "A slice of sandwich bread character, the classic toast shape with a wide rounded crown and small indents on both sides below it, two slanted eyebrow strokes, sitting ready, content and calm, small sparkle marks, no accent color."
+- **Order pad (bot):** "An order pad character with a spiral binding on top, the eyes and smile on the top sheet, a pencil leaning on it and writing a wavy line, a small question mark above, accent color butter yellow (#F3CE3A) only on the pad's top band."
 
 **Consistency.** From the second figure on, add: "Same style, stroke weight and proportions as the reference image."
 
