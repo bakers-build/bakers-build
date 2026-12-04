@@ -5,10 +5,11 @@ status: stable
 group: Layout
 description: >-
   The irreversible action of a settings surface, set apart the way GitHub and
-  GitLab do it: a heading, then a box framed in the danger role holding one row —
-  what the action does on the left, its button on the right. The frame is the
-  separation; the row says nothing until its caller fills it. A caller that may
-  not perform the action does not render this component at all.
+  GitLab do it: a heading, then one box framed in the danger role per action,
+  set apart by a gap — what each action does on the left, its button on the
+  right. The first action comes from the props and the `action` slot; further
+  `danger_action` items go in the `actions` slot. An action says nothing until
+  its caller fills it. A caller that may perform no action does not render this component.
 provider: bb_theme
 props:
   type: object
@@ -31,6 +32,9 @@ slots:
   action:
     title: Action
     description: The control that performs the action, normally a `button` with variant `danger`.
+  actions:
+    title: Further actions
+    description: Further actions, each a `danger_action`, below the first.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

@@ -368,7 +368,11 @@ DELETED_ALLOWLIST=''
 # `meter` cell kind inside `table.twig`; the Board's active conductors are now
 # list rows, and a row's field binds to a component, not to a table cell. The
 # table's meter cell renders through it. Data Display (single word). 73 + 1 = 74.
-TARGET_COMPONENT_COUNT=74
+# 75, BAKERS-456: `danger_action`, one action row of a danger zone. Workspace
+# Settings now offers Transfer beside Delete, so a danger zone renders its own
+# first action and takes further `danger_action` items in its `actions` slot.
+# Layout (single word). 74 + 1 = 75.
+TARGET_COMPONENT_COUNT=75
 
 # The three containers and the props that make them containers (D2).
 CONTAINER_COMPONENTS='table list form'
