@@ -153,7 +153,7 @@ export const SIDEBAR = {
       ["Forge", "/addons/forge"],
       ["Forge for GitHub", "/addons/forge-github"],
       ["Forge for GitLab", "/addons/forge-gitlab"],
-      ["drupal.org issue forks", "/addons/forge-gitlab/drupal-issue-forks"],
+      ["Issue forks", "/addons/forge-gitlab/issue-forks"],
     ]),
     group("Terminal UI", [
       ["Terminal UI", "/addons/bakers-ui"],

@@ -46,9 +46,9 @@ backend: {
 
 The conductor reads the token with `glab config get token --host <host>` and reads it again after five minutes. Runs still get only the forge tools, never the token. The login reaches every project your account can, so the tools' ownership rules are the only limit.
 
-## drupal.org issue forks
+## Issue forks
 
-With `fork`, a run works in its origin issue's fork: [setup](/addons/forge-gitlab/drupal-issue-forks).
+With `fork`, a run works in its origin issue's fork: [setup](/addons/forge-gitlab/issue-forks).
 
 ## Check it works
 

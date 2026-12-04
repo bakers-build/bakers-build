@@ -23,7 +23,7 @@
     "fork": {
       "type": "string",
       "pattern": "/.*\\{iid\\}|\\{iid\\}.*/",
-      "description": "Issue fork mode (drupal.org): the fork path of an origin issue of project, {iid} is its number, e.g. issue/ui_patterns-{iid}."
+      "description": "Issue fork mode: the fork path of an origin issue of project, {iid} is its number, e.g. issue/shop-{iid}."
     },
     "auth": {
       "const": "glab",
