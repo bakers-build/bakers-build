@@ -49,6 +49,7 @@ final class RunLogStep implements WorkspaceTransferStepInterface {
     $context->onRollback(function () use (&$copies): void {
       foreach ($copies as $copy) {
         $this->fileSystem->delete($copy);
+        $this->removeIfEmpty($this->fileSystem->dirname($copy));
       }
     });
     foreach ($this->files($context->source) as $fid => $uri) {
