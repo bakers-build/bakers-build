@@ -11,7 +11,6 @@ use Drupal\Core\Entity\ContentEntityForm;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Url;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -145,29 +144,7 @@ abstract class BbPropertyFormBase extends ContentEntityForm implements ReadOnlyE
       '#default_value' => $this->csrfToken->get($this->baselineKey($payload, $form['#build_id'])),
     ];
     unset($form['footer']);
-    $url = $this->postUrl();
-    $form['#action'] = $url->toString();
-    // An explicit Save: nothing changes until Save. The POST swaps this form
-    // only; a second Save while one is in flight is dropped, not queued.
-    $form['#attributes']['data-form-save'] = '';
-    $form['#attached']['library'][] = 'bb_core/form_save';
-    (new Htmx())->post($url)->onlyMainContent()->swap('outerHTML ignoreTitle:true')
-      ->trigger('submit')->applyTo($form);
-    $form['#attributes']['data-hx-target'] = 'this';
-    $form['#attributes']['data-hx-select'] = 'form[data-form-save]';
-    $form['#attributes']['data-hx-sync'] = 'this:drop';
-    $form['#attributes']['data-hx-push-url'] = 'false';
-    $form['#attributes']['data-hx-select-oob'] = 'unset';
-    // Filled by form-save.js only when the request itself fails; a completed
-    // save or a validation error reports through the messages below.
-    $form['save_status'] = [
-      '#type' => 'html_tag',
-      '#tag' => 'span',
-      '#attributes' => ['role' => 'alert', 'hidden' => 'hidden', 'data-form-save-status' => ''],
-      '#value' => '',
-      '#weight' => -1001,
-    ];
-    $form['messages'] = ['#type' => 'status_messages', '#weight' => -1000];
+    $form = FormSave::apply($form, $this->postUrl(), $this->autosaves());
     $cache->merge(CacheableMetadata::createFromRenderArray($form))->applyTo($form);
     return $form;
   }

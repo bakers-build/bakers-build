@@ -14,7 +14,6 @@ use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Deployment\DeploymentLookup;
 use Drupal\Core\Template\Attribute;
-use Drupal\bb_core\Ticket\TicketLinkGroups;
 use Drupal\bb_core\Time\BbDate;
 use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
 use Drupal\state_machine\Plugin\Workflow\WorkflowInterface;
@@ -23,7 +22,9 @@ use Drupal\ui_patterns\SourcePluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * One part of the summary band in the canvas header: its flow or its links.
+ * One part of the summary band in the canvas header: its flow.
+ *
+ * The ticket's links are the inspector's Links group (BbTicketPropertyForm).
  *
  * The ticket headline is the shell page_header island. The band and its
  * summary, a view of the latest summary comment, are display config.
@@ -31,7 +32,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Source(
   id: 'bb_ticket_detail_header',
   label: new TranslatableMarkup('[bakers.build] Ticket detail header'),
-  description: new TranslatableMarkup('Ticket workflow state or links of the summary band.'),
+  description: new TranslatableMarkup('Ticket workflow state of the summary band.'),
   prop_types: ['slot'],
   context_definitions: [
     'entity' => new EntityContextDefinition('entity:bb_ticket', label: new TranslatableMarkup('Ticket'), required: TRUE),
@@ -78,7 +79,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     $form['part'] = [
       '#type' => 'select',
       '#title' => $this->t('Part'),
-      '#options' => ['flow' => $this->t('Flow'), 'links' => $this->t('Links')],
+      '#options' => ['flow' => $this->t('Flow')],
       '#default_value' => $this->getSetting('part') ?? 'flow',
       '#required' => TRUE,
     ];
@@ -93,12 +94,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     if ($ticket === NULL) {
       return [];
     }
-    return $this->getSetting('part') === 'links'
-      ? TicketLinkGroups::build(
-        $ticket->get('links')->getValue(),
-        $ticket->get('origin')->access('view') ? (string) $ticket->get('origin')->value : '',
-      )
-      : $this->flow($ticket);
+    return $this->flow($ticket);
   }
 
   /**
@@ -170,28 +166,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    *   `bb_theme:time` element.
    */
   private static function sublineParts(BbTicketInterface $ticket): array {
-    $parts = [];
-    if (!$ticket->get('state')->isEmpty()) {
-      $state = $ticket->get('state')->first();
-      $label = $state instanceof StateItemInterface ? (string) ($state->getLabel() ?? $state->getId()) : '';
-      if ($label !== '') {
-        $parts[] = [
-          '#type' => 'component',
-          '#component' => 'bb_theme:badge',
-          '#props' => ['label' => $label, 'tone' => 'neutral', 'dot' => TRUE],
-        ];
-      }
-    }
-    foreach (\Drupal::service('bb_core.deployment_lookup')->deployedEnvironments($ticket) as $environment) {
-      $parts[] = [
-        '#type' => 'component',
-        '#component' => 'bb_theme:badge',
-        '#props' => ['label' => $environment, 'tone' => 'neutral'],
-        '#attributes' => new Attribute(['aria-label' => (string) new TranslatableMarkup('Deployed to @environment', ['@environment' => $environment])]),
-        // A closed deployment of any project can add one.
-        '#cache' => ['tags' => ['bb_ticket_list', 'bb_environment_list']],
-      ];
-    }
+    $parts = self::stateAndDeployments($ticket);
     $stall = (string) $ticket->get('stall_reason')->value;
     if ($stall !== '') {
       $parts[] = [
@@ -212,6 +187,36 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     if ($owner instanceof AccountInterface) {
       $parts[] = 'created by ' . (string) $owner->getDisplayName();
       $parts[] = \Drupal::service(BbDate::class)->age((int) $ticket->get('created')->value);
+    }
+    return $parts;
+  }
+
+  /**
+   * The sub-line's first badges: the state, then each deployed environment.
+   *
+   * @return list<array<string, mixed>>
+   *   Badge render arrays.
+   */
+  private static function stateAndDeployments(BbTicketInterface $ticket): array {
+    $parts = [];
+    $state = $ticket->get('state')->first();
+    $label = $state instanceof StateItemInterface ? (string) ($state->getLabel() ?? $state->getId()) : '';
+    if ($label !== '') {
+      $parts[] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:badge',
+        '#props' => ['label' => $label, 'tone' => 'neutral', 'dot' => TRUE],
+      ];
+    }
+    foreach (\Drupal::service('bb_core.deployment_lookup')->deployedEnvironments($ticket) as $environment) {
+      $parts[] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:badge',
+        '#props' => ['label' => $environment, 'tone' => 'neutral'],
+        '#attributes' => new Attribute(['aria-label' => (string) new TranslatableMarkup('Deployed to @environment', ['@environment' => $environment])]),
+        // A closed deployment of any project can add one.
+        '#cache' => ['tags' => ['bb_ticket_list', 'bb_environment_list']],
+      ];
     }
     return $parts;
   }

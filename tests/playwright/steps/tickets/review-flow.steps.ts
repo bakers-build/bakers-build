@@ -205,7 +205,7 @@ Then('I am offered {string} without leaving the page', async ({ page }, label: s
 
 Then('the Properties block offers no Save', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Properties' })).toBeVisible();
-  await expect(page.locator('form[data-form-save]')).toHaveCount(0);
+  await expect(page.locator('form[data-form-save][action$="/property"]')).toHaveCount(0);
 });
 
 When('{string} tries to clear the reviewers of the disposable review ticket over JSON:API', async ({ page, apiClient }, account: string) => {

@@ -61,7 +61,7 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
   }
 
   /**
-   * Reviewers sits after Assignee as a searchable chip picker.
+   * Reviewers sits after Assignee as a searchable picker, shown like Labels.
    */
   public function testPropertyDisplayPlacesReviewersAfterAssignee(): void {
     $display = $this->container->get('entity_type.manager')
@@ -74,7 +74,7 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
     self::assertSame('Reviewers', $components['reviewers']['settings']['label']);
     self::assertSame('user', $components['reviewers']['settings']['icon']);
     self::assertTrue($components['reviewers']['settings']['searchable']);
-    self::assertTrue($components['reviewers']['settings']['selected_chips']);
+    self::assertFalse($components['reviewers']['settings']['selected_chips']);
     self::assertSame('No reviewers', $components['reviewers']['settings']['clear_label']);
     self::assertSame('', $components['reviewers']['settings']['create_label']);
     self::assertGreaterThan(
@@ -84,17 +84,17 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
   }
 
   /**
-   * Other property pickers keep the existing chip-less presentation.
+   * Every multi-value property picker shows its values the same way.
    */
   public function testOtherPropertyPickersDoNotOptIntoChips(): void {
     $display = $this->container->get('entity_type.manager')
       ->getStorage('entity_form_display')
       ->load('bb_ticket.bb_ticket.property');
     self::assertNotNull($display);
-    foreach (['assignee_user_id', 'conductor_id', 'priority', 'labels'] as $field) {
+    foreach (['assignee_user_id', 'reviewers', 'conductor_id', 'priority', 'labels'] as $field) {
       self::assertFalse(
         (bool) ($display->getComponents()[$field]['settings']['selected_chips'] ?? FALSE),
-        $field . ' stays on the existing presentation.',
+        $field . ' renders without chips.',
       );
     }
   }
@@ -117,7 +117,7 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
   }
 
   /**
-   * The property surface forwards identity-bearing selected chips.
+   * The property surface forwards the selected reviewers with their identities.
    */
   public function testPropertySurfaceForwardsSelectedIdentities(): void {
     $a = $this->account('Ada Lovelace');
@@ -136,7 +136,7 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
     self::assertIsArray($cell);
     self::assertSame('picker', $cell['kind']);
     self::assertTrue($cell['searchable']);
-    self::assertTrue($cell['selected_chips']);
+    self::assertFalse($cell['selected_chips']);
     self::assertTrue($cell['multiple']);
     $selected = $cell['selected'] ?? [];
     $ids = array_column($selected, 'value');

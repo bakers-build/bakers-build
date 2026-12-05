@@ -297,13 +297,6 @@ third_party_settings:
                                     entity: entity
                                 node_id: ticket_properties
                               -
-                                source_id: bb_ticket_detail_header
-                                source:
-                                  part: links
-                                  context_mapping:
-                                    entity: entity
-                                node_id: ticket_links
-                              -
                                 source_id: component
                                 source:
                                   component:
@@ -408,12 +401,6 @@ third_party_settings:
                                             node_id: ticket_billing
                                 node_id: ticket_billing_group
                     node_id: ticket_inspector
-                  -
-                    source_id: bb_ticket_addons
-                    source:
-                      context_mapping:
-                        entity: entity
-                    node_id: ticket_addons_card
         node_id: ticket_detail_canvas
 id: bb_ticket.bb_ticket.full
 targetEntityType: bb_ticket

@@ -12,7 +12,7 @@ const snapshots = new WeakMap<Page, { url: string; title: string; values: Record
 const rejectedStatuses = new WeakMap<Page, number>();
 const authenticatedCookies = new WeakMap<Page, Awaited<ReturnType<BrowserContext['cookies']>>>();
 const fields: Record<string, string> = { Assignee: 'assignee_user_id', Reviewers: 'reviewers', Runner: 'conductor_id', Priority: 'priority', Type: 'ticket_type', Recipe: 'recipe', Labels: 'labels', Parent: 'parent_id', 'Blocked by': 'blocked_by' };
-const propertyForm = (page: Page) => page.locator('form[data-form-save]');
+const propertyForm = (page: Page) => page.locator('form[data-form-save][action$="/property"]');
 const savedMessage = (page: Page) => propertyForm(page).locator('#messages-status');
 const saveButton = (page: Page) => propertyForm(page).getByRole('button', { name: 'Save', exact: true });
 const picker = (page: Page, label: string) => propertyForm(page).locator(`[data-option-picker-name="${fields[label]}"]`);
@@ -360,23 +360,6 @@ When('I select inline {string} options {string} in one opening', async ({ page }
     }
 });
 
-When('I remove the inline {string} chip {string}', async ({ page }, label: string, option: string) => {
-    await markDocument(page);
-    const control = picker(page, label);
-    await expect(control).toHaveAttribute('data-option-picker-ready');
-    const button = control.getByRole('button', { name: `Remove ${option} from ${label}` });
-    await expect(button).toBeVisible();
-    const form = await propertyForm(page).elementHandle();
-    const saved = propertyPost(page);
-    await button.click();
-    await saved;
-    await expect.poll(() => form!.evaluate(element => element.isConnected)).toBe(false);
-    await expect(button).toHaveCount(0);
-    await expect(control.locator('[data-option-picker-chip]', { hasText: option })).toHaveCount(0);
-});
-
-// A multi-select panel stays open after its pick saved; a person closes it
-// before turning to a field it may cover.
 When('I close the inline {string} panel', async ({ page }, label: string) => {
     const trigger = picker(page, label).locator('[data-option-picker-trigger]');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -389,18 +372,6 @@ Then('the inline {string} panel is closed', async ({ page }, label: string) => {
     await expect(control.locator('[data-option-picker-trigger]')).toHaveAttribute('aria-expanded', 'false');
     await expect(control.locator('[data-option-picker-panel]')).toBeHidden();
     await expect(control.locator('[data-option-picker-panel] :focus')).toHaveCount(0);
-});
-
-Then('the inline {string} chips are {string}', async ({ page }, label: string, chips: string) => {
-    const control = picker(page, label);
-    // Chips follow the unsorted candidate list, not pick order, so they compare as a set.
-    const expected = chips === '' ? [] : chips.split(', ').map(name => name.trim()).sort();
-    await expect.poll(async () =>
-        (await control.locator('[data-option-picker-chip]').allTextContents())
-            .map(text => text.trim())
-            .filter(Boolean)
-            .sort(),
-    ).toEqual(expected);
 });
 
 Then('the inline {string} picker does not offer {string}', async ({ page }, label: string, option: string) => {
@@ -480,7 +451,7 @@ Then('the inline {string} shows an unsaved error with the attempted value {strin
     // field, and only there.
     await expect(fieldStatus(page, label)).toHaveText(/\S/);
     await expect(fieldStatus(page, label)).not.toHaveText('Saved');
-    await expect(fieldStatus(page, label)).toHaveAttribute('role', 'alert');
+    await expect(fieldStatus(page, label).getByRole('alert')).toHaveCount(1);
     await expect(picker(page, label).getByRole('combobox')).toHaveAttribute('aria-invalid', 'true');
     await expect(propertyForm(page).getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(1);
     await expect(savedMessage(page)).toHaveCount(0);
@@ -519,8 +490,10 @@ When('I correct the inline {string} selection', async ({ page }, label: string) 
 function refusedAtField(html: string, field: string): boolean {
     const picker = html.slice(html.indexOf(`data-option-picker-name="${field}"`));
     const fieldMarkup = picker.slice(0, picker.indexOf('data-picker-part="panel"'));
+    // The status place holds save-status in its refused state, which is the alert.
+    const status = fieldMarkup.slice(fieldMarkup.indexOf('data-picker-part="status"'));
     return fieldMarkup.includes('aria-invalid="true"')
-        && fieldMarkup.includes('data-picker-part="status" role="alert"')
+        && status.includes('data-state="refused"') && status.includes('role="alert"')
         && !html.includes('id="messages-error"');
 }
 

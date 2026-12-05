@@ -206,8 +206,9 @@
       rendered submits the enclosing form, and the answer replaces the form. So the
       rendered selection is never updated here: an unchanged pick or a dismissal writes
       nothing, a pick after a failed request submits again, and htmx drops a submit
-      while one is in flight. The pick clears the previous status; a request that
-      fails or is aborted says "Not saved." at this field. A multi-select panel that
+      while one is in flight. The pick marks this picker pending, and the form's
+      autosave behaviour (bb_core/form_save) says "Saving…" at this field, then
+      "Not saved." if the request fails; the answer says the rest. A multi-select panel that
       was open stays open across the answer: the pick leaves a note on the form's
       parent, which the swap keeps, and the new picker reopens with its search text
       and the toggled row focused. Removing a chip leaves the panel closed. #}
@@ -241,25 +242,12 @@
       else if (host) {
         delete host.dataset.optionPickerReopen;
       }
-      this.report('', false);
-      this.$root.setAttribute('data-option-picker-submitted', '');
+      this.$root.setAttribute('data-autosave-pending', '{{ picker_id }}__status');
       this.$root.closest('form')?.requestSubmit();
-    },
-    report(text, invalid) {
-      const status = this.$root.querySelector('[data-picker-part=status]');
-      status.textContent = text;
-      status.setAttribute('role', invalid ? 'alert' : 'status');
-      status.toggleAttribute('data-invalid', invalid);
-      invalid ? this.$refs.trigger.setAttribute('aria-invalid', 'true') : this.$refs.trigger.removeAttribute('aria-invalid');
-    },
-    failed(event) {
-      if (event.detail?.elt === this.$root.closest('form') && this.$root.hasAttribute('data-option-picker-submitted')) this.report('Not saved.', true);
     },
   })"
   x-init="restore()"
   @bakers-picker-picked="save()"
-  @htmx:response-error.window="failed($event)"
-  @htmx:send-error.window="failed($event)"
   @htmx:timeout.window="failed($event)"
   @htmx:send-abort.window="failed($event)"
   {%- else %}
@@ -325,9 +313,12 @@
     {% if use_chips %}<span data-picker-part="add" class="shrink-0" aria-hidden="true">{{ include('bb_theme:icon', { name: 'plus', size: 'sm' }, with_context = false) }}</span>{% elseif is_inline %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
   </button>
   {%- if has_status %}
-  {#- With `save_state` the live region is save-status's own, so this span takes no role. -#}
-  <span id="{{ picker_id }}__status" data-picker-part="status"{% if not save_state %} role="{{ refused ? 'alert' : 'status' }}"{% endif %}{% if refused %} data-invalid{% endif %} class="empty:hidden {{ use_chips ? '' : 'ml-inline' }} {{ save_state ? 'inline-flex items-center gap-inline-xs align-middle' : '' }} text-meta text-text-light data-invalid:text-state-attention-ink">
-    {%- if save_state %}{{ include('bb_theme:save-status', { state: save_state }, with_context = false) }}{% endif %}{{ status }}</span>
+  {#- The last write, drawn by save-status at this field; the form's autosave behaviour
+      fills the same place with "Saving…" while a pick is in flight. -#}
+  {% set shown_state = save_state ?: (status ? (refused ? 'refused' : 'saved') : '') %}
+  <span id="{{ picker_id }}__status" data-picker-part="status" class="empty:hidden {{ use_chips ? '' : 'ml-inline' }} inline-flex align-middle">
+    {%- if shown_state %}{{ include('bb_theme:save-status', { state: shown_state }|merge(status ? { label: status } : {}), with_context = false) }}{% endif -%}
+  </span>
   {%- endif %}
   {#- Variant alignment is the no-JS default; the behavior fits open menus to the viewport. #}
   <div id="{{ panel }}"

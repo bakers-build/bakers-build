@@ -156,7 +156,7 @@ content:
       label: Reviewers
       icon: user
       searchable: true
-      selected_chips: true
+      selected_chips: false
       clear_label: 'No reviewers'
       create_label: ''
       context_parameter: ''
