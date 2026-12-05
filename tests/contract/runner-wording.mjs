@@ -162,7 +162,7 @@ const EXCLUDE = [
 const MODULES = /^web\/modules\/custom\//
 const THEME = /^web\/themes\/custom\/bb_theme\/(components|templates|designbook)\//
 const CLI_SRC = /^bakers-cli\/(?:[^/]+\/)*src\/.*\.ts$/
-const READ_DOCS = /^(docs\/.*\.md|bakers-cli\/(README|README\.npm|CONFIG)\.md|bakers-cli\/addons\/[^/]+\/docs\/.*\.md)$/
+const READ_DOCS = /^(docs\/.*\.md|bakers-cli\/(README|README\.npm|CONFIG)\.md|bakers-cli\/addons\/[^/]+\/(README\.md|docs\/.*\.md))$/
 
 function unitsOf(path, src) {
   if (/\.(php|module|inc|theme)$/.test(path) && MODULES.test(path)) return literals(src, { hashComments: true })

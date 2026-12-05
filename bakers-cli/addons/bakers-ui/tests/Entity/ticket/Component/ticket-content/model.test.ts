@@ -308,7 +308,7 @@ describe('ticketContentModel Overview', () => {
       'closed: no',
       'branch: none',
       'base: none',
-      'conductor: none',
+      'runner: none',
       'estimate: none',
       'spent: none',
       'environments: none',

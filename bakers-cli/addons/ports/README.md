@@ -3,11 +3,11 @@
 The ports feature (BB-475, BB-661, BB-676, BB-681): discover a ticket
 worktree's **addon-claimed** services and share one over the machine's
 **configured tunnel transport** — from the shell (`bakers ports …`), and as a
-single contract-2 **inbox message**, `tunnel` ("Share tunnels"), a conductor
+single contract-2 **inbox message**, `tunnel` ("Share tunnels"), a runner
 answers with its `ports_up` tool when someone sends it from a ticket's inline
 message card. It carries
 **no terminal UI** of its own: both render from its `inbox.messages`
-definition, served by the bakers.build server. List it in the `addons` of a conductor
+definition, served by the bakers.build server. List it in the `addons` of a runner
 config to enable the message.
 
 ## What it does
@@ -87,11 +87,11 @@ bakers ports down [service-key]           take one key down, or every key of thi
 bakers ports reap                         machine-wide reconciliation + legacy cloudflared cleanup
 ```
 
-`up`, `down`, `status` and `reap` call the ports tools of the running conductor of this checkout
-(found through `<BAKERS_HOME>/conductors/*.json`, with its operator token): the conductor is the only
-writer of the tunnel routes. With no live conductor they exit 1 naming `bakers oven start` and write
+`up`, `down`, `status` and `reap` call the ports tools of the running runner of this checkout
+(found through `<BAKERS_HOME>/conductors/*.json`, with its operator token): the runner is the only
+writer of the tunnel routes. With no live runner they exit 1 naming `bakers oven start` and write
 nothing. `list` stays local. Agents use the same tools, `ports_up`, `ports_down`, `ports_status` and
-`ports_reap`, through the conductor's MCP server (`src/tools.ts`).
+`ports_reap`, through the runner's MCP server (`src/tools.ts`).
 
 `<service-key>` is a claimed key (`web`, `web-admin-site-test`, `mailpit`, …), never a raw
 port — the removed generic `up <port> --url` path returned a bare numeric port
@@ -146,7 +146,7 @@ service unconditionally.
 ## Teardown
 
 A finished ticket must leave no tunnel behind. Wire this into the
-**machine-local** conductor configuration, never the committed one:
+**machine-local** runner configuration, never the committed one:
 
 ```jsonc
 // .bakers/project.config.js (or ~/.bakers/machine.config.js)

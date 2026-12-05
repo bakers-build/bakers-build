@@ -77,7 +77,7 @@ export const restartRunsRequest = (target: RestartTarget): ConfirmRequest => ({
     const name =
       target.level === 'ticket'
         ? target.label
-        : `${target.level} ${target.label}`;
+        : `${target.level === 'conductor' ? 'runner' : target.level} ${target.label}`;
     if (tickets.length === 0)
       return {
         message:

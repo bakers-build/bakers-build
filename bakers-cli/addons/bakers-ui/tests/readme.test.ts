@@ -89,8 +89,8 @@ it('the README names the signal file and the touch recipe (BB-376 AC-1)', () => 
   expect(readmeRefresh).toContain('300');
 });
 
-it('the README names the conductor as the writer', () => {
-  expect(readmeRefresh).toContain('The conductor touches it');
+it('the README names the runner as the writer', () => {
+  expect(readmeRefresh).toContain('The runner touches it');
   expect(readmeRefresh).not.toContain('writes it automatically yet');
   expect(readmeRefresh).not.toContain('nothing in bakers.build writes it');
 });
@@ -282,14 +282,14 @@ it.each([
       'Root',
       '**My work** · **Projects** · **Members** (workspace lead only) · **Machines**',
     ],
-    ['Project', '**Overview** · **Tickets** · **Runs** · **Conductors**'],
+    ['Project', '**Overview** · **Tickets** · **Runs** · **Runners**'],
     [
       'Ticket',
       '**Overview** · **Planning** · **History** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card',
     ],
     ['Workspace member', '**Overview** · **Tickets** · **Runs**'],
-    ['Machine', '**Overview** · **Conductors**'],
-    ['Conductor', '**Overview** · **Held work** · **Assigned** · **Log**'],
+    ['Machine', '**Overview** · **Runners**'],
+    ['Runner', '**Overview** · **Held work** · **Assigned** · **Log**'],
   ]) {
     expect(section(nav, `| ${level} |`, /\n/)).toContain(tabs);
   }

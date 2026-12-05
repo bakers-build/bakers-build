@@ -203,7 +203,7 @@ export const TICKET_COLUMNS = [
   },
   {
     key: 'conductor',
-    label: 'COND',
+    label: 'RUNNER',
     width: 14,
     fields: ['conductor_id'],
     get: (r: TicketRow) => r.conductor ?? '—',

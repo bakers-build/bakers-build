@@ -490,7 +490,7 @@ it('AC-3: a conductor the READ profile cannot see still renders by name', async 
 
   // Now the popup's own option list supplies the label.
   const frame = plain(screen());
-  expect(frame).toContain('conductor');
+  expect(frame).toContain('runner');
   expect(frame).toContain('cw-framework');
   expect(frame).not.toContain(COND);
   await quit();

@@ -232,9 +232,9 @@ const technicalProperties = (
     else if (text.startsWith('Reviewers:')) {
       const value = colonValue(text);
       reviewers.push(property('reviewers', value === '—' ? '' : value));
-    } else if (text === 'No runner.') conductor.push(property('conductor', ''));
+    } else if (text === 'No runner.') conductor.push(property('runner', ''));
     else if (text.startsWith('Runner:'))
-      conductor.push(property('conductor', colonValue(text)));
+      conductor.push(property('runner', colonValue(text)));
   }
   const parentId = relationshipIds(document, 'parent_id')[0];
   const parentText = lineText((byHeading.get('Parent')?.lines ?? [])[0] ?? '');
@@ -290,7 +290,7 @@ const technicalProperties = (
     property('created', headerCreatedBy(document, labels)),
     ...lifecycleProperties(document),
     ...branch,
-    ...(conductor.length > 0 ? conductor : [property('conductor', '')]),
+    ...(conductor.length > 0 ? conductor : [property('runner', '')]),
     ...time,
     ...environments,
   ];

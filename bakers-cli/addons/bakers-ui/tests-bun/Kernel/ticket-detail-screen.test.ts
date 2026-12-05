@@ -501,10 +501,10 @@ describe('Overview — open Description, header identity, no carets', () => {
     expect(body).toMatch(/parent\s+:\s+BB-200/);
     expect(body).toMatch(/assigned\s+:\s+none/);
     expect(body).toMatch(/created\s+:\s+unknown/);
-    expect(body).toMatch(/conductor\s+:\s+none/);
+    expect(body).toMatch(/runner\s+:\s+none/);
     expect(body).toMatch(/estimate\s+:\s+none/);
     expect(body).toMatch(/environments\s+:\s+none/);
-    expect(body).not.toContain('No conductor.');
+    expect(body).not.toContain('No runner.');
     expect(body).toMatch(/… \+\d+ more lines/);
     await quit(tui);
   });
