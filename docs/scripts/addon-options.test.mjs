@@ -234,3 +234,26 @@ test('each page is published as Markdown at its output path with options expande
   assert.ok(!demo.includes('@options'))
   assert.equal(readFileSync(join(root, 'dist/manual.md'), 'utf8'), '# Manual\n')
 })
+
+// Platform badges come from `bakers.platforms` in the addon's package.json; one color per status.
+const badges = (platforms, page = 'addons/demo.md') =>
+  expandOptions('<!-- @platforms @bakers-build/addon-demo -->', {
+    page,
+    loadPackage: (ref) => ({ '@bakers-build/addon-demo': { bakers: { platforms } } })[ref],
+  })
+
+test('platform badges render per platform, colored by status', () => {
+  assert.equal(
+    badges({ linux: 'supported', windows: 'experimental', macos: 'not-integrated' }),
+    '<Badge type="tip" text="Linux: Supported" /> '
+      + '[<Badge type="warning" text="Windows (WSL2): Experimental" />](/get-started/compatibility#windows-through-wsl2) '
+      + '<Badge type="danger" text="macOS: Not integrated" />',
+  )
+  assert.match(badges({ linux: 'unverified', windows: 'unverified', macos: 'unverified' }), /^<Badge type="info" text="Linux: Unverified" \/>/)
+})
+
+test('a missing platform or unknown status fails the build, naming the page', () => {
+  assert.throws(() => badges({ linux: 'supported', windows: 'supported' }), /addons\/demo.md.*macos/)
+  assert.throws(() => badges({ linux: 'stable', windows: 'supported', macos: 'supported' }), /addons\/demo.md.*linux.*stable/)
+  assert.throws(() => badges(undefined), /addons\/demo.md.*bakers\.platforms/)
+})
