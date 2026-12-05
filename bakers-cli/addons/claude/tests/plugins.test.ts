@@ -15,6 +15,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { type DispatchBlocked, isDispatchBlocked } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ClaudeAgent,
@@ -153,6 +154,21 @@ describe('ClaudeAgent.installPlugins', () => {
       /\.credentials\.json.*CLAUDE_CODE_OAUTH_TOKEN.*ANTHROPIC_API_KEY/,
     );
     expect(existsSync(join(root, 'home'))).toBe(false);
+  });
+
+  it('blocks the dispatch without any login until a login file appears', async () => {
+    const agent = await agentFor();
+    const credentials = join(user, '.claude', '.credentials.json');
+    rmSync(credentials);
+    const refusal = await agent
+      .installPlugins([probe], join(root, 'home'))
+      .catch((err: unknown) => err);
+    expect(isDispatchBlocked(refusal)).toBe(true);
+    const { recheck } = refusal as DispatchBlocked;
+    expect(await recheck()).toBe(false);
+
+    writeFileSync(credentials, login(1000));
+    expect(await recheck()).toBe(true);
   });
 
   it('ignores a shell token without handed secrets and names the env files generically', async () => {
