@@ -117,7 +117,7 @@ Feature: The workspace listings are ordered by one sort dropdown
       | Projects | bakers-e2e-project | The end-to-end world's own project             |
       | Groups   | Bread            | The group every end-to-end project belongs to. |
 
-  # Projects count open, open-with-a-conductor and closed tickets; groups
+  # Projects count open, open-with-a-runner and closed tickets; groups
   # count their projects. The badge title explains each number on hover.
   Scenario Outline: The <listing> rows explain their counts and date them
     When I open the "<listing>" row listing
@@ -125,7 +125,7 @@ Feature: The workspace listings are ordered by one sort dropdown
 
     Examples:
       | listing  | counts                                                       | caption |
-      | Projects | open tickets? · open tickets? with a conductor · closed tickets? | Created |
+      | Projects | open tickets? · open tickets? with a runner · closed tickets? | Created |
       | Groups   | projects?                                                    | Updated |
 
   Scenario Outline: The <listing> avatar and description stay inside the row at <width>px
