@@ -76,7 +76,7 @@ Then('the fixture conductor {string} serves the states {string}', async ({}, nam
 });
 
 Then('the conductor offers no Disable or Enable', async ({ page }) => {
-  for (const name of ['Disable conductor', 'Enable conductor']) {
+  for (const name of ['Disable runner', 'Enable runner']) {
     await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
   }
 });
@@ -89,6 +89,40 @@ Then('the fixture conductor {string} administrative edit form answers {int}', as
 Then('the conductor confirmation is a page of its own', async ({ page }) => {
   await expect(page).toHaveURL(/\/action\?/);
   await expect(page.locator('#bakers-overlay dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Disable conductor', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Disable runner', exact: true })).toBeVisible();
 });
 
+
+// The runner was called conductor; its former web address redirects.
+const formerUrl = (name: string): string => fixture(name).url.replace('/runner/', '/conductor/');
+
+Then('the fixture conductor {string} answers {int} at its former address', async ({ page }, name: string, status: number) => {
+  const response = await page.request.get(formerUrl(name), { maxRedirects: 0 });
+  expect(response.status(), formerUrl(name)).toBe(status);
+  // The redirect target is absolute.
+  expect(new URL(response.headers().location ?? '').pathname).toBe(fixture(name).url);
+});
+
+Then(
+  'the fixture conductor {string} answers {int} at its former address after the redirect',
+  async ({ page }, name: string, status: number) => {
+    const response = await page.request.get(formerUrl(name));
+    expect(response.status(), formerUrl(name)).toBe(status);
+    expect(new URL(response.url()).pathname).toBe(fixture(name).url);
+  },
+);
+
+Then('the fixture conductor {string} answers {int} at its current address', async ({ page }, name: string, status: number) => {
+  const response = await page.request.get(fixture(name).url, { maxRedirects: 0 });
+  expect(response.status(), fixture(name).url).toBe(status);
+});
+
+When('I visit the former address of the fixture conductor {string}', async ({ page }, name: string) => {
+  const response = await page.goto(formerUrl(name));
+  expect(response?.status() ?? 0, formerUrl(name)).toBeLessThan(400);
+  await markDocument(page);
+});
+
+Then('the address is the page of the fixture conductor {string}', async ({ page }, name: string) => {
+  expect(new URL(page.url()).pathname).toBe(fixture(name).url);
+});

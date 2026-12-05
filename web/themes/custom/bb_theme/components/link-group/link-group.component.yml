@@ -12,7 +12,7 @@ description: >-
   could drift from the group that dispatches them. It renders only its own props
   and fetches nothing — a real report-artifact reader needs a fetch,
   credentials, a cache and a failure path, and the GitLab credentials it would
-  need live on the conductor's machine rather than on the control plane, so
+  need live on the runner's machine rather than on the control plane, so
   building one is a follow-up backend ticket (D6). The numbers a story shows
   come from Designbook sample data, never a live read. The `links` prop is the
   usual path; the `rows` slot is a composition escape hatch, and it WINS over

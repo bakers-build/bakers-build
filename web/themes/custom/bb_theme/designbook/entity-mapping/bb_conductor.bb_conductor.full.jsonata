@@ -56,13 +56,13 @@
             "rows": [
               $zone("Identity",
                 "Label: " & $or($c.label)
-                & "<br>Conductor ID: " & $or($conductorId)
+                & "<br>Runner ID: " & $or($conductorId)
                 & "<br>Project: " & $or($lookup($projects, $c.project_id))
                 & "<br>Machine: " & $or($lookup($machines, $c.id))
                 & "<br>Owner: " & $or($lookup($owners, $c.owner_user_id))
                 & "<br>Save")
             ],
-            "footer": $active ? "Disable conductor" : "Enable conductor"
+            "footer": $active ? "Disable runner" : "Enable runner"
           }
         }
       ]

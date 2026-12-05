@@ -13,11 +13,11 @@ Feature: User and project conductors listings and Overview
   Scenario: The user Conductors listing renders inside the application shell
     Given I am signed in as a member of the "bakers" workspace
     When I visit my user area
-    And I click the rail entry "Conductors"
+    And I click the rail entry "Runners"
     Then the application shell is present
     And the shell rail is present
-    And the rail marks "Conductors" as current
-    And the page heading is "Conductors"
+    And the rail marks "Runners" as current
+    And the page heading is "Runners"
     And the user Conductors listing is visible
     And the user Conductors listing shows "srv01-bakers"
 
@@ -44,7 +44,7 @@ Feature: User and project conductors listings and Overview
   Scenario: The project Conductors tab lists that project's conductors
     Given I am signed in as a member of the "bakers" workspace
     When I visit the conductors tab of project "bakers.build Platform"
-    Then the page heading is "Conductors"
+    Then the page heading is "Runners"
     And the project Conductors listing is visible
     And the project Conductors listing shows "orphan-node"
 

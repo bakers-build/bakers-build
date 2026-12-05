@@ -24,7 +24,7 @@ props:
       type: "string"
       title: "Status accent"
       description: >-
-        The leading status rail: `running` (teal, a conductor holds the row),
+        The leading status rail: `running` (teal, a runner holds the row),
         `attention` (amber, in review), `critical` and `wait` (red, which also
         tint the row), `idle` (none). Omitted means no rail.
       enum:

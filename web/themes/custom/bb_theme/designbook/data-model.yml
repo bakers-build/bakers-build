@@ -149,10 +149,10 @@ content:
           readonly: true
         conductor_tickets:
           type: integer
-          title: Conductor tickets
+          title: Runner tickets
           description: >-
-            Computed, internal: the project's tickets a conductor currently
-            holds. The listing row shows it as a conductor badge.
+            Computed, internal: the project's tickets a runner currently
+            holds. The listing row shows it as a runner badge.
           required: false
           multiple: false
           computed: true
@@ -431,7 +431,7 @@ content:
       purpose: >-
         One persisted ticket event per row: `created` when a ticket is created,
         `status_changed` per state change (with the step's summary comment, and
-        with the run it closed and that run's conductor when an agent did the
+        with the run it closed and that run's runner when an agent did the
         work), `claimed` only for the first run outside qualification, and
         `run_ended` when a run ends failed, expired or cancelled without moving
         the ticket. Writes come only from the bb_activity kinds, called where
@@ -509,11 +509,11 @@ content:
             presence makes the row an agent row.
         conductor_id:
           type: reference
-          title: Conductor
+          title: Runner
           required: false
           multiple: false
           reference: bb_conductor
-          description: The conductor of the referenced run.
+          description: The runner of the referenced run.
         comment_id:
           type: reference
           title: Summary comment
@@ -567,7 +567,7 @@ content:
           readonly: true
         conductor_label:
           type: string
-          title: Conductor label
+          title: Runner label
           description: Computed from conductor_id.label.
           required: false
           multiple: false
@@ -648,7 +648,7 @@ content:
           type: string
           title: Event facts
           description: >-
-            Design-only: the run harness, conductor label and duration that are
+            Design-only: the run harness, runner label and duration that are
             set, in that order.
           required: false
           multiple: true
@@ -666,7 +666,7 @@ content:
         changed: Activity rows are immutable; nothing writes a changed stamp.
   bb_conductor:
     bb_conductor:
-      title: bakers.build conductor
+      title: bakers.build runner
       view_modes:
         full:
           builder: entity-binding
@@ -724,7 +724,7 @@ content:
         states:
           type: string
           title: States
-          description: The claimable ticket states this conductor picks up.
+          description: The claimable ticket states this runner picks up.
           required: false
           multiple: true
           settings:
@@ -742,7 +742,7 @@ content:
           type: boolean
           title: Active
           description: >-
-            Whether the conductor may be assigned and claim work; separate from
+            Whether the runner may be assigned and claim work; separate from
             online/offline status.
           required: false
           multiple: false
@@ -768,7 +768,7 @@ content:
           multiple: false
         conductor_name:
           type: string
-          title: Conductor name
+          title: Runner name
           description: The config-file stem `--conductor <name>` selects.
           required: false
           multiple: false
@@ -813,7 +813,7 @@ content:
           type: integer
           title: Reported load
           description: >-
-            The load the conductor reported on its last poll. The listing row
+            The load the runner reported on its last poll. The listing row
             shows it as a run badge.
           required: false
           multiple: false
@@ -856,7 +856,7 @@ content:
           type: integer
           title: Open tickets
           description: >-
-            The conductor's open tickets, counted for the page in one query. The
+            The runner's open tickets, counted for the page in one query. The
             board row shows it as a ticket badge ("5 open tickets") and renders
             nothing for none.
           required: false
@@ -906,8 +906,8 @@ content:
       purpose: >-
         Host capacity for concurrent runs, owned by one user account. Capacity
         (max_parallel / current_load) belongs to the machine, not to each
-        per-project conductor; a conductor links its machine. host_key is the
-        machine-context stem, not the composed conductor registration key.
+        per-project runner; a runner links its machine. host_key is the
+        machine-context stem, not the composed runner registration key.
         Machines are not in the workspace read scope: the owner sees them under
         the account Machines listing, and the full view is the machine page
         /user/{user}/machine/{bb_machine}.
@@ -1298,8 +1298,8 @@ content:
           readonly: true
         conductor_id:
           type: reference
-          title: Conductor
-          description: Assigning a conductor is what starts a run.
+          title: Runner
+          description: Assigning a runner is what starts a run.
           required: false
           multiple: false
           reference: bb_conductor
@@ -1413,7 +1413,7 @@ content:
           type: string
           title: Stall reason
           description: >-
-            Why this ticket is standing still: frozen, blocked, no conductor, or
+            Why this ticket is standing still: frozen, blocked, no runner, or
             failing. Empty for a moving or closed ticket.
           required: false
           multiple: false
@@ -1475,7 +1475,7 @@ content:
           title: Row accent
           description: >-
             Computed, internal: the listing row's accent rail, attention in the
-            review phase, running while a conductor holds the ticket, otherwise
+            review phase, running while a runner holds the ticket, otherwise
             none.
           required: false
           multiple: false
@@ -1555,10 +1555,10 @@ content:
           readonly: true
         conductor_label:
           type: string
-          title: Conductor label
+          title: Runner label
           description: >-
             Design-only. Not a Drupal field: bb_ticket_conductor_cell prints the
-            conductor's label as a mono lease badge. Present so the badge has a
+            runner's label as a mono lease badge. Present so the badge has a
             prop.
           required: false
           multiple: false
@@ -1566,10 +1566,10 @@ content:
           readonly: true
         conductor_mine:
           type: boolean
-          title: Conductor is the reader's
+          title: Runner is the reader's
           description: >-
             Design-only. Not a Drupal field: bb_ticket_conductor_cell marks the
-            badge when the conductor belongs to the reader. Present so the badge
+            badge when the runner belongs to the reader. Present so the badge
             has a prop.
           required: false
           multiple: false
@@ -1809,7 +1809,7 @@ content:
           reference: bb_ticket
         conductor_id:
           type: reference
-          title: Conductor
+          title: Runner
           required: false
           multiple: false
           reference: bb_conductor
@@ -1870,7 +1870,7 @@ content:
           type: reference
           title: Owner
           description: >-
-            The run's owning account — comes from the conductor, never the
+            The run's owning account — comes from the runner, never the
             session.
           required: false
           multiple: false
@@ -1915,7 +1915,7 @@ content:
           title: Tokens
           description: >-
             First of the six per-run footprint fields (BB-132), written by the
-            run-owning conductor at close. Not the ticket's `time_spent`.
+            run-owning runner at close. Not the ticket's `time_spent`.
           required: false
           multiple: false
         duration_s:
@@ -1992,10 +1992,10 @@ content:
           readonly: true
         conductor_label:
           type: string
-          title: Conductor label
+          title: Runner label
           description: >-
             Design-only. Not a Drupal field: bb_ticket_conductor_cell prints the
-            conductor's label as a mono lease badge. Present so the badge has a
+            runner's label as a mono lease badge. Present so the badge has a
             prop.
           required: false
           multiple: false
@@ -2003,10 +2003,10 @@ content:
           readonly: true
         conductor_mine:
           type: boolean
-          title: Conductor is the reader's
+          title: Runner is the reader's
           description: >-
             Design-only. Not a Drupal field: bb_ticket_conductor_cell marks the
-            badge when the conductor belongs to the reader. Present so the badge
+            badge when the runner belongs to the reader. Present so the badge
             has a prop.
           required: false
           multiple: false
@@ -2031,7 +2031,7 @@ content:
         origin_items:
           type: string
           title: Origin items
-          description: 'Label/value list items: agent, conductor, worktree.'
+          description: 'Label/value list items: agent, runner, worktree.'
           required: false
           multiple: true
           design_only: true
@@ -2551,9 +2551,9 @@ content:
       title: bakers.build addon
       purpose: >-
         An addon definition at one version (name@version), registered by the
-        conductors that run it. Entity access is admin-only; workspace leads see
+        runners that run it. Entity access is admin-only; workspace leads see
         the addons in the workspace Settings › Addons tab, one row per name at
-        its newest version with all its versions and the conductors of the
+        its newest version with all its versions and the runners of the
         current workspace that run each version. The definition is immutable
         once registered and may carry an inline SVG icon. Read-only on every
         screen.
@@ -2595,8 +2595,8 @@ content:
           multiple: false
         conductors:
           type: reference
-          title: Conductors
-          description: Conductors that registered (run) this addon version.
+          title: Runners
+          description: Runners that registered (run) this addon version.
           required: false
           multiple: true
           reference: bb_conductor
@@ -2652,12 +2652,12 @@ content:
           readonly: true
         conductor_badges:
           type: string
-          title: Conductors
+          title: Runners
           description: >-
             Design-only. Not a Drupal field: the bb_addon_conductors formatter
-            renders `conductors` as one dotted badge per conductor and version
-            ("<conductor> <version>", running when online, offline otherwise),
-            or "No conductor in this workspace". The value lists the badges as
+            renders `conductors` as one dotted badge per runner and version
+            ("<runner> <version>", running when online, offline otherwise),
+            or "No runner in this workspace". The value lists the badges as
             text; its `_formatted` companion carries the rendered badges.
           required: false
           multiple: false
@@ -2695,7 +2695,7 @@ config:
         — bb_project carries no role at all any more (D7 deregisters it as an OG
         group entirely). Five for bb_workspace (non-member, member, contributor,
         lead, guest) and four for bb_team (non-member, member, lead, owner).
-        `app` is GONE (D9: a conductor's OAuth identity is bound to its owning
+        `app` is GONE (D9: a runner's OAuth identity is bound to its owning
         user, so it sees exactly what that user's own rank sees — no separate
         machine rank exists to list here). `owner` is NEW (D3): governs the team
         itself, who may join it and its own settings. The key is the Drupal
@@ -2797,7 +2797,7 @@ config:
       title: Addons
       purpose: >-
         Lists every registered addon once, at its newest version, with the
-        conductors of the routed workspace that run any of its versions.
+        runners of the routed workspace that run any of its versions.
       base_table: bb_addon
       items_per_page: 50
       columns:
@@ -2837,18 +2837,18 @@ config:
           required: false
           multiple: false
     conductors:
-      title: Conductors
+      title: Runners
       purpose: >-
         Two listings of bb_conductor. The user-area rail item (user_list) is the
 
-        conductors assigned to the account in the URL, any workspace. The
+        runners assigned to the account in the URL, any workspace. The
         project
 
-        tab (project_list) is that project's conductors, any owner. Both walk
+        tab (project_list) is that project's runners, any owner. Both walk
 
         project_id then group_id because bb_conductor carries no workspace field
 
-        of its own. Both joins are INNER: a conductor whose project or group is
+        of its own. Both joins are INNER: a runner whose project or group is
 
         gone has no workspace to be listed under.
       base_table: bb_conductor
@@ -2885,7 +2885,7 @@ config:
           title: Rows
           description: >-
             bb_conductor records the View lists; Drupal renders each row as the
-            conductor in its `list_item` view mode, on the Board in
+            runner in its `list_item` view mode, on the Board in
             `list_item_board` and on a machine page in `list_item_machine`.
           required: true
           multiple: true
@@ -2901,9 +2901,9 @@ config:
           required: false
           multiple: false
     conductor_tickets:
-      title: Conductor tickets
+      title: Runner tickets
       purpose: |-
-        Tickets occupying one conductor. The occupancy source supplies explicit
+        Tickets occupying one runner. The occupancy source supplies explicit
         numeric ticket ids; this view never lists by ticket conductor_id and has
         no page route.
       base_table: bb_ticket
@@ -3494,7 +3494,7 @@ config:
       purpose: >-
         Activity of one subject. Only the run_latest display is modelled: a
         run's newest activity, as the activity in its `full` view mode, embedded
-        by the run full display. The conductor, group, machine, project and team
+        by the run full display. The runner, group, machine, project and team
         displays are out of scope.
       base_table: bb_activity
       displays:

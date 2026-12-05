@@ -7,7 +7,7 @@ props:
     - key: state
       label: State
     - key: conductor
-      label: Conductor
+      label: Runner
     - key: changed
       label: Updated
   rows:

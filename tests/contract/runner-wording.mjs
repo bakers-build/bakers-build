@@ -122,7 +122,7 @@ function* yamlUnits(src) {
     const raw = lines[k]
     if (/^\s*#/.test(raw)) continue
     const value = raw.replace(/^\s*(- )?/, '').replace(/^["']?[\w.\-/\\ ]+["']?:(\s|$)/, '').trim()
-    yield [k + 1, value.replace(/^(["'])(.*)\1$/, '$2')]
+    yield [k + 1, stripCode(value.replace(/^(["'])(.*)\1$/, '$2'))]
   }
 }
 

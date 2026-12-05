@@ -277,7 +277,7 @@ props:
               a string and core's validator rejects. The `bare` story is what
               covers that, because a guard nothing renders is closed but not
               covered. `meter` is a load against a capacity (BAKERS-55 Active
-              conductors): a 120 px bar filled to `share` and the caller's
+              runners): a 120 px bar filled to `share` and the caller's
               `label` ("2 / 3 parallel runs"); without `share` only the label
               ("Unknown capacity"). `stack` is the eleventh: several facts of
               one column on lines of their own, such as a ticket's title and
@@ -590,7 +590,7 @@ props:
                     A `picker` panel opens with a CLEAR ROW as its first option,
                     which is the only way this design lets a field be unset —
                     `option_list` argues it at length: the row belongs to the
-                    listbox, so "no conductor" reads as a value the operator
+                    listbox, so "no runner" reads as a value the operator
                     chose rather than as an absence they must produce. Without
                     it a rail can set a field and never empty it, which is a
                     lost capability and not a lost decoration. Declared by
@@ -600,7 +600,7 @@ props:
                   title: Clear row label
                   description: >-
                     What the clear row says — "Unassigned", "No priority", "No
-                    conductor", "No labels". It is per FIELD and never a generic
+                    runner", "No labels". It is per FIELD and never a generic
                     word, because the sentence a reader picks is about that
                     field; `option_list` falls back to `— none —` only where
                     nothing was said.

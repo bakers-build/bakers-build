@@ -5,7 +5,7 @@ status: stable
 group: Data Display
 description: >-
   A board: its controls, the active filters, ONE bounded scroll region of
-  columns, and the conductors below it. The board owns its columns: a column is
+  columns, and the runners below it. The board owns its columns: a column is
   DATA (`columns`, Designbook) or a rendered Views column display
   (`column_views`, the project Board), and both draw their chrome through the
   `column()` macro this template declares - there is no column component,
@@ -33,7 +33,7 @@ description: >-
   viewport below the board chrome (`max-h-board-height`, the
   `component.board.height` token) and scrolls both ways, so a long column
   scrolls inside it and the column headers stick to its top while the page
-  header, the toolbar, the active filters and the conductors stay put. Columns
+  header, the toolbar, the active filters and the runners stay put. Columns
   keep at least 240 px at the default density. Native scrolling only: Shift +
   mouse wheel scrolls the region sideways without any script, and no scrollbar
   is drawn. The region reaches 16 px into the page gutters on both sides. While
@@ -255,9 +255,9 @@ slots:
       The active filter chips with their counts and "N of M open tickets":
       `bb_theme:active-filters`.
   conductors:
-    title: Conductors
+    title: Runners
     description: >-
-      The Active conductors section below the columns, not affected by ticket
+      The Active runners section below the columns, not affected by ticket
       filters.
 thirdPartySettings:
   sdcStorybook:
