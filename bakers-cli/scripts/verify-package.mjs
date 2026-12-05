@@ -401,7 +401,7 @@ console.log(m[1]);
     // 1. bin on PATH + --help
     const bin = join(proj, 'node_modules', '.bin', 'bakers');
     const help = run(bin, ['--help']);
-    if (!/bakers.build conductor/.test(help))
+    if (!/bakers\.build runner/.test(help))
       fail('`bakers --help` did not print usage');
     ok('`bakers --help` prints usage from the installed meta-package bin');
 
