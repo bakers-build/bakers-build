@@ -1,0 +1,35 @@
+decided_at: '2026-12-04T23:54:58.669Z'
+fingerprint: ff09b8a9f43b9f2cc5d6951ed464a49d1fc48e693631accd4b16ac4b9e98bab2
+note: 'Approved by cw (BAKERS-451). Suitability: yes - ticket detail v3 screens, header states and property components.'
+scope:
+  states:
+    - default
+  subjects:
+    - scene-ticket-detail-overview
+    - scene-ticket-detail-comments
+    - scene-ticket-detail-runs
+    - scene-ticket-detail-activity
+    - scene-ticket-detail-editing
+    - scene-ticket-detail-more-menu
+    - scene-ticket-detail-in-review
+    - scene-ticket-detail-closed
+    - scene-ticket-detail-run-failed
+    - scene-ticket-detail-frozen
+    - scene-ticket-detail-frozen-run-failed
+    - scene-ticket-detail-addons-dialog
+    - component-ticket-header-run-active
+    - component-ticket-header-run-failed
+    - component-ticket-header-run-stuck
+    - component-ticket-header-runner-offline
+    - component-ticket-header-frozen
+    - component-ticket-header-blocked
+    - component-ticket-header-unassigned
+    - component-ticket-header-done
+    - component-ticket-header-cancelled
+    - component-ticket-header-multiple-reviewers
+    - component-property-fields
+    - component-property-row
+    - component-save-status
+  views:
+    - desktop
+status: approved
