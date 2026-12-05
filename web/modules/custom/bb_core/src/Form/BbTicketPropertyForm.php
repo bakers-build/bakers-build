@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Field\Plugin\Field\FieldWidget\StringTextfieldWidget;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Messenger\MessengerInterface;
+use Drupal\Core\Render\Element;
 use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Security\TrustedCallbackInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -87,11 +88,20 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    *   The form.
    */
   public function renderInlineInputs(array $element): array {
-    foreach ($element['inspector']['#slots']['content']['#props']['items'] ?? [] as $key => $item) {
-      $markup = $item['cells']['value']['markup'] ?? NULL;
-      if (is_array($markup)) {
-        $element['inspector']['#slots']['content']['#props']['items'][$key]['cells']['value']['markup'] = $this->renderer->render($markup);
+    foreach (array_keys(TicketInspectorRows::PROPERTY_BLOCKS) as $heading) {
+      if (!isset($element['inspector'][strtolower($heading)]['#slots']['content'])) {
+        continue;
       }
+      $lists = &$element['inspector'][strtolower($heading)]['#slots']['content'];
+      foreach (array_keys($lists) as $index) {
+        foreach ($lists[$index]['#props']['items'] ?? [] as $key => $item) {
+          $markup = $item['cells']['value']['markup'] ?? NULL;
+          if (is_array($markup)) {
+            $lists[$index]['#props']['items'][$key]['cells']['value']['markup'] = $this->renderer->render($markup);
+          }
+        }
+      }
+      unset($lists);
     }
     return $element;
   }
@@ -167,6 +177,10 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
       '#weight' => -100,
       '#parents' => ['inspector'],
     ];
+    foreach (Element::children($element['inspector']) as $block) {
+      $element['inspector'][$block]['#parents'] = ['inspector', $block];
+      $element['inspector'][$block]['#array_parents'] = ['inspector', $block];
+    }
     return $element;
   }
 

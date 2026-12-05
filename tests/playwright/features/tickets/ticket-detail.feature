@@ -1,8 +1,7 @@
 @feature:ticket-detail
 Feature: The ticket detail screen is one canvas inside the shell's island
-  BB-414 D9. The screen a developer works in: a page_header and a
-  summary-band in the canvas header, the ticket's body in main, the inspector
-  beside it. The canvas is the CONTROLLER's (D1) and the view mode emits only
+  BB-414 D9. The screen a developer works in: the shell's page header names
+  the ticket, the ticket's body fills main, the inspector sits beside it. The canvas is the CONTROLLER's (D1) and the view mode emits only
   the body, so "exactly one canvas per page" is the assertion that keeps the two
   halves from both drawing one.
 
@@ -51,20 +50,21 @@ Feature: The ticket detail screen is one canvas inside the shell's island
 
   # AC 3. The screen owns the canvas and the view mode owns only the body; two
   # canvases on one page is exactly what that split fails as.
-  Scenario: The screen is exactly one canvas, with a header, a main and an inspector
+  # The ticket's name, state and actions are the shell's page header; the
+  # canvas carries no header of its own.
+  Scenario: The screen is exactly one canvas, with a main and an inspector
     When I visit the ticket "BB-142"
     Then exactly one canvas is present in the document
-    And the canvas has a header region
+    And the canvas has no header region
     And the canvas has a main region
     And the canvas has an inspector region
     And the canvas has no filter rail
-    And the canvas header holds the summary band and no page header
     And the inspector region holds exactly one inspector
 
-  Scenario: The band puts flow, summary and links in reading order
+  Scenario: The page header leads with the ticket's trail and offers Edit and More
     When I visit the ticket "BB-142"
-    Then the band region "flow" comes before the band region "summary"
-    And the band region "summary" comes before the band region "links"
+    Then the page header's breadcrumb ends with "BB-142"
+    And the page header offers "Edit" and a More menu
 
   # AC 10. The sub-line names who created the ticket and how long ago; the
   # exact date is one hover away, on the time element.
@@ -101,7 +101,7 @@ Feature: The ticket detail screen is one canvas inside the shell's island
   # TicketLinkGroupsTest covers a ticket without one.
   Scenario: The link groups that have rows are shown
     When I visit the ticket "BB-142"
-    Then the band shows exactly the link groups "Origin, Code, Test results, Try it yourself, More"
+    Then the inspector shows exactly the link groups "Origin, Code, Test results, Try it yourself, More"
 
   # The origin is the issue the work came from, linked as itself.
   Scenario: The origin is a link in its own group
@@ -120,7 +120,7 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     Given a disposable ticket titled "Parent of two"
     And the disposable ticket has an open and a closed sub-ticket
     When I visit the disposable ticket
-    And I open the Relations block
+    And I open the Related block
     And I open "Show in list →"
     Then the list shows the parent filter for the disposable ticket and exactly its sub-tickets
 
@@ -129,11 +129,10 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     When I visit the disposable ticket
     Then the inspector offers no "Show in list →" link
 
-  # The state flow is a list, not colour alone: exactly one step is current,
-  # and it is the ticket's own state.
-  Scenario: The state flow marks the ticket's state as the current step
+  # The state is a badge in words, not colour alone, and it is the ticket's own.
+  Scenario: The page header names the ticket's state
     When I visit the ticket "BB-142"
-    Then the workflow list marks the state of ticket "BB-142" as its one current step
+    Then the page header names the state of ticket "BB-142"
 
   # A test result names its source before its counts.
   Scenario: The report row leads with its source
@@ -151,8 +150,7 @@ Feature: The ticket detail screen is one canvas inside the shell's island
   # closed on arrival and openable.
   Scenario: The handoff stream is last in the body, closed, and opens
     When I visit the ticket "BB-142"
-    Then the run history shows 3 run rows
-    And every run row shows its state, its conductor and when it started
+    Then the runs overview counts 1 earlier run and links the 2 newest
     And the run history comes before the handoff stream
     And the handoff stream is a native details element
     And the handoff stream is the last block in the main region

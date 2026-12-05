@@ -4,7 +4,7 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
   freezes or unfreezes the ticket, cancels it from the Properties footer, opens
   one run from its Run history row (a row is only a link) to cancel or retry it
   on the run's page, each confirmed in a dialog, and reaches the few
-  exception fields through More settings. A closed ticket is read-only. Every
+  exception fields through Edit. A closed ticket is read-only. Every
   scenario works on its own disposable ticket so the seeded fixtures stay
   untouched.
 
@@ -34,7 +34,7 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
     When I choose "Freeze ticket" in the dialog
     Then the page says "is frozen"
     And the disposable run is "cancelled"
-    And the inspector names the stall "frozen"
+    And the page header names the stall "frozen"
     When I visit the disposable ticket
     Then the ticket page offers "Unfreeze ticket"
     When I open "Unfreeze ticket"
@@ -60,7 +60,8 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
   Scenario: Cancel run stops only that run and leaves the ticket's state
     Given a disposable "bb_work" ticket in state "working" with a running run
     When I visit the disposable ticket
-    Then the disposable run's row does not offer "Cancel run"
+    Then the disposable run's step in the Runs trail is "running"
+    And the disposable run's step does not offer "Cancel run"
     When I open the disposable run from its history row
     Then the page heading is the disposable run title
     When I open "Cancel run"
@@ -73,11 +74,12 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
   Scenario: Retry a failed run
     Given a disposable "bb_work" ticket in state "working" whose last 3 runs failed with "plugins: claude install failed: 401"
     When I visit the disposable ticket
-    Then the disposable run's row says why it failed: "plugins: claude install failed: 401"
-    And the disposable run's row does not offer "Retry"
-    And the disposable run's row does not offer "Log"
+    Then the disposable run's step in the Runs trail is "failed"
+    And the disposable run's step does not offer "Retry"
+    And the disposable run's step does not offer "Log"
     When I open the disposable run from its history row
     Then the page heading is the disposable run title
+    And the page says "plugins: claude install failed: 401"
     And the run page offers "Re-dispatch"
     And the run page offers "Log"
     When I open "Retry"
@@ -86,24 +88,27 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
     Then the page says "Retry requested."
     When the ticket's conductor claims the disposable ticket on its next check
     And I visit the disposable ticket
-    Then the newest run in Run history is "claimed"
+    Then the newest run in the Runs trail is "claimed"
 
   Scenario: A guest reads why a run failed but gets no run action and no log
     Given I am signed in as "north-guest"
     And a disposable "bb_work" ticket in state "working" whose last 3 runs failed with "plugins: claude install failed: 401"
     When I visit the disposable ticket
-    Then the disposable run's row says why it failed: "plugins: claude install failed: 401"
-    And the disposable run's row does not offer "Log"
+    Then the disposable run's step in the Runs trail is "failed"
+    And the disposable run's step does not offer "Log"
     And the ticket page offers no intervention
+    When I open the disposable run from its history row
+    Then the page says "plugins: claude install failed: 401"
+    And the run page offers no "Log"
 
   Scenario: Settings open inside the app and offer only the exception fields
     Given a disposable "bb_work" ticket in state "plan"
     When I visit the disposable ticket
-    And I open "More settings"
+    And I open "Edit"
     Then the Settings screen renders inside the app shell
     And the Settings screen offers only title, description and env vars
     When I open "Back to ticket"
-    And I open "More settings"
+    And I open "Edit"
     Then the Settings screen renders inside the app shell
 
   @nojs

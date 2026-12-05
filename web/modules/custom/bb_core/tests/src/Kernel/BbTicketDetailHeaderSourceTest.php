@@ -15,12 +15,11 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * The ticket detail header names the assignee and the owner distinctly.
+ * The ticket page header's sub-line: state, stall, runs, type and creator.
  *
- * The header band already named the conductor that claimed a ticket; this
- * settles that it also names who the ticket is assigned to and who created
- * it, each with its own label, and that an absent reference contributes no
- * part (and therefore no stray separator) rather than an empty one.
+ * Assignee and conductor are inspector rows, so the sub-line does not repeat
+ * them; an absent reference contributes no part (and therefore no stray
+ * separator) rather than an empty one.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -125,9 +124,9 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   }
 
   /**
-   * The assignee and the owner are named distinctly (AC-6).
+   * The sub-line names the creator; the assignee is an inspector row.
    */
-  public function testHeaderNamesTheAssigneeAndTheOwnerDistinctly(): void {
+  public function testHeaderNamesTheCreatorNotTheAssignee(): void {
     $owner = $this->createUser([], 'Ada Lovelace');
     $assignee = $this->createUser([], 'Grace Hopper');
     self::assertInstanceOf(UserInterface::class, $owner);
@@ -139,18 +138,25 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
 
     $description = $this->headerDescription($ticket);
 
-    self::assertStringContainsString('assigned to Grace Hopper', $description);
+    self::assertStringNotContainsString('Grace Hopper', $description);
     self::assertStringContainsString('created by Ada Lovelace', $description);
   }
 
   /**
-   * The sub-line names the workflow by its label, not its id.
+   * The sub-line leads with the ticket's state as a badge, by its label.
    */
-  public function testSublineNamesTheWorkflowByItsLabel(): void {
-    $description = $this->headerDescription($this->createTicket());
+  public function testSublineLeadsWithTheStateBadge(): void {
+    $ticket = $this->createTicket();
+    $element = BbTicketDetailHeaderSource::sublineElement($ticket);
+    $first = array_values(array_filter($element, static fn (mixed $part): bool => is_array($part) && isset($part['#component'])))[0];
 
-    self::assertStringContainsString('Plan/Work/Review', $description);
-    self::assertStringNotContainsString('bb_work', $description);
+    self::assertSame('bb_theme:badge', $first['#component']);
+    $state = (string) $ticket->getState()->getLabel();
+    self::assertNotSame('', $state);
+    self::assertSame($state, $first['#props']['label']);
+    self::assertTrue($first['#props']['dot']);
+    self::assertSame(0, strpos($this->headerDescription($ticket), $state), 'The sub-line starts with the state.');
+    self::assertStringNotContainsString('bb_work', $this->headerDescription($ticket));
   }
 
   /**
@@ -181,11 +187,9 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   }
 
   /**
-   * The claiming conductor is a lease badge on the sub-line, not a sentence.
-   *
-   * The badge must not take over the creator's age max-age on `#cache`.
+   * The claiming conductor is an inspector row, not part of the sub-line.
    */
-  public function testSublineShowsTheConductorAsLeaseBadge(): void {
+  public function testSublineLeavesTheConductorToTheInspector(): void {
     $owner = $this->createUser([], 'Ada Lovelace');
     self::assertInstanceOf(UserInterface::class, $owner);
     $conductor = $this->container->get('entity_type.manager')->getStorage('bb_conductor')->create([
@@ -202,14 +206,9 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
 
     $element = BbTicketDetailHeaderSource::sublineElement($ticket);
     $badges = array_values(array_filter($element, static fn (mixed $part): bool => is_array($part) && ($part['#component'] ?? '') === 'bb_theme:badge'));
-    self::assertCount(1, $badges);
-    self::assertSame('cw · framework', $badges[0]['#props']['label']);
-    self::assertSame('lease', $badges[0]['#props']['tone']);
-    self::assertSame('lock', $badges[0]['#props']['icon']);
-    self::assertTrue($badges[0]['#props']['mono']);
-    self::assertStringNotContainsString('claimed by', $this->headerDescription($ticket));
+    self::assertNotContains('cw · framework', array_map(static fn (array $badge): string => $badge['#props']['label'], $badges));
+    self::assertStringNotContainsString('cw · framework', $this->headerDescription($ticket));
     self::assertNotSame(Cache::PERMANENT, $element['#cache']['max-age']);
-    self::assertContains('bb_conductor:' . $conductor->id(), $element['#cache']['tags']);
   }
 
   /**
@@ -250,7 +249,7 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   }
 
   /**
-   * Both parts show, distinctly labelled, when owner and assignee coincide.
+   * The creator shows once even when they are the assignee too.
    */
   public function testHeaderShowsBothPartsWhenOwnerAndAssigneeAreTheSameUser(): void {
     $user = $this->createUser([], 'Ada Lovelace');
@@ -262,7 +261,7 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
 
     $description = $this->headerDescription($ticket);
 
-    self::assertStringContainsString('assigned to Ada Lovelace', $description);
+    self::assertStringNotContainsString('assigned to', $description);
     self::assertStringContainsString('created by Ada Lovelace', $description);
   }
 

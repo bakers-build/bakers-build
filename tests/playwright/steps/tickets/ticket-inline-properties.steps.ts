@@ -88,22 +88,15 @@ Then('the Properties block exposes the people pickers', async ({ page }) => {
     }
 });
 
-Then('the Properties block holds the property pickers and Created by', async ({ page }) => {
+Then('the Properties and Relations blocks hold the property pickers', async ({ page }) => {
     await expect(propertyForm(page)).toHaveCount(1);
     for (const label of ['Assignee', 'Reviewers', 'Conductor', 'Priority', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by']) {
         await expect(picker(page, label).locator('[data-option-picker-trigger]')).toBeVisible();
     }
-    // Stall leads when the ticket is standing still (frozen, blocked, no
-    // conductor, failing) and is omitted when it is not. The nine pickers,
-    // the typed Estimate and Origin follow, then the creator. Effort, Code and
-    // Relations are read-only blocks of their own, outside the form.
+    // The rows in their groups: people, classification, execution, effort,
+    // then the Relations block. Stall, creator and runs are the page header's.
     const labels = await propertyForm(page).locator('[data-cell="label"]').allTextContents();
-    const afterStall = labels[0] === 'Stall' ? labels.slice(1) : labels;
-    // Runs closes the block for a reader who may view runs.
-    const beforeRuns = afterStall.at(-1) === 'Runs' ? afterStall.slice(0, -1) : afterStall;
-    expect(beforeRuns).toEqual(['Assignee', 'Reviewers', 'Conductor', 'Priority', 'Estimate', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by', 'Origin', 'Created by']);
-    // Relations renders only with sub-tickets or referenced tickets, so it
-    // is not asserted here; Parent and Blocked by are rows of the form above.
+    expect(labels).toEqual(['Assignee', 'Reviewers', 'Type', 'Priority', 'Labels', 'Conductor', 'Recipe', 'Estimate', 'Spent', 'Parent', 'Blocked by', 'Origin']);
     await expect(page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Code/ })).toHaveCount(1);
     await expect(page.getByText('Undefined array key')).toHaveCount(0);
 });

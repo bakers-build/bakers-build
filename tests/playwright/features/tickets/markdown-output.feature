@@ -1,8 +1,8 @@
 @feature:markdown-output
 Feature: Markdown output
   Stored bb_rich Markdown renders through ONE output component,
-  `bb_theme:rich-text`, wherever a ticket shows a body: the description in
-  About, the summary in the band and every comment in the handoff stream. The
+  `bb_theme:rich-text`, wherever a ticket shows a body: the description, the
+  selected document and every comment in the handoff stream. The
   format turns pipe tables into real tables; the component styles them and
   keeps a wide one inside the body instead of widening the page.
 
@@ -18,7 +18,7 @@ Feature: Markdown output
     Given the stored Markdown of "APIS-1" and its comments is remembered
     When I visit the ticket "APIS-1"
     And I open the handoff stream
-    Then the description, the summary and 2 handoff comments render through rich-text
+    Then the description, the document and 2 handoff comments render through rich-text
     And every rich-text body shows the release-check table
     And the table scroll regions have distinct accessible names
     And the stored Markdown of "APIS-1" and its comments is unchanged and still bb_rich

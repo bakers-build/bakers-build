@@ -14,9 +14,15 @@ import { safe } from '../../support/listing';
 const MAIN = '[data-canvas-region="main"]';
 const RICH_TEXT = '[data-component-id="bb_theme:rich-text"]';
 
-/** The ticket description: the rich-text inside the About zone of the main region. */
+/** The main region's zone with this heading. */
+function zone(page: Page, heading: string): Locator {
+  return page.locator(`${MAIN} [data-component-id="bb_theme:zone"]`)
+    .filter({ has: page.getByRole('heading', { name: heading, exact: true }) });
+}
+
+/** The ticket description: the rich-text inside the Description zone of the main region. */
 function aboutBody(page: Page): Locator {
-  return page.locator(`${MAIN} [data-component-id="bb_theme:zone"] ${RICH_TEXT}`);
+  return zone(page, 'Description').locator(RICH_TEXT);
 }
 
 function releaseTable(body: Locator): Locator {
@@ -24,10 +30,10 @@ function releaseTable(body: Locator): Locator {
 }
 
 Then(
-  'the description, the summary and {int} handoff comments render through rich-text',
+  'the description, the document and {int} handoff comments render through rich-text',
   async ({ page }, handoffs: number) => {
     await expect(aboutBody(page)).toHaveCount(1);
-    await expect(page.locator(`[data-component-id="bb_theme:summary-band"] ${RICH_TEXT}`)).toHaveCount(1);
+    await expect(zone(page, 'Documents').locator(RICH_TEXT)).toHaveCount(1);
     await expect(page.locator(`${MAIN} details.collapsible ${RICH_TEXT}`)).toHaveCount(handoffs);
   },
 );

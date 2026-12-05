@@ -25,42 +25,6 @@ third_party_settings:
             variant_id: null
             props: {  }
             slots:
-              header:
-                sources:
-                  -
-                    source_id: component
-                    source:
-                      component:
-                        component_id: 'bb_theme:summary-band'
-                        variant_id: null
-                        props: {  }
-                        slots:
-                          flow:
-                            sources:
-                              -
-                                source_id: bb_ticket_detail_header
-                                source:
-                                  part: flow
-                                  context_mapping:
-                                    entity: entity
-                                node_id: ticket_band_flow
-                          summary:
-                            sources:
-                              -
-                                source_id: block
-                                source:
-                                  plugin_id: 'views_block:ticket_comments-latest_summary'
-                                node_id: ticket_band_summary
-                          links:
-                            sources:
-                              -
-                                source_id: bb_ticket_detail_header
-                                source:
-                                  part: links
-                                  context_mapping:
-                                    entity: entity
-                                node_id: ticket_band_links
-                    node_id: ticket_detail_header
               main:
                 sources:
                   -
@@ -334,18 +298,50 @@ third_party_settings:
                                     entity: entity
                                 node_id: ticket_properties
                               -
-                                source_id: bb_ticket_property_group
+                                source_id: bb_ticket_detail_header
                                 source:
-                                  group: effort
+                                  part: links
                                   context_mapping:
                                     entity: entity
-                                node_id: ticket_property_group_effort
+                                node_id: ticket_links
                               -
-                                source_id: bb_track_ticket_billing
+                                source_id: component
                                 source:
-                                  context_mapping:
-                                    entity: entity
-                                node_id: ticket_billing
+                                  component:
+                                    component_id: 'bb_theme:collapsible'
+                                    variant_id: null
+                                    props:
+                                      open:
+                                        source_id: checkbox
+                                        source:
+                                          value: false
+                                    slots:
+                                      label:
+                                        sources:
+                                          -
+                                            source_id: bb_ticket_property_group
+                                            source:
+                                              group: relations
+                                              part: label
+                                              context_mapping:
+                                                entity: entity
+                                            node_id: ticket_property_group_relations_label
+                                      content:
+                                        sources:
+                                          -
+                                            source_id: block
+                                            source:
+                                              plugin_id: 'views_block:ticket_relations-sub_tickets'
+                                            node_id: ticket_property_group_relations_view
+                                          -
+                                            source_id: bb_ticket_property_group
+                                            source:
+                                              group: relations
+                                              part: rows
+                                              context_mapping:
+                                                entity: entity
+                                            node_id: ticket_property_group_relations_rows
+                                node_id: ticket_property_group_relations
                               -
                                 source_id: component
                                 source:
@@ -399,37 +395,19 @@ third_party_settings:
                                       label:
                                         sources:
                                           -
-                                            source_id: bb_ticket_property_group
+                                            source_id: token
                                             source:
-                                              group: relations
-                                              part: label
-                                              context_mapping:
-                                                entity: entity
-                                            node_id: ticket_property_group_relations_label
+                                              value: Billing
+                                            node_id: ticket_billing_label
                                       content:
                                         sources:
                                           -
-                                            source_id: block
+                                            source_id: bb_track_ticket_billing
                                             source:
-                                              plugin_id: 'views_block:ticket_relations-sub_tickets'
-                                            node_id: ticket_property_group_relations_view
-                                          -
-                                            source_id: bb_ticket_property_group
-                                            source:
-                                              group: relations
-                                              part: rows
                                               context_mapping:
                                                 entity: entity
-                                            node_id: ticket_property_group_relations_rows
-                                node_id: ticket_property_group_relations
-                          footer:
-                            sources:
-                              -
-                                source_id: bb_ticket_interventions
-                                source:
-                                  context_mapping:
-                                    entity: entity
-                                node_id: ticket_interventions
+                                            node_id: ticket_billing
+                                node_id: ticket_billing_group
                     node_id: ticket_inspector
                   -
                     source_id: bb_ticket_addons

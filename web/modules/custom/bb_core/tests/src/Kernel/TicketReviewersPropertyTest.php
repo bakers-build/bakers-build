@@ -125,7 +125,7 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
     $ticket = $this->ticket([$a->id(), $b->id()]);
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($ticket, 'property');
-    $items = $form['inspector']['#slots']['content']['#props']['items'];
+    $items = array_merge(...array_map(static fn (array $list): array => $list['#props']['items'], $form['inspector']['properties']['#slots']['content']));
     $cell = NULL;
     foreach ($items as $item) {
       if (($item['cells']['label']['value'] ?? '') === 'Reviewers') {

@@ -42,26 +42,53 @@ When('I visit the disposable ticket', async ({ page }) => {
   await markDocument(page);
 });
 
-When('I open {string}', async ({ page }, name: string) => {
-  await page.getByRole('link', { name, exact: true }).first().click();
-});
-
-/** The disposable run's row, found by its canonical link, which every reader gets. */
-function disposableRunRow(page: Page) {
-  const { runId } = subject(page);
-  return page.locator('[data-list-item]').filter({ has: page.locator(`[href$="/run/${runId}"]`) });
+/**
+ * An action the ticket page offers: a link, or an item of the page header's
+ * More menu. Interventions are menu items; the menu is opened first.
+ */
+async function offered(page: Page, name: string) {
+  await expect(page.locator('[data-page-header]')).toBeVisible();
+  // A closed menu hides its items, so they are found by their text.
+  const item = page.locator('[data-page-header] [data-action-menu] [role="menuitem"]').filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) });
+  if (await item.count() > 0) {
+    const menu = page.locator('[data-page-header] [data-action-menu]');
+    if (!(await menu.evaluate((el) => (el as HTMLDetailsElement).open))) {
+      await menu.locator('summary').click();
+    }
+    return item.first();
+  }
+  return page.getByRole('link', { name, exact: true }).first();
 }
 
-Then('the disposable run\'s row says why it failed: {string}', async ({ page }, reason: string) => {
-  const row = disposableRunRow(page);
-  await expect(row.locator('[data-cell="state"]')).toContainText('failed');
-  await expect(row.locator('[data-list-detail]')).toHaveText(reason);
+/** Every link or menu item with this name, whether its menu is open or not. */
+function offers(page: Page, name: string) {
+  return page.getByRole('link', { name, exact: true })
+    .or(page.locator('[data-action-menu] [role="menuitem"]').filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) }));
+}
+
+When('I open {string}', async ({ page }, name: string) => {
+  await (await offered(page, name)).click();
 });
 
-Then('the disposable run\'s row does not offer {string}', async ({ page }, name: string) => {
-  const row = disposableRunRow(page);
-  await expect(row.locator('[data-cell="state"]')).toBeVisible();
-  await expect(row.getByRole('link', { name, exact: true })).toHaveCount(0);
+/** The Runs trail on the ticket page. */
+function runsTrail(page: Page) {
+  return page.getByRole('list', { name: 'Newest runs' });
+}
+
+/** The disposable run's trail step, found by its canonical link, which every reader gets. */
+function disposableRunStep(page: Page) {
+  const { runId } = subject(page);
+  return runsTrail(page).getByRole('listitem').filter({ has: page.locator(`[href$="/run/${runId}"]`) });
+}
+
+Then('the disposable run\'s step in the Runs trail is {string}', async ({ page }, state: string) => {
+  await expect(disposableRunStep(page).getByRole('link')).toHaveText(new RegExp(`· ${state}$`));
+});
+
+Then('the disposable run\'s step does not offer {string}', async ({ page }, name: string) => {
+  const step = disposableRunStep(page);
+  await expect(step).toBeVisible();
+  await expect(step.getByRole('link', { name, exact: true })).toHaveCount(0);
 });
 
 When('the ticket\'s conductor claims the disposable ticket on its next check', async ({ page }) => {
@@ -72,9 +99,9 @@ When('the ticket\'s conductor claims the disposable ticket on its next check', a
   )).toBe('claimed');
 });
 
-Then('the newest run in Run history is {string}', async ({ page }, state: string) => {
-  const history = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Run history', exact: true }) });
-  await expect(history.locator('[data-list-item]').first().locator('[data-cell="state"]')).toContainText(state);
+Then('the newest run in the Runs trail is {string}', async ({ page }, state: string) => {
+  // The trail runs oldest to newest.
+  await expect(runsTrail(page).getByRole('listitem').last().getByRole('link')).toHaveText(new RegExp(`· ${state}$`));
 });
 
 Then('the dialog names the disposable run and that the conductor may start another run', async ({ page }) => {
@@ -139,24 +166,21 @@ Then('the ticket page offers no workflow step', async ({ page }) => {
   for (const name of ['Qualify', 'Start work', 'Redo plan', 'Request review', 'Done', 'Requalify']) {
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
-  await expect(page.getByRole('link', { name: 'Freeze ticket', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Cancel ticket', exact: true })).toBeVisible();
+  await expect(await offered(page, 'Freeze ticket')).toBeVisible();
+  await expect(await offered(page, 'Cancel ticket')).toBeVisible();
 });
 
 Then('the ticket page offers {string}', async ({ page }, name: string) => {
-  await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
+  await expect(await offered(page, name)).toBeVisible();
 });
 
 Then('the ticket page does not offer {string}', async ({ page }, name: string) => {
   // Offered links are asserted visible first, so absence here is not a slow render.
   await expect(page.locator('[data-canvas-region="inspector"]')).toContainText('Properties');
-  await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
+  await expect(offers(page, name)).toHaveCount(0);
 });
 
-Then('the inspector names the stall {string}', async ({ page }, reason: string) => {
-  const inspector = page.locator('[data-canvas-region="inspector"]');
-  await expect(inspector).toContainText('Stall');
-  await expect(inspector).toContainText(reason);
+Then('the page header names the stall {string}', async ({ page }, reason: string) => {
   await expect(page.locator('[data-page-header]')).toContainText(reason);
 });
 
@@ -167,8 +191,8 @@ Then('the Properties block offers no picker', async ({ page }) => {
 });
 
 Then('the ticket page offers no intervention', async ({ page }) => {
-  for (const name of ['Freeze ticket', 'Unfreeze ticket', 'Cancel ticket', 'Cancel run', 'Retry', 'Re-dispatch', 'More settings']) {
-    await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
+  for (const name of ['Freeze ticket', 'Unfreeze ticket', 'Cancel ticket', 'Cancel run', 'Retry', 'Re-dispatch', 'Edit']) {
+    await expect(offers(page, name)).toHaveCount(0);
   }
 });
 
