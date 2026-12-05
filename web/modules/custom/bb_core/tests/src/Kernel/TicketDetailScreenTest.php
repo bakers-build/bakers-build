@@ -137,7 +137,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     // rather than inherited from being uid 1. `bb_run` declares that as its
     // `admin_permission`, and `EntityReferenceEntityFormatter` filters its
     // referenced entities by `view` access — so a reader without it gets the
-    // Run history heading over an empty zone, which is exactly the shape the
+    // Runs heading over an empty zone, which is exactly the shape the
     // unbound `items` prop produced. Reproduced here: with no permission the
     // zone renders 0 rows and every assertion below fails for the wrong reason.
     // uid 1 does NOT bypass this in a kernel test.
@@ -186,14 +186,14 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'title' => 'Add designbook entity view-mode for bb_ticket',
       'state' => 'working',
       'project_id' => $project->id(),
-      // THE DESCRIPTION IS NOT DECORATION HERE. The `full` display's About zone
-      // feeds `rich-text.body` from `description:processed`. It USED TO BE a
-      // REQUIRED prop, and an empty description dropped it and made SDC refuse
-      // the whole render: measured on the live screen,
+      // THE DESCRIPTION IS NOT DECORATION HERE. The `full` display's
+      // Description zone feeds `rich-text.body` from `description:processed`.
+      // It USED TO BE a REQUIRED prop, and an empty description dropped it and
+      // made SDC refuse the whole render: measured on the live screen,
       // `/bakers/ticket/GL-E2E-DROPSH` answered 500 where
       // `/bakers/ticket/BB-142` answered 200. The test named for that case is
       // below; the fixture states a description so every OTHER assertion here
-      // measures the Run history zone and not that.
+      // measures the Runs zone and not that.
       'description' => ['value' => 'Wire the ticket detail screen.', 'format' => 'bb_rich'],
     ]);
     self::assertInstanceOf(BbTicketInterface::class, $ticket);
@@ -254,9 +254,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertStringNotContainsString('data-option-picker-name="conductor_id"', $html);
     self::assertStringNotContainsString('data-option-picker-name="priority"', $html);
     $previous = -1;
-    // The form is the Properties block; Effort, Code and Relations are their
-    // own read-only blocks beside it.
-    foreach (['Stall', 'Assignee', 'Reviewers', 'Runner', 'Priority', 'Labels', 'Created by'] as $label) {
+    // The form is the Properties and Relations blocks, in their groups.
+    foreach (['Assignee', 'Reviewers', 'Priority', 'Labels', 'Runner', 'Parent'] as $label) {
       $position = strpos($html, $label);
       self::assertIsInt($position);
       self::assertGreaterThan($previous, $position);
@@ -337,7 +336,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The page header shows a ticket's title and sub-line as text.
+   * The page header shows a ticket's title and its project crumb as text.
    *
    * A title and a project name are typed by people; a tag in them shows as
    * typed, a quote stays inside the hover title and nothing in them runs.
@@ -353,22 +352,24 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertInstanceOf(PropTypeInterface::class, $string);
     $sources = $this->container->get('plugin.manager.ui_patterns_source');
     $props = [];
-    foreach (['title' => 'bb_page_title', 'description' => 'bb_page_header_description'] as $prop => $id) {
-      $source = $sources->createInstance($id, []);
-      self::assertInstanceOf(SourcePluginBase::class, $source);
-      $props[$prop] = $source->getValue($string);
-    }
+    $title = $sources->createInstance('bb_page_title', []);
+    self::assertInstanceOf(SourcePluginBase::class, $title);
+    $props['title'] = $title->getValue($string);
+    $breadcrumb = $sources->createInstance('bb_ticket_breadcrumb', []);
+    self::assertInstanceOf(SourcePluginBase::class, $breadcrumb);
     $this->container->get('theme_installer')->install(['bb_theme']);
     $build = ['#type' => 'component', '#component' => 'bb_theme:page_header', '#props' => $props];
     $header = new Crawler((string) $this->container->get('renderer')->renderInIsolation($build));
+    $crumb_build = $breadcrumb->getPropValue();
+    $crumbs = new Crawler((string) $this->container->get('renderer')->renderInIsolation($crumb_build));
 
-    foreach (['h1', '#page-header-description'] as $selector) {
-      $node = $header->filter($selector);
-      self::assertCount(1, $node, $selector);
-      self::assertCount(0, $node->filter('i, img'), $selector);
-      self::assertStringContainsString($hostile, $node->text(), $selector);
-      self::assertStringContainsString($hostile, (string) $node->attr('title'), $selector);
-    }
+    $node = $header->filter('h1');
+    self::assertCount(1, $node);
+    self::assertCount(0, $node->filter('i, img'));
+    self::assertStringContainsString($hostile, $node->text());
+    self::assertStringContainsString($hostile, (string) $node->attr('title'));
+    self::assertCount(0, $crumbs->filter('i, img'), 'The project crumb runs nothing.');
+    self::assertStringContainsString($hostile, $crumbs->text(), 'The project crumb shows the name as typed.');
   }
 
   /**
@@ -643,7 +644,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The estimate is an editable Properties row right after Priority.
+   * The estimate is an editable Properties row, first in the effort group.
    */
   public function testEstimateIsAnEditableRowAfterPriority(): void {
     $this->ticket->set('time_estimate', 23400)->save();
@@ -651,8 +652,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
-    $labels = array_map(static fn (array $item): string => (string) ($item['cells']['label']['value'] ?? ''), array_values($form['inspector']['#slots']['content']['#props']['items']));
-    self::assertSame('Estimate', $labels[array_search('Priority', $labels, TRUE) + 1]);
+    $lists = $form['inspector']['properties']['#slots']['content'];
+    self::assertSame('Estimate', (string) end($lists)['#props']['items'][0]['cells']['label']['value']);
     self::assertSame('rendered', $this->estimateCell($form)['kind']);
     $input = $this->estimateInput((string) $this->container->get('renderer')->renderInIsolation($form));
     self::assertNotNull($input, 'The row carries the estimate input.');
@@ -889,7 +890,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
    *   The cell.
    */
   private function estimateCell(array $form, string $label = 'Estimate'): array {
-    foreach ($form['inspector']['#slots']['content']['#props']['items'] as $item) {
+    foreach (self::blockItems($form['inspector']) as $item) {
       if ((string) ($item['cells']['label']['value'] ?? '') === $label) {
         return $item['cells']['value'];
       }
@@ -990,7 +991,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
    *   The picker cell.
    */
   private function pickerCell(array $form, string $field): array {
-    foreach ($form['inspector']['#slots']['content']['#props']['items'] as $item) {
+    foreach (self::blockItems($form['inspector']) as $item) {
       if (($item['cells']['value']['name'] ?? NULL) === $field) {
         return $item['cells']['value'] + ['status' => NULL, 'invalid' => NULL];
       }
@@ -1013,12 +1014,12 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $sources = $inspector['source']['component']['slots']['rows']['sources'];
     self::assertSame(
       [
-        'zone_reviews', 'ticket_properties', 'ticket_property_group_effort',
-        'ticket_billing', 'ticket_property_group_code',
-        'ticket_property_group_relations',
+        'zone_reviews', 'ticket_properties', 'ticket_links',
+        'ticket_property_group_relations', 'ticket_property_group_code',
+        'ticket_billing_group',
       ],
       array_column($sources, 'node_id'),
-      'The Reviews block, then the editable Properties block, then the read-only blocks.',
+      'The Reviews block, the editable Properties and Relations, the links, then the read-only blocks.',
     );
     self::assertTrue($inspector['source']['component']['props']['surface']['source']['value'], 'The rail is a surface.');
     self::assertSame(
@@ -1062,33 +1063,15 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The full view mode composes the body's three zones in the canvas main.
+   * The canvas main holds four zones and the collapsed handoffs.
+   *
+   * Description, Acceptance criteria, Runs and Documents.
    */
   public function testTheCanvasMainContainsTheTicketBody(): void {
     $main = $this->canvasSlots()['main'];
 
-    self::assertCount(2, $this->findComponents($main, 'bb_theme:zone'));
+    self::assertCount(4, $this->findComponents($main, 'bb_theme:zone'));
     self::assertCount(1, $this->findComponents($main, 'bb_theme:collapsible'));
-  }
-
-  /**
-   * The band fills exactly `flow`, `summary` and `links` — never `actions`.
-   *
-   * `summary-band` carried a fourth `actions` slot, declared for a transition
-   * control that had been removed at a review gate and never refilled, and the
-   * component deleted it. This screen is precisely the caller that must not ask
-   * for it back.
-   */
-  public function testTheBandFillsItsThreeSlotsAndNoFourth(): void {
-    $this->giveTheTicketItsLinks();
-    $this->giveTheTicketItsSummary();
-    $this->band();
-    $html = $this->renderScreen();
-
-    foreach (['flow', 'summary', 'links'] as $region) {
-      self::assertStringContainsString('summary-band__' . $region, $html);
-    }
-    self::assertStringNotContainsString('summary-band__actions', $html);
   }
 
   /**
@@ -1129,37 +1112,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The summary is the newest `summary` comment, rendered in `teaser`.
-   *
-   * The band's summary slot is the `ticket_comments:latest_summary` view.
-   */
-  public function testTheSummaryIsTheSummaryCommentInTheTeaserViewMode(): void {
-    $this->giveTheTicketItsSummary();
-    $summary = $this->giveTheTicketItsSummary(3000);
-
-    $html = $this->renderScreen();
-    self::assertStringContainsString('Open summary comment', $html);
-    self::assertStringContainsString($summary->uuid(), $html, 'The band shows the LATEST summary.');
-    self::assertSame(1, substr_count($html, 'Open summary comment'), 'The band shows one summary.');
-    self::assertStringNotContainsString(
-      'Open summary comment<span class="sr-only"> (opens in a new tab)</span>',
-      $html,
-    );
-    self::assertStringNotContainsString('Previous:', $html);
-    self::assertStringNotContainsString('Next:', $html);
-  }
-
-  /**
-   * A ticket with no summary renders no summary region at all.
-   *
-   * The component renders a region only when its slot is filled, so a ticket
-   * with no summary yet gets a band of two rather than a band with a gap.
-   */
-  public function testTheSummarySlotIsAbsentWithoutAnySummaryComment(): void {
-    self::assertStringNotContainsString('summary-band__summary', $this->renderScreen());
-  }
-
-  /**
    * The band's links are the four grouped `link-group` components.
    */
   public function testTheBandsLinksAreTheGroupedLinkGroups(): void {
@@ -1180,7 +1132,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   public function testTheLinksSlotIsAbsentWithoutLinks(): void {
     self::assertSame([], $this->bandPart('links'));
-    self::assertStringNotContainsString('summary-band__links', $this->renderScreen());
+    self::assertStringNotContainsString('bb_theme:link-group', $this->renderScreen());
   }
 
   /**
@@ -1298,8 +1250,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertInstanceOf(EntityFormSource::class, $source);
     $source->setContextValue('entity', $this->ticket);
     $form = $source->getPropValue();
-    self::assertSame('bb_theme:zone', $form['readonly']['#component']);
-    self::assertCount(13, $form['readonly']['#slots']['content']['#props']['items']);
+    self::assertSame('bb_theme:zone', $form['readonly']['properties']['#component']);
+    self::assertSame('bb_theme:zone', $form['readonly']['relations']['#component']);
+    self::assertCount(12, self::blockItems($form['readonly']), 'Nine Properties rows and three Relations rows.');
     self::assertFalse($form['actions']['submit']['#access']);
     $ordinary = $this->container->get('plugin.manager.ui_patterns_source')->createInstance('entity_form', [
       'settings' => ['operation' => 'default'],
@@ -1307,14 +1260,12 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertInstanceOf(EntityFormSource::class, $ordinary);
     $ordinary->setContextValue('entity', $this->ticket);
     self::assertArrayNotHasKey('#form_id', $ordinary->getPropValue());
-    foreach (array_slice($this->inspectorItems(), 0, 5) as $item) {
-      $label = (string) ($item['cells']['label']['value'] ?? '');
-      $kind = $item['cells']['value']['kind'] ?? NULL;
-      self::assertSame($label === 'Stall' ? 'badge' : 'text', $kind, $label);
+    foreach (array_slice(self::blockItems($form['readonly']), 0, 5) as $item) {
+      self::assertSame('text', $item['cells']['value']['kind'] ?? NULL, (string) ($item['cells']['label']['value'] ?? ''));
     }
     $html = $this->renderScreen();
     self::assertStringNotContainsString('data-form-save', $html);
-    foreach (['Stall', 'Assignee', 'Reviewers', 'Runner', 'Priority', 'Type', 'Recipe', 'Labels'] as $label) {
+    foreach (['Assignee', 'Reviewers', 'Runner', 'Priority', 'Type', 'Recipe', 'Labels'] as $label) {
       self::assertStringContainsString($label, $html);
     }
     $this->container->get('request_stack')->getCurrentRequest()->setMethod('POST');
@@ -1473,7 +1424,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $html = $this->renderScreen();
 
     foreach ([
-      'Assignee', 'Reviewers', 'Runner', 'Priority', 'Labels', 'Created by', 'Estimate', 'Spent',
+      'Assignee', 'Reviewers', 'Runner', 'Priority', 'Labels', 'Estimate', 'Spent',
       'Branch', 'Base branch', 'Environments', 'Env vars', 'Parent',
       'Blocked by', 'Referenced',
     ] as $label) {
@@ -1565,17 +1516,19 @@ final class TicketDetailScreenTest extends KernelTestBase {
    * The screen offers interventions, never workflow steps.
    *
    * The screen used to read state and write none (BB-335). AI agents drive
-   * the workflow, so BB-588 adds only interventions: Cancel ticket in the
-   * Properties footer, opening its confirmation in the overlay. No transition
-   * button, state widget or state field reaches the markup.
+   * the workflow, so BB-588 adds only interventions: in the page header's More
+   * menu, each opening its confirmation in the overlay. No transition button,
+   * state widget or state field reaches the markup.
    */
   public function testTheScreenOffersInterventionsNotWorkflowSteps(): void {
-    $html = $this->renderScreen();
+    $actions = $this->headerActions();
+    $html = $this->renderScreen() . $actions;
 
     self::assertSame(1, substr_count($html, 'data-form-save='), 'One form owns the property widgets.');
-    self::assertMatchesRegularExpression('#data-hx-get="[^"]*/ticket/[^"/]+/action\?[^"]*_wrapper_format=island_dialog#', $html, 'Cancel ticket opens its confirmation dialog.');
-    self::assertStringContainsString('>Freeze ticket<', $html);
-    self::assertStringContainsString('>Cancel ticket<', $html);
+    self::assertMatchesRegularExpression('#data-hx-get="[^"]*/ticket/[^"/]+/action\?[^"]*_wrapper_format=island_dialog#', $actions, 'Cancel ticket opens its confirmation dialog.');
+    // Edit needs the edit route's access, which this fixture does not grant;
+    // the browser suite asserts it.
+    self::assertSame(['Freeze ticket', 'Cancel ticket'], $this->headerActionLabels($actions));
     self::assertStringNotContainsString('bb_transition_', $html);
     self::assertDoesNotMatchRegularExpression('#\+ \d+ empty#', $html, 'Empty rows are left out, not counted.');
     self::assertStringNotContainsString('state_machine_buttons', $html);
@@ -1595,10 +1548,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     }
     $html = $this->renderScreen();
     self::assertStringNotContainsString('data-option-picker-name', $html, 'No property renders as a picker.');
-    self::assertStringNotContainsString('>Cancel ticket<', $html);
-    self::assertStringNotContainsString('>Freeze ticket<', $html);
-    self::assertStringNotContainsString('>Unfreeze ticket<', $html);
-    self::assertStringNotContainsString('>More settings<', $html);
+    self::assertSame([], $this->headerActionLabels($this->headerActions()), 'No Edit, Cancel or freeze.');
     self::assertStringContainsString('Properties', $html);
 
     $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
@@ -1641,41 +1591,27 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertInstanceOf(EntityFormSource::class, $source);
     $source->setContextValue('entity', $this->ticket);
     $form = $source->getPropValue();
-    self::assertSame('bb_theme:zone', $form['readonly']['#component']);
+    self::assertSame('bb_theme:zone', $form['readonly']['properties']['#component']);
     $markup = (string) $this->container->get('renderer')->renderInIsolation($form);
     self::assertNull($this->estimateInput($markup));
     self::assertNull($this->estimateInput($markup, 'origin'));
   }
 
   /**
-   * Freeze and unfreeze sit in the inspector footer; a frozen ticket names why.
+   * Freeze and unfreeze sit in the More menu; a frozen ticket names why.
    */
   public function testFrozenTicketOffersUnfreezeAndNamesTheStall(): void {
-    $html = $this->renderScreen();
-    self::assertStringContainsString('>Freeze ticket<', $html);
-    $idle = NULL;
-    foreach ($this->propertiesItems() as $item) {
-      if (($item['cells']['label']['value'] ?? NULL) === 'Stall') {
-        $idle = $item['cells']['value']['label'] ?? NULL;
-      }
-    }
-    self::assertSame('no runner', $idle, 'A classified ticket with no conductor names that stall.');
+    self::assertContains('Freeze ticket', $this->headerActionLabels($this->headerActions()));
+    self::assertSame('no runner', $this->inspectorRow('Stall')['value']['label'] ?? NULL, 'A classified ticket with no conductor names that stall.');
 
     $this->ticket->setFrozen(TRUE)->save();
     $reloaded = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->load($this->ticket->id());
     self::assertInstanceOf(BbTicketInterface::class, $reloaded);
     $this->ticket = $reloaded;
-    $html = $this->renderScreen();
-    self::assertStringContainsString('>Unfreeze ticket<', $html);
-    self::assertStringNotContainsString('>Freeze ticket<', $html);
-    self::assertStringContainsString('frozen', $html);
-    $stall = NULL;
-    foreach ($this->propertiesItems() as $item) {
-      if (($item['cells']['label']['value'] ?? NULL) === 'Stall') {
-        $stall = $item['cells']['value'];
-      }
-    }
-    self::assertIsArray($stall);
+    $labels = $this->headerActionLabels($this->headerActions());
+    self::assertContains('Unfreeze ticket', $labels);
+    self::assertNotContains('Freeze ticket', $labels);
+    $stall = $this->inspectorRow('Stall')['value'];
     self::assertSame('badge', $stall['kind'] ?? NULL);
     self::assertSame('frozen', $stall['label'] ?? NULL);
     self::assertSame('wait', $stall['tone'] ?? NULL);
@@ -1687,17 +1623,17 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * Restart runs sits in the footer while the newest run failed, unparked too.
+   * Restart runs sits in the More menu while the newest run failed.
    */
   public function testFailedTicketOffersRestartRuns(): void {
-    self::assertStringNotContainsString('>Restart runs<', $this->renderScreen(), 'No run, nothing to restart.');
+    self::assertNotContains('Restart runs', $this->headerActionLabels($this->headerActions()), 'No run, nothing to restart.');
     $newest = $this->createRun('failed', 'working', 1770000000);
     self::assertInstanceOf(BbRunInterface::class, $newest);
-    $html = $this->renderScreen();
-    self::assertStringContainsString('>Restart runs<', $html);
+    $html = $this->headerActions();
+    self::assertContains('Restart runs', $this->headerActionLabels($html));
     self::assertStringContainsString('/restart', $html, 'Restart runs opens the ticket\'s Restart runs dialog.');
-    self::assertStringNotContainsString('>Restart ticket<', $html);
-    self::assertArrayNotHasKey('cancel', $this->rowItem($newest)['cells'], 'Its run row offers no Cancel run; Restart runs is in the footer.');
+    self::assertNotContains('Restart ticket', $this->headerActionLabels($html));
+    self::assertArrayNotHasKey('cancel', $this->rowItem($newest)['cells'], 'Its run row offers no Cancel run; Restart runs is in the header.');
     $zone = $this->container->get('bb_core.run_inspector_rows')->status($newest);
     $status = (string) $this->container->get('renderer')->renderInIsolation($zone);
     self::assertStringContainsString('failed', $status);
@@ -1707,7 +1643,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertInstanceOf(StateItemInterface::class, $state);
     $state->applyTransitionById('cancel_failed');
     $newest->save();
-    self::assertStringNotContainsString('>Restart runs<', $this->renderScreen(), 'A restarted ticket has nothing left to restart.');
+    self::assertNotContains('Restart runs', $this->headerActionLabels($this->headerActions()), 'A restarted ticket has nothing left to restart.');
   }
 
   /**
@@ -1736,46 +1672,48 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The Relations block holds the sub-tickets view with its Show in list.
+   * The Related block holds the sub-tickets view with its Show in list.
    */
-  public function testRelationsHoldTheSubTicketsView(): void {
+  public function testRelatedHoldsTheSubTicketsView(): void {
     $this->enrichTheTicket();
     $html = $this->renderScreen();
-    $relations = strstr((string) strstr($html, '>Relations<'), '</details>', TRUE);
+    $relations = strstr((string) strstr($html, '>Related<'), '</details>', TRUE);
 
-    self::assertIsString($relations, 'The Relations block renders.');
+    self::assertIsString($relations, 'The Related block renders.');
     self::assertStringContainsString('Sub-tickets', $relations);
     self::assertStringContainsString('Show in list →', $relations);
     self::assertStringContainsString('Referenced', $relations);
   }
 
   /**
-   * The header holds only the band; interventions close the inspector.
+   * The canvas has no header: the shell's page header carries the ticket.
    *
-   * BB-661: the Addons source is no longer a footer item next to
-   * interventions — it moved to sit beside `component` as its own sibling
-   * inside the `inspector` slot, rendering an always-visible inline card
-   * rather than a button that used to open the retired overlay.
+   * The shell's breadcrumb and actions take the ticket from the route; the
+   * inspector closes with the Addons card, without a footer.
    */
-  public function testInterventionsCloseTheInspector(): void {
+  public function testTheShellPageHeaderCarriesTheTicket(): void {
     foreach (['/recipes/bakers/config/', '/config/sync/'] as $directory) {
       $display = Yaml::decode((string) file_get_contents(
         dirname(DRUPAL_ROOT) . $directory . 'core.entity_view_display.bb_ticket.bb_ticket.full.yml',
       ));
       $canvas = $display['third_party_settings']['display_builder']['sources'][0]['source']['component'];
-      self::assertSame(['ticket_detail_header'], array_column($canvas['slots']['header']['sources'], 'node_id'), $directory);
+      self::assertArrayNotHasKey('header', $canvas['slots'], $directory);
       self::assertSame(['component', 'bb_ticket_addons'], array_column($canvas['slots']['inspector']['sources'], 'source_id'), $directory);
-      $footer = $canvas['slots']['inspector']['sources'][0]['source']['component']['slots']['footer']['sources'];
-      self::assertSame(['bb_ticket_interventions'], array_column($footer, 'source_id'), $directory);
+      self::assertArrayNotHasKey('footer', $canvas['slots']['inspector']['sources'][0]['source']['component']['slots'], $directory);
+
+      $shell = Yaml::decode((string) file_get_contents(dirname(DRUPAL_ROOT) . $directory . 'island.profile.bb_shell.yml'));
+      $yaml = Yaml::encode($shell);
+      self::assertStringContainsString('source_id: bb_ticket_breadcrumb', $yaml, $directory);
+      self::assertStringContainsString('source_id: bb_ticket_interventions', $yaml, $directory);
     }
   }
 
   /**
-   * A ticket with NO description renders, and renders NO About zone.
+   * A ticket with NO description renders, and renders NO Description zone.
    *
    * THE CLASS OF GAP THIS EXISTS FOR: nothing asserted the empty case, so the
-   * About zone shipped with a defect that only a real record could show. The
-   * zone feeds the REQUIRED prop `rich-text.body` from
+   * Description zone shipped with a defect that only a real record could
+   * show. The zone feeds the REQUIRED prop `rich-text.body` from
    * `field_property:bb_ticket:description:processed`, and ui_patterns
    * DELIBERATELY strips empty prop values before SDC sees them
    * (`ComponentElementBuilder::isPropValueEmpty()` — "empty value is not the
@@ -1794,15 +1732,10 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   public function testTicketWithoutDescriptionRendersWithoutTheAboutZone(): void {
     $before = $this->renderScreen();
-    self::assertStringContainsString(
-      'About',
-      $before,
-      'The control: with a description, the About zone is on the screen.',
-    );
     self::assertSame(
-      3,
-      substr_count($before, 'data-zone-heading'),
-      'Three zones: About, Run history saying it has no runs yet, and the Properties block.',
+      ['Description', 'Runs', 'Properties', 'Relations'],
+      $this->zoneHeadings($before),
+      'The control: Description, Runs saying it has no runs yet, and the two property blocks.',
     );
 
     $this->ticket->set('description', NULL);
@@ -1817,9 +1750,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'The screen is the whole screen, not a fragment that survived.',
     );
     self::assertSame(
-      2,
-      substr_count($html, 'data-zone-heading'),
-      'No description, no About zone: Run history and Properties keep their headings.',
+      ['Runs', 'Properties', 'Relations'],
+      $this->zoneHeadings($html),
+      'No description, no Description zone; the others keep their headings.',
     );
     self::assertStringNotContainsString(
       'class="rich-text',
@@ -1829,33 +1762,18 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * A reader who may see no run gets NO Run history zone (BB-414).
+   * A reader who may see no run gets NO Runs zone (BB-414).
    *
-   * MEASURED CAUSE, and it is a permission rather than a display defect: run
-   * rows are rendered by `EntityReferenceEntityFormatter`, which filters its
-   * referenced entities by `view` access, and `bb_run` declares
-   * `administer bakers` as its `admin_permission`. So a reader without that
-   * permission used to get the "Run history" heading over an empty zone —
-   * visually identical to the unbound-`items` bug that shipped here once
-   * already, and therefore exactly the sight nothing can distinguish from a
-   * regression.
-   *
-   * WHAT THIS DOES AND DOES NOT BUY, stated so it is never read as "fixed".
-   * Hiding the zone removes a misleading sight; it does not let the reader see
-   * the runs, and it makes the permission cause LESS visible — a reader without
-   * `administer bakers` now sees no trace of run history at all rather than an
-   * empty box. That is an accepted trade by human decision; the permission
-   * model is deliberately unchanged by this ticket and belongs to its own.
+   * `bb_run` declares `administer bakers` as its `admin_permission`, and the
+   * trail queries runs with access checks; a reader without it would otherwise
+   * get a Runs heading over nothing. Hiding the zone removes that misleading
+   * sight; the permission model itself is deliberately unchanged here.
    */
-  public function testTheRunHistoryZoneIsAbsentWhenNoRunIsVisible(): void {
+  public function testTheRunsZoneIsAbsentWhenNoRunIsVisible(): void {
     $this->giveTheTicketItsRuns();
     $privileged = $this->renderScreen();
-    self::assertStringContainsString(
-      'Run history',
-      $privileged,
-      'The control: a reader who MAY see the runs gets the zone.',
-    );
-    self::assertSame(3, substr_count($privileged, 'data-cell="state"'));
+    self::assertContains('Runs', $this->zoneHeadings($privileged), 'The control: a reader who MAY see the runs gets the zone.');
+    self::assertCount(3, $this->trailSteps($privileged));
 
     // The same ticket, the same runs, a reader without `administer bakers`.
     $reader = $this->createUser(['view bb_ticket']);
@@ -1865,79 +1783,50 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
     $html = $this->renderScreen();
     self::assertNotSame('', $html, 'The screen still renders for this reader.');
-    self::assertStringNotContainsString(
-      'data-cell="state"',
-      $html,
-      'No run is visible to this reader.',
-    );
-    self::assertStringNotContainsString(
-      'Run history',
-      $html,
-      'And no heading is left standing over the zone they cannot see into.',
-    );
-    self::assertCount(
-      0,
-      (new Crawler($html))->filterXPath('//li[.//*[@data-cell="label"][normalize-space(.)="Runs"]]'),
-      'Nor a Runs row saying "No runs yet" about runs this reader cannot see.',
-    );
+    self::assertCount(0, $this->trailSteps($html), 'No run is visible to this reader.');
+    self::assertNotContains('Runs', $this->zoneHeadings($html), 'And no heading is left standing over the zone they cannot see into.');
   }
 
   /**
-   * A run administrator sees "No runs yet" on a ticket without runs.
+   * A run administrator is told "No runs yet" on a ticket without runs.
    *
    * Only a reader who may view every run is told there are none: for anyone
    * else a count of 0 visible runs is not that statement.
    */
-  public function testRunAdministratorSeesNoRunsYetInBothPlaces(): void {
+  public function testRunAdministratorSeesNoRunsYet(): void {
     $administrator = $this->createUser(['administer bakers']);
     self::assertInstanceOf(UserInterface::class, $administrator);
     $this->setCurrentUser($administrator);
 
-    self::assertSame(['No runs yet', 'No runs yet'], $this->runsSummaries($this->renderScreen()));
+    self::assertSame('No runs yet', $this->runsSummary($this->renderScreen()));
   }
 
   /**
-   * The runs summary sits on the Run history heading row and in the Details.
+   * The runs summary sits on the Runs heading row.
    */
-  public function testRunsSummaryAboveRunHistoryAndInDetails(): void {
+  public function testRunsSummarySitsOnTheRunsHeading(): void {
     $this->giveTheTicketItsRuns();
     $this->container->get('cache.render')->deleteAll();
-    [$heading, $details] = $this->runsSummaries($this->renderScreen());
-    self::assertMatchesRegularExpression('/^3 runs · last running \d+ seconds? ago$/', $heading);
-    self::assertSame($heading, $details);
+    self::assertMatchesRegularExpression('/^3 runs · last running \d+ seconds? ago$/', $this->runsSummary($this->renderScreen()));
   }
 
   /**
-   * The rows carry their VALUES — state, from-state, conductor and start.
-   *
-   * Asserted on the rendered string, cell by cell. `data-cell` is the item's
-   * own key, so each needle pins a value to the cell that is supposed to hold
-   * it rather than to the page at large — `done` is a substring of half the
-   * theme's class names.
+   * The trail counts the earlier runs and links the two newest, oldest first.
    */
-  public function testTheRunRowsRenderTheirContent(): void {
+  public function testTheRunsTrailLinksTheTwoNewest(): void {
     $this->giveTheTicketItsRuns();
-    $html = $this->runHistoryZone($this->renderScreen());
+    $steps = $this->trailSteps($this->renderScreen());
 
-    self::assertSame(
-      ['running', 'srv01-bakers', 'done', 'srv01-bakers', 'expired', 'srv01-bakers'],
-      $this->badgeLabelsIn($html),
-      'Newest run first, each with its state badge and its conductor.',
-    );
-    preg_match_all('#<time[^>]* datetime="([^"]+)"#', $html, $starts);
-    self::assertSame(
-      ['2026-02-03T03:40:00+00:00', '2026-02-02T03:40:00+00:00', '2026-02-02T02:40:00+00:00'],
-      $starts[1],
-      'Each run row states its start as a time element, newest first.',
-    );
-    foreach (['working', 'plan', 'qualification', '18s'] as $value) {
-      self::assertMatchesRegularExpression('#>' . $value . '</span>#', $html, sprintf('The row shows %s.', $value));
+    self::assertCount(3, $steps);
+    self::assertStringStartsWith('+1 earlier', $steps->eq(0)->text());
+    self::assertCount(0, $steps->eq(0)->filter('a'), 'The earlier runs are counted, not linked.');
+    self::assertStringContainsString('18s', $steps->eq(0)->text(), 'The earlier runs say what they took.');
+    self::assertSame('Plan · done', $steps->eq(1)->filter('a')->text());
+    self::assertSame('Working · running', $steps->eq(2)->filter('a')->text());
+    self::assertStringContainsString('on srv01-bakers', $steps->eq(2)->text(), 'A running run names its conductor.');
+    foreach ([1, 2] as $index) {
+      self::assertMatchesRegularExpression('#/run/#', (string) $steps->eq($index)->filter('a')->attr('href'));
     }
-    // The two faint words that make the row a sentence rather than a strip of
-    // values. Both are the mapping's, and both are cells rather than prose.
-    self::assertStringContainsString('>from</span>', $html);
-    self::assertStringContainsString('>started</span>', $html);
-    self::assertStringContainsString('>took</span>', $html);
   }
 
   /**
@@ -2159,7 +2048,26 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   private function propertiesItems(): array {
     $rows = $this->container->get('bb_core.ticket_inspector_rows');
-    return $rows->propertiesBlock($rows->build($this->ticket))['#slots']['content']['#props']['items'];
+    return self::blockItems($rows->propertiesBlock($rows->build($this->ticket)));
+  }
+
+  /**
+   * The rows of the Properties and Relations blocks, in order.
+   *
+   * @param array<string, mixed> $blocks
+   *   The blocks as `TicketInspectorRows::propertiesBlock()` returns them.
+   *
+   * @return array<int, array<string, mixed>>
+   *   The `list` items.
+   */
+  private static function blockItems(array $blocks): array {
+    $items = [];
+    foreach (['properties', 'relations'] as $block) {
+      foreach ($blocks[$block]['#slots']['content'] ?? [] as $list) {
+        array_push($items, ...$list['#props']['items']);
+      }
+    }
+    return $items;
   }
 
   /**
@@ -2301,18 +2209,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The screen's one `summary-band`.
-   *
-   * @return array<mixed>
-   *   The band's render array.
-   */
-  private function band(): array {
-    $bands = $this->findComponents($this->screen(), 'bb_theme:summary-band');
-    self::assertCount(1, $bands);
-    return $bands[0];
-  }
-
-  /**
    * Gives the ticket one link of every kind, saved through the normaliser.
    *
    * Saved rather than set, because `BbTicket::preSave()` is what writes
@@ -2330,29 +2226,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
       ['uri' => 'https://example.com/readme', 'title' => 'Docs'],
     ]);
     $this->ticket->save();
-  }
-
-  /**
-   * Gives the ticket a summary comment and returns it.
-   *
-   * @return \Drupal\Core\Entity\EntityInterface
-   *   The saved summary comment.
-   */
-  private function giveTheTicketItsSummary(int $created = 2000) {
-    $storage = $this->container->get('entity_type.manager');
-    $author = $storage->getStorage('user')->create(['name' => 'cw' . uniqid()]);
-    $author->save();
-    // `type` is the STORAGE field; `bb_comment_type` is only the JSON:API
-    // attribute alias, and a payload keyed by the alias defaults to `comment`.
-    $comment = $storage->getStorage('bb_comment')->create([
-      'ticket_id' => $this->ticket->id(),
-      'author' => $author->id(),
-      'body' => ['value' => 'Coding done.', 'format' => 'bb_rich'],
-      'type' => 'summary',
-      'created' => $created,
-    ]);
-    $comment->save();
-    return $comment;
   }
 
   /**
@@ -2390,12 +2263,12 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $recipe = dirname(DRUPAL_ROOT) . '/recipes/bakers/config';
     $target = $this->container->get('config.storage');
     // `filter.format.bb_rich` FIRST, and it is not optional decoration: the
-    // About zone feeds `rich-text.body` from `description:processed`, and an
-    // unknown format processes to the empty string — which is now the ABSENT
-    // zone rather than a 500, but an About zone that silently disappears would
-    // make every assertion below measure the wrong screen. It is written one by
-    // one rather than through `installConfig(['bb_core'])`, because that also
-    // installs `bb_core.settings` and ten `og.og_role.*` and dies on the
+    // Description zone feeds `rich-text.body` from `description:processed`, and
+    // an unknown format processes to the empty string — which is now the ABSENT
+    // zone rather than a 500, but a Description zone that silently disappears
+    // would make every assertion below measure the wrong screen. It is written
+    // one by one rather than through `installConfig(['bb_core'])`, because that
+    // also installs `bb_core.settings` and ten `og.og_role.*` and dies on the
     // `label` vocabulary this test has no reason to create.
     $this->writeShippedConfig($target, $module . '/config/install', 'filter.format.bb_rich');
     foreach ([
@@ -2411,7 +2284,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'core.entity_view_mode.bb_comment.teaser' => $module . '/config/optional',
       'core.entity_view_display.bb_comment.bb_comment.teaser' => $recipe,
       'core.entity_view_display.bb_comment.review.teaser' => $recipe,
-      // Run history, handoffs and the band's summary are these views.
+      // Runs, documents and handoffs are these views.
       'views.view.ticket_runs' => $recipe,
       'views.view.ticket_comments' => $recipe,
       // Sub-tickets and deployments are the ticket_relations view.
@@ -2463,7 +2336,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
     // RELOADED, because `runs` is a COMPUTED reverse reference: the item list
     // on the in-memory ticket was materialised before any run existed and does
-    // not re-query. Without this the screen renders an empty Run history zone
+    // not re-query. Without this the screen renders an empty Runs zone
     // and every assertion below fails for a reason that has nothing to do with
     // the display.
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
@@ -2589,51 +2462,51 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The markup BETWEEN the Run history list and the inspector rail.
-   *
-   * Sliced rather than searched whole, because the inspector rail is made of
-   * the same `list` component with the same cell macro: an unsliced
-   * value scan picks up the rail's branch and base-branch rows and an
-   * unsliced badge scan picks up its provenance badge. Slicing is also what
-   * makes the value ORDER meaningful — inside the zone it is the mapping's
-   * order, across the page it is the canvas's. The slice starts at the list,
-   * after the heading row's runs summary badge.
+   * The runs summary on the Runs heading row, as one sentence.
    */
-  private function runHistoryZone(string $html): string {
-    $heading = strpos($html, 'Run history');
-    self::assertIsInt($heading, 'The Run history heading renders.');
-    $start = strpos($html, 'data-component-id="bb_theme:list"', $heading);
-    self::assertIsInt($start, 'The Run history list renders.');
-    $end = strpos($html, 'bb_theme:inspector', $start);
-    self::assertIsInt($end, 'The inspector rail closes the zone.');
-    return substr($html, $start, $end - $start);
+  private function runsSummary(string $html): string {
+    $heading = (new Crawler($html))->filterXPath('//h2[@data-zone-heading][normalize-space(.)="Runs"]/../following-sibling::div[1]');
+    self::assertCount(1, $heading, 'The Runs heading row carries one summary.');
+    return trim($heading->filter('[data-badge-label]')->text() . ' ' . ($heading->filter('time')->count() ? $heading->filter('time')->text() : ''));
   }
 
   /**
-   * The runs summary on the Run history heading row and in the Details row.
-   *
-   * @return array<int, string>
-   *   Each badge's label and time, as one sentence.
+   * The steps of the Runs trail.
    */
-  private function runsSummaries(string $html): array {
-    $crawler = new Crawler($html);
-    $sentence = static fn (Crawler $badge): string => trim($badge->filter('[data-badge-label]')->text() . ' ' . ($badge->filter('time')->count() ? $badge->filter('time')->text() : ''));
-    $heading = $crawler->filterXPath('//h2[@data-zone-heading][normalize-space(.)="Run history"]/../following-sibling::div[1]');
-    $details = $crawler->filterXPath('//li[.//*[@data-cell="label"][normalize-space(.)="Runs"]]//*[@data-cell="value"]');
-    self::assertCount(1, $heading, 'The Run history heading row carries one summary.');
-    self::assertCount(1, $details, 'The Details have one Runs row.');
-    return [$sentence($heading), $sentence($details)];
+  private function trailSteps(string $html): Crawler {
+    return (new Crawler($html))->filter('ol[aria-label="Newest runs"] > li');
   }
 
   /**
-   * The visible text of every `badge` in a render, in document order.
+   * The zone headings of a render, in document order.
    *
    * @return array<int, string>
-   *   The badge labels.
+   *   The headings.
    */
-  private function badgeLabelsIn(string $html): array {
-    preg_match_all('#<span data-badge-label>([^<]*)</span>#', $html, $matches);
-    return $matches[1];
+  private function zoneHeadings(string $html): array {
+    return (new Crawler($html))->filter('[data-zone-heading]')->each(static fn (Crawler $heading): string => trim($heading->text()));
+  }
+
+  /**
+   * The page header's actions on the ticket route, rendered.
+   */
+  private function headerActions(): string {
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $source = $this->container->get('plugin.manager.ui_patterns_source')->createInstance('bb_ticket_interventions', []);
+    self::assertInstanceOf(SourcePluginBase::class, $source);
+    $build = $source->getPropValue();
+    return (string) $this->container->get('renderer')->renderInIsolation($build);
+  }
+
+  /**
+   * The labels of the Edit button and the More menu's items, in order.
+   *
+   * @return array<int, string>
+   *   The labels.
+   */
+  private function headerActionLabels(string $html): array {
+    return (new Crawler($html))->filter('.button__label, [role="menuitem"]')->each(static fn (Crawler $node): string => trim($node->text()));
   }
 
   /**

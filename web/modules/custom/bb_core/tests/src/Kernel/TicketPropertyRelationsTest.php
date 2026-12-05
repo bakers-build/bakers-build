@@ -187,8 +187,13 @@ final class TicketPropertyRelationsTest extends KernelTestBase {
   private function propertyCells(BbTicketInterface $ticket): array {
     $form = $this->container->get('entity.form_builder')->getForm($ticket, 'property');
     $cells = [];
-    foreach ($form['inspector']['#slots']['content']['#props']['items'] as $item) {
-      $cells[(string) ($item['cells']['label']['value'] ?? '')] = $item['cells']['value'];
+    // Properties and Relations, each one list per group.
+    foreach (['properties', 'relations'] as $block) {
+      foreach ($form['inspector'][$block]['#slots']['content'] ?? [] as $list) {
+        foreach ($list['#props']['items'] as $item) {
+          $cells[(string) ($item['cells']['label']['value'] ?? '')] = $item['cells']['value'];
+        }
+      }
     }
     return $cells;
   }

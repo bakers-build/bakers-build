@@ -72,7 +72,7 @@ Then(/^the board card "([^"]+)" (shows|does not show) the deployed badge "([^"]+
 });
 
 Then(/^the ticket header (shows|does not show) the deployed badge "([^"]+)"$/, async ({ page }, shows: string, environment: string) => {
-  const badge = page.locator(`[data-canvas-region="header"] [data-component-id="bb_theme:badge"][aria-label="Deployed to ${environment}"]`);
+  const badge = page.locator(`[data-page-header] [data-component-id="bb_theme:badge"][aria-label="Deployed to ${environment}"]`);
   await expect(badge).toHaveCount(shows === 'shows' ? 1 : 0);
   if (shows === 'shows') {
     await expect(badge).toHaveText(environment);

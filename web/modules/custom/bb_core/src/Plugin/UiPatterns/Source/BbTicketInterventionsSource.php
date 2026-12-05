@@ -16,17 +16,19 @@ use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
 
 /**
- * The Properties footer: Restart runs, freezing, Cancel ticket, Settings.
+ * The ticket page's header actions: Edit, then the More menu.
  *
- * AI agents drive the workflow; this footer offers only interventions.
+ * The menu holds the interventions: Restart runs, freezing and Cancel
+ * ticket. AI agents drive the workflow; nothing here steps it. In the shell's
+ * page header the ticket comes from the route, on the ticket page only.
  */
 #[Source(
   id: 'bb_ticket_interventions',
-  label: new TranslatableMarkup('[bakers.build] Ticket interventions'),
-  description: new TranslatableMarkup('Restart runs, freeze, unfreeze, cancel ticket and the Settings entry of a ticket.'),
+  label: new TranslatableMarkup('[bakers.build] Ticket header actions'),
+  description: new TranslatableMarkup('Edit, and a More menu with Restart runs, freeze, unfreeze and cancel ticket.'),
   prop_types: ['slot'],
   context_definitions: [
-    'entity' => new EntityContextDefinition('entity:bb_ticket', label: new TranslatableMarkup('Ticket'), required: TRUE),
+    'entity' => new EntityContextDefinition('entity:bb_ticket', label: new TranslatableMarkup('Ticket'), required: FALSE),
   ],
 )]
 final class BbTicketInterventionsSource extends SourcePluginBase {
@@ -35,51 +37,67 @@ final class BbTicketInterventionsSource extends SourcePluginBase {
    * {@inheritdoc}
    */
   public function getPropValue(): mixed {
-    $build = [];
+    $build = ['#cache' => ['contexts' => ['route']]];
     $ticket = $this->ticket();
     if ($ticket === NULL) {
       return $build;
     }
+    $items = [];
     if (TicketInterventions::mayRestartTicket($ticket)) {
-      $build['restart'] = BbRestartRunsForm::button($ticket);
+      $items[] = [
+        'label' => (string) $this->t('Restart runs'),
+        'url' => BbRestartRunsForm::confirmationUrl($ticket, FALSE)->toString(),
+        'attributes' => BbRestartRunsForm::dialogAttributes($ticket)->toArray(),
+      ];
     }
     if (TicketInterventions::mayUnfreeze($ticket)) {
-      $build['unfreeze'] = $this->dialogButton(
+      $items[] = $this->dialogItem(
         (string) $this->t('Unfreeze ticket'),
         TicketInterventions::freezeUrl($ticket, FALSE, FALSE),
         TicketInterventions::freezeUrl($ticket, FALSE, TRUE),
-        'neutral',
       );
     }
     elseif (TicketInterventions::mayFreeze($ticket)) {
-      $build['freeze'] = $this->dialogButton(
+      $items[] = $this->dialogItem(
         (string) $this->t('Freeze ticket'),
         TicketInterventions::freezeUrl($ticket, TRUE, FALSE),
         TicketInterventions::freezeUrl($ticket, TRUE, TRUE),
-        'neutral',
       );
     }
     if (TicketInterventions::mayCancelTicket($ticket)) {
-      $build['cancel'] = $this->dialogButton(
+      $items[] = $this->dialogItem(
         (string) $this->t('Cancel ticket'),
         TicketInterventions::confirmationUrl($ticket, NULL, FALSE),
         TicketInterventions::confirmationUrl($ticket, NULL, TRUE),
       );
     }
-    // A closed ticket is frozen, so it gets no Settings entry.
-    $settings = $ticket->toUrl('edit-form');
-    if ($ticket->get('title')->access('edit') && $settings->access()) {
-      $build['settings'] = [
+    // A closed ticket is frozen, so it gets no Edit.
+    $edit = $ticket->toUrl('edit-form');
+    if ($ticket->get('title')->access('edit') && $edit->access()) {
+      $build['edit'] = [
         '#type' => 'component',
         '#component' => 'bb_theme:button',
         '#props' => [
-          'label' => (string) $this->t('More settings'),
-          'href' => $settings->toString(),
-          'variant' => 'ghost',
+          'label' => (string) $this->t('Edit'),
+          'href' => $edit->toString(),
+          'variant' => 'neutral',
         ],
       ];
     }
-    CacheableMetadata::createFromObject($ticket)
+    if ($items !== []) {
+      $build['more'] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:action_menu',
+        // The dialogs' own libraries arrive too late for the first click.
+        '#attached' => ['library' => ['core/drupal.htmx']],
+        '#props' => [
+          'label' => (string) $this->t('More actions for @ticket', ['@ticket' => $ticket->getIdentifier() ?: $ticket->label()]),
+          'items' => $items,
+        ],
+      ];
+    }
+    CacheableMetadata::createFromRenderArray($build)
+      ->addCacheableDependency($ticket)
       ->addCacheContexts(['user', 'url.path'])
       // Restart runs depends on the ticket's runs.
       ->addCacheTags(['og_membership_list', 'bb_run_list'])
@@ -88,7 +106,7 @@ final class BbTicketInterventionsSource extends SourcePluginBase {
   }
 
   /**
-   * A button that opens its confirmation in the overlay.
+   * A menu item that opens its confirmation in the overlay.
    *
    * @param string $label
    *   The visible label.
@@ -96,40 +114,34 @@ final class BbTicketInterventionsSource extends SourcePluginBase {
    *   The confirmation as a plain page, the no-JavaScript target.
    * @param \Drupal\Core\Url $dialog
    *   The confirmation through the dialog wrapper format.
-   * @param string $variant
-   *   The button variant.
    *
    * @return array<string, mixed>
-   *   The button render array.
+   *   The `action_menu` item.
    */
-  private function dialogButton(string $label, Url $page, Url $dialog, string $variant = 'danger'): array {
+  private function dialogItem(string $label, Url $page, Url $dialog): array {
     // The create-trigger contract: the overlay is the target, and only the
     // answer's `dialog` element is swapped in.
     $attributes = (new Htmx())->get($dialog)->target('#bakers-overlay')->select('dialog')->swap('innerHTML')
       ->getAttributes();
     return [
-      '#type' => 'component',
-      '#component' => 'bb_theme:button',
-      // The dialog's own libraries arrive too late for the first click.
-      '#attached' => ['library' => ['core/drupal.htmx']],
-      '#props' => [
-        'label' => $label,
-        'href' => $page->toString(),
-        'variant' => $variant,
-        'attributes' => $attributes,
-      ],
+      'label' => $label,
+      'url' => $page->toString(),
+      'attributes' => $attributes->toArray(),
     ];
   }
 
   /**
-   * Returns the ticket context, if present.
+   * The ticket from the context, else the ticket page's own ticket.
    */
   private function ticket(): ?BbTicketInterface {
     try {
       $entity = $this->getContextValue('entity');
     }
     catch (\Exception) {
-      return NULL;
+      $entity = NULL;
+    }
+    if (!$entity instanceof BbTicketInterface && $this->routeMatch->getRouteName() === 'entity.bb_ticket.canonical') {
+      $entity = $this->routeMatch->getParameter('bb_ticket');
     }
     return $entity instanceof BbTicketInterface ? $entity : NULL;
   }

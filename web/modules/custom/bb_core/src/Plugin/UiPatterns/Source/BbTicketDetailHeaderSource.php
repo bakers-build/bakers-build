@@ -16,7 +16,7 @@ use Drupal\bb_core\Deployment\DeploymentLookup;
 use Drupal\Core\Template\Attribute;
 use Drupal\bb_core\Ticket\TicketLinkGroups;
 use Drupal\bb_core\Time\BbDate;
-use Drupal\bb_core\Workflow\TypeWorkflows;
+use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
 use Drupal\state_machine\Plugin\Workflow\WorkflowInterface;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
@@ -139,10 +139,14 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    */
   public static function sublineElement(BbTicketInterface $ticket): array {
     $element = [];
-    foreach (self::sublineParts($ticket) as $i => $part) {
-      if ($i > 0) {
-        $element[] = ['#plain_text' => ' · '];
+    $badge = static fn (string|array $part): bool => is_array($part) && ($part['#component'] ?? '') === 'bb_theme:badge';
+    $previous = NULL;
+    foreach (self::sublineParts($ticket) as $part) {
+      if ($previous !== NULL) {
+        // Badges stand apart by a space; text parts are joined by middots.
+        $element[] = ['#plain_text' => $badge($previous) || $badge($part) ? ' ' : ' · '];
       }
+      $previous = $part;
       if (is_array($part)) {
         // On top too, where the plain-text description reads it.
         CacheableMetadata::createFromRenderArray($element)
@@ -157,47 +161,57 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
   /**
    * The sub-line's parts in order.
    *
+   * The state badge, the environments the ticket was deployed to, the stall
+   * badge when the ticket is still, the runs summary badge when it has runs,
+   * then type, creator and age. Assignee and conductor are inspector rows.
+   *
    * @return list<string|array<string, mixed>>
-   *   Plain-text parts, the creator's age as a `bb_theme:time` element and the
-   *   claiming conductor as a `bb_theme:badge`.
+   *   Plain-text parts, badges as `bb_theme:badge` and the creator's age as a
+   *   `bb_theme:time` element.
    */
   private static function sublineParts(BbTicketInterface $ticket): array {
     $parts = [];
-    $project = $ticket->getProject();
-    if ($project !== NULL) {
-      $parts[] = (string) $project->label();
+    if (!$ticket->get('state')->isEmpty()) {
+      $state = $ticket->get('state')->first();
+      $label = $state instanceof StateItemInterface ? (string) ($state->getLabel() ?? $state->getId()) : '';
+      if ($label !== '') {
+        $parts[] = [
+          '#type' => 'component',
+          '#component' => 'bb_theme:badge',
+          '#props' => ['label' => $label, 'tone' => 'neutral', 'dot' => TRUE],
+        ];
+      }
     }
-    if ($ticket->getWorkflow() !== '') {
-      $parts[] = TypeWorkflows::ticketWorkflowOptions()[$ticket->getWorkflow()] ?? $ticket->getWorkflow();
+    foreach (\Drupal::service('bb_core.deployment_lookup')->deployedEnvironments($ticket) as $environment) {
+      $parts[] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:badge',
+        '#props' => ['label' => $environment, 'tone' => 'neutral'],
+        '#attributes' => new Attribute(['aria-label' => (string) new TranslatableMarkup('Deployed to @environment', ['@environment' => $environment])]),
+        // A closed deployment of any project can add one.
+        '#cache' => ['tags' => ['bb_ticket_list', 'bb_environment_list']],
+      ];
     }
-    $assignee = $ticket->get('assignee_user_id')->entity;
-    if ($assignee instanceof AccountInterface) {
-      $parts[] = 'assigned to ' . (string) $assignee->getDisplayName();
+    $stall = (string) $ticket->get('stall_reason')->value;
+    if ($stall !== '') {
+      $parts[] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:badge',
+        '#props' => TicketStallReason::badge($stall, $ticket->getFrozenAt()),
+      ];
+    }
+    $runs = \Drupal::service('bb_core.ticket_run_summary')->forTicket($ticket->id());
+    if ($runs !== NULL && $runs->count > 0) {
+      $parts[] = $runs->build();
+    }
+    $type = $ticket->get('ticket_type')->entity;
+    if ($type !== NULL) {
+      $parts[] = (string) $type->label();
     }
     $owner = $ticket->get('owner_user_id')->entity;
     if ($owner instanceof AccountInterface) {
       $parts[] = 'created by ' . (string) $owner->getDisplayName();
       $parts[] = \Drupal::service(BbDate::class)->age((int) $ticket->get('created')->value);
-    }
-    $conductor = $ticket->getConductor();
-    if ($conductor !== NULL) {
-      // The lease badge the ticket list's Conductor column shows.
-      $parts[] = [
-        '#type' => 'component',
-        '#component' => 'bb_theme:badge',
-        '#props' => [
-          'label' => (string) $conductor->label(),
-          'tone' => 'lease',
-          'mono' => TRUE,
-          'icon' => 'lock',
-        ],
-        '#cache' => ['tags' => $conductor->getCacheTags()],
-      ];
-    }
-    // The stall's age is the stall badge's, as a time element with the date.
-    $stall = (string) $ticket->get('stall_reason')->value;
-    if ($stall !== '') {
-      $parts[] = TicketStallReason::label($stall);
     }
     return $parts;
   }

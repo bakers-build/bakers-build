@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Ticket;
 
-use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -112,51 +111,61 @@ final class TicketInspectorRows extends InspectorRows {
   ];
 
   /**
-   * The rail's first block: the Properties heading over its main rows.
+   * The editable blocks of the rail: Properties in four groups, then Relations.
    *
-   * The inspector draws the divider between its blocks; inside a block the
-   * rows carry no line of their own.
+   * Each group is its own plain list, so the gap between two lists separates
+   * them; the inspector draws the divider between the two blocks. Stall and
+   * creator are the page header's, the runs the Runs zone's.
+   */
+  public const array PROPERTY_BLOCKS = [
+    'Properties' => [
+      ['assignee_user_id', 'reviewers'],
+      ['ticket_type', 'priority', 'labels'],
+      ['conductor_id', 'recipe'],
+      ['time_estimate', 'time_spent'],
+    ],
+    'Relations' => [
+      ['parent_id', 'blocked_by', 'origin'],
+    ],
+  ];
+
+  /**
+   * The rail's editable blocks, keyed by heading.
    *
    * @param array<string, array<string, mixed>> $rows
    *   The `list` items keyed by field, as build() returns them; editable
    *   fields may already carry picker cells.
    * @param string $heading
-   *   The zone heading.
+   *   Unused: each block names itself.
    *
    * @return array<string, mixed>
-   *   The `zone` render array, carrying the runs summary's cacheability.
+   *   One `zone` render array per block that has a row, each holding one
+   *   `list` per group.
    */
   public function propertiesBlock(array $rows, string $heading = 'Properties'): array {
-    $fields = [
-      'stall_reason',
-      'assignee_user_id',
-      'reviewers',
-      'conductor_id',
-      'priority',
-      'time_estimate',
-      'ticket_type',
-      'recipe',
-      'labels',
-      'parent_id',
-      'blocked_by',
-      'origin',
-      'owner_user_id',
-      'runs',
-    ];
-    $items = [];
-    foreach ($fields as $field) {
-      if (!isset($rows[$field])) {
-        continue;
+    $blocks = [];
+    foreach (self::PROPERTY_BLOCKS as $block_heading => $groups) {
+      $lists = [];
+      foreach ($groups as $fields) {
+        // In the group's own order, not in build()'s.
+        $items = array_values(array_filter(array_map(static fn (string $field): ?array => $rows[$field] ?? NULL, $fields)));
+        if ($items !== []) {
+          $lists[] = $this->list($items);
+        }
       }
-      if (in_array($field, ['stall_reason', 'runs'], TRUE) && $this->isEmpty($rows[$field])) {
-        continue;
+      if ($lists !== []) {
+        $blocks[strtolower($block_heading)] = [
+          '#type' => 'component',
+          '#component' => 'bb_theme:zone',
+          '#props' => ['inset' => 'none', 'gap' => 'md', 'columns' => 1],
+          '#slots' => [
+            'heading' => ['#plain_text' => $block_heading],
+            'content' => $lists,
+          ],
+        ];
       }
-      $items[$field] = $rows[$field];
     }
-    unset($items['runs']['#cache']);
-    $block = parent::propertiesBlock($items, $heading);
-    CacheableMetadata::createFromRenderArray($rows['runs'] ?? [])->applyTo($block);
-    return $block;
+    return $blocks;
   }
 
   /**
@@ -209,7 +218,7 @@ final class TicketInspectorRows extends InspectorRows {
         'text' => match ($group) {
           'effort' => 'Effort',
           'code' => $base === '' || $base === '—' ? 'Code' : 'Code · ' . $base,
-          default => 'Relations',
+          default => 'Related',
         },
         'as' => 'span',
         'size' => 'meta',
