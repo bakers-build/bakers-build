@@ -322,4 +322,25 @@ final class TicketIdentifierTest extends KernelTestBase {
     $this->assertSame(41, $this->readNextNumber($project));
   }
 
+  /**
+   * Seeded content (a syncing save) keeps its authored number and identifier.
+   */
+  public function testSyncingTicketKeepsAuthoredNumberAndIdentifier(): void {
+    $project = $this->createProject('GL E2E', 'GLE2E');
+    $ticket = $this->container->get('entity_type.manager')
+      ->getStorage('bb_ticket')
+      ->create([
+        'project_id' => $project->id(),
+        'workflow' => 'bb_work',
+        'title' => 'Seeded',
+        'identifier' => 'GL-E2E-WFI',
+        'number' => 1,
+      ]);
+    $this->assertInstanceOf(BbTicketInterface::class, $ticket);
+    $ticket->setSyncing(TRUE);
+    $ticket->save();
+    $this->assertSame('GL-E2E-WFI', $ticket->getIdentifier());
+    $this->assertSame(1, (int) $ticket->get('number')->value);
+  }
+
 }
