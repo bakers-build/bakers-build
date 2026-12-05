@@ -117,6 +117,18 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
   /**
    * {@inheritdoc}
    *
+   * A copy is a new ticket: it draws its own number, identifier and branch.
+   */
+  public function createDuplicate(): static {
+    $duplicate = parent::createDuplicate();
+    $duplicate->set('number', NULL)->set('branch_name', NULL);
+    $duplicate->set('identifier', self::defaultIdentifier($duplicate));
+    return $duplicate;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
    * Derives each link item's kind from its URI into `options.bakers.kind`.
    *
    * The kind is classified server-side (never authored) so handoff writes stay
