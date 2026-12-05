@@ -76,6 +76,13 @@ final class WorkspaceResolver implements WorkspaceResolverInterface {
   ) {}
 
   /**
+   * Forgets every resolved chain, after a workspace transfer rewrote them.
+   */
+  public function reset(): void {
+    $this->resolved = [];
+  }
+
+  /**
    * The chain of a type: listed here, or declared as `bb_workspace_path`.
    *
    * A module that owns a type outside bb_core declares the path on its

@@ -86,6 +86,19 @@ services:
     arguments: ['@current_user', '@current_route_match']
     tags:
       - { name: event_subscriber }
+  bb_core.oauth_scope_discovery:
+    class: Drupal\bb_core\OAuth\AuthorizationCodeScopeDiscovery
+    decorates: simple_oauth_server_metadata.scope_discovery
+    # bb_core may be enabled before simple_oauth_server_metadata.
+    decoration_on_invalid: ignore
+    arguments:
+      - '@.inner'
+      - '@simple_oauth.oauth2_scope.provider'
+  bb_core.mcp_server_icons_subscriber:
+    class: Drupal\bb_core\EventSubscriber\McpServerIconsSubscriber
+    arguments: ['@file_url_generator']
+    tags:
+      - { name: event_subscriber }
   bb_core.workspace_sign_in_subscriber:
     class: Drupal\bb_core\EventSubscriber\WorkspaceSignInSubscriber
     arguments: ['@current_user']
@@ -568,3 +581,58 @@ services:
   Drupal\entity\QueryAccess\ViewsQueryAlter:
     class: Drupal\bb_core\Access\BbViewsQueryAlter
     arguments: ['@database', '@entity_field.manager', '@entity_type.manager', '@renderer', '@request_stack']
+  # Moves everything of one workspace into another the actor owns.
+  bb_core.workspace_transfer:
+    class: Drupal\bb_core\Workspace\Transfer\WorkspaceTransfer
+    arguments:
+      - !tagged_iterator bb_core.workspace_transfer_step
+      - '@database'
+      - '@lock'
+      - '@entity_type.manager'
+      - '@cache_tags.invalidator'
+      - '@bb_core.workspace_read_scope'
+      - '@bb_core.workspace_resolver'
+      - '@?search_api.entity_datasource.tracking_manager'
+  Drupal\bb_core\Workspace\Transfer\WorkspaceTransfer:
+    alias: bb_core.workspace_transfer
+  bb_core.workspace_transfer.group:
+    class: Drupal\bb_core\Workspace\Transfer\Step\GroupStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 100 }
+  bb_core.workspace_transfer.team:
+    class: Drupal\bb_core\Workspace\Transfer\Step\TeamStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 95 }
+  # Before members: adding a membership provides a profile.
+  bb_core.workspace_transfer.profile:
+    class: Drupal\bb_core\Workspace\Transfer\Step\ProfileStep
+    arguments: ['@database', '@entity_type.manager']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 90 }
+  bb_core.workspace_transfer.member:
+    class: Drupal\bb_core\Workspace\Transfer\Step\MemberStep
+    arguments: ['@entity_type.manager', '@bb_core.workspace_provisioner']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 80 }
+  bb_core.workspace_transfer.term:
+    class: Drupal\bb_core\Workspace\Transfer\Step\TermStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 70 }
+  bb_core.workspace_transfer.invite:
+    class: Drupal\bb_core\Workspace\Transfer\Step\InviteStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 60 }
+  bb_core.workspace_transfer.template:
+    class: Drupal\bb_core\Workspace\Transfer\Step\TemplateStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 60 }
+  bb_core.workspace_transfer.run_log:
+    class: Drupal\bb_core\Workspace\Transfer\Step\RunLogStep
+    arguments: ['@database', '@file_system']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 40 }

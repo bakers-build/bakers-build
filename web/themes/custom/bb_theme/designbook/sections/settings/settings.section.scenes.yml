@@ -321,6 +321,29 @@ scenes:
                             href: /home
                             attributes:
                               data-hx-boost: 'false'
+                  - component: bb_theme:danger_zone
+                    props:
+                      title: Delete workspace
+                      description: Deletes this workspace with its first team, members, invitations, terms, templates, triggers and addons. Groups and projects must be removed first.
+                    slots:
+                      action:
+                        - component: bb_theme:button
+                          props:
+                            variant: danger
+                            label: Delete workspace
+                            href: '#'
+                      actions:
+                        - component: bb_theme:danger_action
+                          props:
+                            title: Transfer workspace
+                            description: Moves every group, team, project, ticket, member and term into another workspace you own. This workspace stays, empty, until you delete it.
+                          slots:
+                            action:
+                              - component: bb_theme:button
+                                props:
+                                  variant: danger
+                                  label: Transfer workspace
+                                  href: '#'
   - name: workspace-members
     group: Screens
     section: settings

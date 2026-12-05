@@ -23,3 +23,8 @@ services:
       - '@datetime.time'
       - '@plugin.manager.bb_ticket_trigger_type'
       - '@logger.channel.bb_core'
+  bb_ticket_trigger.workspace_transfer_step:
+    class: Drupal\bb_ticket_trigger\WorkspaceTransfer\TriggerStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 50 }

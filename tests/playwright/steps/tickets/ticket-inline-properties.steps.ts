@@ -1,6 +1,7 @@
 import { Given, When, Then } from '../../bdd.fixtures';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { Drush } from '../../support/drush';
+import { deleteDisposableTicket, lastLine, subject } from '../../support/disposable-ticket';
 import { createBdd } from 'playwright-bdd';
 import { test } from '../../bdd.fixtures';
 import world from '../../support/contract-world.json';
@@ -326,6 +327,12 @@ Given('I remember the inline properties for cleanup', async ({ page }) => {
 // visits its own fixture ticket, so no scenario's restore ever touches
 // another scenario's page.
 After({ tags: '@feature:ticket-inline-properties' }, async ({ page, authProvider }) => {
+    // A disposable ticket replaces the seed restore: it is deleted whole.
+    if (hasDisposableTicket(page)) {
+        deleteDisposableTicket(page);
+        snapshots.delete(page);
+        return;
+    }
     const snapshot = snapshots.get(page);
     if (!snapshot) return;
     await page.unrouteAll({ behavior: 'wait' });
@@ -643,4 +650,22 @@ Then(/^saving the (estimate|origin) "([^"]*)" with the manual Save button persis
     await expect(savedMessage(page)).toContainText(/bakers.build ticket .+ saved\./);
     await page.reload();
     await expect(typedInput(page, name)).toHaveValue(text);
+});
+
+function hasDisposableTicket(page: Page): boolean {
+    try {
+        subject(page);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+Given('the disposable ticket has the estimate {int} seconds and the origin {string}', async ({ page }, seconds: number, origin: string) => {
+    const out = lastLine(`$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}"); $t->set("time_estimate", ${seconds})->set("origin", base64_decode("${Buffer.from(origin).toString('base64')}"))->save(); print $t->get("time_estimate")->value;`);
+    expect(out).toBe(String(seconds));
+});
+
+Then('the Properties offer no picker', async ({ page }) => {
+    await expect(propertyForm(page).locator('[data-option-picker-name]')).toHaveCount(0);
 });

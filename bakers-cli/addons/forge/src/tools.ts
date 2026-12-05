@@ -22,6 +22,7 @@ import type {
   ForgeBackend,
   ForgeCheck,
   ForgePr,
+  ForkTarget,
   ReviewerResult,
 } from './backend.js';
 import { FORGE_NEEDS_BACKEND, loadForgeBackend, mergeRule } from './config.js';
@@ -153,6 +154,44 @@ async function requestReviewers(
   };
 }
 
+/** The issue fork the run's ticket works in, when its origin has one. */
+const forkOf = (
+  req: ToolRequest,
+  b: ForgeBackend,
+): Promise<ForkTarget | undefined> =>
+  req.ticket?.issueUrl && b.forkTarget
+    ? b.forkTarget(req.ticket.issueUrl, req.ticket.title ?? '')
+    : Promise.resolve(undefined);
+
+/** The ticket branch maps to the fork's issue branch; its variants keep their names. */
+const remoteName = (branch: string, run: Run, fork?: ForkTarget) =>
+  fork && branch === run.branchName ? fork.branch : branch;
+
+/** Someone else may have started the issue branch; the run continues it. */
+const adoptHint = (run: Run, fork: ForkTarget) =>
+  `origin/${run.branchName} is the issue branch ${fork.branch} of ${fork.path}; when your branch lacks it, run git merge origin/${run.branchName} to continue it`;
+
+/** Fetch `branches` from upstream, and the ticket branch from the fork in fork mode. */
+async function fetchAll(
+  dir: string,
+  b: ForgeBackend,
+  fork: ForkTarget | undefined,
+  run: Run,
+  branches: string[],
+) {
+  if (!fork) return fetchBranches(dir, await b.gitAuth(), branches);
+  return [
+    ...(await fetchBranches(
+      dir,
+      await b.gitAuth(),
+      branches.filter((x) => x !== run.branchName),
+    )),
+    ...(await fetchBranches(dir, fork.auth, [fork.branch], {
+      [fork.branch]: run.branchName,
+    })),
+  ];
+}
+
 const errorText = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
 
@@ -237,9 +276,12 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const b = await backend();
       // A run clone has no Git on the host: the parent repository is fetched.
       const clone = loadRunClone(req.worktreePath);
-      const refs = await fetchBranches(
+      const fork = await forkOf(req, b);
+      const refs = await fetchAll(
         clone?.parentGitDir ?? req.worktreePath,
-        await b.gitAuth(),
+        b,
+        fork,
+        run,
         [run.baseBranch, run.branchName, ...extra],
       );
       // The run sees what the parent got, written without Git in its directory.
@@ -248,7 +290,10 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
           clone,
           refs.map((ref) => ref.name),
         );
-      return json({ fetched: refs });
+      return json({
+        fetched: refs,
+        ...(fork ? { next: adoptHint(run, fork) } : {}),
+      });
     },
 
     forge_push: async (req) => {
@@ -258,9 +303,10 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const clone = loadRunClone(req.worktreePath);
       // Only checked commits leave the run: transfer first, push from the parent.
       if (clone && branch === clone.branch) transferRun(clone);
+      const fork = await forkOf(req, b);
       const sha = await pushBranch(
         clone?.parentGitDir ?? req.worktreePath,
-        await b.gitAuth(),
+        fork?.auth ?? (await b.gitAuth()),
         branch,
         {
           forceWithLease: req.args.force_with_lease === true,
@@ -268,7 +314,17 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
             ? { expectedSha: req.args.expected_sha }
             : {}),
         },
-      );
+        remoteName(branch, run, fork),
+      ).catch((err: unknown) => {
+        if (!fork) throw err;
+        const why = errorText(err);
+        const denied = /\b403\b|denied|not allowed|authentication failed/i.test(
+          why,
+        );
+        throw new Error(
+          `pushing to issue fork ${fork.path} failed (${why})${denied ? '; without access, use "Get push access" on the issue page, then run again' : ''}`,
+        );
+      });
       if (clone) refreshRunTarget(clone, [branch]);
       return json({ branch, sha });
     },
@@ -283,7 +339,9 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       if (loaded.restartPending)
         throw new Error(restartRefusal(loaded.restartPending));
       const target = await currentBase(req, run.branchName, run);
-      const auth = await (await backend()).gitAuth();
+      const b = await backend();
+      const auth = await b.gitAuth();
+      const fork = await forkOf(req, b);
       const tip = runCloneTip(loaded);
       // Run commits first, so the merge keeps them; a run behind its branch keeps its tip.
       const clone = {
@@ -291,13 +349,19 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         expected: transferIsolatedCommit(loaded, tip),
       };
       saveRunClone(clone);
-      await fetchBranches(clone.parentGitDir, auth, [target, run.branchName]);
-      refreshRunTarget(clone, [target]);
+      await fetchAll(clone.parentGitDir, b, fork, run, [
+        target,
+        run.branchName,
+      ]);
+      refreshRunTarget(clone, fork ? [target, run.branchName] : [target]);
       const u = await updateBranch(clone.parentGitDir, auth, {
         branch: run.branchName,
         target,
         expected: clone.expected,
         workspace: { path: clone.workspace, clean: tip },
+      }).catch((err: unknown) => {
+        if (!fork || !/pushed elsewhere/.test(errorText(err))) throw err;
+        throw new Error(`${errorText(err)}. ${adoptHint(run, fork)}`);
       });
       const protectedPaths =
         u.resulting === tip
@@ -347,14 +411,17 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       }
       const base = await currentBase(req, branch, run);
       const b = await backend();
-      const open = await b.findOpenPr(branch);
+      const fork = await forkOf(req, b);
+      const head = remoteName(branch, run, fork);
+      const open = await b.findOpenPr(head, fork);
       const pr = open
         ? await b.updatePr(open, { title, body, base })
         : await b.createPr({
-            head: branch,
+            head,
             base,
             title,
             body,
+            ...(fork ? { fork } : {}),
           });
       return json({
         url: pr.url,
@@ -370,18 +437,21 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
     forge_checks: async (req) => {
       const run = runOf(req);
       const b = await backend();
+      const fork = await forkOf(req, b);
       let ref: string;
       let base = run.targetBranch ?? run.baseBranch;
       if (typeof req.args.ref === 'string' && req.args.branch === undefined) {
         ref = req.args.ref;
       } else {
         const branch = ownedBranch(req, run);
-        const pr = await b.findOpenPr(branch);
-        ref = pr?.headSha ?? branch;
+        const head = remoteName(branch, run, fork);
+        const pr = await b.findOpenPr(head, fork);
+        ref = pr?.headSha ?? head;
         base = pr?.base ?? derivedBase(branch, run);
       }
       const checks = await b.checks(ref, base, {
         allRuns: req.args.all_runs === true,
+        ...(fork ? { fork } : {}),
       });
       return json({ ref, base, overall: overall(checks), checks });
     },
@@ -391,6 +461,10 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const branch = ownedBranch(req, run);
       const base = await currentBase(req, branch, run);
       const b = await backend();
+      if (await forkOf(req, b))
+        throw new Error(
+          'upstream maintainers merge drupal.org MRs; bakers stops at the open MR',
+        );
       const pr = await b.findOpenPr(branch);
       if (!pr)
         throw new Error(
@@ -455,7 +529,8 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         typeof asked === 'number' && asked >= 1
           ? Math.min(Math.floor(asked), LOG_MAX_BYTES)
           : LOG_DEFAULT_BYTES;
-      const log = await (await backend()).jobLog(jobId, maxBytes);
+      const b = await backend();
+      const log = await b.jobLog(jobId, maxBytes, await forkOf(req, b));
       return json({
         job_id: jobId,
         bytes: log.bytes,

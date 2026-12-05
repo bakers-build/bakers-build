@@ -539,3 +539,235 @@ describe('forge-gitlab', () => {
     });
   });
 });
+
+describe('issue fork (drupal.org)', () => {
+  const HOST = 'https://git.drupalcode.org';
+  const FORK_SETTINGS = {
+    url: HOST,
+    project: 'project/ui_patterns',
+    token: 'glpat-SECRET',
+    fork: 'issue/ui_patterns-{iid}',
+  };
+  const UP = '/api/v4/projects/project%2Fui_patterns';
+  const FK = '/api/v4/projects/issue%2Fui_patterns-3632355';
+  const ORIGIN = `${HOST}/project/ui_patterns/-/work_items/3632355`;
+  const FORK = {
+    id: 258535,
+    path_with_namespace: 'issue/ui_patterns-3632355',
+    http_url_to_repo: `${HOST}/issue/ui_patterns-3632355.git`,
+    forked_from_project: { id: 1, path_with_namespace: 'project/ui_patterns' },
+  };
+  const make = async (routes: Record<string, Route>, settings = {}) => {
+    const f = fakeFetch(routes);
+    const b = await factory(
+      { ...FORK_SETTINGS, ...settings },
+      { home: '/h', fetch: f.doFetch },
+    );
+    return { b, calls: f.calls };
+  };
+  const branches =
+    (...names: string[]) =>
+    () =>
+      names.map((name) => ({ name }));
+
+  it('derives the fork, its push URL and the single existing <iid>- branch from a work item origin', async () => {
+    const { b, calls } = await make({
+      [`GET ${FK}`]: () => FORK,
+      [`GET ${FK}/repository/branches`]: branches(
+        '3632355-phpstan-changes-in-drupal',
+      ),
+    });
+    const fork = await b.forkTarget!(ORIGIN, 'PHPStan changes');
+    expect(fork).toEqual({
+      path: 'issue/ui_patterns-3632355',
+      projectId: 258535,
+      branch: '3632355-phpstan-changes-in-drupal',
+      auth: {
+        url: FORK.http_url_to_repo,
+        header: `Authorization: Basic ${Buffer.from('oauth2:glpat-SECRET').toString('base64')}`,
+      },
+    });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      `GET ${FK}`,
+      `GET ${FK}/repository/branches?search=%5E3632355-&per_page=100`,
+    ]);
+  });
+
+  it('takes a classic drupal.org issue of the project as origin, its node id as {iid}; another project is no fork', async () => {
+    const { b } = await make({
+      [`GET ${FK}`]: () => FORK,
+      [`GET ${FK}/repository/branches`]: branches('3632355-x'),
+    });
+    for (const url of [
+      'https://www.drupal.org/project/ui_patterns/issues/3632355',
+      'https://www.drupal.org/project/ui_patterns/issues/3632355#comment-1',
+    ])
+      expect((await b.forkTarget!(url, 't'))?.path).toBe(
+        'issue/ui_patterns-3632355',
+      );
+    expect(
+      await b.forkTarget!(
+        'https://www.drupal.org/project/daisy_cms/issues/3632355',
+        't',
+      ),
+    ).toBeUndefined();
+  });
+
+  it('accepts an origin with a note fragment or a trailing slash', async () => {
+    const { b } = await make({
+      [`GET ${FK}`]: () => FORK,
+      [`GET ${FK}/repository/branches`]: branches('3632355-x'),
+    });
+    for (const url of [`${ORIGIN}#note_12`, `${ORIGIN}/`])
+      expect((await b.forkTarget!(url, 't'))?.branch).toBe('3632355-x');
+  });
+
+  it('among several <iid>- branches takes the one with an open MR from the fork, else refuses naming them', async () => {
+    const mr = (source_branch: string, source_project_id: number) => ({
+      ...MR,
+      source_branch,
+      source_project_id,
+    });
+    const routes = (open: unknown[]) => ({
+      [`GET ${FK}`]: () => FORK,
+      [`GET ${FK}/repository/branches`]: branches('3632355-a', '3632355-b'),
+      [`GET ${UP}/merge_requests`]: () => open,
+    });
+    const { b } = await make(
+      routes([mr('3632355-a', 999), mr('3632355-b', 258535)]),
+    );
+    expect((await b.forkTarget!(ORIGIN, 't'))?.branch).toBe('3632355-b');
+    const none = await make(routes([mr('3632355-a', 999)]));
+    await expect(none.b.forkTarget!(ORIGIN, 't')).rejects.toThrow(
+      /3632355-a, 3632355-b/,
+    );
+  });
+
+  it('names a new branch <iid>-<slug> of at most 60 characters, <iid>-issue for a title without ASCII', async () => {
+    const { b } = await make({
+      [`GET ${FK}`]: () => FORK,
+      [`GET ${FK}/repository/branches`]: branches('36323550-other-issue'),
+    });
+    expect(
+      (await b.forkTarget!(ORIGIN, 'Fix: PHPStan *changes* in Drupal 11!'))
+        ?.branch,
+    ).toBe('3632355-fix-phpstan-changes-in-drupal-11');
+    const long = (await b.forkTarget!(ORIGIN, 'word '.repeat(30)))!.branch;
+    expect(long.length).toBeLessThanOrEqual(60);
+    expect(long).toMatch(/^3632355-word-[a-z-]*[a-z]$/);
+    expect((await b.forkTarget!(ORIGIN, 'Ärger über ß'))?.branch).toBe(
+      '3632355-rger-ber',
+    );
+    expect((await b.forkTarget!(ORIGIN, 'ÄÖÜ'))?.branch).toBe('3632355-issue');
+  });
+
+  it('refuses a missing fork and a fork not forked from the project, sending nothing else', async () => {
+    const missing = await make({});
+    await expect(missing.b.forkTarget!(ORIGIN, 't')).rejects.toThrow(
+      /issue fork issue\/ui_patterns-3632355 does not exist; create it on the issue page, then run again; nothing was pushed/,
+    );
+    expect(missing.calls).toHaveLength(1);
+    const foreign = await make({
+      [`GET ${FK}`]: () => ({
+        ...FORK,
+        forked_from_project: { id: 2, path_with_namespace: 'project/other' },
+      }),
+    });
+    await expect(foreign.b.forkTarget!(ORIGIN, 't')).rejects.toThrow(
+      /not forked from project\/ui_patterns/,
+    );
+    expect(foreign.calls).toHaveLength(1);
+  });
+
+  it('has no fork without the fork option, or for an origin on another project or host', async () => {
+    const plain = await make({}, { fork: undefined });
+    expect(await plain.b.forkTarget!(ORIGIN, 't')).toBeUndefined();
+    const { b, calls } = await make({});
+    expect(
+      await b.forkTarget!(`${HOST}/project/other/-/issues/5`, 't'),
+    ).toBeUndefined();
+    expect(
+      await b.forkTarget!(
+        'https://gitlab.com/project/ui_patterns/-/issues/5',
+        't',
+      ),
+    ).toBeUndefined();
+    expect(plain.calls).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses a fork template without a / or {iid}', async () => {
+    for (const fork of ['ui_patterns-{iid}', 'issue/ui_patterns'])
+      await expect(make({}, { fork })).rejects.toThrow(/fork/);
+  });
+
+  it('creates the MR on the fork into the upstream project and finds open MRs only from that fork', async () => {
+    const fork = {
+      auth: { url: FORK.http_url_to_repo, header: 'h' },
+      branch: '3632355-x',
+      projectId: 258535,
+      path: 'issue/ui_patterns-3632355',
+    };
+    const { b, calls } = await make({
+      [`GET ${UP}`]: () => ({ id: 1 }),
+      [`POST ${FK}/merge_requests`]: () => ({
+        ...MR,
+        source_branch: '3632355-x',
+        target_branch: '2.0.x',
+      }),
+      [`GET ${UP}/merge_requests`]: () => [
+        { ...MR, source_branch: '3632355-x', source_project_id: 777 },
+        {
+          ...MR,
+          iid: 10,
+          source_branch: '3632355-x',
+          source_project_id: 258535,
+        },
+      ],
+    });
+    const pr = await b.createPr({
+      head: '3632355-x',
+      base: '2.0.x',
+      title: 'feat: x',
+      body: 'b',
+      fork,
+    });
+    expect(pr.head).toBe('3632355-x');
+    expect(calls.find((c) => c.method === 'POST')).toMatchObject({
+      path: `${FK}/merge_requests`,
+      body: {
+        source_branch: '3632355-x',
+        target_branch: '2.0.x',
+        target_project_id: 1,
+      },
+    });
+    expect((await b.findOpenPr('3632355-x', fork))?.number).toBe(10);
+  });
+
+  it("reads a fork job's trace from the fork project", async () => {
+    const { b } = await make({ [`GET ${FK}/jobs/9/trace`]: () => 'log\n' });
+    const fork = {
+      auth: { url: FORK.http_url_to_repo, header: 'h' },
+      branch: '3632355-x',
+      projectId: 258535,
+      path: 'issue/ui_patterns-3632355',
+    };
+    expect((await b.jobLog(9, 100, fork)).text).toBe('log\n');
+  });
+
+  it("reads checks from the fork project's pipelines, where fork MR pipelines run", async () => {
+    const fork = {
+      auth: { url: FORK.http_url_to_repo, header: 'h' },
+      branch: '3632355-x',
+      projectId: 258535,
+      path: 'issue/ui_patterns-3632355',
+    };
+    const { b, calls } = await make({
+      [`GET ${FK}/pipelines`]: () => [{ id: 5, status: 'success' }],
+      [`GET ${FK}/pipelines/5/jobs`]: () => [],
+    });
+    const checks = await b.checks('a'.repeat(40), '2.0.x', { fork });
+    expect(checks[0]).toMatchObject({ name: 'pipeline', status: 'success' });
+    expect(calls.every((c) => c.path.startsWith(FK))).toBe(true);
+  });
+});

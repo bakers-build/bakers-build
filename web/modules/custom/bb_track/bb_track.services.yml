@@ -63,3 +63,8 @@ services:
   bb_track.billing_sheets:
     class: Drupal\bb_track\BillingSheets
     arguments: ['@bb_core.rank_capability', '%security.enable_super_user%', '@entity_type.manager', '@bb_track.mutation', '@current_user', '@datetime.time', '@config.factory']
+  bb_track.workspace_transfer_step:
+    class: Drupal\bb_track\WorkspaceTransfer\BillingSheetStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 50 }
