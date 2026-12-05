@@ -531,7 +531,7 @@ scenes:
                       in_active_trail: true
                       below: []
                     - title: Runners
-                      url: /user/1/conductors
+                      url: /user/1/runners
                       icon: conductor
                       in_active_trail: false
                       below: []

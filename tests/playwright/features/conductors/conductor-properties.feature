@@ -84,7 +84,7 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
     Then the tab "Settings" is offered
     And the "Identity" card offers no Save and no inputs
     When I click the tab "Settings"
-    Then the Settings offer the action "Delete conductor"
+    Then the Settings offer the action "Delete runner"
     And the Settings do not offer "Autostart"
     When I visit the fixture conductor "conductor.properties"
     And I open "Disable runner"

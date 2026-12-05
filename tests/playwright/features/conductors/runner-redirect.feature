@@ -9,7 +9,7 @@ Feature: Former conductor addresses lead to the runner pages
     Then the fixture conductor "conductor.properties" answers 301 at its former address
     When I visit the former address of the fixture conductor "conductor.properties"
     Then the address is the page of the fixture conductor "conductor.properties"
-    And the page heading is "BDD properties conductor"
+    And the page heading is the label of the fixture conductor "conductor.properties"
 
   Scenario: A guest is denied at the former and the current address
     Given I am logged in as the account "north-guest"

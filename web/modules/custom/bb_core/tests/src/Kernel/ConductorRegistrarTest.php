@@ -395,7 +395,7 @@ final class ConductorRegistrarTest extends KernelTestBase {
     $owner = $this->createUser('owner-variant-offer');
     $shop = ['conductor_name' => 'shop'];
     $old = $this->registrar()->heartbeat($owner, $shop + $this->legacyAttrs());
-    $this->expectExceptionMessage('bakers --runner shop runner start --adopt ' . $old->uuid());
+    $this->expectExceptionMessage('bakers --conductor shop oven start --adopt ' . $old->uuid());
     $this->registrar()->heartbeat($owner, ['conductor_id' => 'framework-default-project-shop'] + $shop + $this->derivedAttrs());
   }
 

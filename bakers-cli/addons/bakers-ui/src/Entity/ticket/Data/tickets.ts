@@ -191,7 +191,7 @@ export const TICKET_COLUMNS = [
     // share one cell and therefore one fieldset entry. Width 12 fits
     // `no conductor`, the longest operator-facing reason.
     fields: ['derived_status', 'stall_reason'],
-    get: (r: TicketRow) => r.stallReason || r.derivedStatus,
+    get: (r: TicketRow) => stallLabel(r.stallReason) || r.derivedStatus,
   },
   {
     key: 'parent',
@@ -573,3 +573,10 @@ export async function loadAllUserTickets(
     pageIndex += 1;
   }
 }
+
+/** The stall reason as people read it: the API keeps its conductor values. */
+export const stallLabel = (reason: string): string =>
+  ({
+    'no conductor': 'no runner',
+    'conductor no access': 'runner has no access',
+  })[reason] ?? reason;

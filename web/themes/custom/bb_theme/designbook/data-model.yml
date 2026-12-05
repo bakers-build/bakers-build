@@ -2865,10 +2865,10 @@ config:
           plugin: default
         project_list:
           plugin: page
-          path: /_workspace/%bb_workspace/project/%bb_project/conductors
+          path: /_workspace/%bb_workspace/project/%bb_project/runners
         user_list:
           plugin: page
-          path: /user/%user/conductors
+          path: /user/%user/runners
         board:
           plugin: block
         machine_conductors:

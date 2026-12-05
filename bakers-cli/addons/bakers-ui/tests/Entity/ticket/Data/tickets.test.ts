@@ -5,6 +5,7 @@ import {
   loadFilteredTickets,
   mapTicketData,
   mapTicketDocument,
+  stallLabel,
   TICKET_COLUMNS,
   TICKET_LIST_ATTRIBUTES,
   TICKET_LIST_FIELDS,
@@ -259,7 +260,7 @@ it('RUN column shows stall_reason when present, else derived_status, at width 12
   });
   expect(
     run?.get({ ...base, stallReason: 'no conductor', derivedStatus: 'idle' }),
-  ).toBe('no conductor');
+  ).toBe('no runner');
   expect(run?.get({ ...base, stallReason: '', derivedStatus: 'running' })).toBe(
     'running',
   );
@@ -407,4 +408,11 @@ it('keeps both accounted-time fields OUT of the list request (BB-308 AC-6)', () 
   // both attributes to every list read. This test is what makes that loud.
   expect(TICKET_LIST_ATTRIBUTES).not.toContain('time_estimate');
   expect(TICKET_LIST_ATTRIBUTES).not.toContain('time_spent');
+});
+
+it('stallLabel shows the runner stall reasons in runner words, others verbatim', () => {
+  expect(stallLabel('no conductor')).toBe('no runner');
+  expect(stallLabel('conductor no access')).toBe('runner has no access');
+  expect(stallLabel('frozen')).toBe('frozen');
+  expect(stallLabel('')).toBe('');
 });

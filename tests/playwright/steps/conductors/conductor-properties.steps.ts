@@ -126,3 +126,8 @@ When('I visit the former address of the fixture conductor {string}', async ({ pa
 Then('the address is the page of the fixture conductor {string}', async ({ page }, name: string) => {
   expect(new URL(page.url()).pathname).toBe(fixture(name).url);
 });
+
+// Another scenario renames this fixture meanwhile; compare with its stored label.
+Then('the page heading is the label of the fixture conductor {string}', async ({ page }, name: string) => {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(fixture(name).label, { timeout: 10000 });
+});
