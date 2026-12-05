@@ -262,7 +262,7 @@ export const CONDUCTOR_TICKET_COLUMNS = [
 export const CONDUCTOR_TICKET_TABLE = {
   noun: 'ticket',
   columns: CONDUCTOR_TICKET_COLUMNS,
-  emptyMessage: 'No ticket is assigned to this conductor.',
+  emptyMessage: 'No ticket is assigned to this runner.',
 } as const satisfies ListTable<TicketRow, void>;
 
 /** Every field any column is built from. */

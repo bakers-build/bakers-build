@@ -53,7 +53,7 @@ export class ConductorEditFormScreen extends AsyncModalScreen<ConductorDetail> {
   }
 
   protected renderLoading(): string[] {
-    return ['Loading conductor…'];
+    return ['Loading runner…'];
   }
 
   protected renderReady(): VNode {
@@ -130,7 +130,7 @@ export class ConductorEditFormScreen extends AsyncModalScreen<ConductorDetail> {
   }
 
   protected modalChrome(): ModalChrome {
-    return { title: '✎ Edit conductor', meta: this.readyValue?.label ?? '' };
+    return { title: '✎ Edit runner', meta: this.readyValue?.label ?? '' };
   }
 
   protected override actions() {

@@ -97,7 +97,7 @@ const WARNING_INDENT = 2;
  *  because the popup has no validation channel: an unparseable entry is
  *  silently left unwritten, so the accepted spelling has to be on screen. */
 const LEGEND =
-  'Assignee = human ownership · Reviewers = named reviewers · Conductor = who works it next · ' +
+  'Assignee = human ownership · Reviewers = named reviewers · Runner = who works it next · ' +
   'Estimate/Spent = accounted time, not the run footprint (1d 2h 30m, 90m, or a bare number as minutes) · ' +
   'Parent = optional parent ticket · Labels = multi-select from label · ' +
   'Esc closes and writes nothing';
@@ -156,7 +156,7 @@ export function editFormTree(
     const who =
       run.machine ||
       findOption(opts.conductors, s.conductor)?.label ||
-      'a conductor';
+      'a runner';
     rows.push(
       ...proseNodes(
         `⚠ ${run.identifier} is being worked on by ${who} (run: ${run.runState}).`,
@@ -169,7 +169,7 @@ export function editFormTree(
         'edit-form-run-keeps',
       ),
       underNode(
-        'clearing the conductor stops the NEXT dispatch.',
+        'clearing the runner stops the NEXT dispatch.',
         width,
         'edit-form-run-next',
       ),

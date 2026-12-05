@@ -954,7 +954,7 @@ it('AC-12: renders assignee + conductor from the sideloaded includes', () => {
   expect(section).toBeTruthy();
   expect(sectionText(section).join('\n')).toMatch(/Assignee:\s+cw/);
   expect(sectionText(section).join('\n')).toMatch(/Reviewers:\s+—/);
-  expect(sectionText(section).join('\n')).toMatch(/Conductor:\s+cw-framework/);
+  expect(sectionText(section).join('\n')).toMatch(/Runner:\s+cw-framework/);
 });
 
 it('AC-12: an unassigned ticket gets explicit empty states', () => {
@@ -963,7 +963,7 @@ it('AC-12: an unassigned ticket gets explicit empty states', () => {
   );
   expect(sectionText(section).join('\n')).toMatch(/Unassigned\./);
   expect(sectionText(section).join('\n')).toMatch(/Reviewers:\s+—/);
-  expect(sectionText(section).join('\n')).toMatch(/No conductor\./);
+  expect(sectionText(section).join('\n')).toMatch(/No runner\./);
 });
 
 it('renders every reviewer identity after Assignee, comma-joined', () => {
@@ -999,7 +999,7 @@ it('AC-12: one set, one empty', () => {
     detailSections(doc).find((s) => s.heading === 'Assignment'),
   ).join('\n');
   expect(lines).toMatch(/Assignee:\s+tm/);
-  expect(lines).toMatch(/No conductor\./);
+  expect(lines).toMatch(/No runner\./);
 });
 
 it('AC-12: falls back to the ticket’s own assignee_name when the include is absent', () => {
@@ -1053,7 +1053,7 @@ it('AC-2/AC-3: a known label is used when the include is access-filtered away', 
   const lines = sectionText(
     detailSections(doc, labels).find((s) => s.heading === 'Assignment'),
   ).join('\n');
-  expect(lines).toMatch(/Conductor:\s+Tom \(offline\)/);
+  expect(lines).toMatch(/Runner:\s+Tom \(offline\)/);
   expect(lines).not.toContain('c9');
 });
 
@@ -1690,7 +1690,7 @@ it('AC-5: Assignment, Time, Branch, Links and Labels rows are byte-identical', (
   expect(rowsOf('Assignment')).toEqual([
     'Assignee:  **cw**',
     'Reviewers: —',
-    'No conductor.',
+    'No runner.',
   ]);
   expect(rowsOf('Time')).toEqual([
     'estimate: 1h',

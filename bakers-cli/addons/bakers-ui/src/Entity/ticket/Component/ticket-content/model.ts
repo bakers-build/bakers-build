@@ -232,9 +232,8 @@ const technicalProperties = (
     else if (text.startsWith('Reviewers:')) {
       const value = colonValue(text);
       reviewers.push(property('reviewers', value === '—' ? '' : value));
-    } else if (text === 'No conductor.')
-      conductor.push(property('conductor', ''));
-    else if (text.startsWith('Conductor:'))
+    } else if (text === 'No runner.') conductor.push(property('conductor', ''));
+    else if (text.startsWith('Runner:'))
       conductor.push(property('conductor', colonValue(text)));
   }
   const parentId = relationshipIds(document, 'parent_id')[0];

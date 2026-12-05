@@ -19,7 +19,7 @@ const machineOverviewRows = (machine: MachineRow): string[] => [
   `Status: ${machine.online ? 'online' : 'offline'}`,
   `Host key: ${machine.hostKey || '—'}`,
   `Active runs: ${machine.active}`,
-  `Conductors: ${machine.conductorIds.length}`,
+  `Runners: ${machine.conductorIds.length}`,
 ];
 
 /**
