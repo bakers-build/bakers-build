@@ -297,22 +297,30 @@ trait TicketInputTrait {
   }
 
   /**
+   * An account as the ticket tools return people, mail only when viewable.
+   *
+   * @return array{uuid: string|null, name: string, mail: string|null, service_account: bool}
+   *   The person.
+   */
+  protected function person(EntityInterface $account): array {
+    assert($account instanceof UserInterface);
+    return [
+      'uuid' => $account->uuid(),
+      'name' => $account->getDisplayName(),
+      'mail' => $account->get('mail')->access('view', $this->currentUser) ? $account->get('mail')->value : NULL,
+      // Marker read by name: bb_api_key declares it and depends on bb_core.
+      'service_account' => $account->hasField('bb_service_workspace') && !$account->get('bb_service_workspace')->isEmpty(),
+    ];
+  }
+
+  /**
    * Readable reviewers and assignee, with mail checked on each user field.
    *
    * @return array<string, mixed>
    *   People in the read/update contract.
    */
   protected function ticketPeople(BbTicketInterface $ticket): array {
-    $person = function (EntityInterface $account): array {
-      assert($account instanceof UserInterface);
-      return [
-        'uuid' => $account->uuid(),
-        'name' => $account->getDisplayName(),
-        'mail' => $account->get('mail')->access('view', $this->currentUser) ? $account->get('mail')->value : NULL,
-        // Marker read by name: bb_api_key declares it and depends on bb_core.
-        'service_account' => $account->hasField('bb_service_workspace') && !$account->get('bb_service_workspace')->isEmpty(),
-      ];
-    };
+    $person = $this->person(...);
     $reviewers = $ticket->get('reviewers');
     $assignee = $ticket->get('assignee_user_id');
     return [

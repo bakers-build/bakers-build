@@ -141,6 +141,62 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('The stored origin, null when absent or unreadable.'),
       nullable: TRUE,
     ),
+    'created' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Created'),
+      description: new TranslatableMarkup('When the ticket was created, ISO 8601; for an import, the source time.'),
+    ),
+    'changed' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Changed'),
+      description: new TranslatableMarkup('When the ticket last changed, ISO 8601.'),
+    ),
+    'import' => new MapOutputDefinition(
+      label: new TranslatableMarkup('Import'),
+      description: new TranslatableMarkup('Who imported the ticket and when, null when it was not imported.'),
+      nullable: TRUE,
+      property_definitions: [
+        'by' => new MapOutputDefinition(
+          label: new TranslatableMarkup('By'),
+          description: new TranslatableMarkup('The importing account.'),
+          nullable: TRUE,
+          property_definitions: [
+            'uuid' => new OutputDefinition(
+              data_type: 'string',
+              label: new TranslatableMarkup('UUID'),
+              description: new TranslatableMarkup('The user UUID.'),
+            ),
+            'name' => new OutputDefinition(
+              data_type: 'string',
+              label: new TranslatableMarkup('Name'),
+              description: new TranslatableMarkup('The display name.'),
+            ),
+            'mail' => new OutputDefinition(
+              data_type: 'string',
+              label: new TranslatableMarkup('Mail'),
+              description: new TranslatableMarkup('The e-mail address, null without mail view access.'),
+              nullable: TRUE,
+            ),
+            'service_account' => new OutputDefinition(
+              data_type: 'boolean',
+              label: new TranslatableMarkup('Service account'),
+              description: new TranslatableMarkup('Whether the account is a workspace service account, not a person.'),
+            ),
+          ],
+        ),
+        'at' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('At'),
+          description: new TranslatableMarkup('When it was imported, ISO 8601.'),
+        ),
+        'author' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Author'),
+          description: new TranslatableMarkup('The original author kept as text when not a workspace member, else null.'),
+          nullable: TRUE,
+        ),
+      ],
+    ),
     'state' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('State'),
@@ -442,6 +498,13 @@ final class TicketRead extends ToolBase {
       'title' => $ticket->getTitle(),
       'url' => $ticket->toUrl()->setAbsolute()->toString(),
       'origin' => $ticket->get('origin')->access('view', $this->currentUser) ? $ticket->get('origin')->value : NULL,
+      'created' => date('c', (int) $ticket->get('created')->value),
+      'changed' => date('c', (int) $ticket->get('changed')->value),
+      'import' => $ticket->get('imported_at')->isEmpty() ? NULL : [
+        'by' => $ticket->get('imported_by')->entity ? $this->person($ticket->get('imported_by')->entity) : NULL,
+        'at' => date('c', (int) $ticket->get('imported_at')->value),
+        'author' => $ticket->get('imported_author')->value,
+      ],
       'state' => (string) $ticket->get('state')->value,
       'workflow' => $ticket->getWorkflow(),
       'description' => $ticket->get('description')->value,
