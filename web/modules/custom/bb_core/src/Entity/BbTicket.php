@@ -183,18 +183,27 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
    * serialises concurrent saves so numbers stay distinct and gapless; the empty
    * guard makes it idempotent, so re-saves never reallocate or renumber. When
    * the ticket has no project (or the project has no key) the identifier keeps
-   * the default-callback value and no number is drawn.
+   * the default-callback value and no number is drawn. A new ticket with a
+   * given number (an import) claims that number instead, or fails when the
+   * project already holds it.
    */
   private function allocateNumber(): void {
     $project = $this->get('project_id')->entity;
-    if (!$this->get('number')->isEmpty()
-      || !$project instanceof BbProjectInterface
-      || $project->getKey() === '') {
+    if (!$project instanceof BbProjectInterface || $project->getKey() === '') {
       return;
     }
-    // The project owns the counter and the FOR UPDATE row lock that keeps
-    // concurrent allocations distinct; the ticket only freezes the result.
-    $next = $project->allocateNextNumber();
+    if (!$this->get('number')->isEmpty()) {
+      if (!$this->isNew()) {
+        return;
+      }
+      $next = (int) $this->get('number')->value;
+      $project->claimNumber($next);
+    }
+    else {
+      // The project owns the counter and the FOR UPDATE row lock that keeps
+      // concurrent allocations distinct; the ticket only freezes the result.
+      $next = $project->allocateNextNumber();
+    }
     $this->set('number', $next);
     $this->set('identifier', $project->getKey() . '-' . $next);
   }

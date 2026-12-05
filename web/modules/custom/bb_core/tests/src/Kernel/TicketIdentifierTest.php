@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\Core\Entity\EntityStorageException;
 use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -97,11 +98,18 @@ final class TicketIdentifierTest extends KernelTestBase {
 
   /**
    * Creates and saves a ticket in the given project.
+   *
+   * @param \Drupal\bb_core\Entity\BbProjectInterface $project
+   *   The project.
+   * @param string $title
+   *   The title.
+   * @param array<string, mixed> $values
+   *   Extra field values.
    */
-  private function createTicket(BbProjectInterface $project, string $title): BbTicketInterface {
+  private function createTicket(BbProjectInterface $project, string $title, array $values = []): BbTicketInterface {
     $ticket = $this->container->get('entity_type.manager')
       ->getStorage('bb_ticket')
-      ->create([
+      ->create($values + [
         'project_id' => $project->id(),
         'workflow' => 'bb_work',
         'title' => $title,
@@ -259,6 +267,59 @@ final class TicketIdentifierTest extends KernelTestBase {
     $b = $this->createTicket($project, 'B');
     $this->assertNotSame($a->getIdentifier(), $b->getIdentifier());
     $this->assertSame(3, $this->readNextNumber($project));
+  }
+
+  /**
+   * A given number on a new ticket builds the identifier and raises the counter.
+   */
+  public function testPresetNumberBuildsIdentifierAndRaisesCounter(): void {
+    $project = $this->createProject('Bb', 'BB');
+    $imported = $this->createTicket($project, 'Imported', ['number' => 1945]);
+    $this->assertSame('BB-1945', $imported->getIdentifier());
+    $this->assertSame(1946, $this->readNextNumber($project));
+    $this->assertSame('BB-1946', $this->createTicket($project, 'Next')->getIdentifier());
+  }
+
+  /**
+   * A given number held by a ticket of the project saves nothing.
+   */
+  public function testPresetTakenNumberThrows(): void {
+    $project = $this->createProject('Bb', 'BB');
+    $this->createTicket($project, 'Existing', ['number' => 17]);
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
+    $before = $storage->getQuery()->accessCheck(FALSE)->count()->execute();
+    try {
+      $this->createTicket($project, 'Again', ['number' => 17]);
+      $this->fail('A taken number was saved.');
+    }
+    catch (EntityStorageException $e) {
+      $this->assertStringContainsString('BB-17', $e->getMessage());
+    }
+    $this->assertSame($before, $storage->getQuery()->accessCheck(FALSE)->count()->execute());
+  }
+
+  /**
+   * A number taken in another project is free in this one.
+   */
+  public function testPresetNumberTakenElsewhereIsFree(): void {
+    $this->createTicket($this->createProject('Other', 'OT'), 'There', ['number' => 5]);
+    $this->assertSame('BB-5', $this->createTicket($this->createProject('Bb', 'BB'), 'Here', ['number' => 5])->getIdentifier());
+  }
+
+  /**
+   * Re-saving an imported ticket keeps its number, identifier and created time.
+   */
+  public function testResaveKeepsImportedNumberAndCreated(): void {
+    $project = $this->createProject('Bb', 'BB');
+    $ticket = $this->createTicket($project, 'Imported', ['number' => 40, 'created' => 1000000000]);
+    $ticket->setTitle('Renamed');
+    $ticket->save();
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->loadUnchanged($ticket->id());
+    $this->assertInstanceOf(BbTicketInterface::class, $stored);
+    $this->assertSame('BB-40', $stored->getIdentifier());
+    $this->assertSame(40, (int) $stored->get('number')->value);
+    $this->assertSame(1000000000, (int) $stored->get('created')->value);
+    $this->assertSame(41, $this->readNextNumber($project));
   }
 
 }
