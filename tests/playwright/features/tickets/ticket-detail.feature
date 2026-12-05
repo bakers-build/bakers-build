@@ -94,25 +94,19 @@ Feature: The ticket detail screen is one canvas inside the shell's island
       | Quote "here" title                        |
       | <img src=x onerror="window.__bbXss=1">    |
 
-  # AC 6's grouping, observed on the surface rather than on the grouper. BB-142
-  # carries six links spanning mr, ci, report, design, ddev and chat — so all
-  # four groups have rows, and its origin adds the Origin group first. An
-  # empty group must be ABSENT, which is what the exact list asserts;
-  # TicketLinkGroupsTest covers a ticket without one.
-  Scenario: The link groups that have rows are shown
+  # The ticket's links are ONE group, Links, between Properties and Relations;
+  # BB-142 carries six links spanning mr, ci, report, design, ddev and chat.
+  # The origin is a Relations row, not a link group.
+  Scenario: The links form one group between Properties and Relations
     When I visit the ticket "BB-142"
-    Then the inspector shows exactly the link groups "Origin, Code, Test results, Try it yourself, More"
+    Then the inspector shows exactly the link groups "Links"
+    And the Links group sits between Properties and Relations
 
-  # The origin is the issue the work came from, linked as itself.
-  Scenario: The origin is a link in its own group
-    When I visit the ticket "BB-142"
-    Then the link group "Origin" has a row for "https://gitlab.example.com/bakers/bakers/-/issues/142" with the icon "link"
-
-  # A Slack thread permalink is a chat link: listed under More, with the inbox
+  # A Slack thread permalink is a chat link: listed under Links with the inbox
   # icon, not the doc icon.
-  Scenario: A Slack thread permalink is a chat row under More
+  Scenario: A Slack thread permalink is a chat row under Links
     When I visit the ticket "BB-142"
-    Then the link group "More" has a row for "https://example.slack.com/archives/C0123ABCD/p1700000000000100" with the icon "inbox"
+    Then the link group "Links" has a row for "https://example.slack.com/archives/C0123ABCD/p1700000000000100" with the icon "inbox"
 
   # BAKERS-56 AC-14: the link opens the project list on the ticket's direct
   # sub-tickets, closed ones included; without sub-tickets there is no link.

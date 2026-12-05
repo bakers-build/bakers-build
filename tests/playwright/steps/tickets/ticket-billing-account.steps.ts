@@ -43,6 +43,16 @@ function ticketTitled(page: Page, title: string): { id: string; path: string; id
   return { id, path, identifier };
 }
 
+/** Opens the collapsed Billing block of the inspector, a native details element. */
+async function openBilling(page: Page): Promise<void> {
+  const block = page.locator('[data-canvas-region="inspector"] details').filter({
+    has: page.locator('summary', { hasText: /^\s*Billing\s*$/ }),
+  });
+  if (!(await block.evaluate((details) => (details as HTMLDetailsElement).open))) {
+    await block.locator('summary').click();
+  }
+}
+
 function billingRows(page: Page): Locator {
   return page.locator('[data-list-item]').filter({ hasText: /^\s*(Billing|Source)\b/ });
 }
@@ -118,26 +128,29 @@ Then('the ticket billing offers no picker', async ({ page }) => {
 });
 
 When('I link the ticket to the billing account {string}', async ({ page }, name: string) => {
+  await openBilling(page);
   const row = billingRows(page).first();
   await row.locator('[data-option-picker-trigger]').click();
   // An option's accessible name carries its external ID as a description.
   await expect(row.getByRole('option').filter({ hasText: name }).first()).toContainText(`HARV-${name}`);
   await row.getByRole('option').filter({ hasText: name }).first().click();
-  await page.getByRole('button', { name: 'Save billing account', exact: true }).click();
-  await expect(page.getByText('Billing account linked to this ticket.')).toBeVisible();
+  // The pick saves itself and says so at the picker.
+  await expect(row.locator('[data-picker-part="status"]')).toHaveText('Saved');
   await markDocument(page);
 });
 
 When('I let the ticket inherit its billing account', async ({ page }) => {
+  await openBilling(page);
   const row = billingRows(page).first();
   await row.locator('[data-option-picker-trigger]').click();
   await row.getByRole('option').filter({ hasText: 'Inherit' }).first().click();
-  await page.getByRole('button', { name: 'Save billing account', exact: true }).click();
-  await expect(page.getByText('This ticket inherits its billing account again.')).toBeVisible();
+  // The pick saves itself and says so at the picker.
+  await expect(row.locator('[data-picker-part="status"]')).toHaveText('Saved');
   await markDocument(page);
 });
 
 When('I choose the billing account {string} without JavaScript', async ({ page }, name: string) => {
+  await openBilling(page);
   await page.getByRole('combobox', { name: 'Billing account', exact: true }).selectOption({ label: name });
   await page.getByRole('button', { name: 'Save billing account', exact: true }).click();
   await markDocument(page);

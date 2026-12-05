@@ -4,10 +4,10 @@ name: Save status
 status: stable
 group: Data Display
 description: >-
-  A 14px inline save indicator: a spinner while saving, a check when saved, an
-  error mark when the save was refused. Carries an accessible label.
-  `option_picker` renders it in its status area when given `save_state`, so a
-  `picker` cell of `list`/`table` shows its save feedback through it.
+  Inline save feedback at the changed field: a spinner and "Saving…" while
+  saving, a check and "Saved" when saved, an error mark and the reason when the
+  save was refused. Every autosaving form shows its feedback through it.
+  `option_picker` and an autosaving input render it in their status area.
 provider: bb_theme
 props:
   type: object
@@ -24,8 +24,8 @@ props:
       description: Save state.
     label:
       type: string
-      title: Accessible label
-      description: Screen-reader text, e.g. "Saved" or the refusal reason.
+      title: Label
+      description: The visible text, e.g. "Saved" or the refusal reason.
 variants:
   saving:
     title: Saving

@@ -152,6 +152,17 @@ Then('the inspector shows exactly the link groups {string}', async ({ page }, ex
   expect(labels.map((label) => label.trim())).toEqual(wanted);
 });
 
+Then('the Links group sits between Properties and Relations', async ({ page }) => {
+  // Document order of the two headings and the group's label.
+  const order = await page.locator(LINKS).evaluate((inspector) => {
+    const at = (el: Element | null | undefined) => (el ? [...inspector.querySelectorAll('*')].indexOf(el) : -1);
+    const heading = (name: string) => [...inspector.querySelectorAll('h2, h3')].find((h) => h.textContent?.trim() === name);
+    return [at(heading('Properties')), at(inspector.querySelector('.link-group')), at(heading('Relations'))];
+  });
+  expect(order.every((index) => index >= 0)).toBe(true);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+});
+
 Then(
   'the link group {string} has a row for {string} with the icon {string}',
   async ({ page }, group: string, url: string, icon: string) => {

@@ -19,7 +19,8 @@ use Drupal\ui_patterns\SourcePluginBase;
  * The ticket page's header actions: Edit, then the More menu.
  *
  * The menu holds the interventions: Restart runs, freezing and Cancel
- * ticket. AI agents drive the workflow; nothing here steps it. In the shell's
+ * ticket, then what other modules add through hook_bb_ticket_actions_alter()
+ * (Addons). AI agents drive the workflow; nothing here steps it. In the shell's
  * page header the ticket comes from the route, on the ticket page only.
  */
 #[Source(
@@ -71,19 +72,9 @@ final class BbTicketInterventionsSource extends SourcePluginBase {
         TicketInterventions::confirmationUrl($ticket, NULL, TRUE),
       );
     }
-    // A closed ticket is frozen, so it gets no Edit.
-    $edit = $ticket->toUrl('edit-form');
-    if ($ticket->get('title')->access('edit') && $edit->access()) {
-      $build['edit'] = [
-        '#type' => 'component',
-        '#component' => 'bb_theme:button',
-        '#props' => [
-          'label' => (string) $this->t('Edit'),
-          'href' => $edit->toString(),
-          'variant' => 'neutral',
-        ],
-      ];
-    }
+    $cache = new CacheableMetadata();
+    $this->moduleHandler->alter('bb_ticket_actions', $items, $ticket, $cache);
+    $build['edit'] = $this->editButton($ticket);
     if ($items !== []) {
       $build['more'] = [
         '#type' => 'component',
@@ -97,12 +88,35 @@ final class BbTicketInterventionsSource extends SourcePluginBase {
       ];
     }
     CacheableMetadata::createFromRenderArray($build)
+      ->merge($cache)
       ->addCacheableDependency($ticket)
       ->addCacheContexts(['user', 'url.path'])
       // Restart runs depends on the ticket's runs.
       ->addCacheTags(['og_membership_list', 'bb_run_list'])
       ->applyTo($build);
     return $build;
+  }
+
+  /**
+   * Edit, for a visitor who may edit the ticket; a closed one is frozen.
+   *
+   * @return array<string, mixed>
+   *   The button, or empty.
+   */
+  private function editButton(BbTicketInterface $ticket): array {
+    $edit = $ticket->toUrl('edit-form');
+    if (!$ticket->get('title')->access('edit') || !$edit->access()) {
+      return [];
+    }
+    return [
+      '#type' => 'component',
+      '#component' => 'bb_theme:button',
+      '#props' => [
+        'label' => (string) $this->t('Edit'),
+        'href' => $edit->toString(),
+        'variant' => 'neutral',
+      ],
+    ];
   }
 
   /**

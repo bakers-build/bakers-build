@@ -17,6 +17,7 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Plugin\Field\FieldWidget\DurationWidget;
 use Drupal\bb_core\Plugin\Field\FieldWidget\PickerWidgetInterface;
 use Drupal\bb_core\Ticket\TicketInspectorRows;
+use Drupal\bb_core\Ticket\TicketLinkGroups;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -140,7 +141,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    * {@inheritdoc}
    */
   protected function readOnly(): array {
-    return $this->inspectorRows->propertiesBlock($this->inspectorRows->build($this->entity));
+    return $this->withLinks($this->inspectorRows->propertiesBlock($this->inspectorRows->build($this->entity)), $this->entity);
   }
 
   /**
@@ -173,15 +174,49 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     }
     // `#parents` lets the form error handler walk this display-only element
     // after a rejected save.
-    $element['inspector'] = $this->inspectorRows->propertiesBlock($rows) + [
+    $element['inspector'] = self::displayOnly($this->withLinks($this->inspectorRows->propertiesBlock($rows), $entity)) + [
       '#weight' => -100,
       '#parents' => ['inspector'],
     ];
-    foreach (Element::children($element['inspector']) as $block) {
-      $element['inspector'][$block]['#parents'] = ['inspector', $block];
-      $element['inspector'][$block]['#array_parents'] = ['inspector', $block];
-    }
     return $element;
+  }
+
+  /**
+   * Gives each display-only block its place in the form tree.
+   *
+   * @param array<string, mixed> $blocks
+   *   The inspector's blocks, keyed by name.
+   *
+   * @return array<string, mixed>
+   *   The blocks, each with `#parents` and `#array_parents`.
+   */
+  private static function displayOnly(array $blocks): array {
+    foreach (Element::children($blocks) as $block) {
+      $blocks[$block]['#parents'] = ['inspector', $block];
+      $blocks[$block]['#array_parents'] = ['inspector', $block];
+    }
+    return $blocks;
+  }
+
+  /**
+   * Puts the ticket's Links group between the Properties and Relations blocks.
+   *
+   * @param array<string, mixed> $blocks
+   *   The blocks as TicketInspectorRows::propertiesBlock() returns them.
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket.
+   *
+   * @return array<string, mixed>
+   *   The blocks with `links` after `properties`, when the ticket has links.
+   */
+  private function withLinks(array $blocks, BbTicketInterface $ticket): array {
+    $links = TicketLinkGroups::build($ticket->get('links')->access('view') ? $ticket->get('links')->getValue() : []);
+    if ($links === []) {
+      return $blocks;
+    }
+    $at = array_search('properties', array_keys($blocks), TRUE);
+    $at = $at === FALSE ? 0 : $at + 1;
+    return array_slice($blocks, 0, $at, TRUE) + ['links' => $links[0]] + array_slice($blocks, $at, NULL, TRUE);
   }
 
   /**

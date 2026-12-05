@@ -10,6 +10,7 @@ use Drupal\Core\Entity\ContentEntityForm;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormState;
+use Drupal\Core\Render\Element;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -1014,12 +1015,12 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $sources = $inspector['source']['component']['slots']['rows']['sources'];
     self::assertSame(
       [
-        'zone_reviews', 'ticket_properties', 'ticket_links',
+        'zone_reviews', 'ticket_properties',
         'ticket_property_group_relations', 'ticket_property_group_code',
         'ticket_billing_group',
       ],
       array_column($sources, 'node_id'),
-      'The Reviews block, the editable Properties and Relations, the links, then the read-only blocks.',
+      'The Reviews block, the editable Properties, Links and Relations, then the read-only blocks.',
     );
     self::assertTrue($inspector['source']['component']['props']['surface']['source']['value'], 'The rail is a surface.');
     self::assertSame(
@@ -1112,49 +1113,28 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The band's links are the four grouped `link-group` components.
+   * The links are one Links group between the Properties and Relations blocks.
    */
-  public function testTheBandsLinksAreTheGroupedLinkGroups(): void {
+  public function testTheLinksSitBetweenPropertiesAndRelations(): void {
     $this->giveTheTicketItsLinks();
-    $links = $this->bandPart('links');
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
-    self::assertSame(
-      ['Code', 'Test results', 'Try it yourself', 'More'],
-      array_map(
-        static fn(array $group): string => (string) $group['#props']['label'],
-        $links,
-      ),
-    );
+    self::assertSame(['properties', 'links', 'relations'], Element::children($form['inspector']));
+    self::assertSame('bb_theme:link-group', $form['inspector']['links']['#component']);
+    self::assertSame('Links', $form['inspector']['links']['#props']['label']);
+    self::assertCount(7, $form['inspector']['links']['#props']['links']);
   }
 
   /**
-   * A ticket with no links renders no group at all.
+   * A ticket with no links renders no Links group at all.
    */
-  public function testTheLinksSlotIsAbsentWithoutLinks(): void {
-    self::assertSame([], $this->bandPart('links'));
+  public function testTheLinksGroupIsAbsentWithoutLinks(): void {
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
+
+    self::assertArrayNotHasKey('links', $form['inspector']);
     self::assertStringNotContainsString('bb_theme:link-group', $this->renderScreen());
-  }
-
-  /**
-   * A ticket's origin renders as a link in the band's first group.
-   */
-  public function testTheOriginIsTheBandsFirstLink(): void {
-    $origin = 'https://gitlab.example.com/bakers/bakers/-/issues/142';
-    $this->ticket->set('origin', $origin)->save();
-    $links = $this->bandPart('links');
-    self::assertSame('Origin', (string) ($links[0]['#props']['label'] ?? ''));
-    self::assertStringContainsString('href="' . $origin . '"', $this->renderScreen());
-  }
-
-  /**
-   * Without view access to the field the band shows no origin.
-   */
-  public function testTheOriginIsHiddenWithoutFieldViewAccess(): void {
-    $origin = 'https://gitlab.example.com/bakers/bakers/-/issues/142';
-    $this->ticket->set('origin', $origin)->save();
-    $this->container->get('state')->set('bb_property_access_test.denied', ['view' => ['origin']]);
-    self::assertSame([], $this->bandPart('links'));
-    self::assertStringNotContainsString($origin, $this->renderScreen());
   }
 
   /**
@@ -1524,7 +1504,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $actions = $this->headerActions();
     $html = $this->renderScreen() . $actions;
 
-    self::assertSame(1, substr_count($html, 'data-form-save='), 'One form owns the property widgets.');
+    // Billing saves through its own form; one form owns the property widgets.
+    self::assertSame(1, preg_match_all('#<form[^>]*action="[^"]*/property"#', $html), 'One form owns the property widgets.');
     self::assertMatchesRegularExpression('#data-hx-get="[^"]*/ticket/[^"/]+/action\?[^"]*_wrapper_format=island_dialog#', $actions, 'Cancel ticket opens its confirmation dialog.');
     // Edit needs the edit route's access, which this fixture does not grant;
     // the browser suite asserts it.
@@ -1689,7 +1670,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
    * The canvas has no header: the shell's page header carries the ticket.
    *
    * The shell's breadcrumb and actions take the ticket from the route; the
-   * inspector closes with the Addons card, without a footer.
+   * inspector has no footer, and Addons is a More menu item, not a card.
    */
   public function testTheShellPageHeaderCarriesTheTicket(): void {
     foreach (['/recipes/bakers/config/', '/config/sync/'] as $directory) {
@@ -1698,7 +1679,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       ));
       $canvas = $display['third_party_settings']['display_builder']['sources'][0]['source']['component'];
       self::assertArrayNotHasKey('header', $canvas['slots'], $directory);
-      self::assertSame(['component', 'bb_ticket_addons'], array_column($canvas['slots']['inspector']['sources'], 'source_id'), $directory);
+      self::assertSame(['component'], array_column($canvas['slots']['inspector']['sources'], 'source_id'), $directory);
       self::assertArrayNotHasKey('footer', $canvas['slots']['inspector']['sources'][0]['source']['component']['slots'], $directory);
 
       $shell = Yaml::decode((string) file_get_contents(dirname(DRUPAL_ROOT) . $directory . 'island.profile.bb_shell.yml'));
@@ -2193,7 +2174,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * One part of the band, `flow` or `links`, from the header source.
+   * The band's `flow` part from the header source.
    *
    * @return array<mixed>
    *   The part's render array.
