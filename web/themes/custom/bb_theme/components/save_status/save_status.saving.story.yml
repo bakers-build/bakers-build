@@ -1,6 +1,0 @@
-component: bb_theme:save_status
-name: Saving
-variant: saving
-props:
-  state: saving
-  label: Saving

@@ -2,7 +2,7 @@
 
    `facet`  — a labeled, full-width filter; selection and submission use the same handlers.
    `field`  — the PROPERTY PILL of an add or edit surface: a small rounded outline
-              chip of icon + text, sitting in the `property_row` beneath the text
+              chip of icon + text, sitting in `form`'s pills row beneath the text
               lines. It carries hidden inputs and writes when the form does.
               `prominent` makes ONE pill of a row visually heavier, for a property
               that is not a peer of the others — on the create dialog that is
@@ -138,6 +138,10 @@
   ~ (has_value ? 'Currently ' ~ all_values ~ '.' : 'Nothing is set.')
 ) %}
 {% set is_facet = variant == 'facet' %}
+{#- `save_state` draws the last write as a mark (save-status) before the `status` text;
+    a refusal is invalid exactly as `invalid` is. -#}
+{% set refused = invalid or save_state == 'refused' %}
+{% set has_status = autosave or save_state %}
 {% set use_chips = selected_chips|default(false) %}
 {% set chip_items = selected|default([]) %}
 {#- SERVER SEARCH. With `search_url` the search box stops filtering what was rendered and asks the
@@ -300,8 +304,8 @@
     aria-expanded="{{ open ? 'true' : 'false' }}"
     aria-controls="{{ panel }}"
     aria-label="{{ trigger_aria }}"
-    {%- if autosave %} aria-describedby="{{ picker_id }}__status"{% endif %}
-    {%- if invalid %} aria-invalid="true"{% endif %}
+    {%- if has_status %} aria-describedby="{{ picker_id }}__status"{% endif %}
+    {%- if refused %} aria-invalid="true"{% endif %}
     title="{{ trigger_title }}">
     {%- if icon and not is_facet %}<span data-picker-part="icon" class="shrink-0 {{ prominent ? 'text-primary' : 'text-text-light' }}">{{ include('bb_theme:icon', { name: icon, size: 'sm' }, with_context = false) }}</span>{% endif %}
     {#- The field name. On a pill it is always rendered — beside the value when one is set (C17), and
@@ -320,8 +324,10 @@
     {% if is_facet %}<span class="flex flex-1 justify-end">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
     {% if use_chips %}<span data-picker-part="add" class="shrink-0" aria-hidden="true">{{ include('bb_theme:icon', { name: 'plus', size: 'sm' }, with_context = false) }}</span>{% elseif is_inline %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
   </button>
-  {%- if autosave %}
-  <span id="{{ picker_id }}__status" data-picker-part="status" role="{{ invalid ? 'alert' : 'status' }}"{% if invalid %} data-invalid{% endif %} class="empty:hidden {{ use_chips ? '' : 'ml-inline' }} text-meta text-text-light data-invalid:text-state-attention-ink">{{ status }}</span>
+  {%- if has_status %}
+  {#- With `save_state` the live region is save-status's own, so this span takes no role. -#}
+  <span id="{{ picker_id }}__status" data-picker-part="status"{% if not save_state %} role="{{ refused ? 'alert' : 'status' }}"{% endif %}{% if refused %} data-invalid{% endif %} class="empty:hidden {{ use_chips ? '' : 'ml-inline' }} {{ save_state ? 'inline-flex items-center gap-inline-xs align-middle' : '' }} text-meta text-text-light data-invalid:text-state-attention-ink">
+    {%- if save_state %}{{ include('bb_theme:save-status', { state: save_state }, with_context = false) }}{% endif %}{{ status }}</span>
   {%- endif %}
   {#- Variant alignment is the no-JS default; the behavior fits open menus to the viewport. #}
   <div id="{{ panel }}"

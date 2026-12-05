@@ -1,6 +1,0 @@
-component: bb_theme:save_status
-name: Refused
-variant: refused
-props:
-  state: refused
-  label: "Not saved: the runner is offline"

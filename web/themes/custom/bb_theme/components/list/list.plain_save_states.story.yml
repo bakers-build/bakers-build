@@ -1,0 +1,42 @@
+# `plain` picker rows in the three save states: the picker's status region draws
+# each with save-status, and a refusal names its reason after the mark.
+component: "bb_theme:list"
+name: "Plain save states"
+props:
+  layout: "plain"
+  items:
+    - cells:
+        label: { kind: "text", value: "Priority", emphasis: "faint" }
+        value:
+          kind: "picker"
+          label: "Priority"
+          picker_id: "story-list-plain-saving"
+          save_state: "saving"
+          value_labels: ["High"]
+          options:
+            - { value: "1", label: "Low", selected: false }
+            - { value: "2", label: "Medium", selected: false }
+            - { value: "3", label: "High", selected: true }
+    - cells:
+        label: { kind: "text", value: "Recipe", emphasis: "faint" }
+        value:
+          kind: "picker"
+          label: "Recipe"
+          picker_id: "story-list-plain-saved"
+          save_state: "saved"
+          value_labels: ["ddev-drupal"]
+          options:
+            - { value: "1", label: "ddev-drupal", selected: true }
+            - { value: "2", label: "designbook", selected: false }
+    - cells:
+        label: { kind: "text", value: "Runner", emphasis: "faint" }
+        value:
+          kind: "picker"
+          label: "Runner"
+          picker_id: "story-list-plain-refused"
+          save_state: "refused"
+          status: "The runner srv01-bakers is offline."
+          value_labels: ["cw-framework"]
+          options:
+            - { value: "1", label: "cw-framework", selected: true }
+            - { value: "2", label: "srv01-bakers", selected: false }
