@@ -49,7 +49,12 @@
    honour — labels, a heading without an icon, and any control whose target is a
    hidden list. Each of those carries `data-collapse-hidden`, which is the
    sidebar's generic contract, so the rail never needs to know what this
-   component is made of. #}
+   component is made of.
+
+   That covers sub-navigation too: collapsed, an open link row shows only its
+   row, whatever its stored `open`. CSS alone hides the panel, so `open` and
+   localStorage stay untouched and expanding restores every group as left. A
+   heading's panel stays, because its team marks are top-level rows. #}
 {% import _self as nav %}
 {% set nav_id = id|default('bakers-navigation') %}
 {% set disclose = expanded|default(false) %}
@@ -183,8 +188,9 @@
       {% endif %}
     </div>
     {% if children|length %}
-      <ul class="list-none p-0 pt-inline-xs {{ is_heading ? '' : 'pl-gutter group-[.is-collapsed]:hidden' }} flex flex-col gap-inline-xs"
+      <ul class="list-none p-0 pt-inline-xs {{ is_heading ? '' : 'pl-gutter' }} flex flex-col gap-inline-xs"
         id="{{ panel_id }}"
+        {%- if not is_heading %} data-collapse-hidden{% endif %}
         :hidden="!open"
         {%- if not is_open %} hidden{% endif %}>
         {% for child in children %}
