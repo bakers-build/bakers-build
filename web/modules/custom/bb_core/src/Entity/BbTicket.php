@@ -197,7 +197,8 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
    * the ticket has no project (or the project has no key) the identifier keeps
    * the default-callback value and no number is drawn. A new ticket with a
    * given number (an import) claims that number instead, or fails when the
-   * project already holds it.
+   * project already holds it. Seeded content (a syncing save) keeps its
+   * authored number and identifier.
    */
   private function allocateNumber(): void {
     $project = $this->get('project_id')->entity;
@@ -205,7 +206,7 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
       return;
     }
     $given = $this->get('number')->isEmpty() ? NULL : (int) $this->get('number')->value;
-    if ($given !== NULL && !$this->isNew()) {
+    if ($given !== NULL && (!$this->isNew() || $this->isSyncing())) {
       return;
     }
     if ($given !== NULL) {
