@@ -27,9 +27,9 @@ A run is one execution attempt for a ticket state: a claim, a worktree and an ag
 | `done` | the state write retired the run |
 | `expired` | the lease ran out before the agent started; the ticket is claimable again |
 | `failed` | dispatch failed (for example, a worktree or executor error); lifecycle-hook failures alone are logged best-effort; the cause is in the run's error log |
-| `cancelled` | a person cancelled it in the terminal UI or on the ticket page, a person or agent cancelled it with the `bakers_run_cancel` tool, or the ticket's conductor changed; the conductor stops the agent on its next tick; the tool and a conductor change put the cause in the run's error log |
+| `cancelled` | a person cancelled it in the terminal UI or on the ticket page, a person or agent cancelled it with the `bakers_run_cancel` tool, or the ticket's runner changed; the runner stops the agent on its next tick; the tool and a runner change put the cause in the run's error log |
 
-One `bb_activity` row per event: `created`; `status_changed` with the step's summary and any closed run and its conductor; `claimed` for the first run outside qualification only; `run_ended` for a `failed`, `expired` or `cancelled` run; `assigned`, `review_requested` and `review_completed` when the assignee changes, a reviewer is added or a review is submitted (they can also be [mailed to you](/configuration/guides/get-emails-about-ticket-activity)). Later claims, unchanged saves, heartbeats and `done` runs add none. Visibility follows ticket view.
+One `bb_activity` row per event: `created`; `status_changed` with the step's summary and any closed run and its runner; `claimed` for the first run outside qualification only; `run_ended` for a `failed`, `expired` or `cancelled` run; `assigned`, `review_requested` and `review_completed` when the assignee changes, a reviewer is added or a review is submitted (they can also be [mailed to you](/configuration/guides/get-emails-about-ticket-activity)). Later claims, unchanged saves, heartbeats and `done` runs add none. Visibility follows ticket view.
 
 ```sh
 bakers tools tool_api__bakers_activity_list --data '{"ticket":"<identifier>","limit":20}'
@@ -49,9 +49,9 @@ A quiet run may be working or waiting: inspect its session and error log. Ticket
 bakers tools tool_api__bakers_ticket_update --data '{"ticket":"<identifier>","frozen":true}'
 ```
 
-In the terminal UI, press `f` on the ticket; `"frozen":false` or `f` again releases it. To stop one conductor, use `bakers conductor stop`; this does not set ticket freeze flags or stop every conductor on a machine.
+In the terminal UI, press `f` on the ticket; `"frozen":false` or `f` again releases it. To stop one runner, use `bakers runner stop`; this does not set ticket freeze flags or stop every runner on a machine.
 
-Freezing ends the ticket's active run: the server cancels it with the note `frozen by <account>`. The conductor that holds the ticket's worktree notices the change on its next poll and:
+Freezing ends the ticket's active run: the server cancels it with the note `frozen by <account>`. The runner that holds the ticket's worktree notices the change on its next poll and:
 
 - stops the cancelled run's agent and keeps the worktree;
 - runs the [`on_freeze` or `on_resume` hook](/provision/add-lifecycle-hooks#when-each-hook-runs) once in that worktree;
@@ -64,13 +64,13 @@ herdr shows the token in its left-hand sidebar once a row names it. Add it to `~
 rows = [["state_icon", "workspace", "$bb_frozen"], ["branch", "git_status"]]
 ```
 
-A ticket without a worktree on that machine gets no hook and no marker. The conductor records the frozen tickets it has seen in `.bakers/<config name>.frozen.json` beside its config, so a restart or a one-shot `bakers conductor once` does not repeat `on_freeze`, and a ticket unfrozen while the conductor was down gets its `on_resume` on the next poll.
+A ticket without a worktree on that machine gets no hook and no marker. The runner records the frozen tickets it has seen in `.bakers/<config name>.frozen.json` beside its config, so a restart or a one-shot `bakers runner once` does not repeat `on_freeze`, and a ticket unfrozen while the runner was down gets its `on_resume` on the next poll.
 
-`on_resume` runs whenever a ticket leaves the conductor's frozen list, so closing or reassigning a frozen ticket whose worktree still exists runs it too. A conductor follows its first 50 frozen tickets; any beyond that get no hooks. The server records the freeze time in `frozen_at`; clients cannot write it.
+`on_resume` runs whenever a ticket leaves the runner's frozen list, so closing or reassigning a frozen ticket whose worktree still exists runs it too. A runner follows its first 50 frozen tickets; any beyond that get no hooks. The server records the freeze time in `frozen_at`; clients cannot write it.
 
 ## Restart a ticket
 
-A ticket is **parked** when its 3 most recent runs all failed and the newest of them changed within the last 2 hours, typically because the environment did not start (DDEV, credentials, the host). Conductors skip it and its Stall reads `failing`. It becomes claimable again by itself 2 hours after the last failure, or at once with a restart.
+A ticket is **parked** when its 3 most recent runs all failed and the newest of them changed within the last 2 hours, typically because the environment did not start (DDEV, credentials, the host). Runners skip it and its Stall reads `failing`. It becomes claimable again by itself 2 hours after the last failure, or at once with a restart.
 
 **Restart runs** in the Properties footer (`r` in `bakers ui`) restarts an open ticket that is not frozen while its newest run is `claimed`, `running` or `failed`, parked or not. Its dialog names the runs; **OK** cancels them and **Cancel** closes without a change. Through the tools, list the runs and cancel them:
 

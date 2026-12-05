@@ -13,16 +13,16 @@ Use the preset's `inbox` export to add controls to a ticket's **message card** i
 | Addon `label` | The addon's name; when several addons are available, a tab in the ticket card. |
 | A message `label`, with no `input` | A button to request that operation. |
 | A message `input` | A form: text fields, choices, numbers or booleans, followed by a submit action. |
-| A tool binding or a handler | Work performed by the conductor when the request is processed. |
+| A tool binding or a handler | Work performed by the runner when the request is processed. |
 | A Markdown result | An answer below the controls, with the request's status. |
 
-The conductor sends the **definition** to the server when registering the addon. Handler functions remain on the conductor's machine. The browser submits input to the server, the conductor processes the request in the ticket's worktree, and the UI retrieves its status and answer. This is why loading an addon with only `tools` does not create a control-panel button: add `inbox` to describe the human-facing action.
+The runner sends the **definition** to the server when registering the addon. Handler functions remain on the runner's machine. The browser submits input to the server, the runner processes the request in the ticket's worktree, and the UI retrieves its status and answer. This is why loading an addon with only `tools` does not create a control-panel button: add `inbox` to describe the human-facing action.
 
 The message API supplies this existing card and its supported inputs and Markdown output. It does not load your JavaScript into the browser or provide arbitrary web pages, layouts or components. Custom tabs for the **terminal** client are a separate [extension API](/addons/bakers-ui/tabs).
 
 ## Write the addon
 
-Export `inbox` from the same preset as your tool. A message uses either a tool binding or a direct handler, never both. It needs a conductor with the addon loaded and a ticket worktree on that machine.
+Export `inbox` from the same preset as your tool. A message uses either a tool binding or a direct handler, never both. It needs a runner with the addon loaded and a ticket worktree on that machine.
 
 ```ts
 import type { Preset } from '@bakers-build/conductor/contract';
@@ -45,7 +45,7 @@ The binding passes the message payload as tool arguments. It returns the tool's 
 
 ## How it fits together
 
-The server checks the sender's ticket access and validates the payload before the conductor runs the operation. The UI renders that person's latest request and result.
+The server checks the sender's ticket access and validates the payload before the runner runs the operation. The UI renders that person's latest request and result.
 
 These are separate entry points: an agent can call a tool directly; a person can send a message bound to that tool. Messages may also have their own handlers. A message's `access` setting does not restrict direct tool calls.
 
@@ -77,10 +77,10 @@ For a direct handler, import `InboxMessageHandler` from `@bakers-build/conductor
 | `requestedBy`, `ticket` | Sender ID and resolved ticket. |
 | `payload` | Optional input values. |
 | `worktreePath`, `env` | Ticket worktree and runtime environment; never log credentials. |
-| `logger`, `signal` | Conductor logger and cancellation signal. |
+| `logger`, `signal` | Runner logger and cancellation signal. |
 | `callTool?` | Calls another tool with the same ticket/worktree; absent when tools are unavailable. |
 
-Return exactly `{ markdown: string }`, at most 1,048,576 Unicode characters; an empty string is allowed. Throw to report failure. Honour `signal` and cancel any child work: the conductor times out the answer after 60 seconds, but arbitrary handler side effects need your own cancellation handling.
+Return exactly `{ markdown: string }`, at most 1,048,576 Unicode characters; an empty string is allowed. Throw to report failure. Honour `signal` and cancel any child work: the runner times out the answer after 60 seconds, but arbitrary handler side effects need your own cancellation handling.
 
 Validate resource identifiers against your configured allowlist before accessing them. Ticket access alone does not authorize arbitrary files, network destinations or credentials.
 
@@ -98,9 +98,9 @@ No `input` means a single button with no payload. Strings render as text fields,
 
 ## Lifecycle
 
-1. On start, the conductor registers the definition. Package name and version come from `package.json`; `@bakers-build/addon-ports` becomes `ports`.
+1. On start, the runner registers the definition. Package name and version come from `package.json`; `@bakers-build/addon-ports` becomes `ports`.
 2. Registration is unique per workspace, name and version. A different definition at the same version is ignored: bump the version when changing it.
-3. Sending creates a pending request. The conductor marks it running, then done or failed. Both outcomes carry a Markdown answer.
+3. Sending creates a pending request. The runner marks it running, then done or failed. Both outcomes carry a Markdown answer.
 4. The UI polls pending/running requests and shows the requester's newest answer. A late result from an older request does not replace it.
 5. History remains when the ticket is done or cancelled.
 

@@ -1,8 +1,8 @@
 # bakers.build CLI (`bakers`) — the `bakers-cli/` monorepo
 
 `bakers-cli/` is the whole bakers.build command-line product: the plugin **host** (`bakers`), the
-surface-agnostic **core** kernel, the **conductor** run engine, the **ui** cockpit app, and
-every **addon** under `addons/*`. The **conductor** is the bakers.build Network node: it registers a
+surface-agnostic **core** kernel, the **runner** run engine, the **ui** cockpit app, and
+every **addon** under `addons/*`. The **runner** is the bakers.build Network node: it registers a
 machine, claims tickets over Drupal JSON:API, and drives agents through executor/agent addons
 (Claude, herdr, …). The CLI also exposes `bakers tools …` for the server's named tools used by the
 ticket workflows, `bakers auth …` for sign-in, `bakers ui …` for the cockpit, `bakers deployment …` for release helpers, and `bakers agents` for the local agent catalog.
@@ -11,13 +11,13 @@ ticket workflows, `bakers auth …` for sign-in, `bakers ui …` for the cockpit
 contributions through a fixed `./preset` export and is what you list in an `addons: []` config
 array; one addon may ship several plugins (`@bakers-build/addon-herdr` ships an executor **and** a
 workspace). A **plugin** is the *single typed per-surface contribution* — `RemotePlugin` /
-`ExecutorPlugin` / `WorkspacePlugin` / `AgentPlugin` (conductor surface), `BbCommandPlugin`
+`ExecutorPlugin` / `WorkspacePlugin` / `AgentPlugin` (runner surface), `BbCommandPlugin`
 (command surface), `DropSHPlugin` / `connectionPlugins` (connection surface). The `*Plugin`
 interface names and the `/plugins` subpath barrels keep the word "plugins"; only the *package*
 prefix is `@bakers-build/addon-`.
 
 This document covers the **standalone CLI setup** — taking a *fresh clone* to a working
-`bakers`, with **no container runtime or worktree prerequisite**. If you work in a conductor
+`bakers`, with **no container runtime or worktree prerequisite**. If you work in a runner
 worktree, its `after_create` hook already does the equivalent build as its last step (see the repo
 `WORKFLOW.md`); this README is the runtime-free path.
 
@@ -60,12 +60,12 @@ touch any `bakers-cli/` package or addon).
 ```
 bakers-cli/
 ├── core/       # @bakers-build/core      — the surface-AGNOSTIC kernel: host contract, split-config
-│               #                      helpers, conductor registry, utils, and the generic
+│               #                      helpers, runner registry, utils, and the generic
 │               #                      preset/discovery machinery. NO plugin
-│               #                      implementations, no conductor-surface interfaces, no
+│               #                      implementations, no runner-surface interfaces, no
 │               #                      config contract. Zero @bakers-build/* edges.
-├── conductor/  # @bakers-build/conductor — the run engine + the `conductor` command plugin + the
-│               #                      CONDUCTOR-SURFACE CONTRACT and the config contract
+├── conductor/  # @bakers-build/conductor — the run engine + the `runner` command plugin + the
+│               #                      RUNNER-SURFACE CONTRACT and the config contract
 │               #                      (`@bakers-build/conductor/contract`)
 ├── ui/         # @bakers-build/ui        — the project-first `bakers ui` cockpit command app
 ├── host/       # @bakers-build/bakers      — the plugin HOST (`bin bakers`) + `bakers config upgrade` + the
@@ -75,7 +75,7 @@ bakers-cli/
 └── templates/  # project.config.js, connection.config.js, bakers.pathshim.sh
 ```
 
-**Writing an addon:** peer-depend on `@bakers-build/core` and, if it contributes to the conductor
+**Writing an addon:** peer-depend on `@bakers-build/core` and, if it contributes to the runner
 surface, on `@bakers-build/conductor` too — then import the interfaces from the **runtime-light
 subpath**:
 
@@ -88,7 +88,7 @@ preset view and two tiny helpers — **no** engine, **no** commander, **no** dro
 importing it costs nothing at boot, unlike the package main. Export the addon's contributions
 from `src/preset.ts` behind the package's `./preset` export; `bakers-cli/scripts/assert-acyclic.mjs`
 reads those accumulator exports to decide which peer dependencies the addon owes (a
-name-pattern-free ratchet), so a conductor-surface addon that forgets the
+name-pattern-free ratchet), so a runner-surface addon that forgets the
 `@bakers-build/conductor` peer fails the guard.
 
 ## What `setup.sh` does
@@ -108,8 +108,8 @@ and runs eight idempotent steps:
    builds in **layered dep order**, each step emitting the `.d.ts` the next one consumes:
 
    1. `core` — the surface-agnostic kernel (no `@bakers-build/*` edge);
-   2. `conductor` — the run engine, which **owns the conductor-surface contract**
-      (`@bakers-build/conductor/contract`) every conductor-surface addon imports, so it **must
+   2. `conductor` — the run engine, which **owns the runner-surface contract**
+      (`@bakers-build/conductor/contract`) every runner-surface addon imports, so it **must
       precede** the addons (BB-224 flipped this — the addons used to build first);
    3. `addons/*` — with `workspace-git` forced first, because `addon-herdr` takes
       `loadInstructions` from it (the one permitted addon→addon edge);
@@ -148,7 +148,7 @@ and runs eight idempotent steps:
 6. **herdr run-session plugins** — links the repo-local **spiceedit** herdr plugin
    (`herdr/spiceedit`) that powers the review click-to-edit overlay (see *herdr
    run-session layouts* below). Best-effort and guarded: skipped when `herdr` is not
-   on `PATH` (it is the executor, not a conductor-CLI prereq), and a missing
+   on `PATH` (it is the executor, not a runner-CLI prereq), and a missing
    `spiceedit` binary only prints a note — the overlay degrades to a message at run
    time, so nothing here fails the bootstrap.
 7. **Summary** — prints the next steps (export the secret, `bakers config init` for the
@@ -190,7 +190,7 @@ different jobs:
   CLI unless you stand in the one place a branch build is under test, across
   bash/fish/the Claude Code `!` runner.
 
-  The walk is over the **filesystem**, not over git: the conductor's per-ticket worktrees
+  The walk is over the **filesystem**, not over git: the runner's per-ticket worktrees
   live *inside* the workspace (`<workspace>/.bakers-worktrees/<branch>`, because its
   `checkoutRoot` is its config's directory), where a git-based lookup would stop at the
   worktree's own toplevel and never see the marker.
@@ -254,7 +254,7 @@ interview question, no personal secret. `--auth-type client_credentials` is the 
   polls until the sign-in completes. This is what makes the flow work over SSH, in a container, or
   wherever the CLI's own machine has no browser at all.
 - **Client secret (internal/CI only).** `bakers config init --scope connection --auth-type client_credentials`
-  — never offered by the interview, always explicit. Use this for a conductor on a server or for
+  — never offered by the interview, always explicit. Use this for a runner on a server or for
   CI. It asks for the personal `bakers-<kuerzel>` consumer's `client_id` and `client_secret`; the
   secret is written to the private global connection, or supplied per run through
   `--secret-env <NAME>`.
@@ -308,7 +308,7 @@ non-interactive report. Offline checks and
 upgrades do not establish online readiness. Full ownership, scope options, supported
 history and the exact focused regression/CI gates are in [`CONFIG.md`](CONFIG.md).
 
-Interactive `bakers conductor start` (stdin and stdout are TTYs, `CI` is unset or empty, and
+Interactive `bakers runner start` (stdin and stdout are TTYs, `CI` is unset or empty, and
 `--foreground` is absent) offers to install a newer release and migrate configuration.
 Enter accepts; `n` continues and suppresses another prompt until the cached check expires.
 After an accepted update, rerun the start command. `bakers ui`, foreground, CI and non-TTY
@@ -318,13 +318,13 @@ installed-version line remains visible. The result is cached at `~/.bakers/updat
 
 ## Understanding claim capacity
 
-The conductor's `machineLoad` is **reported load**: the sum of online conductors'
+The runner's `machineLoad` is **reported load**: the sum of online runners'
 heartbeats. Admission uses a separate, authoritative count of runs belonging to
-all conductors linked to the machine. It counts every `running` run, including
-runs on offline conductors, plus `claimed` runs whose lease has not expired or
+all runners linked to the machine. It counts every `running` run, including
+runs on offline runners, plus `claimed` runs whose lease has not expired or
 was never set. An expired running lease does not establish that its worker stopped.
 
-When an eligible ticket is withheld by this count, the conductor logs:
+When an eligible ticket is withheld by this count, the runner logs:
 
 ```json
 {"msg":"claim withheld: machine at capacity","reason":"machine_capacity","occupancy":9,"capacity":9,"reportedLoad":7,"retryAt":null}
@@ -334,7 +334,7 @@ Here `occupancy` is the admission count observed under the server's machine lock
 `reportedLoad` is the client's load estimate at that poll. The server refuses a
 new run until counted occupancy drops below capacity. There is no fixed release
 deadline for running runs: `retryAt: null` means unknown, not immediate eligibility.
-The conductor keeps polling normally and can claim at the next poll after a slot
+The runner keeps polling normally and can claim at the next poll after a slot
 is freed. Admission order and the host ceiling are unchanged.
 
 `idle, nothing to claim` means the server found no claimable candidate in its
@@ -342,74 +342,74 @@ bounded search, without a capacity refusal. It can include tickets excluded by
 assignment, state, blockers, existing runs, or other claim gates. A client-side
 `at capacity, nothing claimed` means reported load prevented a claim request.
 
-To investigate apparent spare capacity, inspect the machine's conductors and their
-claimed/running runs, including offline conductors. Confirm worker/session liveness
+To investigate apparent spare capacity, inspect the machine's runners and their
+claimed/running runs, including offline runners. Confirm worker/session liveness
 before using the normal run lifecycle to finish or fail abandoned work. Do not
-infer that a running worker stopped from conductor status or an expired lease.
+infer that a running worker stopped from runner status or an expired lease.
 
 The HTTP contract is `201` with a run on success, `204` with no body when no
 candidate is claimable, and `200` with `data: null` and
 `meta.claim: {reason: "machine_capacity", occupancy, capacity, retry_at: null}`
 for capacity withholding. Older clients safely treat that null data as idle;
 updated clients still accept legacy `204` responses. Both server and client must
-be updated to obtain the reason in conductor logs. A legacy server's `204` cannot
+be updated to obtain the reason in runner logs. A legacy server's `204` cannot
 distinguish the two outcomes.
 
-## Conductor lifecycle: identity, not paths (BB-450)
+## Runner lifecycle: identity, not paths (BB-450)
 
-`bakers conductor stop` finds its conductor by its `conductor_id` (machine id, project and variant) in the
+`bakers runner stop` finds its runner by its `conductor_id` (machine id, project and variant) in the
 control-plane record — never by comparing the signalled process's working directory against
 `workspace_root`. That means `stop` (and `start`) work identically from the project root, from
 `.bakers/`, or from a linked worktree. Before signalling, the pid is verified as a live process
 whose command line identifies a bakers-conductor foreground loop, owned by the same OS user, on a
-machine whose id matches this machine's own `machine_id` — never a colleague's conductor on another host, and
+machine whose id matches this machine's own `machine_id` — never a colleague's runner on another host, and
 never a recycled pid that happens to share the number. With no pid on record, `stop` refuses and
 says so; it never guesses which process to signal.
 
-`bakers conductor start` reports exactly one of three outcomes: **started** (pid + host),
+`bakers runner start` reports exactly one of three outcomes: **started** (pid + host),
 **already running** (the live pid + heartbeat age), or **failed** (the reason) — and "started"
 means a fresh heartbeat actually arrived, not merely that the spawn call returned. `start --force`
 turns "already running" into a restart: a verified `SIGTERM`, a bounded grace period, an
-escalation to `SIGKILL`, then a fresh spawn. If the running conductor cannot be verified or
-stopped, `--force` **fails** rather than starting a second conductor on the same checkout.
+escalation to `SIGKILL`, then a fresh spawn. If the running runner cannot be verified or
+stopped, `--force` **fails** rather than starting a second runner on the same checkout.
 
-## Multiple conductors per repo (BB-126 / BB-137)
+## Multiple runners per repo (BB-126 / BB-137)
 
 A `.bakers/` dir may hold **several** configs — the default `project.config.js` plus any
 `project.<variant>.config.js` — each a complete config bound to its own `bb_project` and its
-own conductor (own variant, claims, worktrees). **Naming rule:** a file is a
+own runner (own variant, claims, worktrees). **Naming rule:** a file is a
 project config **iff** it is exactly `project.config.js` or matches `project.<variant>.config.js`
 (so `vite.config.js` is ignored). The old `conductor.config.js` and `<variant>.conductor.config.js`
 are not read; rename them by hand.
-Select one per invocation by conductor name (= the variant; the default is `conductor`):
+Select one per invocation by runner name (= the variant; the default is `conductor`):
 
 ```bash
-bakers conductor once                         # the default project.config.js, or a sole lone config
-bakers --conductor shop conductor once        # → .bakers/project.shop.config.js
-BAKERS_CONDUCTOR=intra bakers conductor once  # → .bakers/project.intra.config.js
-bakers --conductor conductor conductor once   # → .bakers/project.config.js (the default, explicitly)
+bakers runner once                         # the default project.config.js, or a sole lone config
+bakers --runner shop runner once           # → .bakers/project.shop.config.js
+BAKERS_CONDUCTOR=intra bakers runner once  # → .bakers/project.intra.config.js
+bakers --runner conductor runner once   # → .bakers/project.config.js (the default, explicitly)
 ```
 
 With no selector: `project.config.js` present → it is the default (used automatically); else a
 single lone config → it (back-compat); else resolution errors and names the available stems plus
-the selector. `--conductor` wins over `$BAKERS_CONDUCTOR`, and an explicit `--config <path>` /
+the selector. `--runner` wins over `$BAKERS_CONDUCTOR`, and an explicit `--config <path>` /
 `$BAKERS_CONDUCTOR_CONFIG` still wins over both. Two `project.config.js` cannot coexist in one
 dir, so an ambiguous default is structurally impossible. A config sets no identity: the
 `conductor_id` is derived from the machine id + `project.name` + variant, so
-co-located conductors are distinct by construction. A config with `conductor_id`, `machine_id`
+co-located runners are distinct by construction. A config with `conductor_id`, `machine_id`
 or `label` is rejected; run `bakers init`. This is how a Drupal **multisite** repo maps
-each site to its own bakers.build project. Full model: [`CONFIG.md`](CONFIG.md) › *Multiple conductors per repo*.
+each site to its own bakers.build project. Full model: [`CONFIG.md`](CONFIG.md) › *Multiple runners per repo*.
 
 ## Rebuilding after editing sources
 
-The CLI runs the compiled `dist/`. After editing conductor or plugin sources, rebuild:
+The CLI runs the compiled `dist/`. After editing runner or plugin sources, rebuild:
 
 ```bash
 cd bakers-cli && pnpm install && pnpm run build:all   # = pnpm -r run build (every package + addon)
 ```
 
 or just re-run `bakers-cli/scripts/setup.sh` (idempotent — it also refreshes the farm and
-shim, and builds in the layered order `core → conductor → addons → ui → host`, which
+shim, and builds in the layered order `core` → `conductor` → `addons` → `ui` → `host`, which
 `pnpm -r` does not guarantee on a fresh tree).
 
 ## herdr run-session layouts (BB-58)
@@ -462,7 +462,7 @@ The variables expand in `command`, every `panes[].command`, `tab_label`, and `pa
 
 An unknown `{key}` is left verbatim, so a brace-bearing command round-trips unchanged.
 The whole layout is **best-effort**: a failing command or rename is logged through the
-conductor logger and swallowed, so it can never wedge worktree creation or run
+runner logger and swallowed, so it can never wedge worktree creation or run
 dispatch. Per-state run tabs keep their existing
 `<identifier> · <state> #<run>` **tab** label for stop matching; their **pane** label
 defaults to `{title}` via `default.panel_label` / `states.<state>.panel_label`.

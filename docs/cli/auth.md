@@ -1,6 +1,6 @@
 # bakers auth
 
-`bakers auth` signs you in to the bakers.build server of a connection, switches between its auth profiles, shows the session state and prints an access token for other clients. `bakers tools`, `bakers ui` and the conductor all use the session it stores.
+`bakers auth` signs you in to the bakers.build server of a connection, switches between its auth profiles, shows the session state and prints an access token for other clients. `bakers tools`, `bakers ui` and the runner all use the session it stores.
 
 ## Synopsis
 
@@ -33,7 +33,7 @@ Sign-in needs no workspace. A fresh connection can sign in before any workspace 
 
 ## Profiles
 
-A generated connection has one default profile, `bakers`. What the signed-in identity may do is decided by its membership and rank on the server, not by the profile. A connection that declares several profiles, such as `bakers` for a person and `machine` for a conductor, switches with `bakers auth use <id>`; `--auth-profile <id>` overrides the active profile for one command. Profile fields and examples: [Connections](/configuration/connection#sign-in-profiles).
+A generated connection has one default profile, `bakers`. What the signed-in identity may do is decided by its membership and rank on the server, not by the profile. A connection that declares several profiles, such as `bakers` for a person and `machine` for a runner, switches with `bakers auth use <id>`; `--auth-profile <id>` overrides the active profile for one command. Profile fields and examples: [Connections](/configuration/connection#sign-in-profiles).
 
 ## Sign in
 

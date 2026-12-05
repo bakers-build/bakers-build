@@ -1,6 +1,6 @@
 # Machine
 
-`machine.config.js` is the private file that identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists this account's machines at `/user/{user}/machines`; a row opens View (UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment). The heartbeat creates a machine; **Delete** on Settings opens `/user/{user}/machine/{id}/delete`. The Overview lists its conductors. **Restart runs** (owner only) lists the covered tickets, all checked; **OK** cancels their runs and each gets one fresh run. `bakers ui`: `r` on a machine or conductor Overview.
+`machine.config.js` is the private file that identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists this account's machines at `/user/{user}/machines`; a row opens View (UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment). The heartbeat creates a machine; **Delete** on Settings opens `/user/{user}/machine/{id}/delete`. The Overview lists its runners. **Restart runs** (owner only) lists the covered tickets, all checked; **OK** cancels their runs and each gets one fresh run. `bakers ui`: `r` on a machine or runner Overview.
 
 ## Location
 
@@ -29,9 +29,9 @@ export default {
 | Field | Meaning and default |
 |---|---|
 | `schema_version` | `1`. The `// @bakers-schema-version 1` header and this field must agree. |
-| `machine_id` | Required; this host's own key on the server. `bakers init` generates a UUID for a new machine and keeps an existing one; a UUID in any case loads lowercased. Conductor ids derive from it, so a second user with the same id is refused at `bakers conductor start`; remove `machine_id` and run `bakers init` for a fresh UUID. |
+| `machine_id` | Required; this host's own key on the server. `bakers init` generates a UUID for a new machine and keeps an existing one; a UUID in any case loads lowercased. Runner ids derive from it, so a second user with the same id is refused at `bakers runner start`; remove `machine_id` and run `bakers init` for a fresh UUID. |
 | `label` | Required display name for people, never a key. `bakers init` asks for it (default: the short hostname, used without a prompt when there is no terminal) or takes `--label`. It names the machine on the server when the machine first registers, and a machine still named after its `machine_id` on its next start; rename it there afterwards. |
-| `addons` | This host's addons: a package name or `{ use, alias?, with? }`, the same shape as the project's `addons`. Agent harnesses go here as agent candidates; with none, the catalog is empty and the conductor fails to load. Any addon whose page allows the machine file may go here too, for example `@bakers-build/addon-bakers-ui-artifacts` or `@bakers-build/addon-ports`. An entry in a file its addon does not allow is not loaded. `with` is checked against the addon's options schema. See [Configure addons](/addons/configure-addons). |
+| `addons` | This host's addons: a package name or `{ use, alias?, with? }`, the same shape as the project's `addons`. Agent harnesses go here as agent candidates; with none, the catalog is empty and the runner fails to load. Any addon whose page allows the machine file may go here too, for example `@bakers-build/addon-bakers-ui-artifacts` or `@bakers-build/addon-ports`. An entry in a file its addon does not allow is not loaded. `with` is checked against the addon's options schema. See [Configure addons](/addons/configure-addons). |
 | `addons[].use`, `addons[].alias`, `addons[].with`, `addons[].priority` | An entry's package name, its alias, its options (`with`) and an optional `priority` function. |
 | `agents` | Object, [below](#agents); not an array. |
 | `agents.catalog` | Extra aliases `{ harness, alias?, with? }` built from installed harnesses. |
@@ -56,18 +56,18 @@ export default {
 | `executor` | Optional single executor slot `{ use, export?, with? }`, e.g. [herdr-core](/addons/herdr-core) or [Rex](/addons/rex), overriding every project executor on this machine; omitted uses the project's. Server and worktree stay project-owned. |
 | `executor.use`, `executor.export`, `executor.with` | The slot's package, its named factory and the factory's options. |
 
-Unknown keys fail. The run budget (**Max parallel**) is set on the machine in the backend; a new machine starts with 5. Every conductor on this host shares it and picks up a change on its next tick.
+Unknown keys fail. The run budget (**Max parallel**) is set on the machine in the backend; a new machine starts with 5. Every runner on this host shares it and picks up a change on its next tick.
 
-## Who may assign this conductor
+## Who may assign this runner
 
-Assigning means setting a conductor on a ticket or template. The machine's **Assignment** decides it for every conductor on the machine that follows the machine:
+Assigning means setting a runner on a ticket or template. The machine's **Assignment** decides it for every runner on the machine that follows the machine:
 
 | Value | Who may assign |
 |---|---|
-| `allow` | The owner and anyone who can view the conductor. |
+| `allow` | The owner and anyone who can view the runner. |
 | `forbid` | The owner only; nobody else, administrators included. |
 
-A new machine starts with `forbid`; machines registered before this setting existed were set to `allow`. Only the owner changes it, on the machine's web UI **Settings**; `machine.config.js` and the CLI never write it, so re-registering keeps it. A conductor can override it ([Conductors](/configuration/project/conductors-and-variants#who-may-assign-this-conductor)). `bakers_user_read`, `bakers_machine_list` and `bakers_conductor_list` show the value ([Tools](/cli/tools)).
+A new machine starts with `forbid`; machines registered before this setting existed were set to `allow`. Only the owner changes it, on the machine's web UI **Settings**; `machine.config.js` and the CLI never write it, so re-registering keeps it. A runner can override it ([Runners](/configuration/project/runners-and-variants#who-may-assign-this-runner)). `bakers_user_read`, `bakers_machine_list` and `bakers_conductor_list` show the value ([Tools](/cli/tools)).
 
 ## Preview-link tunnels
 
@@ -103,7 +103,7 @@ Claude in `system` or [bypass mode](/provision/security/execution#modes) uses yo
 
 ## Secrets file
 
-The conductor reads this machine's model credentials from `~/.bakers/.bakers.env`, beside `machine.config.js` (`BAKERS_HOME` moves both). It reads the file at every start, `bakers conductor once` included. Never commit it to the project's `.bakers/`.
+The runner reads this machine's model credentials from `~/.bakers/.bakers.env`, beside `machine.config.js` (`BAKERS_HOME` moves both). It reads the file at every start, `bakers runner once` included. Never commit it to the project's `.bakers/`.
 
 ```sh
 # ~/.bakers/.bakers.env
@@ -117,10 +117,10 @@ export OPENAI_API_KEY='sk-...'
 | Bad line | The start stops and names the file and line number, never its text. |
 | Config files | Never in `process.env` while config files load: `process.env.X` in `machine.config.js` or `project.config.js` is `undefined`. |
 | Permissions | Only you may read it. A file group or others can read stops the start with `chmod 600 ~/.bakers/.bakers.env` as the fix. A missing file is no error. |
-| Shell wins | A variable exported in the shell that starts the conductor overrides the file, so `( . ~/.bakers/.backer.env; bakers conductor start )` keeps working. To switch, rename that file to `.bakers.env` and `chmod 600` it. |
+| Shell wins | A variable exported in the shell that starts the runner overrides the file, so `( . ~/.bakers/.backer.env; bakers runner start )` keeps working. To switch, rename that file to `.bakers.env` and `chmod 600` it. |
 | Hand-out | Runs get this file's values only if their agent addon declares them; a `*_env` option declares one for its addon: shell, project file, this file. [Env files](/configuration/env-files) layer both. |
 | Redaction | Logs and `bakers agents` name variables and their source file, never values. |
-| Change | A running conductor [restarts itself](/cli/conductor#restart-on-change) on every write, once its runs end, and logs `secrets file changed; restarting conductor`. A file that fails to load restarts and stops nothing, also before a config or upgrade restart: the conductor logs the error with its fix and keeps its last good values. |
+| Change | A running runner [restarts itself](/cli/runner#restart-on-change) on every write, once its runs end, and logs `secrets file changed; restarting runner`. A file that fails to load restarts and stops nothing, also before a config or upgrade restart: the runner logs the error with its fix and keeps its last good values. |
 
 | Addon | Declared variables |
 |---|---|
@@ -145,9 +145,9 @@ passwords, tokens or secret query parameters. SSH permits an optional username a
 port (1–65535), DNS, IPv4 or bracketed IPv6, and no path except `/`. HTTPS permits
 paths, queries and fragments but no username. The maximum length is 2048 characters.
 
-An actual conductor start publishes the address. A manual value takes precedence
+An actual runner start publishes the address. A manual value takes precedence
 over addon discovery; `connection_url: null` explicitly clears it. Omitting the
 field preserves the saved address. Later heartbeats and CLI preflight registrations
 do not change it. Invalid manual addresses are omitted with a warning and disable
-start discovery for that start. If the server refuses the address, the conductor
+start discovery for that start. If the server refuses the address, the runner
 still starts and the saved address stays unchanged. The address is a snapshot, not proof of reachability.

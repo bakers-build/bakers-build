@@ -1,6 +1,6 @@
 # Terminal UI
 
-**The renderer behind `bakers ui`: your work, tickets, runs and conductors in the terminal.**
+**The renderer behind `bakers ui`: your work, tickets, runs and runners in the terminal.**
 
 For anyone who works with bakers.build from a terminal.
 

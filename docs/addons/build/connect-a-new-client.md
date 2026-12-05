@@ -16,7 +16,7 @@ The example expects two commands. Each reads one JSON object from standard input
 | `my-client start --json-stdin` | `{ branch, runId, cwd, command, env }` | Open a terminal in `cwd`, run `command` through its shell with `env` added, then exit 0 once launch is confirmed. |
 | `my-client close --json-stdin` | `{ branch, runId }` | Stop that run's process tree and remove its terminal. Exit 0 when closed or already absent. |
 
-The application owns the terminal after the CLI exits. It remembers the **branch and run ID**, so a fresh addon instance can close the correct terminal after a conductor restart. Repeating `start` for the same run must not create another terminal. Scope that identity to the client's configured bakers.build connection.
+The application owns the terminal after the CLI exits. It remembers the **branch and run ID**, so a fresh addon instance can close the correct terminal after a runner restart. Repeating `start` for the same run must not create another terminal. Scope that identity to the client's configured bakers.build connection.
 
 Pass commands and environment values through stdin, not command-line arguments or logs: they may contain secrets. The client must report failures with a nonzero exit, keep transcripts on disk, and leave the worktree and other runs untouched.
 
@@ -109,20 +109,20 @@ The small `client()` helper sends JSON to the CLI and rejects failed or timed-ou
 
 ## Enable and verify
 
-Make your client's CLI available on the conductor's `PATH`. In the project's `addons` array, replace its previous executor entry with:
+Make your client's CLI available on the runner's `PATH`. In the project's `addons` array, replace its previous executor entry with:
 
 ```js
 { use: './addons/my-client' },
 ```
 
-Keep the existing agents, server and worktree provider: bakers.build already supplies the worktree. If an explicit `executor` setting or machine executor overrides the addon, adjust it as described in [Conductor slots](/addons/slots). Commit the package/configuration, check configuration and restart the conductor:
+Keep the existing agents, server and worktree provider: bakers.build already supplies the worktree. If an explicit `executor` setting or machine executor overrides the addon, adjust it as described in [Runner slots](/addons/slots). Commit the package/configuration, check configuration and restart the runner:
 
 ```sh
 bakers config check --scope project --online
-bakers conductor check
+bakers runner check
 ```
 
-Dispatch a disposable ticket. Its agent should appear in your application, inside the ticket's worktree. Test two runs: finishing one must close only its terminal. Restart the conductor and check cleanup again. An absent terminal is harmless; a failed launch must fail the run, and a failed cleanup must warn. After a timeout, inspect the run in your client before retrying: it may have started.
+Dispatch a disposable ticket. Its agent should appear in your application, inside the ticket's worktree. Test two runs: finishing one must close only its terminal. Restart the runner and check cleanup again. An absent terminal is harmless; a failed launch must fail the run, and a failed cleanup must warn. After a timeout, inspect the run in your client before retrying: it may have started.
 
 The example defines the adapter, not a terminal application. You supply the real CLI and terminal hosting. Restore the previous executor configuration before removing the example package.
 

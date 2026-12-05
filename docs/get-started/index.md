@@ -55,7 +55,7 @@ It asks for the path of an existing Git project (again if the path is no Git rep
 - sets the [permission mode](/provision/security/execution#modes) `system`: agents run unsandboxed and can change anything your user can,
 - connects a bakers.build project: the one linked to your repository, else a new one in group **Quick start**,
 - writes the [setup files](/get-started/connect-a-project#what-setup-writes); for your own project it commits and pushes them to your default branch once,
-- starts the conductor and creates a test ticket.
+- starts the runner and creates a test ticket.
 
 The Advanced setup below adds a sandbox.
 
@@ -97,7 +97,7 @@ Web-only ticket writers skip this.
 
    `bb-init` signs you in, adds your agent and turns on the [sandbox](/agents/permissions-and-isolation): the agent's commands run in its OS sandbox and reach only what its rules allow.
 
-**Done when:** `bakers conductor check` prints `sandbox ok`. Remote or manual setup: [Choose where agents run](/provision/machine).
+**Done when:** `bakers runner check` prints `sandbox ok`. Remote or manual setup: [Choose where agents run](/provision/machine).
 
 ### 2. Set up your project (once) {#set-up-your-project}
 

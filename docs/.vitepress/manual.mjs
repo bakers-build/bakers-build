@@ -1,5 +1,5 @@
 // Shared navigation and rendered-page exclusions for VitePress and its checks.
-export const SRC_EXCLUDE = ["decisions/**", "bakers/**", "conductor/**", "development/**", "drupal-updates/**", "bakers-metrics.md", "node_modules/**"]
+export const SRC_EXCLUDE = ["decisions/**", "bakers/**", "runner/**", "development/**", "drupal-updates/**", "bakers-metrics.md", "node_modules/**"]
 
 export const AREAS = [
   { label: "Get started", link: "/get-started/", icon: "guide" },
@@ -132,7 +132,7 @@ export const SIDEBAR = {
       ["Orca", "/addons/orca"],
       ["Rex", "/addons/rex"],
       ["Git workspace", "/addons/workspace-git"],
-      ["Conductor slots", "/addons/slots"],
+      ["Runner slots", "/addons/slots"],
       ["Tailscale", "/addons/tailscale"],
       ["Docker runtime", "/addons/runtime-docker"],
       ["Bubblewrap runtime", "/addons/runtime-bwrap"],
@@ -182,7 +182,7 @@ export const SIDEBAR = {
       ["Project", "/configuration/project"],
       ["Slot catalogs", "/configuration/slot-catalogs"],
       ["Lifecycle hooks", "/configuration/project/hooks"],
-      ["Conductors and variants", "/configuration/project/conductors-and-variants"],
+      ["Runners and variants", "/configuration/project/runners-and-variants"],
     ]),
     group("Guides", [
       ["Update bakers.build", "/configuration/guides/update-bakers-build"],
@@ -194,7 +194,7 @@ export const SIDEBAR = {
     ]),
     group("CLI reference", [
       ["CLI commands", "/cli/"],
-      ["bakers conductor", "/cli/conductor"],
+      ["bakers runner", "/cli/runner"],
       ["bakers tools", "/cli/tools"],
       ["Billing sheet tools", "/cli/billing-sheet-tools"],
       ["Search tickets with filters", "/cli/ticket-search"],
@@ -205,7 +205,7 @@ export const SIDEBAR = {
   "/cli/": [
     group("CLI reference", [
       ["CLI commands", "/cli/"],
-      ["bakers conductor", "/cli/conductor"],
+      ["bakers runner", "/cli/runner"],
       ["bakers tools", "/cli/tools"],
       ["Billing sheet tools", "/cli/billing-sheet-tools"],
       ["Search tickets with filters", "/cli/ticket-search"],

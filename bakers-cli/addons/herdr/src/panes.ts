@@ -9,7 +9,7 @@
  *
  * AGENT panes only — the executor's per-run tab and its layout panes. NOT the
  * workspace's own open-layout pane: that one is the human's landing pane, and the opt-in unsets `HISTFILE`. See
- * `docs/conductor/node.md` § Agent-pane shell marker.
+ * `docs/runner/node.md` § Agent-pane shell marker.
  */
 export const AGENT_SHELL_ENV: Record<string, string> = {
   BAKERS_AGENT_SHELL: '1',

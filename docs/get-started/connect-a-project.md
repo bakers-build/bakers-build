@@ -51,7 +51,7 @@ To change the defaults later, see [Use your client](/get-started/use-your-client
 
 ## 2. Verify
 
-**Done when:** the skill reports all its checks as passed. It then offers to start the conductor and a first trial ticket.
+**Done when:** the skill reports all its checks as passed. It then offers to start the runner and a first trial ticket.
 
 **Next:** [Run the first ticket](/get-started/run-the-first-ticket).
 

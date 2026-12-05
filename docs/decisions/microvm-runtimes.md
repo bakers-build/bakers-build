@@ -5,7 +5,7 @@
   `runtime-bwrap`, `runtime-docker` and the host. Builds on [run isolation](run-isolation.md): its `sbx` measurements
   ([§4–§6][ri]) and its micro-VM row ([§5][ri5]: Firecracker/Kata "about a second", KVM only, "Kata as
   a Docker runtime reuses `runtime-docker`") are cited here, not measured again. No product code.
-- **Decision (cw, 2026-12-03):** DDEV stays on the host and runs reach it through the conductor
+- **Decision (cw, 2026-12-03):** DDEV stays on the host and runs reach it through the runner
   tools, as under `runtime-docker` ([run isolation §2](run-isolation.md#2-a-ticket-state-inside-a-container-per-run)).
   Docker inside the VM is therefore not required; the *Docker/DDEV inside* column is kept for
   completeness.

@@ -9,7 +9,7 @@ This page compares isolation boundaries in detail. How they combine with agent p
 
 ## Status words
 
-- **Supported**: released integration; native prerequisites checked by `bakers conductor check`. No blanket security/platform guarantee.
+- **Supported**: released integration; native prerequisites checked by `bakers runner check`. No blanket security/platform guarantee.
 - **Experimental**: opt-in on `next`, unreleased as checked on 13 November 2026; may change.
 - **Operator-provided**: you supply the boundary; Bakers does not manage it per run.
 - **Not integrated**: no Bakers backend.
@@ -28,7 +28,7 @@ The model names below describe boundaries, not addon packages or callable tools.
 | Native harness sandbox | Harness-defined actions; Claude shell commands/children | Host | Supported: Claude/Codex/Grok; Not integrated: OpenCode/Pi/Kimi | Scope and read/network restrictions vary |
 | Outer process sandbox | Entire agent and locally started children | Host | Experimental: Bubblewrap runtime addon | Linux, fresh run clone, shared network; Claude prepared only |
 | Container per run | Agent and children in their own container | Host on Linux; engine VM on macOS | Experimental: Docker runtime addon | Claude prepared only; macOS/rewritten allowlist Unverified |
-| Conductor container | Conductor and all runs in one container | Container host | Operator-provided | No automatic separation between those runs |
+| Runner container | Runner and all runs in one container | Container host | Operator-provided | No automatic separation between those runs |
 | gVisor | Container processes behind user-space kernel | User-space kernel backed by host | Not integrated | Compatibility/performance need verification |
 | VM/microVM per run | Run and guest OS | Separate guest | Not integrated | Docker Sandboxes is distinct from ordinary Docker containers |
 | Dedicated VM/host | Entire execution machine | Guest/dedicated host | Operator-provided | No automatic assignment per run |
@@ -42,7 +42,7 @@ Bubblewrap and Linux containers share their host kernel. Mounts, privileges, net
 | Native sandbox | Agent addon maps policy to harness settings | `permissions: 'sandbox'`; satisfy native prerequisites |
 | Outer process sandbox | [Bubblewrap runtime addon](/addons/runtime-bwrap) | Select that machine runtime; example below |
 | Container per run | [Docker runtime addon](/addons/runtime-docker) | Select that machine runtime; Podman CLI configurable, not separately live verified here |
-| Own user, conductor container, dedicated VM/host | Operator provisions the environment | Start the conductor there with scoped credentials |
+| Own user, runner container, dedicated VM/host | Operator provisions the environment | Start the runner there with scoped credentials |
 | MicroVM per run | [microsandbox runtime addon](/addons/runtime-microsandbox) | Select that machine runtime; Linux/KVM, not yet live verified |
 | Another per-run backend | No shipped gVisor backend | [Write a runtime addon](/addons/build/write-a-runtime-addon); implement and verify the boundary yourself |
 
@@ -94,9 +94,9 @@ Release alone does not remove Experimental status. Existing Linux runs provide l
 | microsandbox | Linux/KVM only; needs msb 0.8.4 and a root-created `MSB_HOME`. No live run recorded: the vsock tool route, the secret placeholder, nested mounts, `setpriv` ownership and herdr detection follow the msb docs and are unverified. Only Claude has an installation command for the image. No egress allowlist; default msb limits (1 vCPU, 512 MiB). User hooks fail inside the runtime. |
 | Docker | Only Claude has run preparation and an installation command for the default image; other agents need their own image and remain Unverified. Rewritten allowlist mode has no live check. macOS is untested; host networking cannot reach the host there. User hooks fail inside the runtime. The default image lacks `bwrap`/`socat`: native sandbox mode fails closed and consumes retries unless an operator image supplies the tools and working nested namespaces. |
 
-These runtimes work in a fresh clone of the ticket branch: uncommitted work does not carry over, and only checked commits that change no protected path come back ([isolated Git delivery](/provision/security/shared-settings#isolated-git-delivery)). Conductor tools and project hooks run on the host; under these runtimes each must start in a protected path, but only that entry point is checked. User hooks inside runtimes have separate limits. Read mounts expose contents; write grants allow deletion. Review mounts and credentials.
+These runtimes work in a fresh clone of the ticket branch: uncommitted work does not carry over, and only checked commits that change no protected path come back ([isolated Git delivery](/provision/security/shared-settings#isolated-git-delivery)). Runner tools and project hooks run on the host; under these runtimes each must start in a protected path, but only that entry point is checked. User hooks inside runtimes have separate limits. Read mounts expose contents; write grants allow deletion. Review mounts and credentials.
 
-`bakers conductor check` probes only the host; its runtime warning does not block dispatch. Missing outer prerequisites prevent launch; missing inner prerequisites fail the protected run without switching modes.
+`bakers runner check` probes only the host; its runtime warning does not block dispatch. Missing outer prerequisites prevent launch; missing inner prerequisites fail the protected run without switching modes.
 
 ## Configuration at a glance
 
@@ -106,7 +106,7 @@ Use **`permissions: 'sandbox'`** for native harness policy; `sandbox` is a separ
 
 ## Not covered by any model
 
-The agent can edit/delete granted files, including scripts host tools later execute. A container or VM does not make host execution safe. Review conductor tools, project/Git hooks, Git configuration and worktree automation separately.
+The agent can edit/delete granted files, including scripts host tools later execute. A container or VM does not make host execution safe. Review runner tools, project/Git hooks, Git configuration and worktree automation separately.
 
 Passed credentials remain usable. Scope secrets, network and sockets: a host Docker socket can grant control beyond the container. Cached agent homes are not credential vaults or run separation; private runtime homes are distinct.
 
@@ -116,7 +116,7 @@ Remote MCP and host services enforce their own permissions; allowed requests can
 
 1. For trusted work, inspect `system` policy and tools.
 2. For untrusted tickets, use supported native `sandbox`; check prerequisites and read/network gaps.
-3. For host separation, provision a user, conductor container or VM with scoped credentials. Assess separation between runs independently.
+3. For host separation, provision a user, runner container or VM with scoped credentials. Assess separation between runs independently.
 4. If you explicitly want to evaluate an outer runtime, compare the Experimental limits above. Bubblewrap is the lightweight Linux process boundary; Docker supplies a per-run image and container environment. Neither closes the host-tool execution gap.
 5. For a separate guest kernel per run, a microVM backend is not integrated. Supply and verify that environment yourself.
 

@@ -2,7 +2,7 @@
 
 `bakers tools` lists, describes and calls the bakers.build server's named tools over its MCP endpoint, bound to the same connection `bakers ui` uses. Every tracker operation an agent performs is one of these tools; agents with the bakers.build MCP connector call them natively, everyone else through `bakers tools`.
 
-Inside a conductor run (`BAKERS_CONDUCTOR_URL` and `BAKERS_CONDUCTOR_TOKEN` set), `bakers tools` calls the run's [`bakers` server](/addons/build/tools#site-tools) with the run token and needs no connection config. Only reads, creates and updates of its new tickets leave the run's project. Name a tool plainly (`bakers_ticket_read`); the `tool_api__` wire name works too.
+Inside a runner run (`BAKERS_CONDUCTOR_URL` and `BAKERS_CONDUCTOR_TOKEN` set), `bakers tools` calls the run's [`bakers` server](/addons/build/tools#site-tools) with the run token and needs no connection config. Only reads, creates and updates of its new tickets leave the run's project. Name a tool plainly (`bakers_ticket_read`); the `tool_api__` wire name works too.
 
 `bakers info` prints project and workspace context.
 
@@ -55,7 +55,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `bakers_user_read` | optional `user` (e-mail or username) | You or a teammate: profile, team roles, machines and conductors with `conductor_id` and `assignment` |
+| `bakers_user_read` | optional `user` (e-mail or username) | You or a teammate: profile, team roles, machines and runners with `conductor_id` and `assignment` |
 | `bakers_user_search` | `query` | Users whose full name or username contains `query`, any case |
 | `bakers_workspace_list` | `limit`, `offset` | The workspaces you can reach |
 | `bakers_group_list` | `workspace`; optional `group` | A workspace's groups, or one group's subgroups |
@@ -68,7 +68,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_project_create` | `group`, `name`; optional `teams`, `description`, `repository`, `coder_config` | Create a project |
 | `bakers_project_update` | `project`; `repository` (`url`, `default_branch`, `branch_convention`) or `key` | Change repository or prefix (new tickets only); needs `edit bb_project` or `update own bb_project` |
 | `bakers_environment_create`, `_update`, `_delete` | `project`, `environment`, `name`, `branch`, `base_url` | Manage environments |
-| `bakers_conductor_list` | `project` | A project's conductors with status, `machine` (machine_id), `owner`, `assignment` and `autostart` |
+| `bakers_conductor_list` | `project` | A project's runners with status, `machine` (machine_id), `owner`, `assignment` and `autostart` |
 | `bakers_conductor_update` | `conductor`, `autostart` | Set [daemon](/addons/daemon) autostart; owner only |
 | `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid` | Machines you may view, with `machine_id`, `label`, `connection_url`, `max_parallel`, `current_load`, `assignment` and `daemon` state |
 | `bakers_label_list` | `workspace`; optional `query` | A workspace's labels |
@@ -77,7 +77,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_ticket_search` | `query`, `branch_name` or `filters`/`facets`; optional `project` | Tickets by text, branch or [filters](/cli/ticket-search) |
 | `bakers_ticket_list` | `project` (UUID); `limit`, `offset`; optional `closed` (bool), `sort` (`id` or `-changed`) | Readable tickets, closed ones too, oldest first: `id` (UUID), `identifier`, `title`, `url`, `origin`, `state`, `links` (`uri`, `title`), `labels` (names), `frozen`, `frozen_at` (ISO 8601 or `null`), `parent` (UUID, `null` when unreadable), `closed`, `ticket_type`, `changed` and `active_run` (`id`, `state` or `null`) |
 | `bakers_ticket_create` | `title`, `workflow`, `project`; optional `description`, `type`, `recipe`, `parent`, `branch_name`, `assignee`, `reviewers` (user UUIDs), `blocked_by`, `priority`, `origin` | Create a ticket; returns `title`, `url` and `origin` too. Ineligible people are skipped |
-| `bakers_ticket_update` | `ticket`; any of `title`, `description`, `conductor`, `assignee`, `labels_add`, `labels_remove`, `frozen`, `priority`, `time_estimate`, `origin`, `environments_add`, `referenced_tickets_add`, `reviewers_add`, `reviewers_remove`, `links_add`, `links_remove`, `blocked_by_add`, `blocked_by_remove` | Edit a ticket; omitted values stay, `labels_remove` drops only named labels, `environments_add` and `referenced_tickets_add` only add; `assignee` takes a user UUID or `""`; `priority: 0` and `origin: ""` clear them; a [forbidden](/configuration/project/conductors-and-variants#who-may-assign-this-conductor) `conductor` is refused; closed tickets take only `time_estimate`/`origin` |
+| `bakers_ticket_update` | `ticket`; any of `title`, `description`, `conductor`, `assignee`, `labels_add`, `labels_remove`, `frozen`, `priority`, `time_estimate`, `origin`, `environments_add`, `referenced_tickets_add`, `reviewers_add`, `reviewers_remove`, `links_add`, `links_remove`, `blocked_by_add`, `blocked_by_remove` | Edit a ticket; omitted values stay, `labels_remove` drops only named labels, `environments_add` and `referenced_tickets_add` only add; `assignee` takes a user UUID or `""`; `priority: 0` and `origin: ""` clear them; a [forbidden](/configuration/project/runners-and-variants#who-may-assign-this-runner) `conductor` is refused; closed tickets take only `time_estimate`/`origin` |
 | `bakers_ticket_classify` | `ticket`; `recipe`, `type` or both | Set recipe and type by name |
 | `bakers_ticket_transition` | `ticket`; `state`, `links` or both | Change the state or add links |
 | `bakers_ticket_template_run` | `template` (UUID); optional `title`, `description`, `workflow`, `project`, `conductor`, `labels`, `target_state` | Create a ticket from a ticket template |
@@ -87,7 +87,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_metric_write` | `ticket`, `name`, `rows`; optional `label` | Record a measurement ([Ticket metrics](/skills-and-workflows/ticket-metrics)) |
 | `bakers_run_cancel` | `ticket`, `machine_id` or `runs`, `reason` | Cancel a ticket's active runs, your machine's, or exactly the given `runs` (all or nothing) |
 | `bakers_ticket_restart` | `tickets`, `reason` | Restart tickets as they are now |
-| `bakers_inbox_send` | `ticket`, `message` (e.g. `ports.tunnel`); optional `payload` | Send an addon message to the ticket's conductor, under the same access and payload rules as the web UI, and wait up to 30 s. Returns `id`, `status` (`pending`, `running`, `done` or `failed`) and the Markdown answer `markdown`; `failed` is the addon's answer, a refusal is a tool error |
+| `bakers_inbox_send` | `ticket`, `message` (e.g. `ports.tunnel`); optional `payload` | Send an addon message to the ticket's runner, under the same access and payload rules as the web UI, and wait up to 30 s. Returns `id`, `status` (`pending`, `running`, `done` or `failed`) and the Markdown answer `markdown`; `failed` is the addon's answer, a refusal is a tool error |
 | `bakers_inbox_read` | `message` (the UUID `bakers_inbox_send` returned) | The message's current `status` and `markdown`, without waiting |
 | `bakers_billing_sheet_*`, `bakers_worklog_billing_list`, `bakers_billing_hours` | | [Billing sheets](/cli/billing-sheet-tools) |
 

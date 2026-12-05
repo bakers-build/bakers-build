@@ -6,7 +6,7 @@ An addon can make a project operation available directly from a ticket: request 
 
 The addon declares a **message**: its label, who can request it, any input fields and the operation to run. bakers.build uses that definition to display a button or form in the ticket's message card.
 
-When someone submits the request, the conductor runs the addon's handler with the ticket context and returns an answer. The addon supplies the operation; bakers.build supplies the controls, request status and result display.
+When someone submits the request, the runner runs the addon's handler with the ticket context and returns an answer. The addon supplies the operation; bakers.build supplies the controls, request status and result display.
 
 A message can have its own handler or call a **tool** that agents can also use. This lets people and agents request the same operation through different interfaces.
 
@@ -18,9 +18,9 @@ This example counts staged changes, unstaged changes and untracked files. Ignore
 
 ## Before you start
 
-Use a disposable ticket in a working conductor project, with Git and Node.js on the conductor's machine. You need permission to edit project configuration and restart the conductor. The [addon basics](/addons/build/build-your-first-addon#what-an-addon-is) explain packages, presets and exports.
+Use a disposable ticket in a working runner project, with Git and Node.js on the runner's machine. You need permission to edit project configuration and restart the runner. The [addon basics](/addons/build/build-your-first-addon#what-an-addon-is) explain packages, presets and exports.
 
-The preset supplies two connected capabilities: `tools` declares `git_is_dirty`, and `inbox` describes the ticket button bound to it. bakers.build renders the controls and answer; the JavaScript function runs on the conductor.
+The preset supplies two connected capabilities: `tools` declares `git_is_dirty`, and `inbox` describes the ticket button bound to it. bakers.build renders the controls and answer; the JavaScript function runs on the runner.
 
 ## Create two files
 
@@ -84,7 +84,7 @@ export const inbox = {
 };
 ```
 
-The fixed Git command uses the conductor-supplied `worktreePath`. Callers supply no path or command. Porcelain status has empty output for a clean worktree; any output means dirty. Git errors propagate instead of being mistaken for clean. Cancellation, timeout and output limits bound the command.
+The fixed Git command uses the runner-supplied `worktreePath`. Callers supply no path or command. Porcelain status has empty output for a clean worktree; any output means dirty. Git errors propagate instead of being mistaken for clean. Cancellation, timeout and output limits bound the command.
 
 Handlers run outside the agent's shell sandbox. Review their code before enabling them.
 
@@ -98,7 +98,7 @@ Commit the two files and the configuration change so ticket worktrees receive th
 bakers config check --scope project --online
 ```
 
-Restart the conductor with its normal [start/stop procedure](/cli/conductor). The conductor loads the package and registers the message definition with the server; its handler stays on the worker.
+Restart the runner with its normal [start/stop procedure](/cli/runner). The runner loads the package and registers the message definition with the server; its handler stays on the worker.
 
 ## Call it from the ticket
 
@@ -133,6 +133,6 @@ No arguments are accepted. An ordinary operator shell uses the site's tools and 
 
 ## Remove the example
 
-Remove its configuration entry, restart the conductor, then delete the example package. Existing message history remains. When changing a registered message definition, bump the package version before restarting.
+Remove its configuration entry, restart the runner, then delete the example package. Existing message history remains. When changing a registered message definition, bump the package version before restarting.
 
 Continue with the [tool API](/addons/build/tools) and [message API](/addons/build/messages).

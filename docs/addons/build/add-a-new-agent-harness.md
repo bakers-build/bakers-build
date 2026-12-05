@@ -13,7 +13,7 @@ This example targets `my-agent`, a hypothetical CLI with the contract below. The
 | Transcript | Write the session's transcript to `.my-agent/<id>.log` in that working directory. Flush it before reporting the ticket step complete. |
 | Existing session ID | Reopen that session rather than refusing or creating an unrelated transcript. |
 
-Replace this command and transcript format with your program's actual API when adapting the example. Node.js and your agent executable must be available to the conductor user. Configure its model and authentication in the agent's own settings.
+Replace this command and transcript format with your program's actual API when adapting the example. Node.js and your agent executable must be available to the runner user. Configure its model and authentication in the agent's own settings.
 
 ## The bakers.build API {#the-bakers-api}
 
@@ -27,7 +27,7 @@ The public interfaces are exported from `@bakers-build/conductor/contract`. Java
 | `launchCommand(prompt, run?, workspacePath?, tools?, env?)` | Return the shell command; the executor starts it in the worktree. |
 | `getRunLog(worktreePath, run?)` | Return only the named run's transcript; return `''` when unavailable. |
 | `parseFootprint(log)` | Return usage metrics without throwing on missing or partial logs. |
-| `secretEnv` (optional, on the agent and its plugin) | Names the variables its runs may receive from the [env files](/configuration/env-files) or the conductor's shell. `prepareRun` gets the values in `context.secrets` and reads no env file or `process.env` for them; an undeclared machine-file value never reaches a run. |
+| `secretEnv` (optional, on the agent and its plugin) | Names the variables its runs may receive from the [env files](/configuration/env-files) or the runner's shell. `prepareRun` gets the values in `context.secrets` and reads no env file or `process.env` for them; an undeclared machine-file value never reaches a run. |
 
 The preset registers the harness; it does not start it. During dispatch, bakers.build selects the candidate, constructs the adapter and asks for a launch command. During finalization it reads the transcript and metrics.
 
@@ -114,16 +114,16 @@ bakers config check --scope machine --online
 bakers agents
 ```
 
-Restart the conductor and expect the `my-agent` alias with harness ID `my-agent`. With your CLI installed, dispatch a disposable ticket labelled `agent:my-agent`: check that it receives the prompt, writes the run's transcript and completes the ticket through your normal bakers.build workflow.
+Restart the runner and expect the `my-agent` alias with harness ID `my-agent`. With your CLI installed, dispatch a disposable ticket labelled `agent:my-agent`: check that it receives the prompt, writes the run's transcript and completes the ticket through your normal bakers.build workflow.
 
 ## Limits and responsibilities
 
-This adapter reports zero metrics because the example transcript API supplies no usage data. Implement `parseFootprint` for your program's format to collect them. It does not configure MCP or implement an OS sandbox: the program runs with the conductor user's access. See [run security](/agents/permissions-and-isolation) before enabling a real harness.
+This adapter reports zero metrics because the example transcript API supplies no usage data. Implement `parseFootprint` for your program's format to collect them. It does not configure MCP or implement an OS sandbox: the program runs with the runner user's access. See [run security](/agents/permissions-and-isolation) before enabling a real harness.
 
-The optional `tools` argument is an object with a `url` field: `tools.url` is the run's conductor MCP URL. Its bearer token is provided in `BAKERS_CONDUCTOR_TOKEN`; use your program's MCP configuration mechanism without putting tokens in command arguments or logs. A program that cannot use MCP can call `bakers tools` from its run environment.
+The optional `tools` argument is an object with a `url` field: `tools.url` is the run's runner MCP URL. Its bearer token is provided in `BAKERS_CONDUCTOR_TOKEN`; use your program's MCP configuration mechanism without putting tokens in command arguments or logs. A program that cannot use MCP can call `bakers tools` from its run environment.
 
 An agent that refuses reused session IDs also implements `sessionExists(worktreePath, sessionId)`. bakers.build can then choose a new attempt identity. Transcript lookup must respect `run.attemptFamily`; selecting the newest file in a directory can attach another run's transcript.
 
-Remove the addon/catalog entry and restart the conductor before deleting this package.
+Remove the addon/catalog entry and restart the runner before deleting this package.
 
 Continue with [Add a new client](/addons/build/connect-a-new-client) or the [preset API](/addons/build/addon-api-reference).
