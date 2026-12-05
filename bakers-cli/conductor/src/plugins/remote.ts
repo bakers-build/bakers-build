@@ -67,6 +67,8 @@ export class ConductorTakeoverRequired extends Error {
 export interface ClaimOptions {
   leaseSeconds: number;
   conductorId: string;
+  /** Tickets the server must not claim: held after a dispatch that cannot heal by itself. */
+  excludeTickets?: string[];
 }
 
 export interface ClaimedRun {

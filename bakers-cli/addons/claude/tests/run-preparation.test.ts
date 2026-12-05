@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { type DispatchBlocked, isDispatchBlocked } from '@bakers-build/core';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { prepareClaudeRun } from '../src/run.js';
 
@@ -67,6 +68,27 @@ it('mounts the shared host login instead of a private copy when no run credentia
   expect(out.bindPaths).toEqual([
     { source: realpathSync(host), target: login },
   ]);
+});
+
+it('blocks a run without any credential until the login file appears', async () => {
+  rmSync(join(source, '.credentials.json'));
+  let refusal: unknown;
+  try {
+    prepareClaudeRun(
+      { homePath, workspacePath: '/w/tree', env: {} },
+      source,
+      {},
+    );
+  } catch (err) {
+    refusal = err;
+  }
+  expect(isDispatchBlocked(refusal)).toBe(true);
+  const { message, recheck } = refusal as DispatchBlocked;
+  expect(message).toContain(join(source, '.credentials.json'));
+  expect(message).toMatch(/CLAUDE_CODE_OAUTH_TOKEN/);
+  expect(await recheck()).toBe(false);
+  writeFileSync(join(source, '.credentials.json'), '{"token":"login"}');
+  expect(await recheck()).toBe(true);
 });
 
 it('uses explicit run credentials without copying the host login or OAuth token', () => {

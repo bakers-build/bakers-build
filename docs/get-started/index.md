@@ -4,7 +4,7 @@ bakers.build is a ticket-driven AI software factory: agents work each ticket, a 
 
 ## Quick start {#quick-start}
 
-**You need:** a [bakers.build account](https://app.bakers.build/), [Node.js ≥20.19](https://nodejs.org/en/download), Git, and [Claude Code](/addons/claude#setup) or [Codex](/addons/codex#setup) signed in.
+**You need:** Linux, macOS or Windows through WSL2 ([compatibility](/get-started/compatibility)), a [bakers.build account](https://app.bakers.build/), [Node.js ≥20.19](https://nodejs.org/en/download), Git, and [Claude Code](/addons/claude#setup) or [Codex](/addons/codex#setup) signed in.
 
 1. <span id="install-the-skills"></span>**Add the marketplace:**
 
@@ -67,7 +67,7 @@ The Advanced setup below adds a sandbox.
 
 Web-only ticket writers skip this.
 
-1. **Linux only:** Claude Code's sandbox isolates commands with bubblewrap and filters network access through socat ([sandbox prerequisites](/provision/security/execution#sandbox-prerequisites)). To use the sandbox, install both before you start the agent; it has no `sudo`. macOS needs nothing:
+1. **Linux and WSL2 only:** Claude Code's sandbox isolates commands with bubblewrap and filters network access through socat ([sandbox prerequisites](/provision/security/execution#sandbox-prerequisites)). To use the sandbox, install both before you start the agent; it has no `sudo`. macOS needs nothing:
 
    ```sh
    sudo apt install bubblewrap socat

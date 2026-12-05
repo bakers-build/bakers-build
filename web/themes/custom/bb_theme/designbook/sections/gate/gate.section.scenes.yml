@@ -437,16 +437,16 @@ scenes:
     section: gate
     docs: >-
       The result a signed-in human sees after confirming a terminal sign-in
-      (`/oauth/device?done=confirmed`, DeviceVerificationForm). A `zone` with
-      `align: center` holds an h2 at the h3 step, a faint sentence and the one
-      way on. The prefilled device code on the confirm step is a `text` span at
-      the h3 step.
+      (`/oauth/device?done=confirmed`,
+      `DeviceVerificationForm::buildDoneResult()`). A `zone` with `align:
+      center` holds the h1 at the `page-title` role, a `prose` body that says
+      the device now acts as the reader in their workspaces, with their roles,
+      until it is signed out, and the one way on.
 
 
-      THE MESSAGE OUTRANKS THE MARK. The title reads at the 24px `display` role
-      and the body at the 16px `gate-body` role in the default text colour,
-      under the gate's compact brand: the reader came here to learn whether the
-      sign-in worked, and the page answers that first.
+      THE MESSAGE OUTRANKS THE MARK. Title and body stand in the default text
+      colour under the gate's compact brand: the reader came here to learn
+      whether the sign-in worked, and the page answers that first.
     items:
       - scene: design-system:gate
         with:
@@ -465,7 +465,10 @@ scenes:
                       size: page-title
                   - component: bb_theme:text
                     props:
-                      text: You are signed in. You can return to your terminal.
+                      text: >-
+                        The device is now signed in as you. It can act in your
+                        workspaces with your roles until it is signed out.
+                        Return to your terminal.
                       size: prose
                       tone: default
                   - component: bb_theme:button
@@ -477,8 +480,9 @@ scenes:
     section: gate
     docs: >-
       The denial result of `DeviceVerificationForm::buildDoneResult()`: the same
-      hierarchy as the confirmation, and no action, because there is nowhere
-      this reader asked to go.
+      hierarchy as the confirmation, with a body that says the device was not
+      signed in and got no access, and no action, because there is nowhere this
+      reader asked to go.
     items:
       - scene: design-system:gate
         with:
@@ -497,7 +501,9 @@ scenes:
                       size: page-title
                   - component: bb_theme:text
                     props:
-                      text: You can return to your terminal.
+                      text: >-
+                        The device was not signed in and got no access. You can
+                        close this page.
                       size: prose
                       tone: default
   - name: device sign-in done long name
@@ -506,7 +512,8 @@ scenes:
     docs: >-
       The confirmation with a long display name, one word of which is a single
       unbroken token, previewed so the title is seen wrapping at word boundaries
-      and staying inside the card at 360px.
+      and staying inside the card at 360px. Body and button are those of
+      `device sign-in done`.
     items:
       - scene: design-system:gate
         with:
@@ -527,7 +534,10 @@ scenes:
                       size: page-title
                   - component: bb_theme:text
                     props:
-                      text: You are signed in. You can return to your terminal.
+                      text: >-
+                        The device is now signed in as you. It can act in your
+                        workspaces with your roles until it is signed out.
+                        Return to your terminal.
                       size: prose
                       tone: default
                   - component: bb_theme:button
@@ -598,9 +608,21 @@ scenes:
     group: Gate
     section: gate
     docs: >-
-      The prefilled consent step: the code arrives from the terminal's
-      verification link and is shown as text rather than an input, with the
-      requesting client and the scopes the token will carry.
+      The consent step of `/oauth/device`, opened from the terminal's
+      verification link (`DeviceVerificationForm::buildConsent()` through the
+      presenter `bb-oauth-device-verify.html.twig`). The decision stands
+      centred in its own `gate_form` frame: the `page-title` h1, the sentence
+      naming the client, site, host and account, the prefilled device code with
+      its compare hint, and Confirm / Deny.
+
+
+      The consent details follow start-aligned, because a centred list is hard
+      to scan: the sentence saying the device can do everything the reader can
+      do with their roles, a closed "Your workspaces and roles" collapsible
+      (one gapless zone per workspace, its teams smaller below, then the roles
+      link), a closed "Technical details" collapsible with the requested
+      scopes, and the faint note that only a site administrator can revoke the
+      device yet.
     items:
       - scene: design-system:gate
         with:
@@ -608,52 +630,138 @@ scenes:
             - component: bb_theme:gate_form
               slots:
                 content:
-                  - component: bb_theme:text
+                  - component: bb_theme:gate_form
                     props:
-                      text: Sign in a device
-                      as: h1
-                      size: section-title
+                      tag: div
                       align: center
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: none
                     slots:
                       content:
-                        - component: bb_theme:form_label
-                          slots:
-                            title: Device code
                         - component: bb_theme:text
                           props:
-                            text: ABCD-EFGH
-                            as: span
-                            size: section-title
+                            text: Sign in a device
+                            as: h1
+                            size: page-title
+                        - component: bb_theme:text
+                          props:
+                            text: >-
+                              bakers.build CLI wants to sign in to bakers.build
+                              (app.bakers.build) as Ada Lovelace.
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: none
+                          slots:
+                            content:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: edit-user-code
+                                slots:
+                                  title: Device code
+                              - component: bb_theme:form_input
+                                props:
+                                  name: user_code
+                                  id: edit-user-code
+                                  value: ABCD-EFGH
+                                  required: true
+                              - component: bb_theme:text
+                                props:
+                                  text: Compare with the code in your terminal.
+                                  size: meta
+                                  tone: light
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            direction: row
+                            align: center
+                          slots:
+                            content:
+                              - component: bb_theme:button
+                                props:
+                                  variant: primary
+                                  type: submit
+                                  label: Confirm sign-in
+                              - component: bb_theme:button
+                                props:
+                                  type: submit
+                                  label: Deny
                   - component: bb_theme:text
                     props:
-                      text: bakers.build CLI wants to sign in
-                  - component: bb_theme:text
-                    props:
-                      text: 'Requested access: bb:session'
-                      tone: faint
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: sm
-                      direction: row
-                      align: center
+                      text: >-
+                        If you confirm, the device can do everything you can do
+                        on bakers.build, in your workspaces and teams, with your
+                        roles there.
+                  - component: bb_theme:collapsible
                     slots:
+                      label:
+                        - component: bb_theme:text
+                          props:
+                            text: Your workspaces and roles
+                            as: span
+                            size: meta
+                            tone: faint
                       content:
-                        - component: bb_theme:button
+                        - component: bb_theme:zone
                           props:
-                            variant: primary
-                            type: submit
-                            label: Confirm sign-in
-                        - component: bb_theme:button
+                            inset: none
+                            gap: sm
+                          slots:
+                            content:
+                              - component: bb_theme:zone
+                                props:
+                                  inset: none
+                                  gap: none
+                                slots:
+                                  content:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Workspace Keytec — Lead
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Team Design — Member
+                                        size: meta
+                                        tone: light
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Team Platform — Lead, Owner
+                                        size: meta
+                                        tone: light
+                              - component: bb_theme:zone
+                                props:
+                                  inset: none
+                                  gap: none
+                                slots:
+                                  content:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Workspace Northside — Guest
+                              - component: bb_theme:text
+                                props:
+                                  text: What do these roles mean?
+                                  href: >-
+                                    https://bakers.build/docs/provision/security/access-and-data#roles-and-permissions
+                  - component: bb_theme:collapsible
+                    slots:
+                      label:
+                        - component: bb_theme:text
                           props:
-                            type: submit
-                            label: Deny
-              props:
-                align: center
+                            text: Technical details
+                            as: span
+                            size: meta
+                            tone: faint
+                      content:
+                        - component: bb_theme:text
+                          props:
+                            text: 'Requested scopes: bb:session'
+                            size: meta
+                            tone: faint
+                  - component: bb_theme:text
+                    props:
+                      text: >-
+                        You can't sign this device out yourself yet. Ask a site
+                        administrator to revoke it.
+                      size: meta
+                      tone: faint
   - name: page not found
     group: Gate
     section: gate

@@ -67,7 +67,7 @@ Then('exactly one tab body is present in the document', async ({ page }) => {
   const path = new URL(page.url()).pathname;
   if (path.endsWith('/tickets')) {
     await expect(page.locator('form[id^="views-exposed-form-tickets-team-tickets"]')).toHaveCount(1);
-    await expect(page.locator('[data-component-id="bb_theme:list"]')).toHaveCount(1);
+    await expect(page.locator('[data-component-id="bb_theme:table"]')).toHaveCount(1);
     return;
   }
   // `Runs` is a native Views page (BB-454), shipped empty like `Tickets` — no

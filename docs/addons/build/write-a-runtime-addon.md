@@ -78,3 +78,5 @@ The package name is your addon's name, not a tool name. Use one selected runtime
 Test through the runtime's public methods: private home preparation, declared mounts, command/environment wrapping, tool URL reachability, rejected prerequisites, partial failures and idempotent cleanup. Keep credentials out of recordings. Inspect the shipped `runtime-bwrap` and `runtime-docker` sources/tests plus `conductor/tests/core/conductor-runtime.test.ts` for integration examples.
 
 Then run the **real backend and target agent**: demonstrate allowed work and denied access through file tools and children, successful conductor tool calls, transcript collection, stopping and cleanup. Verify each claimed platform/network mode; CLI stubs, a type check or host preflight are insufficient. Keep unsupported combinations Unverified and document residual limits.
+
+Record the result per platform in the package's `package.json` as `bakers.platforms` (`linux`, `windows`, `macos`, each `supported`, `experimental`, `unverified` or `not-integrated`), and put `<!-- @platforms <package> -->` under the page title; the docs build renders the badges from it.

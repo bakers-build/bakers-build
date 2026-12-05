@@ -1,5 +1,7 @@
 # Docker runtime
 
+<!-- @platforms @bakers-build/addon-runtime-docker -->
+
 **Experimental**, unreleased on `next` (13 November 2026). Review [limits](/agents/isolation-models#experimental-runtimes-known-limits).
 
 `@bakers-build/addon-runtime-docker` fills the [`runtime` slot](/addons/slots#runtime-where-a-run-starts),

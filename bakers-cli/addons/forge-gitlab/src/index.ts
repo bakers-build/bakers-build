@@ -11,6 +11,7 @@ import {
   type ForgeBackend,
   type ForgeBackendFactory,
   type ForgePr,
+  type ForkTarget,
   requestJson,
   requestText,
   tail,
@@ -20,6 +21,7 @@ interface Mr {
   iid: number;
   web_url: string;
   source_branch: string;
+  source_project_id?: number;
   target_branch: string;
   title: string;
   sha: string;
@@ -48,6 +50,15 @@ const factory: ForgeBackendFactory = async (raw, context) => {
   const s = (raw ?? {}) as Record<string, unknown>;
   if (typeof s.project !== 'string' || !s.project.includes('/'))
     throw new Error("project must be the project path, e.g. 'group/repo'");
+  if (
+    s.fork !== undefined &&
+    (typeof s.fork !== 'string' ||
+      !s.fork.includes('/') ||
+      !s.fork.includes('{iid}'))
+  )
+    throw new Error(
+      "fork must be the issue fork path with {iid}, e.g. 'issue/ui_patterns-{iid}'",
+    );
   const base = (
     typeof s.url === 'string' ? s.url : 'https://gitlab.com'
   ).replace(/\/+$/, '');
@@ -120,9 +131,11 @@ const factory: ForgeBackendFactory = async (raw, context) => {
       throw new Error(
         `origin ${issueUrl} is no issue on ${base}; nothing was sent`,
       );
-    const [, path = '', iid = ''] = m;
+    const [, raw = '', iid = ''] = m;
+    const path = decodeURIComponent(raw);
     return {
-      at: projectApi(decodeURIComponent(path)),
+      at: projectApi(path),
+      path,
       iid,
       url: issueUrl.replace(/#.*$/, ''),
     };
@@ -146,6 +159,24 @@ const factory: ForgeBackendFactory = async (raw, context) => {
   };
   const mr = async (iid: number) => (await api(`/merge_requests/${iid}`)) as Mr;
   const q = encodeURIComponent;
+  const openFrom = async (head: string, fork?: ForkTarget) =>
+    (
+      (await api(
+        `/merge_requests?state=opened&source_branch=${q(head)}`,
+      )) as Mr[]
+    ).filter(
+      (m) =>
+        m.source_branch === head &&
+        (!fork || m.source_project_id === fork.projectId),
+    );
+  /** `<iid>-<slug>` as drupal.org names issue branches, at most 60 characters. */
+  const branchFor = (iid: string, title: string) => {
+    const slug = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return `${iid}-${slug || 'issue'}`.slice(0, 60).replace(/-+$/, '');
+  };
 
   const backend: ForgeBackend = {
     id: 'gitlab',
@@ -154,24 +185,91 @@ const factory: ForgeBackendFactory = async (raw, context) => {
       url: `${base}/${s.project}.git`,
       header: `Authorization: Basic ${basic(await token())}`,
     }),
-    findOpenPr: async (head) => {
-      const list = (await api(
-        `/merge_requests?state=opened&source_branch=${q(head)}`,
-      )) as Mr[];
-      const found = list.find((m) => m.source_branch === head);
+    forkTarget: async (issueUrl, title) => {
+      if (typeof s.fork !== 'string') return undefined;
+      let i: { path: string; iid: string };
+      try {
+        i = issue(issueUrl);
+      } catch {
+        // A classic drupal.org issue: its node id names the fork.
+        const m =
+          /^https:\/\/www\.drupal\.org\/project\/([a-z0-9_]+)\/issues\/(\d+)\/?(?:#.*)?$/.exec(
+            issueUrl,
+          );
+        if (!m) return undefined;
+        i = { path: `project/${m[1]}`, iid: m[2] ?? '' };
+      }
+      if (i.path !== s.project) return undefined;
+      const path = s.fork.replaceAll('{iid}', i.iid);
+      const at = projectApi(path);
+      const fork = (await apiAt(at, '', { allow404: true })) as
+        | {
+            id: number;
+            http_url_to_repo: string;
+            forked_from_project?: { path_with_namespace: string };
+          }
+        | undefined;
+      if (!fork)
+        throw new Error(
+          `issue fork ${path} does not exist; create it on the issue page, then run again; nothing was pushed`,
+        );
+      if (fork.forked_from_project?.path_with_namespace !== s.project)
+        throw new Error(
+          `${path} is not forked from ${s.project}; nothing was pushed`,
+        );
+      const found = (
+        (await apiAt(
+          at,
+          `/repository/branches?search=${q(`^${i.iid}-`)}&per_page=100`,
+        )) as { name: string }[]
+      )
+        .map((b) => b.name)
+        .filter((n) => n.startsWith(`${i.iid}-`));
+      const target = {
+        path,
+        projectId: fork.id,
+        branch: found[0] ?? branchFor(i.iid, title),
+        auth: {
+          url: fork.http_url_to_repo,
+          header: `Authorization: Basic ${basic(await token())}`,
+        },
+      };
+      if (found.length > 1) {
+        const withMr: string[] = [];
+        for (const name of found)
+          if ((await openFrom(name, target)).length > 0) withMr.push(name);
+        const [only] = withMr;
+        if (!only || withMr.length !== 1)
+          throw new Error(
+            `issue fork ${path} has several branches for issue ${i.iid} (${found.join(', ')}) and not exactly one with an open MR; keep one, then run again; nothing was pushed`,
+          );
+        return { ...target, branch: only };
+      }
+      return target;
+    },
+    findOpenPr: async (head, fork) => {
+      const [found] = await openFrom(head, fork);
       return found && prOf(found);
     },
-    createPr: async ({ head, base: target, title, body }) =>
+    createPr: async ({ head, base: target, title, body, fork }) =>
       prOf(
-        (await api('/merge_requests', {
-          method: 'POST',
-          body: {
-            source_branch: head,
-            target_branch: target,
-            title,
-            description: body,
+        (await apiAt(
+          fork ? projectApi(fork.path) : project,
+          '/merge_requests',
+          {
+            method: 'POST',
+            body: {
+              source_branch: head,
+              target_branch: target,
+              title,
+              description: body,
+              // A fork's MR is opened on the fork, into the configured project.
+              ...(fork
+                ? { target_project_id: ((await api('')) as { id: number }).id }
+                : {}),
+            },
           },
-        })) as Mr,
+        )) as Mr,
       ),
     updatePr: async (pr, { title, body, base }) =>
       prOf(
@@ -188,9 +286,12 @@ const factory: ForgeBackendFactory = async (raw, context) => {
       )
         .filter((m) => m.target_branch === target)
         .map(prOf),
-    checks: async (ref) => {
+    checks: async (ref, _base, opts) => {
       const by = /^[0-9a-f]{40}$/.test(ref) ? `sha=${ref}` : `ref=${q(ref)}`;
-      const [pipeline] = (await api(
+      // A fork MR's pipelines run in the fork project.
+      const at = opts?.fork ? projectApi(opts.fork.path) : project;
+      const [pipeline] = (await apiAt(
+        at,
         `/pipelines?${by}&order_by=id&sort=desc&per_page=1`,
       )) as {
         id: number;
@@ -210,7 +311,8 @@ const factory: ForgeBackendFactory = async (raw, context) => {
             run_started_at: null,
           },
         ];
-      const jobs = (await api(
+      const jobs = (await apiAt(
+        at,
         `/pipelines/${pipeline.id}/jobs?per_page=100`,
       )) as {
         id: number;
@@ -270,13 +372,16 @@ const factory: ForgeBackendFactory = async (raw, context) => {
       });
     },
     isMerged: async (pr) => (await mr(pr.number)).state === 'merged',
-    jobLog: async (jobId, maxBytes) => {
-      const log = (await api(`/jobs/${jobId}/trace`, {
-        allow404: true,
-        text: true,
-      })) as string | undefined;
+    jobLog: async (jobId, maxBytes, fork) => {
+      const log = (await apiAt(
+        fork ? projectApi(fork.path) : project,
+        `/jobs/${jobId}/trace`,
+        { allow404: true, text: true },
+      )) as string | undefined;
       if (log === undefined)
-        throw new Error(`job ${jobId} is not a job of ${s.project}`);
+        throw new Error(
+          `job ${jobId} is not a job of ${fork?.path ?? s.project}`,
+        );
       return tail(log, maxBytes);
     },
     issueLabels: async (issueUrl) => labelsOf(issue(issueUrl).at),

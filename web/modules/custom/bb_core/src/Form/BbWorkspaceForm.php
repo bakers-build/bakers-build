@@ -8,6 +8,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
+use Drupal\bb_core\Access\WorkspaceTransferAccess;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\RunLog\RunLogPolicy;
 
@@ -29,6 +30,50 @@ final class BbWorkspaceForm extends BbContentEntityFormBase {
         'open' => TRUE,
         'weight' => 0,
         'fields' => ['created', 'changed'],
+      ],
+    ];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function buildForm(array $form, FormStateInterface $form_state): array {
+    $form = parent::buildForm($form, $form_state);
+    if (isset($form['danger_zone']) && $this->entity instanceof BbWorkspaceInterface
+      && WorkspaceTransferAccess::access($this->entity, $this->currentUser())->isAllowed()) {
+      $form['danger_zone']['#slots']['actions']['transfer'] = $this->transferAction($this->entity);
+    }
+    return $form;
+  }
+
+  /**
+   * The danger zone's Transfer row, opening its dialog over the settings.
+   *
+   * @return array<string, mixed>
+   *   The `danger_action` component.
+   */
+  private function transferAction(BbWorkspaceInterface $workspace): array {
+    $url = $workspace->toUrl('transfer-form');
+    $label = (string) $this->t('Transfer workspace');
+    return [
+      '#type' => 'component',
+      '#component' => 'bb_theme:danger_action',
+      '#props' => [
+        'title' => $label,
+        'description' => (string) $this->t('Moves every group, team, project, ticket, member and term into another workspace you own. This workspace stays, empty, until you delete it.'),
+      ],
+      '#slots' => [
+        'action' => [
+          '#type' => 'component',
+          '#component' => 'bb_theme:button',
+          '#attached' => ['library' => ['core/drupal.htmx']],
+          '#props' => [
+            'label' => $label,
+            'href' => $url->toString(),
+            'variant' => 'danger',
+            'attributes' => new Attribute(OverlayTrigger::attributes($url)),
+          ],
+        ],
       ],
     ];
   }

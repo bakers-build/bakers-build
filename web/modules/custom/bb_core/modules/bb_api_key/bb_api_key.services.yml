@@ -72,3 +72,9 @@ services:
     arguments:
       - '@.inner'
       - '@bb_api_key.service_account_manager'
+  # Before the member step (80): the rebound membership is then in place.
+  bb_api_key.workspace_transfer_step:
+    class: Drupal\bb_api_key\WorkspaceTransfer\ServiceAccountStep
+    arguments: ['@entity_type.manager', '@Drupal\bb_api_key\ServiceAccountManager']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 85 }

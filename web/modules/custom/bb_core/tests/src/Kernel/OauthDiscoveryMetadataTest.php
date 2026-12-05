@@ -116,6 +116,53 @@ final class OauthDiscoveryMetadataTest extends KernelTestBase {
   }
 
   /**
+   * Only scopes a browser sign-in can be granted are advertised.
+   *
+   * A dynamically registered client may request every scope in
+   * `scopes_supported`; a scope without `authorization_code` (the
+   * `client_credentials`-only permission ceilings under `bb:session`) fails
+   * that authorize request with `invalid_scope`.
+   */
+  public function testOnlySignInScopesAreAdvertised(): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage('oauth2_scope');
+    $storage->create([
+      'id' => 'bb_session',
+      'name' => 'bb:session',
+      'description' => 'bakers.build session scope.',
+      'umbrella' => TRUE,
+      'grant_types' => [
+        'authorization_code' => ['status' => TRUE],
+        'client_credentials' => ['status' => TRUE],
+      ],
+    ])->save();
+    $storage->create([
+      'id' => 'bb_session_access_content',
+      'name' => 'bb:session:access_content',
+      'description' => 'bakers.build session ceiling — access content',
+      'umbrella' => FALSE,
+      'parent' => 'bb_session',
+      'grant_types' => [
+        'client_credentials' => ['status' => TRUE],
+      ],
+      'granularity_id' => 'permission',
+      'granularity_configuration' => ['permission' => 'access content'],
+    ])->save();
+    $this->config('simple_oauth.settings')->set('scope_provider', 'dynamic')->save();
+
+    $server = $this->serverMetadata()->getServerMetadata()['scopes_supported'];
+    $openid = $this->container->get('simple_oauth_server_metadata.openid_configuration')
+      ->getOpenIdConfiguration()['scopes_supported'];
+
+    foreach (['server metadata' => $server, 'openid configuration' => $openid] as $document => $scopes) {
+      self::assertContains('bb:session', $scopes, $document);
+      self::assertContains('openid', $scopes, $document);
+      self::assertNotContains('bb:session:access_content', $scopes, $document);
+    }
+    $resource = $this->resourceMetadata()->getResourceMetadata()['scopes_supported'];
+    self::assertSame([], array_diff($resource, $server), 'resource metadata advertises a scope no sign-in can get');
+  }
+
+  /**
    * The required grant types are advertised among the supported ones.
    *
    * `authorization_code` and `refresh_token` — the two grants a registered

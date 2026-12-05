@@ -239,6 +239,9 @@ export class DrupalBbRemote implements BbRemote {
           // Server (`ConductorResolverTrait`) narrows to the caller's conductor
           // by conductor_id (legacy machine_id still accepted).
           conductor_id: c.conductorId,
+          ...(c.excludeTickets?.length
+            ? { exclude_tickets: c.excludeTickets }
+            : {}),
           machine_id: c.conductorId,
         },
       },

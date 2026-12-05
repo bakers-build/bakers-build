@@ -9,7 +9,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentRuntimeInfo } from '@bakers-build/conductor/contract';
-import { type ConductorLogger, createRunClone } from '@bakers-build/core';
+import {
+  type ConductorLogger,
+  createRunClone,
+  isDispatchBlocked,
+} from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type BackendDeps, dockerRuntime, shortHash } from '../src/backend.js';
 
@@ -180,7 +184,11 @@ describe('runtime-docker wrap', () => {
 
   it('refuses without a model credential', async () => {
     const rt = dockerRuntime({}, deps({ env: { XDG_CACHE_HOME: cache } }));
-    await expect(rt.wrap(launch({ secrets: {} }))).rejects.toThrow(/fake hint/);
+    const refusal = await rt.wrap(launch({ secrets: {} })).catch((e) => e);
+    expect(refusal.message).toMatch(/fake hint/);
+    // Held, not retried: env files are read at start, so only a restart heals it.
+    expect(isDispatchBlocked(refusal)).toBe(true);
+    expect(await refusal.recheck()).toBe(false);
   });
 
   it('runs the operator image', async () => {

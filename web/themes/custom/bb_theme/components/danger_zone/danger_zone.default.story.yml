@@ -11,3 +11,17 @@ slots:
         label: Delete workspace
         variant: danger
         href: '#'
+  actions:
+    - type: component
+      component: bb_theme:danger_action
+      props:
+        title: Transfer workspace
+        description: Moves everything into another workspace you own. This workspace stays, empty, until you delete it.
+      slots:
+        action:
+          - type: component
+            component: bb_theme:button
+            props:
+              label: Transfer workspace
+              variant: danger
+              href: '#'
