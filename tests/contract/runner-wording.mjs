@@ -17,14 +17,25 @@ const ALLOWED = [
   /\bconductor\.config\.js\b/g,
   /@bakers-build\/conductor\S*/g,
   /register bakers conductor/g,
+  /on bb_ticket with own conductor/g,
   /\S+-conductor\b/g,
   /jsonapi\/\S*/g,
+  // Translation placeholders.
+  /[@%:!]conductor\w*/g,
+  // Config keys in examples, and source paths such as bakers-cli/conductor/src.
+  /^\s*conductors?(?=:)/g,
+  /\bconductor\/(?!\{)\S*/g,
+  // The default variant stem as a selector value.
+  /--runner conductor\b/g,
   // PHP class and namespace names.
   /\S*\\\S*/g,
 ]
 const WORD = /\bconductors?\b/i
+// Stall reason values the API returns.
+const MACHINE_VALUES = new Set(['no conductor', 'conductor no access'])
 
 export function isHit(literal) {
+  if (MACHINE_VALUES.has(literal.trim())) return false
   let rest = literal
   for (const re of ALLOWED) rest = rest.replace(re, '')
   if (!WORD.test(rest)) return false
@@ -47,6 +58,13 @@ assert.equal(isHit('cw-framework-bakers-conductor is online'), false)
 assert.equal(isHit('BbConductorForm'), false)
 assert.equal(isHit('Drupal\\bb_core\\Conductor\\ConductorReaper'), false)
 assert.equal(isHit('The runner'), false)
+assert.equal(isHit('@conductor is enabled.'), false)
+assert.equal(isHit('no conductor'), false)
+assert.equal(isHit('set runtime label on bb_ticket with own conductor'), false)
+assert.equal(isHit('No conductor'), true)
+assert.equal(isHit('  conductors: ['), false)
+assert.equal(isHit('├── conductor/  # the run engine'), false)
+assert.equal(isHit('Open /{workspace}/conductor/{id} now'), true)
 
 // String and comment aware scan of C-like sources (PHP, TS): yields [line, literal] for every
 // string literal, skipping comments.
@@ -136,19 +154,21 @@ const EXCLUDE = [
   /\.install$/,
   /\.post_update\.php$/,
   /(^|\/)skills\//,
+  // Recipe content is user data (labels, comments).
+  /^recipes\/[^/]+\/content\//,
   // The one page that explains the former name and the compatibility alias.
   /^docs\/cli\/runner\.md$/,
 ]
 const MODULES = /^web\/modules\/custom\//
 const THEME = /^web\/themes\/custom\/bb_theme\/(components|templates|designbook)\//
 const CLI_SRC = /^bakers-cli\/(?:[^/]+\/)*src\/.*\.ts$/
-const READ_DOCS = /^(docs\/.*\.md|bakers-cli\/(README|README\.npm|CONFIG)\.md)$/
+const READ_DOCS = /^(docs\/.*\.md|bakers-cli\/(README|README\.npm|CONFIG)\.md|bakers-cli\/addons\/[^/]+\/docs\/.*\.md)$/
 
 function unitsOf(path, src) {
   if (/\.(php|module|inc|theme)$/.test(path) && MODULES.test(path)) return literals(src, { hashComments: true })
-  if (CLI_SRC.test(path)) return literals(src)
+  if (CLI_SRC.test(path) || /^bakers-cli\/addons\/[^/]+\/options\.schema\.json$/.test(path)) return literals(src)
   if (/\.twig$/.test(path) && (MODULES.test(path) || THEME.test(path))) return markupUnits(src)
-  if (/\.ya?ml$/.test(path) && (MODULES.test(path) || THEME.test(path) || path.startsWith('config/sync/'))) return yamlUnits(src)
+  if (/\.ya?ml$/.test(path) && (MODULES.test(path) || THEME.test(path) || /^(config\/sync|recipes)\//.test(path))) return yamlUnits(src)
   if (READ_DOCS.test(path)) return markdownUnits(src)
   return null
 }
