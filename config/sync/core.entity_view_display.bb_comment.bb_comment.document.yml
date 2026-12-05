@@ -1,0 +1,78 @@
+uuid: d47bead5-18af-4b25-9965-34c13f785bd3
+langcode: en
+status: true
+dependencies:
+  config:
+    - bb_core.bb_comment_type.bb_comment
+    - core.entity_view_mode.bb_comment.document
+  module:
+    - display_builder
+third_party_settings:
+  display_builder:
+    profile: default
+    sources:
+      -
+        source_id: component
+        source:
+          component:
+            component_id: 'bb_theme:text'
+            variant_id: null
+            props:
+              as:
+                source_id: select
+                source:
+                  value: span
+              size:
+                source_id: select
+                source:
+                  value: meta
+              tone:
+                source_id: select
+                source:
+                  value: faint
+              text:
+                source_id: 'field_formatter:bb_comment:bb_comment:author_name'
+                source:
+                  type: string
+                  settings: {  }
+                  third_party_settings: {  }
+            slots: {  }
+        node_id: document_author
+      -
+        source_id: component
+        source:
+          component:
+            component_id: 'bb_theme:rich-text'
+            variant_id: null
+            props:
+              clamp:
+                source_id: checkbox
+                source:
+                  value: true
+              clamp_lines:
+                source_id: select
+                source:
+                  value: 5
+              body:
+                source_id: 'field_property:bb_comment:body:processed'
+                source: {  }
+            slots: {  }
+        node_id: document_body
+id: bb_comment.bb_comment.document
+targetEntityType: bb_comment
+bundle: bb_comment
+mode: document
+content: {  }
+hidden:
+  author: true
+  author_color: true
+  author_initials: true
+  author_name: true
+  body: true
+  created: true
+  decided_at: true
+  decided_by: true
+  review_state: true
+  search_api_excerpt: true
+  submitted_at: true
+  type: true

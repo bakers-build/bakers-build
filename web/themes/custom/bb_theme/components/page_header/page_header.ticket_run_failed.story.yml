@@ -1,0 +1,79 @@
+component: "bb_theme:page_header"
+name: "Ticket: Run failed"
+props:
+  title: "Add designbook entity view-mode for bb_ticket"
+  description: "Working · Run failed · Feature · created 5 days ago by Jonas Weber"
+slots:
+  breadcrumb:
+    - type: "component"
+      component: "bb_theme:breadcrumb"
+      props:
+        items:
+          - label: "Bakers Platform"
+            url: "/project/bakers-platform"
+          - label: "Tickets"
+            url: "/project/bakers-platform/tickets"
+          - label: "BB-142"
+  actions:
+    - type: "component"
+      component: "bb_theme:button"
+      props:
+        variant: "neutral"
+        label: "Edit"
+        type: "button"
+    - type: "component"
+      component: "bb_theme:action_menu"
+      props:
+        label: "Actions for BB-142"
+        items:
+          - label: "Write review"
+            url: "#"
+          - label: "Cancel run"
+            url: "#"
+          - label: "Freeze ticket"
+            url: "#"
+          - label: "Add-ons"
+            url: "#"
+          - label: "More settings"
+            url: "#"
+          - label: "Copy link"
+            url: "#"
+          - label: "Cancel ticket"
+            url: "#"
+  subline:
+    - type: "component"
+      component: "bb_theme:badge"
+      props:
+        label: "Working"
+        tone: "neutral"
+        icon: "status-running"
+    - type: "element"
+      tag: "span"
+      value: " "
+      attributes:
+        class: "inline-block w-stack"
+        aria-hidden: "true"
+    - type: "component"
+      component: "bb_theme:badge"
+      props:
+        label: "Run failed"
+        tone: "wait"
+        dot: true
+    - type: "element"
+      tag: "span"
+      value: " "
+      attributes:
+        class: "inline-block w-stack"
+        aria-hidden: "true"
+    - type: "element"
+      tag: "span"
+      value: "Feature · created "
+    - type: "component"
+      component: "bb_theme:time"
+      props:
+        label: "5 days ago"
+        datetime: "2026-11-30T10:00:00+01:00"
+        title: "Mon, 30 Nov 2026, 10:00 CET"
+    - type: "element"
+      tag: "span"
+      value: " by <strong class=\"font-medium text-text\">Jonas Weber</strong>"

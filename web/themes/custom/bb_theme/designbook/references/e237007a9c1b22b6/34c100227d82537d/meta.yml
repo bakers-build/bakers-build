@@ -1,0 +1,152 @@
+{
+  "role": "actual",
+  "source": {
+    "kind": "storybook",
+    "identity": "http://localhost:6006/iframe.html?id=designbook-sections-my-work-scenes--ticket-detail&viewMode=story",
+    "revision": null
+  },
+  "elements": [
+    {
+      "id": "ticket-detail-sidebar",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(5) > div > div:nth-of-type(1)"
+      },
+      "states": [
+        {
+          "name": "default",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 900
+        }
+      ]
+    },
+    {
+      "id": "ticket-detail-header",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(1)"
+      },
+      "states": [
+        {
+          "name": "default",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 900
+        }
+      ]
+    },
+    {
+      "id": "ticket-detail-description",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > section:nth-of-type(1)"
+      },
+      "states": [
+        {
+          "name": "default",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 900
+        }
+      ]
+    },
+    {
+      "id": "ticket-detail-acceptance",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > section:nth-of-type(2)"
+      },
+      "states": [
+        {
+          "name": "default",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 900
+        }
+      ]
+    },
+    {
+      "id": "ticket-detail-runs",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > section:nth-of-type(3)"
+      },
+      "states": [
+        {
+          "name": "default",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 900
+        }
+      ]
+    },
+    {
+      "id": "ticket-detail-documents",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(1) > section:nth-of-type(4)"
+      },
+      "states": [
+        {
+          "name": "default",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 900
+        }
+      ]
+    },
+    {
+      "id": "ticket-detail-inspector",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div:nth-of-type(2) > aside"
+      },
+      "states": [
+        {
+          "name": "default",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 900
+        }
+      ]
+    }
+  ],
+  "prelude_digest": "1dacaf2071d1ce018c4361c290a1dc427342432fb3fcd1c3b0ff4d1c21558943",
+  "assets_dir": "assets"
+}

@@ -2,7 +2,7 @@
 
    `facet`  — a labeled, full-width filter; selection and submission use the same handlers.
    `field`  — the PROPERTY PILL of an add or edit surface: a small rounded outline
-              chip of icon + text, sitting in the `property_row` beneath the text
+              chip of icon + text, sitting in `form`'s pills row beneath the text
               lines. It carries hidden inputs and writes when the form does.
               `prominent` makes ONE pill of a row visually heavier, for a property
               that is not a peer of the others — on the create dialog that is
@@ -138,6 +138,10 @@
   ~ (has_value ? 'Currently ' ~ all_values ~ '.' : 'Nothing is set.')
 ) %}
 {% set is_facet = variant == 'facet' %}
+{#- `save_state` draws the last write as a mark (save-status) before the `status` text;
+    a refusal is invalid exactly as `invalid` is. -#}
+{% set refused = invalid or save_state == 'refused' %}
+{% set has_status = autosave or save_state %}
 {% set use_chips = selected_chips|default(false) %}
 {% set chip_items = selected|default([]) %}
 {#- SERVER SEARCH. With `search_url` the search box stops filtering what was rendered and asks the
@@ -270,37 +274,10 @@
   @scroll.window.capture="reposition()">
   {% if is_facet %}<label for="{{ picker_id }}" class="{{ is_compact ? 'sr-only' : 'block pb-1.5 text-label text-text-light' }}">{{ field_name }}</label>{% endif %}
   {% set trigger_classes = is_facet ? ['flex', 'items-center', 'gap-inline', 'w-full', 'min-h-control', 'px-inline', 'py-inline', 'rounded-xs', 'border', 'border-control-border', 'bg-app', 'text-body', 'text-text', 'text-left', 'cursor-pointer', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'] : trigger_classes %}
-  <button type="button"{{ create_attribute().addClass(trigger_classes|merge(['max-md:min-h-touch', 'max-md:min-w-touch', 'items-center'])) }}
-    id="{{ picker_id }}"
-    data-option-picker-trigger
-    x-ref="trigger"
-    @click="toggle()"
-    :aria-expanded="open ? 'true' : 'false'"
-    role="combobox"
-    aria-haspopup="listbox"
-    aria-expanded="{{ open ? 'true' : 'false' }}"
-    aria-controls="{{ panel }}"
-    aria-label="{{ trigger_aria }}"
-    {%- if autosave %} aria-describedby="{{ picker_id }}__status"{% endif %}
-    {%- if invalid %} aria-invalid="true"{% endif %}
-    title="{{ trigger_title }}">
-    {%- if icon and not is_facet %}<span data-picker-part="icon" class="shrink-0 {{ prominent ? 'text-primary' : 'text-text-light' }}">{{ include('bb_theme:icon', { name: icon, size: 'sm' }, with_context = false) }}</span>{% endif %}
-    {#- The field name. On a pill it is always rendered — beside the value when one is set (C17), and
-        alone when none is. On the inline variant it is left out, because that control sits in a
-        labelled row and the same word twice on one line reads as two fields. #}
-    {%- if field_name is not empty and not is_inline and not is_facet %}
-    <span data-picker-part="field" class="shrink-0 {{ prominent ? 'text-primary/70' : 'text-text-faint' }}">{{ field_name }}</span>
-    {%- if has_value and not use_chips %}<span data-picker-part="separator" class="shrink-0 text-text-faint" aria-hidden="true">·</span>{% endif %}
-    {%- endif %}
-    {%- if has_value and not use_chips %}
-    <span data-picker-part="value" class="min-w-0 truncate {{ value_bound }}">{{ first_value }}</span>
-    {%- if value_count > 1 %}<span data-picker-part="more" class="shrink-0 text-text-light">+{{ value_count - 1 }}</span>{% endif %}
-    {%- elseif not has_value and (is_inline or is_facet or field_name is empty) %}
-    <span data-picker-part="value" class="min-w-0 truncate text-text-light {{ value_bound }}">{{ is_facet ? 'Any' : (field_name is not empty ? field_name : '—') }}</span>
-    {%- endif %}
-    {% if is_facet %}<span class="flex flex-1 justify-end">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
-    {% if is_inline %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
-  </button>
+  {#- Selected chips are additive: the chips come first and the trigger is a round plus that adds one. #}
+  {% set trigger_classes = use_chips and is_inline
+    ? ['inline-flex', 'items-center', 'justify-center', 'align-middle', 'size-6', 'rounded-full', 'border', 'border-control-border', 'bg-app', 'text-text-light', 'cursor-pointer', 'hover:bg-surface-3', 'hover:text-text', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring']
+    : trigger_classes %}
   {%- if use_chips %}
   <span data-option-picker-chips class="inline-flex flex-wrap items-center gap-inline-xs" {%- if chip_items is empty %} hidden{% endif %}>
     {%- for item in chip_items %}
@@ -316,8 +293,41 @@
     {%- endfor %}
   </span>
   {%- endif %}
-  {%- if autosave %}
-  <span id="{{ picker_id }}__status" data-picker-part="status" role="{{ invalid ? 'alert' : 'status' }}"{% if invalid %} data-invalid{% endif %} class="empty:hidden {{ use_chips ? '' : 'ml-inline' }} text-meta text-text-light data-invalid:text-state-attention-ink">{{ status }}</span>
+  <button type="button"{{ create_attribute().addClass(trigger_classes|merge(['max-md:min-h-touch', 'max-md:min-w-touch', 'items-center'])) }}
+    id="{{ picker_id }}"
+    data-option-picker-trigger
+    x-ref="trigger"
+    @click="toggle()"
+    :aria-expanded="open ? 'true' : 'false'"
+    role="combobox"
+    aria-haspopup="listbox"
+    aria-expanded="{{ open ? 'true' : 'false' }}"
+    aria-controls="{{ panel }}"
+    aria-label="{{ trigger_aria }}"
+    {%- if has_status %} aria-describedby="{{ picker_id }}__status"{% endif %}
+    {%- if refused %} aria-invalid="true"{% endif %}
+    title="{{ trigger_title }}">
+    {%- if icon and not is_facet %}<span data-picker-part="icon" class="shrink-0 {{ prominent ? 'text-primary' : 'text-text-light' }}">{{ include('bb_theme:icon', { name: icon, size: 'sm' }, with_context = false) }}</span>{% endif %}
+    {#- The field name. On a pill it is always rendered — beside the value when one is set (C17), and
+        alone when none is. On the inline variant it is left out, because that control sits in a
+        labelled row and the same word twice on one line reads as two fields. #}
+    {%- if field_name is not empty and not is_inline and not is_facet %}
+    <span data-picker-part="field" class="shrink-0 {{ prominent ? 'text-primary/70' : 'text-text-faint' }}">{{ field_name }}</span>
+    {%- if has_value and not use_chips %}<span data-picker-part="separator" class="shrink-0 text-text-faint" aria-hidden="true">·</span>{% endif %}
+    {%- endif %}
+    {%- if has_value and not use_chips %}
+    <span data-picker-part="value" class="min-w-0 truncate {{ value_bound }}">{{ first_value }}</span>
+    {%- if value_count > 1 %}<span data-picker-part="more" class="shrink-0 text-text-light">+{{ value_count - 1 }}</span>{% endif %}
+    {%- elseif not has_value and not use_chips and (is_inline or is_facet or field_name is empty) %}
+    <span data-picker-part="value" class="min-w-0 truncate text-text-light {{ value_bound }}">{{ is_facet ? 'Any' : (field_name is not empty ? field_name : '—') }}</span>
+    {%- endif %}
+    {% if is_facet %}<span class="flex flex-1 justify-end">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
+    {% if use_chips %}<span data-picker-part="add" class="shrink-0" aria-hidden="true">{{ include('bb_theme:icon', { name: 'plus', size: 'sm' }, with_context = false) }}</span>{% elseif is_inline %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
+  </button>
+  {%- if has_status %}
+  {#- With `save_state` the live region is save-status's own, so this span takes no role. -#}
+  <span id="{{ picker_id }}__status" data-picker-part="status"{% if not save_state %} role="{{ refused ? 'alert' : 'status' }}"{% endif %}{% if refused %} data-invalid{% endif %} class="empty:hidden {{ use_chips ? '' : 'ml-inline' }} {{ save_state ? 'inline-flex items-center gap-inline-xs align-middle' : '' }} text-meta text-text-light data-invalid:text-state-attention-ink">
+    {%- if save_state %}{{ include('bb_theme:save-status', { state: save_state }, with_context = false) }}{% endif %}{{ status }}</span>
   {%- endif %}
   {#- Variant alignment is the no-JS default; the behavior fits open menus to the viewport. #}
   <div id="{{ panel }}"

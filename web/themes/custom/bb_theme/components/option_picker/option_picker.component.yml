@@ -7,7 +7,7 @@ description: >-
   A trigger plus an option_list popover, in three variants over ONE component.
   facet is a labeled, full-width list filter. field is the PROPERTY PILL of an
   add or edit surface — a small rounded chip of icon plus text in the
-  property_row beneath the text lines — which carries hidden inputs and writes
+  form's pills row beneath the text lines — which carries hidden inputs and writes
   when the form does; inline makes the displayed value itself the trigger and
   writes on pick, because for a reversible field the pick IS the write. They are
   one component deliberately: the dialog pattern and the inline pattern have to
@@ -178,6 +178,19 @@ props:
         The status is an error: the trigger is marked aria-invalid and the
         status is an alert in the attention ink, the state carried by the
         status's data-invalid attribute.
+    save_state:
+      type: string
+      title: Save state
+      enum:
+        - saving
+        - saved
+        - refused
+      description: >-
+        The last write as a state, rendered with save-status at the start of
+        the status region: a spinner while saving, a check once saved, an error
+        mark when refused. `status` stays the visible text after it, so a
+        refusal names its reason; `refused` marks the field invalid as
+        `invalid` does. Omitted, the region shows `status` alone.
     search_url:
       type: string
       title: Server search URL
@@ -232,7 +245,7 @@ variants:
     title: Field
     description: >-
       The property pill of an add or edit surface — a rounded outline chip of
-      icon plus text in the property_row, carrying hidden inputs; the value is
+      icon plus text in the form's pills row, carrying hidden inputs; the value is
       written when the form is submitted.
   inline:
     title: Inline

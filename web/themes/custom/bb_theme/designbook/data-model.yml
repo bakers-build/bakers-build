@@ -221,6 +221,12 @@ content:
           builder: entity-binding
         teaser:
           builder: entity-binding
+        acceptance:
+          builder: entity-binding
+          label: Acceptance criteria
+        document:
+          builder: entity-binding
+          label: Document
       fields:
         created:
           type: datetime
@@ -3444,6 +3450,10 @@ config:
           plugin: block
         run_latest_summary:
           plugin: block
+        acceptance:
+          plugin: block
+        documents:
+          plugin: block
       view_modes:
         default:
           builder: entity-binding
@@ -3456,6 +3466,12 @@ config:
         run_latest_summary:
           builder: entity-binding
           label: 'Run: latest summary'
+        acceptance:
+          builder: entity-binding
+          label: Acceptance criteria
+        documents:
+          builder: entity-binding
+          label: Documents
       fields:
         rows:
           type: view_rows
@@ -3489,6 +3505,24 @@ config:
           description: 'Drupal empty area: bb_empty, "No ticket summary".'
           required: false
           multiple: false
+        acceptance_rows:
+          type: view_rows
+          title: Acceptance rows
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: the rows of the acceptance display, the newest
+            qualification comment (at most one) in its `acceptance` view mode.
+        documents_rows:
+          type: view_rows
+          title: Document rows
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: the rows of the documents display, the newest spec,
+            plan, test and review comments in their `document` view mode.
     activities:
       title: Activities
       purpose: >-

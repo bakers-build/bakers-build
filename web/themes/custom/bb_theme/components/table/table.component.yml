@@ -569,6 +569,17 @@ props:
                   type: boolean
                   title: Refused
                   description: 'Forwarded to `option_picker`: the `status` is an error.'
+                save_state:
+                  type: string
+                  title: Save state
+                  enum:
+                    - saving
+                    - saved
+                    - refused
+                  description: >-
+                    Forwarded to `option_picker` when set: the last write drawn
+                    as a save-status mark before `status`, which then carries a
+                    refusal's reason.
                 picker_id:
                   type: string
                   title: Picker id

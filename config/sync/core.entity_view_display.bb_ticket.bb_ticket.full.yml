@@ -88,7 +88,7 @@ third_party_settings:
                               -
                                 source_id: token
                                 source:
-                                  value: About
+                                  value: Description
                                 node_id: zone_about_heading
                           content:
                             sources:
@@ -138,7 +138,42 @@ third_party_settings:
                               -
                                 source_id: token
                                 source:
-                                  value: 'Run history'
+                                  value: 'Acceptance criteria'
+                                node_id: zone_acceptance_heading
+                          content:
+                            sources:
+                              -
+                                source_id: block
+                                source:
+                                  plugin_id: 'views_block:ticket_comments-acceptance'
+                                node_id: zone_acceptance_list
+                    node_id: zone_acceptance
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:zone'
+                        variant_id: null
+                        props:
+                          inset:
+                            source_id: select
+                            source:
+                              value: none
+                          gap:
+                            source_id: select
+                            source:
+                              value: sm
+                          columns:
+                            source_id: select
+                            source:
+                              value: 1
+                        slots:
+                          heading:
+                            sources:
+                              -
+                                source_id: token
+                                source:
+                                  value: Runs
                                 node_id: zone_runs_heading
                           actions:
                             sources:
@@ -156,6 +191,41 @@ third_party_settings:
                                   plugin_id: 'views_block:ticket_runs-ticket_runs'
                                 node_id: zone_runs_list
                     node_id: zone_runs
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:zone'
+                        variant_id: null
+                        props:
+                          inset:
+                            source_id: select
+                            source:
+                              value: none
+                          gap:
+                            source_id: select
+                            source:
+                              value: sm
+                          columns:
+                            source_id: select
+                            source:
+                              value: 1
+                        slots:
+                          heading:
+                            sources:
+                              -
+                                source_id: token
+                                source:
+                                  value: Documents
+                                node_id: zone_documents_heading
+                          content:
+                            sources:
+                              -
+                                source_id: block
+                                source:
+                                  plugin_id: 'views_block:ticket_comments-documents'
+                                node_id: zone_documents_list
+                    node_id: zone_documents
                   -
                     source_id: component
                     source:

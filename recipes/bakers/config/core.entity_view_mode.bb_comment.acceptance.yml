@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_comment.acceptance
+label: 'Acceptance criteria'
+description: 'The comment as the acceptance criteria zone of the ticket detail.'
+targetEntityType: bb_comment
+cache: true
