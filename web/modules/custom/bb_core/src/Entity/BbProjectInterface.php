@@ -103,4 +103,19 @@ interface BbProjectInterface extends BbContentEntityInterface {
    */
   public function allocateNextNumber(): int;
 
+  /**
+   * Reserves a given ticket number, as an import keeps its source number.
+   *
+   * Under the same row lock as allocateNextNumber(), raises `next_number` to
+   * at least the number plus one.
+   *
+   * @param int $number
+   *   The number, 1 or more.
+   *
+   * @throws \InvalidArgumentException
+   *   When the number is below 1 or a ticket of the project holds it; the
+   *   message names that ticket.
+   */
+  public function claimNumber(int $number): void;
+
 }

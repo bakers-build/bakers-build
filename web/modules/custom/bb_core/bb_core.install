@@ -95,3 +95,16 @@ function bb_core_update_11005(): void {
     }
   }
 }
+
+/**
+ * Installs the ticket import audit fields.
+ */
+function bb_core_update_11006(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_ticket');
+  foreach (['imported_by', 'imported_at', 'imported_author'] as $field) {
+    if ($manager->getFieldStorageDefinition($field, 'bb_ticket') === NULL) {
+      $manager->installFieldStorageDefinition($field, 'bb_ticket', 'bb_core', $definitions[$field]);
+    }
+  }
+}

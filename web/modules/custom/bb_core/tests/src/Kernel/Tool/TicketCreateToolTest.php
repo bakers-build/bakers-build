@@ -554,4 +554,33 @@ final class TicketCreateToolTest extends BakersToolTestBase {
     return $outsider;
   }
 
+  /**
+   * The create tool takes no time, state, author or number.
+   */
+  public function testCreateIgnoresImportInputs(): void {
+    $this->project->set('key', 'TC')->save();
+    $other = $this->account('other-author');
+    $result = $this->runTool('bakers_ticket_create', [
+      'title' => 'Backdated',
+      'workflow' => 'bb_work',
+      'project' => $this->project->uuid(),
+      'created' => '2020-01-02T03:04:05+00:00',
+      'changed' => '2020-01-02T03:04:05+00:00',
+      'state' => 'done',
+      'author' => $other->getAccountName(),
+      'number' => 1945,
+    ]);
+    if (!$result->isSuccess()) {
+      self::assertSame(0, (int) $this->container->get('entity_type.manager')->getStorage('bb_ticket')->getQuery()->accessCheck(FALSE)->count()->execute());
+      return;
+    }
+    $stored = $this->container->get('entity.repository')->loadEntityByUuid('bb_ticket', $result->getContextValues()['id']);
+    self::assertInstanceOf(BbTicketInterface::class, $stored);
+    self::assertSame('qualification', $stored->get('state')->value);
+    self::assertGreaterThanOrEqual(\Drupal::time()->getRequestTime(), (int) $stored->get('created')->value);
+    self::assertSame((int) $this->actor->id(), (int) $stored->get('owner_user_id')->target_id);
+    self::assertNotSame('TC-1945', $stored->getIdentifier());
+    self::assertTrue($stored->get('imported_at')->isEmpty());
+  }
+
 }

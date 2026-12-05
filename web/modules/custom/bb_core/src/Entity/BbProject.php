@@ -362,4 +362,42 @@ final class BbProject extends BbContentEntityBase implements BbProjectInterface,
     }
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public function claimNumber(int $number): void {
+    if ($number < 1) {
+      throw new \InvalidArgumentException(sprintf('Ticket number %d must be 1 or more.', $number));
+    }
+    $database = \Drupal::database();
+    $transaction = $database->startTransaction();
+    try {
+      $select = $database->select('bb_project', 'p');
+      $select->fields('p', ['next_number']);
+      $select->condition('id', $this->id());
+      $select->forUpdate();
+      $next = (int) $select->execute()->fetchField();
+      $holder = $database->select('bb_ticket', 't')
+        ->fields('t', ['identifier'])
+        ->condition('project_id', $this->id())
+        ->condition('number', $number)
+        ->range(0, 1)
+        ->execute()
+        ->fetchField();
+      if ($holder !== FALSE) {
+        throw new \InvalidArgumentException(sprintf('Ticket number %d is taken in project %s by %s.', $number, $this->getKey(), $holder));
+      }
+      if ($next <= $number) {
+        $database->update('bb_project')
+          ->fields(['next_number' => $number + 1])
+          ->condition('id', $this->id())
+          ->execute();
+      }
+    }
+    catch (\Exception $e) {
+      $transaction->rollBack();
+      throw $e;
+    }
+  }
+
 }

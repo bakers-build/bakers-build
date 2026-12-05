@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_activity\Hook;
 
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\bb_activity\Activity\ActivityKindManager;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -29,6 +30,10 @@ final class ActivityTriggerHooks {
    */
   #[Hook('entity_insert')]
   public function entityInsert(EntityInterface $entity): void {
+    // An imported ticket's insert is history, not news.
+    if ($entity instanceof FieldableEntityInterface && $entity->hasField('imported_at') && !$entity->get('imported_at')->isEmpty()) {
+      return;
+    }
     $this->kinds->trigger($entity->getEntityTypeId() . ':insert', ['entity' => $entity]);
   }
 

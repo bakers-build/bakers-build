@@ -34,6 +34,10 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
     'target_branch',
     'frozen_at',
     'template_id',
+    'created',
+    'imported_by',
+    'imported_at',
+    'imported_author',
   ];
 
   /**

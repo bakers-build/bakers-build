@@ -183,18 +183,25 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
    * serialises concurrent saves so numbers stay distinct and gapless; the empty
    * guard makes it idempotent, so re-saves never reallocate or renumber. When
    * the ticket has no project (or the project has no key) the identifier keeps
-   * the default-callback value and no number is drawn.
+   * the default-callback value and no number is drawn. A new ticket with a
+   * given number (an import) claims that number instead, or fails when the
+   * project already holds it.
    */
   private function allocateNumber(): void {
     $project = $this->get('project_id')->entity;
-    if (!$this->get('number')->isEmpty()
-      || !$project instanceof BbProjectInterface
-      || $project->getKey() === '') {
+    if (!$project instanceof BbProjectInterface || $project->getKey() === '') {
       return;
+    }
+    $given = $this->get('number')->isEmpty() ? NULL : (int) $this->get('number')->value;
+    if ($given !== NULL && !$this->isNew()) {
+      return;
+    }
+    if ($given !== NULL) {
+      $project->claimNumber($given);
     }
     // The project owns the counter and the FOR UPDATE row lock that keeps
     // concurrent allocations distinct; the ticket only freezes the result.
-    $next = $project->allocateNextNumber();
+    $next = $given ?? $project->allocateNextNumber();
     $this->set('number', $next);
     $this->set('identifier', $project->getKey() . '-' . $next);
   }
@@ -592,6 +599,16 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
       ->setDisplayConfigurable('view', TRUE)
       ->setDisplayOptions('form', ['type' => 'entity_reference_autocomplete_tags', 'weight' => 15])
       ->setDisplayOptions('view', ['type' => 'entity_reference_label', 'label' => 'above', 'weight' => 15]);
+    // Import audit, set by the import tool only; server-derived for clients.
+    $fields['imported_by'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Imported by'))
+      ->setSetting('target_type', 'user');
+    $fields['imported_at'] = BaseFieldDefinition::create('timestamp')
+      ->setLabel(new TranslatableMarkup('Imported at'));
+    $fields['imported_author'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Imported author'))
+      ->setDescription(new TranslatableMarkup('The original author when they are not a member of the workspace.'))
+      ->setSetting('max_length', 255);
     return $fields;
   }
 
