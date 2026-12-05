@@ -11,7 +11,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RuntimeLaunch } from '@bakers-build/conductor/contract';
-import { createRunClone, type RunClone } from '@bakers-build/core';
+import {
+  createRunClone,
+  isDispatchBlocked,
+  type RunClone,
+} from '@bakers-build/core';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { type MicrosandboxDeps, microsandboxRuntime } from '../src/backend.js';
 
@@ -222,9 +226,13 @@ it('keeps the model credential out of the VM: msb gets a secret placeholder', as
 });
 
 it('refuses an agent whose model credential is missing', async () => {
-  await expect(
-    launch(host({ msbImages: '0.0.1-abc-x' }), { modelApi: claudeApi }),
-  ).rejects.toThrow(/set ANTHROPIC_API_KEY/);
+  const refusal = await launch(host({ msbImages: '0.0.1-abc-x' }), {
+    modelApi: claudeApi,
+  }).catch((e) => e);
+  expect(refusal.message).toMatch(/set ANTHROPIC_API_KEY/);
+  // Held, not retried: env files are read at start, so only a restart heals it.
+  expect(isDispatchBlocked(refusal)).toBe(true);
+  expect(await refusal.recheck()).toBe(false);
 });
 
 it('loads the runtime-docker image into msb once, without any registry pull', async () => {

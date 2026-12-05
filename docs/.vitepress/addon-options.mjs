@@ -99,8 +99,42 @@ export function optionsTable(pkg, { page, load = loadSchema }) {
   ].join('\n')
 }
 
+// `<!-- @platforms @bakers-build/addon-<name> -->` becomes one badge per platform from the addon's
+// package.json `bakers.platforms`; the color follows the status, so equal statuses look equal.
+const PLATFORMS_DIRECTIVE = /^<!-- @platforms (\S+) -->$/gm
+const STATUSES = {
+  supported: ['tip', 'Supported'],
+  experimental: ['warning', 'Experimental'],
+  unverified: ['info', 'Unverified'],
+  'not-integrated': ['danger', 'Not integrated'],
+}
+const PLATFORMS = [
+  ['linux', 'Linux'],
+  ['windows', 'Windows (WSL2)', '/get-started/compatibility#windows-through-wsl2'],
+  ['macos', 'macOS'],
+]
+
+export function loadPackage(ref, root = REPO) {
+  const addon = ref.match(/^@bakers-build\/addon-([\w-]+)$/)
+  if (!addon) throw new Error(`addon-options: no package for ${ref}`)
+  return JSON.parse(readFileSync(new URL(`bakers-cli/addons/${addon[1]}/package.json`, root), 'utf8'))
+}
+
+export function platformBadges(pkg, { page, loadPackage: load = loadPackage }) {
+  const platforms = load(pkg)?.bakers?.platforms
+  if (!platforms) throw new Error(`${page}: ${pkg} has no bakers.platforms in its package.json`)
+  return PLATFORMS.map(([key, label, link]) => {
+    const status = STATUSES[platforms[key]]
+    if (!status) throw new Error(`${page}: ${pkg} bakers.platforms.${key} is ${JSON.stringify(platforms[key])}; use one of ${Object.keys(STATUSES).join(', ')}`)
+    const badge = `<Badge type="${status[0]}" text="${label}: ${status[1]}" />`
+    return link ? `[${badge}](${link})` : badge
+  }).join(' ')
+}
+
 export const expandOptions = (markdown, options) =>
-  markdown.replace(DIRECTIVE, (_, pkg) => optionsTable(pkg, options))
+  markdown
+    .replace(DIRECTIVE, (_, pkg) => optionsTable(pkg, options))
+    .replace(PLATFORMS_DIRECTIVE, (_, pkg) => platformBadges(pkg, options))
 
 // buildEnd (config.mts): each page's Markdown, options expanded, beside its HTML at `<page>.md`,
 // so skills read the full text instead of a summarised fetch.

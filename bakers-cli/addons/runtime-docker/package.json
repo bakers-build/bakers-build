@@ -29,5 +29,12 @@
     "@bakers-build/conductor": "workspace:^",
     "@bakers-build/core": "workspace:^",
     "typescript": "^5.9.0"
+  },
+  "bakers": {
+    "platforms": {
+      "linux": "experimental",
+      "windows": "unverified",
+      "macos": "unverified"
+    }
   }
 }

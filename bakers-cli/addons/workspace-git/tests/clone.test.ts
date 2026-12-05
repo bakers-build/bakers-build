@@ -12,7 +12,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ConductorFileConfig } from '@bakers-build/conductor/contract';
-import { loadRunClone } from '@bakers-build/core';
+import {
+  type DispatchBlocked,
+  isDispatchBlocked,
+  loadRunClone,
+} from '@bakers-build/core';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { GitWorkspace, gitWorkspace } from '../src/index.js';
 
@@ -225,6 +229,34 @@ it('refuses to turn a run clone with uncommitted work into a worktree', async ()
   ).rejects.toThrow(/uncommitted work/);
   expect(readFileSync(join(cloned.path, 'pending'), 'utf8')).toBe('unsaved');
   expect(loadRunClone(cloned.path)).toBeDefined();
+});
+
+it('names the changed files and both ways out, and rechecks until the clone is clean', async () => {
+  const workspace = new GitWorkspace({ root });
+  const cloned = await workspace.ensure('GL-9', 'feat/gl-9', undefined, {
+    clone: true,
+  });
+  writeFileSync(join(cloned.path, 'pending'), 'unsaved');
+
+  const refusal = await workspace
+    .ensure('GL-9', 'feat/gl-9', undefined, { clone: false })
+    .catch((err: unknown) => err);
+  expect(isDispatchBlocked(refusal)).toBe(true);
+  const message = (refusal as Error).message;
+  expect(message.split('\n')[0]).toBe(
+    `run clone: ${cloned.path} has uncommitted work`,
+  );
+  expect(message).toContain('pending');
+  expect(message).toMatch(/commit/);
+  expect(message).toContain(
+    `discard it (git -C ${cloned.path} checkout . && git -C ${cloned.path} clean -fd)`,
+  );
+  const { recheck } = refusal as DispatchBlocked;
+  expect(await recheck()).toBe(false);
+
+  git(cloned.path, 'checkout', '.');
+  git(cloned.path, 'clean', '-fd');
+  expect(await recheck()).toBe(true);
 });
 
 it('clones only under an isolating runtime', async () => {

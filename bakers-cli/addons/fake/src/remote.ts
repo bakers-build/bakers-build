@@ -356,8 +356,15 @@ export class FakeBbRemote implements BbRemote {
     });
   }
 
-  async claimNext(_claim: ClaimOptions): Promise<ClaimedRun | null> {
-    return this.queue.shift() ?? null;
+  /** Every claim request, in order. */
+  readonly claims: ClaimOptions[] = [];
+
+  async claimNext(claim: ClaimOptions): Promise<ClaimedRun | null> {
+    this.claims.push(claim);
+    const at = this.queue.findIndex(
+      (r) => !claim.excludeTickets?.includes(r.ticketUuid),
+    );
+    return at < 0 ? null : (this.queue.splice(at, 1)[0] ?? null);
   }
 
   async getTicket(ticketUuid: string): Promise<Ticket> {
