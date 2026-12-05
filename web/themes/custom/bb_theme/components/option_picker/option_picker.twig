@@ -270,6 +270,25 @@
   @scroll.window.capture="reposition()">
   {% if is_facet %}<label for="{{ picker_id }}" class="{{ is_compact ? 'sr-only' : 'block pb-1.5 text-label text-text-light' }}">{{ field_name }}</label>{% endif %}
   {% set trigger_classes = is_facet ? ['flex', 'items-center', 'gap-inline', 'w-full', 'min-h-control', 'px-inline', 'py-inline', 'rounded-xs', 'border', 'border-control-border', 'bg-app', 'text-body', 'text-text', 'text-left', 'cursor-pointer', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'] : trigger_classes %}
+  {#- Selected chips are additive: the chips come first and the trigger is a round plus that adds one. #}
+  {% set trigger_classes = use_chips and is_inline
+    ? ['inline-flex', 'items-center', 'justify-center', 'align-middle', 'size-6', 'rounded-full', 'border', 'border-control-border', 'bg-app', 'text-text-light', 'cursor-pointer', 'hover:bg-surface-3', 'hover:text-text', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring']
+    : trigger_classes %}
+  {%- if use_chips %}
+  <span data-option-picker-chips class="inline-flex flex-wrap items-center gap-inline-xs" {%- if chip_items is empty %} hidden{% endif %}>
+    {%- for item in chip_items %}
+    <span data-option-picker-chip data-value="{{ item.value }}" class="inline-flex items-center gap-inline-xs h-6 max-w-40 px-1.5 rounded-full border border-control-border bg-app text-meta">
+      <span class="min-w-0 truncate" title="{{ item.label }}">{{ item.label }}</span>
+      <button type="button"
+        data-option-picker-chip-remove
+        class="shrink-0 text-text-faint hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        aria-label="Remove {{ item.label }} from {{ field_name|default('selection') }}">
+        {{ include('bb_theme:icon', { name: 'x-circle', size: 'sm' }, with_context = false) }}
+      </button>
+    </span>
+    {%- endfor %}
+  </span>
+  {%- endif %}
   <button type="button"{{ create_attribute().addClass(trigger_classes|merge(['max-md:min-h-touch', 'max-md:min-w-touch', 'items-center'])) }}
     id="{{ picker_id }}"
     data-option-picker-trigger
@@ -295,27 +314,12 @@
     {%- if has_value and not use_chips %}
     <span data-picker-part="value" class="min-w-0 truncate {{ value_bound }}">{{ first_value }}</span>
     {%- if value_count > 1 %}<span data-picker-part="more" class="shrink-0 text-text-light">+{{ value_count - 1 }}</span>{% endif %}
-    {%- elseif not has_value and (is_inline or is_facet or field_name is empty) %}
+    {%- elseif not has_value and not use_chips and (is_inline or is_facet or field_name is empty) %}
     <span data-picker-part="value" class="min-w-0 truncate text-text-light {{ value_bound }}">{{ is_facet ? 'Any' : (field_name is not empty ? field_name : '—') }}</span>
     {%- endif %}
     {% if is_facet %}<span class="flex flex-1 justify-end">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
-    {% if is_inline %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
+    {% if use_chips %}<span data-picker-part="add" class="shrink-0" aria-hidden="true">{{ include('bb_theme:icon', { name: 'plus', size: 'sm' }, with_context = false) }}</span>{% elseif is_inline %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
   </button>
-  {%- if use_chips %}
-  <span data-option-picker-chips class="inline-flex flex-wrap items-center gap-inline-xs" {%- if chip_items is empty %} hidden{% endif %}>
-    {%- for item in chip_items %}
-    <span data-option-picker-chip data-value="{{ item.value }}" class="inline-flex items-center gap-inline-xs h-6 max-w-40 px-1.5 rounded-full border border-control-border bg-app text-meta">
-      <span class="min-w-0 truncate" title="{{ item.label }}">{{ item.label }}</span>
-      <button type="button"
-        data-option-picker-chip-remove
-        class="shrink-0 text-text-faint hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-        aria-label="Remove {{ item.label }} from {{ field_name|default('selection') }}">
-        {{ include('bb_theme:icon', { name: 'x-circle', size: 'sm' }, with_context = false) }}
-      </button>
-    </span>
-    {%- endfor %}
-  </span>
-  {%- endif %}
   {%- if autosave %}
   <span id="{{ picker_id }}__status" data-picker-part="status" role="{{ invalid ? 'alert' : 'status' }}"{% if invalid %} data-invalid{% endif %} class="empty:hidden {{ use_chips ? '' : 'ml-inline' }} text-meta text-text-light data-invalid:text-state-attention-ink">{{ status }}</span>
   {%- endif %}

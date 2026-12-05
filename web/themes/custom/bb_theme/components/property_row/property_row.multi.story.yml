@@ -1,39 +1,45 @@
-component: bb_theme:property_row
-name: Multi
-variant: multi
+component: "bb_theme:property_row"
+name: "Multi"
+variant: "multi"
 props:
-  label: Labels
-  kind: multi
+  label: "Labels"
+  kind: "multi"
   editable: true
 slots:
   value:
-    - type: component
-      component: bb_theme:property_pill
+    - type: "component"
+      component: "bb_theme:option_picker"
       props:
-        label: Labels
-        picker_id: story-property-row-labels
+        variant: "inline"
+        label: "Labels"
+        id: "story-property-row-labels"
         open: false
         multiple: true
+        selected_chips: true
+        value_labels:
+          - "backend"
+          - "designbook"
+        selected:
+          - value: "1"
+            label: "backend"
+          - value: "2"
+            label: "designbook"
         values:
           - "1"
           - "2"
+      slots:
         options:
-          - value: "1"
-            label: backend
-            selected: true
-          - value: "2"
-            label: designbook
-            selected: true
-          - value: "3"
-            label: frontend
-            selected: false
-        selected_chips: true
-        value_labels:
-          - backend
-          - designbook
-        selected:
-          - value: "1"
-            label: backend
-          - value: "2"
-            label: designbook
-        aria_label: Change labels. Currently backend, designbook.
+          - type: "component"
+            component: "bb_theme:option_list"
+            props:
+              multiple: true
+              options:
+                - value: "1"
+                  label: "backend"
+                  selected: true
+                - value: "2"
+                  label: "designbook"
+                  selected: true
+                - value: "3"
+                  label: "frontend"
+                  selected: false
