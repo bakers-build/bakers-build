@@ -1,0 +1,32 @@
+{# One inspector property: a faint label column beside its value, no divider.
+   `kind` sets the value layout — an inline picker (value plus chevron), plain or mono text, label over a
+   long value (`stacked`), or several wrapping values (`multi`). The label
+   column reuses the plain list's label width and row height, so a property
+   row lines up with the plain list rows of the same inspector. An editable
+   value shows its edit affordance on hover; the save status sits after the
+   value and a refusal reason sits under the value column. #}
+{% set kind = kind|default('select') %}
+{% set status = status|default('none') %}
+{% set stacked = kind == 'stacked' %}
+{% set value_classes = [
+  'flex', 'min-w-0', 'flex-1', 'items-center', 'gap-inline-xs',
+  kind == 'multi' ? 'flex-wrap' : 'flex-nowrap',
+  kind in ['text', 'mono', 'stacked'] ? 'text-body text-text wrap-anywhere' : '',
+  kind == 'mono' ? 'font-mono' : '',
+  editable|default(false) ? 'rounded-xs transition-colors duration-fast hover:bg-surface-2' : '',
+]|filter(c => c) %}
+<div{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-col', 'gap-y-inline-xs', 'py-inline-xs']) }} data-kind="{{ kind }}"{% if editable %} data-editable{% endif %}>
+  <div class="{{ stacked ? 'flex flex-col gap-y-inline-xs' : 'flex items-center gap-x-inline min-h-list-plain-row-height' }}">
+    <span class="{{ stacked ? '' : 'w-list-plain-label-width shrink-0 leading-6 whitespace-nowrap' }} text-body text-text-faint">{{ label }}</span>
+    <div class="{{ value_classes|join(' ') }}">
+      {%- if value %}{{ value }}{% endif -%}
+      {%- if status != 'none' %}{{ include('bb_theme:save_status', { state: status, label: status == 'refused' and message ? message : null }|filter(v => v is not null), with_context = false) }}{% endif -%}
+    </div>
+  </div>
+  {%- if status == 'refused' and message %}
+  <div class="flex gap-x-inline">
+    {%- if not stacked %}<span class="w-list-plain-label-width shrink-0" aria-hidden="true"></span>{% endif %}
+    <p class="m-0 text-meta text-state-unassigned-ink">{{ message }}</p>
+  </div>
+  {%- endif %}
+</div>

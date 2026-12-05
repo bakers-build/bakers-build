@@ -1,0 +1,25 @@
+(
+  $fields := $;
+  [
+    {
+      "component": "bb_theme:segmented_control",
+      "props": {
+        "label": "Document",
+        "state": "spec",
+        "initial": "spec",
+        "items": [{"label":"Spec","value":"spec","url":"#spec","active":true},{"label":"Plan","value":"plan","url":"#plan","active":false},{"label":"Test plan","value":"test_plan","url":"#test-plan","active":false},{"label":"Review","value":"review","url":"#review","active":false}]
+      }
+    },
+    $boolean($fields.documents_rows) ? {
+      "component": "bb_theme:zone",
+      "props": {
+        "inset": "none",
+        "gap": "sm",
+        "columns": 1
+      },
+      "slots": {
+        "content": $fields.documents_rows
+      }
+    }
+  ]
+)

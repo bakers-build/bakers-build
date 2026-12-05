@@ -1,0 +1,32 @@
+component: "bb_theme:property_row"
+name: "Saved"
+variant: "saved"
+props:
+  label: "Runner"
+  kind: "select"
+  editable: true
+  status: "saved"
+slots:
+  value:
+    - type: "component"
+      component: "bb_theme:option_picker"
+      props:
+        variant: "inline"
+        label: "Runner"
+        id: "story-property-row-saved"
+        open: false
+        value_label: "srv01-bakers"
+        values:
+          - "2"
+      slots:
+        options:
+          component: "bb_theme:option_list"
+          props:
+            multiple: false
+            options:
+              - value: "1"
+                label: "cw-framework"
+                selected: false
+              - value: "2"
+                label: "srv01-bakers"
+                selected: true
