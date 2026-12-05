@@ -185,10 +185,11 @@ third_party_settings:
                           content:
                             sources:
                               -
-                                source_id: block
+                                source_id: bb_ticket_run_trail
                                 source:
-                                  plugin_id: 'views_block:ticket_runs-ticket_runs'
-                                node_id: zone_runs_list
+                                  context_mapping:
+                                    entity: entity
+                                node_id: zone_runs_trail
                     node_id: zone_runs
                   -
                     source_id: component
@@ -217,12 +218,21 @@ third_party_settings:
                                 source:
                                   value: Documents
                                 node_id: zone_documents_heading
+                          actions:
+                            sources:
+                              -
+                                source_id: bb_ticket_document_tabs
+                                source:
+                                  context_mapping:
+                                    entity: entity
+                                node_id: zone_documents_tabs
                           content:
                             sources:
                               -
-                                source_id: block
+                                source_id: bb_ticket_documents
                                 source:
-                                  plugin_id: 'views_block:ticket_comments-documents'
+                                  context_mapping:
+                                    entity: entity
                                 node_id: zone_documents_list
                     node_id: zone_documents
                   -
