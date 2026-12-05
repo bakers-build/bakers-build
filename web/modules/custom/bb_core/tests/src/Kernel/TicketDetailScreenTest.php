@@ -1583,7 +1583,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   public function testFrozenTicketOffersUnfreezeAndNamesTheStall(): void {
     self::assertContains('Freeze ticket', $this->headerActionLabels($this->headerActions()));
-    self::assertSame('no runner', $this->inspectorRow('Stall')['value']['label'] ?? NULL, 'A classified ticket with no conductor names that stall.');
+    self::assertSame('no runner', $this->inspectorRow('Stall')['value']['label'] ?? NULL, 'A classified ticket with no runner names that stall.');
 
     $this->ticket->setFrozen(TRUE)->save();
     $reloaded = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->load($this->ticket->id());
@@ -1806,7 +1806,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertStringContainsString('18s', $steps->eq(0)->text(), 'The earlier runs say what they took.');
     self::assertSame('Plan · done', $steps->eq(1)->filter('a')->text());
     self::assertSame('Working · running', $steps->eq(2)->filter('a')->text());
-    self::assertStringContainsString('on srv01-bakers', $steps->eq(2)->text(), 'A running run names its conductor.');
+    self::assertStringContainsString('on srv01-bakers', $steps->eq(2)->text(), 'A running run names its runner.');
     foreach ([1, 2] as $index) {
       self::assertMatchesRegularExpression('#/run/#', (string) $steps->eq($index)->filter('a')->attr('href'));
     }

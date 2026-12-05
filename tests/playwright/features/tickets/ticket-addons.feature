@@ -1,8 +1,8 @@
 @feature:ticket-addons
 Feature: A reviewer shares a ticket's preview through the ticket's Addons card
-  A conductor runs addons whose messages a person sends from the ticket's
+  A runner runs addons whose messages a person sends from the ticket's
   Addons card, opened from Addons in the ticket header's More menu; a ticket
-  whose conductor runs no addon offers no Addons. Ports offers one message, Share tunnels, that
+  whose runner runs no addon offers no Addons. Ports offers one message, Share tunnels, that
   shares every service of the worktree and answers with a Markdown list. The
   conductor is simulated: it answers the inbox message the click left, the
   way a real conductor does in its next tick. Every scenario works on its own

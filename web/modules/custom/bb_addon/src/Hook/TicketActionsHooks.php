@@ -26,7 +26,7 @@ final class TicketActionsHooks {
   /**
    * Implements hook_bb_ticket_actions_alter().
    *
-   * Addons, when the ticket's conductor runs any: the addons card on its own
+   * Addons, when the ticket's runner runs any: the addons card on its own
    * page, which every viewer of the ticket may open.
    *
    * @param array<int, array<string, mixed>> $items

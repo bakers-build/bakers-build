@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 /**
  * The ticket page header's sub-line: state, stall, runs, type and creator.
  *
- * Assignee and conductor are inspector rows, so the sub-line does not repeat
+ * Assignee and runner are inspector rows, so the sub-line does not repeat
  * them; an absent reference contributes no part (and therefore no stray
  * separator) rather than an empty one.
  */
@@ -187,9 +187,9 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   }
 
   /**
-   * The claiming conductor is an inspector row, not part of the sub-line.
+   * The claiming runner is an inspector row, not part of the sub-line.
    */
-  public function testSublineLeavesTheConductorToTheInspector(): void {
+  public function testSublineLeavesTheRunnerToTheInspector(): void {
     $owner = $this->createUser([], 'Ada Lovelace');
     self::assertInstanceOf(UserInterface::class, $owner);
     $conductor = $this->container->get('entity_type.manager')->getStorage('bb_conductor')->create([

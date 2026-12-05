@@ -159,7 +159,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    *
    * The state badge, the environments the ticket was deployed to, the stall
    * badge when the ticket is still, the runs summary badge when it has runs,
-   * then type, creator and age. Assignee and conductor are inspector rows.
+   * then type, creator and age. Assignee and runner are inspector rows.
    *
    * @return list<string|array<string, mixed>>
    *   Plain-text parts, badges as `bb_theme:badge` and the creator's age as a
