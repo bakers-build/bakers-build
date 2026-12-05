@@ -1658,7 +1658,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
   public function testRelatedHoldsTheSubTicketsView(): void {
     $this->enrichTheTicket();
     $html = $this->renderScreen();
-    $relations = strstr((string) strstr($html, '>Related<'), '</details>', TRUE);
+    // The label is the summary's plain text, after its chevron.
+    preg_match('#Related\s*</summary>(.*?)</details>#s', $html, $match);
+    $relations = $match[1] ?? NULL;
 
     self::assertIsString($relations, 'The Related block renders.');
     self::assertStringContainsString('Sub-tickets', $relations);

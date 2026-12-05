@@ -192,38 +192,28 @@ final class TicketInspectorRows extends InspectorRows {
       '#component' => 'bb_theme:collapsible',
       '#props' => ['open' => $group === 'effort'],
       '#slots' => [
-        'label' => $this->groupLabel($group, $rows),
+        'label' => $this->groupLabel($group),
         'content' => $list,
       ],
     ];
   }
 
   /**
-   * A block's label: Effort, Code with its base branch, or Relations.
+   * A block's label, plain text like every other collapsible's: Billing's too.
    *
    * @param string $group
    *   A key of self::GROUPS.
-   * @param array<string, array<string, mixed>> $rows
-   *   The `list` items keyed by field, as build() returns them.
    *
    * @return array<string, mixed>
-   *   The `text` render array.
+   *   A plain-text render array.
    */
-  public function groupLabel(string $group, array $rows): array {
-    $base = (string) ($rows['base_branch']['cells']['value']['value'] ?? '');
+  public function groupLabel(string $group): array {
     return [
-      '#type' => 'component',
-      '#component' => 'bb_theme:text',
-      '#props' => [
-        'text' => match ($group) {
-          'effort' => 'Effort',
-          'code' => $base === '' || $base === '—' ? 'Code' : 'Code · ' . $base,
-          default => 'Related',
-        },
-        'as' => 'span',
-        'size' => 'meta',
-        'tone' => 'faint',
-      ],
+      '#plain_text' => match ($group) {
+        'effort' => 'Effort',
+        'code' => 'Code',
+        default => 'Related',
+      },
     ];
   }
 
