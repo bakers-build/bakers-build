@@ -12,6 +12,7 @@ import type {
   AgentRunPreparation,
   RunBind,
 } from '@bakers-build/conductor/contract';
+import { DispatchBlocked } from '@bakers-build/core';
 
 /** The model credentials a Claude run may receive from the secrets file. */
 export const CLAUDE_SECRET_ENV = [
@@ -51,8 +52,15 @@ export function prepareClaudeRun(
   const bindPaths: RunBind[] = [];
   if (!supplied) {
     const key = keys.find((name) => hostEnv[name]);
+    const loginFile = join(source, '.credentials.json');
     if (key) env[key] = hostEnv[key] as string;
-    else if (existsSync(join(source, '.credentials.json'))) {
+    // Env files are read at start, so only a login file heals this without a restart.
+    else if (!existsSync(loginFile))
+      throw new DispatchBlocked(
+        `claude: no login for the run: no credential file at ${loginFile}, and neither ${keys.join(' nor ')} is set in the shell or a bakers env file`,
+        () => existsSync(loginFile),
+      );
+    else {
       // The run shares the host's login file, never a copy: a refresh in one
       // copy rotates the token and logs every other copy out.
       const login = join(config, '.credentials.json');
