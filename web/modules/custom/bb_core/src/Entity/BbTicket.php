@@ -592,6 +592,16 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
       ->setDisplayConfigurable('view', TRUE)
       ->setDisplayOptions('form', ['type' => 'entity_reference_autocomplete_tags', 'weight' => 15])
       ->setDisplayOptions('view', ['type' => 'entity_reference_label', 'label' => 'above', 'weight' => 15]);
+    // Import audit, set by the import tool only; server-derived for clients.
+    $fields['imported_by'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Imported by'))
+      ->setSetting('target_type', 'user');
+    $fields['imported_at'] = BaseFieldDefinition::create('timestamp')
+      ->setLabel(new TranslatableMarkup('Imported at'));
+    $fields['imported_author'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Imported author'))
+      ->setDescription(new TranslatableMarkup('The original author when they are not a member of the workspace.'))
+      ->setSetting('max_length', 255);
     return $fields;
   }
 
