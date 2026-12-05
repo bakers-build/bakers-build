@@ -186,6 +186,9 @@ final class TicketImportToolTest extends BakersToolTestBase {
       'unknown state' => [['state' => 'nope'], 'state'],
       'changed equals created' => [['changed' => self::CREATED], NULL],
       'created now' => [['created' => 'NOW'], NULL],
+      'milliseconds in UTC' => [['created' => '2020-01-02T03:04:05.123Z'], NULL],
+      'milliseconds with offset' => [['created' => '2020-01-02T03:04:05.000+0100'], NULL],
+      'overflowing month with milliseconds' => [['created' => '2020-13-02T03:04:05.123Z'], 'created'],
     ];
   }
 

@@ -510,7 +510,8 @@ final class TicketImport extends ToolBase {
    * @throws \InvalidArgumentException
    */
   private function pastTime(string $name, string $value, int $now): int {
-    $time = \DateTimeImmutable::createFromFormat(\DATE_ATOM, $value);
+    // Source systems often export fractional seconds (GitLab, Jira).
+    $time = \DateTimeImmutable::createFromFormat(\DATE_ATOM, $value) ?: \DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s.uP', $value);
     // Overflowing parts such as month 13 parse, with a warning.
     if ($time === FALSE || \DateTimeImmutable::getLastErrors()) {
       throw new \InvalidArgumentException(sprintf('%s must be an ISO 8601 date-time with offset, e.g. 2024-03-01T09:30:00+01:00.', $name));
