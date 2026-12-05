@@ -1,6 +1,6 @@
 # Forge
 
-**Conductor tools for a sandboxed run's branch, PR/MR and origin issue; the token stays with the conductor.**
+**Runner tools for a sandboxed run's branch, PR/MR and origin issue; the token stays with the runner.**
 
 For operators who run agents in `sandbox` permissions without trusting `git`, `gh` or `glab`. Background: decision record `docs/decisions/sandbox-forge-tools.md`.
 
@@ -23,13 +23,13 @@ addons: [
 ],
 ```
 
-Without a `forge` entry no tool is served; without `backend.use` the conductor won't start.
+Without a `forge` entry no tool is served; without `backend.use` the runner won't start.
 
 ## Options
 
 <!-- @options @bakers-build/addon-forge -->
 
-`bakers config check` validates these options; the backend checks its own at conductor start. Keep `token` and `private_key` in `~/.bakers/machine.config.js`, or use the `*_env` keys. The committed `.bakers/project.config.js` reaches every clone, run worktrees included.
+`bakers config check` validates these options; the backend checks its own at runner start. Keep `token` and `private_key` in `~/.bakers/machine.config.js`, or use the `*_env` keys. The committed `.bakers/project.config.js` reaches every clone, run worktrees included.
 
 ## Tools
 

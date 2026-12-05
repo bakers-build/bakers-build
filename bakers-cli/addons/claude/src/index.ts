@@ -36,6 +36,7 @@ import {
   validateOptionalBoolean,
 } from '@bakers-build/conductor/contract';
 import {
+  DispatchBlocked,
   gitSandboxPaths,
   shellQuote,
   withoutGitDirs,
@@ -351,9 +352,11 @@ export class ClaudeAgent implements BbAgent {
     const credentials = join(this.home, '.claude', '.credentials.json');
     const loginFile = existsSync(credentials);
     // The run gets the token through its env; the home then needs no credential file.
+    // Env files and the shell are read once at start, so only a login file can heal this without a restart.
     if (!loginFile && !CLAUDE_SECRET_ENV.some((name) => secrets[name]))
-      throw new Error(
+      throw new DispatchBlocked(
         `claude: no login for the agent home: no credential file at ${credentials} (a keychain login cannot be shared with an agent home), and neither CLAUDE_CODE_OAUTH_TOKEN nor ANTHROPIC_API_KEY is set in the shell or a bakers env file`,
+        () => existsSync(credentials),
       );
     const outcome = await ensureHome(home, async (dir) => {
       for (const { url, ref, plugins } of marketplaces) {
@@ -484,7 +487,7 @@ export class ClaudeAgent implements BbAgent {
   get launchWarnings(): readonly string[] {
     return this.replacedBakersServer
       ? [
-          `sandbox.mcp_servers.${CONDUCTOR_TOOLS_SERVER} is replaced by the conductor's ${CONDUCTOR_TOOLS_SERVER} server`,
+          `sandbox.mcp_servers.${CONDUCTOR_TOOLS_SERVER} is replaced by the runner's ${CONDUCTOR_TOOLS_SERVER} server`,
         ]
       : [];
   }
@@ -759,7 +762,7 @@ export class ClaudeAgent implements BbAgent {
       : {
           ok: false,
           cause: `bwrap cannot set up its sandbox: ${lastLine(probe.stderr)}`,
-          fix: 'allow unprivileged user namespaces on this host, or run the conductor where they are allowed',
+          fix: 'allow unprivileged user namespaces on this host, or run the runner where they are allowed',
         };
   }
 }

@@ -71,7 +71,7 @@ export class ConductorsScreen extends ListScreen<
     context: ScreenContext,
     page: number,
   ): Promise<Page<ConductorRow>> {
-    if (!context.services) throw new Error('Conductors requires services');
+    if (!context.services) throw new Error('Runners requires services');
     const client = context.services.client;
     const host =
       context.services.conductorProcess ?? createConductorProcessHost();
@@ -121,7 +121,7 @@ export class ConductorsScreen extends ListScreen<
   }
 
   protected renderLoading(): string[] {
-    return ['Loading conductors…'];
+    return ['Loading runners…'];
   }
 
   protected chrome(_context: ScreenContext): FullScreenChrome {
@@ -129,7 +129,7 @@ export class ConductorsScreen extends ListScreen<
       selectable: this.rows.length,
       selectedIndex: this.selectedIndex,
       rowIds: this.rowNodeIds,
-      title: 'bakers.build conductors',
+      title: 'bakers.build runners',
       meta: [
         this.countLabel(),
         ...this.pagingSegments(),
@@ -215,7 +215,7 @@ export class MachineConductorsScreen extends ConductorsScreen {
     parent: 'machines',
     tab: {
       id: 'conductors',
-      label: 'Conductors',
+      label: 'Runners',
       scope: 'machine',
       weight: 20,
     },

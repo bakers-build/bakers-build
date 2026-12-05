@@ -39,7 +39,7 @@ Choose an integration for your task, then follow its setup guide. [Configure add
 
 | Addon | What it adds |
 |---|---|
-| [Forge](/addons/forge) | Fetch, push, PR/MR, checks and merge as conductor tools; the token stays with the conductor |
+| [Forge](/addons/forge) | Fetch, push, PR/MR, checks and merge as runner tools; the token stays with the runner |
 | [Forge for GitHub](/addons/forge-github) | GitHub App installation token for one repository, or your `gh` login |
 | [Forge for GitLab](/addons/forge-gitlab) | GitLab Project Access Token, or your `glab` login |
 
@@ -64,7 +64,7 @@ The [DDEV addon](/addons/ddev) and [Compose discovery](/addons/docker-compose) f
 
 | Addon | What it adds |
 |---|---|
-| [Daemon](/addons/daemon) | Starts autostart conductors at boot or login |
+| [Daemon](/addons/daemon) | Starts autostart runners at boot or login |
 | [Agent catalog](/addons/agents) | Lists agent aliases and routes |
 | [Deployment tickets](/addons/deployment) | Tickets in a release range |
 
@@ -72,7 +72,7 @@ The [DDEV addon](/addons/ddev) and [Compose discovery](/addons/docker-compose) f
 
 | Addon | What it adds |
 |---|---|
-| [Tailscale](/addons/tailscale) | Detects a private SSH address once at conductor start |
+| [Tailscale](/addons/tailscale) | Detects a private SSH address once at runner start |
 | [Docker runtime](/addons/runtime-docker) | Starts each agent run in its own container |
 | [Bubblewrap runtime](/addons/runtime-bwrap) | Isolates complete agent processes on Linux |
 | [microsandbox runtime](/addons/runtime-microsandbox) | Starts each agent run in its own microVM on Linux/KVM (experimental) |

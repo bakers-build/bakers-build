@@ -122,7 +122,7 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'entity_reference_autocomplete', 'weight' => 1]);
     $fields['conductor_id'] = BaseFieldDefinition::create('entity_reference')
-      ->setLabel(new TranslatableMarkup('Conductor'))
+      ->setLabel(new TranslatableMarkup('Runner'))
       ->setSetting('target_type', 'bb_conductor')
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'entity_reference_autocomplete', 'weight' => 3]);
@@ -161,7 +161,7 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
       ->setDisplayOptions('form', ['type' => 'datetime_timestamp', 'weight' => 7]);
     $fields['heartbeat'] = BaseFieldDefinition::create('timestamp')
       ->setLabel(new TranslatableMarkup('Heartbeat'))
-      ->setDescription(new TranslatableMarkup('Last time the owning conductor observed this run alive. Telemetry only; never drives reclaim.'))
+      ->setDescription(new TranslatableMarkup('Last time the owning runner observed this run alive. Telemetry only; never drives reclaim.'))
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'datetime_timestamp', 'weight' => 10]);
     $fields['worktree_path'] = BaseFieldDefinition::create('string')
@@ -171,7 +171,7 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 8]);
     $fields['agent'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('Agent'))
-      ->setDescription(new TranslatableMarkup('Id of the agent the conductor chose for this run, for footprint routing. Records which agent ran; not selection state.'))
+      ->setDescription(new TranslatableMarkup('Id of the agent the runner chose for this run, for footprint routing. Records which agent ran; not selection state.'))
       ->setSetting('max_length', 255)
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 8]);

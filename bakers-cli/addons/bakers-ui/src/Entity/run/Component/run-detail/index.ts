@@ -230,7 +230,7 @@ function keyedSections(
         field('state', a.state),
         field('phase', a.state_at_start),
         field('agent', a.agent),
-        field('conductor', conductorLabel(document, run)),
+        field('runner', conductorLabel(document, run)),
       ],
     },
     {

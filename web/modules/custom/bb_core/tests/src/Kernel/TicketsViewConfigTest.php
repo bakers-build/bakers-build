@@ -212,8 +212,8 @@ final class TicketsViewConfigTest extends KernelTestBase {
       self::assertSame($columns, array_values(array_unique($display['style']['options']['columns'])), $display_id);
       self::assertSame(
         $assignee
-          ? ['Ticket', 'State', 'Conductor', 'Assignee', 'Updated']
-          : ['Ticket', 'State', 'Conductor', 'Updated'],
+          ? ['Ticket', 'State', 'Runner', 'Assignee', 'Updated']
+          : ['Ticket', 'State', 'Runner', 'Updated'],
         array_map(fn (string $key): string => $display['fields'][$key]['label'], $columns),
         $display_id,
       );

@@ -1,7 +1,7 @@
-# Node Conductor Operations
+# Node Runner Operations
 
-The Node conductor is the Phase 4 worker runtime for bakers.build. It registers one or
-more conductor identities with Drupal, claims tickets through the bakers.build
+The Node runner is the Phase 4 worker runtime for bakers.build. It registers one or
+more runner identities with Drupal, claims tickets through the bakers.build
 `claim-next` JSON:API endpoint, and starts local agent sessions through exactly
 one registered spawn plugin.
 
@@ -28,7 +28,7 @@ The executable is `bakers-conductor`.
 
 ```text
 ~/.config/bakers-conductor/conductor.config.js  # One dropsh-superset config:
-                                              # site + plugins + conductors[].
+                                              # site + plugins + runners[].
                                               # Override with --config or
                                               # BAKERS_CONDUCTOR_CONFIG.
                                               # DROPSH_CONFIG points to this
@@ -37,7 +37,7 @@ The executable is `bakers-conductor`.
                                               # bakers auth login/status.
 ```
 
-The conductor uses a single config file. There is no separate plugin registry
+The runner uses a single config file. There is no separate plugin registry
 or YAML file. Auth plugins and the spawn plugin live together in the
 `plugins` array.
 
@@ -94,22 +94,22 @@ Config keys:
 |---|---:|---|---|
 | `site.base_url` | yes | none | bakers.build Drupal base URL. |
 | `site.jsonapi_prefix` | no | `/jsonapi` | JSON:API prefix for dropsh and `BbClient`. |
-| `machine` | no | host name | Prefix for generated conductor machine IDs. |
+| `machine` | no | host name | Prefix for generated runner machine IDs. |
 | `plugins` | no | `[]` | dropsh plugins plus exactly one bakers.build spawn plugin. |
-| `conductors[].project` | yes | none | `bb_project.name` served by this conductor entry. |
+| `conductors[].project` | yes | none | `bb_project.name` served by this runner entry. |
 | `conductors[].states` | no | `[]` (all claimable states) | Optional narrowing. Empty/absent = serve every state marked `claimable` in the project; a non-empty list restricts this entry to those states. |
 | `conductors[].workspace` | yes | none | Root directory for ticket workspaces. |
-| `conductors[].label` | no | machine ID | Human label for the Drupal conductor entity. |
-| `conductors[].prompt` | no | built-in project-instruction pointer | Agent prompt template. Placeholders: `{identifier}`, `{state}`, `{run_uuid}`. The Conductor names no agent skill and does not parse the file; projects compose any capabilities directly in `WORKFLOW.md`. |
+| `conductors[].label` | no | machine ID | Human label for the Drupal runner entity. |
+| `conductors[].prompt` | no | built-in project-instruction pointer | Agent prompt template. Placeholders: `{identifier}`, `{state}`, `{run_uuid}`. The Runner names no agent skill and does not parse the file; projects compose any capabilities directly in `WORKFLOW.md`. |
 | `conductors[].poll_interval_ms` | no | `5000` | Delay between daemon ticks. |
-| `conductors[].lease_seconds` | no | `300` | Lease duration requested for conductor and run leases. |
+| `conductors[].lease_seconds` | no | `300` | Lease duration requested for runner and run leases. |
 | `conductors[].retry.base_backoff_ms` | no | `2000` | Initial retry delay after failed plugin state. |
 | `conductors[].retry.max_backoff_ms` | no | `300000` | Maximum retry delay. |
 | `conductors[].hooks.after_create` | no | none | Shell command run once after workspace creation. |
 | `conductors[].hooks.before_run` | no | none | Shell command run before each plugin start. |
 | `conductors[].hooks.after_run` | no | none | Shell command run after terminal run release. |
 
-Each `conductors[]` entry registers one conductor for one project. A single
+Each `conductors[]` entry registers one runner for one project. A single
 daemon process can serve multiple projects, sharing the same transport,
 session store, and spawn plugin.
 
@@ -122,17 +122,17 @@ bakers auth login --config ~/.config/bakers-conductor/conductor.config.js --prov
 bakers auth status --config ~/.config/bakers-conductor/conductor.config.js
 ```
 
-When the conductor config loads, the CLI sets `DROPSH_CONFIG` to the loaded
+When the runner config loads, the CLI sets `DROPSH_CONFIG` to the loaded
 `conductor.config.js`. Agent sessions call the server's named tools, natively
 through the MCP connector or with `bakers tools <wire name> --data @args.json`
 (see `docs/cli/tools.md`).
 
-The conductor passes `DROPSH_CONFIG`, `BAKERS_RUN_UUID`, and `BAKERS_TICKET_UUID`
+The runner passes `DROPSH_CONFIG`, `BAKERS_RUN_UUID`, and `BAKERS_TICKET_UUID`
 into every spawned session.
 
 ## Spawn Plugins
 
-Register exactly one spawn plugin per conductor process:
+Register exactly one spawn plugin per runner process:
 
 - `fakeSpawnPlugin()` is deterministic and intended for tests and smoke runs.
 - `herdrSpawnPlugin()` starts real terminal sessions through the `herdr` CLI.
@@ -211,12 +211,12 @@ Run a finite smoke loop:
 bakers-conductor --config ./conductor.config.js start --once
 ```
 
-`--once` registers configured conductors and runs two ticks per conductor. It
+`--once` registers configured runners and runs two ticks per runner. It
 is intended for integration and local smoke tests.
 
 ## Reconciliation And Retry
 
-Each tick heartbeats the conductor, reconciles tracked local runs, then claims
+Each tick heartbeats the runner, reconciles tracked local runs, then claims
 new work while local slots are available. Reconciliation renews active leases,
 releases terminal runs, stops sessions whose ticket state has drifted away
 from `state_at_start`, and keeps locally tracked runs alive when transient
@@ -236,13 +236,13 @@ claimed ticket.
 
 ## Security
 
-The conductor transport is dropsh: OAuth, HTTP, JSON:API, config loading, and
+The runner transport is dropsh: OAuth, HTTP, JSON:API, config loading, and
 session storage are not reimplemented here. The Drupal user used by the
-conductor needs only the permissions described in
-[api.md](api.md): register/heartbeat conductors, claim tickets, and manage its
+runner needs only the permissions described in
+[api.md](api.md): register/heartbeat runners, claim tickets, and manage its
 own run leases.
 
-The conductor never writes ticket content or ticket state. Ticket updates,
+The runner never writes ticket content or ticket state. Ticket updates,
 comments, subticket creation, and footprint logs are agent-session write-back
 operations through the server's named tools (`bakers tools`), guarded by session scope and
 Drupal validation. See [api.md](api.md) and SPEC section 13 for the broader

@@ -214,7 +214,7 @@ workspace and a project, then connect a machine with `bakers init --base-url htt
 
 - `http://DOMAIN` redirects to `https://DOMAIN` with a valid certificate.
 - The sign-in email arrives and its link starts with `https://DOMAIN`.
-- A connected conductor appears and one ticket runs one state.
+- A connected runner appears and one ticket runs one state.
 - `https://DOMAIN/core/install.php` answers 404: the nginx image blocks the web installer; the `deploy` service installs the site.
 
 ## Update

@@ -188,7 +188,7 @@ function routeByKind<T>(
  */
 const RETIRED_ADDONS: Record<string, string> = {
   '@bakers-build/addon-ports-ui':
-    'the Ports panel now comes from @bakers-build/addon-ports in the conductor config (the ticket Addons tab); remove the entry',
+    'the Ports panel now comes from @bakers-build/addon-ports in the runner config (the ticket Addons tab); remove the entry',
 };
 
 /** Is `spec` a retired addon (skipped with a warning by `discoverAddons`)? */

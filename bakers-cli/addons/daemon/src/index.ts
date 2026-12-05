@@ -11,14 +11,14 @@ import {
 import { type RunDeps, run } from './run.js';
 
 const describe =
-  'install, remove or inspect the background service that starts autostart conductors';
+  'install, remove or inspect the background service that starts autostart runners';
 
 function print(s: DaemonStatus): void {
   console.log(`installed: ${s.installed ? 'yes' : 'no'} (${s.unit})`);
   console.log(`running: ${s.running ? 'yes' : 'no'}`);
-  if (s.error) console.log(`conductors: unknown (${s.error})`);
+  if (s.error) console.log(`runners: unknown (${s.error})`);
   else if (s.conductors.length === 0)
-    console.log('conductors: none with autostart on this machine');
+    console.log('runners: none with autostart on this machine');
   else
     for (const c of s.conductors)
       console.log(`${c.label}\t${c.project}\t${c.workspace_root}\t${c.id}`);
@@ -46,7 +46,7 @@ export function registerDaemon(
     .action(action(install));
   daemon
     .command('uninstall')
-    .description('stop and remove the daemon; conductors keep running')
+    .description('stop and remove the daemon; runners keep running')
     .action(action(uninstall));
   daemon
     .command('status')
@@ -57,7 +57,7 @@ export function registerDaemon(
   daemon
     .command('run')
     .description(
-      "the service itself: start this machine's autostart conductors and keep them running",
+      "the service itself: start this machine's autostart runners and keep them running",
     )
     .action(() => run(runDeps()));
 }

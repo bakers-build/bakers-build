@@ -321,9 +321,7 @@ export class TicketAddonsScreen extends AsyncScreen<AddonsData> {
     const offline = this.readyValue?.model.conductor?.status === 'offline';
     return (
       [
-        offline
-          ? 'Conductor offline — messages are queued until it returns'
-          : '',
+        offline ? 'Runner offline — messages are queued until it returns' : '',
         addon && addon.contract !== 2
           ? `Addon contract ${addon.contract} is not supported`
           : '',

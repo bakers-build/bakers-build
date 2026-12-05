@@ -51,14 +51,14 @@ slots:
       component: bb_theme:property_pill
       props:
         name: conductor
-        label: Conductor
+        label: Runner
         icon: conductor
         picker_id: pills-conductor
         value_label: cw-framework
         values:
           - cw-framework
         clearable: true
-        clear_label: No conductor
+        clear_label: No runner
         options:
           - value: cw-framework
             label: cw-framework

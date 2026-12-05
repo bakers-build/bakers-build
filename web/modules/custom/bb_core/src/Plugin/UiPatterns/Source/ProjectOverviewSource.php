@@ -167,7 +167,7 @@ final class ProjectOverviewSource extends SourcePluginBase implements ContainerF
       [
         'label' => (string) $this->t('Intake'),
         'value' => (string) $counts['intake'],
-        'detail' => (string) $this->t('conductor set, not started'),
+        'detail' => (string) $this->t('runner set, not started'),
         'info' => (string) $this->t("The Board's Intake column."),
         'source' => 'bb_ticket.work_state',
       ],

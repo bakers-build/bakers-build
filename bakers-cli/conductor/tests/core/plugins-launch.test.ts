@@ -20,7 +20,11 @@ import type {
   WorktreeTeardown,
 } from '@bakers-build/conductor/contract';
 import { emptyAgentFootprint } from '@bakers-build/conductor/contract';
-import { type ConductorLogger, secretsFilePath } from '@bakers-build/core';
+import {
+  type ConductorLogger,
+  DispatchBlocked,
+  secretsFilePath,
+} from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
 import { homeKey, homePath } from '../../src/plugins/agent-home.js';
@@ -147,7 +151,7 @@ async function dispatch(
   const entry = logs.find((l) => l.msg === 'plugins')?.obj.plugins as
     | Record<string, unknown>
     | undefined;
-  return { executor, remote, entry, logs };
+  return { executor, remote, entry, logs, conductor };
 }
 
 const baseAgent = (calls: string[], extra: Partial<BbAgent> = {}): BbAgent => ({
@@ -257,6 +261,42 @@ describe('conductor: a run starts with the project plugins installed', () => {
       harness: 'claude',
       failure: expect.stringContaining('not found'),
     });
+  });
+
+  it('holds the ticket while the install is blocked, e.g. by a missing login', async () => {
+    let loggedIn = false;
+    const agent = baseAgent([], {
+      installPlugins: async () => {
+        if (!loggedIn)
+          throw new DispatchBlocked(
+            'claude: no login for the agent home',
+            () => loggedIn,
+          );
+        return { env: {}, args: [], home: 'built' };
+      },
+    });
+    const { executor, remote, conductor } = await dispatch(agent);
+    expect(remote.calls.markFailed).toEqual([
+      {
+        runUuid: 'r-1',
+        errorLog: expect.stringContaining('no login for the agent home'),
+      },
+    ]);
+    remote.queue.push({
+      runUuid: 'r-2',
+      runId: 2,
+      ticketUuid: 't-1',
+      stateAtStart: 'working',
+      handler: 'code',
+    });
+    await conductor.tick();
+    expect(remote.claims.at(-1)?.excludeTickets).toEqual(['t-1']);
+    expect(executor.started).toHaveLength(0);
+
+    loggedIn = true;
+    await conductor.tick();
+    expect(remote.claims.at(-1)?.excludeTickets).toBeUndefined();
+    expect(executor.started.map((s) => s.run.uuid)).toEqual(['r-2']);
   });
 
   it('passes the picked secrets to the install, so a token can log the agent home in', async () => {

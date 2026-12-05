@@ -156,7 +156,7 @@ final class BbTicketActionForm extends EntityForm {
         $this->actionButton('bb_confirm', (string) $this->t('Retry run'), $action, 'neutral'),
       ]
       : [
-        $this->t('Choose the conductor that takes over @ticket. It claims the ticket on its next check.', [
+        $this->t('Choose the runner that takes over @ticket. It claims the ticket on its next check.', [
           '@ticket' => $label,
         ]),
         $this->actionButton('bb_confirm', (string) $this->t('Re-dispatch'), $action, 'neutral'),
@@ -171,7 +171,7 @@ final class BbTicketActionForm extends EntityForm {
    */
   private function runConfirmation(BbRunInterface $run): array {
     return [
-      $this->t('Run #@run stops. The ticket stays in its current state, and the conductor may start another run.', [
+      $this->t('Run #@run stops. The ticket stays in its current state, and the runner may start another run.', [
         '@run' => $run->id(),
       ]),
       $this->actionButton('bb_confirm', (string) $this->t('Cancel run'), [

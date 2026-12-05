@@ -20,13 +20,13 @@ Use bb-create-ticket for: <what you need and why>.
 
 Your agent checks for a similar ticket and asks for missing details. If it finds a match, choose whether to create, extend or drop the idea.
 
-With a coding agent, add *and specify it with me* to agree the change, criteria and scope first. An approved feature or chore can enter `working` with its plan and conductor. Bugs enter `plan` for diagnosis. The supplied [chat instructions](/configuration/guides/claude-project-instructions) stop at `plan`.
+With a coding agent, add *and specify it with me* to agree the change, criteria and scope first. An approved feature or chore can enter `working` with its plan and runner. Bugs enter `plan` for diagnosis. The supplied [chat instructions](/configuration/guides/claude-project-instructions) stop at `plan`.
 
 **Or use the web:** in the project's ticket list choose **New ticket**, fill in the dialog and choose **Create ticket**. Pick another **Project** you may create in. The ticket is saved as typed.
 
 ## 2. Choose where the work runs
 
-The **Conductor** field identifies the setup that runs the ticket. Use your team's entry, or [start your own prepared setup](/get-started/run-the-first-ticket#start-the-conductor). A ticket with a workflow needs an assigned conductor. One without a workflow may be picked up for qualification.
+The **Runner** field identifies the setup that runs the ticket. Use your team's entry, or [start your own prepared setup](/get-started/run-the-first-ticket#start-the-runner). A ticket with a workflow needs an assigned runner. One without a workflow may be picked up for qualification.
 
 ## Give your agent
 
@@ -45,7 +45,7 @@ Read the ticket before approving its specification. For the standard `bb_work` w
 | Created by | State after intake |
 |---|---|
 | Your agent with `bb-create-ticket` | `plan`, already qualified |
-| Coding agent, approved feature/chore specification | `working`, with its conductor |
+| Coding agent, approved feature/chore specification | `working`, with its runner |
 | Coding agent, bug specified with you | `plan`, for diagnosis |
 | **New ticket** on the web | `qualification` |
 

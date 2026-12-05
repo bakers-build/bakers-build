@@ -750,7 +750,7 @@ describe('ports up/down/status/reap through the conductor (AC5, AC6)', () => {
     const wt = mkdtempSync(join(tmpdir(), 'bakers-ports-wt-'));
     for (const args of [['up', 'web'], ['down'], ['status'], ['reap']]) {
       const { out, exitCode } = await run(args, wt, home);
-      expect(out).toMatch(/no running conductor.*bakers conductor start/);
+      expect(out).toMatch(/no running runner.*bakers runner start/);
       expect(exitCode).toBe(1);
     }
     // A dead pid is no conductor either.
@@ -761,7 +761,7 @@ describe('ports up/down/status/reap through the conductor (AC5, AC6)', () => {
       pid: 2 ** 22 + 7,
     });
     expect((await run(['up', 'web'], wt, home)).out).toMatch(
-      /no running conductor/,
+      /no running runner/,
     );
     expect(readdirSync(home).sort()).toEqual(['conductors']);
   });

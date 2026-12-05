@@ -9,7 +9,7 @@ worktree, against the base URL the reviewer can reach:
 ddev drush uli --name north-lead --uri <reachable base url>
 ```
 
-In a run with the conductor's tools, run the same command through `provision_exec('uli', ['north-lead',
+In a run with the runner's tools, run the same command through `provision_exec('uli', ['north-lead',
 '<url>'])` and take a tunnel URL from `ports_status`.
 
 Use the worktree's local URL, or its live tunnel URL when `bakers ports status` shows one; a link to

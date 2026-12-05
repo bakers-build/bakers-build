@@ -152,7 +152,7 @@ async function pipeConductor(): Promise<string[]> {
 it('prints every tab of the conductor scope when piped', async () => {
   const lines = await pipeConductor();
   const text = lines.join('\n');
-  expect(text).toContain('bakers.build conductor — cw-framework');
+  expect(text).toContain('bakers.build runner — cw-framework');
   // AC-5: the machine shows its label, never its UUID.
   expect(text).toContain('Machine: cw-laptop');
   expect(text).not.toContain('0b6f3c1e');

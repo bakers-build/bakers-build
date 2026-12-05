@@ -7,10 +7,10 @@ dependencies:
     - bb_core
     - user
 id: conductor_tickets
-label: 'Conductor tickets'
+label: 'Runner tickets'
 module: views
 description: |-
-  Tickets occupying one conductor. The occupancy source supplies explicit
+  Tickets occupying one runner. The occupancy source supplies explicit
   numeric ticket ids; this view never lists by ticket conductor_id and has
   no page route.
 tag: ''

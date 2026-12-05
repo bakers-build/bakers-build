@@ -16,7 +16,11 @@ import type {
   BbRuntime,
   RuntimeLaunch,
 } from '@bakers-build/conductor/contract';
-import { type ConductorLogger, shellQuote } from '@bakers-build/core';
+import {
+  type ConductorLogger,
+  DispatchBlocked,
+  shellQuote,
+} from '@bakers-build/core';
 import {
   API_KEY_PLACEHOLDER,
   type DockerOptions,
@@ -221,7 +225,11 @@ export function dockerRuntime(
     for (const k of Object.keys(api?.auth ?? {}))
       if (source[k]) credentials[k] = source[k] as string;
     if (api && Object.keys(credentials).length === 0)
-      throw new Error(`runtime-docker: ${api.credentialHint}`);
+      // Env files are read at start: only a restart, which drops every hold, heals this.
+      throw new DispatchBlocked(
+        `runtime-docker: ${api.credentialHint}`,
+        () => false,
+      );
     return credentials;
   };
 
@@ -266,7 +274,7 @@ export function dockerRuntime(
       if (allowlist) {
         if (!gateway || !toolsPort)
           throw new Error(
-            'runtime-docker: allowlist mode needs the conductor tool server; it was not started',
+            'runtime-docker: allowlist mode needs the runner tool server; it was not started',
           );
         const hash = shortHash(
           JSON.stringify([

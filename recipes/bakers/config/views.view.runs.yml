@@ -97,7 +97,7 @@ display:
                 searchable: false
               facets_conductor_id:
                 plugin_id: bb_option_picker
-                clear_label: 'Any conductor'
+                clear_label: 'Any runner'
                 icon: ''
                 searchable: true
               facets_agent:
@@ -317,7 +317,7 @@ display:
           exposed: true
           expose:
             operator_id: ''
-            label: Conductor
+            label: Runner
             description: ''
             use_operator: false
             operator: ''

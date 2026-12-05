@@ -1,6 +1,6 @@
 # Write an executor or a workspace
 
-A conductor runs each ticket in its own Git worktree, and each run's agent in a terminal. Two addon kinds do that work: the **workspace** owns the worktree, and the **executor** hosts the agent's terminal. This page explains what each one must do and how to write your own. [Conductor slots](/addons/slots) lists the shipped ones and how a config picks them.
+A runner runs each ticket in its own Git worktree, and each run's agent in a terminal. Two addon kinds do that work: the **workspace** owns the worktree, and the **executor** hosts the agent's terminal. This page explains what each one must do and how to write your own. [Runner slots](/addons/slots) lists the shipped ones and how a config picks them.
 
 ## What they do
 
@@ -8,11 +8,11 @@ A conductor runs each ticket in its own Git worktree, and each run's agent in a 
 |---|---|---|
 | Workspace | Create or reuse the ticket's worktree; remove it when the ticket is done | `BbWorkspace`: `ensure`, `remove` |
 | Executor | Start the agent's terminal in that worktree, stop it, clean it up; optionally show a fresh worktree in the tool | `BbExecutor`: `capabilities`, `startRun`, `stopRun`, `cleanupRun`, optional `openWorkspace`, `closeWorkspace` and `sweepWorkspaces` |
-| Conductor | Call both, and run every lifecycle hook (`after_create`, `before_run`, `after_run`, `after_done`) itself | — |
+| Runner | Call both, and run every lifecycle hook (`after_create`, `before_run`, `after_run`, `after_done`) itself | — |
 
-The two never call each other. The conductor hands the worktree path and the branch from the workspace to the executor, so any executor runs on any workspace's worktree. One conductor has exactly one executor and one workspace.
+The two never call each other. The runner hands the worktree path and the branch from the workspace to the executor, so any executor runs on any workspace's worktree. One runner has exactly one executor and one workspace.
 
-## When the conductor calls them
+## When the runner calls them
 
 A dispatch:
 
@@ -23,9 +23,9 @@ A dispatch:
 5. `executor.cleanupRun(branch, runId)`, to clear a leftover of the same run.
 6. `executor.startRun(input)`.
 
-The run ends when the server marks it done or cancelled. The conductor then calls `stopRun`, stores the transcript, runs `after_run`, and calls `cleanupRun`. For an executor that is not `persistent`, it skips `stopRun` and that `cleanupRun`.
+The run ends when the server marks it done or cancelled. The runner then calls `stopRun`, stores the transcript, runs `after_run`, and calls `cleanupRun`. For an executor that is not `persistent`, it skips `stopRun` and that `cleanupRun`.
 
-When the ticket is done, the reaper runs `after_done`, then `workspace.remove(branch, worktreePath)`. After a `removed` or `already_absent` teardown it calls `executor.closeWorkspace(branch, worktreePath)` for a `persistent` executor. Once per conductor process it also calls `executor.sweepWorkspaces()`.
+When the ticket is done, the reaper runs `after_done`, then `workspace.remove(branch, worktreePath)`. After a `removed` or `already_absent` teardown it calls `executor.closeWorkspace(branch, worktreePath)` for a `persistent` executor. Once per runner process it also calls `executor.sweepWorkspaces()`.
 
 ## Write an executor
 
@@ -35,16 +35,16 @@ The [new client tutorial](/addons/build/connect-a-new-client) implements an adap
 
 The rules each method must keep:
 
-- **`startRun(input)`** runs `input.command` in `input.workspacePath` with `input.env` added, and returns once the agent has started. `command` is the agent command the conductor built, prompt included. Throw when the launch fails: the run is then marked failed. Keep `env` out of argv and logs, since it carries tokens; the herdr executors write it to a 0600 launch script.
+- **`startRun(input)`** runs `input.command` in `input.workspacePath` with `input.env` added, and returns once the agent has started. `command` is the agent command the runner built, prompt included. Throw when the launch fails: the run is then marked failed. Keep `env` out of argv and logs, since it carries tokens; the herdr executors write it to a 0600 launch script.
 - **`capabilities().persistent`** is `true` when the agent lives on in a hosted terminal after `startRun` returns. It decides only whether the finalising pass calls `stopRun` and `cleanupRun`.
 - **`cleanupRun(branch, runId)`** removes **only** that run's terminal. Another run of the same ticket may still be open. It is also called before every `startRun`, so a missing terminal is a quiet no-op. Log failures; never throw.
 - **`stopRun(branch)`** signals the agent to stop, before the transcript is read. It must not delete the transcript. Most executors leave it empty and let `cleanupRun` end the terminal.
 - **`openWorkspace(path, ctx)`** is optional. Add it when your tool has a window or layout to show for a new worktree. The worktree may come from any workspace, so find it by `path`, not by your own records. Log failures; never throw.
 - **`closeWorkspace(branch, worktreePath?)`** is optional. Add it when your tool keeps a window or workspace per branch that the workspace addon does not remove. Close only what holds nothing but your own terminals; report anything else in the log and return `true`. Return `false` when closing is not safe yet, for example a focused window with nowhere to move focus: the ticket stays on the reap list and the next reap retries. A throw is logged and does not hold up the cleanup.
-- **`sweepWorkspaces()`** is optional. It closes windows left over by earlier versions, whose tickets are already cleaned up. The conductor runs it on the first reap of each process and again while it returns `false`. [herdr](/addons/herdr) closes a workspace whose checkout under `.bakers-worktrees/` is gone and that holds only the open-layout tab.
+- **`sweepWorkspaces()`** is optional. It closes windows left over by earlier versions, whose tickets are already cleaned up. The runner runs it on the first reap of each process and again while it returns `false`. [herdr](/addons/herdr) closes a workspace whose checkout under `.bakers-worktrees/` is gone and that holds only the open-layout tab.
 - An executor never creates, changes or removes a worktree, and runs no hooks.
 
-Label each terminal with the branch and run id when you start it, so `cleanupRun` can find it again without any state of its own; the conductor may have restarted in between. [herdr-core](/addons/herdr-core) does this with `hc` labels.
+Label each terminal with the branch and run id when you start it, so `cleanupRun` can find it again without any state of its own; the runner may have restarted in between. [herdr-core](/addons/herdr-core) does this with `hc` labels.
 
 ## Write a workspace
 
@@ -54,7 +54,7 @@ Inspect `bakers-cli/addons/workspace-git/src/index.ts` for the shipped Git backe
 
 The rules:
 
-- **`ensure(identifier, branch?, baseRef?)`** returns the same path for the same ticket on every call, and reuses an existing worktree instead of recreating it. Report `created: true` only when this call made it: the conductor runs `after_create` and `openWorkspace` on that. Create a new branch from `baseRef` when it resolves, else from your default base. Return `env` for variables the run needs from your backend.
+- **`ensure(identifier, branch?, baseRef?)`** returns the same path for the same ticket on every call, and reuses an existing worktree instead of recreating it. Report `created: true` only when this call made it: the runner runs `after_create` and `openWorkspace` on that. Create a new branch from `baseRef` when it resolves, else from your default base. Return `env` for variables the run needs from your backend.
 - **`remove(branch, worktreePath?)`** tears the worktree down. Prefer `worktreePath` over `branch`: the agent may have renamed the branch. Return `removed` after a teardown, `already_absent` when nothing was there, and `unverified` when it may still exist on another host; the reaper retries `unverified` later. Throw only on a real failure.
 - `removeGitWorktree` from `@bakers-build/addon-workspace-git` is the Git teardown every shipped workspace falls back to. It refuses to remove the main checkout. Call it after your tool's own teardown, or alone.
 - A workspace starts no terminal and runs no hooks.
@@ -90,8 +90,8 @@ A machine may override the executor in `~/.bakers/machine.config.js`; the worksp
 
 ## Test it
 
-Test the executor through `startRun` and `cleanupRun` with your tool's CLI replaced by a recording function, as `bakers-cli/addons/herdr-core/tests/executor.test.ts` does. Test a Git workspace against a real temporary repository, as `bakers-cli/addons/workspace-git/tests/` does. The conductor's own suites use `@bakers-build/addon-fake` as both slots.
+Test the executor through `startRun` and `cleanupRun` with your tool's CLI replaced by a recording function, as `bakers-cli/addons/herdr-core/tests/executor.test.ts` does. Test a Git workspace against a real temporary repository, as `bakers-cli/addons/workspace-git/tests/` does. The runner's own suites use `@bakers-build/addon-fake` as both slots.
 
 ## Migrating an addon
 
-`BbExecutor.runHook`, `BbExecutor.removeWorktree` and `BbWorkspace.applyOpenLayout` are retired. The conductor runs project hooks; move removal to `BbWorkspace.remove` and the open layout to `BbExecutor.openWorkspace`. herdr rejects `with.hooks`; move those commands to top-level `hooks`.
+`BbExecutor.runHook`, `BbExecutor.removeWorktree` and `BbWorkspace.applyOpenLayout` are retired. The runner runs project hooks; move removal to `BbWorkspace.remove` and the open layout to `BbExecutor.openWorkspace`. herdr rejects `with.hooks`; move those commands to top-level `hooks`.

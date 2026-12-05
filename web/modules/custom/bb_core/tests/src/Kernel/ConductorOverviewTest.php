@@ -260,7 +260,7 @@ final class ConductorOverviewTest extends KernelTestBase {
     $route = $this->container->get('router.route_provider')
       ->getRouteByName('entity.bb_conductor.canonical');
 
-    self::assertSame('/_workspace/{bb_workspace}/conductor/{bb_conductor}', $route->getPath());
+    self::assertSame('/_workspace/{bb_workspace}/runner/{bb_conductor}', $route->getPath());
     self::assertSame('bb_conductor.full', $route->getDefault('_entity_view'));
     self::assertSame('bb_conductor.view', $route->getRequirement('_entity_access'));
     self::assertNull($route->getDefault('_controller'));
@@ -311,7 +311,7 @@ final class ConductorOverviewTest extends KernelTestBase {
       'The owner sees Overview and Settings.',
     );
     $settings = $this->container->get('router.route_provider')->getRouteByName('bb_core.bb_conductor.settings');
-    self::assertSame('/_workspace/{bb_workspace}/conductor/{bb_conductor}/settings', $settings->getPath());
+    self::assertSame('/_workspace/{bb_workspace}/runner/{bb_conductor}/settings', $settings->getPath());
     self::assertSame('bb_conductor.settings', $settings->getDefault('_entity_form'));
     self::assertSame('bb_conductor.update', $settings->getRequirement('_entity_access'));
     self::assertSame('TRUE', $settings->getRequirement('_bb_workspace_match'));
@@ -339,7 +339,7 @@ final class ConductorOverviewTest extends KernelTestBase {
       'entity.bb_conductor.action_form' => ['/action', 'bb_conductor.action'],
     ] as $name => [$suffix, $form]) {
       $route = $provider->getRouteByName($name);
-      self::assertSame('/_workspace/{bb_workspace}/conductor/{bb_conductor}' . $suffix, $route->getPath());
+      self::assertSame('/_workspace/{bb_workspace}/runner/{bb_conductor}' . $suffix, $route->getPath());
       self::assertSame($form, $route->getDefault('_entity_form'));
       self::assertSame('bb_conductor.update', $route->getRequirement('_entity_access'));
       self::assertSame('TRUE', $route->getRequirement('_bb_workspace_match'));
@@ -351,7 +351,7 @@ final class ConductorOverviewTest extends KernelTestBase {
       'entity.bb_conductor.configuration_form',
     ]));
     $delete = $provider->getRouteByName('entity.bb_conductor.delete_form');
-    self::assertSame('/_workspace/{bb_workspace}/conductor/{bb_conductor}/delete', $delete->getPath());
+    self::assertSame('/_workspace/{bb_workspace}/runner/{bb_conductor}/delete', $delete->getPath());
     self::assertSame('bb_conductor.delete', $delete->getRequirement('_entity_access'));
   }
 
@@ -370,13 +370,13 @@ final class ConductorOverviewTest extends KernelTestBase {
       'states' => ['coding', 'review'],
     ]);
     self::assertInstanceOf(BbConductorInterface::class, $mine);
-    $base = '/bakers/conductor/' . $mine->id();
+    $base = '/bakers/runner/' . $mine->id();
 
     $this->actAs($owner);
     self::assertSame(200, $this->statusOf($base . '/settings'));
     self::assertSame(404, $this->statusOf($base . '/card/identity'));
     self::assertSame(200, $this->statusOf($base . '/action'));
-    self::assertSame(404, $this->statusOf('/other/conductor/' . $mine->id() . '/settings'));
+    self::assertSame(404, $this->statusOf('/other/runner/' . $mine->id() . '/settings'));
     $card = $this->container->get('entity.form_builder')->getForm($mine, 'identity');
     self::assertArrayNotHasKey('label', $card, 'The card only shows the conductor.');
     self::assertEmpty($card['actions'] ?? [], 'The card offers no Save and no Delete.');
@@ -390,7 +390,7 @@ final class ConductorOverviewTest extends KernelTestBase {
     }
     self::assertSame('Save', (string) $settings['actions']['submit']['#value']);
     self::assertNull($this->container->get('entity_type.manager')->getDefinition('bb_conductor')->getFormClass('configuration'));
-    self::assertSame('Disable conductor', $this->actionsSource($mine)['activity']['#props']['label'] ?? NULL);
+    self::assertSame('Disable runner', $this->actionsSource($mine)['activity']['#props']['label'] ?? NULL);
     // Delete moved from the list row to the detail, for who may delete.
     self::assertArrayNotHasKey('delete', $this->actionsSource($mine), 'The owner holds no delete right.');
     $this->actAs($this->createAccount('conductor-admin', ['administer bakers']));
@@ -403,7 +403,7 @@ final class ConductorOverviewTest extends KernelTestBase {
     $action = $this->container->get('entity_type.manager')->getFormObject('bb_conductor', 'action');
     $action->setEntity($mine);
     $posted = (new FormState())->setRequestMethod('POST')
-      ->setValues(['bb_confirm' => 'Disable conductor', 'bb_from_active' => '1']);
+      ->setValues(['bb_confirm' => 'Disable runner', 'bb_from_active' => '1']);
     $this->container->get('form_builder')->submitForm($action, $posted);
     $stored = $this->container->get('entity_type.manager')->getStorage('bb_conductor')->loadUnchanged($mine->id());
     self::assertInstanceOf(BbConductorInterface::class, $stored);
@@ -531,13 +531,13 @@ final class ConductorOverviewTest extends KernelTestBase {
     $route = $this->container->get('router.route_provider')
       ->getRouteByName('view.conductors.project_list');
     self::assertSame(
-      '/_workspace/{bb_workspace}/project/{bb_project}/conductors',
+      '/_workspace/{bb_workspace}/project/{bb_project}/runners',
       $route->getPath(),
     );
   }
 
   /**
-   * The user-list display lives at `/user/{user}/conductors`, not as a tab.
+   * The user-list display lives at `/user/{user}/runners`, not as a tab.
    */
   public function testUserListIsNotLocalTask(): void {
     $this->installShippedView('views.view.conductors');
@@ -545,7 +545,7 @@ final class ConductorOverviewTest extends KernelTestBase {
 
     $route = $this->container->get('router.route_provider')
       ->getRouteByName('view.conductors.user_list');
-    self::assertSame('/user/{user}/conductors', $route->getPath());
+    self::assertSame('/user/{user}/runners', $route->getPath());
     self::assertNotContains(
       'view.conductors.user_list',
       $this->tabRoutesOn('entity.user.canonical', $this->accounts['lead']),
@@ -579,11 +579,11 @@ final class ConductorOverviewTest extends KernelTestBase {
       $urls[(string) $row->_entity->id()] = $row->_entity->toUrl()->toString();
     }
     self::assertSame(
-      '/bakers/conductor/' . $this->labelled->id(),
+      '/bakers/runner/' . $this->labelled->id(),
       $urls[(string) $this->labelled->id()],
     );
     self::assertSame(
-      '/bakers/conductor/' . $this->blank->id(),
+      '/bakers/runner/' . $this->blank->id(),
       $urls[(string) $this->blank->id()],
     );
   }
@@ -596,8 +596,8 @@ final class ConductorOverviewTest extends KernelTestBase {
     $this->container->get('router.builder')->rebuild();
     $this->actAs($this->accounts['guest']);
 
-    self::assertSame(403, $this->statusOf('/user/' . $this->accounts['lead']->id() . '/conductors'));
-    self::assertSame(403, $this->statusOf('/bakers/conductor/' . $this->labelled->id()));
+    self::assertSame(403, $this->statusOf('/user/' . $this->accounts['lead']->id() . '/runners'));
+    self::assertSame(403, $this->statusOf('/bakers/runner/' . $this->labelled->id()));
   }
 
   /**
@@ -608,8 +608,8 @@ final class ConductorOverviewTest extends KernelTestBase {
     $this->container->get('router.builder')->rebuild();
     $this->actAs($this->accounts['lead']);
 
-    self::assertSame(404, $this->statusOf('/other/conductor/' . $this->labelled->id()));
-    self::assertSame(404, $this->statusOf('/bakers/conductor/' . $this->foreign->id()));
+    self::assertSame(404, $this->statusOf('/other/runner/' . $this->labelled->id()));
+    self::assertSame(404, $this->statusOf('/bakers/runner/' . $this->foreign->id()));
   }
 
   /**
@@ -620,11 +620,11 @@ final class ConductorOverviewTest extends KernelTestBase {
     $this->container->get('router.builder')->rebuild();
     $this->actAs($this->accounts['lead']);
 
-    self::assertSame(404, $this->statusOf('/bakers/conductors'));
-    self::assertSame(404, $this->statusOf('/nope/conductors'));
-    self::assertSame(404, $this->statusOf('/nope/conductor/' . $this->labelled->id()));
-    self::assertSame(404, $this->statusOf('/bakers/conductor/99999'));
-    self::assertSame(404, $this->statusOf('/bakers/conductor/' . $this->orphan->id()));
+    self::assertSame(404, $this->statusOf('/bakers/runners'));
+    self::assertSame(404, $this->statusOf('/nope/runners'));
+    self::assertSame(404, $this->statusOf('/nope/runner/' . $this->labelled->id()));
+    self::assertSame(404, $this->statusOf('/bakers/runner/99999'));
+    self::assertSame(404, $this->statusOf('/bakers/runner/' . $this->orphan->id()));
   }
 
   /**
@@ -652,7 +652,7 @@ final class ConductorOverviewTest extends KernelTestBase {
     }
     // The card posts nothing; Disable/Enable stays its footer, after it.
     self::assertStringNotContainsString('/card/identity', $html);
-    self::assertGreaterThan(strpos($html, 'Identity'), strpos($html, 'Disable conductor'));
+    self::assertGreaterThan(strpos($html, 'Identity'), strpos($html, 'Disable runner'));
   }
 
   /**
@@ -892,7 +892,7 @@ final class ConductorOverviewTest extends KernelTestBase {
     $route = $this->container->get('router.route_provider')->getRouteByName($route_name);
     $path = $route_name === 'entity.user.canonical'
       ? '/user/' . $account->id()
-      : '/bakers/conductor/' . $this->labelled->id();
+      : '/bakers/runner/' . $this->labelled->id();
     $request = Request::create($path);
     $request->attributes->set(RouteObjectInterface::ROUTE_NAME, $route_name);
     $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, $route);

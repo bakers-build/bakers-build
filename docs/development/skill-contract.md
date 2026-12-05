@@ -55,7 +55,7 @@ The ticket's `recipe` field names the recipe, without the `bb-recipe-` prefix; i
 
 ## Runtime guides
 
-A runtime guide is one skill named `bb-runtime-<tech>` that says how to provision, execute, lint, test and hand over persona logins in one technology, under `## bb-phase-<phase>` sections. A project names its guide in its `## bb-phase-provision` hint. None ships: a run brings its environment up through the conductor tool `provision_up` (`bb-workflow` › *Rules* › *Provision*), whose commands the project configures, so no skill names a runtime.
+A runtime guide is one skill named `bb-runtime-<tech>` that says how to provision, execute, lint, test and hand over persona logins in one technology, under `## bb-phase-<phase>` sections. A project names its guide in its `## bb-phase-provision` hint. None ships: a run brings its environment up through the runner tool `provision_up` (`bb-workflow` › *Rules* › *Provision*), whose commands the project configures, so no skill names a runtime.
 
 ## Project hints
 
@@ -73,7 +73,7 @@ A reference produces one outcome and chooses no destination. Two exceptions exis
 
 ## Handoff and transition order
 
-Every state finishes in the same order. At `outtake` it publishes the typed handoff and one `summary` rendered through `references/outtake.md`, prints it, completes any confirmation the state requires and records optional measurements. At `transition` it publishes the status to the origin issue when authorized, then writes the ticket's next state and reads it back. After the state write the run stops, because the conductor ends the run shortly after it. Handoffs and ticket text are Markdown in the `bb_rich` format, which strips raw HTML.
+Every state finishes in the same order. At `outtake` it publishes the typed handoff and one `summary` rendered through `references/outtake.md`, prints it, completes any confirmation the state requires and records optional measurements. At `transition` it publishes the status to the origin issue when authorized, then writes the ticket's next state and reads it back. After the state write the run stops, because the runner ends the run shortly after it. Handoffs and ticket text are Markdown in the `bb_rich` format, which strips raw HTML.
 
 ## Handoffs and review
 

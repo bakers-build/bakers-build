@@ -144,7 +144,7 @@ final class WorkspaceTransferFormTest extends KernelTestBase {
     self::assertStringContainsString('Groups: 1', $text);
     $warnings = $this->text($form['warnings'] ?? []);
     self::assertStringContainsString('/source/', $warnings);
-    self::assertStringContainsString('conductor', $warnings);
+    self::assertStringContainsString('runner', $warnings);
     self::assertArrayHasKey('confirm_slug', $form);
     self::assertNotFalse($form['actions']['submit']['#access'] ?? TRUE);
 

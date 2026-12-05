@@ -18,7 +18,7 @@ use Symfony\Component\Validator\Constraint as SymfonyConstraint;
  */
 #[Constraint(
   id: 'BbConductorProjectMatch',
-  label: new TranslatableMarkup('bakers.build conductor matches ticket project'),
+  label: new TranslatableMarkup('bakers.build runner matches ticket project'),
 )]
 final class ConductorProjectMatchConstraint extends SymfonyConstraint {
 
@@ -27,13 +27,13 @@ final class ConductorProjectMatchConstraint extends SymfonyConstraint {
    *
    * @var string
    */
-  public string $message = 'The selected conductor belongs to a different project and cannot be assigned to this ticket.';
+  public string $message = 'The selected runner belongs to a different project and cannot be assigned to this ticket.';
 
   /**
    * Violation message when the ticket has no resolvable project.
    *
    * @var string
    */
-  public string $noProjectMessage = 'A conductor cannot be assigned before the ticket has a project.';
+  public string $noProjectMessage = 'A runner cannot be assigned before the ticket has a project.';
 
 }

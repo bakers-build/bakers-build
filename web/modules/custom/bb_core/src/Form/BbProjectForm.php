@@ -34,7 +34,7 @@ final class BbProjectForm extends BbContentEntityFormBase {
   protected function dangerZoneText(): array {
     return [
       $this->t('Delete project'),
-      $this->t('Deletes this project with its environments, conductors, templates and time accounts. Its tickets and logged time must be removed first.'),
+      $this->t('Deletes this project with its environments, runners, templates and time accounts. Its tickets and logged time must be removed first.'),
     ];
   }
 

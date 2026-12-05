@@ -37,10 +37,10 @@ use Drupal\user\EntityOwnerTrait;
  */
 #[ContentEntityType(
   id: 'bb_conductor',
-  label: new TranslatableMarkup('bakers.build conductor'),
-  label_collection: new TranslatableMarkup('bakers.build conductors'),
-  label_singular: new TranslatableMarkup('bakers.build conductor'),
-  label_plural: new TranslatableMarkup('bakers.build conductors'),
+  label: new TranslatableMarkup('bakers.build runner'),
+  label_collection: new TranslatableMarkup('bakers.build runners'),
+  label_singular: new TranslatableMarkup('bakers.build runner'),
+  label_plural: new TranslatableMarkup('bakers.build runners'),
   entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'label' => 'label', 'owner' => 'owner_user_id'],
   handlers: [
     'access' => BbConductorAccessControlHandler::class,
@@ -74,8 +74,8 @@ use Drupal\user\EntityOwnerTrait;
   // address is /{workspace}/…, which Drupal's router cannot match directly.
   // BbWorkspacePathProcessor bridges the two forms in both directions.
   links: [
-    'canonical' => '/_workspace/{bb_workspace}/conductor/{bb_conductor}',
-    'delete-form' => '/_workspace/{bb_workspace}/conductor/{bb_conductor}/delete',
+    'canonical' => '/_workspace/{bb_workspace}/runner/{bb_conductor}',
+    'delete-form' => '/_workspace/{bb_workspace}/runner/{bb_conductor}/delete',
   ],
   admin_permission: 'administer bakers',
   base_table: 'bb_conductor',
@@ -98,7 +98,7 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
     // Not `machine_id`, which would collide with the host concept
     // (bb_machine.host_key / MachineContext.machine_id).
     $fields['conductor_id'] = BaseFieldDefinition::create('string')
-      ->setLabel(new TranslatableMarkup('Conductor ID'))
+      ->setLabel(new TranslatableMarkup('Runner ID'))
       ->setRequired(TRUE)
       ->addConstraint('UniqueField')
       ->setDisplayConfigurable('form', TRUE)
@@ -114,7 +114,7 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
       ->addConstraint('BbConductorOwner');
     $fields['active'] = BaseFieldDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('Active'))
-      ->setDescription(new TranslatableMarkup('Inactive conductors cannot be assigned and claim no work.'))
+      ->setDescription(new TranslatableMarkup('Inactive runners cannot be assigned and claim no work.'))
       ->setDefaultValue(TRUE)
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayConfigurable('view', TRUE)
@@ -160,7 +160,7 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
     // reported_load of online conductors.
     $fields['reported_load'] = BaseFieldDefinition::create('integer')
       ->setLabel(new TranslatableMarkup('Reported load'))
-      ->setDescription(new TranslatableMarkup('This conductor process load last reported on heartbeat; aggregated into machine.current_load.'))
+      ->setDescription(new TranslatableMarkup('This runner process load last reported on heartbeat; aggregated into machine.current_load.'))
       ->setDefaultValue(0)
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'number', 'weight' => 11]);
@@ -185,19 +185,19 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
     // the UI only acts on rows whose workspace_root exists locally.
     $fields['last_pid'] = BaseFieldDefinition::create('integer')
       ->setLabel(new TranslatableMarkup('Last PID'))
-      ->setDescription(new TranslatableMarkup('The process id last reported by the conductor serve loop. The last known pid — never a liveness signal.'))
+      ->setDescription(new TranslatableMarkup('The process id last reported by the runner serve loop. The last known pid — never a liveness signal.'))
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'number', 'weight' => 15]);
     $fields['conductor_name'] = BaseFieldDefinition::create('string')
-      ->setLabel(new TranslatableMarkup('Conductor name'))
-      ->setDescription(new TranslatableMarkup('The config file stem the conductor was started from, as accepted by --conductor.'))
+      ->setLabel(new TranslatableMarkup('Runner name'))
+      ->setDescription(new TranslatableMarkup('The config file stem the runner was started from, as accepted by --runner.'))
       ->setSetting('max_length', 255)
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 16]);
     // Owner-only (AccessFenceHooks); registration never writes it.
     $fields['assignment'] = BaseFieldDefinition::create('list_string')
       ->setLabel(new TranslatableMarkup('Assignment'))
-      ->setDescription(new TranslatableMarkup('Whether others may assign this conductor to tickets.'))
+      ->setDescription(new TranslatableMarkup('Whether others may assign this runner to tickets.'))
       ->setRequired(TRUE)
       ->setSetting('allowed_values', [
         'machine' => 'Machine setting',
@@ -209,7 +209,7 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
       ->setDisplayOptions('form', ['type' => 'options_select', 'weight' => 17]);
     $fields['autostart'] = BaseFieldDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('Autostart'))
-      ->setDescription(new TranslatableMarkup('Whether the machine daemon starts this conductor after a boot or login.'))
+      ->setDescription(new TranslatableMarkup('Whether the machine daemon starts this runner after a boot or login.'))
       ->setDefaultValue(FALSE)
       ->setDisplayConfigurable('form', TRUE);
     $fields['assignment_effective'] = BaseFieldDefinition::create('string')

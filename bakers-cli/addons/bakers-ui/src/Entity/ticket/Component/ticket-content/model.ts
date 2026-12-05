@@ -7,6 +7,7 @@ import {
 } from '../../../../Component/section-list/index.js';
 import { ticketTopLinks } from '../../../../lib/ticket-links.js';
 import type { TicketDetailDocument } from '../../../../types.js';
+import { stallLabel } from '../../Data/tickets.js';
 import { relativeCreated } from '../comment-item/index.js';
 import { TICKET_SECTIONS } from '../sections/index.js';
 import {
@@ -204,9 +205,9 @@ const lifecycleProperties = (
   const stall = asString(attributes.stall_reason);
   if (stall !== undefined) {
     // `property()` treats values that start with "no " as empty states
-    // (`No conductor.` → none). `no conductor` is a real stall reason, so
+    // (`No runner.` → none). `no runner` is a real stall reason, so
     // the value is kept verbatim.
-    extras.push({ key: 'stall', value: stall });
+    extras.push({ key: 'stall', value: stallLabel(stall) });
   }
   const createdAt = asString(attributes.created);
   if (createdAt !== undefined) extras.push(property('created at', createdAt));
@@ -232,10 +233,9 @@ const technicalProperties = (
     else if (text.startsWith('Reviewers:')) {
       const value = colonValue(text);
       reviewers.push(property('reviewers', value === '—' ? '' : value));
-    } else if (text === 'No conductor.')
-      conductor.push(property('conductor', ''));
-    else if (text.startsWith('Conductor:'))
-      conductor.push(property('conductor', colonValue(text)));
+    } else if (text === 'No runner.') conductor.push(property('runner', ''));
+    else if (text.startsWith('Runner:'))
+      conductor.push(property('runner', colonValue(text)));
   }
   const parentId = relationshipIds(document, 'parent_id')[0];
   const parentText = lineText((byHeading.get('Parent')?.lines ?? [])[0] ?? '');
@@ -291,7 +291,7 @@ const technicalProperties = (
     property('created', headerCreatedBy(document, labels)),
     ...lifecycleProperties(document),
     ...branch,
-    ...(conductor.length > 0 ? conductor : [property('conductor', '')]),
+    ...(conductor.length > 0 ? conductor : [property('runner', '')]),
     ...time,
     ...environments,
   ];

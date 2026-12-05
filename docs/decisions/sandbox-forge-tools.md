@@ -6,7 +6,7 @@
 ## Decision
 
 A sandboxed run gets no global tools. It does not trust `git`, `gh` or `glab`. Whatever it needs
-beyond its worktree comes through conductor tools that an addon serves, as with `ports`, `ddev` and
+beyond its worktree comes through runner tools that an addon serves, as with `ports`, `ddev` and
 `provision_up`. For delivery, a future `forge` interface addon provides the tools, with one
 backend per hosting service: `forge-github` and `forge-gitlab`. Its layout follows `ports` with
 `ports-frp` and `ports-cloudflare`.
@@ -31,9 +31,9 @@ tool enforces this pattern.
 Human approval before a merge stays a workflow rule (the merge gate), not a tool gate.
 
 **Backends.** `forge-github` uses a GitHub App installation token. `forge-gitlab` uses a Project
-Access Token with role Developer and an expiry date. Either can instead use the conductor's own
-`gh` or `glab` login (`auth: 'gh'`, `auth: 'glab'`): the CLI runs on the conductor, outside the
-sandbox, and only its token is used. The tokens live only with the conductor.
+Access Token with role Developer and an expiry date. Either can instead use the runner's own
+`gh` or `glab` login (`auth: 'gh'`, `auth: 'glab'`): the CLI runs on the runner, outside the
+sandbox, and only its token is used. The tokens live only with the runner.
 
 ## Until the forge addon exists
 
@@ -65,7 +65,7 @@ tools cover delivery.
 
 ## Secrets and Vault
 
-No separate Vault addon for now. Forge backends read their token from the conductor's config,
+No separate Vault addon for now. Forge backends read their token from the runner's config,
 environment or `gh`/`glab` login. A `secrets` interface with a Vault backend comes only when a second addon needs
 credentials. Then it can serve both without changing the tools.
 
@@ -85,4 +85,4 @@ prompt injection in ticket content is then enough to push to `main` or to anothe
 ## Related
 
 BAKERS-154 (this decision), BAKERS-28 (trusted commands in Codex), BAKERS-103 (shared sandbox
-settings), BAKERS-77, BAKERS-80, BAKERS-98 (conductor tools for ports and DDEV).
+settings), BAKERS-77, BAKERS-80, BAKERS-98 (runner tools for ports and DDEV).

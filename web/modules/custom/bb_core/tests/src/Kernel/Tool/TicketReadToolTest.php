@@ -400,4 +400,26 @@ final class TicketReadToolTest extends BakersToolTestBase {
     $this->assertFailure($this->runTool('bakers_ticket_read', ['ticket' => $id]), $id);
   }
 
+  /**
+   * Read shows the times and, for an imported ticket, who imported it when.
+   */
+  public function testReadShowsTimesAndImport(): void {
+    $this->container->get('router.builder')->rebuild();
+    $imported = $this->ticket('TR-imported', [
+      'created' => 1000000000,
+      'changed' => 1000000500,
+      'imported_by' => $this->actor->id(),
+      'imported_at' => 1700000000,
+      'imported_author' => 'Jane Former',
+    ]);
+    $out = $this->outputs($this->runTool('bakers_ticket_read', ['ticket' => $imported->uuid()]));
+    self::assertSame(date('c', 1000000000), $out['created']);
+    self::assertSame(date('c', 1000000500), $out['changed']);
+    self::assertSame($this->actor->uuid(), $out['import']['by']['uuid']);
+    self::assertSame(date('c', 1700000000), $out['import']['at']);
+    self::assertSame('Jane Former', $out['import']['author']);
+    $plain = $this->outputs($this->runTool('bakers_ticket_read', ['ticket' => $this->ticket('TR-plain')->uuid()]));
+    self::assertNull($plain['import']);
+  }
+
 }

@@ -431,6 +431,31 @@ describe('DrupalBbRemote', () => {
     });
   });
 
+  it('claimNext sends held tickets as exclude_tickets, and none when empty', async () => {
+    const api = fakeClient({ post: vi.fn(async () => ({ data: null })) });
+    const remote = new DrupalBbRemote(api);
+
+    await remote.claimNext({
+      leaseSeconds: 300,
+      conductorId: 'c1',
+      excludeTickets: ['tic-1'],
+    });
+    await remote.claimNext({
+      leaseSeconds: 300,
+      conductorId: 'c1',
+      excludeTickets: [],
+    });
+
+    const sent = vi
+      .mocked(api.post)
+      .mock.calls.map(
+        ([, body]) =>
+          (body as { data: { attributes: object } }).data.attributes,
+      );
+    expect(sent[0]).toMatchObject({ exclude_tickets: ['tic-1'] });
+    expect(sent[1]).not.toHaveProperty('exclude_tickets');
+  });
+
   it('claimNext throws when drupal_internal__id is absent', async () => {
     const api = fakeClient({
       post: vi.fn(async () => ({

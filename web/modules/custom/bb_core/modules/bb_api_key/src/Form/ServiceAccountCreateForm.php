@@ -158,7 +158,7 @@ final class ServiceAccountCreateForm extends WrappedDialogFormBase {
         'contributor' => $this->t('Contributor'),
       ],
       '#default_value' => 'guest',
-      '#description' => $this->t('Guest reads the projects of its team. Contributor also works on tickets and can register/claim with Conductor, in its team scope.'),
+      '#description' => $this->t('Guest reads the projects of its team. Contributor also works on tickets and can register/claim with Runner, in its team scope.'),
       '#picker_region' => 'lines',
     ];
     $form['team_id'] = [

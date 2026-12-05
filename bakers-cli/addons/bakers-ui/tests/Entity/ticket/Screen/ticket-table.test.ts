@@ -96,7 +96,7 @@ it('RUN cell prefers stall_reason over derived_status', () => {
   expect(row).not.toContain(' running');
 });
 
-it('header names PARENT + COND between RUN and TITLE', () => {
+it('header names PARENT + RUNNER between RUN and TITLE', () => {
   expect(cells(table([]), 'ticket-header')).toEqual([
     'IDENTIFIER',
     ' STATE',
@@ -105,7 +105,7 @@ it('header names PARENT + COND between RUN and TITLE', () => {
     ' BY',
     ' RUN',
     ' PARENT',
-    ' COND',
+    ' RUNNER',
     ' TITLE',
   ]);
 });
@@ -137,12 +137,12 @@ it('null parent/conductor render the — sentinel (AC-2/4)', () => {
     ]),
     'ticket-row-t1',
   );
-  // PRIO, WHO, BY, PARENT and COND all fall back to the sentinel.
+  // PRIO, WHO, BY, PARENT and RUNNER all fall back to the sentinel.
   expect(row.filter((cell) => cell === ' —')).toHaveLength(5);
 });
 
 it('an over-long conductor label is cut at the column WITH AN ELLIPSIS', () => {
-  // COND is 14 columns: 13 of the label plus the `…` that says the rest was
+  // RUNNER is 14 columns: 13 of the label plus the `…` that says the rest was
   // removed, so a cut label cannot be read as the whole one. See the Bun case
   // for the painted clip and for TITLE keeping its offset either way.
   const row = cells(

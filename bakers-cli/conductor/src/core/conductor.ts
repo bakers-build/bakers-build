@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import {
   type ConductorLogger,
+  DispatchBlocked,
   type EnvFiles,
+  isDispatchBlocked,
   killRunProcesses,
   layeredEnv,
   loadRunClone,
@@ -262,7 +264,7 @@ function renderPrompt(
 
 /**
  * A conductor's registration payload, built from its config: what the engine
- * heartbeats with, and what `oven start` registers before it spawns one.
+ * heartbeats with, and what `runner start` registers before it spawns one.
  * `conductor_name` is the variant (the config stem, derived through core's
  * own mapping), which the control plane matches a takeover on.
  */
@@ -325,6 +327,12 @@ export class Conductor {
 
   /** The runtime alias of each run this process dispatched. */
   private readonly runRuntimes = new Map<string, string>();
+  /**
+   * Tickets whose dispatch failed for a reason that cannot heal by itself, by
+   * ticket uuid; the server does not claim them until the recheck passes.
+   * shortcut: in memory, so a restart costs one more failed run before the hold returns; persist beside the frozen-state file if that matters.
+   */
+  private readonly heldTickets = new Map<string, DispatchBlocked>();
 
   /** Serializes git worktree add/remove: parallel ones fight over git locks. */
   private gitLock: Promise<unknown> = Promise.resolve();
@@ -451,7 +459,7 @@ export class Conductor {
       ),
     ];
     const registry = this.config.tools ?? (await loadTools([]));
-    // Runs closed while no server ran (`oven once`, a crash) lose their grant here.
+    // Runs closed while no server ran (`runner once`, a crash) lose their grant here.
     const openRuns = await this.remote.fetchActiveRuns(this.id).then(
       (runs) => runs.map((r) => r.runUuid),
       (err: unknown) => {
@@ -611,7 +619,7 @@ export class Conductor {
     }
     this.logger.info(
       { conductorId: this.id, uuid: this.uuid, project: this.config.project },
-      'conductor started',
+      'runner started',
     );
     try {
       await this.inboxAddons.register(this.id);
@@ -727,7 +735,7 @@ export class Conductor {
         machineLoad,
         capacity: maxParallel,
       },
-      'conductor tick',
+      'runner tick',
     );
     if (capacity && machineLoad > maxParallel) {
       // BB-464 D4: a breach is its own signal, not merely the reason no
@@ -757,6 +765,7 @@ export class Conductor {
     for (const line of unavailable) {
       this.logger.warn({ conductorId: this.id }, `claims withheld: ${line}`);
     }
+    await this.releaseHeals();
     let claimed = 0;
     // A refusal backs off silently: counted as withheld, so no idle line.
     let withheld =
@@ -769,6 +778,9 @@ export class Conductor {
         run = await this.remote.claimNext({
           leaseSeconds: this.config.lease_seconds,
           conductorId: this.id,
+          ...(this.heldTickets.size
+            ? { excludeTickets: [...this.heldTickets.keys()] }
+            : {}),
         });
       } catch (err) {
         if (!(err instanceof HttpError) || err.status !== 426) throw err;
@@ -1710,6 +1722,20 @@ export class Conductor {
     return this.tunnel;
   }
 
+  /** Releases every held ticket whose cause is gone; a failing recheck keeps the hold. */
+  private async releaseHeals(): Promise<void> {
+    for (const [ticket, blocked] of this.heldTickets) {
+      if (
+        !(await Promise.resolve()
+          .then(() => blocked.recheck())
+          .catch(() => false))
+      )
+        continue;
+      this.heldTickets.delete(ticket);
+      this.logger.info({ ticket }, 'dispatch unblocked');
+    }
+  }
+
   /** Dispatches one claimed run; a failure terminalises it (BB-149). */
   private async dispatchOrFail(run: ClaimedRun): Promise<void> {
     const at: { worktree?: string } = {};
@@ -1734,6 +1760,13 @@ export class Conductor {
       // A failed dispatch keeps no per-run runtime state behind.
       this.runRuntimes.delete(run.runUuid);
       if (at.worktree) this.config.runtime_isolation?.delete(at.worktree);
+      if (isDispatchBlocked(err)) {
+        this.heldTickets.set(run.ticketUuid, err);
+        this.logger.warn(
+          { run: run.runUuid, ticket: run.ticketUuid, err: err.message },
+          'dispatch blocked',
+        );
+      }
       try {
         await this.remote.markFailed(run.runUuid, String(err));
         this.signalUi(at.worktree);
@@ -1805,7 +1838,11 @@ export class Conductor {
     } catch (err) {
       entry.failure = err instanceof Error ? err.message : String(err);
       log();
-      throw new Error(`plugins: ${harness} install failed: ${entry.failure}`);
+      const message = `plugins: ${harness} install failed: ${entry.failure}`;
+      // A block (e.g. a missing login) keeps its recheck, so the ticket is held.
+      if (isDispatchBlocked(err))
+        throw new DispatchBlocked(message, err.recheck);
+      throw new Error(message);
     }
     log();
     return { env: launch.env, args: launch.args };
@@ -2274,8 +2311,8 @@ export class Conductor {
     isolates: boolean,
   ): Promise<void> {
     const owner = t.conductorOwner
-      ? `conductor owner ${t.conductorOwner}`
-      : 'conductor owner unknown';
+      ? `runner owner ${t.conductorOwner}`
+      : 'runner owner unknown';
     try {
       await this.remote.appendRunNote(
         runUuid,
@@ -2374,7 +2411,7 @@ export class Conductor {
         // transition (see the note at the end of this method).
         this.logger.error(
           { conductorId: this.id, workspace: this.checkoutRoot },
-          'checkout is gone — stopping conductor instead of claiming runs it cannot dispatch',
+          'checkout is gone — stopping runner instead of claiming runs it cannot dispatch',
         );
         await this.queue.drain();
         return;

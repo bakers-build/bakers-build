@@ -74,7 +74,7 @@ it('AC-1: renders the four rows with their prefilled labels', () => {
   expect(lines.some((l) => /Assignee:\s+< cw >/.test(l))).toBe(true);
   expect(lines.some((l) => l.includes('Reviewers:'))).toBe(true);
   expect(
-    lines.some((l) => /Conductor:\s+< cw-framework \(online\) >/.test(l)),
+    lines.some((l) => /Runner:\s+< cw-framework \(online\) >/.test(l)),
   ).toBe(true);
   // BB-308: the two durations render as TYPED — seconds only exist in the
   // payload, never on the screen. A text field renders as a label row followed
@@ -90,7 +90,7 @@ it('AC-1: the active row carries the cursor marker, and only it', () => {
   const onConductor = rowsOf(state({ active: 2 }), opts);
   const marked = onConductor.filter((l) => l.startsWith('▸'));
   expect(marked).toHaveLength(1);
-  expect(marked[0]).toContain('Conductor:');
+  expect(marked[0]).toContain('Runner:');
 });
 
 it('AC-4: a cleared field renders "— none —", not a bare dash', () => {
@@ -98,12 +98,12 @@ it('AC-4: a cleared field renders "— none —", not a bare dash', () => {
     '\n',
   );
   expect(lines).toMatch(/Assignee:\s+< — none — >/);
-  expect(lines).toMatch(/Conductor:\s+< — none — >/);
+  expect(lines).toMatch(/Runner:\s+< — none — >/);
 });
 
 it('an id with no matching option still renders something legible', () => {
   const lines = rowsOf(state({ conductor: 'gone' }), opts).join('\n');
-  expect(lines).toMatch(/Conductor:\s+< — >/);
+  expect(lines).toMatch(/Runner:\s+< — >/);
 });
 
 // BB-391 (AC2) — the INVERSE of what this used to assert. The footer used to
@@ -194,14 +194,14 @@ it('AC-8: with an empty claim_machine the warning names the ASSIGNED conductor',
     activeRun: { identifier: 'BB-233', machine: '', runState: 'running' },
   }).join('\n');
   expect(lines).toContain('cw-framework (online)');
-  expect(lines).not.toContain('by a conductor');
+  expect(lines).not.toContain('by a runner');
 });
 
 it('AC-8: with neither a machine nor a conductor it stays honest', () => {
   const lines = rowsOf(state({ conductor: null }), opts, {
     activeRun: { identifier: 'BB-233', machine: '', runState: 'claimed' },
   }).join('\n');
-  expect(lines).toContain('a conductor');
+  expect(lines).toContain('a runner');
   expect(lines).not.toContain('— none —)');
 });
 // ---- BB-257 (re-entry) AC-13 / AC-14 --------------------------------------

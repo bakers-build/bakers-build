@@ -41,7 +41,7 @@ Keep generated Essentials configuration: it supplies rendering, schema and name 
 
 Type, recipe and label names are resolved or created in the ticket's workspace through the [named tools](/cli/tools#tools). Environment names must already exist in the ticket's project; an unknown name stops the write.
 
-For UI workspace selection, use the [connection's `workspace_id`](/configuration/connection#fields) or `bakers ui --workspace`. It does not scope ordinary CLI calls or replace the conductor's project/workspace configuration.
+For UI workspace selection, use the [connection's `workspace_id`](/configuration/connection#fields) or `bakers ui --workspace`. It does not scope ordinary CLI calls or replace the runner's project/workspace configuration.
 
 ## Check
 
@@ -50,4 +50,4 @@ bakers config check --scope machine --online
 bakers config check --scope project --online
 ```
 
-Check the scope you changed, restart the conductor or UI, then follow the addon's success check. Old `agents.addons` and top-level `ports` settings require [configuration migration](/configuration/guides/update-bakers-build).
+Check the scope you changed, restart the runner or UI, then follow the addon's success check. Old `agents.addons` and top-level `ports` settings require [configuration migration](/configuration/guides/update-bakers-build).

@@ -13,7 +13,7 @@ export function systemdUnit(o: UnitOpts): string {
   );
   return [
     '[Unit]',
-    'Description=bakers.build daemon: starts autostart conductors',
+    'Description=bakers.build daemon: starts autostart runners',
     '',
     '[Service]',
     // systemd expands $VAR in ExecStart only; $$ is the literal dollar.

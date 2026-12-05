@@ -17,8 +17,8 @@ final class BbConductorForm extends BbContentEntityFormBase {
    */
   protected function dangerZoneText(): array {
     return [
-      $this->t('Delete conductor'),
-      $this->t('Deletes this conductor. The confirmation names what goes with it.'),
+      $this->t('Delete runner'),
+      $this->t('Deletes this runner. The confirmation names what goes with it.'),
     ];
   }
 

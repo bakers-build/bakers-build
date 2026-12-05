@@ -6,7 +6,7 @@ Clients are windows onto the production line. A ticket carries work through work
 |---|---|---|
 | [herdr-cli](#herdr-cli) | Ticket workspaces and interactive agent tabs in a terminal | herdr's default session and a prepared project |
 | [herdr-app](#herdr-app) | Agent terminals in the desktop app | The app, its herdr-core host and a workspace provider |
-| [Orca](#orca) | Ticket worktrees and agent terminals in Orca | A running personal Orca runtime on the conductor's machine |
+| [Orca](#orca) | Ticket worktrees and agent terminals in Orca | A running personal Orca runtime on the runner's machine |
 | [Hermes](#hermes) | Request clarification, ticket updates and answers in Slack | Access to a configured bot's permitted channels |
 
 Clients can complement each other: discuss a request in Hermes while a developer follows its run locally. They have different capabilities. herdr-cli and herdr-app use separate terminal hosts; clients do not share one terminal session. Your [executor configuration](/addons/slots) determines where agents run, not a per-ticket client choice.
@@ -21,7 +21,7 @@ Follow the [herdr-core setup](/addons/herdr-core) with a workspace provider. Sta
 
 ## Orca
 
-Follow the [Orca addon setup](/addons/orca), then start a ticket. Open its adopted worktree and agent terminal to read output and respond during work. Return to that worktree for subsequent runs. Start Orca before dispatch; this integration supports one user on the conductor's machine.
+Follow the [Orca addon setup](/addons/orca), then start a ticket. Open its adopted worktree and agent terminal to read output and respond during work. Return to that worktree for subsequent runs. Start Orca before dispatch; this integration supports one user on the runner's machine.
 
 ## Hermes
 

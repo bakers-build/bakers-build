@@ -35,7 +35,7 @@ export function nodeDaemonDeps(host?: BbCommandHost): DaemonDeps {
       const id = (await readMachineContext()).machine_id;
       if (!id)
         throw new Error(
-          'this machine has no machine id, so its conductors cannot be told apart; run: bakers config init --scope machine',
+          'this machine has no machine id, so its runners cannot be told apart; run: bakers config init --scope machine',
         );
       return id;
     },

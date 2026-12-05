@@ -170,7 +170,7 @@ async function defaultMigrateConfig(): Promise<string | undefined> {
 }
 
 /**
- * `oven start --dry-run` in a child with this process's own runtime and argv:
+ * `runner start --dry-run` in a child with this process's own runtime and argv:
  * the changed files are imported fresh there, never into this process.
  */
 async function defaultCheckConfig(): Promise<string | undefined> {
@@ -205,7 +205,7 @@ async function runChild(args: string[]): Promise<string | undefined> {
 }
 
 /**
- * `oven start --dry-run`: load what a start would load — config with project
+ * `runner start --dry-run`: load what a start would load — config with project
  * resolution, executor, workspace and agents — then stop before registering.
  */
 async function cmdDryRun(deps: BbCliDeps): Promise<number> {
@@ -469,7 +469,7 @@ async function buildLsRows(
 
 function printRows(rows: LsRow[]): void {
   if (rows.length === 0) {
-    console.log('no conductors on the control plane');
+    console.log('no runners on the control plane');
     return;
   }
   for (const r of rows) {
@@ -622,7 +622,7 @@ async function refuseIfAlreadyRunning(
   if (!force) {
     const age = heartbeatAgeSeconds(existing);
     console.log(
-      `conductor ${id} already running (pid ${existing.lastPid ?? 'unknown'}, ` +
+      `runner ${id} already running (pid ${existing.lastPid ?? 'unknown'}, ` +
         `heartbeat ${age === undefined ? 'age unknown' : `${age}s old`})`,
     );
     return true;
@@ -637,7 +637,7 @@ async function refuseIfAlreadyRunning(
   });
   if (!stopOutcome.ok) {
     console.log(
-      `failed to restart conductor ${id}: could not stop the running conductor — ${stopOutcome.message}`,
+      `failed to restart runner ${id}: could not stop the running runner — ${stopOutcome.message}`,
     );
     process.exitCode = 1;
     return true;
@@ -653,20 +653,20 @@ async function refuseIfAlreadyRunning(
     });
     if (!killOutcome.ok) {
       console.log(
-        `failed to restart conductor ${id}: still running after the grace period, and could not force-stop it — ${killOutcome.message}`,
+        `failed to restart runner ${id}: still running after the grace period, and could not force-stop it — ${killOutcome.message}`,
       );
       process.exitCode = 1;
       return true;
     }
     if (!(await waitForNotRunning(probe, killOutcome.pid, deps))) {
       console.log(
-        `failed to restart conductor ${id}: sent SIGKILL but it is still reported running — refusing a second spawn`,
+        `failed to restart runner ${id}: sent SIGKILL but it is still reported running — refusing a second spawn`,
       );
       process.exitCode = 1;
       return true;
     }
   }
-  console.log(`stopped conductor ${id} for restart (--force)`);
+  console.log(`stopped runner ${id} for restart (--force)`);
   return false;
 }
 
@@ -712,7 +712,7 @@ async function cmdStartForeground(
     delete process.env.BAKERS_RUN_UUID;
     logger.warn(
       { node: process.version },
-      'without process.execve (Node >= 22.15) the run cleanup can still end this conductor',
+      'without process.execve (Node >= 22.15) the run cleanup can still end this runner',
     );
   }
   delete process.env.BAKERS_RESTART_SINCE;
@@ -762,7 +762,7 @@ async function cmdStartForeground(
   let restart = false;
   let reason = 'serve ended';
   let signalled = false;
-  // A stop wins over a restart already decided: `oven stop` must stay a stop.
+  // A stop wins over a restart already decided: `runner stop` must stay a stop.
   const onSignal = (signal: NodeJS.Signals) => {
     restart = false;
     signalled = true;
@@ -783,7 +783,7 @@ async function cmdStartForeground(
     } catch (err) {
       logger.error(
         { path: secretsFilePath() },
-        `${(err as Error).message}; keeping the running conductor on its last good secrets`,
+        `${(err as Error).message}; keeping the running runner on its last good secrets`,
       );
       cancelRestart();
       return undefined;
@@ -821,7 +821,7 @@ async function cmdStartForeground(
   const readVersion = deps.readCliVersion ?? readCliVersion;
   const migrate = deps.migrateConfig ?? defaultMigrateConfig;
   const prefix = process.env.BAKERS_CONDUCTOR
-    ? `bakers --conductor ${process.env.BAKERS_CONDUCTOR}`
+    ? `bakers --runner ${process.env.BAKERS_CONDUCTOR}`
     : 'bakers';
   let lastRead: string | undefined;
   let settled: string | undefined; // the new version already handled or refused
@@ -833,7 +833,7 @@ async function cmdStartForeground(
     if (!execve && !supervised()) {
       logger.warn(
         { node: process.version },
-        'restart_on_change needs process.execve (Node >= 22.15); the conductor does not restart itself on config changes',
+        'restart_on_change needs process.execve (Node >= 22.15); the runner does not restart itself on config changes',
       );
     } else {
       watcher = (deps.watchForRestart ?? watchForRestart)(
@@ -865,13 +865,13 @@ async function cmdStartForeground(
               settled = undefined;
               logger.info(
                 { path: envPath, to: read },
-                'secrets file changed; the pending CLI upgrade restarts the conductor',
+                'secrets file changed; the pending CLI upgrade restarts the runner',
               );
               return;
             }
             logger.info(
               { path: envPath },
-              'secrets file changed; restarting conductor',
+              'secrets file changed; restarting runner',
             );
             requestRestart(cut);
             return;
@@ -889,12 +889,12 @@ async function cmdStartForeground(
           if (error !== undefined) {
             logger.error(
               { path, err: error },
-              `config check failed; keeping the running conductor: ${error}`,
+              `config check failed; keeping the running runner: ${error}`,
             );
             cancelRestart();
             return;
           }
-          logger.info({ path }, 'config check passed; restarting conductor');
+          logger.info({ path }, 'config check passed; restarting runner');
           requestRestart(cut);
         },
         undefined,
@@ -941,14 +941,14 @@ async function cmdStartForeground(
     if (config.restart_on_change === false) {
       logger.warn(
         { from: startVersion, to: read },
-        `${changed}; restart_on_change is off, restart with \`${prefix} oven start --force\``,
+        `${changed}; restart_on_change is off, restart with \`${prefix} runner start --force\``,
       );
       return;
     }
     if (!execve && !supervised()) {
       logger.error(
         { from: startVersion, to: read, node: process.version },
-        `${changed}; restarting needs process.execve (Node >= 22.15), restart with \`${prefix} oven start --force\``,
+        `${changed}; restarting needs process.execve (Node >= 22.15), restart with \`${prefix} runner start --force\``,
       );
       return;
     }
@@ -968,7 +968,7 @@ async function cmdStartForeground(
         if (error !== undefined) {
           logger.error(
             { from: startVersion, to: read, step, err: error },
-            `${step} failed; keeping the running conductor on ${startVersion}: ${error}. Recover with \`${prefix} config upgrade --scope all --yes\`, then \`${prefix} oven start --force\``,
+            `${step} failed; keeping the running runner on ${startVersion}: ${error}. Recover with \`${prefix} config upgrade --scope all --yes\`, then \`${prefix} runner start --force\``,
           );
           cancelRestart();
           return;
@@ -977,14 +977,14 @@ async function cmdStartForeground(
     } finally {
       busy = false;
     }
-    logger.info({ to: read }, 'config check passed; restarting conductor');
+    logger.info({ to: read }, 'config check passed; restarting runner');
     requestRestart();
   }, config.poll_interval_ms);
   try {
     await conductor.serve(controller.signal);
   } catch (err) {
     reason = 'error';
-    logger.error({ err: String(err) }, `conductor failed: ${err}`);
+    logger.error({ err: String(err) }, `runner failed: ${err}`);
     throw err;
   } finally {
     watcher?.close();
@@ -1011,7 +1011,7 @@ async function cmdStartForeground(
         );
       }
     }
-    logger.info({ reason }, 'conductor stopped');
+    logger.info({ reason }, 'runner stopped');
   }
   if (restart && supervised()) {
     logger.info(
@@ -1061,7 +1061,7 @@ function isInteractive(deps: BbCliDeps): boolean {
   );
 }
 
-/** `oven start --adopt <uuid>` / `--new`: the takeover decision, given up front. */
+/** `runner start --adopt <uuid>` / `--new`: the takeover decision, given up front. */
 export interface TakeoverChoice {
   adopt?: string;
   createNew?: boolean;
@@ -1202,7 +1202,7 @@ async function cmdStart(
           if (status) throw new Error(`bakers ${args[0]} exited ${status}`);
         });
       const prefix = env.BAKERS_CONDUCTOR
-        ? `bakers --conductor ${env.BAKERS_CONDUCTOR}`
+        ? `bakers --runner ${env.BAKERS_CONDUCTOR}`
         : 'bakers';
       if (accepted) {
         try {
@@ -1221,7 +1221,7 @@ async function cmdStart(
             `Retry with: ${prefix} config upgrade --scope all --yes`,
           );
           console.error(
-            `Then run \`${prefix} conductor start${force ? ' --force' : ''}\`.`,
+            `Then run \`${prefix} runner start${force ? ' --force' : ''}\`.`,
           );
           process.exitCode = 1;
           return;
@@ -1431,13 +1431,13 @@ async function cmdStartBody(
     existing !== undefined && classify(existing) === 'online';
   if (recordOnline && classify(existing, thisHostKey, probe) !== 'online') {
     console.log(
-      `conductor ${id}: recorded pid ${existing.lastPid} is not running here; starting`,
+      `runner ${id}: recorded pid ${existing.lastPid} is not running here; starting`,
     );
   } else if (recordOnline) {
     if (!force) {
       const age = heartbeatAgeSeconds(existing);
       console.log(
-        `conductor ${id} already running (pid ${existing.lastPid ?? 'unknown'}, ` +
+        `runner ${id} already running (pid ${existing.lastPid ?? 'unknown'}, ` +
           `heartbeat ${age === undefined ? 'age unknown' : `${age}s old`})`,
       );
       return;
@@ -1452,7 +1452,7 @@ async function cmdStartBody(
     });
     if (!stopOutcome.ok) {
       console.log(
-        `failed to restart conductor ${id}: could not stop the running conductor — ${stopOutcome.message}`,
+        `failed to restart runner ${id}: could not stop the running runner — ${stopOutcome.message}`,
       );
       process.exitCode = 1;
       return;
@@ -1468,20 +1468,20 @@ async function cmdStartBody(
       });
       if (!killOutcome.ok) {
         console.log(
-          `failed to restart conductor ${id}: still running after the grace period, and could not force-stop it — ${killOutcome.message}`,
+          `failed to restart runner ${id}: still running after the grace period, and could not force-stop it — ${killOutcome.message}`,
         );
         process.exitCode = 1;
         return;
       }
       if (!(await waitForNotRunning(probe, killOutcome.pid, deps))) {
         console.log(
-          `failed to restart conductor ${id}: sent SIGKILL but it is still reported running — refusing a second spawn`,
+          `failed to restart runner ${id}: sent SIGKILL but it is still reported running — refusing a second spawn`,
         );
         process.exitCode = 1;
         return;
       }
     }
-    console.log(`stopped conductor ${id} for restart (--force)`);
+    console.log(`stopped runner ${id} for restart (--force)`);
   }
 
   // The detached child has no terminal, so a takeover is settled here first.
@@ -1503,8 +1503,8 @@ async function cmdStartBody(
   const argv = [
     process.execPath,
     process.argv[1] as string, // the running bakers entry script
-    ...(stem && stem !== 'conductor' ? ['--conductor', stem] : []),
-    'conductor',
+    ...(stem && stem !== 'conductor' ? ['--runner', stem] : []),
+    'runner',
     ...(log.level ? ['--log-level', log.level] : []),
     // No --log-sink: the child's stdout is the log file, pinned by BAKERS_CONDUCTOR_LOG=file.
     'start',
@@ -1520,10 +1520,10 @@ async function cmdStartBody(
       env: { ...process.env, BAKERS_CONDUCTOR_LOG: 'file' },
       logPath,
     });
-    logger.info({ id, pid: child.pid }, 'started conductor detached');
+    logger.info({ id, pid: child.pid }, 'started runner detached');
   } catch (err) {
     console.log(
-      `failed to start conductor ${id}: could not spawn — ${(err as Error).message} — see ${logPath}`,
+      `failed to start runner ${id}: could not spawn — ${(err as Error).message} — see ${logPath}`,
     );
     process.exitCode = 1;
     return;
@@ -1546,7 +1546,7 @@ async function cmdStartBody(
   ]);
   if ('code' in outcome) {
     console.log(
-      `failed to start conductor ${id}: exited with code ${outcome.code} before its first heartbeat — see ${logPath}`,
+      `failed to start runner ${id}: exited with code ${outcome.code} before its first heartbeat — see ${logPath}`,
     );
     process.exitCode = 1;
     return;
@@ -1554,13 +1554,13 @@ async function cmdStartBody(
   const started = outcome.row;
   if (!started) {
     console.log(
-      `failed to start conductor ${id}: spawned, but no fresh heartbeat arrived — see ${logPath}`,
+      `failed to start runner ${id}: spawned, but no fresh heartbeat arrived — see ${logPath}`,
     );
     process.exitCode = 1;
     return;
   }
   console.log(
-    `started conductor ${id} (pid ${started.lastPid ?? 'unknown'}, host ${started.hostKey ?? thisHostKey})`,
+    `started runner ${id} (pid ${started.lastPid ?? 'unknown'}, host ${started.hostKey ?? thisHostKey})`,
   );
 }
 
@@ -1610,7 +1610,7 @@ async function cmdStop(deps: BbCliDeps, now: boolean): Promise<void> {
   const row = rows.find((c) => c.id === id);
   if (!row) {
     console.log(
-      `no conductor ${id} on the control plane — nothing to stop (it may never have started)`,
+      `no runner ${id} on the control plane — nothing to stop (it may never have started)`,
     );
     return;
   }
@@ -1618,7 +1618,7 @@ async function cmdStop(deps: BbCliDeps, now: boolean): Promise<void> {
   // BB-450 D6: report a stray record naming this checkout, never touch it.
   for (const stray of strayConductorsOf(rows, row)) {
     console.log(
-      `note: conductor ${stray.id} also names this checkout (${stray.workspaceRoot}) — left untouched`,
+      `note: runner ${stray.id} also names this checkout (${stray.workspaceRoot}) — left untouched`,
     );
   }
 
@@ -1632,14 +1632,14 @@ async function cmdStop(deps: BbCliDeps, now: boolean): Promise<void> {
   });
 
   if (!outcome.ok) {
-    console.log(`could not stop conductor ${id}: ${outcome.message}`);
+    console.log(`could not stop runner ${id}: ${outcome.message}`);
     return;
   }
 
   console.log(
     now
-      ? `hard-stopped conductor ${id} (SIGKILL to pid ${outcome.pid}); a killed process writes no offline, so the status follows on lease expiry`
-      : `stopped conductor ${id} (SIGTERM to pid ${outcome.pid}); it writes its own offline as it exits`,
+      ? `hard-stopped runner ${id} (SIGKILL to pid ${outcome.pid}); a killed process writes no offline, so the status follows on lease expiry`
+      : `stopped runner ${id} (SIGTERM to pid ${outcome.pid}); it writes its own offline as it exits`,
   );
 }
 
@@ -1678,9 +1678,9 @@ async function tryConfig(
 /** Prompt for the developer Kürzel / user id on an interactive terminal. */
 // --- the conductor command tree --------------------------------------------
 
-/** Build the `oven` subcommand tree (lifecycle + registry). */
+/** Build the `runner` subcommand tree (lifecycle + registry). */
 export function createConductorCommand(deps: BbCliDeps): Command {
-  const conductor = new Command('conductor')
+  const conductor = new Command('runner')
     .description('node-agent lifecycle + local registry')
     .option(
       '--log-level <level>',
@@ -1703,30 +1703,30 @@ Logging (precedence: CLI flag > env var > default):
   BAKERS_CONDUCTOR_LOG   env fallback for --log-sink.
 
 Examples:
-  bakers conductor --log-level debug start --foreground
-  bakers conductor --log-level debug once
-  BAKERS_LOG_LEVEL=debug bakers conductor once`,
+  bakers runner --log-level debug start --foreground
+  bakers runner --log-level debug once
+  BAKERS_LOG_LEVEL=debug bakers runner once`,
     );
 
   conductor
     .command('start')
     .description(
-      'start the conductor loop (a detached background process by default)',
+      'start the runner loop (a detached background process by default)',
     )
     .option('--foreground', 'run the loop in this process', false)
     .option('--no-update-check', 'skip the daily CLI update check')
     .option(
       '--force',
-      'restart: verify-stop the already-running conductor (SIGTERM, a grace ' +
+      'restart: verify-stop the already-running runner (SIGTERM, a grace ' +
         'period, then SIGKILL) and start a new one. Fails rather than starting ' +
-        'a second conductor if the running one cannot be verified or stopped.',
+        'a second runner if the running one cannot be verified or stopped.',
       false,
     )
     .option(
       '--adopt <uuid>',
-      'take over the conductor this machine, project and variant already have',
+      'take over the runner this machine, project and variant already have',
     )
-    .option('--new', 'register a new conductor instead of taking one over')
+    .option('--new', 'register a new runner instead of taking one over')
     .option(
       '--dry-run',
       'load the config, executor, workspace and agents, then exit (0 when they load, 1 with the error)',
@@ -1769,7 +1769,7 @@ Examples:
 
   conductor
     .command('once')
-    .description('run one conductor cycle then exit')
+    .description('run one runner cycle then exit')
     .action(async function (this: Command) {
       await cmdPoll(deps, logOptsOf(this));
     });
@@ -1786,7 +1786,7 @@ Examples:
   conductor
     .command('clean')
     .description(
-      'tear down herdr worktrees of finished-but-uncleaned tickets (recovers orphans a live tick missed: conductor was down at done, restarted, or reassigned)',
+      'tear down herdr worktrees of finished-but-uncleaned tickets (recovers orphans a live tick missed: runner was down at done, restarted, or reassigned)',
     )
     .action(async function (this: Command) {
       await cmdReap(deps, logOptsOf(this));
@@ -1795,7 +1795,7 @@ Examples:
   conductor
     .command('stop')
     .description(
-      'stop the conductor: graceful offline (default) or hard kill (--now)',
+      'stop the runner: graceful offline (default) or hard kill (--now)',
     )
     .option(
       '--now',
@@ -1808,14 +1808,14 @@ Examples:
 
   conductor
     .command('ls')
-    .description('list conductors on this machine + status')
+    .description('list runners on this machine + status')
     .action(async () => {
       await cmdLs(deps);
     });
 
   conductor
     .command('status')
-    .description('status of the conductor for this checkout')
+    .description('status of the runner for this checkout')
     .action(async () => {
       await cmdStatus(deps);
     });
@@ -1823,7 +1823,7 @@ Examples:
   conductor
     .command('tools')
     .description(
-      "list or call the conductor's addon tools from inside a run (exit 4 outside one)",
+      "list or call the runner's addon tools from inside a run (exit 4 outside one)",
     )
     .argument('[name]', 'the tool to call; omitted, list the tools')
     .option('--data <json>', 'arguments as a JSON object, or @<file>')
@@ -1850,8 +1850,8 @@ Examples:
  *  it is its own command addon, `@bakers-build/addon-deployment`. */
 const conductorCommandPlugin: BbCommandPlugin = {
   kind: 'command',
-  name: 'conductor',
-  describe: 'conductor lifecycle + local registry',
+  name: 'runner',
+  describe: 'runner lifecycle + local registry',
   register(program: Command, host: BbCommandHost): void {
     program.addCommand(createConductorCommand({ host }));
   },
@@ -1865,7 +1865,7 @@ export default conductorCommandPlugin;
  */
 export function buildConductorProgram(deps: BbCliDeps = {}): Command {
   const program = new Command();
-  program.name('bakers').description('bakers.build conductor + client CLI');
+  program.name('bakers').description('bakers.build runner + client CLI');
   program.addCommand(createConductorCommand(deps));
   return program;
 }

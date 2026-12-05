@@ -11,7 +11,7 @@
     "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:zone",
     "props": { "inset": "none", "gap": "sm", "description": "not affected by ticket filters" },
     "slots": {
-      "heading": "Active conductors",
+      "heading": "Active runners",
       "content": [{
         "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:list",
         "props": { "layout": "lines" },

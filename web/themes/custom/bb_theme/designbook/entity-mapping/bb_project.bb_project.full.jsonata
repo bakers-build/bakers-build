@@ -22,7 +22,7 @@
       "metrics": { "unhealthy": 6, "intake": 3, "working": 5 },
       "attention": [
         { "id": "BB-307", "title": "Expired runs are never closed: 1333 stand open because no path closes them", "prio": 1, "state": "plan", "created": "3 weeks ago", "reason": "Last run failed", "red": true, "who": "none" },
-        { "id": "BB-398", "title": "Conductor cannot reach the repository after the team move", "prio": 1, "state": "qualification", "created": "4 days ago", "reason": "Conductor has no access", "red": true, "who": "none" },
+        { "id": "BB-398", "title": "Conductor cannot reach the repository after the team move", "prio": 1, "state": "qualification", "created": "4 days ago", "reason": "Runner has no access", "red": true, "who": "none" },
         { "id": "BB-348", "title": "Ticket detail drops the handoff stream on reload", "prio": 2, "state": "plan", "created": "1 week ago", "reason": "Last run expired", "red": true, "who": "cw" },
         { "id": "BB-390", "title": "Import connector stalls on the staging data", "prio": 2, "state": "working", "created": "2 days ago", "reason": "Technical problem", "red": true, "who": "sg", "working": true },
         { "id": "BB-312", "title": "Billing account picker shows archived accounts", "prio": 2, "state": "qualification", "created": "2 weeks ago", "reason": "Needs info", "who": "none" }
@@ -85,7 +85,7 @@
   $metrics := $zone("", { "columns": 3 }, [
     $tile("Unhealthy", $f.metrics.unhealthy, $f.metrics.unhealthy > 0 ? "need a person now" : "nothing blocks the flow", "Open tickets where a person has to act now.", "bb_core.project_health",
       { "tone": $f.metrics.unhealthy > 0 ? "attention" : "neutral", "url": $scene & "project-detail-board-unhealthy" }),
-    $tile("Intake", $f.metrics.intake, "conductor set, not started", "The Board's Intake column.", "bb_ticket.work_state", {}),
+    $tile("Intake", $f.metrics.intake, "runner set, not started", "The Board's Intake column.", "bb_ticket.work_state", {}),
     $tile("In progress", $f.metrics.working, "being worked on", "The Board's Working column.", "bb_ticket.work_state", {})
   ]);
   $flowing := [$component("$DESIGNBOOK_COMPONENT_NAMESPACE:note", { "tone": "success", "lead": "Everything is flowing" }, { "body": "No open ticket needs a person right now." })];

@@ -14,7 +14,11 @@ import type {
   RuntimeLaunch,
   RuntimeRun,
 } from '@bakers-build/conductor/contract';
-import { type ConductorLogger, shellQuote } from '@bakers-build/core';
+import {
+  type ConductorLogger,
+  DispatchBlocked,
+  shellQuote,
+} from '@bakers-build/core';
 
 export interface MicrosandboxOptions {
   /** Extra absolute host paths mounted read-only at the same path. */
@@ -264,7 +268,11 @@ export function microsandboxRuntime(
         if (value) credentials[key] = value;
       }
       if (api && Object.keys(credentials).length === 0)
-        throw new Error(`runtime-microsandbox: ${api.credentialHint}`);
+        // Env files are read at start: only a restart, which drops every hold, heals this.
+        throw new DispatchBlocked(
+          `runtime-microsandbox: ${api.credentialHint}`,
+          () => false,
+        );
       const apiHost = api ? new URL(api.target).hostname : '';
       // unverified (msb 0.8.4, no KVM run yet): msb injects a placeholder in the guest and the real value only toward this host.
       const secrets = Object.keys(credentials).map((k) => `${k}@${apiHost}`);

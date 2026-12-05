@@ -83,7 +83,7 @@
   initials: B
   avatar_color: lease
   avatar_picture: ''
-  conductor_badges: No conductor in this workspace
-  conductor_badges_formatted: No conductor in this workspace
+  conductor_badges: No runner in this workspace
+  conductor_badges_formatted: No runner in this workspace
   __designbook:
     section: projects

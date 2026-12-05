@@ -214,7 +214,7 @@ final class BbTicketTemplate extends BbContentEntityBase implements BbTicketTemp
       ->setDescription(new TranslatableMarkup('Set on a workspace template instead of a project. Immutable after first save.'))
       ->setSetting('target_type', 'bb_workspace');
     $fields['conductor_id'] = BaseFieldDefinition::create('entity_reference')
-      ->setLabel(new TranslatableMarkup('Conductor'))
+      ->setLabel(new TranslatableMarkup('Runner'))
       ->setSetting('target_type', 'bb_conductor')
       ->setSetting('handler', 'bb_conductor_by_ticket_project')
       ->addConstraint('BbConductorProjectMatch')

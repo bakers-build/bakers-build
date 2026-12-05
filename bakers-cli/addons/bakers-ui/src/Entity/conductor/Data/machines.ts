@@ -82,7 +82,7 @@ export const listMachineRows = async (
 
 export const MACHINE_TABLE: ListTable<MachineRow> = {
   noun: 'machine',
-  emptyMessage: 'No machines with conductors.',
+  emptyMessage: 'No machines with runners.',
   columns: [
     {
       key: 'name',
@@ -109,7 +109,7 @@ export const MACHINE_TABLE: ListTable<MachineRow> = {
     },
     {
       key: 'conductors',
-      label: 'CONDUCTORS',
+      label: 'RUNNERS',
       width: 12,
       fields: ['machine'],
       get: (row) => String(row.conductorIds.length),

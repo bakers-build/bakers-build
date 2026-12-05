@@ -100,7 +100,7 @@ const ROWS = [
   'state:         done',
   'phase:         spec',
   'agent:         claude',
-  'conductor:     cw-framework',
+  'runner:        cw-framework',
   '',
   'Timing',
   'started:       2026-08-11T10:25:36+00:00',

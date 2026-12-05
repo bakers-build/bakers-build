@@ -19,11 +19,11 @@ use Drupal\ui_patterns\SourcePluginBase;
  */
 #[Source(
   id: 'bb_conductor_reported_load',
-  label: new TranslatableMarkup('[bakers.build] Conductor reported load'),
-  description: new TranslatableMarkup('The conductor heartbeat load, including zero.'),
+  label: new TranslatableMarkup('[bakers.build] Runner reported load'),
+  description: new TranslatableMarkup('The runner heartbeat load, including zero.'),
   prop_types: ['slot'],
   context_definitions: [
-    'entity' => new EntityContextDefinition('entity:bb_conductor', label: new TranslatableMarkup('Conductor'), required: TRUE),
+    'entity' => new EntityContextDefinition('entity:bb_conductor', label: new TranslatableMarkup('Runner'), required: TRUE),
   ],
 )]
 final class ConductorReportedLoadSource extends SourcePluginBase {

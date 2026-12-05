@@ -18,7 +18,7 @@ Export a `tools` value from the preset. Its type is `Preset['tools']` from `@bak
 
 Use the [flat input schema](/addons/build/messages#contract-2). With no `input`, the tool accepts no arguments. Unknown keys and invalid values are refused before the handler runs; defaults do not fill in missing required arguments.
 
-`handlers(options)` is an async factory receiving the entry's `with`. Each declared tool needs one handler, and every handler must be declared. Duplicate tool names across addons fail conductor startup. Prefix names to avoid collisions.
+`handlers(options)` is an async factory receiving the entry's `with`. Each declared tool needs one handler, and every handler must be declared. Duplicate tool names across addons fail runner startup. Prefix names to avoid collisions.
 
 Types `AddonTools`, `ToolDefinition`, `ToolHandler`, `ToolRequest`, `ToolBinding` and `ToolResult` are exported from `@bakers-build/conductor/contract`.
 
@@ -27,29 +27,29 @@ Types `AddonTools`, `ToolDefinition`, `ToolHandler`, `ToolRequest`, `ToolBinding
 | `args` | Validated input object; empty when no arguments were supplied. |
 | `worktreePath` | Absolute path from the caller's binding. |
 | `ticket?` | Optional ticket; an operator call may know only its identifier. |
-| `signal`, `logger` | Cancellation signal and conductor logger. |
+| `signal`, `logger` | Cancellation signal and runner logger. |
 | `callTool(name, args?)` | Calls another tool with the same ticket/worktree and signal. |
 
 Return `{ text: string }`; throw an error to report failure to the caller. Honour cancellation in any child process or network operation.
 
-**The binding is a security boundary.** Never accept a caller-supplied path, URL or ticket that expands the operation beyond its authorized target. Tool handlers run in the conductor's environment, outside the agent's shell sandbox. Validate arguments and target allowlists even when the agent's MCP client approves the call.
+**The binding is a security boundary.** Never accept a caller-supplied path, URL or ticket that expands the operation beyond its authorized target. Tool handlers run in the runner's environment, outside the agent's shell sandbox. Validate arguments and target allowlists even when the agent's MCP client approves the call.
 
 ## How runs get the server
 
-The conductor's serve process exposes a loopback MCP server named `bakers`. A run token binds calls to its ticket/worktree. Tokens are passed through the environment, not command arguments, and are revoked when the run finishes.
+The runner's serve process exposes a loopback MCP server named `bakers`. A run token binds calls to its ticket/worktree. Tokens are passed through the environment, not command arguments, and are revoked when the run finishes.
 
-- **Claude and Codex:** their launch configuration adds the conductor's MCP server. Claude measured runs omit this server and its run variables.
+- **Claude and Codex:** their launch configuration adds the runner's MCP server. Claude measured runs omit this server and its run variables.
 - **Grok, Kimi, OpenCode and Pi:** use `bakers tools` from the running agent's shell.
 
 See [Tools](/provision/tools-and-integrations) for user access and [run security](/provision/security/execution) for harness policy. In particular, stripping `BAKERS_CONDUCTOR_TOKEN` from the shell environment prevents the run-bound CLI route; do not treat an operator-credential fallback as equivalent access.
 
-A conductor restart normally preserves the port and active grants. If that port is occupied, the conductor chooses another and warns; already-running agents need a new dispatch to receive the new endpoint. Endpoint and grant files under `<BAKERS_HOME>/conductors/` are private (0600); do not copy their contents into tickets.
+A runner restart normally preserves the port and active grants. If that port is occupied, the runner chooses another and warns; already-running agents need a new dispatch to receive the new endpoint. Endpoint and grant files under `<BAKERS_HOME>/conductors/` are private (0600); do not copy their contents into tickets.
 
 ## Call tools from outside an agent
 
 An addon can expose the same functionality through a CLI command or a UI action. The addon must provide that entry point; declaring a tool alone does not create every kind of caller.
 
-Addon commands such as `bakers ports up` call their tool through the conductor's private endpoint file and bind the selected worktree. An ordinary `bakers tools` invocation without run variables reaches the site's server instead; it does not select a local worktree's environment. An addon's UI action can send a message whose handler calls a tool for the selected ticket, and addons can call each other's tools on the same worktree.
+Addon commands such as `bakers ports up` call their tool through the runner's private endpoint file and bind the selected worktree. An ordinary `bakers tools` invocation without run variables reaches the site's server instead; it does not select a local worktree's environment. An addon's UI action can send a message whose handler calls a tool for the selected ticket, and addons can call each other's tools on the same worktree.
 
 See [UI actions and messages](/addons/build/messages). Local CLI access and ticket actions have their own authentication and access checks; a tool is not automatically a public endpoint.
 
@@ -69,7 +69,7 @@ See [UI actions and messages](/addons/build/messages). Local CLI access and tick
 
 ## Site tools
 
-The conductor also proxies the site's allowed ticket tools through the same server, using its own connection. The run holds no site credential. Reads, searches and lookups (`bakers_ticket_read`, `bakers_comment_read`, `bakers_ticket_search`, `bakers_ticket_list`, `bakers_project_read`, `bakers_label_list`, `bakers_conductor_list`) reach any project or workspace the conductor's user may read; the site decides, and its refusal reaches the run unchanged. A create may target another project the user may create in; its parent and blockers must belong to that project. The run may then update the tickets it created there, for example their labels, assignee and conductor, under that project's rules; the conductor remembers them until it restarts. Every other write stays in the run ticket's project: an update, classification, transition, comment, metric or cancellation naming another project's ticket is refused, and so are blockers and referenced tickets from another project.
+The runner also proxies the site's allowed ticket tools through the same server, using its own connection. The run holds no site credential. Reads, searches and lookups (`bakers_ticket_read`, `bakers_comment_read`, `bakers_ticket_search`, `bakers_ticket_list`, `bakers_project_read`, `bakers_label_list`, `bakers_conductor_list`) reach any project or workspace the runner's user may read; the site decides, and its refusal reaches the run unchanged. A create may target another project the user may create in; its parent and blockers must belong to that project. The run may then update the tickets it created there, for example their labels, assignee and runner, under that project's rules; the runner remembers them until it restarts. Every other write stays in the run ticket's project: an update, classification, transition, comment, metric or cancellation naming another project's ticket is refused, and so are blockers and referenced tickets from another project.
 
 Missing project arguments on supported search/list/create calls mean the run's project. Missing workspace on label listing means that project's workspace. If the site cannot be reached, addon tools remain available and the next listing retries the site.
 

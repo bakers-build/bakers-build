@@ -19,8 +19,8 @@ approved time; proposals remain separate. Whole-week totals include existing rec
 outside a partial requested range. Schedule/cap values are seconds; missing values
 are unknown. No target, allocation or new time entry is inferred.
 
-Run selection uses `owner_user_id`, captured from the conductor at claim time.
-Later ticket reassignment or conductor ownership changes do not rewrite history.
+Run selection uses `owner_user_id`, captured from the runner at claim time.
+Later ticket reassignment or runner ownership changes do not rewrite history.
 Activities add events from this actor or this actor's runs; they are not additional
 runs or employee time. Linked summary excerpts are limited to 2,000 characters,
 with the comment ID and a truncation flag for a deliberate follow-up read.

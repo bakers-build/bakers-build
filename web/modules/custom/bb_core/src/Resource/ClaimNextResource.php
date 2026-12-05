@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Resource;
 
+use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -16,6 +17,7 @@ use Drupal\jsonapi\ResourceResponse;
 use Drupal\jsonapi_resources\Resource\EntityResourceBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * Claims the next best matching ticket for the current conductor.
@@ -70,6 +72,7 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
     $result = $this->ticketClaim->claimNextResult(
       $this->resolveConductor($request),
       $this->leaseSeconds($request),
+      $this->excludeTickets($request),
     );
     if ($result->capacity !== NULL) {
       return new ResourceResponse(new JsonApiDocumentTopLevel(
@@ -91,6 +94,31 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
       return new ResourceResponse(NULL, 204);
     }
     return $this->createJsonapiResponse($this->createIndividualDataFromEntity($result->run), $request, 201);
+  }
+
+  /**
+   * Reads the optional exclude_tickets attribute: a list of ticket UUIDs.
+   *
+   * @param \Symfony\Component\HttpFoundation\Request $request
+   *   The incoming HTTP request.
+   *
+   * @return string[]
+   *   The ticket UUIDs not to claim; empty when the attribute is absent.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException
+   *   When the attribute is not a list of UUIDs.
+   */
+  private function excludeTickets(Request $request): array {
+    $exclude = $this->requestAttributes($request)['exclude_tickets'] ?? [];
+    if (!is_array($exclude) || !array_is_list($exclude)) {
+      throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket UUIDs.');
+    }
+    foreach ($exclude as $uuid) {
+      if (!is_string($uuid) || !Uuid::isValid($uuid)) {
+        throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket UUIDs.');
+      }
+    }
+    return $exclude;
   }
 
 }

@@ -390,11 +390,11 @@ entity.bb_ticket.restart_form:
 # Disable / Enable confirmation: a dialog over the Overview with JavaScript,
 # a page without it.
 entity.bb_conductor.action_form:
-  path: '/_workspace/{bb_workspace}/conductor/{bb_conductor}/action'
+  path: '/_workspace/{bb_workspace}/runner/{bb_conductor}/action'
   defaults:
     _entity_form: 'bb_conductor.action'
-    _title: 'Conductor activity'
-    _description: 'Confirm enabling or disabling this conductor.'
+    _title: 'Runner activity'
+    _description: 'Confirm enabling or disabling this runner.'
   requirements:
     _entity_access: 'bb_conductor.update'
     _user_is_logged_in: 'TRUE'
@@ -405,11 +405,11 @@ entity.bb_conductor.action_form:
 
 # Restart runs: a dialog over the Overview with JavaScript, a page without it.
 entity.bb_conductor.restart_form:
-  path: '/_workspace/{bb_workspace}/conductor/{bb_conductor}/restart'
+  path: '/_workspace/{bb_workspace}/runner/{bb_conductor}/restart'
   defaults:
     _entity_form: 'bb_conductor.restart'
     _title: 'Restart runs'
-    _description: 'Restart the runs of this conductor.'
+    _description: 'Restart the runs of this runner.'
   requirements:
     _custom_access: '\Drupal\bb_core\Form\BbRestartRunsForm::access'
   options:

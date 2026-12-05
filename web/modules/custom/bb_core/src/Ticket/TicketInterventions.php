@@ -511,7 +511,7 @@ final class TicketInterventions {
   public static function restartReason(BbMachineInterface|BbConductorInterface|BbTicketInterface $target): string {
     return match (TRUE) {
       $target instanceof BbMachineInterface => sprintf('Restart runs (machine %s)', BbMachineRouteProvider::title($target)),
-      $target instanceof BbConductorInterface => sprintf('Restart runs (conductor %s)', BbConductorRouteProvider::title($target)),
+      $target instanceof BbConductorInterface => sprintf('Restart runs (runner %s)', BbConductorRouteProvider::title($target)),
       default => sprintf('Restart runs (ticket %s)', $target->getIdentifier() !== '' ? $target->getIdentifier() : (string) $target->label()),
     };
   }

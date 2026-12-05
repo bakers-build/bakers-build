@@ -16,7 +16,7 @@ export const CONDUCTOR_EDIT_REGION = 'conductor-edit-form';
 
 const WIDTH = 58;
 const LEGEND =
-  "Autostart = the machine's daemon starts this conductor · Esc closes and writes nothing";
+  "Autostart = the machine's daemon starts this runner · Esc closes and writes nothing";
 
 const prose = (text: string, id: string): VNode[] =>
   wrapToWidth(text, WIDTH).map((row, index) =>

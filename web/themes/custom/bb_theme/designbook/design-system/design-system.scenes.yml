@@ -389,7 +389,7 @@ scenes:
 
 
       NO OVERLAY, NO SEARCH, NO STATUS BAR, and each absence is a decision
-      rather than an omission. Search reaches tickets, runs and conductors — all
+      rather than an omission. Search reaches tickets, runs and runners — all
       workspace-scoped, none of them reachable from a page whose whole point is
       that no workspace has been chosen yet. So when search returns in its own
       ticket (BB-503 retired the `command_palette` component together with its
@@ -479,7 +479,7 @@ scenes:
     group: Shell
     section: shell
     docs: >-
-      Own-account rail: Account, Conductors and Machines stay at the top.
+      Own-account rail: Account, Runners and Machines stay at the top.
       Workspaces (/home) and Log out form a bottom group, in that order, above
       the footer identity. Both use full-page navigation and remain reachable
       collapsed or in a short viewport.
@@ -530,8 +530,8 @@ scenes:
                       icon: settings
                       in_active_trail: true
                       below: []
-                    - title: Conductors
-                      url: /user/1/conductors
+                    - title: Runners
+                      url: /user/1/runners
                       icon: conductor
                       in_active_trail: false
                       below: []

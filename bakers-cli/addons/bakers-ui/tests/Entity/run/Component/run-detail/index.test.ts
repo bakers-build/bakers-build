@@ -243,7 +243,7 @@ it('R4: every id names what the row IS, and no id is used twice', () => {
   expect(contentOf(nodeById(tree, 'run-detail-field-state'))).toContain(
     'running',
   );
-  expect(contentOf(nodeById(tree, 'run-detail-field-conductor'))).toContain(
+  expect(contentOf(nodeById(tree, 'run-detail-field-runner'))).toContain(
     'cw-framework',
   );
   expect(contentOf(nodeById(tree, 'run-detail-log-empty'))).toContain(

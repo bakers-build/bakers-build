@@ -48,7 +48,11 @@ import type {
   SpawnRunInput,
   WorktreeTeardown,
 } from '@bakers-build/conductor/contract';
-import { type ConductorLogger, shellQuote } from '@bakers-build/core';
+import {
+  type ConductorLogger,
+  DispatchBlocked,
+  shellQuote,
+} from '@bakers-build/core';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { HttpError } from 'dropsh/plugin';
@@ -1341,7 +1345,7 @@ describe('Conductor', () => {
       CHECKOUT,
     );
     await conductor.start();
-    const started = calls.find((c) => c.msg === 'conductor started');
+    const started = calls.find((c) => c.msg === 'runner started');
     expect(started).toBeDefined();
     expect(started?.level).toBe('info');
   });
@@ -2927,7 +2931,7 @@ describe('Conductor', () => {
     expect(remote.calls.markCleanedUp).toEqual([]);
   });
 
-  // --- reaper: standalone reconciliation (bakers oven clean) --------------
+  // --- reaper: standalone reconciliation (bakers runner clean) --------------
   // reap() is the SAME reconciliation the tick runs; called directly it recovers
   // this conductor's orphans a live tick never processed (conductor down at done
   // / restarted). DB-driven off the cleaned_up flag, scoped to this conductor
@@ -5058,7 +5062,7 @@ describe('Conductor poll loop — reaped checkout', () => {
       setTimeout(() => ac.abort(), 25);
       await served;
 
-      expect(calls.some((c) => c.msg === 'conductor tick')).toBe(true);
+      expect(calls.some((c) => c.msg === 'runner tick')).toBe(true);
       expect(calls.some((c) => c.msg?.includes('checkout is gone'))).toBe(
         false,
       );
@@ -6040,5 +6044,104 @@ describe('claim refusal', () => {
     ).toMatchObject([{ level: 'info' }]);
     expect(claimAt.length - before).toBe(5);
     expect(calls.at(-1)?.msg).toBe('idle, nothing to claim');
+  });
+});
+
+describe('dispatch blocked', () => {
+  /** A workspace whose run clone holds uncommitted work until `dirty` clears. */
+  class DirtyCloneWorkspace extends FakeWorkspace {
+    dirty = true;
+    override async ensure(identifier: string, title?: string) {
+      if (this.dirty)
+        throw new DispatchBlocked(
+          `run clone: /fake/${identifier} has uncommitted work\n?? pending`,
+          () => !this.dirty,
+        );
+      return super.ensure(identifier, title);
+    }
+  }
+
+  const offer = (remote: FakeBbRemote, runId: number) =>
+    remote.queue.push({
+      runUuid: `r-${runId}`,
+      runId,
+      ticketUuid: 't-1',
+      stateAtStart: 'working',
+      handler: 'code',
+    });
+
+  async function blockedConductor() {
+    const remote = new FakeBbRemote({
+      tickets: {
+        't-1': { identifier: 'BB-1', title: 'One', state: 'working' },
+      },
+    });
+    const workspace = new DirtyCloneWorkspace();
+    const executor = new RecordingExecutor();
+    const conductor = await startedConductor(
+      makeConfig(),
+      remote,
+      executor,
+      workspace,
+    );
+    return { remote, workspace, executor, conductor };
+  }
+
+  it('fails the run once with the reason and claims the ticket no more while it stays blocked', async () => {
+    const { remote, conductor } = await blockedConductor();
+    offer(remote, 1);
+    await conductor.tick();
+    offer(remote, 2);
+    await conductor.tick();
+    await conductor.tick();
+
+    expect(remote.calls.markFailed).toEqual([
+      {
+        runUuid: 'r-1',
+        errorLog: expect.stringContaining('has uncommitted work\n?? pending'),
+      },
+    ]);
+    expect(remote.claims.at(-1)?.excludeTickets).toEqual(['t-1']);
+    expect(remote.queue.map((r) => r.runUuid)).toEqual(['r-2']);
+  });
+
+  it('claims the ticket again on the next cycle once the clone is clean', async () => {
+    const { remote, workspace, executor, conductor } = await blockedConductor();
+    offer(remote, 1);
+    await conductor.tick();
+    offer(remote, 2);
+    workspace.dirty = false;
+    await conductor.tick();
+
+    expect(remote.claims.at(-1)?.excludeTickets).toBeUndefined();
+    expect(executor.started.map((s) => s.run.uuid)).toEqual(['r-2']);
+  });
+
+  it('keeps retrying a transient failure', async () => {
+    const remote = new FakeBbRemote({
+      tickets: {
+        't-1': { identifier: 'BB-1', title: 'One', state: 'working' },
+      },
+    });
+    const workspace = new FakeWorkspace();
+    workspace.ensure = async () => {
+      throw new Error('fetch failed: ECONNRESET');
+    };
+    const conductor = await startedConductor(
+      makeConfig(),
+      remote,
+      new RecordingExecutor(),
+      workspace,
+    );
+    offer(remote, 1);
+    await conductor.tick();
+    offer(remote, 2);
+    await conductor.tick();
+
+    expect(remote.calls.markFailed.map((c) => c.runUuid)).toEqual([
+      'r-1',
+      'r-2',
+    ]);
+    expect(remote.claims.every((c) => !c.excludeTickets)).toBe(true);
   });
 });

@@ -600,7 +600,7 @@ export function inventoryConfig(
         key,
         key ? `${key}: ${problem.message}` : problem.message,
         problem.code === 'not_checked' || problem.code === 'options_not_checked'
-          ? `Nothing to repair offline; the loader checks ${at} when the conductor starts.`
+          ? `Nothing to repair offline; the loader checks ${at} when the runner starts.`
           : `Repair ${at}: ${problem.message.replace(/\.$/, '')}.`,
         'schema',
         problem.severity,

@@ -263,7 +263,7 @@ describe('TicketContent', () => {
     expect(painted.frame).toContain('4h');
     expect(painted.frame).toMatch(/environments\s+:\s+none/);
     expect(painted.frame).not.toContain('No environments.');
-    expect(painted.frame).not.toContain('No conductor.');
+    expect(painted.frame).not.toContain('No runner.');
     expect(painted.frame).toContain('Pat');
     expect(painted.frame).toContain('unknown');
     expect(painted.frame).not.toMatch(/… \+\d+ more lines/);

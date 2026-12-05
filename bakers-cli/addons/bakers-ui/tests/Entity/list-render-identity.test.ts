@@ -125,7 +125,7 @@ it('the ticket table header is cell-identical', () => {
     ' BY',
     ' RUN',
     ' PARENT',
-    ' COND',
+    ' RUNNER',
     ' TITLE',
   ]);
 });

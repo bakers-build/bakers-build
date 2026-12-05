@@ -136,7 +136,7 @@ final class BbRunInspectorRows extends InspectorRows {
     }
     $conductor = $run->get('conductor_id')->entity;
     if ($conductor !== NULL) {
-      $items[] = $this->row('Conductor', $this->text((string) $conductor->label()));
+      $items[] = $this->row('Runner', $this->text((string) $conductor->label()));
     }
     foreach ([
       'agent' => 'Agent',

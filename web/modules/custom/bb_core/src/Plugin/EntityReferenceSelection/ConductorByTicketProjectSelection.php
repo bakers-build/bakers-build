@@ -36,7 +36,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[EntityReferenceSelection(
   id: 'bb_conductor_by_ticket_project',
-  label: new TranslatableMarkup("Conductors in the ticket's project"),
+  label: new TranslatableMarkup("Runners in the ticket's project"),
   entity_types: ['bb_conductor'],
   group: 'bb_conductor_by_ticket_project',
   weight: 0,

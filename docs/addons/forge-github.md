@@ -1,8 +1,8 @@
 # Forge for GitHub
 
-**A [Forge](/addons/forge) backend that authenticates with a GitHub App installation token scoped to one repository, or with the conductor's `gh` login.**
+**A [Forge](/addons/forge) backend that authenticates with a GitHub App installation token scoped to one repository, or with the runner's `gh` login.**
 
-For GitHub repositories. The conductor mints a short-lived installation token for the configured repository only and renews it shortly before it expires.
+For GitHub repositories. The runner mints a short-lived installation token for the configured repository only and renews it shortly before it expires.
 
 ## Enable it
 
@@ -17,7 +17,7 @@ Create a GitHub App in the organization or account that owns the repository and 
 | Commit statuses | Read |
 | Metadata | Read |
 
-Generate a private key for the App and keep it on the conductor's machine. Then set the backend of the [Forge](/addons/forge) entry, usually in `~/.bakers/machine.config.js`:
+Generate a private key for the App and keep it on the runner's machine. Then set the backend of the [Forge](/addons/forge) entry, usually in `~/.bakers/machine.config.js`:
 
 ```js
 backend: {
@@ -35,11 +35,11 @@ backend: {
 
 <!-- @options @bakers-build/addon-forge-github -->
 
-With `auth: 'gh'` no App option is needed. Otherwise `app_id`, `installation_id` and one of `private_key_env` or `private_key` are required. `private_key_env` resolves like a run's env: the conductor's shell, then the project env file, then `~/.bakers/.bakers.env` ([Secrets file](/configuration/machine#secrets-file)).
+With `auth: 'gh'` no App option is needed. Otherwise `app_id`, `installation_id` and one of `private_key_env` or `private_key` are required. `private_key_env` resolves like a run's env: the runner's shell, then the project env file, then `~/.bakers/.bakers.env` ([Secrets file](/configuration/machine#secrets-file)).
 
 ### With your gh login
 
-Without a GitHub App, the conductor can use its own `gh` login. Run `gh auth login` on the conductor's machine, then set:
+Without a GitHub App, the runner can use its own `gh` login. Run `gh auth login` on the runner's machine, then set:
 
 ```js
 backend: {
@@ -48,11 +48,11 @@ backend: {
 },
 ```
 
-The conductor reads the token with `gh auth token` and reads it again after five minutes. Runs still get only the forge tools, never the token. The login reaches every repository your account can, so the tools' ownership rules are the only limit.
+The runner reads the token with `gh auth token` and reads it again after five minutes. Runs still get only the forge tools, never the token. The login reaches every repository your account can, so the tools' ownership rules are the only limit.
 
 ## Check it works
 
-Start the conductor and let a run call `forge_checks` with `ref: 'main'`: it lists the checks of `main` without writing anything.
+Start the runner and let a run call `forge_checks` with `ref: 'main'`: it lists the checks of `main` without writing anything.
 
 ## Good to know
 

@@ -20,9 +20,9 @@ Feature: The create-ticket dialog's pickers write the values the form submits
   Scenario: Picking a conductor sets the value the form will submit
     Given I am logged in as "Administrator"
     And I open the create-ticket dialog from the ticket list
-    When I open the "Conductor" picker
+    When I open the "Runner" picker
     And I pick the option "cw-framework"
-    Then the "Conductor" pill reads "cw-framework"
+    Then the "Runner" pill reads "cw-framework"
     And the form will submit "conductor_id" as "cw-framework"
 
     # AC3's client half: a cleared field is an ABSENT key, not an empty one.
@@ -35,8 +35,8 @@ Feature: The create-ticket dialog's pickers write the values the form submits
     # the name on the wire IS the entity's own field name. There is no longer
     # a form-side table relating the two, which is exactly what that task
     # deleted.
-    When I open the "Conductor" picker
-    And I clear the "Conductor" picker
+    When I open the "Runner" picker
+    And I clear the "Runner" picker
     Then the form will submit nothing for "conductor_id"
 
   # BB-420 Task 6: the trigger that opens this dialog from the ticket list
@@ -166,7 +166,7 @@ Feature: The create-ticket dialog's pickers write the values the form submits
   # (that is the scenario above) but "the dialog is OPERABLE", so the first
   # thing asserted after the click is that the submit is already enabled with
   # no pick required — the list's project is preselected in the "Project"
-  # picker, so nothing has to be picked first; opening the "Conductor" picker below
+  # picker, so nothing has to be picked first; opening the "Runner" picker below
   # is now the earliest, cheapest observation of the defect this scenario
   # exists to catch.
   #
@@ -185,9 +185,9 @@ Feature: The create-ticket dialog's pickers write the values the form submits
     And the dialog offers an editable project picker
     And the dialog shows no text-format help
     When I type "A ticket filed through the list add action" into the title line
-    And I open the "Conductor" picker
+    And I open the "Runner" picker
     And I pick the option "cw-framework"
-    Then the "Conductor" pill reads "cw-framework"
+    Then the "Runner" pill reads "cw-framework"
     When I submit the dialog
     Then the dialog closed
     And the ticket list shows "A ticket filed through the list add action"
@@ -226,7 +226,7 @@ Feature: The create-ticket dialog's pickers write the values the form submits
   Scenario: Setting a conductor names its effect and asks nothing
     Given I am logged in as "Administrator"
     And I open the create-ticket dialog from the ticket list
-    When I open the "Conductor" picker
+    When I open the "Runner" picker
     And I pick the option "cw-framework"
     Then a note beneath the pill row names the agent run on "cw-framework"
     When I type "Conductor effect named" into the title line
@@ -245,11 +245,11 @@ Feature: The create-ticket dialog's pickers write the values the form submits
   Scenario: Clearing the conductor after setting it hides the note again
     Given I am logged in as "Administrator"
     And I open the create-ticket dialog from the ticket list
-    When I open the "Conductor" picker
+    When I open the "Runner" picker
     And I pick the option "cw-framework"
     Then a note beneath the pill row names the agent run on "cw-framework"
-    When I open the "Conductor" picker
-    And I clear the "Conductor" picker
+    When I open the "Runner" picker
+    And I clear the "Runner" picker
     Then the note beneath the pill row is hidden again
 
   # AC 1 and AC 3's first half.
@@ -260,7 +260,7 @@ Feature: The create-ticket dialog's pickers write the values the form submits
     Given I am logged in as "Administrator"
     And I open the create-ticket dialog from the ticket list
     When I type "Retire the Gin-era ticket components" into the title line
-    And I open the "Conductor" picker
+    And I open the "Runner" picker
     And I pick the option "cw-framework"
     And I submit the dialog
     Then the dialog closed
@@ -275,8 +275,8 @@ Feature: The create-ticket dialog's pickers write the values the form submits
     Given I am logged in as "Administrator"
     And I open the create-ticket dialog from the ticket list
     When I type "A ticket that waits" into the title line
-    And I open the "Conductor" picker
-    And I pick the clear row "No conductor"
+    And I open the "Runner" picker
+    And I pick the clear row "No runner"
     And I submit the dialog
     Then the stored ticket has no conductor
 
@@ -285,21 +285,21 @@ Feature: The create-ticket dialog's pickers write the values the form submits
     Given I am logged in as "Administrator"
     And I open the create-ticket dialog from the ticket list
     When I type "The description survives" into the description line
-    And I open the "Conductor" picker
+    And I open the "Runner" picker
     And I pick the option "cw-framework"
     And I submit the ticket dialog without browser validation
     Then the dialog is still present
     And a form-level error is shown above the body
     And the title line still reads ""
     And the description line still reads "The description survives"
-    And the "Conductor" pill still carries its value
+    And the "Runner" pill still carries its value
     And the document was not reloaded
     # THE SECOND CLICK. Made on the submit button that arrived through the
     # swap the first refusal caused — still refused, still preserved.
     When I submit the ticket dialog without browser validation
     Then the dialog is still present
     And the description line still reads "The description survives"
-    And the "Conductor" pill still carries its value
+    And the "Runner" pill still carries its value
     And the document was not reloaded
 
     # Drupal clears the field error after a corrected submission.
@@ -310,7 +310,7 @@ Feature: The create-ticket dialog's pickers write the values the form submits
   Scenario: A refused submit leaves the create-ticket dialog operable
     Given I am logged in as "Administrator"
     And I open the create-ticket dialog from the ticket list
-    When I open the "Conductor" picker
+    When I open the "Runner" picker
     And I pick the option "cw-framework"
     And I submit the ticket dialog without browser validation
     Then the dialog is still present
@@ -402,10 +402,10 @@ Feature: The create-ticket dialog's pickers write the values the form submits
     When I visit the ticket list of project "bakers.build Platform"
     And I click the "New ticket" action
     Then the "Project" pill reads "bakers.build Platform"
-    And the "Conductor" picker lists "platform-node" but not "e2e-node"
+    And the "Runner" picker lists "platform-node" but not "e2e-node"
     When I type "Filed in another project" into the title line
     And I choose the dialog project "bakers-e2e-project"
-    Then the "Conductor" picker lists "e2e-node" but not "platform-node"
+    Then the "Runner" picker lists "e2e-node" but not "platform-node"
     When I submit the dialog
     Then the dialog closed
     And the stored ticket belongs to project "bakers-e2e-project"

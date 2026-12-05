@@ -10,7 +10,7 @@ dependencies:
 id: addons
 label: Addons
 module: views
-description: 'Lists every registered addon once, at its newest version, with the conductors of the routed workspace that run any of its versions.'
+description: 'Lists every registered addon once, at its newest version, with the runners of the routed workspace that run any of its versions.'
 tag: ''
 base_table: bb_addon
 base_field: id
@@ -222,7 +222,7 @@ display:
                                 description:
                                   source_id: textfield
                                   source:
-                                    value: 'Every registered addon at its newest version, and the conductors of this workspace that run it.'
+                                    value: 'Every registered addon at its newest version, and the runners of this workspace that run it.'
                               slots:
                                 content:
                                   sources:

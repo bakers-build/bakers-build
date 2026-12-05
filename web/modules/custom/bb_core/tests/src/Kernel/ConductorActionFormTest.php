@@ -78,7 +78,7 @@ final class ConductorActionFormTest extends KernelTestBase {
    */
   public function testDisableThenEnableAreConfirmed(): void {
     $form = $this->container->get('entity.form_builder')->getForm($this->reload(), 'action');
-    self::assertSame(['bb_confirm' => 'Disable conductor'], $this->buttonLabels($form));
+    self::assertSame(['bb_confirm' => 'Disable runner'], $this->buttonLabels($form));
     self::assertTrue($this->isActive(), 'The confirmation page writes nothing.');
 
     $this->confirm('1');
@@ -86,7 +86,7 @@ final class ConductorActionFormTest extends KernelTestBase {
     self::assertSame('online', $this->reload()->getStatus(), 'Process status is untouched.');
 
     $form = $this->container->get('entity.form_builder')->getForm($this->reload(), 'action');
-    self::assertSame(['bb_confirm' => 'Enable conductor'], $this->buttonLabels($form));
+    self::assertSame(['bb_confirm' => 'Enable runner'], $this->buttonLabels($form));
     $this->confirm('0');
     self::assertTrue($this->isActive());
   }
@@ -148,7 +148,7 @@ final class ConductorActionFormTest extends KernelTestBase {
     }
     self::assertSame('Save', (string) $form['actions']['submit']['#value']);
     // The administrator may delete the conductor from its Settings.
-    self::assertSame('Delete conductor', (string) ($form['danger_zone']['#props']['title'] ?? ''));
+    self::assertSame('Delete runner', (string) ($form['danger_zone']['#props']['title'] ?? ''));
 
     // A heartbeat and a deactivation land after Settings was opened.
     $fresh = $this->reload();
@@ -189,7 +189,7 @@ final class ConductorActionFormTest extends KernelTestBase {
    * Posts the confirm button, as rendered from the given active value.
    */
   private function confirm(?string $from): void {
-    $values = ['bb_confirm' => $this->reload()->get('active')->value ? 'Disable conductor' : 'Enable conductor'];
+    $values = ['bb_confirm' => $this->reload()->get('active')->value ? 'Disable runner' : 'Enable runner'];
     if ($from !== NULL) {
       $values['bb_from_active'] = $from;
     }

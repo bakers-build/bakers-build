@@ -12,15 +12,15 @@ Feature: Ticket properties save each pick on their own
     And the Properties block holds the property pickers and Created by
 
   Scenario: A conductor selection survives reload and can be cleared
-    When I select inline "Conductor" option "srv01-bakers"
-    Then the inline "Conductor" save succeeds without navigation
+    When I select inline "Runner" option "srv01-bakers"
+    Then the inline "Runner" save succeeds without navigation
     And the Properties block holds the property pickers and Created by
     When I reload the page
-    Then the inline "Conductor" selection is "srv01-bakers"
-    When I select inline "Conductor" option "No conductor"
-    Then the inline "Conductor" save succeeds without navigation
+    Then the inline "Runner" selection is "srv01-bakers"
+    When I select inline "Runner" option "No runner"
+    Then the inline "Runner" save succeeds without navigation
     When I reload the page
-    Then the inline "Conductor" selection is empty
+    Then the inline "Runner" selection is empty
 
   Scenario Outline: Existing properties survive reload and support clearing
     When I select inline "<property>" option "<value>"
@@ -69,14 +69,14 @@ Feature: Ticket properties save each pick on their own
 
   Scenario: A rejected save retains the attempted selection and can be corrected
     Given the next conductor save contains an invalid reference
-    When I select inline "Conductor" option "srv01-bakers"
-    Then the inline "Conductor" shows an unsaved error with the attempted value "Unavailable selection (2147483647)"
+    When I select inline "Runner" option "srv01-bakers"
+    Then the inline "Runner" shows an unsaved error with the attempted value "Unavailable selection (2147483647)"
     And the Properties block holds the property pickers and Created by
     And the stored conductor is unchanged
-    When I correct the inline "Conductor" selection
-    Then the inline "Conductor" save succeeds without navigation
+    When I correct the inline "Runner" selection
+    Then the inline "Runner" save succeeds without navigation
     When I reload the page
-    Then the inline "Conductor" selection is "srv01-bakers"
+    Then the inline "Runner" selection is "srv01-bakers"
 
   Scenario: A denied save clears prior success and can be picked again after a reload
     When I select inline "Priority" option "High"

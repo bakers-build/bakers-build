@@ -42,6 +42,6 @@ Linux only (inherits `@bakers-build/addon-docker-compose`'s constraint); nothing
 `./preset` exports `tools` (`src/tools.ts`): `ddev_status` and `ddev_start`,
 run with `cwd` = the run's bound worktree. Each first runs `ddev describe -j` and refuses unless
 its `approot` is that worktree, so an unregistered worktree never reaches the parent checkout's
-project. Listed in a conductor's `addons[]`, the conductor serves
+project. Listed in a runner's `addons[]`, the runner serves
 them through its MCP server. Timeouts are 10 minutes for `start` and 5 otherwise; answers carry the
 exit code and the last 64 KB of output.

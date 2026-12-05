@@ -2,7 +2,7 @@
 
 **Runs tickets with xAI Grok Build.**
 
-Install and authenticate using the [vendor guide](https://docs.x.ai/build/overview). Keep `grok` on the conductor's `PATH`.
+Install and authenticate using the [vendor guide](https://docs.x.ai/build/overview). Keep `grok` on the runner's `PATH`.
 
 ## Enable it
 
@@ -56,12 +56,12 @@ One managed run per Grok home: concurrent runs fail. After crashes, inspect `.ba
 
 Reserved arguments: `--permission-mode`, `--session-id`/`-s`; in sandbox mode also `--sandbox`, `--always-approve`, `--allow`, `--allowedTools`, `--allowed-tools`, `--add-dir`, `--cwd`, `--worktree`/`-w`, `--agents`, `--agent`. Managed profiles additionally reserve `--continue`/`-c`, `--resume`/`-r`, `--fork-session`, `--restore-code`, `--leader-socket`. Clustered flags and bare subcommands cannot bypass these restrictions.
 
-`bakers conductor check` checks Linux prerequisites. Storage, directory and version checks precede launch. Shell approval prompts remain possible; unattended container-runtime completion is unverified.
+`bakers runner check` checks Linux prerequisites. Storage, directory and version checks precede launch. Shell approval prompts remain possible; unattended container-runtime completion is unverified.
 
 ## Isolated runtimes
 
-Under [Bubblewrap](/addons/runtime-bwrap) or [Docker](/addons/runtime-docker) the run gets a private `GROK_HOME` with copies of `config.toml`, `sandbox.toml` and `requirements.toml`; a managed profile is written into that copy. This worktree's transcript folder under `~/.grok/sessions/` stays writable on the host. The run shares the host's single `auth.json`; `XAI_API_KEY` in the run env, the [secrets file](/configuration/machine#secrets-file) or the conductor's shell replaces it. Docker needs an image with Grok installed.
+Under [Bubblewrap](/addons/runtime-bwrap) or [Docker](/addons/runtime-docker) the run gets a private `GROK_HOME` with copies of `config.toml`, `sandbox.toml` and `requirements.toml`; a managed profile is written into that copy. This worktree's transcript folder under `~/.grok/sessions/` stays writable on the host. The run shares the host's single `auth.json`; `XAI_API_KEY` in the run env, the [secrets file](/configuration/machine#secrets-file) or the runner's shell replaces it. Docker needs an image with Grok installed.
 
-Runs reach the conductor's [addon tools](build/tools.md) through `bakers tools` in Bash, so they work in sandbox mode although `MCPTool(*)` is denied.
+Runs reach the runner's [addon tools](build/tools.md) through `bakers tools` in Bash, so they work in sandbox mode although `MCPTool(*)` is denied.
 
 More: [Run security](/provision/security/execution#grok-in-sandbox-mode), [Choose agents](/agents/configure-and-select-agents).

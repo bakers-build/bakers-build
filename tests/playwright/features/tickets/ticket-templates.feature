@@ -56,7 +56,7 @@ Feature: Projects and workspaces list their ticket templates
     And I open the Add template action twice
     Then the add template form explains the placeholders of both patterns
     And the add template form offers no "Project" picker
-    And the add template form offers the conductor "No conductor" but not "srv01-bakers"
+    And the add template form offers the conductor "No runner" but not "srv01-bakers"
     When I save the template "Added template JS" with the title pattern "Added {{month}}", the workflow "Plan/Work/Review" and the target state "Plan"
     Then the tab "Templates" is current
     And the template "Added template JS" is listed with the workflow "Plan/Work/Review"
@@ -123,7 +123,7 @@ Feature: Projects and workspaces list their ticket templates
     And the page header offers the action "Add template"
     When I open the Add template action twice
     Then the add template form offers the project "Template fixtures"
-    And the add template form offers the conductor "No conductor" but not "srv01-bakers"
+    And the add template form offers the conductor "No runner" but not "srv01-bakers"
     When I save the template "Added template workspace" with the title pattern "Added {{month}}", the workflow "Plan/Work/Review" and the target state "Working"
     Then the tab "Templates" is current
     And the template "Added template workspace" is listed with the workflow "Plan/Work/Review"

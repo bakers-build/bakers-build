@@ -10,7 +10,7 @@ Ask your AI to check this harness and its [bakers skills](/skills-and-workflows/
 
 ## Setup
 
-Follow the [vendor installation guide](https://opencode.ai/docs/), then authenticate `opencode` as the conductor user and check it resolves on `PATH`.
+Follow the [vendor installation guide](https://opencode.ai/docs/), then authenticate `opencode` as the runner user and check it resolves on `PATH`.
 
 ## Enable it
 
@@ -41,7 +41,7 @@ OpenCode has no OS sandbox, and its permission policies do not sandbox plugin co
 | `custom` | fails loading: `OpenCode has no config hand-off for permissions: 'custom'; use permissions: 'system' with your own OpenCode configuration` |
 | other modes | see [Agent permissions › Modes](/provision/security/execution#modes) |
 
-A `sandbox` block therefore always fails loading too. `bakers conductor check` reports OpenCode as `sandbox ok`, as for every agent outside `sandbox` mode, which it does not check.
+A `sandbox` block therefore always fails loading too. `bakers runner check` reports OpenCode as `sandbox ok`, as for every agent outside `sandbox` mode, which it does not check.
 
 What `system` and the bypass mode expose: [Run security › Risk of loosening](/provision/security/execution#risk-of-loosening).
 
@@ -60,7 +60,7 @@ bakers agents
 - Only [the bypass mode](/provision/security/execution#modes) runs with `--auto`; the default `system` does not. `--prompt` and `--auto` are reserved in every mode; putting them in `args` fails loading.
 - The addon starts `opencode`; it does not install it or sign it in. The binary must be on `PATH`.
 - Listed in a project config, an agent addon is ignored with a warning.
-- Runs reach the conductor's [addon tools](build/tools.md) through `bakers tools`, not through MCP.
+- Runs reach the runner's [addon tools](build/tools.md) through `bakers tools`, not through MCP.
 
 More: [Choose agents and models](/agents/configure-and-select-agents), [Machines](/agents/agent-policy-reference#harnesses).
 

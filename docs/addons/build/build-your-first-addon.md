@@ -47,7 +47,7 @@ The harness and client guides define a small example CLI/API, then show the comp
 
 ## Verify
 
-Use a disposable project and the checks in each guide. First verify the adapter against your program's CLI or API, then check configuration, restart the conductor and dispatch a ticket. A configuration check proves registration; the live run proves your external program works with it.
+Use a disposable project and the checks in each guide. First verify the adapter against your program's CLI or API, then check configuration, restart the runner and dispatch a ticket. A configuration check proves registration; the live run proves your external program works with it.
 
 ## Add a ticket message
 
@@ -55,7 +55,7 @@ To let someone call an operation from a ticket, declare a **message**. bakers.bu
 
 ## Remove the example
 
-Remove its addon entry and any catalog entry referring to it, restart the conductor, then delete only the example package. When replacing a client integration, restore the project's previous executor configuration before dispatching further runs.
+Remove its addon entry and any catalog entry referring to it, restart the runner, then delete only the example package. When replacing a client integration, restore the project's previous executor configuration before dispatching further runs.
 
 ## Extend your addon
 

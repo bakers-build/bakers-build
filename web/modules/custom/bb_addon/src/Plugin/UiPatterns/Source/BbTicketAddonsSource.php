@@ -23,7 +23,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Source(
   id: 'bb_ticket_addons',
   label: new TranslatableMarkup('[bakers.build] Ticket addons'),
-  description: new TranslatableMarkup('The ticket Addons card, inline, for a ticket whose conductor runs addons.'),
+  description: new TranslatableMarkup('The ticket Addons card, inline, for a ticket whose runner runs addons.'),
   prop_types: ['slot'],
   context_definitions: [
     'entity' => new EntityContextDefinition('entity:bb_ticket', label: new TranslatableMarkup('Ticket'), required: TRUE),

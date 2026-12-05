@@ -63,13 +63,13 @@ props:
             - type: component
               component: bb_theme:badge
               props:
-                label: BDX conductor north 1.4.2
+                label: BDX runner north 1.4.2
                 tone: running
                 dot: true
             - type: component
               component: bb_theme:badge
               props:
-                label: BDX conductor north 1.3.0
+                label: BDX runner north 1.3.0
                 tone: offline
                 dot: true
             - type: component

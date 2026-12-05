@@ -509,7 +509,7 @@ function assignmentLines(
   return [
     assignee ? `Assignee:  ${assignee}` : 'Unassigned.',
     `Reviewers: ${reviewerLabel}`,
-    conductorLabel ? `Conductor: ${conductorLabel}` : 'No conductor.',
+    conductorLabel ? `Runner: ${conductorLabel}` : 'No runner.',
   ];
 }
 

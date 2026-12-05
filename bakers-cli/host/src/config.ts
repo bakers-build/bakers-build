@@ -276,11 +276,11 @@ function buildConfigCommand(
         )
         .option(
           '--after-create <command>',
-          "committed conductor config's after_create hook; empty means none, bakers-cli names no provisioning tool",
+          "committed runner config's after_create hook; empty means none, bakers-cli names no provisioning tool",
         )
         .option(
           '--after-done <command>',
-          "committed conductor config's after_done hook; empty means none, bakers-cli names no provisioning tool",
+          "committed runner config's after_done hook; empty means none, bakers-cli names no provisioning tool",
         )
         .addOption(
           new Option(

@@ -34,6 +34,10 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
     'target_branch',
     'frozen_at',
     'template_id',
+    'created',
+    'imported_by',
+    'imported_at',
+    'imported_author',
   ];
 
   /**
@@ -187,7 +191,7 @@ final class BbTicketAccessControlHandler extends EntityAccessControlHandler impl
     if ($access->isAllowed()) {
       return $access;
     }
-    return AccessResult::forbidden('Assigning a conductor requires permission to edit this ticket in its project or workspace.')
+    return AccessResult::forbidden('Assigning a runner requires permission to edit this ticket in its project or workspace.')
       ->addCacheableDependency($access);
   }
 

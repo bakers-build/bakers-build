@@ -119,7 +119,7 @@ display:
       tags: {  }
   conductor:
     id: conductor
-    display_title: Conductor
+    display_title: Runner
     display_plugin: block
     position: 1
     display_options:
@@ -173,7 +173,7 @@ display:
           entity_field: run_id
           plugin_id: standard
           required: true
-      display_description: "The activities of the conductor's runs."
+      display_description: "The activities of the runner's runs."
       display_extenders: {  }
       block_hide_empty: false
     cache_metadata:
@@ -327,7 +327,7 @@ display:
           entity_field: conductor_id
           plugin_id: standard
           required: true
-      display_description: "The activities of runs on the machine's conductors."
+      display_description: "The activities of runs on the machine's runners."
       display_extenders: {  }
       block_hide_empty: false
     cache_metadata:

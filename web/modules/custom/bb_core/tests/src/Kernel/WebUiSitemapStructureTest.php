@@ -345,21 +345,21 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
         ],
         'user_list' => [
           'id' => 'user_list',
-          'display_title' => 'User conductors',
+          'display_title' => 'User runners',
           'display_plugin' => 'page',
           'position' => 1,
           'display_options' => [
-            'path' => 'user/%user/conductors',
+            'path' => 'user/%user/runners',
             'access' => ['type' => 'perm', 'options' => ['perm' => 'view bb_conductor']],
           ],
         ],
         'project_list' => [
           'id' => 'project_list',
-          'display_title' => 'Project conductors',
+          'display_title' => 'Project runners',
           'display_plugin' => 'page',
           'position' => 2,
           'display_options' => [
-            'path' => '_workspace/%bb_workspace/project/%bb_project/conductors',
+            'path' => '_workspace/%bb_workspace/project/%bb_project/runners',
             'access' => ['type' => 'perm', 'options' => ['perm' => 'view bb_conductor']],
           ],
         ],
@@ -629,11 +629,11 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
   public function testConductorTabRowMatchesTheAgreedOrder(): void {
     self::assertCount(
       2,
-      $this->tabOrder['Conductor detail'],
-      'The sitemap file must parse exactly two Conductor detail tab rows.',
+      $this->tabOrder['Runner detail'],
+      'The sitemap file must parse exactly two Runner detail tab rows.',
     );
     self::assertSame(
-      $this->tabOrder['Conductor detail'],
+      $this->tabOrder['Runner detail'],
       $this->tabRoutesOn('entity.bb_conductor.canonical', $this->accounts['lead']),
       'The conductor tab row is exactly Overview, Settings.',
     );
@@ -925,7 +925,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
         'Workspace settings — five tabs, Settings default' => 'Workspace settings',
         'Catalog — three tabs under Workspace settings › Catalog, Types default' => 'Catalog',
         'Group detail — two tabs, Overview default' => 'Group detail',
-        'Conductor detail — two tabs, Overview default' => 'Conductor detail',
+        'Runner detail — two tabs, Overview default' => 'Runner detail',
         'Machine detail — two tabs, View default' => 'Machine detail',
       ];
       if (isset($tab_tables[$table])) {
@@ -944,7 +944,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     self::assertCount(5, $order['Workspace settings'] ?? [], 'The sitemap file must declare exactly five Workspace settings tabs.');
     self::assertCount(3, $order['Catalog'] ?? [], 'The sitemap file must declare exactly three Catalog tabs.');
     self::assertCount(2, $order['Group detail'] ?? [], 'The sitemap file must declare exactly two Group detail tabs.');
-    self::assertCount(2, $order['Conductor detail'] ?? [], 'The sitemap file must declare exactly two Conductor detail tabs.');
+    self::assertCount(2, $order['Runner detail'] ?? [], 'The sitemap file must declare exactly two Runner detail tabs.');
     self::assertCount(2, $order['Machine detail'] ?? [], 'The sitemap file must declare exactly two Machine detail tabs.');
     return [$rows, $order];
   }

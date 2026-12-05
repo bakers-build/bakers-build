@@ -8,7 +8,7 @@ export const tools: AddonTools = {
   tools: {
     agents_catalog: {
       description:
-        'Report the conductor’s loaded agent catalog and routes without permissions, configuration reload or agent launch.',
+        'Report the runner’s loaded agent catalog and routes without permissions, configuration reload or agent launch.',
     },
   },
   handlers: (options, host) =>

@@ -550,7 +550,7 @@ describe('run record and unsandboxed comment', () => {
     await s.run();
     expect(s.remote.calls.appendRunNote).toContainEqual({
       runUuid: 'run-BB-1',
-      note: 'agent fast (function); runtime box (preset); conductor owner Ada',
+      note: 'agent fast (function); runtime box (preset); runner owner Ada',
     });
     expect(s.dispatched('BB-1')).toMatchObject({
       agentReason: 'function',
@@ -558,13 +558,13 @@ describe('run record and unsandboxed comment', () => {
     });
   });
 
-  it('writes conductor owner unknown and derives the agent reason without a select', async () => {
+  it('writes runner owner unknown and derives the agent reason without a select', async () => {
     const s = setup({ preset: 'box' }, [
       { identifier: 'BB-1', labels: ['agent:fast'] },
     ]);
     await s.run();
     expect(s.remote.calls.appendRunNote[0]?.note).toBe(
-      'agent fast (label); runtime box (preset); conductor owner unknown',
+      'agent fast (label); runtime box (preset); runner owner unknown',
     );
   });
 

@@ -365,8 +365,8 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
    * Every row on My work is the reader's own.
    */
   public function testOnlyMyWorkDropsTheAssigneeColumn(): void {
-    self::assertSame(['Ticket', 'State', 'Conductor', 'Updated'], $this->headers($this->screen('my_work')));
-    self::assertSame(['Ticket', 'State', 'Conductor', 'Assignee', 'Updated'], $this->headers($this->screen('page_1')));
+    self::assertSame(['Ticket', 'State', 'Runner', 'Updated'], $this->headers($this->screen('my_work')));
+    self::assertSame(['Ticket', 'State', 'Runner', 'Assignee', 'Updated'], $this->headers($this->screen('page_1')));
   }
 
   /**
@@ -387,7 +387,7 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
     $html = $this->screen('my_work');
     $row = (new Crawler($html))->filter('tr[data-table-row]');
     self::assertCount(1, $row);
-    $column = array_search('Conductor', $this->headers($html), TRUE);
+    $column = array_search('Runner', $this->headers($html), TRUE);
     self::assertIsInt($column);
     self::assertSame('cw-framework', trim($row->children()->eq($column)->text()));
   }

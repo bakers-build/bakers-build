@@ -117,6 +117,18 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
   /**
    * {@inheritdoc}
    *
+   * A copy is a new ticket: it draws its own number, identifier and branch.
+   */
+  public function createDuplicate(): static {
+    $duplicate = parent::createDuplicate();
+    $duplicate->set('number', NULL)->set('branch_name', NULL);
+    $duplicate->set('identifier', self::defaultIdentifier($duplicate));
+    return $duplicate;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
    * Derives each link item's kind from its URI into `options.bakers.kind`.
    *
    * The kind is classified server-side (never authored) so handoff writes stay
@@ -170,7 +182,7 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
       return;
     }
     foreach (TicketInterventions::activeRuns($this, \Drupal::entityTypeManager(), $conductor ?: NULL) as $run) {
-      TicketInterventions::cancelRun($run, 'conductor reassigned');
+      TicketInterventions::cancelRun($run, 'runner reassigned');
     }
   }
 
@@ -183,18 +195,26 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
    * serialises concurrent saves so numbers stay distinct and gapless; the empty
    * guard makes it idempotent, so re-saves never reallocate or renumber. When
    * the ticket has no project (or the project has no key) the identifier keeps
-   * the default-callback value and no number is drawn.
+   * the default-callback value and no number is drawn. A new ticket with a
+   * given number (an import) claims that number instead, or fails when the
+   * project already holds it. Seeded content (a syncing save) keeps its
+   * authored number and identifier.
    */
   private function allocateNumber(): void {
     $project = $this->get('project_id')->entity;
-    if (!$this->get('number')->isEmpty()
-      || !$project instanceof BbProjectInterface
-      || $project->getKey() === '') {
+    if (!$project instanceof BbProjectInterface || $project->getKey() === '') {
       return;
+    }
+    $given = $this->get('number')->isEmpty() ? NULL : (int) $this->get('number')->value;
+    if ($given !== NULL && (!$this->isNew() || $this->isSyncing())) {
+      return;
+    }
+    if ($given !== NULL) {
+      $project->claimNumber($given);
     }
     // The project owns the counter and the FOR UPDATE row lock that keeps
     // concurrent allocations distinct; the ticket only freezes the result.
-    $next = $project->allocateNextNumber();
+    $next = $given ?? $project->allocateNextNumber();
     $this->set('number', $next);
     $this->set('identifier', $project->getKey() . '-' . $next);
   }
@@ -409,8 +429,8 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
         'weight' => 8,
       ]);
     $fields['conductor_id'] = BaseFieldDefinition::create('entity_reference')
-      ->setLabel(new TranslatableMarkup('Conductor'))
-      ->setDescription(new TranslatableMarkup("The conductor this ticket is assigned to. Assigning a conductor is what starts a run, and it fills an empty user assignee with the conductor's owner; an assignee that is already set is never overwritten."))
+      ->setLabel(new TranslatableMarkup('Runner'))
+      ->setDescription(new TranslatableMarkup("The runner this ticket is assigned to. Assigning a runner is what starts a run, and it fills an empty user assignee with the runner's owner; an assignee that is already set is never overwritten."))
       ->setSetting('target_type', 'bb_conductor')
       ->setSetting('handler', 'bb_conductor_by_ticket_project')
       ->addConstraint('BbConductorProjectMatch')
@@ -569,7 +589,7 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
     // @see \Drupal\Tests\bb_core\Kernel\TicketEnvVarsFieldAccessTest
     $fields['env_vars'] = BaseFieldDefinition::create('string_long')
       ->setLabel(new TranslatableMarkup('Environment variables'))
-      ->setDescription(new TranslatableMarkup('.env-style KEY=value lines (one per line, # comments allowed). Inherited by sub-tickets; injected into hooks + the agent by the conductor. Readable by anyone who can view this ticket.'))
+      ->setDescription(new TranslatableMarkup('.env-style KEY=value lines (one per line, # comments allowed). Inherited by sub-tickets; injected into hooks + the agent by the runner. Readable by anyone who can view this ticket.'))
       ->setDisplayOptions('form', ['type' => 'string_textarea', 'weight' => 16, 'settings' => ['rows' => 5]])
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayConfigurable('view', TRUE);
@@ -592,6 +612,16 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
       ->setDisplayConfigurable('view', TRUE)
       ->setDisplayOptions('form', ['type' => 'entity_reference_autocomplete_tags', 'weight' => 15])
       ->setDisplayOptions('view', ['type' => 'entity_reference_label', 'label' => 'above', 'weight' => 15]);
+    // Import audit, set by the import tool only; server-derived for clients.
+    $fields['imported_by'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Imported by'))
+      ->setSetting('target_type', 'user');
+    $fields['imported_at'] = BaseFieldDefinition::create('timestamp')
+      ->setLabel(new TranslatableMarkup('Imported at'));
+    $fields['imported_author'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Imported author'))
+      ->setDescription(new TranslatableMarkup('The original author when they are not a member of the workspace.'))
+      ->setSetting('max_length', 255);
     return $fields;
   }
 

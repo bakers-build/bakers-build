@@ -1,9 +1,9 @@
 component: bb_theme:table
-name: Conductors
+name: Runners
 props:
   columns:
     - key: conductor
-      label: Conductor
+      label: Runner
       row_header: true
     - key: status
       label: Status

@@ -9,6 +9,7 @@ const contract = (name: string) =>
 
 const CONTRACTS: Array<[string, string]> = [
   ['node', 'deploy-report-docs.mjs'],
+  ['node', 'runner-wording.mjs'],
   ['bash', 'clean-install-acceptance.sh'],
   ['bash', 'pathshim-resolution.sh'],
   ['bash', 'skill-command-forms.sh'],

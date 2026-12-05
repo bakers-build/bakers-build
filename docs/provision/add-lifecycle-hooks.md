@@ -2,7 +2,7 @@
 
 Use hooks to prepare a ticket worktree, refresh it before a run or release its resources when work ends. Use an on-demand tool when the agent needs to choose when an application starts.
 
-**You need:** a working conductor, its committed project configuration, and a project setup command that is safe to repeat. Choose that command from your repository's existing scripts.
+**You need:** a working runner, its committed project configuration, and a project setup command that is safe to repeat. Choose that command from your repository's existing scripts.
 
 1. Merge one hook into `.bakers/project.config.js`, keeping the other settings:
 
@@ -18,7 +18,7 @@ Use hooks to prepare a ticket worktree, refresh it before a run or release its r
 
 **Done when:** the ticket worktree has the required environment and repeat setup is safe. A valid config or a started agent alone does not establish readiness.
 
-Hooks run worktree code with the conductor user's permissions, outside the agent sandbox. Failures are logged and work continues; put required checks in `WORKFLOW.md`. Cleanup must affect only this worktree and preserve needed data.
+Hooks run worktree code with the runner user's permissions, outside the agent sandbox. Failures are logged and work continues; put required checks in `WORKFLOW.md`. Cleanup must affect only this worktree and preserve needed data.
 
 ## When each hook runs
 
