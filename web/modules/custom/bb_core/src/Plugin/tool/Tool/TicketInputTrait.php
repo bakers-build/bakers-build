@@ -35,6 +35,13 @@ trait TicketInputTrait {
   }
 
   /**
+   * A timestamp as the tools return it: ISO 8601, machine-readable.
+   */
+  protected function isoTime(int $timestamp): string {
+    return date('c', $timestamp);
+  }
+
+  /**
    * The fence that decides where the caller may create.
    */
   protected function fence(): BbRankEntityFence {

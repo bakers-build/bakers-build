@@ -479,8 +479,8 @@ final class TicketImport extends ToolBase {
       ...$this->ticketPeople($ticket),
       'url' => $ticket->toUrl()->setAbsolute()->toString(),
       'number' => $number === NULL ? NULL : (int) $number,
-      'created' => date('c', (int) $ticket->get('created')->value),
-      'changed' => date('c', (int) $ticket->get('changed')->value),
+      'created' => $this->isoTime((int) $ticket->get('created')->value),
+      'changed' => $this->isoTime((int) $ticket->get('changed')->value),
       'ignored_references' => $ignored,
     ]);
   }
