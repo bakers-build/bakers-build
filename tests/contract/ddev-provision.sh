@@ -263,7 +263,7 @@ dispatch exec designbook -- save 0123456789abcdef/fedcba9876543210 sec--scene de
 dispatch exec designbook -- capture-image 0123456789abcdef/fedcba9876543210 sec--scene desktop members default 1440 none 'body > div:nth-of-type(5) > div'
 [ "$rc" = 0 ] || fail "exit $rc: $out"
 [ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 25 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference capture-image --reference /var/www/html/web/themes/custom/bb_theme/designbook/references/0123456789abcdef/fedcba9876543210 --path desktop--members--default.png --url http://localhost:6006/iframe.html?id=sec--scene&viewMode=story --width 1440 --view desktop --state default --selector body > div:nth-of-type(5) > div --session anonymous' ] || fail "calls: $(cat "$TRACE")"
-# The browserless CLI passes through unchanged after the subcommand, with flags from a fixed list.
+# Any other CLI command passes through unchanged: flags without `=value`, theme-relative values.
 designbook_cli='ddev-own-project.sh;ddev %s exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh %s'
 while IFS='|' read -r count args; do
   # shellcheck disable=SC2086
@@ -296,12 +296,16 @@ dispatch exec designbook -- to need.json reference approval-check --reference 01
 dispatch exec designbook -- reference publish --capture designbook/out/cap.json --workflow-id extract-reference --owner designbook/plans/x/plan.md --contract designbook/out/contract.json
 [ "$rc" = 0 ] || fail "exit $rc: $out"
 [ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 17 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference publish --capture designbook/out/cap.json --workflow-id extract-reference --owner /var/www/html/web/themes/custom/bb_theme/designbook/plans/x/plan.md --contract designbook/out/contract.json' ] || fail "calls: $(cat "$TRACE")"
-for args in 'nope' 'intake --config=x' 'intake x --config-dir y' 'plan build w --output /x' 'plan done ../../p --task t --data-file r' 'intake a;id' 'build x' 'compare-images --reference -x'; do
+# Figma evidence enters through `reference import` and `--input`, files the run wrote into the theme.
+dispatch exec designbook -- reference import --reference 0123456789abcdef/fedcba9876543210 --input designbook/out/doc.json --contract designbook/out/contract.json
+[ "$rc" = 0 ] || fail "exit $rc: $out"
+[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 15 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference import --reference /var/www/html/web/themes/custom/bb_theme/designbook/references/0123456789abcdef/fedcba9876543210 --input designbook/out/doc.json --contract designbook/out/contract.json' ] || fail "calls: $(cat "$TRACE")"
+for args in 'intake --config=x' 'intake x --config-dir y' 'plan build w --output /x' 'plan done ../../p --task t --data-file r' 'intake @x' 'reference import --input /etc/passwd' 'build x' 'compare-images --reference -x'; do
   # shellcheck disable=SC2086
   dispatch exec designbook -- $args
   [ "$rc" != 0 ] && [ ! -s "$TRACE" ] || fail "invalid designbook exec ran actions: $args: $out"
 done
-for args in 'save ../../x/fedcba9876543210 s d none' 'save 0123456789abcdef/fedcba9876543210 s d ../x.mjs' 'save 0123456789abcdef/fedcba9876543210 s --state=x none' 'capture-image 0123456789abcdef/fedcba9876543210 s v x d wide none' 'capture-image 0123456789abcdef/fedcba9876543210 s v x d 1440 none --selector=x' 'capture-image 0123456789abcdef/fedcba9876543210 s v x d 1440 none a;id' 'check' 'start x' 'save 0123456789abcdef/fedcba9876543210 north-lead@/a/../x d none' 'save 0123456789abcdef/fedcba9876543210 north-lead@http://x d none' 'session anonymous' 'session -x' 'reference save --reference 0123456789abcdef/fedcba9876543210' 'reference image --reference ../x --path a.png' 'reference inspect --config x' 'reference approval-check --need {} ' 'reference approval-check --need designbook/n.yml' 'to ../x.json intake a' 'to x.json'; do
+for args in 'save ../../x/fedcba9876543210 s d none' 'save 0123456789abcdef/fedcba9876543210 s d ../x.mjs' 'save 0123456789abcdef/fedcba9876543210 s --state=x none' 'capture-image 0123456789abcdef/fedcba9876543210 s v x d wide none' 'capture-image 0123456789abcdef/fedcba9876543210 s v x d 1440 none --selector=x' 'capture-image 0123456789abcdef/fedcba9876543210 s v x d 1440 none a;id' 'check' 'start x' 'save 0123456789abcdef/fedcba9876543210 north-lead@/a/../x d none' 'save 0123456789abcdef/fedcba9876543210 north-lead@http://x d none' 'session anonymous' 'session -x' 'reference image --reference ../x --path a.png' 'reference inspect --config x' 'reference approval-check --need {} ' 'reference approval-check --need designbook/n.yml' 'to ../x.json intake a' 'to x.json'; do
   # shellcheck disable=SC2086
   dispatch exec designbook -- $args
   [ "$rc" != 0 ] && [ ! -s "$TRACE" ] || fail "invalid designbook exec ran actions: $args: $out"
