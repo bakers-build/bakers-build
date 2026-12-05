@@ -149,7 +149,7 @@ export function resolveConfigPath(
   }
   throw new Error(
     `${stems.length} runners in ${bakersDir} (${stems.join(', ')}); ` +
-      'select one with --conductor <name> or $BAKERS_CONDUCTOR',
+      'select one with --runner <name> or $BAKERS_CONDUCTOR',
   );
 }
 

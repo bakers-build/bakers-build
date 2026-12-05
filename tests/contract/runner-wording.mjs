@@ -18,7 +18,7 @@ const ALLOWED = [
   /@bakers-build\/conductor\S*/g,
   /register bakers conductor/g,
   /on bb_ticket with own conductor/g,
-  /\S+-conductor\b/g,
+  /[\w.]+-conductor\b/g,
   /jsonapi\/\S*/g,
   // Translation placeholders.
   /[@%:!]conductor\w*/g,
@@ -38,6 +38,8 @@ const MACHINE_VALUES = new Set([
   'conductor no access',
   'bakers conductor start',
   'bakers --conductor %s conductor start',
+  // The hidden former name of --runner, registered in host.ts.
+  '--conductor <name>',
 ])
 
 export function isHit(literal) {
@@ -73,6 +75,8 @@ assert.equal(isHit('run bakers conductor start now'), true)
 assert.equal(isHit('  conductors: ['), false)
 assert.equal(isHit('├── conductor/  # the run engine'), false)
 assert.equal(isHit('Open /{workspace}/conductor/{id} now'), true)
+assert.equal(isHit('select one with --conductor <name> or $BAKERS_CONDUCTOR'), true)
+assert.equal(isHit('--conductor <name>'), false)
 
 // String and comment aware scan of C-like sources (PHP, TS): yields [line, literal] for every
 // string literal, skipping comments.

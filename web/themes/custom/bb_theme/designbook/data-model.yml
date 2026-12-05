@@ -769,7 +769,7 @@ content:
         conductor_name:
           type: string
           title: Runner name
-          description: The config-file stem `--conductor <name>` selects.
+          description: The config-file stem `--runner <name>` selects.
           required: false
           multiple: false
         last_pid:

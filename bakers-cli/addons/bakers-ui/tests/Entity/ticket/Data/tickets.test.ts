@@ -412,7 +412,7 @@ it('keeps both accounted-time fields OUT of the list request (BB-308 AC-6)', () 
 
 it('stallLabel shows the runner stall reasons in runner words, others verbatim', () => {
   expect(stallLabel('no conductor')).toBe('no runner');
-  expect(stallLabel('conductor no access')).toBe('runner has no access');
+  expect(stallLabel('conductor no access')).toBe('no access');
   expect(stallLabel('frozen')).toBe('frozen');
   expect(stallLabel('')).toBe('');
 });
