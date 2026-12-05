@@ -19,16 +19,17 @@ slots:
           - "1"
       slots:
         options:
-          component: "bb_theme:option_list"
-          props:
-            multiple: false
-            options:
-              - value: "1"
-                label: "Feature"
-                selected: true
-              - value: "2"
-                label: "Bug"
-                selected: false
-              - value: "3"
-                label: "Chore"
-                selected: false
+          - type: "component"
+            component: "bb_theme:option_list"
+            props:
+              multiple: false
+              options:
+                - value: "1"
+                  label: "Feature"
+                  selected: true
+                - value: "2"
+                  label: "Bug"
+                  selected: false
+                - value: "3"
+                  label: "Chore"
+                  selected: false

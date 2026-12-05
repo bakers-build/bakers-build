@@ -368,7 +368,7 @@ const renderChips = (picker) => {
     wrap = document.createElement('span');
     wrap.setAttribute('data-option-picker-chips', '');
     wrap.className = 'inline-flex flex-wrap items-center gap-inline-xs';
-    picker.querySelector('[data-option-picker-trigger]')?.after(wrap);
+    picker.querySelector('[data-option-picker-trigger]')?.before(wrap);
   }
   const iconSource = wrap.querySelector('[data-option-picker-chip-remove] svg');
   wrap.replaceChildren();

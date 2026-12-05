@@ -1659,10 +1659,11 @@ scenes:
                                     status: none
                                   slots:
                                     value:
-                                      - component: bb_theme:property_pill
+                                      - component: bb_theme:option_picker
                                         props:
+                                          variant: inline
                                           label: Reviewers
-                                          picker_id: meta-reviewers
+                                          id: meta-reviewers
                                           open: false
                                           multiple: true
                                           selected_chips: true
@@ -1671,13 +1672,21 @@ scenes:
                                           selected:
                                             - value: '1'
                                               label: Jonas Weber
+                                          values:
+                                            - '1'
+                                        slots:
                                           options:
-                                            - value: '1'
-                                              label: Jonas Weber
-                                              selected: true
-                                            - value: '2'
-                                              label: Aiko Tanaka
-                                              selected: false
+                                            - type: component
+                                              component: bb_theme:option_list
+                                              props:
+                                                multiple: true
+                                                options:
+                                                  - value: '1'
+                                                    label: Jonas Weber
+                                                    selected: true
+                                                  - value: '2'
+                                                    label: Aiko Tanaka
+                                                    selected: false
                           - component: bb_theme:zone
                             props:
                               inset: none
@@ -1757,10 +1766,11 @@ scenes:
                                     status: none
                                   slots:
                                     value:
-                                      - component: bb_theme:property_pill
+                                      - component: bb_theme:option_picker
                                         props:
+                                          variant: inline
                                           label: Labels
-                                          picker_id: meta-labels
+                                          id: meta-labels
                                           open: false
                                           multiple: true
                                           selected_chips: true
@@ -1772,16 +1782,25 @@ scenes:
                                               label: backend
                                             - value: '2'
                                               label: designbook
+                                          values:
+                                            - '1'
+                                            - '2'
+                                        slots:
                                           options:
-                                            - value: '1'
-                                              label: backend
-                                              selected: true
-                                            - value: '2'
-                                              label: designbook
-                                              selected: true
-                                            - value: '3'
-                                              label: ui
-                                              selected: false
+                                            - type: component
+                                              component: bb_theme:option_list
+                                              props:
+                                                multiple: true
+                                                options:
+                                                  - value: '1'
+                                                    label: backend
+                                                    selected: true
+                                                  - value: '2'
+                                                    label: designbook
+                                                    selected: true
+                                                  - value: '3'
+                                                    label: ui
+                                                    selected: false
                           - component: bb_theme:zone
                             props:
                               inset: none

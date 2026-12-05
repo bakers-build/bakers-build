@@ -20,13 +20,14 @@ slots:
           - "2"
       slots:
         options:
-          component: "bb_theme:option_list"
-          props:
-            multiple: false
-            options:
-              - value: "1"
-                label: "cw-framework"
-                selected: false
-              - value: "2"
-                label: "srv01-bakers"
-                selected: true
+          - type: "component"
+            component: "bb_theme:option_list"
+            props:
+              multiple: false
+              options:
+                - value: "1"
+                  label: "cw-framework"
+                  selected: false
+                - value: "2"
+                  label: "srv01-bakers"
+                  selected: true

@@ -1,30 +1,36 @@
-component: bb_theme:property_row
-name: Default
+component: "bb_theme:property_row"
+name: "Default"
 props:
-  label: Assignee
-  kind: select
+  label: "Assignee"
+  kind: "select"
   editable: true
 slots:
   value:
-    - type: component
-      component: bb_theme:property_pill
+    - type: "component"
+      component: "bb_theme:option_picker"
       props:
-        label: Assignee
-        picker_id: story-property-row-assignee
-        value_label: Christian Wiedemann
+        variant: "inline"
+        label: "Assignee"
+        id: "story-property-row-assignee"
         open: false
-        multiple: false
+        value_label: "Christian Wiedemann"
         values:
           - "3"
+      slots:
         options:
-          - value: "1"
-            label: Maya Lindqvist
-            selected: false
-          - value: "2"
-            label: Jonas Weber
-            selected: false
-          - value: "3"
-            label: Christian Wiedemann
-            selected: true
-        clearable: true
-        clear_label: Unassigned
+          - type: "component"
+            component: "bb_theme:option_list"
+            props:
+              multiple: false
+              clearable: true
+              clear_label: "Unassigned"
+              options:
+                - value: "1"
+                  label: "Maya Lindqvist"
+                  selected: false
+                - value: "2"
+                  label: "Jonas Weber"
+                  selected: false
+                - value: "3"
+                  label: "Christian Wiedemann"
+                  selected: true
