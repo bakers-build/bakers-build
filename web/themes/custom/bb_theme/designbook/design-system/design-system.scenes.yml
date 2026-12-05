@@ -261,6 +261,11 @@ scenes:
       Each of them carries `data-collapse-hidden`, the sidebar's own generic
       contract, so the rail never has to know what the navigation is made of.
 
+      Projects is an OPEN link-row group here, with one favorite below it. Its
+      sub-navigation panel carries `data-collapse-hidden` as well, so the
+      collapsed rail shows only the Projects icon, whatever the group's stored
+      open state. That state stays stored; expanding shows the group open again.
+
       BB-503: there is no top bar to keep unchanged any more. The account
       switcher at the rail head reduces to the mark alone, label and chevron
       dropped, the same way the retired workspace switcher reduced to its mark.
@@ -307,7 +312,12 @@ scenes:
                       url: /bakers/project
                       icon: project
                       in_active_trail: false
-                      below: []
+                      open: true
+                      below:
+                        - title: bakers.build Platform
+                          url: /bakers/project/bakers-build-platform
+                          in_active_trail: false
+                          below: []
                     - title: Settings
                       url: /bakers/settings
                       icon: settings
