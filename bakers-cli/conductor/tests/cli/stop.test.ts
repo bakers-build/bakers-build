@@ -310,7 +310,7 @@ export default {
         for (const dir of [repoRoot, repoBbDir, linkedWorktree]) {
           process.chdir(dir);
           const deps: BbCliDeps = { remote, procProbe: probe };
-          await buildConductorProgram(deps).parseAsync(['conductor', 'stop'], {
+          await buildConductorProgram(deps).parseAsync(['runner', 'stop'], {
             from: 'user',
           });
         }
@@ -356,7 +356,7 @@ export default {
       config: makeConfig(),
       procProbe: probe,
     };
-    await buildConductorProgram(deps).parseAsync(['conductor', ...argv], {
+    await buildConductorProgram(deps).parseAsync(['runner', ...argv], {
       from: 'user',
     });
   }

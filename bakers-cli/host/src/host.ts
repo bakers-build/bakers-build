@@ -16,7 +16,7 @@ import {
   resolveModuleEslintStyle,
 } from '@bakers-build/core';
 import { commands as uiCommands } from '@bakers-build/ui/preset';
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { registerConfig } from './config.js';
 import { registerUpdate } from './update.js';
 
@@ -111,7 +111,8 @@ async function loadCommandPlugin(
 
 /**
  * Value-aware argv pre-scan: find the first positional token that names a
- * registered command. Skips the host's value-taking global (`--conductor <v>`)
+ * registered command. Skips the host's value-taking global (`--runner <v>`, or
+ * its hidden former name `--conductor <v>`)
  * and maps `help <name>` → `<name>`. Returns undefined for `--help`, an unknown
  * first positional, or a bare invocation.
  */
@@ -127,7 +128,7 @@ export function scanTarget(
 function firstPositionalIndex(argv: string[]): number {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
-    if (a === '--conductor') {
+    if (a === '--runner' || a === '--conductor') {
       i++; // skip its value
       continue;
     }
@@ -165,8 +166,8 @@ function pluginDescribe(entry: CommandDescriptor): string {
     return entry.describe;
   }
   switch (entry.name) {
-    case 'conductor':
-      return 'conductor lifecycle + local registry';
+    case 'runner':
+      return 'runner lifecycle + local registry';
     case 'ui':
       return 'interactive terminal UI: dashboard, projects, tickets';
     case 'dropsh':
@@ -235,16 +236,19 @@ export async function buildHostProgram(
   program.exitOverride();
   program
     .name('bakers')
-    .description('bakers.build conductor + client CLI')
+    .description('bakers.build runner + client CLI')
     .option(
-      '--conductor <name>',
-      'select a conductor variant (default → project.config.js, else project.<name>.config.js; env $BAKERS_CONDUCTOR)',
-    );
+      '--runner <name>',
+      'select a runner variant (default → project.config.js, else project.<name>.config.js; env $BAKERS_CONDUCTOR)',
+    )
+    // The former name of --runner, kept for existing scripts.
+    .addOption(new Option('--conductor <name>').hideHelp());
 
-  // The global --conductor flag threads into $BAKERS_CONDUCTOR (flag wins over env)
+  // The global --runner flag threads into $BAKERS_CONDUCTOR (flag wins over env)
   // so every command selects the named engine config without per-command wiring.
   program.hook('preAction', () => {
-    const name = program.opts().conductor as string | undefined;
+    const opts = program.opts();
+    const name = (opts.runner ?? opts.conductor) as string | undefined;
     if (typeof name === 'string' && name !== '') {
       process.env.BAKERS_CONDUCTOR = name;
     }
@@ -279,7 +283,7 @@ export async function runHost(
   argv: string[],
   opts: { forceTarget?: string; bases?: string[] } = {},
 ): Promise<void> {
-  // A hidden alias (`oven` for `conductor`) runs as its command: the argv
+  // A hidden alias (`conductor` or `oven` for `runner`) runs as its command: the argv
   // names the command, so help, dispatch and the plugin see one name.
   const index = firstPositionalIndex(argv);
   const at = argv[index] === 'help' ? index + 1 : index;

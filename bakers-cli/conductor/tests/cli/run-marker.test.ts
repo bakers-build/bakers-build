@@ -113,7 +113,7 @@ describe('bakers conductor start --foreground: run marker and exit log', () => {
     await start(remote);
 
     expect(log()).toContain(`stopping on ${signal}`);
-    expect(entry('conductor stopped')).toMatchObject({ reason: signal });
+    expect(entry('runner stopped')).toMatchObject({ reason: signal });
     expect(remote.statusWrites).toEqual([['mid-fg', 'offline']]);
   });
 
@@ -124,8 +124,8 @@ describe('bakers conductor start --foreground: run marker and exit log', () => {
 
     await expect(start(new TickRemote())).rejects.toThrow('serve exploded');
 
-    expect(log()).toContain('conductor failed: Error: serve exploded');
-    expect(entry('conductor stopped')).toMatchObject({ reason: 'error' });
+    expect(log()).toContain('runner failed: Error: serve exploded');
+    expect(entry('runner stopped')).toMatchObject({ reason: 'error' });
   });
 
   async function start(
@@ -141,7 +141,7 @@ describe('bakers conductor start --foreground: run marker and exit log', () => {
       ...extra,
     };
     await buildConductorProgram(deps).parseAsync(
-      ['conductor', 'start', '--foreground', '--no-update-check'],
+      ['runner', 'start', '--foreground', '--no-update-check'],
       { from: 'user' },
     );
   }

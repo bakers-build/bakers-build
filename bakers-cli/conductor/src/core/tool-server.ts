@@ -239,7 +239,7 @@ export async function startToolServer(
       !isInside(options.workspaceRoot, body.worktree)
     )
       return send(res, 403, {
-        error: `${body.worktree} is not under the conductor's workspace root ${options.workspaceRoot ?? '(none)'}`,
+        error: `${body.worktree} is not under the runner's workspace root ${options.workspaceRoot ?? '(none)'}`,
       });
     try {
       const result = await registry.call(
@@ -268,7 +268,7 @@ export async function startToolServer(
       const binding = bindingOf(bearer(req));
       if (!binding)
         return send(res, 401, {
-          error: 'unknown run token — conductor restarted?',
+          error: 'unknown run token — runner restarted?',
         });
       // Stateless (no session id generator): one server and transport per request.
       const server = mcpServer(binding);

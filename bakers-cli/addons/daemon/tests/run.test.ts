@@ -62,8 +62,8 @@ describe('bakers daemon run', () => {
   const state = () => JSON.parse(readFileSync(statePath, 'utf8'));
   /** The variant a spawn selects: `--conductor <name>`, else `conductor`. */
   const nameOf = (s: DetachedSpawnRequest) =>
-    s.argv.includes('--conductor')
-      ? s.argv[s.argv.indexOf('--conductor') + 1]
+    s.argv.includes('--runner')
+      ? s.argv[s.argv.indexOf('--runner') + 1]
       : 'conductor';
   const started = () => spawns.map(nameOf);
   /** Advances the clock and fires the timers that are due. */
@@ -150,9 +150,9 @@ describe('bakers daemon run', () => {
         argv: [
           '/usr/bin/node',
           '/opt/bakers',
-          '--conductor',
+          '--runner',
           'one',
-          'conductor',
+          'runner',
           'start',
           '--foreground',
           '--no-update-check',

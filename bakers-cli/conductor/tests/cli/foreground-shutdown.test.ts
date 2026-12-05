@@ -176,7 +176,7 @@ describe('bakers conductor start --foreground shutdown', () => {
       ...extra,
     };
     const program = buildConductorProgram(deps);
-    await program.parseAsync(['conductor', 'start', '--foreground'], {
+    await program.parseAsync(['runner', 'start', '--foreground'], {
       from: 'user',
     });
   }

@@ -88,7 +88,7 @@ describe('bakers conductor ls/status: local pid probe (BB-473)', () => {
       config: makeConfig(),
       procProbe: probe,
     };
-    await buildConductorProgram(deps).parseAsync(['conductor', 'ls'], {
+    await buildConductorProgram(deps).parseAsync(['runner', 'ls'], {
       from: 'user',
     });
   }
@@ -102,7 +102,7 @@ describe('bakers conductor ls/status: local pid probe (BB-473)', () => {
       config: makeConfig(),
       procProbe: probe,
     };
-    await buildConductorProgram(deps).parseAsync(['conductor', 'status'], {
+    await buildConductorProgram(deps).parseAsync(['runner', 'status'], {
       from: 'user',
     });
   }

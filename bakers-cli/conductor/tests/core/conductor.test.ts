@@ -1341,7 +1341,7 @@ describe('Conductor', () => {
       CHECKOUT,
     );
     await conductor.start();
-    const started = calls.find((c) => c.msg === 'conductor started');
+    const started = calls.find((c) => c.msg === 'runner started');
     expect(started).toBeDefined();
     expect(started?.level).toBe('info');
   });
@@ -5058,7 +5058,7 @@ describe('Conductor poll loop — reaped checkout', () => {
       setTimeout(() => ac.abort(), 25);
       await served;
 
-      expect(calls.some((c) => c.msg === 'conductor tick')).toBe(true);
+      expect(calls.some((c) => c.msg === 'runner tick')).toBe(true);
       expect(calls.some((c) => c.msg?.includes('checkout is gone'))).toBe(
         false,
       );

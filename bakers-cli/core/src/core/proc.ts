@@ -65,8 +65,8 @@ export type VerifyOutcome =
  * is "is a bakers conductor foreground loop", not an exact argv match.
  */
 const CONDUCTOR_CMDLINE_MARKERS = ['start', '--foreground'];
-/** `conductor`, or `oven` for a conductor an older CLI started. */
-const CONDUCTOR_COMMAND = /(^|[\s\0])(conductor|oven)([\s\0]|$)/;
+/** `runner`, or `conductor` or `oven` for a runner an older CLI started. */
+const CONDUCTOR_COMMAND = /(^|[\s\0])(runner|conductor|oven)([\s\0]|$)/;
 
 function looksLikeBbConductor(cmdline: string): boolean {
   return (
@@ -108,7 +108,7 @@ function identifyProcess(input: VerifyProcessInput): VerifyOutcome {
       ok: false,
       reason: 'no-pid',
       message:
-        'no pid on record for this conductor — it must have been started in a way that records one',
+        'no pid on record for this runner — it must have been started in a way that records one',
     };
   }
 
@@ -116,7 +116,7 @@ function identifyProcess(input: VerifyProcessInput): VerifyOutcome {
     return {
       ok: false,
       reason: 'host-mismatch',
-      message: `conductor's host_key (${hostKey ?? '(none)'}) is not this machine's (${thisHostKey}) — refusing to signal a conductor on another host`,
+      message: `runner's host_key (${hostKey ?? '(none)'}) is not this machine's (${thisHostKey}) — refusing to signal a runner on another host`,
     };
   }
 
@@ -124,7 +124,7 @@ function identifyProcess(input: VerifyProcessInput): VerifyOutcome {
     return {
       ok: false,
       reason: 'unverifiable-platform',
-      message: `cannot verify on this platform that pid ${pid} is a bakers conductor; refusing to signal an unverified pid`,
+      message: `cannot verify on this platform that pid ${pid} is a bakers runner; refusing to signal an unverified pid`,
     };
   }
 
@@ -141,7 +141,7 @@ function identifyProcess(input: VerifyProcessInput): VerifyOutcome {
     return {
       ok: false,
       reason: 'stale-pid',
-      message: `pid ${pid} is running something else (not a bakers conductor) — the pid was recycled by another process; not signalling it`,
+      message: `pid ${pid} is running something else (not a bakers runner) — the pid was recycled by another process; not signalling it`,
     };
   }
 

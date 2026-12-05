@@ -9,9 +9,9 @@ import type { Preset } from './plugins/preset.js';
 export const commands: Preset['commands'] = (acc) => [
   ...acc,
   {
-    name: 'conductor',
-    aliases: ['oven'],
+    name: 'runner',
+    aliases: ['conductor', 'oven'],
     plugin: '@bakers-build/conductor/commands/conductor',
-    describe: 'conductor lifecycle + local registry',
+    describe: 'runner lifecycle + local registry',
   },
 ];

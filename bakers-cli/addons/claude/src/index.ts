@@ -484,7 +484,7 @@ export class ClaudeAgent implements BbAgent {
   get launchWarnings(): readonly string[] {
     return this.replacedBakersServer
       ? [
-          `sandbox.mcp_servers.${CONDUCTOR_TOOLS_SERVER} is replaced by the conductor's ${CONDUCTOR_TOOLS_SERVER} server`,
+          `sandbox.mcp_servers.${CONDUCTOR_TOOLS_SERVER} is replaced by the runner's ${CONDUCTOR_TOOLS_SERVER} server`,
         ]
       : [];
   }
@@ -759,7 +759,7 @@ export class ClaudeAgent implements BbAgent {
       : {
           ok: false,
           cause: `bwrap cannot set up its sandbox: ${lastLine(probe.stderr)}`,
-          fix: 'allow unprivileged user namespaces on this host, or run the conductor where they are allowed',
+          fix: 'allow unprivileged user namespaces on this host, or run the runner where they are allowed',
         };
   }
 }

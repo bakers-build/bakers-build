@@ -244,7 +244,7 @@ export function validateConfig(
     code: 'invalid_value',
     severity: 'error',
     message:
-      'must be a literal: the conductor reads project without running the file (BAKERS_PROJECT overrides the name)',
+      'must be a literal: the runner reads project without running the file (BAKERS_PROJECT overrides the name)',
   }));
   const notChecked: SchemaProblem[] = [...computed, ...partial]
     .filter((key) => !identity.includes(key))
@@ -253,8 +253,8 @@ export function validateConfig(
       code: 'not_checked' as const,
       severity: 'warning' as const,
       message: computed.includes(key)
-        ? 'value is computed; it is checked when the conductor loads the file'
-        : 'object has a spread; its keys are checked when the conductor loads the file',
+        ? 'value is computed; it is checked when the runner loads the file'
+        : 'object has a spread; its keys are checked when the runner loads the file',
     }));
   return [...schema, ...identityProblems, ...notChecked].sort((a, b) =>
     a.key < b.key ? -1 : a.key > b.key ? 1 : 0,

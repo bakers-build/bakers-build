@@ -136,7 +136,7 @@ export function resolveConfigPath(
     const candidate = join(bakersDir, fileForStem(name));
     if (!existsSync(candidate)) {
       throw new Error(
-        `no conductor '${name}' in ${bakersDir}; available: ${stems.join(', ')}`,
+        `no runner '${name}' in ${bakersDir}; available: ${stems.join(', ')}`,
       );
     }
     return candidate;
@@ -148,7 +148,7 @@ export function resolveConfigPath(
     return join(bakersDir, fileForStem(stems[0] as string));
   }
   throw new Error(
-    `${stems.length} conductors in ${bakersDir} (${stems.join(', ')}); ` +
+    `${stems.length} runners in ${bakersDir} (${stems.join(', ')}); ` +
       'select one with --conductor <name> or $BAKERS_CONDUCTOR',
   );
 }

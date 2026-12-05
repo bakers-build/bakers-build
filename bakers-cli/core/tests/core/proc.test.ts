@@ -52,6 +52,27 @@ describe('signalVerifiedProcess', () => {
     expect(probe.sent).toEqual([[4242, 'SIGTERM']]);
   });
 
+  it.each([
+    'node /usr/local/bin/bakers runner start --foreground --no-update-check',
+    'node /usr/local/bin/bakers --runner review runner start --foreground',
+    'node /usr/local/bin/bakers conductor start --foreground --no-update-check',
+  ])('signals a runner started by any CLI generation: %s', (cmdline) => {
+    const probe = fakeProbe({
+      4242: { cmdline, uid: process.getuid?.() ?? 0 },
+    });
+
+    const outcome = signalVerifiedProcess({
+      pid: 4242,
+      hostKey: HOST,
+      thisHostKey: HOST,
+      signal: 'SIGTERM',
+      probe,
+    });
+
+    expect(outcome.ok).toBe(true);
+    expect(probe.sent).toEqual([[4242, 'SIGTERM']]);
+  });
+
   it('does NOT signal when there is no pid on record', () => {
     const probe = fakeProbe({
       4242: { cmdline: CONDUCTOR_CMDLINE, uid: process.getuid?.() ?? 0 },
@@ -535,7 +556,7 @@ describe('defaultProcProbe on macOS', () => {
       ok: false,
       reason: 'unverifiable-platform',
       message:
-        'cannot verify on this platform that pid 2547 is a bakers conductor; refusing to signal an unverified pid',
+        'cannot verify on this platform that pid 2547 is a bakers runner; refusing to signal an unverified pid',
     });
     expect(calls).toEqual([]);
   });

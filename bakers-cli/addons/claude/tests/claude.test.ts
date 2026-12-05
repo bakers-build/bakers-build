@@ -722,7 +722,7 @@ describe('ClaudeAgent conductor tools', () => {
       mcpServers: { bakers: conductorServer },
     });
     expect(agent.launchWarnings).toEqual([
-      "sandbox.mcp_servers.bakers is replaced by the conductor's bakers server",
+      "sandbox.mcp_servers.bakers is replaced by the runner's bakers server",
     ]);
   });
 

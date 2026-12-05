@@ -145,7 +145,7 @@ describe('bakers conductor start --foreground duplicate guard (BB-474)', () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     let lines: string[] = [];
     try {
-      await program.parseAsync(['conductor', 'start', '--foreground'], {
+      await program.parseAsync(['runner', 'start', '--foreground'], {
         from: 'user',
       });
     } finally {
@@ -200,7 +200,7 @@ describe('bakers conductor start --foreground duplicate guard (BB-474)', () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await buildConductorProgram(deps).parseAsync(
-        ['conductor', 'start', '--foreground', '--force', '--no-update-check'],
+        ['runner', 'start', '--foreground', '--force', '--no-update-check'],
         { from: 'user' },
       );
     } finally {
@@ -239,7 +239,7 @@ describe('bakers conductor start --foreground duplicate guard (BB-474)', () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await buildConductorProgram(deps).parseAsync(
-        ['conductor', 'start', '--foreground', '--force', '--no-update-check'],
+        ['runner', 'start', '--foreground', '--force', '--no-update-check'],
         { from: 'user' },
       );
     } finally {

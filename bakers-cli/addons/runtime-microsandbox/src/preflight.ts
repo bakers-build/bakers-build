@@ -42,7 +42,7 @@ export function preflight(deps: PreflightDeps): void {
   try {
     version = deps.msbVersion().trim();
   } catch (err) {
-    fail(`install msb ${MSB_VERSION} on the conductor host (${String(err)})`);
+    fail(`install msb ${MSB_VERSION} on the runner host (${String(err)})`);
   }
   if (!new RegExp(`\\b${MSB_VERSION.replaceAll('.', '\\.')}\\b`).test(version))
     fail(`msb is pinned ${MSB_VERSION}; found ${version}`);

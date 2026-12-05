@@ -611,7 +611,7 @@ export class Conductor {
     }
     this.logger.info(
       { conductorId: this.id, uuid: this.uuid, project: this.config.project },
-      'conductor started',
+      'runner started',
     );
     try {
       await this.inboxAddons.register(this.id);
@@ -727,7 +727,7 @@ export class Conductor {
         machineLoad,
         capacity: maxParallel,
       },
-      'conductor tick',
+      'runner tick',
     );
     if (capacity && machineLoad > maxParallel) {
       // BB-464 D4: a breach is its own signal, not merely the reason no
@@ -2274,8 +2274,8 @@ export class Conductor {
     isolates: boolean,
   ): Promise<void> {
     const owner = t.conductorOwner
-      ? `conductor owner ${t.conductorOwner}`
-      : 'conductor owner unknown';
+      ? `runner owner ${t.conductorOwner}`
+      : 'runner owner unknown';
     try {
       await this.remote.appendRunNote(
         runUuid,
@@ -2374,7 +2374,7 @@ export class Conductor {
         // transition (see the note at the end of this method).
         this.logger.error(
           { conductorId: this.id, workspace: this.checkoutRoot },
-          'checkout is gone — stopping conductor instead of claiming runs it cannot dispatch',
+          'checkout is gone — stopping runner instead of claiming runs it cannot dispatch',
         );
         await this.queue.drain();
         return;

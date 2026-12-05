@@ -185,7 +185,7 @@ describe('bakers conductor once', () => {
         'tkt-1': { identifier: 'BB-1', title: 'T', state: 'working' },
       },
     });
-    await runConductorCli(['conductor', 'once'], deps);
+    await runConductorCli(['runner', 'once'], deps);
     const remote = deps.remote as FakeBbRemote;
     // dispatch records markRunning for the claimed run
     expect(remote.calls.markRunning.some((c) => c.runUuid === 'run-1')).toBe(
@@ -205,7 +205,7 @@ describe('bakers conductor start (detached path)', () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     let lines: string[] = [];
     try {
-      await runConductorCli(['conductor', 'start'], makeDeps());
+      await runConductorCli(['runner', 'start'], makeDeps());
     } finally {
       // `mockRestore()` also resets `.mock.calls` — read them first.
       lines = logSpy.mock.calls.map((c) => String(c[0]));
@@ -228,7 +228,7 @@ describe('bakers conductor start (detached path)', () => {
     let lines: string[] = [];
     try {
       await runConductorCli(
-        ['conductor', 'start'],
+        ['runner', 'start'],
         makeDeps({}, { remote, startPollAttempts: 3 }),
       );
     } finally {
@@ -238,7 +238,7 @@ describe('bakers conductor start (detached path)', () => {
     expect(
       lines.some(
         (l) =>
-          l.includes('started conductor test-machine') &&
+          l.includes('started runner test-machine') &&
           l.includes('pid 4242') &&
           l.includes('host test-host'),
       ),
@@ -256,7 +256,7 @@ describe('bakers conductor start (detached path)', () => {
     let lines: string[] = [];
     try {
       await runConductorCli(
-        ['conductor', 'start'],
+        ['runner', 'start'],
         makeDeps({}, { remote, spawnConductor }),
       );
     } finally {
@@ -384,7 +384,7 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
     let lines: string[] = [];
     try {
       await runConductorCli(
-        ['conductor', 'start', '--force'],
+        ['runner', 'start', '--force'],
         makeDeps(
           {},
           {
@@ -403,15 +403,12 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
     expect(probe.sentSignals).toEqual(['SIGTERM']);
     expect(spawnConductor.spawned).toHaveLength(1);
     expect(
-      lines.some((l) =>
-        l.includes('stopped conductor test-machine for restart'),
-      ),
+      lines.some((l) => l.includes('stopped runner test-machine for restart')),
     ).toBe(true);
     expect(
       lines.some(
         (l) =>
-          l.includes('started conductor test-machine') &&
-          l.includes('pid 9999'),
+          l.includes('started runner test-machine') && l.includes('pid 9999'),
       ),
     ).toBe(true);
     // Never reports the pid it just killed as this start's own (B8).
@@ -442,7 +439,7 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
     let lines: string[] = [];
     try {
       await runConductorCli(
-        ['conductor', 'start', '--force'],
+        ['runner', 'start', '--force'],
         makeDeps(
           {},
           {
@@ -463,8 +460,7 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
     expect(
       lines.some(
         (l) =>
-          l.includes('started conductor test-machine') &&
-          l.includes('pid 9999'),
+          l.includes('started runner test-machine') && l.includes('pid 9999'),
       ),
     ).toBe(true);
     // Never reports the pid it just killed as this start's own (B8).
@@ -495,7 +491,7 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
     let lines: string[] = [];
     try {
       await runConductorCli(
-        ['conductor', 'start', '--force'],
+        ['runner', 'start', '--force'],
         makeDeps(
           {},
           {
@@ -511,7 +507,7 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
       lines = logSpy.mock.calls.map((c) => String(c[0]));
       logSpy.mockRestore();
     }
-    expect(lines.some((l) => l.includes('started conductor'))).toBe(false);
+    expect(lines.some((l) => l.includes('started runner'))).toBe(false);
     expect(lines.some((l) => l.includes('failed to start'))).toBe(true);
     expect(process.exitCode).toBe(1);
   });
@@ -523,7 +519,7 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
     let lines: string[] = [];
     try {
       await runConductorCli(
-        ['conductor', 'start', '--force'],
+        ['runner', 'start', '--force'],
         makeDeps({}, { remote, spawnConductor }),
       );
     } finally {
@@ -566,7 +562,7 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
       const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       try {
         await runConductorCli(
-          ['conductor', 'start', ...args],
+          ['runner', 'start', ...args],
           makeDeps(
             {},
             { remote, spawnConductor, procProbe: probe, startPollAttempts: 2 },
@@ -592,7 +588,7 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
       expect(
         lines.some((l) =>
           l.includes(
-            'conductor test-machine: recorded pid 4242 is not running here; starting',
+            'runner test-machine: recorded pid 4242 is not running here; starting',
           ),
         ),
       ).toBe(true);
@@ -601,8 +597,7 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
       expect(
         lines.some(
           (l) =>
-            l.includes('started conductor test-machine') &&
-            l.includes('pid 9999'),
+            l.includes('started runner test-machine') && l.includes('pid 9999'),
         ),
       ).toBe(true);
       expect(lines.some((l) => l.includes('failed'))).toBe(false);
@@ -629,17 +624,17 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
     let lines: string[] = [];
     try {
       await runConductorCli(
-        ['conductor', 'start', '--force'],
+        ['runner', 'start', '--force'],
         makeDeps({}, { remote, spawnConductor, startPollAttempts: 3 }),
       );
     } finally {
       lines = logSpy.mock.calls.map((c) => String(c[0]));
       logSpy.mockRestore();
     }
-    expect(lines.some((l) => l.includes('stopped conductor'))).toBe(false);
-    expect(
-      lines.some((l) => l.includes('started conductor test-machine')),
-    ).toBe(true);
+    expect(lines.some((l) => l.includes('stopped runner'))).toBe(false);
+    expect(lines.some((l) => l.includes('started runner test-machine'))).toBe(
+      true,
+    );
     expect(process.exitCode).toBeUndefined();
   });
 
@@ -668,7 +663,7 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
         const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
         try {
           await runConductorCli(
-            ['conductor', 'start'],
+            ['runner', 'start'],
             makeDeps({}, { remote, spawnConductor }),
           );
         } finally {
@@ -726,7 +721,7 @@ class HeartbeatAfterSpawnRemote extends FakeBbRemote {
 describe('bakers conductor start — detached spawn seam', () => {
   const start = async (
     deps: BbCliDeps,
-    args: string[] = ['conductor', 'start'],
+    args: string[] = ['runner', 'start'],
   ) => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
@@ -748,7 +743,7 @@ describe('bakers conductor start — detached spawn seam', () => {
     expect(req.argv).toEqual([
       process.execPath,
       process.argv[1],
-      'conductor',
+      'runner',
       ...FOREGROUND,
     ]);
     expect(req.cwd).toBe(CHECKOUT);
@@ -767,7 +762,7 @@ describe('bakers conductor start — detached spawn seam', () => {
   it('forwards --log-level but not --log-sink: the detached child logs to its file only', async () => {
     const deps = makeDeps();
     await start(deps, [
-      'conductor',
+      'runner',
       '--log-level',
       'debug',
       '--log-sink',
@@ -775,7 +770,7 @@ describe('bakers conductor start — detached spawn seam', () => {
       'start',
     ]);
     expect(spawnedOf(deps)[0].argv.slice(2)).toEqual([
-      'conductor',
+      'runner',
       '--log-level',
       'debug',
       ...FOREGROUND,
@@ -797,9 +792,9 @@ describe('bakers conductor start — detached spawn seam', () => {
     );
     await start(deps);
     expect(spawnedOf(deps)[0].argv.slice(2)).toEqual([
-      '--conductor',
+      '--runner',
       'anerkennungsportal',
-      'conductor',
+      'runner',
       ...FOREGROUND,
     ]);
   });
@@ -812,7 +807,7 @@ describe('bakers conductor start — detached spawn seam', () => {
       );
       await start(deps);
       expect(spawnedOf(deps)[0].argv.slice(2)).toEqual([
-        'conductor',
+        'runner',
         ...FOREGROUND,
       ]);
     }
@@ -831,7 +826,7 @@ describe('bakers conductor start — detached spawn seam', () => {
     expect(
       lines.some(
         (l) =>
-          l.includes('failed to start conductor test-machine') &&
+          l.includes('failed to start runner test-machine') &&
           l.includes('exited with code 2 before its first heartbeat') &&
           l.includes(LOG_PATH),
       ),
@@ -871,7 +866,7 @@ describe('bakers conductor start — detached spawn seam', () => {
     expect(
       lines.some(
         (l) =>
-          l.includes('failed to start conductor test-machine') &&
+          l.includes('failed to start runner test-machine') &&
           l.includes('spawn node ENOENT') &&
           l.includes(LOG_PATH),
       ),
@@ -939,7 +934,7 @@ describe('bakers conductor start — taking over an existing conductor', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await runConductorCli(
-        ['conductor', 'start', '--no-update-check', ...args],
+        ['runner', 'start', '--no-update-check', ...args],
         deps,
       );
       return {
@@ -1042,7 +1037,7 @@ describe('bakers conductor start banner (BB-145)', () => {
   it('prints the installed bakers version banner on start (AC-2)', async () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
-      await runConductorCli(['conductor', 'start'], makeDeps());
+      await runConductorCli(['runner', 'start'], makeDeps());
     } catch {
       // ignore any unhandled throw — we only care about console output
     }
@@ -1060,7 +1055,7 @@ describe('bakers conductor start banner (BB-145)', () => {
       new Response(JSON.stringify({ version: '999.0.0' }))) as typeof fetch;
     const deps = makeDeps({}, { fetch: fetchImpl });
     deps.onStartLoop = () => logs.push('LOOP_STARTED');
-    await runConductorCli(['conductor', 'start'], deps).catch(() => {});
+    await runConductorCli(['runner', 'start'], deps).catch(() => {});
     const notice = logs.findIndex((l) => l.includes('bakers update'));
     const loop = logs.indexOf('LOOP_STARTED');
     expect(notice).toBeGreaterThanOrEqual(0);
@@ -1074,7 +1069,7 @@ describe('bakers conductor start banner (BB-145)', () => {
     ) as typeof fetch;
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     await runConductorCli(
-      ['conductor', 'start', '--no-update-check'],
+      ['runner', 'start', '--no-update-check'],
       makeDeps({}, { fetch: fetchImpl }),
     ).catch(() => {});
     const printed = logSpy.mock.calls.map((c) => String(c[0])).join('\n');
@@ -1101,7 +1096,7 @@ describe('bakers conductor start banner (BB-145)', () => {
       },
     );
     await expect(
-      runConductorCli(['conductor', 'start', '--foreground'], deps),
+      runConductorCli(['runner', 'start', '--foreground'], deps),
     ).rejects.toThrow('stop before long-running loop');
     const notice = logs.findIndex((line) => line.includes('bakers update'));
     expect(notice).toBeGreaterThanOrEqual(0);
@@ -1119,7 +1114,7 @@ describe('bakers conductor start banner (BB-145)', () => {
         status: 200,
       })) as unknown as typeof fetch;
     await runConductorCli(
-      ['conductor', 'start'],
+      ['runner', 'start'],
       makeDeps({}, { fetch: newer }),
     ).catch(() => {});
     expect(logs.join('\n')).toContain('bakers update');
@@ -1135,7 +1130,7 @@ describe('bakers conductor start banner (BB-145)', () => {
       throw new Error('offline');
     }) as unknown as typeof fetch;
     await runConductorCli(
-      ['conductor', 'start'],
+      ['runner', 'start'],
       makeDeps({}, { fetch: offline }),
     ).catch(() => {});
     const printed = logs.join('\n');
@@ -1199,7 +1194,7 @@ describe('bakers conductor start update prompt', () => {
         logs.push('LOOP_STARTED');
       },
     });
-    await runConductorCli(['conductor', 'start', '--force'], deps);
+    await runConductorCli(['runner', 'start', '--force'], deps);
     logSpy.mockRestore();
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain('A new bakers version is available (');
@@ -1256,7 +1251,7 @@ describe('bakers conductor start update prompt', () => {
       updateCheckOptions: { cachePath: shared, now: () => now },
     });
     first.deps.updateCheckOptions = { cachePath: shared, now: () => now };
-    await runConductorCli(['conductor', 'start'], first.deps);
+    await runConductorCli(['runner', 'start'], first.deps);
     expect(JSON.parse(readFileSync(shared, 'utf8'))).toMatchObject({
       latestVersion: '999.0.0',
       declined: true,
@@ -1280,7 +1275,7 @@ describe('bakers conductor start update prompt', () => {
         },
       },
     );
-    await runConductorCli(['conductor', 'start'], second);
+    await runConductorCli(['runner', 'start'], second);
     logSpy.mockRestore();
     expect(prompts).toBe(1);
     expect(secondAsk).not.toHaveBeenCalled();
@@ -1303,7 +1298,7 @@ describe('bakers conductor start update prompt', () => {
         throw new Error('runBb should not run');
       },
     });
-    await runConductorCli(['conductor', 'start'], deps);
+    await runConductorCli(['runner', 'start'], deps);
     expect(asked).toHaveLength(2);
     expect(spawnConductor.spawned).toHaveLength(1);
   });
@@ -1320,7 +1315,7 @@ describe('bakers conductor start update prompt', () => {
         throw new Error('onStartLoop should not run');
       },
     });
-    await runConductorCli(['conductor', 'start'], deps);
+    await runConductorCli(['runner', 'start'], deps);
     expect(spawnConductor.spawned).toHaveLength(0);
     expect(process.exitCode).toBe(1);
     const record = JSON.parse(readFileSync(cachePath, 'utf8')) as {
@@ -1354,8 +1349,8 @@ describe('bakers conductor start update prompt', () => {
     const { deps, spawnConductor } = promptDeps(extra);
     const argv =
       'foregroundArg' in variant
-        ? (['conductor', 'start', '--foreground'] as string[])
-        : (['conductor', 'start'] as string[]);
+        ? (['runner', 'start', '--foreground'] as string[])
+        : (['runner', 'start'] as string[]);
     if ('foregroundArg' in variant) {
       deps.onStartLoop = () => {
         logs.push('LOOP_STARTED');
@@ -1390,7 +1385,7 @@ describe('bakers conductor start update prompt', () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation((m) => {
       logs.push(String(m));
     });
-    await runConductorCli(['conductor', 'start', '--no-update-check'], deps);
+    await runConductorCli(['runner', 'start', '--no-update-check'], deps);
     logSpy.mockRestore();
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(askUpdate).not.toHaveBeenCalled();
@@ -1408,7 +1403,7 @@ describe('bakers conductor start update prompt', () => {
         throw new Error('runBb should not run');
       },
     });
-    await runConductorCli(['conductor', 'start'], deps);
+    await runConductorCli(['runner', 'start'], deps);
     expect(askUpdate).not.toHaveBeenCalled();
     expect(spawnConductor.spawned).toHaveLength(1);
   });
@@ -1427,7 +1422,7 @@ describe('bakers conductor start update prompt', () => {
         latestVersion: '999.0.0',
       }),
     );
-    await runConductorCli(['conductor', 'start'], deps);
+    await runConductorCli(['runner', 'start'], deps);
     expect(spawnConductor.spawned).toHaveLength(1);
     expect(JSON.parse(readFileSync(cachePath, 'utf8')).declined).toBe(true);
   });
@@ -1458,7 +1453,7 @@ describe('bakers conductor start update prompt', () => {
         askUpdate,
       },
     );
-    await runConductorCli(['conductor', 'start'], deps);
+    await runConductorCli(['runner', 'start'], deps);
     expect(askUpdate).toHaveBeenCalledOnce();
   });
 
@@ -1476,7 +1471,7 @@ describe('bakers conductor start update prompt', () => {
         throw new Error('onStartLoop should not run');
       },
     });
-    await runConductorCli(['conductor', 'start', '--force'], deps);
+    await runConductorCli(['runner', 'start', '--force'], deps);
     errSpy.mockRestore();
     expect(spawnConductor.spawned).toHaveLength(0);
     expect(process.exitCode).toBe(1);
@@ -1500,7 +1495,7 @@ describe('bakers conductor start update prompt', () => {
         throw new Error('onStartLoop should not run');
       },
     });
-    await runConductorCli(['conductor', 'start'], deps);
+    await runConductorCli(['runner', 'start'], deps);
     errSpy.mockRestore();
     expect(commands).toEqual([
       ['update'],
@@ -1509,11 +1504,9 @@ describe('bakers conductor start update prompt', () => {
     expect(spawnConductor.spawned).toHaveLength(0);
     expect(process.exitCode).toBe(1);
     expect(errors.join('\n')).toContain(
-      'Retry with: bakers --conductor portal config upgrade --scope all --yes',
+      'Retry with: bakers --runner portal config upgrade --scope all --yes',
     );
-    expect(errors.join('\n')).toContain(
-      'bakers --conductor portal conductor start',
-    );
+    expect(errors.join('\n')).toContain('bakers --runner portal runner start');
   });
 
   it('warns when a decline cannot be remembered and still starts', async () => {
@@ -1538,7 +1531,7 @@ describe('bakers conductor start update prompt', () => {
       ...deps.updateCheckOptions,
       writeFileImpl,
     };
-    await runConductorCli(['conductor', 'start'], deps);
+    await runConductorCli(['runner', 'start'], deps);
     errSpy.mockRestore();
     expect(spawnConductor.spawned).toHaveLength(1);
     expect(errors.join('\n')).toMatch(/remember/i);
