@@ -13,7 +13,7 @@ use Symfony\Component\Validator\Constraint as SymfonyConstraint;
  */
 #[Constraint(
   id: 'BbConductorActive',
-  label: new TranslatableMarkup('Conductor is active'),
+  label: new TranslatableMarkup('Runner is active'),
 )]
 final class ConductorActiveConstraint extends SymfonyConstraint {
 

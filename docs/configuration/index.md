@@ -1,6 +1,6 @@
 # Configuration
 
-Choose the file by who owns the value. All are JavaScript modules at schema version 1; review imported code before running a conductor.
+Choose the file by who owns the value. All are JavaScript modules at schema version 1; review imported code before running a runner.
 
 | File | Owner, Git | Reference |
 |---|---|---|

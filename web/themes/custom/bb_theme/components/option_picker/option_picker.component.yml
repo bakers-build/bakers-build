@@ -12,7 +12,7 @@ description: >-
   writes on pick, because for a reversible field the pick IS the write. They are
   one component deliberately: the dialog pattern and the inline pattern have to
   be one agreed pattern rather than two that happen to look alike. The pill
-  renders BOTH the field name and the value once one is set — "Conductor ·
+  renders BOTH the field name and the value once one is set — "Runner ·
   cw-framework" — and the field name alone when nothing is: it used to swap one
   string for the other, and a bare value cannot be told apart from the field's
   own name, so a pill reading "backend, ui" could as easily have been a field
@@ -81,8 +81,8 @@ props:
       type: string
       title: Accessible name
       description: >-
-        The state-carrying accessible name, in the form "Change conductor.
-        Currently no conductor is set." Rendered for both variants, because with
+        The state-carrying accessible name, in the form "Change runner.
+        Currently no runner is set." Rendered for both variants, because with
         no visible label this is the only name the control has. Derived from
         label and value_label when omitted, so it is never empty.
     icon:

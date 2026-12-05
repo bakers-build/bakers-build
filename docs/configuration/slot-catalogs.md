@@ -39,9 +39,9 @@ runtime: {
 
 ## Unsandboxed runs
 
-A label may put a run on an entry that does not isolate (`system`) only when `runtime.allow_unsandboxed` is `true` on the machine. Otherwise the label is ignored, the order continues and the conductor logs a warning naming the ticket and alias. The server decides who may add the label ([protected namespaces](/skills-and-workflows/decide-when-people-approve#protected-label-namespaces)); this flag is the machine's own lock.
+A label may put a run on an entry that does not isolate (`system`) only when `runtime.allow_unsandboxed` is `true` on the machine. Otherwise the label is ignored, the order continues and the runner logs a warning naming the ticket and alias. The server decides who may add the label ([protected namespaces](/skills-and-workflows/decide-when-people-approve#protected-label-namespaces)); this flag is the machine's own lock.
 
-Each run appends a run note with the agent and runtime alias, the reason (`label`, `function`, `route`, `default-route`, `project`, `preset`, `fallback`) and the conductor's owner. A run that a label put on a runtime that does not isolate also posts a ticket comment saying so; a host default posts none. Clone mode follows the run's runtime, so a catalog may mix isolating and host entries; the git and herdr workspaces switch between a run clone and a worktree at the same path per run, and uncommitted work in the workspace refuses the switch.
+Each run appends a run note with the agent and runtime alias, the reason (`label`, `function`, `route`, `default-route`, `project`, `preset`, `fallback`) and the runner's owner. A run that a label put on a runtime that does not isolate also posts a ticket comment saying so; a host default posts none. Clone mode follows the run's runtime, so a catalog may mix isolating and host entries; the git and herdr workspaces switch between a run clone and a worktree at the same path per run, and uncommitted work in the workspace refuses the switch.
 
 ## Slot keys
 
@@ -76,7 +76,7 @@ Plain objects such as `sandbox` merge key by key; lists and strings replace. Wit
 
 Options that reach the host, such as Docker `mounts`, `network` and `allow`, or Bubblewrap `readPaths`, are not slot keys. They stay in the machine's `with` on the `addons[]` or catalog entry. Listing `config`, `env_deny`, `permissions` or `sandbox` in `agents.allow` lets anyone who can push to the repository loosen the agent sandbox on this machine.
 
-`bakers conductor check` prints each key with its value, its source (`machine`, `project` or `default`) and the addons that read it, plus each rejected project value:
+`bakers runner check` prints each key with its value, its source (`machine`, `project` or `default`) and the addons that read it, plus each rejected project value:
 
 ```text
 runtime.image = "ghcr.io/acme/php:8.3" (project) — read by @bakers-build/addon-runtime-docker

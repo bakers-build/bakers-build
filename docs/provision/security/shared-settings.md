@@ -45,17 +45,17 @@ Full mode and option details remain in [Run security](/provision/security/execut
 
 `bakers agents` prints each alias's effective `permissions`: the `mode` and its source, every list entry with its source (`default`, `project`, `machine`, `agent`), the `removed` defaults and the shared keys `not_applied` with the reason.
 
-**Risk.** Without any `mode`, runs use `system`. A committed project config that loosens the sandbox (a `mode` other than `sandbox`, an `allow_write` or `trusted_commands` entry, a `deny_read` without `'$inherit'`) gives **anyone who can push to the repository** more rights on every machine that runs the project and does not replace that key. With [the bypass mode](/provision/security/execution#modes) that is everything the run's environment allows. Each such loosening prints a warning whenever the conductor loads, including at `bakers conductor start`, naming the file and the grant. Replace the key in `machine.config.js` to refuse it. See [Risk of loosening](/provision/security/execution#risk-of-loosening).
+**Risk.** Without any `mode`, runs use `system`. A committed project config that loosens the sandbox (a `mode` other than `sandbox`, an `allow_write` or `trusted_commands` entry, a `deny_read` without `'$inherit'`) gives **anyone who can push to the repository** more rights on every machine that runs the project and does not replace that key. With [the bypass mode](/provision/security/execution#modes) that is everything the run's environment allows. Each such loosening prints a warning whenever the runner loads, including at `bakers runner start`, naming the file and the grant. Replace the key in `machine.config.js` to refuse it. See [Risk of loosening](/provision/security/execution#risk-of-loosening).
 
 ## No global tools
 
-When no layer sets `mode`, runs use `system`. A `sandbox` run trusts no command by default: no harness exempts `bakers`, `git` or any other command from its sandbox. Whatever a run needs beyond its worktree comes through tools the conductor serves for an addon, such as `provision_up`, `provision_exec` and `ports_up`. Configure [Forge](/addons/forge) and its backend for repository delivery through conductor tools; sandbox mode does not enable them automatically.
+When no layer sets `mode`, runs use `system`. A `sandbox` run trusts no command by default: no harness exempts `bakers`, `git` or any other command from its sandbox. Whatever a run needs beyond its worktree comes through tools the runner serves for an addon, such as `provision_up`, `provision_exec` and `ports_up`. Configure [Forge](/addons/forge) and its backend for repository delivery through runner tools; sandbox mode does not enable them automatically.
 
-Without Forge, shell-based delivery needs an explicitly supported permission path for the selected harness. Where supported, trusted commands run with your full rights; do not add broad command exemptions merely to work around missing Forge configuration. Keep the Forge credentials with the conductor.
+Without Forge, shell-based delivery needs an explicitly supported permission path for the selected harness. Where supported, trusted commands run with your full rights; do not add broad command exemptions merely to work around missing Forge configuration. Keep the Forge credentials with the runner.
 
 ## Verify
 
-From a connected project checkout, run `bakers agents` and inspect each alias's effective mode, sources and `not_applied` entries. Run `bakers conductor check` for sandbox prerequisites on the host. With a runtime other than Docker configured, check and startup warn that its environment is not checked. A successful host check does not establish that the sandbox can start inside a container. These checks do not prove that an addon tool or application container has the same limits as the agent.
+From a connected project checkout, run `bakers agents` and inspect each alias's effective mode, sources and `not_applied` entries. Run `bakers runner check` for sandbox prerequisites on the host. With a runtime other than Docker configured, check and startup warn that its environment is not checked. A successful host check does not establish that the sandbox can start inside a container. These checks do not prove that an addon tool or application container has the same limits as the agent.
 
 Runtime selection preserves these settings. Rules apply inside the runtime filesystem: `~` names
 the private run home, and `allow_write` does not mount an otherwise hidden host path. Native sandbox
@@ -107,7 +107,7 @@ Host-side DDEV and provisioning can still write generated, ignored files there, 
 
 At every isolated run start, the [Git workspace](/addons/workspace-git#isolated-runs) or
 [herdr](/addons/herdr) creates a fresh **run clone** of the ticket branch at the stable worktree
-path. Its Git directory lives in the conductor's cache, at
+path. Its Git directory lives in the runner's cache, at
 `$XDG_CACHE_HOME/bakers/run-git/<hash>.git`, and is mounted as `.git` only
 inside the run. The host's `.git` is a stub rewritten per run, without
 objects; under [herdr](/addons/herdr#isolated-runs) a linked worktree of the parent, its hooks and

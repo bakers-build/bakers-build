@@ -146,7 +146,7 @@ export function registerTemplateCommand(
     )
     .option('--workflow <id>', 'ticket workflow, e.g. bb_work')
     .option('--labels <uuid...>', 'label uuids, replacing the template labels')
-    .option('--conductor_id <uuid>', 'conductor of the ticket project')
+    .option('--conductor_id <uuid>', 'runner of the ticket project')
     .option('--target_state <id>', 'state the new ticket is moved to')
     .action(async (uuid: string, overrides: TemplateOverrides) => {
       try {

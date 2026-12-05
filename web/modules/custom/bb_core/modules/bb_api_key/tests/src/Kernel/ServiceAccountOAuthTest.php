@@ -560,7 +560,7 @@ final class ServiceAccountOAuthTest extends KernelTestBase {
         ],
       ]),
     );
-    self::assertGreaterThanOrEqual(400, $conductorAfter->getStatusCode(), 'a Contributor downgrade must remove Conductor capability on the same token');
+    self::assertGreaterThanOrEqual(400, $conductorAfter->getStatusCode(), 'a Contributor downgrade must remove Runner capability on the same token');
 
     $createStillWorks = $this->bearerJsonApiRequest($token, 'POST', '/jsonapi/bb_ticket/bb_ticket', $this->ticketDocument($this->projectA->uuid()));
     self::assertSame(201, $createStillWorks->getStatusCode(), 'team Reporter must still create after a workspace downgrade');

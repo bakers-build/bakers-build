@@ -58,7 +58,7 @@ final class ConductorReaper {
       $conductor->setStatus('offline');
       $conductor->save();
       $count++;
-      $this->logger->info('Conductor @machine marked offline: lease expired.', [
+      $this->logger->info('Runner @machine marked offline: lease expired.', [
         '@machine' => $conductor->getConductorId(),
       ]);
     }

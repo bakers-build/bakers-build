@@ -84,7 +84,8 @@ final class ConductorAssignmentSettingTest extends KernelTestBase {
     $conductor->set('assignment', $conductor_value)->save();
 
     $this->assertSame(['value' => $value, 'source' => $source], $conductor->getEffectiveAssignment());
-    $this->assertSame("$value ($source)", $conductor->get('assignment_effective')->value);
+    // The display says "runner" for the runner's own setting.
+    $this->assertSame("$value (" . str_replace('conductor', 'runner', $source) . ")", $conductor->get('assignment_effective')->value);
   }
 
   /**

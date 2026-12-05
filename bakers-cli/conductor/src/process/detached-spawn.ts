@@ -18,7 +18,7 @@ export interface DetachedChild {
 }
 
 /**
- * Starts `oven start --foreground` as a detached conductor: its own session
+ * Starts `runner start --foreground` as a detached conductor: its own session
  * (no controlling terminal, untouched by the starting shell's SIGHUP), stdin
  * closed, stdout and stderr appended to the conductor log, and unref'd so the
  * starting process can exit while it runs.

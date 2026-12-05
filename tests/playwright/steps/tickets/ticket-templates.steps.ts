@@ -82,7 +82,7 @@ When(
 
 Then('the add template form offers the conductor {string} but not {string}', async ({ page }, offered: string, foreign: string) => {
   const scope = (await page.locator('dialog[open]').count()) > 0 ? 'dialog[open]' : 'main';
-  const trigger = pickerTrigger(page, scope, 'Conductor');
+  const trigger = pickerTrigger(page, scope, 'Runner');
   await waitForPickerBehaviour(trigger);
   await trigger.click();
   const panel = pickerPanel(trigger);

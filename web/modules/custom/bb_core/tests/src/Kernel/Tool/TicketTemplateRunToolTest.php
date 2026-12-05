@@ -150,7 +150,7 @@ final class TicketTemplateRunToolTest extends BakersToolTestBase {
 
     $this->assertFailure(
       $this->runTool('bakers_ticket_template_run', ['template' => $template->uuid()]),
-      'Conductor node-teammate cannot be assigned: its owner teammate forbids assignment by others (conductor setting).',
+      'Runner node-teammate cannot be assigned: its owner teammate forbids assignment by others (runner setting).',
     );
     self::assertSame([], $etm->getStorage('bb_ticket')->loadMultiple());
 

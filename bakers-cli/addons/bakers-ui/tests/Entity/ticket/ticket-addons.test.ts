@@ -278,7 +278,7 @@ describe('TicketAddonsScreen', () => {
       conductor: { status: 'offline' },
     }));
     expect(JSON.stringify(screen.present(ctx as never))).toContain(
-      'Conductor offline — messages are queued until it returns',
+      'Runner offline — messages are queued until it returns',
     );
     screen.leave();
   });

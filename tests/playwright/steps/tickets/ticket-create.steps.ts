@@ -88,7 +88,7 @@ const CONDUCTOR_ID = 'cw-framework';
  * `ConductorByTicketProjectSelection` narrows by the TICKET's own project, so
  * this fixture's conductor must belong to the SAME project `anyProject()`
  * binds the dialog to; a conductor of a different project would render zero
- * rows in the "Conductor" panel this suite opens.
+ * rows in the "Runner" panel this suite opens.
  *
  * Idempotent like `Given the ticket index is up to date`: a second run of
  * the suite must not fail on a UniqueField violation for `conductor_id`.
@@ -437,7 +437,7 @@ Then(
  * The clear row is a `role="option"` row like any other (`option_list.twig`
  * says so at length: clearing is a value the operator picks, not a button
  * bolted above the list), found here by its own `data-option-list-clear`
- * marker rather than by a label — "— none —" / "No conductor" is a caller's
+ * marker rather than by a label — "— none —" / "No runner" is a caller's
  * wording, not a stable string this step should depend on.
  */
 When('I clear the {string} picker', async ({ page }, field: string) => {
@@ -868,7 +868,7 @@ Then('the description line still reads {string}', async ({ page }, text: string)
  * presence of the trigger's value span, not by re-reading the specific
  * label, because the assertion is about survival through a refusal rather
  * than about which value survived (the AC 5 scenario that calls this names
- * the field, "Conductor", but not the picked label again).
+ * the field, "Runner", but not the picked label again).
  *
  * A value span is present only while the named pill carries a selection.
  */
@@ -1190,7 +1190,7 @@ async function settledProjectRefresh(page: Page, pick: () => Promise<void>): Pro
   await expect(page.locator(`${DIALOG} [data-ticket-project-scoped]:is(.htmx-swapping, .htmx-settling)`)).toHaveCount(0);
   await waitForPickerBehaviour(pickerTrigger(page, 'Parent'));
   await waitForPickerBehaviour(pickerTrigger(page, 'Blocked by'));
-  await waitForPickerBehaviour(pickerTrigger(page, 'Conductor'));
+  await waitForPickerBehaviour(pickerTrigger(page, 'Runner'));
 }
 
 When('I choose the dialog project {string}', async ({ page }, label: string) => {

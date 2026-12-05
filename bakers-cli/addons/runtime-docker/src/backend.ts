@@ -274,7 +274,7 @@ export function dockerRuntime(
       if (allowlist) {
         if (!gateway || !toolsPort)
           throw new Error(
-            'runtime-docker: allowlist mode needs the conductor tool server; it was not started',
+            'runtime-docker: allowlist mode needs the runner tool server; it was not started',
           );
         const hash = shortHash(
           JSON.stringify([

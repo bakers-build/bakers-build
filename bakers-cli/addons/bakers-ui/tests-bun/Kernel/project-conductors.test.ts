@@ -264,7 +264,7 @@ describe('the project-scoped Conductors tab', () => {
     // `mine` gate moved onto the log tab.
     await tui.press('\r');
     await settle();
-    expect(text(tui)).toContain('bakers.build conductor —');
+    expect(text(tui)).toContain('bakers.build runner —');
 
     for (let i = 0; i < 3; i++) await tui.press('\t');
     await settle();
@@ -278,7 +278,7 @@ describe('the project-scoped Conductors tab', () => {
 
     await tui.press('\r');
     await settle();
-    expect(text(tui)).toContain('bakers.build conductor —');
+    expect(text(tui)).toContain('bakers.build runner —');
 
     for (let i = 0; i < 3; i++) await tui.press('\t');
     await settle();

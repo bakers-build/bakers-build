@@ -48,11 +48,11 @@ final class InboxSender {
   public function send(BbTicketInterface $ticket, string $message_id, array $payload, AccountInterface $account): BbInboxMessageInterface {
     $conductor = $ticket->getConductor();
     if ($conductor === NULL) {
-      throw new InboxRejected(sprintf('Ticket %s has no conductor.', $ticket->getIdentifier()));
+      throw new InboxRejected(sprintf('Ticket %s has no runner.', $ticket->getIdentifier()));
     }
     $owner = $conductor->get('owner_user_id')->entity;
     if (!$owner instanceof AccountInterface || !$this->registrar->serves($conductor, $owner)) {
-      throw new InboxRejected(sprintf('The conductor of ticket %s no longer serves its workspace.', $ticket->getIdentifier()));
+      throw new InboxRejected(sprintf('The runner of ticket %s no longer serves its workspace.', $ticket->getIdentifier()));
     }
     $message = $this->entityTypeManager->getStorage('bb_inbox_message')->create([
       'ticket_id' => $ticket->id(),

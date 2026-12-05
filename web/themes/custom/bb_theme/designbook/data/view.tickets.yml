@@ -49,7 +49,7 @@
     - key: state
       label: State
     - key: conductor
-      label: Conductor
+      label: Runner
     - key: changed
       label: Updated
   table_rows:
@@ -287,7 +287,7 @@
                 url: >-
                   /?path=/story/designbook-sections-my-work-scenes--ticket-detail
               - kind: badge
-                label: no conductor
+                label: no runner
                 tone: wait
                 dot: true
             - - kind: link
@@ -356,7 +356,7 @@
     - key: state
       label: State
     - key: conductor
-      label: Conductor
+      label: Runner
     - key: changed
       label: Updated
   table_rows:
@@ -553,7 +553,7 @@
                 value: Draft ticket_detail component spec
                 url: /?path=/story/designbook-sections-my-work-scenes--ticket-detail
               - kind: badge
-                label: no conductor
+                label: no runner
                 tone: wait
                 dot: true
             - - kind: link

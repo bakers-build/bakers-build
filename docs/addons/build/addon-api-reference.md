@@ -13,7 +13,7 @@ To enable an addon, use [Addons](/addons/configure-addons); this page is for peo
 The two words name two levels.
 
 - An **addon** is a package you make resolvable to the CLI, either locally or through its package installation. It is what you list in an `addons` array, and one addon may contribute several things. `@bakers-build/addon-herdr` contributes an executor and a workspace.
-- A **plugin** is one typed contribution: `RemotePlugin`, `ExecutorPlugin`, `WorkspacePlugin` or `AgentPlugin` on the conductor surface, `BbCommandPlugin` on the command surface, and dropsh's `DropSHPlugin` on the connection surface.
+- A **plugin** is one typed contribution: `RemotePlugin`, `ExecutorPlugin`, `WorkspacePlugin` or `AgentPlugin` on the runner surface, `BbCommandPlugin` on the command surface, and dropsh's `DropSHPlugin` on the connection surface.
 
 ## Surfaces and extension points
 
@@ -22,16 +22,16 @@ A preset declares contributions through named accumulator functions of the form 
 | Surface | Accumulators | Configured in | Element |
 |---|---|---|---|
 | command | `commands` | The registry of the `bakers` host | A descriptor: `name`, `plugin` module, `describe` text, optional `export` |
-| conductor | `servers`, `executors`, `worktrees` | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `RemotePlugin`, `ExecutorPlugin`, `WorkspacePlugin` |
-| conductor | `hooks` | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `HookListener`, see [Hooks](/provision/add-lifecycle-hooks#add-a-listener-from-an-addon) |
-| conductor | `agents` | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `AgentCandidate` |
-| conductor | `inbox`, `tools` (values, not accumulators) | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `InboxMessages`: message definitions and lazy `InboxMessageHandler`s, contract 2, see [Write an addon with inbox messages](/addons/build/messages); `AddonTools`: [agent tools](/addons/build/tools) |
+| runner | `servers`, `executors`, `worktrees` | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `RemotePlugin`, `ExecutorPlugin`, `WorkspacePlugin` |
+| runner | `hooks` | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `HookListener`, see [Hooks](/provision/add-lifecycle-hooks#add-a-listener-from-an-addon) |
+| runner | `agents` | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `AgentCandidate` |
+| runner | `inbox`, `tools` (values, not accumulators) | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `InboxMessages`: message definitions and lazy `InboxMessageHandler`s, contract 2, see [Write an addon with inbox messages](/addons/build/messages); `AddonTools`: [agent tools](/addons/build/tools) |
 | connection | `connectionPlugins` | `addons` of a connection config | A dropsh plugin: authentication, renderers, schema, request hooks |
 | connection | `uiEntries` | `addons` of the machine, connection or project config | A module specifier, a string |
 
 Contract 1 (`actions`: a contract definition and lazy handlers rendering tables/views/row actions) is retired; it is not a current surface and no addon may still export it (see [Migrating a contract-1 addon](/addons/build/messages#migrating-a-contract-1-addon)).
 
-A conductor-surface plugin has a `kind`, an `id`, `requiredModules` and one factory: `createRemote(config)`, `createExecutor(config, deps)`, `createWorkspace(config, deps?)` or `createAgent(config)`. An agent candidate adds an optional `alias`, `description`, `model`, `modelVersion` and `priority`. The interfaces they return are `BbRemote`, `BbExecutor`, `BbWorkspace` and `BbAgent`, all exported from `@bakers-build/conductor/contract`.
+A runner-surface plugin has a `kind`, an `id`, `requiredModules` and one factory: `createRemote(config)`, `createExecutor(config, deps)`, `createWorkspace(config, deps?)` or `createAgent(config)`. An agent candidate adds an optional `alias`, `description`, `model`, `modelVersion` and `priority`. The interfaces they return are `BbRemote`, `BbExecutor`, `BbWorkspace` and `BbAgent`, all exported from `@bakers-build/conductor/contract`.
 
 Use the [catalog](/addons/available-addons) to choose an integration. The `@bakers-build/ui` package supplies the command; `@bakers-build/addon-bakers-ui` supplies its renderer.
 
@@ -67,7 +67,7 @@ One function, `discoverAddons`, in `bakers-cli/core/src/plugins/discover-addons.
 
 Singleton slots (server, executor, worktree) resolve last-wins, warning about the competitors. A wrong `kind` for its slot is an error. An explicit `server`, `executor` or `worktree` descriptor in the config takes precedence over anything discovered; a machine `executor` wins ([slots](/addons/slots)). A project config with no server, executor or worktree fails to load.
 
-The machine file `~/.bakers/machine.config.js` and the project file `.bakers/project.config.js` each carry one `addons` list, merged into one effective list by `scopeAddons` (`bakers-cli/core/src/plugins/scoped-addons.ts`). The addon's `scopes` export (next section) decides where it may be listed; an entry elsewhere is not loaded and warns, and `bakers config check --online` reports `addon_scope_not_allowed`. The same resolved package and `alias` in both files becomes one entry at the machine position, machine entries first. An unresolvable machine entry is skipped with a warning; an unresolvable project entry fails the conductor load.
+The machine file `~/.bakers/machine.config.js` and the project file `.bakers/project.config.js` each carry one `addons` list, merged into one effective list by `scopeAddons` (`bakers-cli/core/src/plugins/scoped-addons.ts`). The addon's `scopes` export (next section) decides where it may be listed; an entry elsewhere is not loaded and warns, and `bakers config check --online` reports `addon_scope_not_allowed`. The same resolved package and `alias` in both files becomes one entry at the machine position, machine entries first. An unresolvable machine entry is skipped with a warning; an unresolvable project entry fails the runner load.
 
 Agent harnesses are machine-scoped. The machine `agents.catalog` entries select and name variants; each `harness` must also appear in the machine `addons`. [Machines](/configuration/machine) lists the fields.
 
@@ -99,9 +99,9 @@ Terminal UI tabs are layered. The three lists concatenate in the order machine, 
 
 1. Create a JavaScript package with `"type": "module"` and an export such as `"./preset": "./preset.js"`. The [harness tutorial](/addons/build/add-a-new-agent-harness#create-the-package) includes a complete manifest. A local package can live in `.bakers/addons/`; it does not need to be added to the bakers.build source repository.
 2. Export only the contributions you need. Accumulators preserve previous contributions, for example `(acc, opts) => [...acc, myWorkspace(opts)]`. `tools` and `inbox` are values with their own contract versions.
-3. For TypeScript, import `BbPreset` from `@bakers-build/core`, or the typed conductor `Preset` from `@bakers-build/conductor/contract`. That subpath also exports `RemotePlugin`, `ExecutorPlugin`, `WorkspacePlugin`, `AgentPlugin` and their interfaces. Use `import type` for types and compile before loading the package; export the compiled JavaScript path.
+3. For TypeScript, import `BbPreset` from `@bakers-build/core`, or the typed runner `Preset` from `@bakers-build/conductor/contract`. That subpath also exports `RemotePlugin`, `ExecutorPlugin`, `WorkspacePlugin`, `AgentPlugin` and their interfaces. Use `import type` for types and compile before loading the package; export the compiled JavaScript path.
 4. Declare the contract packages you use as peer dependencies with compatible published versions. You can also use them as development dependencies for local type checking. Keep preset imports light: commands return lazy module descriptors, UI entries return module specifiers, and tool/message handler factories load their implementation only when needed.
-5. Make the package resolvable from the configuration directory, working directory or CLI installation. Add it to the correct `addons` list, validate configuration and restart the conductor. Listing a package never installs it.
+5. Make the package resolvable from the configuration directory, working directory or CLI installation. Add it to the correct `addons` list, validate configuration and restart the runner. Listing a package never installs it.
 
 Do not export project identity, scheduler settings or shell-hook configuration from a preset; those belong to the project's configuration. For hooks, use the listener accumulator and its [lifecycle contract](/provision/add-lifecycle-hooks#add-a-listener-from-an-addon).
 
@@ -109,11 +109,11 @@ Validate the actual example through its loader and input/result validators, then
 
 ## Addon inbox messages
 
-An addon can offer messages that run on the conductor's machine and are triggered from the message card inline in the ticket detail page's right column (web UI) or the ticket's own right-hand-column card in `bakers ui`. The preset exports them as `inbox` (contract 2): message definitions — a label, who may send it, an optional flat `input` — plus lazy `InboxMessageHandler`s or tool `bindings`, each giving one `{ markdown }` answer. Registration is unique per `(workspace, name, version)` and definition: two conductors of one workspace registering an identical definition share one record, and a differing definition gets its own, so each conductor's messages keep the access levels and input it declared. [Write an addon with inbox messages](/addons/build/messages) is the guide and holds the contract and the lifecycle.
+An addon can offer messages that run on the runner's machine and are triggered from the message card inline in the ticket detail page's right column (web UI) or the ticket's own right-hand-column card in `bakers ui`. The preset exports them as `inbox` (contract 2): message definitions — a label, who may send it, an optional flat `input` — plus lazy `InboxMessageHandler`s or tool `bindings`, each giving one `{ markdown }` answer. Registration is unique per `(workspace, name, version)` and definition: two runners of one workspace registering an identical definition share one record, and a differing definition gets its own, so each runner's messages keep the access levels and input it declared. [Write an addon with inbox messages](/addons/build/messages) is the guide and holds the contract and the lifecycle.
 
-## Before conductor start
+## Before runner start
 
-`hooks` accepts `before_conductor_start(machine, conductor)`. Callbacks mutate `MachineRegistrationData`: `host_key`, `machine_label`,
+`hooks` accepts `before_conductor_start(machine, runner)`. Callbacks mutate `MachineRegistrationData`: `host_key`, `machine_label`,
 `connection_url?: string | null`. Readonly `ConductorStartContext` contains
 `id`, `project`, `variant`.
 

@@ -2,7 +2,7 @@
 
 **Gives each ticket its own plain Git worktree, without a terminal session.**
 
-For operators pairing a terminal executor with plain Git worktrees. Git must be available, and the conductor needs a separate executor.
+For operators pairing a terminal executor with plain Git worktrees. Git must be available, and the runner needs a separate executor.
 
 ## Enable it
 
@@ -19,7 +19,7 @@ addons: [
 
 <!-- @options @bakers-build/addon-workspace-git -->
 
-With `auto_setup_merge: false`, the setting applies to everyone who uses that repository: `git switch <remote branch>` no longer sets an upstream either. If the first write meets a `config.lock` held by a sandbox, the conductor logs a warning with the repair command. To undo it after switching to `true`, run `git config --unset branch.autoSetupMerge`.
+With `auto_setup_merge: false`, the setting applies to everyone who uses that repository: `git switch <remote branch>` no longer sets an upstream either. If the first write meets a `config.lock` held by a sandbox, the runner logs a warning with the repair command. To undo it after switching to `true`, run `git config --unset branch.autoSetupMerge`.
 
 ## Isolated runs
 
@@ -38,7 +38,7 @@ A dispatched ticket gets a worktree at `<checkout>/.bakers-worktrees/<branch_nam
 - A branch's existing worktree, such as an old `<checkout>-worktrees/<key>`, stays in use. An old run clone is recreated at the new path; its commits stay in the parent.
 - Setting the removed `branch_prefix` or `branch_template` fails validation.
 - The package also loads `WORKFLOW.md` from the worktree as run instructions, when the file exists.
-- Listing [herdr](/addons/herdr) or [Orca](/addons/orca) in `addons` as well adds their workspace, and the last one listed wins with a warning. To run their executor on Git worktrees, set an explicit `executor` slot instead; see [Conductor slots](/addons/slots).
-- When a ticket is done, the conductor removes its worktree with Git, whatever the executor.
+- Listing [herdr](/addons/herdr) or [Orca](/addons/orca) in `addons` as well adds their workspace, and the last one listed wins with a warning. To run their executor on Git worktrees, set an explicit `executor` slot instead; see [Runner slots](/addons/slots).
+- When a ticket is done, the runner removes its worktree with Git, whatever the executor.
 
 Package source in a checkout: `bakers-cli/addons/workspace-git`.

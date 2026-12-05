@@ -35,7 +35,7 @@ vi.mock('dropsh', async (orig) => {
 });
 
 /**
- * BB-474: `bakers oven start --foreground` carries no one-per-project
+ * BB-474: `bakers runner start --foreground` carries no one-per-project
  * guard at all — `cmdStartForeground` goes straight from `resolveConfig` to
  * `conductor.claimServeProcess()` / `start()`, unlike the detached path's
  * `cmdStartBody`, which refuses a second start when an existing record is
@@ -46,7 +46,7 @@ vi.mock('dropsh', async (orig) => {
 describe('bakers conductor start --foreground duplicate guard (BB-474)', () => {
   const HOST = 'mid-fg';
   const CONDUCTOR_CMDLINE =
-    'node /usr/local/bin/bakers oven start --foreground --no-update-check';
+    'node /usr/local/bin/bakers runner start --foreground --no-update-check';
 
   let home: string;
   const originalHome = process.env.BAKERS_HOME;
@@ -145,7 +145,7 @@ describe('bakers conductor start --foreground duplicate guard (BB-474)', () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     let lines: string[] = [];
     try {
-      await program.parseAsync(['conductor', 'start', '--foreground'], {
+      await program.parseAsync(['runner', 'start', '--foreground'], {
         from: 'user',
       });
     } finally {
@@ -200,7 +200,7 @@ describe('bakers conductor start --foreground duplicate guard (BB-474)', () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await buildConductorProgram(deps).parseAsync(
-        ['conductor', 'start', '--foreground', '--force', '--no-update-check'],
+        ['runner', 'start', '--foreground', '--force', '--no-update-check'],
         { from: 'user' },
       );
     } finally {
@@ -239,7 +239,7 @@ describe('bakers conductor start --foreground duplicate guard (BB-474)', () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await buildConductorProgram(deps).parseAsync(
-        ['conductor', 'start', '--foreground', '--force', '--no-update-check'],
+        ['runner', 'start', '--foreground', '--force', '--no-update-check'],
         { from: 'user' },
       );
     } finally {

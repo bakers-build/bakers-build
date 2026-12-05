@@ -18,7 +18,7 @@ slots:
           - cells:
               label:
                 kind: text
-                value: Conductor
+                value: Runner
                 emphasis: faint
               value:
                 kind: text

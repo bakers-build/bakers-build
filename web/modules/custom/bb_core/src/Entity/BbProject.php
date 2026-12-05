@@ -218,7 +218,7 @@ final class BbProject extends BbContentEntityBase implements BbProjectInterface,
       // Per reader, so not in JSON:API, which caches an entity for all.
       ->setInternal(TRUE);
     $fields['conductor_tickets'] = BaseFieldDefinition::create('integer')
-      ->setLabel(new TranslatableMarkup('Open tickets with a conductor'))
+      ->setLabel(new TranslatableMarkup('Open tickets with a runner'))
       ->setComputed(TRUE)
       ->setClass(ReferenceCountItemList::class)
       // Per reader, so not in JSON:API, which caches an entity for all.

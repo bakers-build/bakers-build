@@ -1,6 +1,6 @@
 # CLI commands
 
-Use the installed `bakers` CLI to manage your connection, configuration and conductors. This reference lists the shipped commands and setup options; larger commands have their own pages. For installation and sign-in, start with [Machine setup](/provision/machine).
+Use the installed `bakers` CLI to manage your connection, configuration and runners. This reference lists the shipped commands and setup options; larger commands have their own pages. For installation and sign-in, start with [Machine setup](/provision/machine).
 
 Run `bakers <command> --help` for the options available in your installed version. After setup, verify the selected connection and configuration with `bakers config check --scope all --online`.
 
@@ -8,7 +8,7 @@ Run `bakers <command> --help` for the options available in your installed versio
 
 | Option | Effect |
 |---|---|
-| `--conductor <name>` | Select a project config by file stem: `conductor` means `project.config.js`, anything else `project.<name>.config.js`. Environment: `$BAKERS_CONDUCTOR`; the flag wins. Give it before the command. |
+| `--runner <name>` | Select a project config by file stem: `conductor` means `project.config.js`, anything else `project.<name>.config.js`. Environment: `$BAKERS_CONDUCTOR`; the flag wins. Give it before the command. |
 | `-V`, `--version` | Print the CLI version |
 | `-h`, `--help` | Show help for `bakers` or for any command |
 
@@ -20,7 +20,7 @@ Run `bakers <command> --help` for the options available in your installed versio
 | `bakers init` | Set up machine identity and the server connection (not a project) |
 | `bakers config` | Initialize, migrate and validate scoped configuration: `init`, `upgrade`, `check` |
 | `bakers update` | Install the latest CLI |
-| `bakers conductor` | Node-agent lifecycle and the registry of conductors: [bakers conductor](/cli/conductor) |
+| `bakers runner` | Node-agent lifecycle and the registry of runners: [bakers runner](/cli/runner) |
 | `bakers ui` | Interactive terminal UI: [bakers ui](/addons/bakers-ui/reference) |
 | `bakers tools` | List, describe and call the server's named tools: [bakers tools](/cli/tools) |
 | `bakers auth` | Sign in, switch auth profiles, show the session and print an access token: [bakers auth](/cli/auth) |

@@ -235,7 +235,7 @@ final class ConductorActivityFeedTest extends KernelTestBase {
     }
     // The card posts nothing; Disable/Enable stays its footer, after it.
     self::assertStringNotContainsString('/card/identity', $html);
-    self::assertGreaterThan(strpos($html, 'Identity'), strpos($html, 'Disable conductor'));
+    self::assertGreaterThan(strpos($html, 'Identity'), strpos($html, 'Disable runner'));
   }
 
   /**

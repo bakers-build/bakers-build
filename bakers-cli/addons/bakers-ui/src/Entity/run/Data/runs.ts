@@ -250,7 +250,7 @@ export const CONDUCTOR_RUN_COLUMNS = [
 export const CONDUCTOR_RUN_TABLE = {
   noun: 'run',
   columns: CONDUCTOR_RUN_COLUMNS,
-  emptyMessage: 'This conductor holds no run.',
+  emptyMessage: 'This runner holds no run.',
 } as const satisfies ListTable<RunRow, number>;
 
 /**

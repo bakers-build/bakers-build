@@ -25,7 +25,7 @@ final class ConductorActiveGuard {
    */
   public static function assertActive(BbConductorInterface $conductor): void {
     if (!(bool) $conductor->get('active')->value) {
-      throw new ClaimConflictException('claim_conflict: conductor is inactive.');
+      throw new ClaimConflictException('claim_conflict: runner is inactive.');
     }
   }
 

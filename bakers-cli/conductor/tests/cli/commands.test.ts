@@ -21,9 +21,9 @@ function quietProgram() {
   return program;
 }
 
-it('mounts the conductor group with start, once, check, clean, stop, ls, status and tools', () => {
+it('mounts the runner group with start, once, check, clean, stop, ls, status and tools', () => {
   const oven = buildConductorProgram().commands.find(
-    (c) => c.name() === 'conductor',
+    (c) => c.name() === 'runner',
   );
   expect(oven?.commands.map((c) => c.name()).sort()).toEqual([
     'check',
@@ -52,7 +52,7 @@ it.each([['oven'], ['bake']])('`%s` is an unknown command', async (name) => {
 it('removed conductor init, poll and reap are ordinary unknown subcommands before configuration loading', async () => {
   for (const sub of ['init', 'poll', 'reap'])
     await expect(
-      quietProgram().parseAsync(['conductor', sub], { from: 'user' }),
+      quietProgram().parseAsync(['runner', sub], { from: 'user' }),
     ).rejects.toMatchObject({ code: 'commander.unknownCommand' });
 });
 
@@ -70,7 +70,7 @@ describe('conductor start --dry-run', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await buildConductorProgram(deps).parseAsync(
-        ['conductor', 'start', '--dry-run'],
+        ['runner', 'start', '--dry-run'],
         {
           from: 'user',
         },
@@ -136,7 +136,7 @@ describe('conductor ls', () => {
     conductor_id: 'cid-1',
   } as ConductorFileConfig;
   const run = (deps: BbCliDeps, ...args: string[]) =>
-    buildConductorProgram(deps).parseAsync(['conductor', ...args], {
+    buildConductorProgram(deps).parseAsync(['runner', ...args], {
       from: 'user',
     });
 

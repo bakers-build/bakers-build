@@ -17,7 +17,7 @@ const agentsCommand: BbCommandPlugin = {
     program
       .command('agents')
       .description('Print available aliases and machine defaults as JSON')
-      .option('--config <path>', 'conductor config path')
+      .option('--config <path>', 'runner config path')
       .action(async (options: { config?: string }) => {
         const config = await loadConductorConfig(
           resolveConfigPath(options.config),

@@ -27,7 +27,7 @@ props:
           working: false
         title:
           kind: link
-          value: Conductor reap leaks worktree DDEV environments
+          value: Runner reap leaks worktree DDEV environments
           url: '#'
         priority:
           kind: badge
@@ -91,7 +91,7 @@ props:
           dot: true
         reason:
           kind: badge
-          label: Conductor has no access
+          label: Runner has no access
           tone: critical
           dot: true
         assignee:

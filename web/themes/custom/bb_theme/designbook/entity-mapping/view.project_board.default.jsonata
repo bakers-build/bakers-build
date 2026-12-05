@@ -26,7 +26,7 @@
     { "id": "BB-312", "type": "bug", "title": "Billing account picker shows archived accounts", "phase": "na", "state": "qualification", "prio": "p2", "reason": "Needs info" },
     { "id": "BB-402", "type": "feature", "title": "Board: persist the Details toggle per user", "phase": "intake", "state": "qualification", "prio": "p1", "who": "cw", "blocked": ["BB-348"] },
     { "id": "BB-405", "type": "chore", "title": "Retire the Gin-era ticket components", "phase": "intake", "state": "qualification", "prio": "p2", "who": "cw", "hidden": true },
-    { "id": "BB-398", "type": "bug", "title": "Conductor cannot reach the repository after the team move", "phase": "intake", "state": "qualification", "prio": "p1", "runs": 1, "last": "cancelled", "reason": "Conductor has no access" },
+    { "id": "BB-398", "type": "bug", "title": "Conductor cannot reach the repository after the team move", "phase": "intake", "state": "qualification", "prio": "p1", "runs": 1, "last": "cancelled", "reason": "Runner has no access" },
     { "id": "BB-393", "type": "bug", "title": "Conductor reap leaks worktree DDEV environments", "phase": "working", "state": "working", "prio": "p1", "who": "cw", "runs": 6, "last": "running", "live": true },
     { "id": "BB-365", "type": "bug", "title": "Deployment tickets ignore every project whose key is not bakers.build", "phase": "working", "state": "working", "prio": "p1", "who": "sg", "runs": 2, "last": "running", "live": true },
     { "id": "BB-348", "type": "bug", "title": "Ticket detail drops the handoff stream on reload", "phase": "working", "state": "plan", "prio": "p2", "who": "cw", "runs": 1, "last": "expired", "reason": "Last run expired" },

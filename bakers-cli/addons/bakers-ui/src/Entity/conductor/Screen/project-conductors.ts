@@ -44,7 +44,7 @@ export class ProjectConductorsScreen extends ListScreen<
     parent: 'project.overview',
     tab: {
       id: 'conductors',
-      label: 'Conductors',
+      label: 'Runners',
       scope: 'project',
       weight: 50,
     },
@@ -78,7 +78,7 @@ export class ProjectConductorsScreen extends ListScreen<
     page: number,
   ): Promise<Page<ConductorRow>> {
     if (!context.services || !context.project) {
-      throw new Error('Project conductors requires project context');
+      throw new Error('Project runners requires project context');
     }
     const client = context.services.client;
     const host =
@@ -123,7 +123,7 @@ export class ProjectConductorsScreen extends ListScreen<
   }
 
   protected renderLoading(): string[] {
-    return ['Loading conductors…'];
+    return ['Loading runners…'];
   }
 
   protected chrome(context: ScreenContext): FullScreenChrome {
@@ -131,7 +131,7 @@ export class ProjectConductorsScreen extends ListScreen<
       selectable: this.rows.length,
       selectedIndex: this.selectedIndex,
       rowIds: this.rowNodeIds,
-      title: `${context.project?.name ?? context.project?.slug ?? ''} · conductors`,
+      title: `${context.project?.name ?? context.project?.slug ?? ''} · runners`,
       meta: [
         this.countLabel(),
         ...this.pagingSegments(),

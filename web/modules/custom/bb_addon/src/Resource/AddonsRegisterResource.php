@@ -88,7 +88,7 @@ final class AddonsRegisterResource extends ResourceBase implements ContainerInje
     $conductor = $this->ownConductor((string) ($attributes->conductor_id ?? ''));
     $workspace = $this->workspaceResolver->resolve($conductor);
     if (!$workspace instanceof BbWorkspaceInterface) {
-      throw new NotFoundHttpException('The conductor has no resolvable workspace.');
+      throw new NotFoundHttpException('The runner has no resolvable workspace.');
     }
     $accepted = [];
     $rejected = [];
@@ -241,10 +241,10 @@ final class AddonsRegisterResource extends ResourceBase implements ContainerInje
       ->loadByProperties(['conductor_id' => $conductor_id]);
     $conductor = reset($conductors);
     if (!$conductor instanceof BbConductorInterface) {
-      throw new NotFoundHttpException('No such conductor.');
+      throw new NotFoundHttpException('No such runner.');
     }
     if (!$this->registrar->serves($conductor, $this->currentUser)) {
-      throw new AccessDeniedHttpException('Only the conductor owner registers its addons.');
+      throw new AccessDeniedHttpException('Only the runner owner registers its addons.');
     }
     return $conductor;
   }

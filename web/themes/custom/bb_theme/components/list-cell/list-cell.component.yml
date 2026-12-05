@@ -11,7 +11,7 @@ description: >-
   all, so an optional fact leaves no gap; with `fallback` it renders that text
   faintly instead, as the right-hand column's em-dash does. `align: end` is the
   right-hand column's form: a small wrapping flex group, right-aligned, so one
-  multi-value field (a badge per conductor) wraps instead of shrinking each
+  multi-value field (a badge per runner) wraps instead of shrinking each
   badge. `primary` marks the headline cell that carries the row's own link: on a
   narrow viewport that link becomes a touch target.
 props:

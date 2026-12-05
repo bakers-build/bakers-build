@@ -1,6 +1,6 @@
 # Forge for GitLab
 
-**A [Forge](/addons/forge) backend that authenticates with a GitLab Project Access Token, or with the conductor's `glab` login.**
+**A [Forge](/addons/forge) backend that authenticates with a GitLab Project Access Token, or with the runner's `glab` login.**
 
 For GitLab projects, on gitlab.com or a self-managed instance.
 
@@ -31,11 +31,11 @@ backend: {
 
 <!-- @options @bakers-build/addon-forge-gitlab -->
 
-One of `auth`, `token_env` or `token` is required. `token_env` resolves like a run's env: the conductor's shell, then the project env file, then `~/.bakers/.bakers.env` ([Secrets file](/configuration/machine#secrets-file)). A token kept in a file needs no export and no clear text in `machine.config.js`.
+One of `auth`, `token_env` or `token` is required. `token_env` resolves like a run's env: the runner's shell, then the project env file, then `~/.bakers/.bakers.env` ([Secrets file](/configuration/machine#secrets-file)). A token kept in a file needs no export and no clear text in `machine.config.js`.
 
 ### With your glab login
 
-Without a Project Access Token, the conductor can use its own `glab` login. Run `glab auth login` on the conductor's machine, then set `auth: 'glab'` and no token:
+Without a Project Access Token, the runner can use its own `glab` login. Run `glab auth login` on the runner's machine, then set `auth: 'glab'` and no token:
 
 ```js
 backend: {
@@ -44,7 +44,7 @@ backend: {
 },
 ```
 
-The conductor reads the token with `glab config get token --host <host>` and reads it again after five minutes. Runs still get only the forge tools, never the token. The login reaches every project your account can, so the tools' ownership rules are the only limit.
+The runner reads the token with `glab config get token --host <host>` and reads it again after five minutes. Runs still get only the forge tools, never the token. The login reaches every project your account can, so the tools' ownership rules are the only limit.
 
 ## Issue forks
 
@@ -52,7 +52,7 @@ With `fork`, a run works in its origin issue's fork: [setup](/addons/forge-gitla
 
 ## Check it works
 
-Start the conductor and let a run call `forge_checks` with `ref` set to the default branch: it lists the newest pipeline's jobs without writing anything. `run_id` is the pipeline, `job_id` the job, and `forge_job_log` reads that job's trace.
+Start the runner and let a run call `forge_checks` with `ref` set to the default branch: it lists the newest pipeline's jobs without writing anything. `run_id` is the pipeline, `job_id` the job, and `forge_job_log` reads that job's trace.
 
 ## Good to know
 

@@ -367,12 +367,12 @@ final class WorkspaceRouteAccessTest extends KernelTestBase {
 
     $this->actAs($owner);
     self::assertSame(200, $this->statusOf('/bakers/delete'));
-    self::assertSame(200, $this->statusOf('/bakers/conductor/' . $conductor->id() . '/delete'));
+    self::assertSame(200, $this->statusOf('/bakers/runner/' . $conductor->id() . '/delete'));
     self::assertSame(200, $this->statusOf('/user/' . $owner->id() . '/machine/' . $machine->id() . '/delete'));
 
     $this->actAs($guest);
     self::assertSame(403, $this->statusOf('/bakers/delete'));
-    self::assertSame(403, $this->statusOf('/bakers/conductor/' . $conductor->id() . '/delete'));
+    self::assertSame(403, $this->statusOf('/bakers/runner/' . $conductor->id() . '/delete'));
   }
 
   /**
@@ -381,7 +381,7 @@ final class WorkspaceRouteAccessTest extends KernelTestBase {
   private function conductor(UserInterface $owner): ContentEntityInterface {
     return $this->create('bb_conductor', [
       'conductor_id' => 'c-' . $owner->id(),
-      'label' => 'Conductor',
+      'label' => 'Runner',
       'project_id' => $this->project->id(),
       'owner_user_id' => $owner->id(),
     ]);

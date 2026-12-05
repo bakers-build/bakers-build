@@ -25,7 +25,7 @@ scenes:
 
 
       Generic by construction. The component knows label and items — nothing
-      about tickets, runs, conductors or the word "closed" — so this scene's
+      about tickets, runs, runners or the word "closed" — so this scene's
       sample labels (Open / Closed / All) are one caller's choice of words, not
       a fact the component encodes.
 

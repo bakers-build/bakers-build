@@ -26,16 +26,16 @@ final class BbConductorRouteProvider extends AdminHtmlRouteProvider {
    * The line under the page title, by route.
    */
   private const DESCRIPTIONS = [
-    'entity.bb_conductor.canonical' => 'This conductor and its details.',
-    'bb_core.bb_conductor.settings' => "Change this conductor's settings.",
-    'entity.bb_conductor.delete_form' => 'Confirm the deletion of this conductor.',
+    'entity.bb_conductor.canonical' => 'This runner and its details.',
+    'bb_core.bb_conductor.settings' => "Change this runner's settings.",
+    'entity.bb_conductor.delete_form' => 'Confirm the deletion of this runner.',
   ];
 
   /**
    * Titles the conductor, "(unnamed)" when its label is blank.
    *
    * Core's `EntityController::title()` titles the FIRST entity parameter, and
-   * on `/_workspace/{bb_workspace}/conductor/{bb_conductor}` that is the
+   * on `/_workspace/{bb_workspace}/runner/{bb_conductor}` that is the
    * workspace.
    */
   public static function title(BbConductorInterface $bb_conductor): string {
@@ -51,7 +51,7 @@ final class BbConductorRouteProvider extends AdminHtmlRouteProvider {
   public function getRoutes(EntityTypeInterface $entity_type) {
     $collection = parent::getRoutes($entity_type);
     $collection->add('bb_core.bb_conductor.settings', new Route(
-      '/_workspace/{bb_workspace}/conductor/{bb_conductor}/settings',
+      '/_workspace/{bb_workspace}/runner/{bb_conductor}/settings',
       [
         '_entity_form' => 'bb_conductor.settings',
         '_title_callback' => static::class . '::title',

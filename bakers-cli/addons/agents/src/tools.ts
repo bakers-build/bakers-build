@@ -5,7 +5,7 @@ export function handlersFor(
   _options?: unknown,
   host?: ToolHost,
 ): Record<string, ToolHandler> {
-  if (!host) throw new Error('agents_catalog requires a conductor tool host');
+  if (!host) throw new Error('agents_catalog requires a runner tool host');
   return {
     agents_catalog: async () => ({
       text: JSON.stringify(catalogReport(host.agentCatalog()), null, 2),

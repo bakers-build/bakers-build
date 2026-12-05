@@ -32,7 +32,7 @@ runtime: { image: 'ghcr.io/acme/php:8.3' },
 Container `bb-run-<run uuid>`, under your uid, mounts:
 
 - the workspace: a fresh [run clone](/provision/security/shared-settings#isolated-git-delivery) of the ticket branch at the worktree path, made at every run start;
-- the run's Git directory as `.git`. It lives in the conductor's cache; the parent repository is not mounted. The option `shared` adds the parent's `objects`, read-only;
+- the run's Git directory as `.git`. It lives in the runner's cache; the parent repository is not mounted. The option `shared` adds the parent's `objects`, read-only;
 - `.bakers/` and the project's [`runtime.read_only`](/provision/security/shared-settings#host-executed-paths) paths, read-only;
 - the bakers CLI package, read-only, never the global `node_modules`; a root containing your home
   refuses to start;
@@ -61,9 +61,9 @@ point, not what that script calls. See [residual risks](/provision/security/shar
 ## Allowlist mode
 
 With `network: 'allowlist'`, runs join the internal network `bb-runtime-<conductorKey>`.
-Each conductor’s proxy is its runs’ only way out: HTTPS to `allow` hosts (others get `403`), the agent's model API with the
-real credential added by the proxy, and the conductor tool server. The run holds a placeholder key.
-Each conductor's proxy serves one model API. The host's `127.0.0.1` is not
-reachable; use the conductor tools for DDEV and ports.
+Each runner’s proxy is its runs’ only way out: HTTPS to `allow` hosts (others get `403`), the agent's model API with the
+real credential added by the proxy, and the runner tool server. The run holds a placeholder key.
+Each runner's proxy serves one model API. The host's `127.0.0.1` is not
+reachable; use the runner tools for DDEV and ports.
 
 On macOS use allowlist mode; host networking cannot reach the host. macOS is untested.

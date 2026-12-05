@@ -357,7 +357,7 @@ async function loadInboxAddons(
  */
 function validateHookListeners(value: unknown): HookListener[] {
   if (!Array.isArray(value))
-    throw new Error('conductor addons[] hooks must accumulate an array');
+    throw new Error('runner addons[] hooks must accumulate an array');
   for (const [index, listener] of value.entries()) {
     if (!isRecord(listener))
       throw new Error(`hooks[${index}] must be a listener object`);
@@ -374,7 +374,7 @@ function validateHookListeners(value: unknown): HookListener[] {
 function requirePlugin<T>(value: unknown, kind: string): T {
   if (!isRecord(value) || value.kind !== kind) {
     throw new Error(
-      `conductor config requires a ${kind} plugin in the "${kind}" slot`,
+      `runner config requires a ${kind} plugin in the "${kind}" slot`,
     );
   }
   return value as T;

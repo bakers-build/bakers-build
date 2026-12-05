@@ -55,7 +55,7 @@ final class BbInboxMessage extends ContentEntityBase implements BbInboxMessageIn
       ->setRequired(TRUE)
       ->setSetting('target_type', 'bb_ticket');
     $fields['conductor_id'] = BaseFieldDefinition::create('entity_reference')
-      ->setLabel(new TranslatableMarkup('Conductor'))
+      ->setLabel(new TranslatableMarkup('Runner'))
       ->setSetting('target_type', 'bb_conductor');
     $fields['message_id'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('Message id'))
@@ -86,7 +86,7 @@ final class BbInboxMessage extends ContentEntityBase implements BbInboxMessageIn
     // The conductor's owner, copied at send time so query access is a column
     // comparison. Defaults to anonymous, never to the acting account.
     $fields['owner_user_id'] = BaseFieldDefinition::create('entity_reference')
-      ->setLabel(new TranslatableMarkup('Conductor owner'))
+      ->setLabel(new TranslatableMarkup('Runner owner'))
       ->setSetting('target_type', 'user')
       ->setDefaultValue(0);
     $fields['created'] = BaseFieldDefinition::create('created')

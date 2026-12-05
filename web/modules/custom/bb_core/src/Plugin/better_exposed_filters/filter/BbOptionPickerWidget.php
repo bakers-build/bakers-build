@@ -125,7 +125,7 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
       '#type' => 'textfield',
       '#title' => $this->t('Clear row label'),
       '#default_value' => $this->configuration['clear_label'],
-      '#description' => $this->t('What the first row of the panel says when nothing is chosen — "Any state", "No conductor". It names this field and is never a generic word.'),
+      '#description' => $this->t('What the first row of the panel says when nothing is chosen — "Any state", "No runner". It names this field and is never a generic word.'),
     ];
     $form['icon'] = [
       '#type' => 'textfield',

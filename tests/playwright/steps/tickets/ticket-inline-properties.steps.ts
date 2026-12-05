@@ -11,7 +11,7 @@ const { After } = createBdd(test);
 const snapshots = new WeakMap<Page, { url: string; title: string; values: Record<string, string[]> }>();
 const rejectedStatuses = new WeakMap<Page, number>();
 const authenticatedCookies = new WeakMap<Page, Awaited<ReturnType<BrowserContext['cookies']>>>();
-const fields: Record<string, string> = { Assignee: 'assignee_user_id', Reviewers: 'reviewers', Conductor: 'conductor_id', Priority: 'priority', Type: 'ticket_type', Recipe: 'recipe', Labels: 'labels', Parent: 'parent_id', 'Blocked by': 'blocked_by' };
+const fields: Record<string, string> = { Assignee: 'assignee_user_id', Reviewers: 'reviewers', Runner: 'conductor_id', Priority: 'priority', Type: 'ticket_type', Recipe: 'recipe', Labels: 'labels', Parent: 'parent_id', 'Blocked by': 'blocked_by' };
 const propertyForm = (page: Page) => page.locator('form[data-form-save]');
 const savedMessage = (page: Page) => propertyForm(page).locator('#messages-status');
 const saveButton = (page: Page) => propertyForm(page).getByRole('button', { name: 'Save', exact: true });
@@ -83,14 +83,14 @@ Then('the inline Labels menu fits the viewport at desktop and mobile sizes', asy
 
 Then('the Properties block exposes the people pickers', async ({ page }) => {
     await expect(propertyForm(page)).toHaveCount(1);
-    for (const label of ['Assignee', 'Reviewers', 'Conductor', 'Priority', 'Labels']) {
+    for (const label of ['Assignee', 'Reviewers', 'Runner', 'Priority', 'Labels']) {
         await expect(picker(page, label).locator('[data-option-picker-trigger]')).toBeVisible();
     }
 });
 
 Then('the Properties block holds the property pickers and Created by', async ({ page }) => {
     await expect(propertyForm(page)).toHaveCount(1);
-    for (const label of ['Assignee', 'Reviewers', 'Conductor', 'Priority', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by']) {
+    for (const label of ['Assignee', 'Reviewers', 'Runner', 'Priority', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by']) {
         await expect(picker(page, label).locator('[data-option-picker-trigger]')).toBeVisible();
     }
     // Stall leads when the ticket is standing still (frozen, blocked, no
@@ -101,7 +101,7 @@ Then('the Properties block holds the property pickers and Created by', async ({ 
     const afterStall = labels[0] === 'Stall' ? labels.slice(1) : labels;
     // Runs closes the block for a reader who may view runs.
     const beforeRuns = afterStall.at(-1) === 'Runs' ? afterStall.slice(0, -1) : afterStall;
-    expect(beforeRuns).toEqual(['Assignee', 'Reviewers', 'Conductor', 'Priority', 'Estimate', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by', 'Origin', 'Created by']);
+    expect(beforeRuns).toEqual(['Assignee', 'Reviewers', 'Runner', 'Priority', 'Estimate', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by', 'Origin', 'Created by']);
     // Relations renders only with sub-tickets or referenced tickets, so it
     // is not asserted here; Parent and Blocked by are rows of the form above.
     await expect(page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Code/ })).toHaveCount(1);
@@ -208,7 +208,7 @@ Then('separate stale property submissions preserve both editors changes', async 
     await otherEditor.close();
     expect(new URLSearchParams(otherForm.entries).get('form_build_id')).not.toBe(new URLSearchParams(entries).get('form_build_id'));
     const priority = initial.priority[0] === '1' ? '2' : '1';
-    const conductor = await picker(page, 'Conductor').getByRole('option', { name: 'srv01-bakers', exact: true, includeHidden: true }).getAttribute('data-value');
+    const conductor = await picker(page, 'Runner').getByRole('option', { name: 'srv01-bakers', exact: true, includeHidden: true }).getAttribute('data-value');
     expect(conductor).toBeTruthy();
     const first = new URLSearchParams(entries);
     setField(first, 'priority', [priority]);

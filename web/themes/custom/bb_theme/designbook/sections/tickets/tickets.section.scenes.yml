@@ -11,7 +11,7 @@ description: >
   sample tags); the product name is **My work**.
 
 
-  Global Dashboard, Board, Runs and Conductors are **not** sections here. Board
+  Global Dashboard, Board, Runs and Runners are **not** sections here. Board
   lives on **project
 
   detail** (`projects`). Team stats live on **team** (`settings`, BB-454). Runs
@@ -33,12 +33,12 @@ description: >
   - `ticket-list` — **My work home (v0)** when scoped to assignee = me and
   non-terminal states; also
     the full find-a-ticket listing with a `filters`, `active-filters`, and one list row per ticket:
-    headline identifier, title, state, priority; meta project, conductor, updated; assignee on the
+    headline identifier, title, state, priority; meta project, runner, updated; assignee on the
     right. Sorting is a "Sort by" dropdown in the exposed form, not a column header. The identifier
     is a plain route link.
   - `project-runs-list` — the project Runs tab listing: `view.runs` as one list
   row per run
-    (headline ticket identifier, state, from; meta conductor, agent, started; duration on the right).
+    (headline ticket identifier, state, from; meta runner, agent, started; duration on the right).
   - `ticket-list (add action)` — the same screen stripped to its content header,
   as the positive side
     of the conditional that says the add affordance is owned by the screen which can receive it. Read
@@ -88,7 +88,7 @@ description: >
   write. That is not a gap this section is waiting to fill: it is
   `action-pattern.md`'s own rule for
 
-  a reversible field, and a dialog that asked for assignee, conductor, estimate,
+  a reversible field, and a dialog that asked for assignee, runner, estimate,
   spent, priority and
 
   labels together was a save-button form wearing the pill grammar. The rail's
@@ -179,7 +179,7 @@ ui_requirements: >
   - `user.user` — the assignee column, the assignee facet, and the assignee
   picker in the rail.
 
-  - `bb_conductor.bb_conductor` — the conductor column and the conductor
+  - `bb_conductor.bb_conductor` — the runner column and the runner
   control.
 
   - `bb_environment.bb_environment` — the environments row in the inspector.
@@ -337,7 +337,7 @@ ui_requirements: >
   a single-step choice has a server-side effect it is **named** at the field,
   and named quietly: the
 
-  create dialog and the rail's conductor picker carry that sentence in a
+  create dialog and the rail's runner picker carry that sentence in a
   `consequence_note` rather
 
   than in a `message`, because `message` offers only status|warning|error and
@@ -401,7 +401,7 @@ scenes:
       views table:
 
       Ticket (title, identifier, "by" owner, run summary and stall reason),
-      State, Conductor
+      State, Runner
 
       and Updated, newest first. Nothing here is wired: no query runs and no
       filter set is saved.
@@ -1475,7 +1475,7 @@ scenes:
       The ticket detail in its THREE regions (C2), rendered from the full view
       mode of the pinned sample record BB-142. The content header names the
       ticket and owns no add action, because a detail screen cannot add; its
-      sub-line ends with the claiming conductor as a lease badge. Beneath it the
+      sub-line ends with the claiming runner as a lease badge. Beneath it the
       status band runs the full width and answers three of the four questions a
       developer opens this screen with: where the ticket stands (the state
       flow), what was done (the latest summary comment), and what was tested
@@ -1689,15 +1689,15 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Conductor
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Conductor
+                                          label: Runner
                                           picker_id: meta-conductor
                                           multiple: false
                                           clearable: true
-                                          clear_label: No conductor
+                                          clear_label: No runner
                                           open: false
                                           value_labels:
                                             - cw-framework
@@ -2055,15 +2055,15 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Conductor
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Conductor
+                                          label: Runner
                                           picker_id: meta-conductor
                                           multiple: false
                                           clearable: true
-                                          clear_label: No conductor
+                                          clear_label: No runner
                                           open: false
                                           value_labels:
                                             - mvd-thinkpad
@@ -2841,7 +2841,7 @@ scenes:
       leads with a `frozen` badge (wait tone, with a dot) whose suffix says when
       the hold started ("2 minutes ago"), the page header's subline ends with
       the same words, and Properties opens with a Stall row carrying that badge.
-      A ticket standing still for another reason (blocked, no conductor,
+      A ticket standing still for another reason (blocked, no runner,
       failing) shows the same badge without a suffix; a moving or closed ticket
       shows none.
 
@@ -3329,15 +3329,15 @@ scenes:
                                         - cells:
                                             label:
                                               kind: text
-                                              value: Conductor
+                                              value: Runner
                                               emphasis: faint
                                             value:
                                               kind: picker
-                                              label: Conductor
+                                              label: Runner
                                               picker_id: meta-conductor
                                               multiple: false
                                               clearable: true
-                                              clear_label: No conductor
+                                              clear_label: No runner
                                               open: false
                                               value_labels:
                                                 - cw-framework
@@ -4073,15 +4073,15 @@ scenes:
                                         - cells:
                                             label:
                                               kind: text
-                                              value: Conductor
+                                              value: Runner
                                               emphasis: faint
                                             value:
                                               kind: picker
-                                              label: Conductor
+                                              label: Runner
                                               picker_id: meta-conductor
                                               multiple: false
                                               clearable: true
-                                              clear_label: No conductor
+                                              clear_label: No runner
                                               open: false
                                               value_labels:
                                                 - cw-framework
@@ -4361,9 +4361,9 @@ scenes:
       Platform, because that is the project the list behind the dialog is scoped
       to. Context is resolved, not routed.
 
-      There is no assignee pill: an assignee follows from the conductor, so
+      There is no assignee pill: an assignee follows from the runner, so
       asking for it separately would be a redundant decision taken at the moment
-      the operator knows least. The conductor is set here, and setting it is the
+      the operator knows least. The runner is set here, and setting it is the
       web UI's agent affordance — so the side effect is NAMED beneath the pill
       row rather than confirmed, because the operator already chose it at the
       field.
@@ -4517,16 +4517,16 @@ scenes:
                         - component: bb_theme:property_pill
                           props:
                             name: conductor
-                            label: Conductor
+                            label: Runner
                             icon: conductor
                             picker_id: create-conductor
-                            aria_label: Change conductor. Currently cw-framework.
+                            aria_label: Change runner. Currently cw-framework.
                             value_label: cw-framework
                             values:
                               - cw-framework
                             open: false
                             clearable: true
-                            clear_label: No conductor
+                            clear_label: No runner
                             options:
                               - value: cw-framework
                                 label: cw-framework
@@ -4590,7 +4590,7 @@ scenes:
       first iteration labelled form at its own approval gate). Two borderless
       text lines carry the title and the description in their placeholders, and
       the three remaining properties sit beneath them as one wrapping row of
-      pills: parent, conductor, labels. There are NO visible labels anywhere —
+      pills: parent, runner, labels. There are NO visible labels anywhere —
       each pill shows the field name, and the value beside it once one is set —
       so every control names itself for assistive technology through an
       aria-label instead.
@@ -4609,7 +4609,7 @@ scenes:
       compound control rather than as two independent choices. The head says
       WHERE this acts; the workflow row says WHAT KIND of thing it is.
 
-      There is NO assignee pill. An assignee follows from the conductor, so a
+      There is NO assignee pill. An assignee follows from the runner, so a
       second control for it would be a redundant decision at exactly the moment
       the operator has the least information. The project is likewise not a body
       field — but it is not static text either: it is the CONTEXT PICKER in the
@@ -4618,10 +4618,10 @@ scenes:
 
       Exactly one submit action plus cancel; the TUI's second submit row has no
       web equivalent, because it launches a local process a browser does not
-      have, so the agent affordance is the conductor pill instead. The conductor
+      have, so the agent affordance is the runner pill instead. The runner
       is cleared here, which means the ticket waits for a human — and that is
       why this scene carries no consequence note: there is no consequence to
-      name until a conductor is set. Three pills fit in one row, so there is
+      name until a runner is set. Three pills fit in one row, so there is
       deliberately no overflow control; the rule for when one appears is written
       in designbook/design-system/action-pattern.md, along with the rest of this
       grammar.
@@ -4765,13 +4765,13 @@ scenes:
                         - component: bb_theme:property_pill
                           props:
                             name: conductor
-                            label: Conductor
+                            label: Runner
                             icon: conductor
                             picker_id: create-conductor
-                            aria_label: Change conductor. Currently no conductor is set.
+                            aria_label: Change runner. Currently no runner is set.
                             open: false
                             clearable: true
-                            clear_label: No conductor
+                            clear_label: No runner
                             options:
                               - value: cw-framework
                                 label: cw-framework
@@ -4998,16 +4998,16 @@ scenes:
                         - component: bb_theme:property_pill
                           props:
                             name: conductor
-                            label: Conductor
+                            label: Runner
                             icon: conductor
                             picker_id: create-conductor
-                            aria_label: Change conductor. Currently cw-framework.
+                            aria_label: Change runner. Currently cw-framework.
                             value_label: cw-framework
                             values:
                               - cw-framework
                             open: false
                             clearable: true
-                            clear_label: No conductor
+                            clear_label: No runner
                             options:
                               - value: cw-framework
                                 label: cw-framework
@@ -5256,13 +5256,13 @@ scenes:
                         - component: bb_theme:property_pill
                           props:
                             name: conductor
-                            label: Conductor
+                            label: Runner
                             icon: conductor
                             picker_id: create-conductor
-                            aria_label: Change conductor. Currently no conductor is set.
+                            aria_label: Change runner. Currently no runner is set.
                             open: false
                             clearable: true
-                            clear_label: No conductor
+                            clear_label: No runner
                             options:
                               - value: cw-framework
                                 label: cw-framework
@@ -5328,7 +5328,7 @@ scenes:
 
       STATE IS DELIBERATELY ABSENT from this set: by action-pattern.md a
       transition is confirmed, and a pick that is the write cannot carry a
-      confirmation. CONDUCTOR is the one field here with a server-side effect,
+      confirmation. RUNNER is the one field here with a server-side effect,
       so the effect is NAMED at the field. The other fields are reversible and
       name nothing.
     items:
@@ -5465,16 +5465,16 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Conductor
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Conductor
+                                          label: Runner
                                           icon: conductor
                                           picker_id: inline-conductor
                                           multiple: false
                                           clearable: true
-                                          clear_label: No conductor
+                                          clear_label: No runner
                                           open: false
                                           value_labels:
                                             - cw-framework
@@ -5767,15 +5767,15 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Conductor
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Conductor
+                                          label: Runner
                                           picker_id: meta-conductor
                                           multiple: false
                                           clearable: true
-                                          clear_label: No conductor
+                                          clear_label: No runner
                                           open: false
                                           value_labels:
                                             - cw-framework
@@ -5980,7 +5980,7 @@ scenes:
       One list row per run through the `view.runs` mapping and the shared
       listing `pattern`: headline = the ticket identifier (it links to the
       ticket, because a run has no detail surface), the run state and the state
-      it started from ("From"); meta = conductor, agent and start time
+      it started from ("From"); meta = runner, agent and start time
       ("Started"); right = the duration ("Took", with an explicit `s` unit — a
       zero duration reads "0 s", an absent one a faint dash). There is no column
       header: ordering is the exposed "Sort by" dropdown (Started, newest first
@@ -6258,15 +6258,15 @@ scenes:
                               - cells:
                                   label:
                                     kind: text
-                                    value: Conductor
+                                    value: Runner
                                     emphasis: faint
                                   value:
                                     kind: picker
-                                    label: Conductor
+                                    label: Runner
                                     picker_id: meta-conductor
                                     multiple: false
                                     clearable: true
-                                    clear_label: No conductor
+                                    clear_label: No runner
                                     open: false
                                     value_labels:
                                       - cw-framework
@@ -6551,7 +6551,7 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Conductor
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: text
@@ -6733,7 +6733,7 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Conductor
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: text
@@ -7013,7 +7013,7 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Conductor
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: text
@@ -7224,7 +7224,7 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Conductor
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: text

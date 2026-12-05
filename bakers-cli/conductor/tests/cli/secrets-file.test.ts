@@ -108,10 +108,10 @@ describe('the secrets file at conductor start', () => {
   const starts: Array<[string, string[]]> = [
     [
       'foreground start',
-      ['conductor', 'start', '--foreground', '--no-update-check'],
+      ['runner', 'start', '--foreground', '--no-update-check'],
     ],
-    ['detached start', ['conductor', 'start', '--no-update-check']],
-    ['poll', ['conductor', 'once']],
+    ['detached start', ['runner', 'start', '--no-update-check']],
+    ['poll', ['runner', 'once']],
   ];
 
   for (const [name, args] of starts) {

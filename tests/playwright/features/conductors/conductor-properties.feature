@@ -23,7 +23,7 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
     And the detail page has no "Live occupancy" card
     And the "Identity" card offers no Save and no inputs
     And the "Identity" card shows "Label" as "BDD properties conductor"
-    And the "Identity" card shows "Conductor ID" as "bdd-properties-conductor"
+    And the "Identity" card shows "Runner ID" as "bdd-properties-conductor"
     And the "Identity" card shows "Effective assignment" as "forbid (machine)"
     When I click the tab "Settings"
     Then the Settings offer "Label"
@@ -48,15 +48,15 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
   Scenario: The owner disables and enables the conductor behind a confirmation
     Given I am logged in as the account "fixture-conductor-owner"
     When I visit the fixture conductor "conductor.properties"
-    And I open "Disable conductor"
+    And I open "Disable runner"
     Then a dialog asks "stops receiving new assignments"
     When I choose "Keep enabled" in the dialog
     Then the fixture conductor "conductor.properties" is active
-    When I open "Disable conductor"
-    And I choose "Disable conductor" in the dialog
+    When I open "Disable runner"
+    And I choose "Disable runner" in the dialog
     Then the fixture conductor "conductor.properties" is inactive
-    When I open "Enable conductor"
-    And I choose "Enable conductor" in the dialog
+    When I open "Enable runner"
+    And I choose "Enable runner" in the dialog
     Then the fixture conductor "conductor.properties" is active
 
   Scenario: A peer reads the card and is refused the forms
@@ -84,10 +84,10 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
     Then the tab "Settings" is offered
     And the "Identity" card offers no Save and no inputs
     When I click the tab "Settings"
-    Then the Settings offer the action "Delete conductor"
+    Then the Settings offer the action "Delete runner"
     And the Settings do not offer "Autostart"
     When I visit the fixture conductor "conductor.properties"
-    And I open "Disable conductor"
+    And I open "Disable runner"
     And I choose "Keep enabled" in the dialog
     Then the fixture conductor "conductor.properties" is active
     And the fixture conductor "conductor.properties" administrative edit form answers 404
@@ -96,10 +96,10 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
   Scenario: Disable and enable work without JavaScript as pages
     Given I am logged in as the account "fixture-conductor-owner"
     When I visit the fixture conductor "conductor.properties-nojs"
-    And I open "Disable conductor"
+    And I open "Disable runner"
     Then the conductor confirmation is a page of its own
-    When I choose "Disable conductor" on the page
+    When I choose "Disable runner" on the page
     Then the fixture conductor "conductor.properties-nojs" is inactive
-    When I open "Enable conductor"
-    And I choose "Enable conductor" on the page
+    When I open "Enable runner"
+    And I choose "Enable runner" on the page
     Then the fixture conductor "conductor.properties-nojs" is active

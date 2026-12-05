@@ -96,7 +96,7 @@ export interface ConductorSettings {
   /** Absolute path of the loaded config. */
   config_path: string;
   /**
-   * `oven start --foreground` restarts itself when a file in `watch_paths`
+   * `runner start --foreground` restarts itself when a file in `watch_paths`
    * changes. Default true.
    */
   restart_on_change?: boolean;

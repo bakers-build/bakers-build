@@ -19,7 +19,7 @@ Never put credentials in tickets, README files or committed project configuratio
 | Rank | You can |
 |---|---|
 | **Admin** | Run the workspace: invite people, manage members, teams and settings, see every project, delete tickets, delete any project of the workspace, and delete the groups you created. |
-| **Contributor** | Work: create and edit tickets, assign, freeze and cancel them, create projects, groups and teams and delete the ones you created, register your own conductor, record your own time. |
+| **Contributor** | Work: create and edit tickets, assign, freeze and cancel them, create projects, groups and teams and delete the ones you created, register your own runner, record your own time. |
 | **Guest** | Read tickets, comments, projects and teams. Change nothing. |
 
 The person who created the workspace owns it and holds the Admin rank; their rights come from that rank, plus two: the owner deletes any group of the workspace, and the owner, and no other Admin, can delete the workspace from its Settings once it holds no groups or projects, by typing its slug. Other Admins delete only the groups they created, and Contributors only the projects, groups and teams they created. Nobody can remove or demote the owner or the last Admin. Creating a workspace, and deleting any other, is reserved for the instance administrator.
@@ -45,7 +45,7 @@ A team makes its projects visible to its members. You see **every ticket of ever
 | Record your time | Contributor; only you can edit your entries |
 | See a teammate's hours | Team Lead, for active members of your team |
 | Manage billing accounts | Team Lead, Team Owner or Admin |
-| Change a conductor or machine | To be its owner |
+| Change a runner or machine | To be its owner |
 | Invite someone | Admin |
 | Manage [webhooks](/configuration/guides/send-ticket-activity-to-a-webhook) of a project, group or the workspace | Admin |
 
@@ -57,7 +57,7 @@ Review, merge and deployment stay explicit human decisions, whatever your rank.
 
 Choose [agent permissions](/provision/security/execution) for allowed actions and [isolation](/agents/isolation-models) for process reach. Runs default to `system`; supported native sandbox mode must be selected explicitly. A worktree or application container alone is not an agent security boundary.
 
-[Conductor tools](/provision/tools-and-integrations#work-across-permissions-and-isolation) let restricted agents request operations without receiving every underlying credential. Their account access, execution rights and returned data need their own policy. Host tools and project hooks remain outside the agent boundary; inspect any editable worktree files they execute. Treat ticket text as task input, not authority to widen access.
+[Runner tools](/provision/tools-and-integrations#work-across-permissions-and-isolation) let restricted agents request operations without receiving every underlying credential. Their account access, execution rights and returned data need their own policy. Host tools and project hooks remain outside the agent boundary; inspect any editable worktree files they execute. Treat ticket text as task input, not authority to widen access.
 
 ## Public previews and ports
 
@@ -81,7 +81,7 @@ See [hosted or self-run](/self-hosting/hosted-or-self-run) for the server choice
 | Run transcripts | Your own server when self-run and opted in; nowhere on hosted bakers.build | Uploaded at the end of a run only when the server's [run-log storage](/self-hosting/server#run-log-storage) allows it for the workspace; see that reference for the current file-loader limitation |
 | Agent sessions and model traffic | Between your machine and your model provider | provider keys stay on the worker; stored run transcripts may contain prompts and tool output |
 | Connection, machine and project configuration | Worker files, with ownership defined in the [file map](/configuration/) | Keep secrets and local selectors private; machine capacity is stored on the server |
-| Conductor log, temporary evidence | `.bakers/log.txt`, `assets-ai/` | Ignored by git, removed with the worktree |
+| Runner log, temporary evidence | `.bakers/log.txt`, `assets-ai/` | Ignored by git, removed with the worktree |
 | API keys | Created and revoked by each user on the server | The secret is shown once; a key acts as its owner |
 
 ### Who can read what on the server

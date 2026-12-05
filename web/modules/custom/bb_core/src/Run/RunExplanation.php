@@ -46,13 +46,13 @@ final class RunExplanation {
     }
     $expires = $run->getClaimExpiresAt();
     if ($expires !== NULL && $expires <= $this->time->getRequestTime()) {
-      return $this->t('The claim lapsed @ago before the run started. The run expires the next time a conductor asks for work, and the ticket can be claimed again.', [
+      return $this->t('The claim lapsed @ago before the run started. The run expires the next time a runner asks for work, and the ticket can be claimed again.', [
         '@ago' => $this->date->label($expires),
       ]);
     }
     $conductor = $run->get('conductor_id')->entity;
     return $this->t('Claimed by @conductor @ago, not started yet. The claim lapses @at; after that the run expires and the ticket can be claimed again.', [
-      '@conductor' => $conductor !== NULL ? (string) $conductor->label() : $this->t('a conductor'),
+      '@conductor' => $conductor !== NULL ? (string) $conductor->label() : $this->t('a runner'),
       '@ago' => $this->date->label($run->getCreatedTime()),
       '@at' => $expires !== NULL ? $this->date->label($expires) : $this->t('soon'),
     ]);

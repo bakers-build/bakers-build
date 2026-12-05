@@ -97,7 +97,7 @@ final class InboxMessageTest extends KernelTestBase {
   public function testTicketWithoutConductorRejects(): void {
     $this->ticket->set('conductor_id', NULL)->save();
     $this->expectException(InboxRejected::class);
-    $this->expectExceptionMessage('has no conductor');
+    $this->expectExceptionMessage('has no runner');
     $this->send($this->guest, 'test.echo');
   }
 

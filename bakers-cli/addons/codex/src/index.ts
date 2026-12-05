@@ -300,7 +300,7 @@ export class CodexAgent implements BbAgent {
     return prepareCodexRun(context, this.configDir);
   }
 
-  /** A `config.toml` server the conductor's own replaces, named once per dispatch. */
+  /** A `config.toml` server the runner's own replaces, named once per dispatch. */
   get launchWarnings(): readonly string[] {
     return this.userMcpServers().includes(CONDUCTOR_TOOLS_SERVER)
       ? [
@@ -553,7 +553,7 @@ export class CodexAgent implements BbAgent {
           cause: `codex sandbox cannot start: ${lastLine(probe.stderr)}`,
           fix:
             host.platform === 'linux'
-              ? 'allow unprivileged user namespaces on this host, or run the conductor where they are allowed'
+              ? 'allow unprivileged user namespaces on this host, or run the runner where they are allowed'
               : 'make `codex sandbox true` succeed on this host',
         };
   }

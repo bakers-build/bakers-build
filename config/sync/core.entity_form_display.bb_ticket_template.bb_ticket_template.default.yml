@@ -21,11 +21,11 @@ content:
     region: content
     settings:
       picker_region: pills
-      label: Conductor
+      label: Runner
       icon: conductor
       searchable: false
       fallback: true
-      clear_label: 'No conductor'
+      clear_label: 'No runner'
       create_label: ''
       context_parameter: ''
       default_value: ''

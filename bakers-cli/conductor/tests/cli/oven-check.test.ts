@@ -196,7 +196,7 @@ describe('bakers conductor check / start sandbox report', () => {
       sleep: async () => {},
       startPollIntervalMs: 0,
       startPollAttempts: 1,
-    }).parseAsync(['conductor', ...argv], { from: 'user' });
+    }).parseAsync(['runner', ...argv], { from: 'user' });
   }
 
   function makeConfig(): ConductorFileConfig {

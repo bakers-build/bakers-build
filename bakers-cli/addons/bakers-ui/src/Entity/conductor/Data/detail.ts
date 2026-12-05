@@ -118,7 +118,7 @@ export async function readConductorDetail(
   conductorId: string,
   nowSeconds: number = Math.floor(Date.now() / 1000),
 ): Promise<ConductorDetail> {
-  if (!context.services) throw new Error('Conductor detail requires services');
+  if (!context.services) throw new Error('Runner detail requires services');
   const key = conductorDetailKey(conductorId);
   if (!context.store)
     return loadConductorDetail(

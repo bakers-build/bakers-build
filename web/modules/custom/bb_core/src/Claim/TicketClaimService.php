@@ -327,7 +327,7 @@ final class TicketClaimService {
     $this->assertProjectMatch($ticket, $conductor);
     $this->assertConductorAssignment($ticket, $conductor);
     if (!$this->ownerAccess->ownerHasAccess($conductor, (int) $ticket->get('project_id')->target_id)) {
-      throw new ClaimConflictException('claim_conflict: conductor owner has no access to the project.');
+      throw new ClaimConflictException('claim_conflict: runner owner has no access to the project.');
     }
     if ($ticket->hasOpenBlockers()) {
       throw new ClaimConflictException('claim_conflict: ticket has open blockers.');
@@ -583,7 +583,7 @@ final class TicketClaimService {
     }
     $states = $conductor->getStates();
     if ($states !== [] && !in_array($state, $states, TRUE)) {
-      throw new ClaimConflictException('claim_conflict: conductor does not handle this state.');
+      throw new ClaimConflictException('claim_conflict: runner does not handle this state.');
     }
   }
 
@@ -602,10 +602,10 @@ final class TicketClaimService {
     $ticket_project = $ticket->getProjectId();
     $conductor_project = $conductor->get('project_id')->target_id;
     if ($ticket_project === NULL || !is_numeric($conductor_project)) {
-      throw new ClaimConflictException('claim_conflict: ticket or conductor has no project.');
+      throw new ClaimConflictException('claim_conflict: ticket or runner has no project.');
     }
     if ($ticket_project !== (int) $conductor_project) {
-      throw new ClaimConflictException('claim_conflict: conductor project mismatch.');
+      throw new ClaimConflictException('claim_conflict: runner project mismatch.');
     }
   }
 
@@ -634,10 +634,10 @@ final class TicketClaimService {
     }
     $assigned = $ticket->getConductor();
     if ($assigned === NULL) {
-      throw new ClaimConflictException('claim_conflict: ticket is not assigned to any conductor.');
+      throw new ClaimConflictException('claim_conflict: ticket is not assigned to any runner.');
     }
     if ((int) $assigned->id() !== (int) $conductor->id()) {
-      throw new ClaimConflictException('claim_conflict: ticket is assigned to another conductor.');
+      throw new ClaimConflictException('claim_conflict: ticket is assigned to another runner.');
     }
   }
 

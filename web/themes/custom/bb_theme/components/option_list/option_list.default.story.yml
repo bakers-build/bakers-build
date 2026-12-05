@@ -5,7 +5,7 @@ props:
   multiple: false
   input_name: ''
   clearable: true
-  clear_label: No conductor
+  clear_label: No runner
   clear_url: ''
   creatable: true
   create_label: conductor

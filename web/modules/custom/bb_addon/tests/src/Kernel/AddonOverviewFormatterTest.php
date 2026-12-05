@@ -172,8 +172,8 @@ final class AddonOverviewFormatterTest extends KernelTestBase {
    */
   public function testOutsiderDoesNotSeeConductors(): void {
     $ports = $this->storeAddon(self::portsDefinition(), [$this->conductor]);
-    self::assertSame('No conductor in this workspace', $this->conductorBadges($ports, $this->outsider, 'b'));
-    self::assertSame('No conductor in this workspace', $this->conductorBadges($ports, $this->outsider, 'a'));
+    self::assertSame('No runner in this workspace', $this->conductorBadges($ports, $this->outsider, 'b'));
+    self::assertSame('No runner in this workspace', $this->conductorBadges($ports, $this->outsider, 'a'));
   }
 
   /**
@@ -181,9 +181,9 @@ final class AddonOverviewFormatterTest extends KernelTestBase {
    */
   public function testNoConductorInWorkspace(): void {
     $ports = $this->storeAddon(self::portsDefinition(), [$this->elsewhere]);
-    self::assertSame('No conductor in this workspace', $this->conductorBadges($ports, $this->contributor, 'a'));
+    self::assertSame('No runner in this workspace', $this->conductorBadges($ports, $this->contributor, 'a'));
     $both = $this->storeAddon(self::portsDefinition('2.0.0'), [$this->conductor]);
-    self::assertSame('No conductor in this workspace', $this->conductorBadges($both, $this->contributor, NULL));
+    self::assertSame('No runner in this workspace', $this->conductorBadges($both, $this->contributor, NULL));
   }
 
   /**

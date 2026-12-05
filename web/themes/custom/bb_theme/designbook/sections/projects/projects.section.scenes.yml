@@ -5,7 +5,7 @@ description: >
   **Product place: Projects** and **Groups** (two nav top-level entries), plus
   the
 
-  **Conductors** and **Machines** listings (BB-619) as sibling user-area rail
+  **Runners** and **Machines** listings (BB-619) as sibling user-area rail
   items with Account. List of projects, then
 
   **project detail** (lead surface) when a row is opened; Groups is its own
@@ -26,9 +26,9 @@ description: >
 
   | `tickets` | My work (+ ticket detail/actions) | My work |
 
-  | `projects` | Groups list; Projects list + **project detail**; Conductors
-  list + conductor Overview; Machines list | Groups; Projects; user-area
-  Conductors; user-area Machines |
+  | `projects` | Groups list; Projects list + **project detail**; Runners
+  list + runner Overview; Machines list | Groups; Projects; user-area
+  Runners; user-area Machines |
 
   | `settings` | Settings (workspace + labels) + team detail | Settings; Teams
   rows |
@@ -49,25 +49,25 @@ description: >
   - `groups` — Groups **list**: groups table with Title search above it, the
   sentence that a group
     grants no permissions, and New group.
-  - `conductors` — Conductors **list** (BB-619): Title search and this account's
-    conductors (linked label, status, reported load), reached from the person
+  - `conductors` — Runners **list** (BB-619): Title search and this account's
+    runners (linked label, status, reported load), reached from the person
     mark as Conductors. Read-only: no create control. The
-    project Conductors tab is the project's conductors and reuses this listing chrome.
+    project Runners tab is the project's runners and reuses this listing chrome.
     Machines is the sibling listing of this account's machines.
   - `machines` — Machines **list** (BB-619): Title search and this account's
     machines (linked name, host key, load, max parallel), reached from the
     person mark as Machines. Read-only listing; View and Edit live on the row.
   - `machine-detail-overview` — one machine's View: host key, max parallel,
     current load, workspace, owner. Two tabs, View and Edit.
-  - `conductor-detail-overview` — one conductor's Overview: Activities beside
+  - `conductor-detail-overview` — one runner's Overview: Activities beside
   one Identity card
-    (label, conductor ID, project, machine, owner). One tab. Sample id 1 is inactive; id 2 is active.
+    (label, runner ID, project, machine, owner). One tab. Sample id 1 is inactive; id 2 is active.
   - `project-detail` — entity chrome = header + **tabs** (IA D12). **No
   project-edit route.**
     Tab set (BB-454, seven tabs — `Delivery` retired in favour of the broader `Stats`, `Tickets`
     joins as its own tab which BB-428 had already delivered without this scene reflecting it):
     1. **Overview** (default) — the project's `full` view mode is the tab body (`canvas` with page_header, main, inspector). Mark beside a plain title, prefix · group caption, tabs (no search, no team switcher). Description then **Activities** in `main` (`bb_activity` `event` rows; `empty-state` when none). Inspector: Properties, Epics. Count figures belong on the Board. Settings is the write surface.
-    2. **Board** — operational board and active conductor capacity
+    2. **Board** — operational board and active runner capacity
     3. **Tickets** — this project's tickets (native Views listing; no Designbook body of its own)
     4. **Stats** — closed-work delivery lookback (Week|Month) **and** crew load, one tab
     5. **Runs** — this project's runs (native Views listing since BB-454; a follow-up may still
@@ -86,9 +86,9 @@ description: >
     since BB-419. One object cannot be two kinds of thing depending on which screen is open, so the
     block moved out and Settings kept Environments alone.
 
-  **Board model** — Not assigned (open, no conductor), Intake (open, conductor
+  **Board model** — Not assigned (open, no runner), Intake (open, runner
 
-  and qualification), Working (open, conductor, every other state). Done is
+  and qualification), Working (open, runner, every other state). Done is
 
   closed tickets. Work-state chips are all four; the three open ones start
 
@@ -269,7 +269,7 @@ ui_requirements: >
   no save button, no per-field dirty state, no confirmation, because none of
   these fields has the
 
-  conductor's server-side side effect. The one surface that creates a PROJECT is
+  runner's server-side side effect. The one surface that creates a PROJECT is
   a centered `dialog`
 
   in the shell's `overlay` slot, exactly as
@@ -711,13 +711,13 @@ scenes:
     group: Screens
     section: projects
     docs: >-
-      THE CONDUCTORS LIST. Opened from the user area Conductors tab. One
-      listing: this account's conductors, with Title search above it. Each row
+      THE RUNNERS LIST. Opened from the user area Runners tab. One
+      listing: this account's runners, with Title search above it. Each row
       is the linked label (registration id when the label is blank), status, and
       reported load. There is no create control — registration stays with the
-      conductor process.
+      runner process.
 
-      THE TABLE IS THIS ACCOUNT'S CONDUCTORS. Two sample conductors. Title
+      THE TABLE IS THIS ACCOUNT'S RUNNERS. Two sample runners. Title
       search sits in the listing zone, above the View table: a visible Title
       label associated with the `title` input, empty by default, and NO submit
       button. Appearance only — Storybook does not filter.
@@ -731,7 +731,7 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: Conductors
+                      title: Runners
                       description: The claim-and-dispatch loops of this workspace
                 main:
                   - component: bb_theme:zone
@@ -761,22 +761,22 @@ scenes:
     group: Screens
     section: projects
     docs: >-
-      ONE CONDUCTOR's OVERVIEW, the canonical face of the conductor screen.
-      Reached by clicking a conductor's name in the Conductors listing —
-      `/{workspace}/conductor/{id}` is Overview because a default local task IS
+      ONE RUNNER's OVERVIEW, the canonical face of the runner screen.
+      Reached by clicking a runner's name in the Runners listing —
+      `/{workspace}/runner/{id}` is Overview because a default local task IS
       the base route.
 
-      THE SCREEN OWNS THE CHROME: `page_header` carries the conductor name and
+      THE SCREEN OWNS THE CHROME: `page_header` carries the runner name and
       one tab — Overview — with `Overview` active. There is no Settings tab.
 
       THE BODY IS THE ENTITY'S OWN VIEW MODE: `canvas.main` places one
       `bb_conductor.bb_conductor` `full` entity node, selected on this
-      conductor's id. Its mapping, like the Drupal display, emits a canvas of
+      runner's id. Its mapping, like the Drupal display, emits a canvas of
       its own — the Activities feed in `main` and one Identity card in
       `inspector` — so the card is not composed here. The screen shows no
       states, status, last seen or load (heartbeat values; states set at
       registration). Sample record 1 is inactive, so the footer below the card
-      offers Enable conductor.
+      offers Enable runner.
     items:
       - scene: design-system:shell
         with:
@@ -788,12 +788,12 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: cw · framework
-                      description: Conductor · the claim-and-dispatch loop
+                      description: Runner · the claim-and-dispatch loop
                     slots:
                       tabs:
                         component: bb_theme:tabs
                         props:
-                          label: Conductor sections
+                          label: Runner sections
                           items:
                             - label: Overview
                               url: >-
@@ -807,9 +807,9 @@ scenes:
     group: Screens
     section: projects
     docs: >-
-      THE ACTIVE CONDUCTOR Overview. Same chrome as `conductor-detail-overview`,
+      THE ACTIVE RUNNER Overview. Same chrome as `conductor-detail-overview`,
       selected on sample id 2, which is active, so the footer below its Identity
-      card offers Disable conductor.
+      card offers Disable runner.
     items:
       - scene: design-system:shell
         with:
@@ -821,12 +821,12 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: mvd · shop
-                      description: Conductor · the claim-and-dispatch loop
+                      description: Runner · the claim-and-dispatch loop
                     slots:
                       tabs:
                         component: bb_theme:tabs
                         props:
-                          label: Conductor sections
+                          label: Runner sections
                           items:
                             - label: Overview
                               url: >-
@@ -899,7 +899,7 @@ scenes:
 
       THE BODY IS THE ENTITY'S OWN VIEW MODE: `canvas.main` places one
       `bb_machine.bb_machine` `full` entity node — the Activities feed of runs
-      on this machine's conductors beside the Identity and Capacity cards.
+      on this machine's runners beside the Identity and Capacity cards.
     items:
       - scene: design-system:shell
         with:
@@ -941,14 +941,14 @@ scenes:
 
       Each row is the newest version's icon (its inline SVG, or the initials of
       its label), the label and the name, every version of the name newest
-      first, the newest version's contract, and one status badge per conductor
+      first, the newest version's contract, and one status badge per runner
       of this workspace and version it runs.
 
 
 
       TWO SAMPLE ROWS. Ports (versions 1.2.3, 1.1.0) carries an SVG icon and two
-      conductors, srv01-bakers online on 1.2.3 and laptop-cw offline on 1.1.0.
-      Bare (1.0.0) has no icon and no conductor in this workspace.
+      runners, srv01-bakers online on 1.2.3 and laptop-cw offline on 1.1.0.
+      Bare (1.0.0) has no icon and no runner in this workspace.
 
 
 
@@ -989,7 +989,7 @@ scenes:
                     props:
                       description: >-
                         Every registered addon at its newest version, and the
-                        conductors of this workspace that run it.
+                        runners of this workspace that run it.
                     slots:
                       content:
                         - entity: view.addons
@@ -1131,7 +1131,7 @@ scenes:
       nothing.
 
       NO CONFIRMATION. Creating a project is reversible and has no server-side
-      side effect of the kind the conductor field has, so by the rule it is
+      side effect of the kind the runner field has, so by the rule it is
       single-step and nothing is named. And nothing posts HERE: the submit is a
       control in this scene, not a write, and opening and closing the dialog is
       Drupal behaviour, which Storybook never runs. The close button DOES have a
@@ -1579,7 +1579,7 @@ scenes:
       avatars with counts, Unassigned, Details Phases|States, Clear filters),
       "No filters" with "11 of 11 open tickets", the columns Not assigned,
       Intake (a card blocked by BB-348, one blocked by a hidden ticket), Working
-      and Done ("Done 3", Show done), and Active conductors below (one without a
+      and Done ("Done 3", Show done), and Active runners below (one without a
       machine reads "Unknown capacity").
     items:
       - scene: design-system:shell

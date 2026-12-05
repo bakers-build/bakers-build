@@ -9,7 +9,7 @@ props:
       cards:
         - identifier: BB-281
           title: >-
-            Runs dispatch to the wrong agent: three conductors with divergent
+            Runs dispatch to the wrong agent: three runners with divergent
             agent configs
           status: idle
           priority: p1
@@ -31,7 +31,7 @@ props:
       dot: running
       cards:
         - identifier: BB-393
-          title: Conductor reap leaks worktree DDEV environments
+          title: Runner reap leaks worktree DDEV environments
           status: running
           priority: p1
           state: plan
@@ -243,14 +243,14 @@ slots:
         heading:
           - type: element
             tag: span
-            value: Active conductors
+            value: Active runners
         content:
           - type: component
             component: bb_theme:table
             props:
               columns:
                 - key: conductor
-                  label: Conductor
+                  label: Runner
                   row_header: true
                 - key: status
                   label: Status

@@ -39,7 +39,7 @@ Then('logout works from my account rail in {string}', async ({ page }, slug: str
   await expect(action(page, 'Workspace overview')).toHaveCount(0);
   const profile = await profileFrom(page, slug);
   const paths = [profile, `/user/${uid}/edit?workspace=${workspaceUuid(slug)}`];
-  if (slug === 'other') paths.push(`/user/${uid}/conductors`, `/user/${uid}/machines`);
+  if (slug === 'other') paths.push(`/user/${uid}/runners`, `/user/${uid}/machines`);
   for (const path of paths) {
     await page.goto(path);
     const logout = rail(page).getByRole('link', { name: 'Log out', exact: true });

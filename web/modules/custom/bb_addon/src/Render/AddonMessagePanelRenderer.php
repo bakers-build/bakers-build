@@ -72,7 +72,7 @@ final class AddonMessagePanelRenderer {
     $entry = $this->readModel->entry($ticket, $addon, $account);
     $build = [];
     if (!$online) {
-      $build['offline'] = $this->notice('warning', (string) $this->t('Conductor offline — messages are queued until it returns'));
+      $build['offline'] = $this->notice('warning', (string) $this->t('Runner offline — messages are queued until it returns'));
     }
     foreach ($entry['messages'] as $message) {
       if ($message['access_ok']) {

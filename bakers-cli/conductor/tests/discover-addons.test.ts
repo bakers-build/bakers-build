@@ -545,7 +545,7 @@ describe('AC-3: all shipped addons contribute via ./preset discovery', () => {
       bases,
     );
     expect(cmds.commands.map((c) => c.name)).toEqual([
-      'conductor',
+      'runner',
       'ui',
       'dropsh',
       'tools',

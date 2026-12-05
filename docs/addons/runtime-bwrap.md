@@ -15,7 +15,7 @@ the terminal. Machine scope only:
 
 ## Requirements
 
-Install `bwrap` on the conductor host and enable unprivileged user namespaces. Startup refuses
+Install `bwrap` on the runner host and enable unprivileged user namespaces. Startup refuses
 to run without namespace support. A Linux Coder workspace is supported;
 the outer container's security policy must allow nested namespaces. It does not
 need `socat`. Agent permissions remain unchanged; native sandbox mode needs its own tools and
@@ -44,7 +44,7 @@ its transcript to the worktree transcript directory. Explicit API credentials ov
 
 The workspace is a fresh [run clone](/provision/security/shared-settings#isolated-git-delivery) of the ticket
 branch at the worktree path, made at every run start. The run's Git directory, kept in the
-conductor's cache, is mounted as `.git`; the parent repository is absent. The option
+runner's cache, is mounted as `.git`; the parent repository is absent. The option
 `shared` adds the parent's `objects` read-only. `.bakers/` and the project's
 [`runtime.read_only`](/provision/security/shared-settings#host-executed-paths) paths are read-only.
 

@@ -1,6 +1,6 @@
 # bakers ui
 
-`bakers ui` is bakers.build's terminal cockpit: it opens on **My work**, your open assigned tickets, and adds projects, ticket lists, ticket and run detail and conductors, all against one control plane.
+`bakers ui` is bakers.build's terminal cockpit: it opens on **My work**, your open assigned tickets, and adds projects, ticket lists, ticket and run detail and runners, all against one control plane.
 
 This page covers how the cockpit connects and what each screen shows; a first walk-through is in [Terminal UI](/addons/bakers-ui/usage).
 
@@ -41,11 +41,11 @@ Navigation has six tab scopes. Tabbed screens show the bar for their current sco
 | Level | Tabs |
 |-------|------|
 | Root | **My work** · **Projects** · **Members** (workspace lead only) · **Machines** |
-| Project | **Overview** · **Tickets** · **Runs** · **Conductors** |
+| Project | **Overview** · **Tickets** · **Runs** · **Runners** |
 | Ticket | **Overview** · **Planning** · **History** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
 | Workspace member | **Overview** · **Tickets** · **Runs** |
-| Machine | **Overview** · **Conductors** |
-| Conductor | **Overview** · **Held work** · **Assigned** · **Log** |
+| Machine | **Overview** · **Runners** |
+| Runner | **Overview** · **Held work** · **Assigned** · **Log** |
 
 **A list only opens.** `Enter` (or a click) opens the row's own detail; no key acts on a row. The ticket **Addons** tab is the exception.
 
@@ -83,7 +83,7 @@ The project and member **Runs** tabs list runs, newest first, 20 per page; `Ente
 
 ### Editing a ticket
 
-On a ticket, `e` opens the `✎ Edit ticket` popup: assignee, conductor, estimate, spent, **Parent** and **Labels**. **Save** (`Ctrl+S`) never writes the state. A closed ticket's popup is read-only.
+On a ticket, `e` opens the `✎ Edit ticket` popup: assignee, runner, estimate, spent, **Parent** and **Labels**. **Save** (`Ctrl+S`) never writes the state. A closed ticket's popup is read-only.
 
 ### Cancelling and restarting
 
@@ -94,17 +94,17 @@ Each cancel or restart asks first in the same confirmation dialog. Its buttons *
 | `x` cancel ticket | Overview, Planning and History of a ticket that is neither `done`, `cancelled` nor closed | Writes only `state: cancelled`. |
 | `x` cancel run | Run detail, for a run in `claimed` or `running`, or the ticket's newest run when it failed | Sets that run to `cancelled`. |
 | `r` restart runs | Overview, Planning and History of an open ticket that is not frozen | Cancels the ticket's `claimed` or `running` runs and its newest run when that failed; the dialog names them, or says there is no run to restart. |
-| `r` restart runs | Overview of a machine you own, or of its conductor | Lists the tickets with such runs, all checked, frozen ones left out; OK cancels the runs of the checked tickets, noting `cancelled by <you>: Restart runs (<level> <name>)` in the error log, and each ticket gets one fresh run. Offline, cleanup and fresh runs follow its next start. |
+| `r` restart runs | Overview of a machine you own, or of its runner | Lists the tickets with such runs, all checked, frozen ones left out; OK cancels the runs of the checked tickets, noting `cancelled by <you>: Restart runs (<level> <name>)` in the error log, and each ticket gets one fresh run. Offline, cleanup and fresh runs follow its next start. |
 
 The dialogs list through `bakers_run_list` (`restartable`); Cancel run uses `bakers_run_cancel`, Restart runs `bakers_ticket_restart`, which restarts the checked tickets as they are at OK.
 
-## The conductor sections
+## The runner sections
 
-**Machines** lists your machines with status, active runs and conductor count; `Enter` opens the machine: **Overview** (the same facts and host key, `r` Restart runs for the owner) and **Conductors**.
+**Machines** lists your machines with status, active runs and runner count; `Enter` opens the machine: **Overview** (the same facts and host key, `r` Restart runs for the owner) and **Runners**.
 
-`Enter` on a Conductors row opens the conductor. Four tabs share one read of it:
+`Enter` on a Runners row opens the runner. Four tabs share one read of it:
 
-- **Overview**: status, last-seen age, Autostart, machine, project, workspace path, PID, and load `<current>/<max>` of the shared host budget. `s` starts and `x` stops a conductor of this machine (others are view-only); `r` restarts its runs for the machine's owner; `e` edits **Autostart** (owner).
+- **Overview**: status, last-seen age, Autostart, machine, project, workspace path, PID, and load `<current>/<max>` of the shared host budget. `s` starts and `x` stops a runner of this machine (others are view-only); `r` restarts its runs for the machine's owner; `e` edits **Autostart** (owner).
 - **Held work**: its runs in state `claimed` or `running`; `Enter` opens the run detail.
 - **Assigned**: its open tickets.
 - **Log**: the tail of its `log.txt` when this machine owns it, else a note that it runs on another machine.

@@ -1,6 +1,6 @@
 # Compatibility
 
-Where the CLI and the conductor run. Agents add their own limits ([isolation models](/agents/isolation-models)); runtime addons show their platforms on their page.
+Where the CLI and the runner run. Agents add their own limits ([isolation models](/agents/isolation-models)); runtime addons show their platforms on their page.
 
 | Platform | Status | Notes |
 |---|---|---|
@@ -11,7 +11,7 @@ Where the CLI and the conductor run. Agents add their own limits ([isolation mod
 
 ## Windows through WSL2 {#windows-through-wsl2}
 
-Checked in Ubuntu on Windows 11: CLI, conductor, herdr, Bubblewrap, Docker CE with DDEV, `bakers ports`, `bakers ui`. After these steps, follow [Get started](/get-started/) in a WSL terminal.
+Checked in Ubuntu on Windows 11: CLI, runner, herdr, Bubblewrap, Docker CE with DDEV, `bakers ports`, `bakers ui`. After these steps, follow [Get started](/get-started/) in a WSL terminal.
 
 ### 1. Install WSL2 and Ubuntu
 
@@ -50,14 +50,14 @@ Sign in to `bakers` and your agent again inside WSL; Windows sign-ins do not car
 
 Clone under your Linux home, never under `/mnt/c`: it is slow and only emulates file modes ([WSL file systems](https://learn.microsoft.com/en-us/windows/wsl/filesystems)).
 
-### 5. Run the conductor
+### 5. Run the runner
 
-- Keep a WSL terminal open: WSL stops the distribution, and the conductor, when the last one closes.
-- Start [herdr](/addons/herdr), if the project uses it, before the conductor; otherwise a claimed ticket fails with `server_not_running`.
-- After changing `machine.config.js`, run `bakers conductor stop`, then `start`.
+- Keep a WSL terminal open: WSL stops the distribution, and the runner, when the last one closes.
+- Start [herdr](/addons/herdr), if the project uses it, before the runner; otherwise a claimed ticket fails with `server_not_running`.
+- After changing `machine.config.js`, run `bakers runner stop`, then `start`.
 
 ### Not supported under WSL2
 
 - WSL1, and checkouts or `~/.bakers` under `/mnt/c`.
-- Windows-side executors driving the conductor: herdr.exe, desktop Orca, the Windows Rex client.
+- Windows-side executors driving the runner: herdr.exe, desktop Orca, the Windows Rex client.
 - Docker Desktop's WSL integration for the [Docker runtime](/addons/runtime-docker) and frp direct routing.

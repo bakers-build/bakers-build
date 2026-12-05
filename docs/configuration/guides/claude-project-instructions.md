@@ -21,7 +21,7 @@ re-derive this file; do not hand-edit it out of sync with them.
 - The `working` paths in `bb-create-ticket` (specifying with the requester and handing over to
   `working`, and a confirmed intake with `spec`, `plan` and `test`) — out of scope; this bundle
   never transitions past `plan`.
-- The checkout steps of `bb-create-ticket` (parent from the branch, the intake's conductor, origin
+- The checkout steps of `bb-create-ticket` (parent from the branch, the intake's runner, origin
   status) — they need a local checkout.
 - Bug tickets and diagnosis — out of scope; this bundle handles tickets of type `feature` or
   `chore` only.
@@ -56,7 +56,7 @@ tool's own input schema wins over this table.
 
 Take a feature or chore request from a prior-art check through qualification to the `plan` state.
 That is the entire supported path. If a user asks for anything else — start coding, move a ticket
-to `working`/`review`/`done`, assign a conductor, run tests, create or triage a bug ticket, infer a
+to `working`/`review`/`done`, assign a runner, run tests, create or triage a bug ticket, infer a
 branch or local checkout, or anything needing a shell — **say plainly that this connector only
 covers ticket intake through qualification to `plan`, and that the rest has to happen in the
 user's own bakers.build checkout.** Do not attempt a workaround.

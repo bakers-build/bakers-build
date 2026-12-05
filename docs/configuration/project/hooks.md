@@ -1,6 +1,6 @@
 # Lifecycle hook configuration
 
-Configure project preparation and cleanup in the top-level `hooks` object of the selected `.bakers/project.config.js` or a named variant `project.<name>.config.js`. This reference is for maintainers who already have a working conductor; [Add lifecycle hooks](/provision/add-lifecycle-hooks) explains the practical setup.
+Configure project preparation and cleanup in the top-level `hooks` object of the selected `.bakers/project.config.js` or a named variant `project.<name>.config.js`. This reference is for maintainers who already have a working runner; [Add lifecycle hooks](/provision/add-lifecycle-hooks) explains the practical setup.
 
 ## Configuration
 
@@ -18,7 +18,7 @@ hooks: {
 },
 ```
 
-These scripts are examples you must supply under `.bakers/scripts/`, including host-side helpers. Under an isolating runtime, every hook and provision command must begin with a script in a protected path, or the config fails to load; see [protect host-executed files](/provision/add-lifecycle-hooks#protect-host-executed-files). Commands run through `sh -c` in the ticket worktree with the conductor user's permissions. Tools must be on that process's `PATH`. Keep long-running servers out of blocking hooks. Hooks execute worktree code outside the agent sandbox: review that code before giving it credentials or host access.
+These scripts are examples you must supply under `.bakers/scripts/`, including host-side helpers. Under an isolating runtime, every hook and provision command must begin with a script in a protected path, or the config fails to load; see [protect host-executed files](/provision/add-lifecycle-hooks#protect-host-executed-files). Commands run through `sh -c` in the ticket worktree with the runner user's permissions. Tools must be on that process's `PATH`. Keep long-running servers out of blocking hooks. Hooks execute worktree code outside the agent sandbox: review that code before giving it credentials or host access.
 
 A selected variant is a complete file, not an overlay. Local values apply only through explicit JavaScript imports. The herdr addon's former `with.hooks` option is rejected; move commands to the top level. Addon listeners run before the project command, awaited in addon discovery order (children first). Listener failures do not skip later listeners or the command.
 
@@ -33,11 +33,11 @@ A selected variant is a complete file, not an overlay. Local values apply only t
 | `on_freeze` | Once when a poll sees the ticket [frozen](/get-started/daily-work/freeze-a-ticket), in its worktree on this machine | Stopping local services |
 | `on_resume` | Once when a poll sees it unfrozen | Restarting them |
 
-The successful preparation record survives conductor restarts and is cleared during cleanup. Changing the setup command alone does not invalidate it. A failed close write repeats `after_run`, so tolerate repetition. If the worktree directory is gone, `after_run` and `after_done` run nothing.
+The successful preparation record survives runner restarts and is cleared during cleanup. Changing the setup command alone does not invalidate it. A failed close write repeats `after_run`, so tolerate repetition. If the worktree directory is gone, `after_run` and `after_done` run nothing.
 
 ## Environment
 
-`after_create`, `before_run`, `on_freeze` and `on_resume` inherit the conductor's environment plus resolved run values. Dispatch hooks filter ticket variables through the selected agent's environment policy; freeze/resume hooks use the default deny list because they have no run agent. Reserved core names cannot be overridden:
+`after_create`, `before_run`, `on_freeze` and `on_resume` inherit the runner's environment plus resolved run values. Dispatch hooks filter ticket variables through the selected agent's environment policy; freeze/resume hooks use the default deny list because they have no run agent. Reserved core names cannot be overridden:
 
 | Variable | Value |
 |---|---|
@@ -57,7 +57,7 @@ The successful preparation record survives conductor restarts and is cleared dur
 | `BAKERS_WORKSPACE`, `BAKERS_WORKSPACE_ID` | Ticket workspace name and UUID, when known |
 | `BAKERS_WORKSPACE_IDS` | Comma-separated reachable workspace UUIDs |
 
-Optional values are omitted rather than empty. `after_run` rebuilds its context from the current ticket while keeping the run start state; if that read fails, listeners are skipped and the shell hook runs without the rebuilt variables. The `after_done` shell command receives only the inherited conductor environment, with no ticket/run variables injected. Store and validate a worktree-local resource identity for cleanup. Never log environment secrets.
+Optional values are omitted rather than empty. `after_run` rebuilds its context from the current ticket while keeping the run start state; if that read fails, listeners are skipped and the shell hook runs without the rebuilt variables. The `after_done` shell command receives only the inherited runner environment, with no ticket/run variables injected. Store and validate a worktree-local resource identity for cleanup. Never log environment secrets.
 
 ## Failure behavior
 
@@ -65,7 +65,7 @@ Lifecycle commands and listeners are best effort. Failures are logged (`lifecycl
 
 ## Provision on an agent's request
 
-`provision_up` never runs on its own. The conductor offers it to runs as the [tool](/addons/build/tools#shipped-tools) `provision_up(profile?)`, so a sandboxed agent can bring its environment up without trusting the runtime's CLI. An agent calls it before a check that needs a running environment, with the profile your `WORKFLOW.md` `bb-phase-provision` hint names. The value is one command string, or a map of profile names to commands. A profile's command is a string, or `{ command, description }`: the optional `description` is one line the tool definition lists as `- <profile>: <description>`, so the agent knows what each profile does without reading `WORKFLOW.md`. `description` needs bakers 0.13.0 or newer; older releases reject the object entry (`invalid_value hooks.provision_up`). Omitted means the tool is unavailable. With a string, `profile` is optional and ignored; with a map it must name a configured key. A missing or unknown profile fails. The agent picks a profile, never the command:
+`provision_up` never runs on its own. The runner offers it to runs as the [tool](/addons/build/tools#shipped-tools) `provision_up(profile?)`, so a sandboxed agent can bring its environment up without trusting the runtime's CLI. An agent calls it before a check that needs a running environment, with the profile your `WORKFLOW.md` `bb-phase-provision` hint names. The value is one command string, or a map of profile names to commands. A profile's command is a string, or `{ command, description }`: the optional `description` is one line the tool definition lists as `- <profile>: <description>`, so the agent knows what each profile does without reading `WORKFLOW.md`. `description` needs bakers 0.13.0 or newer; older releases reject the object entry (`invalid_value hooks.provision_up`). Omitted means the tool is unavailable. With a string, `profile` is optional and ignored; with a map it must name a configured key. A missing or unknown profile fails. The agent picks a profile, never the command:
 
 ```js
 hooks: {
@@ -81,7 +81,7 @@ hooks: {
 
 Agents call it whenever a check needs the environment, so make the command cheap to repeat.
 Keep profile dispatch and implementation in that fixed, protected script. Host-maintainer changes
-to its contents are read on the next invocation; existing profile commands in the conductor stay
+to its contents are read on the next invocation; existing profile commands in the runner stay
 unchanged. Adding profile names still changes the tool's configured profile list.
 
 The script follows this contract:
@@ -93,13 +93,13 @@ The script follows this contract:
 | missing, or running another profile | installs the requested profile, checks the URL and prints it |
 | failing to install, or its URL does not answer | exits non-zero with its output |
 
-The base URL *answers* when it returns an HTTP status below 500, so a site that fails with 500 is not ready. A profile that must start from a clean install every time, such as a disposable import check, gets its own key whose command always reinstalls (`test-fresh` above). The conductor runs the command as configured and checks nothing itself; a command that always reinstalls still works, it is only slower. A runtime addon's page may show one implementation.
+The base URL *answers* when it returns an HTTP status below 500, so a site that fails with 500 is not ready. A profile that must start from a clean install every time, such as a disposable import check, gets its own key whose command always reinstalls (`test-fresh` above). The runner runs the command as configured and checks nothing itself; a command that always reinstalls still works, it is only slower. A runtime addon's page may show one implementation.
 
-It runs through `sh -c` in the run's worktree with the inherited conductor environment plus `BAKERS_WORKTREE_PATH` and `BAKERS_RUNTIME_ISOLATES`, without injecting the run's other `BAKERS_*` or ticket variables. It outlives cancellation of the calling agent. Overlapping calls for the same worktree and command share the running process, even when different profile names select that command. A call after completion starts it again; different commands can run concurrently, so scripts must protect shared resources.
+It runs through `sh -c` in the run's worktree with the inherited runner environment plus `BAKERS_WORKTREE_PATH` and `BAKERS_RUNTIME_ISOLATES`, without injecting the run's other `BAKERS_*` or ticket variables. It outlives cancellation of the calling agent. Overlapping calls for the same worktree and command share the running process, even when different profile names select that command. A call after completion starts it again; different commands can run concurrently, so scripts must protect shared resources.
 
-At 30 minutes, ticket teardown or conductor shutdown, the conductor sends `SIGTERM` to the process group. It does not escalate to `SIGKILL`; commands must handle termination. The result retains the tail of combined stdout/stderr, capped at 65,536 string characters. A non-zero exit is a tool error. Unlike lifecycle hooks, the caller sees this failure directly. No profile runs automatically, and the conductor neither checks application health nor validates the printed URL.
+At 30 minutes, ticket teardown or runner shutdown, the runner sends `SIGTERM` to the process group. It does not escalate to `SIGKILL`; commands must handle termination. The result retains the tail of combined stdout/stderr, capped at 65,536 string characters. A non-zero exit is a tool error. Unlike lifecycle hooks, the caller sees this failure directly. No profile runs automatically, and the runner neither checks application health nor validates the printed URL.
 
-The first call on a new worktree can take minutes, and the call waits until the command ends. Agent harnesses cut MCP tool calls by default: Claude Code's HTTP MCP client after 60 seconds (the server entry's `timeout`, else `MCP_TOOL_TIMEOUT`), Codex after the server's `tool_timeout_sec` (60 seconds by default). bakers.build sets both for its `bakers` server at launch, past the 30-minute provision limit. The limit is the harness's, not the conductor's: a harness launched another way still cuts the call. After a client timeout the command keeps running; a new call with the same profile joins it and returns its result instead of starting the command again.
+The first call on a new worktree can take minutes, and the call waits until the command ends. Agent harnesses cut MCP tool calls by default: Claude Code's HTTP MCP client after 60 seconds (the server entry's `timeout`, else `MCP_TOOL_TIMEOUT`), Codex after the server's `tool_timeout_sec` (60 seconds by default). bakers.build sets both for its `bakers` server at launch, past the 30-minute provision limit. The limit is the harness's, not the runner's: a harness launched another way still cuts the call. After a client timeout the command keeps running; a new call with the same profile joins it and returns its result instead of starting the command again.
 
 ## Run a configured command
 

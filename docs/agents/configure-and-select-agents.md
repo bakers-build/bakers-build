@@ -57,9 +57,9 @@ export default {
 <span id="configure-a-plugin-and-give-it-an-alias"></span>
 <span id="add-a-route"></span>
 
-For a single agent, omit `reviewed`. Routes only choose agents; they neither pick a conductor nor move the ticket through its [workflow](/skills-and-workflows/workflow-reference).
+For a single agent, omit `reviewed`. Routes only choose agents; they neither pick a runner nor move the ticket through its [workflow](/skills-and-workflows/workflow-reference).
 
-**Before you start:** the harness program must be installed, on `PATH` and signed in as the conductor user ([harnesses](/agents/agent-policy-reference#harnesses)); enabling the addon does neither. Merge `addons` and `agents` into your existing file: keep the `machine_id` from `bakers init`, your label and other settings, and do not add a second `agents` key. Keep the file private and out of Git. Use the same catalog and routes on every machine that may run the ticket.
+**Before you start:** the harness program must be installed, on `PATH` and signed in as the runner user ([harnesses](/agents/agent-policy-reference#harnesses)); enabling the addon does neither. Merge `addons` and `agents` into your existing file: keep the `machine_id` from `bakers init`, your label and other settings, and do not add a second `agents` key. Keep the file private and out of Git. Use the same catalog and routes on every machine that may run the ticket.
 
 ### Inspect the catalog
 

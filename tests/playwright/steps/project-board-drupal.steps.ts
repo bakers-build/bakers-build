@@ -78,7 +78,7 @@ Then('the Board filter bar offers {string}', async ({ page }, controls: string) 
 // People are filtered by the Assignee avatars; a Conductor filter said the
 // same thing twice.
 Then('the Board shows no Conductor filter', async ({ page }) => {
-  await expect(active(page).getByLabel('Conductor', { exact: true })).toHaveCount(0);
+  await expect(active(page).getByLabel('Runner', { exact: true })).toHaveCount(0);
 });
 
 When('I search the Board for {string}', async ({ page }, text: string) => {
@@ -161,7 +161,7 @@ When('I open the world project Board in another browser session', async ({ page 
 });
 
 Then('the Active conductors are {string}', async ({ page }, note: string) => {
-  await expect(active(page).getByRole('heading', { name: 'Active conductors', exact: true })).toBeVisible();
+  await expect(active(page).getByRole('heading', { name: 'Active runners', exact: true })).toBeVisible();
   await expect(active(page).getByText(note, { exact: true })).toBeVisible();
 });
 

@@ -264,7 +264,7 @@ function renderPrompt(
 
 /**
  * A conductor's registration payload, built from its config: what the engine
- * heartbeats with, and what `oven start` registers before it spawns one.
+ * heartbeats with, and what `runner start` registers before it spawns one.
  * `conductor_name` is the variant (the config stem, derived through core's
  * own mapping), which the control plane matches a takeover on.
  */
@@ -459,7 +459,7 @@ export class Conductor {
       ),
     ];
     const registry = this.config.tools ?? (await loadTools([]));
-    // Runs closed while no server ran (`oven once`, a crash) lose their grant here.
+    // Runs closed while no server ran (`runner once`, a crash) lose their grant here.
     const openRuns = await this.remote.fetchActiveRuns(this.id).then(
       (runs) => runs.map((r) => r.runUuid),
       (err: unknown) => {
@@ -619,7 +619,7 @@ export class Conductor {
     }
     this.logger.info(
       { conductorId: this.id, uuid: this.uuid, project: this.config.project },
-      'conductor started',
+      'runner started',
     );
     try {
       await this.inboxAddons.register(this.id);
@@ -735,7 +735,7 @@ export class Conductor {
         machineLoad,
         capacity: maxParallel,
       },
-      'conductor tick',
+      'runner tick',
     );
     if (capacity && machineLoad > maxParallel) {
       // BB-464 D4: a breach is its own signal, not merely the reason no
@@ -2311,8 +2311,8 @@ export class Conductor {
     isolates: boolean,
   ): Promise<void> {
     const owner = t.conductorOwner
-      ? `conductor owner ${t.conductorOwner}`
-      : 'conductor owner unknown';
+      ? `runner owner ${t.conductorOwner}`
+      : 'runner owner unknown';
     try {
       await this.remote.appendRunNote(
         runUuid,
@@ -2411,7 +2411,7 @@ export class Conductor {
         // transition (see the note at the end of this method).
         this.logger.error(
           { conductorId: this.id, workspace: this.checkoutRoot },
-          'checkout is gone — stopping conductor instead of claiming runs it cannot dispatch',
+          'checkout is gone — stopping runner instead of claiming runs it cannot dispatch',
         );
         await this.queue.drain();
         return;

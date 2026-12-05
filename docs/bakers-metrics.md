@@ -26,14 +26,14 @@ timestamp); an absent key is the correct shape.
 | name                 | unit    | meaning                                                        | who writes it | when                          |
 |----------------------|---------|----------------------------------------------------------------|---------------|-------------------------------|
 | `ac_pass_rate`       | ratio   | fraction of acceptance criteria passing in the review fresh run | agent (review) | at review, from the AC matrix |
-| `review_bounces`     | count   | number of review→working loops before done                      | agent/conductor | incremented on each Not-OK bounce |
-| `time_to_done_h`     | h       | wall-clock hours from spec entry to done                       | conductor      | at done                       |
-| `rework_followups`   | count   | follow-up bugs that reference this ticket after done           | conductor/human | post-done, ongoing            |
-| `human_interventions`| count   | manual human corrections/edits per run on this ticket          | conductor/human | during/after a run            |
+| `review_bounces`     | count   | number of review→working loops before done                      | agent/runner | incremented on each Not-OK bounce |
+| `time_to_done_h`     | h       | wall-clock hours from spec entry to done                       | runner      | at done                       |
+| `rework_followups`   | count   | follow-up bugs that reference this ticket after done           | runner/human | post-done, ongoing            |
+| `human_interventions`| count   | manual human corrections/edits per run on this ticket          | runner/human | during/after a run            |
 
 ## Write paths
 
-- **Agent / conductor (session scope):** a JSON:API `PATCH` of `metrics` on an
+- **Agent / runner (session scope):** a JSON:API `PATCH` of `metrics` on an
   in-scope ticket — allowed with **no new permission** (a session write to an
   in-scope ticket already passes `BbTicketAccessControlHandler`; `metrics`
   falls through `checkFieldAccess`). Multi-value → **read-modify-write union**
@@ -57,7 +57,7 @@ later):
 
 ## Follow-up (out of scope for BB-172)
 
-- **Derivation/automation** of these metrics (the conductor/agent actually
+- **Derivation/automation** of these metrics (the runner/agent actually
   computing and writing `ac_pass_rate`, `review_bounces`, … at the right
   lifecycle point) is follow-up work; BB-172 ships the field, write path, and
   Views handlers only.

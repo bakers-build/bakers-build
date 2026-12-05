@@ -26,7 +26,7 @@ describe('conductor process host', () => {
     });
 
   describe('start', () => {
-    it('runs `bakers conductor start` in the conductor’s own workspace', async () => {
+    it('runs `bakers runner start` in the runner’s own workspace', async () => {
       const spawn = vi.fn();
       const h = host({ spawn });
 
@@ -39,7 +39,7 @@ describe('conductor process host', () => {
       expect(spawn).toHaveBeenCalledOnce();
       const call = spawn.mock.calls[0]?.[0];
       expect(call.command).toBe('bakers');
-      expect(call.args).toEqual(['conductor', 'start']);
+      expect(call.args).toEqual(['runner', 'start']);
       expect(call.cwd).toBe(WORKSPACE);
     });
 
@@ -284,9 +284,9 @@ describe('conductor process host', () => {
       ).rejects.toThrow(/ENOENT/);
     });
 
-    it('rejects with the last line a failing `conductor start` printed', async () => {
+    it('rejects with the last line a failing `runner start` printed', async () => {
       const script =
-        "console.log('starting'); console.log('failed to start conductor mid: exited with code 1 before its first heartbeat'); process.exit(1)";
+        "console.log('starting'); console.log('failed to start runner mid: exited with code 1 before its first heartbeat'); process.exit(1)";
       await expect(
         defaultSpawn({
           command: process.execPath,
@@ -295,7 +295,7 @@ describe('conductor process host', () => {
           env: process.env,
         }),
       ).rejects.toThrow(
-        /^failed to start conductor mid: exited with code 1 before its first heartbeat$/,
+        /^failed to start runner mid: exited with code 1 before its first heartbeat$/,
       );
     });
 
@@ -338,14 +338,14 @@ describe('conductor process host', () => {
         signal: vi.fn(() => ({
           ok: false as const,
           reason: 'stale-pid' as const,
-          message: 'pid 4242 is running something else, not a bakers conductor',
+          message: 'pid 4242 is running something else, not a bakers runner',
         })),
       });
 
       const out = await h.stop({ pid: 4242, hostKey: HOST_KEY });
 
       expect(out.ok).toBe(false);
-      expect(out.message).toContain('not a bakers conductor');
+      expect(out.message).toContain('not a bakers runner');
     });
 
     it('never spawns anything — a stop is a signal', async () => {

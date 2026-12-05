@@ -25,7 +25,7 @@ describe('the machine detail', () => {
   it('shows the machine on its Overview', async () => {
     const tui = await openWorkstation();
     expect(text(tui)).toContain('Status: online');
-    expect(text(tui)).toContain('Conductors: 1');
+    expect(text(tui)).toContain('Runners: 1');
     await quit(tui);
   });
 
@@ -71,7 +71,7 @@ describe('the machine detail', () => {
     await tui.press('\r');
     await settle();
     await tui.renderOnce();
-    expect(text(tui)).toContain('bakers.build conductor — north conductor');
+    expect(text(tui)).toContain('bakers.build runner — north conductor');
 
     await quit(tui);
   });

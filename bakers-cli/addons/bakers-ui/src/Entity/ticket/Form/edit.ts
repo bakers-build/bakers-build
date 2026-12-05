@@ -186,7 +186,7 @@ const declareEditForm = (savable: boolean) =>
     fields: (f) => [
       f.select('assignee', 'Assignee', { from: 'users', clearable: true }),
       f.multi('reviewers', 'Reviewers', { from: 'reviewers' }),
-      f.select('conductor', 'Conductor', {
+      f.select('conductor', 'Runner', {
         from: 'conductors',
         clearable: true,
       }),

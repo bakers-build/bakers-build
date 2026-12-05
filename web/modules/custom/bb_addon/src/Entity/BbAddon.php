@@ -75,7 +75,7 @@ final class BbAddon extends ContentEntityBase implements BbAddonInterface {
       ->setDescription(new TranslatableMarkup('SHA-256 of the stored definition.'))
       ->setSetting('max_length', 64);
     $fields['conductors'] = BaseFieldDefinition::create('entity_reference')
-      ->setLabel(new TranslatableMarkup('Conductors'))
+      ->setLabel(new TranslatableMarkup('Runners'))
       ->setSetting('target_type', 'bb_conductor')
       ->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED);
     $fields['created'] = BaseFieldDefinition::create('created')

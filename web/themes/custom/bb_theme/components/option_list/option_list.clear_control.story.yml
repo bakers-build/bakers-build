@@ -6,7 +6,7 @@ props:
   input_name: conductor
   clearable: true
   clear_control: true
-  clear_label: No conductor
+  clear_label: No runner
   clear_url: ''
   options:
     - value: '1'

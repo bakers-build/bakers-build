@@ -52,7 +52,7 @@ field_settings:
       module:
         - bb_core
   conductor_id:
-    label: Conductor
+    label: Runner
     datasource_id: 'entity:bb_ticket'
     property_path: conductor_id
     type: integer
@@ -60,7 +60,7 @@ field_settings:
       module:
         - bb_core
   conductor_owner_user_id:
-    label: 'Conductor owner'
+    label: 'Runner owner'
     datasource_id: 'entity:bb_ticket'
     property_path: 'conductor_id:entity:owner_user_id'
     type: integer

@@ -62,7 +62,7 @@ final class BbConductorActionForm extends EntityForm {
     $active = (bool) $conductor->get('active')->value;
     $available = self::mayChangeActivity($conductor);
     $question = match (TRUE) {
-      !$available => $this->t('This action is no longer available. The conductor shows its current state.'),
+      !$available => $this->t('This action is no longer available. The runner shows its current state.'),
       $active => $this->t('@conductor stops receiving new assignments and claims no work. Its eligible pending tickets are reassigned or cleared. Work already in flight is not cancelled.', ['@conductor' => $this->name()]),
       default => $this->t('@conductor can be assigned and claim work again. Tickets moved away while it was disabled stay where they are, and no process is started.', ['@conductor' => $this->name()]),
     };
@@ -92,7 +92,7 @@ final class BbConductorActionForm extends EntityForm {
     $form['actions']['bb_confirm'] = [
       '#type' => 'submit',
       '#name' => 'bb_confirm',
-      '#value' => $active ? $this->t('Disable conductor') : $this->t('Enable conductor'),
+      '#value' => $active ? $this->t('Disable runner') : $this->t('Enable runner'),
       '#bb_active' => !$active,
       '#bb_variant' => $active ? 'danger' : 'primary',
       '#theme_wrappers' => ['input__submit__bb_button'],
@@ -129,7 +129,7 @@ final class BbConductorActionForm extends EntityForm {
     $conductor = $this->entityTypeManager->getStorage('bb_conductor')->loadUnchanged($this->entity->id());
     if ($target === NULL || !$conductor instanceof BbConductorInterface
       || (bool) $conductor->get('active')->value === $target || !self::mayChangeActivity($conductor)) {
-      $this->messenger()->addError($this->t('This action is no longer available. The conductor shows its current state.'));
+      $this->messenger()->addError($this->t('This action is no longer available. The runner shows its current state.'));
       $this->respondAtReturnUrl($form_state);
       return;
     }
@@ -139,7 +139,7 @@ final class BbConductorActionForm extends EntityForm {
     $violations = $conductor->validate();
     $violations->filterByFields(array_diff(array_keys($conductor->getFieldDefinitions()), ['active']));
     if (count($violations) > 0) {
-      $this->messenger()->addError($this->t('The conductor could not be saved. It shows its last saved state.'));
+      $this->messenger()->addError($this->t('The runner could not be saved. It shows its last saved state.'));
       $this->respondAtReturnUrl($form_state);
       return;
     }

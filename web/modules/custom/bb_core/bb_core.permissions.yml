@@ -6,8 +6,8 @@ write bakers via session scope:
   description: 'Agent and human-assist sessions: update the claimed ticket and its sub-tickets, create sub-tickets, log footprints.'
   restrict access: true
 register bakers conductor:
-  title: 'Register and heartbeat own bakers.build conductor nodes'
-  description: 'Create conductor registrations owned by the account; update own registrations; renew and release own runs.'
+  title: 'Register and heartbeat own bakers.build runner nodes'
+  description: 'Create runner registrations owned by the account; update own registrations; renew and release own runs.'
   restrict access: true
 claim bakers tickets:
   title: 'Claim dispatchable bakers.build tickets'

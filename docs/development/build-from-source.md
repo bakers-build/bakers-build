@@ -52,7 +52,7 @@ pnpm install && pnpm -r run build
 
 1. **Prerequisites.** It checks that pnpm exists and that Node is 20.19 or later.
 2. **Install.** It runs `pnpm install --config.minimumReleaseAge=0` in `bakers-cli/`. The flag avoids the workspace's supply-chain age policy, which would fail a plain install on a fresh tree.
-3. **Build.** It calls `tsc` for each package in dependency order: `core`, then `conductor`, then every folder under `addons/`, then `ui`, then `host`. The conductor comes before the addons because every conductor addon imports its contract. The addon `workspace-git` is forced first because `herdr` depends on it.
+3. **Build.** It calls `tsc` for each package in dependency order: `core`, then `conductor`, then every folder under `addons/`, then `ui`, then `host`. The runner comes before the addons because every runner addon imports its contract. The addon `workspace-git` is forced first because `herdr` depends on it.
 4. **Resolution farm.** It links every package into the repository's `node_modules/@bakers-build/` under its real package name, and the `@dropsh/*` packages beside it, so a `.bakers/project.config.js` can resolve its bare imports.
 5. **PATH shim.** It copies `bakers-cli/templates/bakers.pathshim.sh` to `~/.local/bin/bakers`. This writes outside the repository. A different `bakers` already there is left untouched and the script prints the command that replaces it.
 6. **herdr plugin.** When `herdr` is on the PATH it links the repository's `spiceedit` plugin. This is best effort and never fails the bootstrap.
@@ -63,7 +63,7 @@ pnpm install && pnpm -r run build
 ```
 bakers-cli/
   core/        @bakers-build/core       surface-agnostic kernel, no @bakers-ai dependency
-  conductor/   @bakers-build/conductor  run engine, the conductor command, the conductor contract
+  runner/   @bakers-build/conductor  run engine, the runner command, the runner contract
   ui/          @bakers-build/ui         the bakers ui command
   host/        @bakers-build/bakers       the bakers binary, config, init, update, validate
   addons/*     @bakers-build/addon-*    one package per addon
@@ -102,7 +102,7 @@ Run these from `bakers-cli/`.
 | `pnpm run test:vitest` | Unit tests of every package under `*/tests/` |
 | `pnpm run test:tui` | Terminal UI tests of `bakers ui`, run with bun |
 | `pnpm test` | Both of the above |
-| `pnpm run test:integration` | The conductor integration tests, strictly one file at a time |
+| `pnpm run test:integration` | The runner integration tests, strictly one file at a time |
 | `pnpm lint` | The Biome check |
 | `pnpm run typecheck` | Builds every package, then type-checks it |
 

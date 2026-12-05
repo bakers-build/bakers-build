@@ -10,7 +10,7 @@ Choose which ticket events bakers.build mails you about. Nothing is sent until y
 
    | Event | Mailed when |
    |---|---|
-   | **Ticket assigned** | You become the assignee of a ticket, when it is created or later, also when bakers.build takes the assignee over from a conductor's owner |
+   | **Ticket assigned** | You become the assignee of a ticket, when it is created or later, also when bakers.build takes the assignee over from a runner's owner |
    | **Review requested** | Someone adds you to a ticket's **Reviewers** |
    | **Review completed** | A reviewer you added submits their review. If nobody added that reviewer, the ticket's assignee is told. |
 

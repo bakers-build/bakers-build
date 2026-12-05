@@ -140,7 +140,7 @@ final class RestartRunsTest extends ClaimKernelTestBase {
     self::assertSame('claimed', $this->reloadRun($left_out)->getRunState());
     self::assertSame('working', $this->reloadTicket($active_ticket)->getState()->getId());
     self::assertFalse($breaker->isTripped($this->reloadTicket($parked)));
-    self::assertSame('Restart runs (conductor node-base)', TicketInterventions::restartReason($this->conductor));
+    self::assertSame('Restart runs (runner node-base)', TicketInterventions::restartReason($this->conductor));
     self::assertSame('Restart runs (ticket ' . $parked->getIdentifier() . ')', TicketInterventions::restartReason($parked));
   }
 

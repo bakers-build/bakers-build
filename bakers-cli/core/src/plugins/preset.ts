@@ -50,7 +50,7 @@ export interface CommandDescriptor {
   export?: string;
   /** Keep dispatch available while omitting the command from help. */
   hidden?: boolean;
-  /** Hidden alternative names that run this command (`oven` → `conductor`). */
+  /** Hidden alternative names that run this command (`conductor` → `runner`). */
   aliases?: string[];
   /** `bakers help <name>` runs `bakers <name> --help`, for plugins that render their own help. */
   forwardHelp?: boolean;

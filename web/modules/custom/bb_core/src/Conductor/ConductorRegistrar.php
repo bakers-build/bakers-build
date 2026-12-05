@@ -105,7 +105,7 @@ final class ConductorRegistrar {
     $lock_name = 'bb_conductor_register:' . $conductorId;
     if (!$this->lock->acquire($lock_name)
       && ($this->lock->wait($lock_name, 5) || !$this->lock->acquire($lock_name))) {
-      throw new ConflictHttpException(sprintf('Conductor "%s" is being registered concurrently; retry.', $conductorId));
+      throw new ConflictHttpException(sprintf('Runner "%s" is being registered concurrently; retry.', $conductorId));
     }
     try {
       return $step();
@@ -232,7 +232,7 @@ final class ConductorRegistrar {
     $bound = $existing->getMachine();
     if ($bound !== NULL && (string) $bound->get('host_key')->value !== $hostKey) {
       throw new UnprocessableEntityHttpException(sprintf(
-        'Conductor "%s" is bound to another machine; register this machine with another conductor id.',
+        'Runner "%s" is bound to another machine; register this machine with another runner id.',
         $existing->get('conductor_id')->value,
       ));
     }
@@ -295,7 +295,7 @@ final class ConductorRegistrar {
     ] + $this->optionalConductorValues($attrs);
     $conductor = $this->entityTypeManager->getStorage('bb_conductor')->create($values);
     if (!$conductor instanceof BbConductorInterface) {
-      throw new UnprocessableEntityHttpException('Could not create conductor.');
+      throw new UnprocessableEntityHttpException('Could not create runner.');
     }
     return $conductor;
   }

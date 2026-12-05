@@ -26,7 +26,7 @@ final class TicketInspectorRows extends InspectorRows {
     'stall_reason' => 'Stall',
     'assignee_user_id' => 'Assignee',
     'reviewers' => 'Reviewers',
-    'conductor_id' => 'Conductor',
+    'conductor_id' => 'Runner',
     'priority' => 'Priority',
     'ticket_type' => 'Type',
     'recipe' => 'Recipe',

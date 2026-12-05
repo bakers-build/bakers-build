@@ -42,7 +42,7 @@ vi.mock('dropsh', async (orig) => {
 const CHANGED = '/project/.bakers/conductor.config.local.js';
 
 /**
- * `oven start --foreground` restarts itself when a loaded file changes: a
+ * `runner start --foreground` restarts itself when a loaded file changes: a
  * passing config check drains the loop like SIGTERM, keeps the conductor
  * online and replaces the process in place; a failing one keeps it running.
  */
@@ -97,7 +97,7 @@ describe('bakers conductor start --foreground self-restart', () => {
       ...process.argv.slice(1),
     ]);
     expect(log()).toContain(`${CHANGED} changed; checking config`);
-    expect(log()).toContain('config check passed; restarting conductor');
+    expect(log()).toContain('config check passed; restarting runner');
   });
 
   /** The daemon state file names a live pid: this test process. */
@@ -193,9 +193,7 @@ describe('bakers conductor start --foreground self-restart', () => {
 
     expect(h.checks).toBe(2);
     expect(remote.ticks).toBeGreaterThanOrEqual(3);
-    expect(log()).toContain(
-      'config check failed; keeping the running conductor',
-    );
+    expect(log()).toContain('config check failed; keeping the running runner');
     expect(log()).toContain('SyntaxError: Unexpected token }');
     expect(h.execve).toHaveBeenCalledTimes(1);
   });
@@ -392,7 +390,7 @@ describe('bakers conductor start --foreground self-restart', () => {
 
     await h.run();
 
-    expect(log()).toContain('config check passed; restarting conductor');
+    expect(log()).toContain('config check passed; restarting runner');
     expect(h.execve).toHaveBeenCalledTimes(1);
   });
 
@@ -508,7 +506,7 @@ describe('bakers conductor start --foreground self-restart', () => {
 
       expect(h.execve).not.toHaveBeenCalled();
       expect(log()).toContain(
-        `${layered()}: line 1: expected KEY=value; keeping the running conductor on its last good secrets`,
+        `${layered()}: line 1: expected KEY=value; keeping the running runner on its last good secrets`,
       );
       expect(log()).not.toContain(NEW);
     });
@@ -565,7 +563,7 @@ describe('bakers conductor start --foreground self-restart', () => {
       expect(h.execve).toHaveBeenCalledTimes(1);
       expect(h.checks).toBe(0);
       expect(remote.statusWrites).toEqual([]);
-      expect(log()).toContain('secrets file changed; restarting conductor');
+      expect(log()).toContain('secrets file changed; restarting runner');
       expect(log()).not.toContain(OLD);
       expect(log()).not.toContain(NEW);
     });
@@ -593,7 +591,7 @@ describe('bakers conductor start --foreground self-restart', () => {
 
       expect(remote.ticks).toBeGreaterThanOrEqual(5);
       expect(h.execve).toHaveBeenCalledTimes(1);
-      const kept = 'keeping the running conductor on its last good secrets';
+      const kept = 'keeping the running runner on its last good secrets';
       expect(log()).toContain(
         `${secrets}: line 1: expected KEY=value; ${kept}`,
       );
@@ -618,7 +616,7 @@ describe('bakers conductor start --foreground self-restart', () => {
 
       expect(h.execve).not.toHaveBeenCalled();
       expect(log()).toContain(
-        'keeping the running conductor on its last good secrets',
+        'keeping the running runner on its last good secrets',
       );
     });
 
@@ -665,7 +663,7 @@ describe('bakers conductor start --foreground self-restart', () => {
 
       expect(h.execve).not.toHaveBeenCalled();
       expect(log()).toContain(
-        'keeping the running conductor on its last good secrets',
+        'keeping the running runner on its last good secrets',
       );
     });
 
@@ -765,7 +763,7 @@ describe('bakers conductor start --foreground self-restart', () => {
       expect(calls).toEqual(['migrate', 'check', 'execve']);
       expect(remote.statusWrites).toEqual([]);
       expect(log()).toContain(`CLI version changed ${START} → 99.0.0`);
-      expect(log()).toContain('config check passed; restarting conductor');
+      expect(log()).toContain('config check passed; restarting runner');
     });
 
     function watch(
@@ -819,10 +817,10 @@ describe('bakers conductor start --foreground self-restart', () => {
       expect(counts.check).toBe(0);
       expect(h.execve).not.toHaveBeenCalled();
       expect(log()).toContain(
-        `config upgrade failed; keeping the running conductor on ${START}: schema 7 unknown`,
+        `config upgrade failed; keeping the running runner on ${START}: schema 7 unknown`,
       );
       expect(log()).toContain(
-        'Recover with `bakers config upgrade --scope all --yes`, then `bakers oven start --force`',
+        'Recover with `bakers config upgrade --scope all --yes`, then `bakers runner start --force`',
       );
     });
 
@@ -834,7 +832,7 @@ describe('bakers conductor start --foreground self-restart', () => {
       expect(counts).toEqual({ migrate: 1, check: 1 });
       expect(h.execve).not.toHaveBeenCalled();
       expect(log()).toContain(
-        `config check failed; keeping the running conductor on ${START}: SyntaxError`,
+        `config check failed; keeping the running runner on ${START}: SyntaxError`,
       );
     });
 
@@ -899,7 +897,7 @@ describe('bakers conductor start --foreground self-restart', () => {
           ...extra,
         };
         await buildConductorProgram(deps).parseAsync(
-          ['conductor', 'start', '--foreground', '--no-update-check'],
+          ['runner', 'start', '--foreground', '--no-update-check'],
           { from: 'user' },
         );
       },

@@ -74,7 +74,7 @@ export function createOrcaExec(bin = 'orca'): OrcaExec {
 /**
  * Fail fast when no Orca runtime answers on this machine. `orca status` never
  * fails itself, so `runtime.reachable` is the signal. Orca is never started
- * implicitly: on a headless oven host `orca open` would launch a desktop app.
+ * implicitly: on a headless runner host `orca open` would launch a desktop app.
  */
 export async function assertOrcaReachable(orca: OrcaExec): Promise<void> {
   const status = await orca(['status']);

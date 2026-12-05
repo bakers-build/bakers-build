@@ -272,7 +272,7 @@ describe('ticket tab behaviour before the screen-per-tab migration', () => {
       Assignment
       Unassigned.
       Reviewers: —
-      No conductor.
+      No runner.
 
       Time
       No estimate and no accounted time.

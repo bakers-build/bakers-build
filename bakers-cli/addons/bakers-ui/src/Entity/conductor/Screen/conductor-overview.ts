@@ -23,7 +23,7 @@ import { restartRunsRequest } from './restart-runs.js';
 export function conductorTitle(
   detail: Pick<ConductorDetail, 'label'> | undefined,
 ): string {
-  return `bakers.build conductor — ${detail?.label ?? ''}`;
+  return `bakers.build runner — ${detail?.label ?? ''}`;
 }
 
 /**
@@ -99,7 +99,7 @@ export class ConductorOverviewScreen extends AsyncScreen<ConductorDetail> {
   }
 
   protected renderLoading(): string[] {
-    return ['Loading conductor…'];
+    return ['Loading runner…'];
   }
 
   protected renderReady(

@@ -363,7 +363,7 @@ final class ProjectBoardFacetsTest extends KernelTestBase {
     $working = $this->ticket(NULL, 'coding', $this->bob);
     $working->set('title', 'needle in the working column')->save();
     $backlog = $this->ticket(NULL, 'coding', NULL);
-    $backlog->set('title', 'needle without a conductor')->set('conductor_id', NULL)->save();
+    $backlog->set('title', 'needle without a runner')->set('conductor_id', NULL)->save();
     $this->index();
 
     $words = ['search' => 'needle'];

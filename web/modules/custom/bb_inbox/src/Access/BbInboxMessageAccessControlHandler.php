@@ -104,7 +104,7 @@ final class BbInboxMessageAccessControlHandler extends EntityAccessControlHandle
     if ($this->ownsConductor($message, $account)) {
       return AccessResult::allowed()->cachePerUser()->addCacheTags(['og_membership_list'])->addCacheableDependency($message);
     }
-    return AccessResult::forbidden('Only the requester or the processing conductor owner may view this message.')
+    return AccessResult::forbidden('Only the requester or the processing runner owner may view this message.')
       ->cachePerUser()
       ->addCacheTags(['og_membership_list'])
       ->addCacheableDependency($message);

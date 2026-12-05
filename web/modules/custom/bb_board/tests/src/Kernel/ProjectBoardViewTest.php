@@ -484,8 +484,8 @@ final class ProjectBoardViewTest extends KernelTestBase {
     $filtered = $this->page(['priority' => ['1']]);
 
     $active = [(string) $this->fixture('a', 'bb_conductor')->label()];
-    self::assertMatchesRegularExpression('/Active conductors not affected by ticket filters ' . preg_quote($active[0], '/') . '/', $this->text($plain));
-    $heading = (new Crawler($plain))->filter('h2[data-zone-heading]')->reduce(static fn (Crawler $h2): bool => trim($h2->text()) === 'Active conductors');
+    self::assertMatchesRegularExpression('/Active runners not affected by ticket filters ' . preg_quote($active[0], '/') . '/', $this->text($plain));
+    $heading = (new Crawler($plain))->filter('h2[data-zone-heading]')->reduce(static fn (Crawler $h2): bool => trim($h2->text()) === 'Active runners');
     $note = $heading->nextAll()->filter('p')->each(static fn (Crawler $p): string => trim($p->text()));
     self::assertSame(['not affected by ticket filters'], $note, 'The note is the zone description.');
     self::assertSame(1, substr_count($plain, 'not affected by ticket filters'));

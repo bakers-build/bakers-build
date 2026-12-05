@@ -176,5 +176,5 @@ slots:
                 - type: "component"
                   component: "bb_theme:text"
                   props:
-                    text: "No conductor in this workspace"
+                    text: "No runner in this workspace"
                     as: "span"

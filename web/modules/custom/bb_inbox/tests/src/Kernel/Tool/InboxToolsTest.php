@@ -85,7 +85,7 @@ final class InboxToolsTest extends KernelTestBase {
     $this->assertFailure($send($this->outsider, 'test.echo'), 'is not readable');
 
     $this->ticket->set('conductor_id', NULL)->save();
-    $this->assertFailure($send($this->guest, 'test.echo'), 'has no conductor');
+    $this->assertFailure($send($this->guest, 'test.echo'), 'has no runner');
   }
 
   /**

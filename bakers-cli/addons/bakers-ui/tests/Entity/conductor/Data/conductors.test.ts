@@ -544,7 +544,7 @@ const conductorRowText = (
   over: Partial<ConductorListContext> = {},
   id = 'c-1',
 ): string => {
-  const node = nodeById(conductorTree(rowsIn, over), `conductor-row-${id}`);
+  const node = nodeById(conductorTree(rowsIn, over), `runner-row-${id}`);
   if (!node) throw new Error(`no row for ${id}`);
   return cellValues(node).join(' ');
 };
@@ -584,8 +584,8 @@ it('BB-450 D13: the project-scoped table drops PROJECT and keeps the other eight
 
 it('says so plainly when there is nothing to show', () => {
   const empty = conductorTree([]);
-  expect(cellValues(empty)).toContain('No conductors on this control plane.');
-  expect(idsOf(empty)).toContain('conductor-empty');
+  expect(cellValues(empty)).toContain('No runners on this control plane.');
+  expect(idsOf(empty)).toContain('runner-empty');
 });
 
 it('renders the columns an operator needs', () => {
@@ -610,7 +610,7 @@ it('draws the inactive marker whole in the STATUS cell', () => {
     conductorTree([
       { ...CONDUCTOR_ROW, active: false, derivedStatus: 'offline' },
     ]),
-    'conductor-row-c-1',
+    'runner-row-c-1',
   );
   if (!node) throw new Error('no row for c-1');
   const statusCell = cellValues(node)[3];
@@ -671,11 +671,11 @@ it('renders the machine label as its own column, beside the label', () => {
     { ...CONDUCTOR_ROW, label: 'framework', machineLabel: 'cw-laptop' },
   ]);
 
+  expect(cellValues(nodeById(tree, 'runner-cell-c-1-name') as VNode)).toEqual([
+    'framework',
+  ]);
   expect(
-    cellValues(nodeById(tree, 'conductor-cell-c-1-name') as VNode),
-  ).toEqual(['framework']);
-  expect(
-    cellValues(nodeById(tree, 'conductor-cell-c-1-machine') as VNode),
+    cellValues(nodeById(tree, 'runner-cell-c-1-machine') as VNode),
     // BB-345 — the leading blank is the column SEPARATOR, which is a column of
     // this cell now rather than the row's Yoga gap, so that a selected row's
     // highlight can paint it. MACHINE is the second column, so it carries one.
@@ -731,11 +731,11 @@ it('keys each row on the conductor, not on its position', () => {
     ]),
   );
 
-  expect(ids.filter((id) => id.startsWith('conductor-row-'))).toEqual([
-    'conductor-row-zeta',
-    'conductor-row-alpha',
+  expect(ids.filter((id) => id.startsWith('runner-row-'))).toEqual([
+    'runner-row-zeta',
+    'runner-row-alpha',
   ]);
-  expect(ids).toContain('conductor-cell-alpha-status');
+  expect(ids).toContain('runner-cell-alpha-status');
 });
 
 describe('toConductor owner (BB-460 D8)', () => {

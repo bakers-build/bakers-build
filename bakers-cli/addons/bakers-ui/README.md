@@ -15,11 +15,11 @@ tab navigation.
 | Level | Screens | Tabs |
 |-------|---------|------|
 | Root | Personal work, projects, machines, and workspace members for leads | **My work** · **Projects** · **Members** (workspace lead only) · **Machines** |
-| Project | Project-scoped screens | **Overview** · **Tickets** · **Runs** · **Conductors** |
+| Project | Project-scoped screens | **Overview** · **Tickets** · **Runs** · **Runners** |
 | Ticket | Independent ticket screens | **Overview** · **Planning** · **History** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
 | Workspace member | A selected workspace member, for workspace leads only | **Overview** · **Tickets** · **Runs** |
-| Machine | A selected machine, reached with Enter from Machines | **Overview** · **Conductors** |
-| Conductor | A selected conductor, reached with Enter from any Conductors list (a machine's, or a project's) | **Overview** · **Held work** · **Assigned** · **Log** |
+| Machine | A selected machine, reached with Enter from Machines | **Overview** · **Runners** |
+| Runner | A selected runner, reached with Enter from any Runners list (a machine's, or a project's) | **Overview** · **Held work** · **Assigned** · **Log** |
 | — | Run detail | none — `Esc` returns to the preceding screen |
 
 Built-in and addon tabs are derived from the same route registry. Addons can
@@ -70,7 +70,7 @@ Projects a click at the column where the project bar's `Runs` would sit is inert
 because that bar is not there. On the ticket screen the same column may fall inside ` Runs `, opening that tab, but still reaches no project screen.
 
 Every project tab is **project-scoped**, so open a project first. The project
-Conductors tab lists that project's conductors. Only registered screens appear
+Runners tab lists that project's runners. Only registered screens appear
 in a tab bar.
 
 The root **Members** tab is registered only for a confirmed workspace lead; its
@@ -79,10 +79,10 @@ member routes use workspace-wide user lists.
 ## Screens & keys
 
 **A list only opens.** On every list screen `Enter` (or a click) opens the row's own detail: a
-ticket row its ticket, a run row its run detail, a machine row its machine, a conductor row its
-conductor. No key acts on a row. List-level controls stay: filters, search, paging, `R` reload and
+ticket row its ticket, a run row its run detail, a machine row its machine, a runner row its
+runner. No key acts on a row. List-level controls stay: filters, search, paging, `R` reload and
 `W` workspace. The actions live on the detail screens: `e`, `y`/`Y`, `x`, `r` and `f` on a ticket,
-`x` on a run detail, `r` on a machine's Overview, `e`/`r`/`s`/`x` on a conductor's Overview. The ticket
+`x` on a run detail, `r` on a machine's Overview, `e`/`r`/`s`/`x` on a runner's Overview. The ticket
 **Addons** tab is the one exception: its rows are the actions.
 
 | Screen | Keys |
@@ -90,13 +90,13 @@ conductor. No key acts on a row. List-level controls stay: filters, search, pagi
 | Workspace Members | `↑↓` select · `Enter` open member · `Tab`/`Shift-Tab` cycle tabs · `q` quit |
 | Projects | `↑↓` select · `Enter` open project · `Tab`/`Shift-Tab` cycle tabs · `q` quit |
 | Project | `↑↓` select · `Enter` open ticket · `Tab`/`Shift-Tab` cycle tabs · `/` search · `s` status filter · `t` type filter · `p` parent filter · `x` closed filter · `c` clear · `R` reload · `←`/`→` previous/next page · `Esc` back |
-| Ticket | `Tab`/`Shift-Tab` switch section · `↑↓`/`jk` move between the section's entries — Overview, Planning and History select, one per run on Runs — and fall through to the body scroll at either end · `PgUp`/`PgDn` page the ticket body when no modal is open · `g`/`G` first/last entry · `Enter`/`Space` expand the selected entry · `Enter` on a run row opens its run detail · `e` edit ticket (assignee · conductor · estimate/spent · parent · labels) · `y`/`Y` copy the identifier/link · `x` cancel the ticket (Overview, Planning, History) · `r` restart runs of an open, unfrozen ticket · each cancel and restart asks in a confirmation dialog with **Confirm** and **Close** buttons, **OK** and **Cancel** for Restart runs (`←→`/`Tab` button · `Enter` press · `Esc` close, writes nothing) · `Esc` back |
+| Ticket | `Tab`/`Shift-Tab` switch section · `↑↓`/`jk` move between the section's entries — Overview, Planning and History select, one per run on Runs — and fall through to the body scroll at either end · `PgUp`/`PgDn` page the ticket body when no modal is open · `g`/`G` first/last entry · `Enter`/`Space` expand the selected entry · `Enter` on a run row opens its run detail · `e` edit ticket (assignee · runner · estimate/spent · parent · labels) · `y`/`Y` copy the identifier/link · `x` cancel the ticket (Overview, Planning, History) · `r` restart runs of an open, unfrozen ticket · each cancel and restart asks in a confirmation dialog with **Confirm** and **Close** buttons, **OK** and **Cancel** for Restart runs (`←→`/`Tab` button · `Enter` press · `Esc` close, writes nothing) · `Esc` back |
 | Run detail | `↑↓` scroll · `x` cancel a claimed or running run, or the ticket's newest failed run (confirmation dialog) · `Esc` back to the screen it was opened from · `q` quit |
 | Runs | `↑↓` select · `Enter` open the run detail · `Tab`/`Shift-Tab` cycle tabs · `x` closed filter · `R` reload · `←`/`→` previous/next page · `Esc` back |
 | Machines | `↑↓` select · `Enter` open the machine · `Tab`/`Shift-Tab` cycle tabs · `R` reload |
-| Machine | Overview: `r` restart the runs of a machine you own (confirmation dialog) · Conductors: `↑↓` select · `Enter` open the conductor · `m` mine · `c` clear · `Tab`/`Shift-Tab` switch tab · `R` reload · `Esc` back |
-| Conductors | `↑↓` select · `Enter` open the conductor · `m` mine · `c` clear · `R` reload · `←`/`→` previous/next page · `Esc` back |
-| Conductor | Overview: `e` edit autostart of a conductor you own (`←→` on/off · `Ctrl+S` save · `Esc` close, writes nothing) · `s` start and `x` stop a conductor of this machine · `r` restart the runs of a conductor whose machine you own (confirmation dialog) · each reloads the Overview · Held work: `Enter` open the run detail · `Tab`/`Shift-Tab` switch tab · `Esc` back |
+| Machine | Overview: `r` restart the runs of a machine you own (confirmation dialog) · Runners: `↑↓` select · `Enter` open the runner · `m` mine · `c` clear · `Tab`/`Shift-Tab` switch tab · `R` reload · `Esc` back |
+| Runners | `↑↓` select · `Enter` open the runner · `m` mine · `c` clear · `R` reload · `←`/`→` previous/next page · `Esc` back |
+| Runner | Overview: `e` edit autostart of a runner you own (`←→` on/off · `Ctrl+S` save · `Esc` close, writes nothing) · `s` start and `x` stop a runner of this machine · `r` restart the runs of a runner whose machine you own (confirmation dialog) · each reloads the Overview · Held work: `Enter` open the run detail · `Tab`/`Shift-Tab` switch tab · `Esc` back |
 
 ### Auto-refresh (`.bakers/ui-refresh`)
 
@@ -116,10 +116,10 @@ it pauses for one window. A screen that declares no reload — including forms, 
 popups — is not reloaded, and a bump is not remembered for later. Piped runs build no watcher, nor does
 a cockpit without a resolved project `.bakers/` directory. The transient signal file is git-ignored.
 
-The conductor touches it in the checkout when a run is claimed. It touches it in the checkout and in
+The runner touches it in the checkout when a run is claimed. It touches it in the checkout and in
 the run's worktree when a run starts, fails or is finalised, and after a run's agent writes a ticket
-through the conductor's tools. Changes
-made on the web, on another machine or by a remote conductor still need `R`; there is no polling.
+through the runner's tools. Changes
+made on the web, on another machine or by a remote runner still need `R`; there is no polling.
 
 `Tab`/`Shift+Tab` mean two different things, and which one you get depends on
 what is on screen. On a **screen** they cycle that level's tab bar, as the rows
@@ -135,7 +135,7 @@ outside the surface that needed the key. A modal form has no tab bar of its own,
 so nothing is shadowed; the tab bar belongs to the screen underneath and comes
 back when the form closes.
 
-The `✎ Edit ticket` popup edits assignee, conductor, estimate, spent, **Parent**
+The `✎ Edit ticket` popup edits assignee, runner, estimate, spent, **Parent**
 (project-scoped autocomplete, clearable, never offering the open ticket as its
 own parent), **Type** and **Recipe** (clearable single selects from the `type` /
 `recipe` vocabularies) and **Labels** (multi-select from `label`). Ordinary **Save**
@@ -176,7 +176,7 @@ Collapsed it uses the same **short summary** of its text: leading blank lines an
 leading ATX headings (`## Context`, which every bakers.build body opens with) are skipped,
 the run of consecutive non-empty lines that follows is taken, and it is capped at
 **5 parsed lines**, then an explicit `… +N more lines` marker when more remains.
-Technical details (branch, conductor, time, environments — not the assignee) starts
+Technical details (branch, runner, time, environments — not the assignee) starts
 collapsed. Nonempty result **links** sit between Description and Technical details;
 empty links are omitted. The **parent** and **related** links are shown in the Overview sidebar's Related tab.
 The Related pane lists **source** first — the ticket's `origin` URL (the upstream
@@ -324,10 +324,10 @@ ticket."*
 
 `Enter` (or a click) on a run row opens the **run detail screen**, rendered from
 that same sideloaded resource — again no read, so nothing there can fail; opened from
-the project Runs, a member's Runs or a conductor's Held work it reads the ticket with
+the project Runs, a member's Runs or a runner's Held work it reads the ticket with
 its runs itself — with
 sections **Run** (`#<id> · <uuid>`, the owning ticket) · **State** (state, phase,
-agent, conductor) · **Timing** (started, heartbeat, claim expiry, duration) ·
+agent, runner) · **Timing** (started, heartbeat, claim expiry, duration) ·
 **Footprint** (tokens, tool calls, agent turns, user prompts, prompt words) ·
 **Worktree** · **Log** / **Error log** (the `text_long` values, uncapped and
 scrollable — a truncated log would be a silent lie; *"No log captured."* when they
@@ -409,7 +409,7 @@ await runBbUi({
 The `bakers ui` command is a **thin, home-rooted entry** (AC-1): it resolves the
 connection and the `.bakers` dir of the project it was started in — NOT a
 project `project.config.js` — and delegates to `runBbUi`; the renderer reads
-the default project from the conductor record matching that dir. That one composition
+the default project from the runner record matching that dir. That one composition
 point is the only wiring left in the command.
 
 **Which dropsh config it reads** (`connection.configPath` → `$DROPSH_CONFIG`):
@@ -418,7 +418,7 @@ point is the only wiring left in the command.
    home-level cockpit config (own plugins / scope / project).
 2. Otherwise the **shipped fallback** `@bakers-build/conductor/home.dropsh.config.js`
    is used. It carries no connection data: it `import`s `@dropsh/plugin-oauth2`
-   by name (resolving from the conductor install, not `$HOME`) and reads the
+   by name (resolving from the runner install, not `$HOME`) and reads the
    machine context named by `$BB_MACHINE_CONTEXT` (set by the entry) for
    base_url + credentials. Nothing is generated or written at runtime.
 
