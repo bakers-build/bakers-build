@@ -1064,7 +1064,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The canvas main holds four zones and the collapsed handoffs.
+   * The canvas main holds four zones and no handoff stream.
    *
    * Description, Acceptance criteria, Runs and Documents.
    */
@@ -1072,7 +1072,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $main = $this->canvasSlots()['main'];
 
     self::assertCount(4, $this->findComponents($main, 'bb_theme:zone'));
-    self::assertCount(1, $this->findComponents($main, 'bb_theme:collapsible'));
+    self::assertCount(0, $this->findComponents($main, 'bb_theme:collapsible'));
   }
 
   /**
@@ -2265,7 +2265,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'core.entity_view_mode.bb_comment.teaser' => $module . '/config/optional',
       'core.entity_view_display.bb_comment.bb_comment.teaser' => $recipe,
       'core.entity_view_display.bb_comment.review.teaser' => $recipe,
-      // Runs, documents and handoffs are these views.
+      // Runs and documents are these views.
       'views.view.ticket_runs' => $recipe,
       'views.view.ticket_comments' => $recipe,
       // Sub-tickets and deployments are the ticket_relations view.

@@ -5,7 +5,7 @@ Feature: Reviewers write private reviews the assignee publishes
   see is listed there compactly, as its author and its state widget: the
   current state plus only the transitions this viewer may perform. A draft
   stays with its author and is editable. Submitting hands it to the current
-  assignee, who accepts it into the ticket's handoff stream or rejects it.
+  assignee, who accepts it for every reader or rejects it.
   Other readers see a review only once it is accepted, and see no block
   before that. Being a reviewer grants no right to change the ticket. Every
   scenario works on its own disposable ticket in the seeded workspace: the
@@ -56,7 +56,6 @@ Feature: Reviewers write private reviews the assignee publishes
     Given I am logged in as the account "fixture-agent"
     When I visit the disposable review ticket
     Then the Reviews block lists a "Accepted" review by "north-guest" offering nothing
-    And the handoff stream shows the review "Ship it with the empty state"
 
   Scenario: Rejecting keeps the review private to its author
     Given "north-guest" submitted the review "Rename every variable"

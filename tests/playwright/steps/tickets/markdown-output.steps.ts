@@ -30,11 +30,10 @@ function releaseTable(body: Locator): Locator {
 }
 
 Then(
-  'the description, the document and {int} handoff comments render through rich-text',
-  async ({ page }, handoffs: number) => {
+  'the description and the document render through rich-text',
+  async ({ page }) => {
     await expect(aboutBody(page)).toHaveCount(1);
     await expect(zone(page, 'Documents').locator(RICH_TEXT)).toHaveCount(1);
-    await expect(page.locator(`${MAIN} details.collapsible ${RICH_TEXT}`)).toHaveCount(handoffs);
   },
 );
 
@@ -42,7 +41,8 @@ Then(
 Then('every rich-text body shows the release-check table', async ({ page }) => {
   const bodies = page.locator(RICH_TEXT);
   const count = await bodies.count();
-  expect(count).toBeGreaterThanOrEqual(4);
+  // The description and the selected document.
+  expect(count).toBeGreaterThanOrEqual(2);
   for (let i = 0; i < count; i++) {
     const body = bodies.nth(i);
     await expect(releaseTable(body)).toBeVisible();
@@ -128,7 +128,8 @@ Then('the About body is a named, focusable scroll region wider than its viewport
 Then('the table scroll regions have distinct accessible names', async ({ page }) => {
   const regions = page.locator(`${RICH_TEXT}[role="region"]`);
   const count = await regions.count();
-  expect(count).toBeGreaterThanOrEqual(4);
+  // The description and the selected document.
+  expect(count).toBeGreaterThanOrEqual(2);
   const names: string[] = [];
   for (let i = 0; i < count; i++) {
     names.push((await regions.nth(i).getAttribute('aria-label')) ?? '');

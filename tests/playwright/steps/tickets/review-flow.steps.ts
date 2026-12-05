@@ -185,10 +185,6 @@ Then('the disposable review ticket answers {int} without the review {string}', a
   await expect(page.locator('body')).not.toContainText(text);
 });
 
-Then('the handoff stream shows the review {string}', async ({ page }, text: string) => {
-  await expect(page.locator('[data-canvas-region="main"] details', { hasText: text })).toHaveCount(1);
-});
-
 Then('I am not offered {string}', async ({ page }, label: string) => {
   await expect(page.locator('main')).toBeVisible();
   await expect(page.getByRole('link', { name: label, exact: true })).toHaveCount(0);

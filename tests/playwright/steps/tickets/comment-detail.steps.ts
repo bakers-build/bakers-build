@@ -157,6 +157,11 @@ When('I visit the current comment', async ({ page }) => {
   await markDocument(page);
 });
 
+When('I visit the disposable ticket\'s {string} comment', async ({ page }, type: string) => {
+  await page.goto(record(page, type).url);
+  await markDocument(page);
+});
+
 When('I visit that long comment', async ({ page }) => {
   await page.goto(record(page, 'handoff-v3').url);
   await markDocument(page);

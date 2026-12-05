@@ -14,8 +14,8 @@ Feature: The ticket detail screen is one canvas inside the shell's island
   Background:
     Given I am logged in as "Administrator"
 
-  # NEGATIVE CONTROLS. Three claims in this file are NEGATIVES — no tab row, no
-  # filter rail, the handoff stream closed — and a detector that cannot report
+  # NEGATIVE CONTROLS. Claims in this file are NEGATIVES — no tab row, no
+  # filter rail — and a detector that cannot report
   # the positive proves nothing at all. Each of these drives one detector to the
   # side the assertions never exercise, against a surface that really has the
   # thing. Without them "no tab row is present" would pass just as happily
@@ -140,29 +140,11 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     When I visit the ticket "BB-142"
     Then no tab row is present
 
-  # AC 7. Last in the body, a NATIVE <details> — not a scripted accordion —
-  # closed on arrival and openable.
-  Scenario: The handoff stream is last in the body, closed, and opens
+  # The body ends with Documents: the agents' handoffs are no block of their own.
+  Scenario: The body ends with Documents and shows no handoff stream
     When I visit the ticket "BB-142"
     Then the runs overview counts 1 earlier run and links the 2 newest
-    And the run history comes before the handoff stream
-    And the handoff stream is a native details element
-    And the handoff stream is the last block in the main region
-    And the handoff stream is closed
-    When I open the handoff stream
-    Then the handoff stream is open
-    And every handoff time is a time element with its exact date on hover
-
-  # AC 7's other half, and the reason collapsible.twig carries no .js file. Run
-  # in the `chromium-nojs` project, where javaScriptEnabled is false — so this
-  # scenario would fail the moment the component grew a scripted accordion.
-  @nojs
-  Scenario: The handoff stream still opens with JavaScript disabled
-    When I visit the ticket "BB-142"
-    Then the handoff stream is a native details element
-    And the handoff stream is closed
-    When I open the handoff stream
-    Then the handoff stream is open
+    And no handoff stream is shown
 
   # AC 9, and the one claim in this file whose subject does not exist in the
   # seeded world. The inspector declared `sticky top-0` from the day it was

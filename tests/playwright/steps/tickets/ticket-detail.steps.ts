@@ -199,7 +199,7 @@ Then('a tab row is present', async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------
-// The handoff stream (AC 7).
+// The handoff stream is gone; its detector stays for the negative.
 // ---------------------------------------------------------------------------
 
 /** The handoff stream — `bb_theme:collapsible`, inside the body. */
@@ -207,9 +207,6 @@ function handoffStream(page: Page): Locator {
   return page.locator('[data-canvas-region="main"] details.collapsible');
 }
 
-// "Native" is the whole claim: collapsible.twig ships no .js file, so the
-// control works with JavaScript disabled. Asserting the tag name is what makes
-// a scripted accordion fail this instead of quietly replacing it.
 // A long description is clamped behind Show more; the toggle exists only
 // while the clamped text overflows.
 When('I expand the description', async ({ page }) => {
@@ -218,57 +215,9 @@ When('I expand the description', async ({ page }) => {
   await expect(main.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
 });
 
-// The handoff section renders only when there are handoffs.
+// No block of the body is a collapsible handoff stream.
 Then('no handoff stream is shown', async ({ page }) => {
   await expect(handoffStream(page)).toHaveCount(0);
-});
-
-Then('the handoff stream is a native details element', async ({ page }) => {
-  const stream = handoffStream(page);
-  await expect(stream).toHaveCount(1);
-  await expect(stream.locator('> summary')).toHaveCount(1);
-});
-
-// AC 7's ordering: run history above, the stream LAST. Asserted by walking from
-// the stream up to the body and requiring it to be the last element child at
-// every hop — "nothing in the body comes after it", which a sibling-index check
-// would only answer for one level.
-Then('the handoff stream is the last block in the main region', async ({ page }) => {
-  // Reports WHAT follows the stream rather than just "false", so a failure
-  // names the block that was rendered after it instead of sending the next
-  // reader back to the DOM to find out.
-  const verdict = await handoffStream(page).evaluate((node: Element) => {
-    let current: Element | null = node;
-    while (current !== null && current.getAttribute('data-canvas-region') !== 'main') {
-      const parent: Element | null = current.parentElement;
-      if (parent === null) {
-        return "the handoff stream is not inside the canvas' main region";
-      }
-      if (parent.lastElementChild !== current) {
-        const after = parent.lastElementChild;
-        return `something follows the handoff stream: <${after?.tagName.toLowerCase()} class="${after?.className}">`;
-      }
-      current = parent;
-    }
-    return 'last';
-  });
-  expect(verdict).toBe('last');
-});
-
-Then('the handoff stream is closed', async ({ page }) => {
-  await expect(handoffStream(page)).not.toHaveAttribute('open', /.*/);
-});
-
-Then('the handoff stream is open', async ({ page }) => {
-  await expect(handoffStream(page)).toHaveAttribute('open', /.*/);
-});
-
-When('I open the handoff stream', async ({ page }) => {
-  const stream = handoffStream(page);
-  if (!(await stream.evaluate((el) => (el as HTMLDetailsElement).open))) {
-    await stream.locator('> summary').click();
-  }
-  await expect(stream).toHaveAttribute('open', /.*/);
 });
 
 // ---------------------------------------------------------------------------
@@ -595,14 +544,6 @@ Then('the runs overview counts {int} earlier run(s) and links the {int} newest',
   }
 });
 
-Then('the run history comes before the handoff stream', async ({ page }) => {
-  const precedes = await runHistoryHeading(page).evaluate(
-    (heading, stream) => Boolean(heading.compareDocumentPosition(stream as Node) & Node.DOCUMENT_POSITION_FOLLOWING),
-    await page.locator(`${MAIN_REGION} details.collapsible`).elementHandle(),
-  );
-  expect(precedes, 'the run history does not come before the handoff stream').toBe(true);
-});
-
 // A reader who may view runs sees the Runs heading with "No runs yet".
 Then('the run history shows no runs', async ({ page }) => {
   await expect(page.locator(MAIN_REGION).getByText('No runs yet', { exact: true })).toBeVisible();
@@ -699,18 +640,8 @@ Then('the page heading shows the whole title of the disposable ticket as text, a
 });
 
 // ---------------------------------------------------------------------------
-// Data formats: handoff times and the report source.
+// Data formats: the report source.
 // ---------------------------------------------------------------------------
-
-Then('every handoff time is a time element with its exact date on hover', async ({ page }) => {
-  const times = page.locator(`${MAIN_REGION} details.collapsible time`);
-  const count = await times.count();
-  expect(count, 'the handoff stream shows no time').toBeGreaterThan(0);
-  for (let i = 0; i < count; i++) {
-    await expect(times.nth(i)).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
-    await expect(times.nth(i)).toHaveAttribute('title', /\d{4}, \d{2}:\d{2}/);
-  }
-});
 
 Then('every report row names its source before its counts', async ({ page }) => {
   const rows = page.locator(`${LINKS} .link-report-row`);
