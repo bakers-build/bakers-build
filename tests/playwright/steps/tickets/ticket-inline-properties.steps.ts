@@ -360,6 +360,23 @@ When('I select inline {string} options {string} in one opening', async ({ page }
     }
 });
 
+When('I remove the inline {string} chip {string}', async ({ page }, label: string, option: string) => {
+    await markDocument(page);
+    const control = picker(page, label);
+    await expect(control).toHaveAttribute('data-option-picker-ready');
+    const button = control.getByRole('button', { name: `Remove ${option} from ${label}` });
+    await expect(button).toBeVisible();
+    const form = await propertyForm(page).elementHandle();
+    const saved = propertyPost(page);
+    await button.click();
+    await saved;
+    await expect.poll(() => form!.evaluate(element => element.isConnected)).toBe(false);
+    await expect(button).toHaveCount(0);
+    await expect(control.locator('[data-option-picker-chip]', { hasText: option })).toHaveCount(0);
+});
+
+// A multi-select panel stays open after its pick saved; a person closes it
+// before turning to a field it may cover.
 When('I close the inline {string} panel', async ({ page }, label: string) => {
     const trigger = picker(page, label).locator('[data-option-picker-trigger]');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -372,6 +389,18 @@ Then('the inline {string} panel is closed', async ({ page }, label: string) => {
     await expect(control.locator('[data-option-picker-trigger]')).toHaveAttribute('aria-expanded', 'false');
     await expect(control.locator('[data-option-picker-panel]')).toBeHidden();
     await expect(control.locator('[data-option-picker-panel] :focus')).toHaveCount(0);
+});
+
+Then('the inline {string} chips are {string}', async ({ page }, label: string, chips: string) => {
+    const control = picker(page, label);
+    // Chips follow the unsorted candidate list, not pick order, so they compare as a set.
+    const expected = chips === '' ? [] : chips.split(', ').map(name => name.trim()).sort();
+    await expect.poll(async () =>
+        (await control.locator('[data-option-picker-chip]').allTextContents())
+            .map(text => text.trim())
+            .filter(Boolean)
+            .sort(),
+    ).toEqual(expected);
 });
 
 Then('the inline {string} picker does not offer {string}', async ({ page }, label: string, option: string) => {

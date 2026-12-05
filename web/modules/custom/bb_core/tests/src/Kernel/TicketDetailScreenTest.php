@@ -1113,14 +1113,14 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The links are one Links group between the Properties and Relations blocks.
+   * The links are one Links group on top of the inspector, above Properties.
    */
-  public function testTheLinksSitBetweenPropertiesAndRelations(): void {
+  public function testTheLinksLeadTheInspector(): void {
     $this->giveTheTicketItsLinks();
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
-    self::assertSame(['properties', 'links', 'relations'], Element::children($form['inspector']));
+    self::assertSame(['links', 'properties', 'relations'], Element::children($form['inspector']));
     self::assertSame('bb_theme:link-group', $form['inspector']['links']['#component']);
     self::assertSame('Links', $form['inspector']['links']['#props']['label']);
     self::assertCount(7, $form['inspector']['links']['#props']['links']);

@@ -94,13 +94,13 @@ Feature: The ticket detail screen is one canvas inside the shell's island
       | Quote "here" title                        |
       | <img src=x onerror="window.__bbXss=1">    |
 
-  # The ticket's links are ONE group, Links, between Properties and Relations;
+  # The ticket's links are ONE group, Links, at the top of the inspector;
   # BB-142 carries six links spanning mr, ci, report, design, ddev and chat.
   # The origin is a Relations row, not a link group.
-  Scenario: The links form one group between Properties and Relations
+  Scenario: The links form one group above Properties
     When I visit the ticket "BB-142"
     Then the inspector shows exactly the link groups "Links"
-    And the Links group sits between Properties and Relations
+    And the Links group sits above Properties
 
   # A Slack thread permalink is a chat link: listed under Links with the inbox
   # icon, not the doc icon.

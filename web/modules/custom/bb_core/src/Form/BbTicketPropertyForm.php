@@ -167,6 +167,8 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
         $element[$field]['#printed'] = TRUE;
         continue;
       }
+      // The control shows every value: the read-only chips after the first go.
+      $rows[$field]['cells'] = array_filter($rows[$field]['cells'], static fn (string $cell): bool => !str_starts_with($cell, 'value_'), ARRAY_FILTER_USE_KEY);
       $rows[$field]['cells']['value'] = $typed
         ? ['kind' => 'rendered', 'markup' => $this->inlineInput($element[$field], $statuses[$field] ?? NULL)]
         : $this->pickerCell($widget, $entity, $field, $element[$field], $statuses[$field] ?? NULL);
@@ -199,7 +201,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
   }
 
   /**
-   * Puts the ticket's Links group between the Properties and Relations blocks.
+   * Puts the ticket's Links group first, above the Properties block.
    *
    * @param array<string, mixed> $blocks
    *   The blocks as TicketInspectorRows::propertiesBlock() returns them.
@@ -207,16 +209,14 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    *   The ticket.
    *
    * @return array<string, mixed>
-   *   The blocks with `links` after `properties`, when the ticket has links.
+   *   The blocks led by `links`, when the ticket has links.
    */
   private function withLinks(array $blocks, BbTicketInterface $ticket): array {
     $links = TicketLinkGroups::build($ticket->get('links')->access('view') ? $ticket->get('links')->getValue() : []);
     if ($links === []) {
       return $blocks;
     }
-    $at = array_search('properties', array_keys($blocks), TRUE);
-    $at = $at === FALSE ? 0 : $at + 1;
-    return array_slice($blocks, 0, $at, TRUE) + ['links' => $links[0]] + array_slice($blocks, $at, NULL, TRUE);
+    return ['links' => $links[0]] + $blocks;
   }
 
   /**

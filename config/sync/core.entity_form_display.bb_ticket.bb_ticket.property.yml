@@ -38,7 +38,7 @@ content:
       label: 'Blocked by'
       icon: lock
       searchable: true
-      selected_chips: false
+      selected_chips: true
       clear_label: 'Nothing blocking'
       create_label: ''
       context_parameter: ''
@@ -75,7 +75,7 @@ content:
       label: Labels
       icon: tag
       searchable: false
-      selected_chips: false
+      selected_chips: true
       clear_label: 'No labels'
       create_label: ''
       context_parameter: ''
@@ -156,7 +156,7 @@ content:
       label: Reviewers
       icon: user
       searchable: true
-      selected_chips: false
+      selected_chips: true
       clear_label: 'No reviewers'
       create_label: ''
       context_parameter: ''

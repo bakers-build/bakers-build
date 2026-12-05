@@ -8,6 +8,7 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Form\BbRestartRunsForm;
@@ -108,13 +109,26 @@ final class BbTicketInterventionsSource extends SourcePluginBase {
     if (!$ticket->get('title')->access('edit') || !$edit->access()) {
       return [];
     }
+    // The text fields open in the overlay; the page is the no-JS target.
+    $item = $this->dialogItem(
+      (string) $this->t('Edit'),
+      $edit,
+      $ticket->toUrl('edit-form', [
+        'query' => [
+          'destination' => $ticket->toUrl()->toString(),
+          '_wrapper_format' => 'island_dialog',
+        ],
+      ]),
+    );
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:button',
+      '#attached' => ['library' => ['core/drupal.htmx']],
       '#props' => [
-        'label' => (string) $this->t('Edit'),
-        'href' => $edit->toString(),
+        'label' => $item['label'],
+        'href' => $item['url'],
         'variant' => 'neutral',
+        'attributes' => new Attribute($item['attributes']),
       ],
     ];
   }

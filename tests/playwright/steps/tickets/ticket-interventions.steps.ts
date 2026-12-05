@@ -4,7 +4,7 @@
 // fixture is changed and the suite stays re-runnable.
 import { Given, When, Then } from '../../bdd.fixtures';
 import { createBdd } from 'playwright-bdd';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../../bdd.fixtures';
 import { markDocument } from '../../support/shell';
 import {
@@ -202,13 +202,28 @@ Then('the Settings screen renders inside the app shell', async ({ page }) => {
   await expect(page.locator('[data-sidebar]')).toBeVisible();
 });
 
-Then('the Settings screen offers only title, description and env vars', async ({ page }) => {
+/** The ticket's text fields are there, and no other ticket field. */
+async function offersOnlyTextFields(scope: Locator) {
   for (const name of ['title[0][value]', 'description[0][value]', 'env_vars[0][value]']) {
-    await expect(page.locator(`[name="${name}"]`)).toBeVisible();
+    await expect(scope.locator(`[name="${name}"]`)).toBeVisible();
   }
   // Prefixes: a field's inputs are named `field[0][...]` or `field[]`.
   for (const name of ['identifier', 'priority', 'parent_id', 'blocked_by', 'origin', 'labels', 'state']) {
-    await expect(page.locator(`[name="${name}"], [name^="${name}["]`)).toHaveCount(0);
+    await expect(scope.locator(`[name="${name}"], [name^="${name}["]`)).toHaveCount(0);
   }
-  await expect(page.locator('[name^="bb_transition_"]')).toHaveCount(0);
+  await expect(scope.locator('[name^="bb_transition_"]')).toHaveCount(0);
+}
+
+Then('the Settings screen offers only title, description and env vars', async ({ page }) => {
+  await offersOnlyTextFields(page.locator('body'));
+});
+
+Then('the dialog offers only title, description and env vars', async ({ page }) => {
+  const dialog = page.locator('#bakers-overlay dialog');
+  await expect(dialog).toBeVisible();
+  await offersOnlyTextFields(dialog);
+});
+
+Then('the ticket headline ends with {string}', async ({ page }, title: string) => {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`${title}$`));
 });

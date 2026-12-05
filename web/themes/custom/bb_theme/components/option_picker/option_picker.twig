@@ -248,8 +248,6 @@
   })"
   x-init="restore()"
   @bakers-picker-picked="save()"
-  @htmx:timeout.window="failed($event)"
-  @htmx:send-abort.window="failed($event)"
   {%- else %}
   x-data="optionPicker()"
   {%- endif %}
@@ -295,7 +293,8 @@
     {%- if has_status %} aria-describedby="{{ picker_id }}__status"{% endif %}
     {%- if refused %} aria-invalid="true"{% endif %}
     title="{{ trigger_title }}">
-    {%- if icon and not is_facet %}<span data-picker-part="icon" class="shrink-0 {{ prominent ? 'text-primary' : 'text-text-light' }}">{{ include('bb_theme:icon', { name: icon, size: 'sm' }, with_context = false) }}</span>{% endif %}
+    {#- On the round add button the plus is the only mark. #}
+    {%- if icon and not is_facet and not use_chips %}<span data-picker-part="icon" class="shrink-0 {{ prominent ? 'text-primary' : 'text-text-light' }}">{{ include('bb_theme:icon', { name: icon, size: 'sm' }, with_context = false) }}</span>{% endif %}
     {#- The field name. On a pill it is always rendered — beside the value when one is set (C17), and
         alone when none is. On the inline variant it is left out, because that control sits in a
         labelled row and the same word twice on one line reads as two fields. #}

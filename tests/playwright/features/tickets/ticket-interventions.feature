@@ -101,7 +101,18 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
     Then the page says "plugins: claude install failed: 401"
     And the run page offers no "Log"
 
-  Scenario: Settings open inside the app and offer only the exception fields
+  # Every other property is edited in place; Edit holds the text fields only.
+  Scenario: Edit opens the text fields in the overlay and saves back to the ticket
+    Given a disposable "bb_work" ticket in state "plan"
+    When I visit the disposable ticket
+    And I open "Edit"
+    Then the dialog offers only title, description and env vars
+    When I write "Edited in the overlay" in the "Title" field
+    And I choose "Save" in the dialog
+    Then the ticket headline ends with "Edited in the overlay"
+
+  @nojs
+  Scenario: Without JavaScript Edit is the Settings page inside the app
     Given a disposable "bb_work" ticket in state "plan"
     When I visit the disposable ticket
     And I open "Edit"
