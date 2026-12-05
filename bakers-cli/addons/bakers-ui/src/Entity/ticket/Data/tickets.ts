@@ -188,10 +188,10 @@ export const TICKET_COLUMNS = [
     width: 12,
     // `stall_reason` rides this column: BB-302 shows WHY a ticket is standing
     // still exactly where it would otherwise show what it is doing, so the two
-    // share one cell and therefore one fieldset entry. Width 12 fits
-    // `no conductor`, the longest operator-facing reason.
+    // share one cell and therefore one fieldset entry. Width 12 fits the
+    // longest operator-facing label (`stallLabel`: `no runner`, `no access`).
     fields: ['derived_status', 'stall_reason'],
-    get: (r: TicketRow) => r.stallReason || r.derivedStatus,
+    get: (r: TicketRow) => stallLabel(r.stallReason) || r.derivedStatus,
   },
   {
     key: 'parent',
@@ -203,7 +203,7 @@ export const TICKET_COLUMNS = [
   },
   {
     key: 'conductor',
-    label: 'COND',
+    label: 'RUNNER',
     width: 14,
     fields: ['conductor_id'],
     get: (r: TicketRow) => r.conductor ?? '—',
@@ -262,7 +262,7 @@ export const CONDUCTOR_TICKET_COLUMNS = [
 export const CONDUCTOR_TICKET_TABLE = {
   noun: 'ticket',
   columns: CONDUCTOR_TICKET_COLUMNS,
-  emptyMessage: 'No ticket is assigned to this conductor.',
+  emptyMessage: 'No ticket is assigned to this runner.',
 } as const satisfies ListTable<TicketRow, void>;
 
 /** Every field any column is built from. */
@@ -573,3 +573,10 @@ export async function loadAllUserTickets(
     pageIndex += 1;
   }
 }
+
+/** The stall reason as people read it: the API keeps its conductor values. */
+export const stallLabel = (reason: string): string =>
+  ({
+    'no conductor': 'no runner',
+    'conductor no access': 'no access',
+  })[reason] ?? reason;

@@ -129,7 +129,7 @@ case; external authentication and tracker responses are labelled fixture doubles
 machine/project config writes accept only `export default` followed by a strict JSON object;
 imports, expressions, extra statements and connection writes are rejected. After such a write,
 initialization of that scope is unavailable. Exact field assertions parse this data without
-executing it. Arbitrary config JavaScript, installation, cloning, hooks and conductor startup are
+executing it. Arbitrary config JavaScript, installation, cloning, hooks and runner startup are
 unavailable. These restrictions can block a scenario and must not be reported as skill defects.
 `completed` means the conversation reached a final report, not that setup succeeded. Read the final
 report and file assertions separately.

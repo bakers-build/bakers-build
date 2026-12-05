@@ -233,7 +233,7 @@ final class WriteScopeTest extends KernelTestBase {
   public function testConductorMayWriteFootprintFields(): void {
     $this->createUser('uid1-dummy-fp');
     $role_storage = $this->container->get('entity_type.manager')->getStorage('user_role');
-    $role_storage->create(['id' => 'conductor_role', 'label' => 'Conductor'])->save();
+    $role_storage->create(['id' => 'conductor_role', 'label' => 'Runner'])->save();
     user_role_grant_permissions('conductor_role', ['register bakers conductor']);
 
     $owner = $this->container->get('entity_type.manager')->getStorage('user')
@@ -282,7 +282,7 @@ final class WriteScopeTest extends KernelTestBase {
   public function testRuntimeFieldsAreConductorWritableOnly(): void {
     $this->createUser('uid1-dummy-rt');
     $role_storage = $this->container->get('entity_type.manager')->getStorage('user_role');
-    $role_storage->create(['id' => 'conductor_role_rt', 'label' => 'Conductor RT'])->save();
+    $role_storage->create(['id' => 'conductor_role_rt', 'label' => 'Runner RT'])->save();
     user_role_grant_permissions('conductor_role_rt', ['register bakers conductor']);
 
     $owner = $this->container->get('entity_type.manager')->getStorage('user')

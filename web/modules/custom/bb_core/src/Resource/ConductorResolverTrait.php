@@ -56,11 +56,11 @@ trait ConductorResolverTrait {
     }
     $ids = $query->execute();
     if ($ids === []) {
-      throw new NotFoundHttpException('No bakers.build conductor registration found for the current user.');
+      throw new NotFoundHttpException('No bakers.build runner registration found for the current user.');
     }
     $conductor = $this->entityTypeManager->getStorage('bb_conductor')->load(reset($ids));
     if (!$conductor instanceof BbConductorInterface) {
-      throw new NotFoundHttpException('No bakers.build conductor registration found for the current user.');
+      throw new NotFoundHttpException('No bakers.build runner registration found for the current user.');
     }
     return $conductor;
   }

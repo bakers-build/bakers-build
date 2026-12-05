@@ -463,7 +463,7 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
       'ticket' => $ticket->getIdentifier(),
       'title' => 'Not saved',
       'conductor' => $conductor->uuid(),
-    ]), 'conductor_id: The selected conductor belongs to a different project');
+    ]), 'conductor_id: The selected runner belongs to a different project');
     $stored = $this->reload($ticket);
     self::assertTrue($stored->get('conductor_id')->isEmpty());
     self::assertSame('TU-8', $stored->label());

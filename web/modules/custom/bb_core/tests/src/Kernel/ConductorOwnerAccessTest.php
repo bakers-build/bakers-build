@@ -103,7 +103,7 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
     $ticket->set('conductor_id', $this->conductor->id());
 
     self::assertSame(
-      ['Conductor node-owner cannot be assigned: its owner has no access to this project.'],
+      ['Runner node-owner cannot be assigned: its owner has no access to this project.'],
       $this->conductorViolations($ticket),
     );
   }
@@ -149,7 +149,7 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
     $ticket = $this->createAssignedPlanTicket();
 
     $this->expectException(ClaimConflictException::class);
-    $this->expectExceptionMessage('claim_conflict: conductor owner has no access to the project.');
+    $this->expectExceptionMessage('claim_conflict: runner owner has no access to the project.');
     $this->container->get('bb_core.ticket_claim')->claim($ticket, $this->conductor);
   }
 
@@ -189,7 +189,7 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
     $ticket->set('conductor_id', $this->conductor->id());
 
     self::assertSame(
-      ['Conductor node-owner cannot be assigned: its owner has no access to this project.'],
+      ['Runner node-owner cannot be assigned: its owner has no access to this project.'],
       $this->conductorViolations($ticket),
     );
   }
@@ -229,12 +229,12 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
     foreach ([$this->ticketEditedByContributor(), $this->ticketEditedBy($admin)] as $ticket) {
       $ticket->set('conductor_id', $by_machine->id());
       self::assertSame(
-        ['Conductor node-member cannot be assigned: its owner member forbids assignment by others (machine setting).'],
+        ['Runner node-member cannot be assigned: its owner member forbids assignment by others (machine setting).'],
         $this->conductorViolations($ticket),
       );
       $ticket->set('conductor_id', $by_conductor->id());
       self::assertSame(
-        ['Conductor node-other cannot be assigned: its owner other forbids assignment by others (conductor setting).'],
+        ['Runner node-other cannot be assigned: its owner other forbids assignment by others (runner setting).'],
         $this->conductorViolations($ticket),
       );
     }
@@ -285,7 +285,7 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
     $ticket->set('conductor_id', $this->conductor->id());
 
     self::assertSame(
-      ['Conductor node-owner cannot be assigned: its owner has no access to this project.'],
+      ['Runner node-owner cannot be assigned: its owner has no access to this project.'],
       $this->conductorViolations($ticket),
     );
   }
@@ -333,7 +333,7 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
     $reasons = $this->container->get('bb_core.ticket_stall_reason');
 
     self::assertSame('conductor no access', $reasons->reasonFor($ticket));
-    self::assertSame('conductor has no access', TicketStallReason::label('conductor no access'));
+    self::assertSame('runner has no access', TicketStallReason::label('conductor no access'));
     self::assertContains('og_membership_list', TicketStallReason::cacheability($ticket)->getCacheTags());
 
     $this->addMembership($this->fixture('b', 'bb_team'), $this->owner);

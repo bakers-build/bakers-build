@@ -11,7 +11,7 @@ Use your signed-in account to create a personal key for scripts, or ask a worksp
 
 [Agent permissions](/provision/security/execution), [isolation](/agents/isolation-models) and account authorization control different things. A sandbox cannot reduce the server rights of a credential deliberately provided to a run.
 
-For operations exposed through [conductor tools](/provision/tools-and-integrations#work-across-permissions-and-isolation), keep the required credential with the integration. Forge tools can deliver work using the conductor's forge token; the agent needs permission to call the tool, not the token value. The tool still checks scope and authorization. A credential passed directly to an agent remains usable within its accessible environment.
+For operations exposed through [runner tools](/provision/tools-and-integrations#work-across-permissions-and-isolation), keep the required credential with the integration. Forge tools can deliver work using the runner's forge token; the agent needs permission to call the tool, not the token value. The tool still checks scope and authorization. A credential passed directly to an agent remains usable within its accessible environment.
 
 Give the worker only the project access it needs. Separate model-provider credentials from server/forge credentials, and inspect what a tool returns: secrets in results can enter model requests or transcripts. Tools that run worktree code also expose their execution authority to that code.
 
@@ -65,13 +65,13 @@ For automation managed by a workspace, an authorized workspace administrator can
 
 **Verify:** use the issued credentials for a read in the intended project and confirm an unrelated project is denied. Never test with an administrator's credentials in their place.
 
-A conductor on a server can use a client-credentials connection issued by the instance operator. Keep this identity separate from the host's generated `machine_id`. Its permissions depend on the account and token configuration; a secret does not grant unrestricted access.
+A runner on a server can use a client-credentials connection issued by the instance operator. Keep this identity separate from the host's generated `machine_id`. Its permissions depend on the account and token configuration; a secret does not grant unrestricted access.
 
 | | Personal key | Service account |
 |---|---|---|
 | Created by | The user, self-service | An authorized workspace administrator |
 | Acts as | That user | An account bound to one workspace and team |
-| Typical use | CI, scripts, a second agent | Unattended conductor on a worker server |
+| Typical use | CI, scripts, a second agent | Unattended runner on a worker server |
 | Where configured | Your CI secrets, `~/.bakers/connections/<id>.js` | The worker's connection file |
 
 Setting up a worker with such a connection: [Set up a worker server](/provision/worker-server) and [Connections](/configuration/connection#client-credentials).

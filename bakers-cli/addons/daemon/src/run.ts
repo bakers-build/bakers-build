@@ -127,12 +127,12 @@ export async function run(d: RunDeps): Promise<void> {
           `no bakers path in ${d.statePath}; run: bakers daemon install`,
         );
       const child = await d.spawn({
-        // The argv of a detached `bakers conductor start`.
+        // The argv of a detached `bakers runner start`.
         argv: [
           d.execPath,
           bakers,
-          ...(name && name !== 'conductor' ? ['--conductor', name] : []),
-          'conductor',
+          ...(name && name !== 'conductor' ? ['--runner', name] : []),
+          'runner',
           'start',
           '--foreground',
           '--no-update-check',

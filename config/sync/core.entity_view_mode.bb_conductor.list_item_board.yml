@@ -6,6 +6,6 @@ dependencies:
     - bb_core
 id: bb_conductor.list_item_board
 label: Board list item
-description: One row of the active conductors below the project Board.
+description: One row of the active runners below the project Board.
 targetEntityType: bb_conductor
 cache: true

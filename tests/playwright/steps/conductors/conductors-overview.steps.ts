@@ -44,7 +44,7 @@ async function searchUserConductors(page: Page, query: string): Promise<void> {
 }
 
 When('I visit my conductors listing', async ({ page }) => {
-  const response = await page.goto(`/user/${uidOf('north-lead')}/conductors`);
+  const response = await page.goto(`/user/${uidOf('north-lead')}/runners`);
   expect(response?.status() ?? 0, 'The user Conductors listing did not render').toBeLessThan(400);
   await expect(page.locator(USER_LIST_FORM)).toBeAttached({ timeout: 10000 });
   await expect(userList(page).locator(SEARCH_TOOLBAR)).toBeVisible({ timeout: 10000 });
@@ -85,7 +85,7 @@ Then('the user Conductors listing does not show {string}', async ({ page }, labe
 });
 
 Then('the user Conductors listing is empty', async ({ page }) => {
-  await expect(page.getByText('This account has no conductors.')).toBeVisible();
+  await expect(page.getByText('This account has no runners.')).toBeVisible();
 });
 
 type Conductor = { url: string };
@@ -119,7 +119,7 @@ When('I visit the conductors tab of project {string}', async ({ page }, name: st
   if (!url) {
     throw new Error(`No bb_project named "${name}" exists in the seeded world.`);
   }
-  const response = await page.goto(`${url}/conductors`);
+  const response = await page.goto(`${url}/runners`);
   expect(response?.status() ?? 0, `The conductors tab of project "${name}" did not render`).toBeLessThan(400);
   await markDocument(page);
 });

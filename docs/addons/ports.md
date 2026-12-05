@@ -19,9 +19,9 @@ The `bakers ports` commands ship with the CLI. The addon entry adds the **Share 
    ],
    ```
 
-   It may also go in the project's `.bakers/project.config.js`; with both, a machine setting replaces the project's setting of the same name as a whole, `transport` included, and only `services` merge by key ([merge rules](/addons/ports-services#options)). This merge across both files is deprecated: it still applies and warns at every load. Restart the conductor after a change.
+   It may also go in the project's `.bakers/project.config.js`; with both, a machine setting replaces the project's setting of the same name as a whole, `transport` included, and only `services` merge by key ([merge rules](/addons/ports-services#options)). This merge across both files is deprecated: it still applies and warns at every load. Restart the runner after a change.
 
-The conductor registers the addon; a **Share tunnels** message then appears in the message card of every ticket it works, in the web UI and in `bakers ui`. Anyone who may read the ticket may send it.
+The runner registers the addon; a **Share tunnels** message then appears in the message card of every ticket it works, in the web UI and in `bakers ui`. Anyone who may read the ticket may send it.
 
 ## Options
 
@@ -45,7 +45,7 @@ bakers ports down [service-key]
 bakers ports reap                         # machine-wide reconciliation
 ```
 
-`list` shows a claimed service; `up` returns a public URL. Others need the [conductor](/addons/build/tools).
+`list` shows a claimed service; `up` returns a public URL. Others need the [runner](/addons/build/tools).
 :::
 
 ## Good to know

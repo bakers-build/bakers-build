@@ -136,7 +136,7 @@ final class BbMenuSourceTest extends KernelTestBase {
    */
   public function testRailDoesNotListConductors(): void {
     $titles = array_column($this->emitted(), 'title');
-    self::assertNotContains('Conductors', $titles);
+    self::assertNotContains('Runners', $titles);
     self::assertNotContains('Machines', $titles);
   }
 
@@ -145,12 +145,12 @@ final class BbMenuSourceTest extends KernelTestBase {
    */
   public function testAccountMenu(): void {
     $this->installUserAreaListingDisplays();
-    $titles = ['Account', 'Conductors', 'Machines', 'Workspaces', 'Log out'];
+    $titles = ['Account', 'Runners', 'Machines', 'Workspaces', 'Log out'];
 
     $this->visit('entity.user.canonical', ['user' => 1]);
     $items = $this->emitted('bakers-account');
     self::assertSame($titles, array_column($items, 'title'));
-    self::assertSame(['/user/1', '/user/1/conductors', '/user/1/machines', '/home', '/user/logout/confirm'], array_column($items, 'url'));
+    self::assertSame(['/user/1', '/user/1/runners', '/user/1/machines', '/home', '/user/logout/confirm'], array_column($items, 'url'));
     self::assertSame(['settings', 'conductor', 'machine', 'dashboard', 'log-out'], array_column($items, 'icon'));
     self::assertSame([TRUE, FALSE, FALSE, FALSE, FALSE], array_column($items, 'in_active_trail'));
     self::assertTrue($items[3]['full_page']);
@@ -182,8 +182,8 @@ final class BbMenuSourceTest extends KernelTestBase {
     self::assertInstanceOf(UserInterface::class, $other);
     $this->visit('view.conductors.user_list', ['user' => $other->id()]);
     $items = $this->emitted('bakers-account');
-    self::assertSame(['Account', 'Conductors', 'Machines'], array_column($items, 'title'));
-    self::assertSame('/user/' . $other->id() . '/conductors', $items[1]['url']);
+    self::assertSame(['Account', 'Runners', 'Machines'], array_column($items, 'title'));
+    self::assertSame('/user/' . $other->id() . '/runners', $items[1]['url']);
   }
 
   /**
@@ -928,7 +928,7 @@ final class BbMenuSourceTest extends KernelTestBase {
    */
   private function installUserAreaListingDisplays(): void {
     foreach ([
-      'conductors' => ['bb_conductor', 'view bb_conductor', 'user/%user/conductors'],
+      'conductors' => ['bb_conductor', 'view bb_conductor', 'user/%user/runners'],
       'machines' => ['bb_machine', 'view bb_machine', 'user/%user/machines'],
     ] as $id => [$base, $perm, $path]) {
       View::create([

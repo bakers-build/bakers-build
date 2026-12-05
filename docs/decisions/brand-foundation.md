@@ -52,7 +52,7 @@ Consequences (*proposal*):
   - let us run the oven for you (hosted);
   - add tools when you need them (add-ons).
 - **The privacy promise needs one precise sentence for the hosted case:**
-  - The conductors and the code stay on the team's machines in both cases.
+  - The runners and the code stay on the team's machines in both cases.
   - Hosting means only the control plane runs on bakers.build's servers.
   - That server holds tickets, handoffs and each run's footprint; code and run transcripts stay with the team (added 2026-10-23 after the check in section 11).
   - Without this sentence, "we host" reads as a vendor cloud.
@@ -139,7 +139,7 @@ From `docs/skills-and-workflows/` as it stood in the predecessor repo; to be che
   - coding: "you confirm";
   - review: merge only once you authorize.
 - **The recipe:** `WORKFLOW.md` in the repo decides which skills run. A text edit changes the way of working, with no migration.
-- **Own machines:** conductors run on the team's own machines.
+- **Own machines:** runners run on the team's own machines.
 - **Extension point:** new kinds of work (`work:*`) and own skills extend the line. A WordPress line from offer to launch would be such an extension.
 - **No reopening:** a ticket in `done` never reopens; follow-up work gets a new ticket.
 
@@ -318,7 +318,7 @@ His personas are **app roles inside a workspace**; ours (section 3) are **market
 | Persona | Way in on today's landing page | Typical app role |
 |---|---|---|
 | P1 · agency lead | "In the browser only", later "For your team" | workspace Admin or team Lead, listed as Reviewer to accept or merge |
-| P2 · developer | "With your agent in the repo" | Contributor, project member, conductor owner |
+| P2 · developer | "With your agent in the repo" | Contributor, project member, runner owner |
 | P3 · agency's client | "In the browser only" | open: see question 1 |
 | P4 · solo founder | "With your agent in the repo" | workspace owner (all rights) |
 
@@ -347,7 +347,7 @@ Answered by the owner:
 - **Merge path:** a merge is authorized only in the terminal or in the linked GitLab merge request today, not in the web app.
 - **Agent questions:** they reach the lead in the browser.
   - `docs/get-started/work-in-the-browser.md` still says they are asked "on the machine that runs the ticket". Christian should check that page.
-- **Who runs the conductors:** the agency, on its own machines. When keytec runs conductors for its clients, keytec is acting as an agency that uses bakers.build. That is not a bakers.build offer, so "your code stays on your machines" holds.
+- **Who runs the runners:** the agency, on its own machines. When keytec runs runners for its clients, keytec is acting as an agency that uses bakers.build. That is not a bakers.build offer, so "your code stays on your machines" holds.
 
 Open, for Christian Wiedemann:
 
@@ -361,7 +361,7 @@ Open, for Christian Wiedemann:
   - Quiet: **book a demo**.
   - This replaces the first row of the table in section 2.
 - **Merge:** copy says "you authorize the merge", never "in the browser". For P1 the honest path is the button in the GitLab merge request.
-- **"Without waiting for developers":** a developer, or we, set up the line and the conductor once. After that the lead works day to day without one. This matches success sentence 3 (section 1).
+- **"Without waiting for developers":** a developer, or we, set up the line and the runner once. After that the lead works day to day without one. This matches success sentence 3 (section 1).
 
 ## Left to the builder
 

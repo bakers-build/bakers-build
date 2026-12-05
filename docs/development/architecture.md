@@ -1,40 +1,40 @@
 # Architecture
 
-bakers.build has three parts with fixed boundaries: a Drupal control plane that owns tickets and runs, a conductor that claims work and starts agents, and the skills and `WORKFLOW.md` that tell each agent what to do; this page describes those boundaries and the package layering of the CLI as they are now.
+bakers.build has three parts with fixed boundaries: a Drupal control plane that owns tickets and runs, a runner that claims work and starts agents, and the skills and `WORKFLOW.md` that tell each agent what to do; this page describes those boundaries and the package layering of the CLI as they are now.
 
 ## Control plane
 
 The control plane is a Drupal application. Its code lives in `web/modules/custom/bb_core`, and it is the only authority for a ticket's state.
 
-- **Entities.** Workspaces, teams, projects, tickets, comments, runs, conductors, machines, environments, measurements and the terms of the type, recipe and label vocabularies.
-- **State machines.** They are defined in code, in `bb_core.workflows.yml`: one ticket workflow, `bb_work`, which every ticket runs, one for runs and one for reviews. The kind of work is ticket data: a type, a recipe and labels; a shipment is a ticket of type `ship`, a verification one of type `verification`. A state marked `claimable` may be picked up by a conductor. `done` and `cancelled` are never claimable. [Workflows and states](../skills-and-workflows/workflow-reference.md) lists them.
+- **Entities.** Workspaces, teams, projects, tickets, comments, runs, runners, machines, environments, measurements and the terms of the type, recipe and label vocabularies.
+- **State machines.** They are defined in code, in `bb_core.workflows.yml`: one ticket workflow, `bb_work`, which every ticket runs, one for runs and one for reviews. The kind of work is ticket data: a type, a recipe and labels; a shipment is a ticket of type `ship`, a verification one of type `verification`. A state marked `claimable` may be picked up by a runner. `done` and `cancelled` are never claimable. [Workflows and states](../skills-and-workflows/workflow-reference.md) lists them.
 - **Access.** Everything goes through the server's API, JSON:API and the named tools at `/mcp`, authenticated with OAuth. Agents, `bakers ui` and `bakers tools` all write through the server's API; nothing writes behind it.
 
 ### Claims
 
 A claim is made by `TicketClaimService`, which rechecks eligibility on the server and mints a run in one atomic step. A ticket is eligible when:
 
-- the conductor is active, its project matches the ticket's, and the ticket's state is claimable, inside the conductor's optional list of served states;
-- the ticket is assigned to that conductor. A ticket with no workflow yet is the exception: any conductor of the project may claim it to qualify it;
+- the runner is active, its project matches the ticket's, and the ticket's state is claimable, inside the runner's optional list of served states;
+- the ticket is assigned to that runner. A ticket with no workflow yet is the exception: any runner of the project may claim it to qualify it;
 - it has no open blockers and no active run, and repeated failed runs have not parked it;
 - it is not frozen;
-- the machine is under its `max_parallel`, counted from the live runs of every conductor linked to that machine.
+- the machine is under its `max_parallel`, counted from the live runs of every runner linked to that machine.
 
 A run is both one attempt at one ticket state and the lease on that ticket. The lease is 300 seconds by default and at most 3,600, and a run that was claimed but never started expires, which makes the ticket claimable again. Run states are `claimed`, `running`, `done`, `expired`, `failed` and `cancelled`.
 
 A run ends on the server. When the ticket moves to its next state, the server closes the run that executed the previous state, and a ticket that enters `done` or `cancelled` closes its last run. No client command releases a run.
 
-A run is cancelled in three ways, each setting the existing state `cancelled`; the tool and a conductor change also append the cause to the run's error log:
+A run is cancelled in three ways, each setting the existing state `cancelled`; the tool and a runner change also append the cause to the run's error log:
 
 - *Cancel run* on the ticket page or in the terminal UI;
-- the `bakers_run_cancel` tool (`ticket` or `machine_id`, `reason`), which cancels all of the ticket's `claimed` and `running` runs under the same rule as *Cancel run* (ticket edit access), all or none, and logs `cancelled by <account>: <reason>`; an agent passes its own ticket to stop its run. With `machine_id` it cancels the active runs of every conductor on the caller's own machine across projects, skips runs the caller may not cancel, comments once on each affected ticket and returns an empty list when nothing was cancelled, the same for an unknown or foreign machine;
-- a change of the ticket's conductor, including clearing it: every run still `claimed` or `running` on another conductor is cancelled with `conductor reassigned`, and the new conductor claims the ticket on its next tick. A save that keeps the conductor cancels nothing.
+- the `bakers_run_cancel` tool (`ticket` or `machine_id`, `reason`), which cancels all of the ticket's `claimed` and `running` runs under the same rule as *Cancel run* (ticket edit access), all or none, and logs `cancelled by <account>: <reason>`; an agent passes its own ticket to stop its run. With `machine_id` it cancels the active runs of every runner on the caller's own machine across projects, skips runs the caller may not cancel, comments once on each affected ticket and returns an empty list when nothing was cancelled, the same for an unknown or foreign machine;
+- a change of the ticket's runner, including clearing it: every run still `claimed` or `running` on another runner is cancelled with `runner reassigned`, and the new runner claims the ticket on its next tick. A save that keeps the runner cancels nothing.
 
 Cancelled runs never count toward the failed-run circuit breaker.
 
-## Conductor
+## Runner
 
-The conductor is the claim-and-dispatch loop that `bakers conductor start` runs, in `@bakers-build/conductor`. One conductor serves one project checkout, and the control plane coordinates them; there is no central daemon. Each tick does the following.
+The runner is the claim-and-dispatch loop that `bakers runner start` runs, in `@bakers-build/conductor`. One runner serves one project checkout, and the control plane coordinates them; there is no central daemon. Each tick does the following.
 
 1. Send a heartbeat, which refreshes the registration and recomputes the machine's load.
 2. Read the machine's shared capacity.
@@ -42,9 +42,9 @@ The conductor is the claim-and-dispatch loop that `bakers conductor start` runs,
 4. Reap the worktrees of finished tickets.
 5. Claim one ticket at a time while the machine has capacity, and dispatch each claim: resolve the agent, ensure the workspace, start the session and mark the run `running`. A failed dispatch marks the run `failed` with the error.
 
-The conductor does not decide implementation, does not write a ticket's state and does not create tickets. The agent does those through the API.
+The runner does not decide implementation, does not write a ticket's state and does not create tickets. The agent does those through the API.
 
-Four typed slots connect the loop to the outside world. The loop depends on the interfaces, never on an implementation, and each slot is filled by an addon. The conductor itself runs the lifecycle hooks; [Conductor slots](../addons/slots.md) states what the executor and the worktree each own.
+Four typed slots connect the loop to the outside world. The loop depends on the interfaces, never on an implementation, and each slot is filled by an addon. The runner itself runs the lifecycle hooks; [Runner slots](../addons/slots.md) states what the executor and the worktree each own.
 
 | Slot | Interface | What it does | Shipped addon |
 |---|---|---|---|
@@ -53,7 +53,7 @@ Four typed slots connect the loop to the outside world. The loop depends on the 
 | worktree | `BbWorkspace` | Ensure and remove the ticket's git worktree | `addon-herdr`, `addon-orca` or `addon-workspace-git` |
 | agent | `BbAgent` | Launch command, read the transcript, parse the footprint | `addon-claude`, `addon-codex`, `addon-grok`, `addon-kimi`, `addon-opencode`, `addon-pi` |
 
-The agent for a ticket comes from its `agent:` labels first, then the machine's `default` route, else its first enabled agent. The conductor composes three inputs: the machine file, which owns identity, capacity and the agent catalog; the project's `.bakers/project.config.js`, which owns the wiring; and a connection, which is loaded separately and names the server and the sign-in. [Which file owns what](../configuration/index.md) and [project configuration](../configuration/project.md) describe each.
+The agent for a ticket comes from its `agent:` labels first, then the machine's `default` route, else its first enabled agent. The runner composes three inputs: the machine file, which owns identity, capacity and the agent catalog; the project's `.bakers/project.config.js`, which owns the wiring; and a connection, which is loaded separately and names the server and the sign-in. [Which file owns what](../configuration/index.md) and [project configuration](../configuration/project.md) describe each.
 
 ## Skills and `WORKFLOW.md`
 
@@ -67,7 +67,7 @@ The CLI is one workspace, `bakers-cli/`, of acyclic packages in four layers. A p
 flowchart TB
   sinks["layer 3: ui, bakers (host)"]
   addons["layer 2: addons/*"]
-  lower["layer 1: conductor, addon-dropsh"]
+  lower["layer 1: runner, addon-dropsh"]
   core["layer 0: core"]
   sinks --> addons
   addons --> lower
@@ -84,7 +84,7 @@ flowchart TB
 What each package owns:
 
 - **`core`** holds the surface-agnostic kernel: configuration loading and path resolution, addon discovery, logging and small utilities.
-- **`conductor`** holds the run engine, the `conductor` command and the conductor contract, exposed to addons as `@bakers-build/conductor/contract`. The contract lives here, not in `core`, so the kernel stays free of engine types.
+- **`conductor`** holds the run engine, the `conductor` command and the runner contract, exposed to addons as `@bakers-build/conductor/contract`. The contract lives here, not in `core`, so the kernel stays free of engine types.
 - **`addons/*`** hold every mountable capability, one package each. [Addon contracts](../addons/build/addon-api-reference.md) describes them.
 - **`ui`** is the `bakers ui` command. It is an application, not an addon, so it may depend on addons.
 - **`host`**, published as `@bakers-build/bakers`, is the `bakers` binary. It registers `version`, `config`, `init` and `update` itself, and builds the rest of its command list from the light presets of the command addons. A command's module is imported only when that command runs, so `bakers --help` imports none of them. The environment variable `BAKERS_COMMANDS`, a JSON array of command descriptors, replaces the whole list.
@@ -94,7 +94,7 @@ The guard `bakers-cli/scripts/assert-acyclic.mjs` enforces this and fails with t
 - the graph has no cycle, `core` has no `@bakers-ai` dependency, and no package depends on `@bakers-build/bakers`;
 - an addon's `@bakers-ai` dependencies stay inside its allowance, and an addon never depends on a sink;
 - an addon declares its contract packages as peer dependencies, never as plain dependencies, so the host provides the single shared copy;
-- an addon that contributes to the conductor surface peers `@bakers-build/conductor`, and one that contributes cockpit tabs peers `@bakers-build/addon-bakers-ui`;
+- an addon that contributes to the runner surface peers `@bakers-build/conductor`, and one that contributes cockpit tabs peers `@bakers-build/addon-bakers-ui`;
 - the layer 1 packages depend on `core` only.
 
 The named sibling edges are `herdr` to `workspace-git`, `essentials` to `name-refs`, and `bakers-ui-artifacts` to `bakers-ui`. Adding another needs an edit to the guard, which is the point: a new edge is a decision.

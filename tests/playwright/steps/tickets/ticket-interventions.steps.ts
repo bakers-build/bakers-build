@@ -82,7 +82,7 @@ Then('the dialog names the disposable run and that the conductor may start anoth
   const dialog = page.locator('#bakers-overlay dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(`Run #${runId} stops.`);
-  await expect(dialog).toContainText('the conductor may start another run');
+  await expect(dialog).toContainText('the runner may start another run');
 });
 
 Then('the dialog\'s first choice is {string}', async ({ page }, name: string) => {

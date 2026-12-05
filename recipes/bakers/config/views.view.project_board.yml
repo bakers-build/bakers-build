@@ -1689,7 +1689,7 @@ display:
                                                 -
                                                   source_id: textfield
                                                   source:
-                                                    value: 'Active conductors'
+                                                    value: 'Active runners'
                                                   node_id: project_board_conductors_heading
                                             content:
                                               sources:

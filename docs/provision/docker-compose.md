@@ -17,7 +17,7 @@ commands before wiring them with bb-init-project; keep existing data safe.
 
 The reference below explains the commands and configuration changes.
 
-**You need:** Docker and Compose available to the conductor user, an existing Compose file with application health checks, and a repository-specific readiness command.
+**You need:** Docker and Compose available to the runner user, an existing Compose file with application health checks, and a repository-specific readiness command.
 
 ```sh
 docker info

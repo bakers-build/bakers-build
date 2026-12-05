@@ -90,8 +90,8 @@ final class TicketStallReason {
     return (string) match ($reason) {
       'frozen' => new TranslatableMarkup('frozen'),
       'blocked' => new TranslatableMarkup('blocked'),
-      'no conductor' => new TranslatableMarkup('no conductor'),
-      'conductor no access' => new TranslatableMarkup('conductor has no access'),
+      'no conductor' => new TranslatableMarkup('no runner'),
+      'conductor no access' => new TranslatableMarkup('runner has no access'),
       'failing' => new TranslatableMarkup('failing'),
       default => $reason,
     };

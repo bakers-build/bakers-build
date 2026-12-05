@@ -31,7 +31,7 @@ final class RedispatchPicker {
       '#component' => 'bb_theme:property_pill',
       '#props' => [
         'name' => 'conductor',
-        'label' => (string) new TranslatableMarkup('Conductor'),
+        'label' => (string) new TranslatableMarkup('Runner'),
         'icon' => 'conductor',
         'picker_id' => 'bb-redispatch-conductor',
         'multiple' => FALSE,

@@ -22,7 +22,7 @@
     "network": {
       "enum": ["host", "allowlist"],
       "default": "host",
-      "description": "host shares the host network; allowlist routes the run through the conductor's proxy."
+      "description": "host shares the host network; allowlist routes the run through the runner's proxy."
     },
     "allow": {
       "type": "array",

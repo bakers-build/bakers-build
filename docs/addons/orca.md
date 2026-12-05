@@ -1,6 +1,6 @@
 # Orca
 
-Host ticket worktrees and agent terminals in Orca. The conductor still owns dispatch, claims and ticket status. See [Use your client](/get-started/use-your-client#orca) for the first action and everyday use.
+Host ticket worktrees and agent terminals in Orca. The runner still owns dispatch, claims and ticket status. See [Use your client](/get-started/use-your-client#orca) for the first action and everyday use.
 
 ## AI first
 
@@ -8,20 +8,20 @@ Host ticket worktrees and agent terminals in Orca. The conductor still owns disp
 Read https://bakers.build/addons/orca.
 Use Orca as this project’s client. Check its local CLI/runtime, propose
 replacing the current client’s paired addon entry, and verify it with bakers
-conductor check. Preserve environment hooks and explain the single-user boundary.
+runner check. Preserve environment hooks and explain the single-user boundary.
 ```
 
 The reference below explains the commands and configuration changes.
 
 ## Setup
 
-Use Orca 1.4 or later, enable its `orca` CLI in settings, and make it available on the conductor's `PATH`. Start the desktop app or `orca serve`, then:
+Use Orca 1.4 or later, enable its `orca` CLI in settings, and make it available on the runner's `PATH`. Start the desktop app or `orca serve`, then:
 
 ```sh
 orca status
 ```
 
-The local runtime must answer. bakers.build does not start Orca itself. **Orca and the conductor must run on the same machine.** Orca has no multi-user accounts/roles and keeps credentials on its host; a shared team Orca is unsupported.
+The local runtime must answer. bakers.build does not start Orca itself. **Orca and the runner must run on the same machine.** Orca has no multi-user accounts/roles and keeps credentials on its host; a shared team Orca is unsupported.
 
 ## Configuration
 
@@ -45,10 +45,10 @@ The agent terminal title is set as the terminal's manual name (`orca terminal re
 
 ## Worktree lifecycle
 
-Git creates the exact ticket branch; Orca adopts the worktree after the addon registers the repository. The executor registers it too, so it adopts a worktree from any workspace ([Conductor slots](/addons/slots)). `stopRun` does nothing; cleanup closes the terminal, including after an Orca restart. Removal uses `orca worktree rm`, falling back to Git when Orca does not know the worktree.
+Git creates the exact ticket branch; Orca adopts the worktree after the addon registers the repository. The executor registers it too, so it adopts a worktree from any workspace ([Runner slots](/addons/slots)). `stopRun` does nothing; cleanup closes the terminal, including after an Orca restart. Removal uses `orca worktree rm`, falling back to Git when Orca does not know the worktree.
 
 ## Verify
 
-Run `bakers conductor check`, then [a small ticket](/get-started/run-the-first-ticket). The Git worktree should appear in Orca and the agent should run in its terminal. Adoption waits up to 35 seconds by default. An unreachable-runtime error requires starting Orca and retrying dispatch.
+Run `bakers runner check`, then [a small ticket](/get-started/run-the-first-ticket). The Git worktree should appear in Orca and the agent should run in its terminal. Adoption waits up to 35 seconds by default. An unreachable-runtime error requires starting Orca and retrying dispatch.
 
 Package source in a checkout: `bakers-cli/addons/orca`.

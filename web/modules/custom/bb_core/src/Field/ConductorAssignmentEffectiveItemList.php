@@ -24,7 +24,9 @@ final class ConductorAssignmentEffectiveItemList extends FieldItemList {
       return;
     }
     $effective = $conductor->getEffectiveAssignment();
-    $this->list[0] = $this->createItem(0, $effective['value'] . ' (' . $effective['source'] . ')');
+    // People read "runner" for the runner's own setting; the value stays.
+    $source = str_replace('conductor', 'runner', $effective['source']);
+    $this->list[0] = $this->createItem(0, $effective['value'] . ' (' . $source . ')');
   }
 
 }

@@ -255,7 +255,7 @@ final class DeleteDialogTest extends KernelTestBase {
     $machine = $this->fixture('a', 'bb_machine');
     $run = $this->fixture('a', 'bb_run');
     $expected = [
-      'bb_conductor' => [$this->fixture('a', 'bb_conductor'), '/user/' . $user . '/conductors'],
+      'bb_conductor' => [$this->fixture('a', 'bb_conductor'), '/user/' . $user . '/runners'],
       'bb_machine' => [$machine, '/user/' . $machine->get('owner_user_id')->target_id . '/machines'],
       'bb_run' => [$run, $this->fixture('a', 'bb_ticket')->toUrl()->toString()],
     ];
@@ -291,7 +291,7 @@ final class DeleteDialogTest extends KernelTestBase {
             'id' => 'user_list',
             'display_title' => 'User list',
             'position' => 1,
-            'display_options' => ['path' => 'user/%user/' . $id],
+            'display_options' => ['path' => 'user/%user/' . ($id === 'conductors' ? 'runners' : $id)],
           ],
         ],
       ])->save();

@@ -236,7 +236,7 @@ final class ProjectOverviewTest extends KernelTestBase {
       ['Unhealthy' => '2', 'Intake' => '1', 'In progress' => '3'],
       array_column($tiles, 'value', 'label'),
     );
-    self::assertSame(['need a person now', 'conductor set, not started', 'being worked on'], array_column($tiles, 'detail'));
+    self::assertSame(['need a person now', 'runner set, not started', 'being worked on'], array_column($tiles, 'detail'));
 
     $html = $this->renderMode('full');
     self::assertStringContainsString('href="' . $this->project->toUrl()->toString() . '/board?health=unhealthy"', $html);

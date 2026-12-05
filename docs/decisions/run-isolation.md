@@ -1,16 +1,16 @@
 # Run isolation through addons
 
-- **Status:** Accepted 2026-11-11. Proposed 2026-11-10 as a spike result; built as the conductor
+- **Status:** Accepted 2026-11-11. Proposed 2026-11-10 as a spike result; built as the runner
   `runtime` slot with the [`runtime-docker`](/addons/runtime-docker) backend.
 - **Scope:** where an agent run starts (host, box, container per run, micro-VM), separate from the
   harness permission mode
 
 ## Recommendation
 
-Build run isolation as a new conductor slot, `runtime`, with a container per run as the first
+Build run isolation as a new runner slot, `runtime`, with a container per run as the first
 backend, `runtime-docker`. The default, `runtime-host`, starts runs on the host as before. (The spike
 called the slot `isolation` and its backend `isolation-docker`; the tables below keep the spike's
-measurements.) The conductor applies the isolation backend to the launch command
+measurements.) The runner applies the isolation backend to the launch command
 after the agent addon has built it and before the executor starts it. Any executor (herdr, orca) then
 runs isolated runs without change, and the operator chooses isolation as its own setting, apart
 from the harness permission mode. A micro-VM is a later backend behind the same interface. Docker
@@ -19,10 +19,10 @@ with the Kata runtime already gives one through `--runtime`.
 The spike's throwaway prototype (on its unmerged branch, not in this repository) showed the launch rewrite as an executor decorator. Its self-check passes. A maintainer probe started a
 container from that rewrite on Linux. The worktree's Git, the host's loopback and the per-run home
 worked, and no SSH key, `~/.bakers` or Docker socket was visible. Through the real herdr executor,
-the isolated run passed herdr's launch watch and called a conductor-style MCP tool with its bearer
-token. A full conductor run with Claude on a ticket state is still outstanding; its steps are
+the isolated run passed herdr's launch watch and called a runner-style MCP tool with its bearer
+token. A full runner run with Claude on a ticket state is still outstanding; its steps are
 recorded below. A second probe tested Docker Sandboxes (`sbx`) on the same host. It isolates well
-and reaches the conductor tools through its own MCP gateway, without the run token inside the
+and reaches the runner tools through its own MCP gateway, without the run token inside the
 sandbox. But it starts in about 6 s, cannot reach the host's loopback directly, and needs a Docker
 account and a running daemon. It is a later backend, not the first one.
 
@@ -50,9 +50,9 @@ Design, as the prototype implements it:
   inside the herdr pane. herdr writes `KEY=value docker run …` into its 0600 launch file, so secrets
   stay out of argv: the decorator passes them as `-e KEY` and Docker takes the values from its own
   environment.
-- The conductor tool server listens on `127.0.0.1` (`conductor/src/core/tool-server.ts`). With
+- The runner tool server listens on `127.0.0.1` (`conductor/src/core/tool-server.ts`). With
   `--network host`, the `bakers` MCP server in Claude's `--mcp-config` keeps its URL. `bakers_*`,
-  `ddev_*`, `provision_up` and `ports_*` run in the conductor on the host, so DDEV is reached only
+  `ddev_*`, `provision_up` and `ports_*` run in the runner on the host, so DDEV is reached only
   through those tools and never through a Docker socket in the run.
 - Agent permissions remain unchanged inside the runtime. The runtime wraps the finished agent
   command and reuses the executor; it never downgrades `sandbox` to `system`. Native sandbox
@@ -60,7 +60,7 @@ Design, as the prototype implements it:
   If unavailable, sandbox mode fails closed; no extra container privileges are granted automatically.
 
 Agents declare neutral installation and model-API facts, and prepare environment/files through
-`prepareRun` in the home allocated by the runtime. The conductor forwards these facts and explicit
+`prepareRun` in the home allocated by the runtime. The runner forwards these facts and explicit
 read/write paths. Docker owns image builds, mounts and proxy transport; Bubblewrap uses the same
 preparation without an image. Claude depends on neither runtime addon. Run homes retain their
 host paths inside both backends, so agent preparation needs no path translation.
@@ -85,16 +85,16 @@ Known risks to watch in the Claude run:
 ## 3. Sign-in and model credentials
 
 - **Model credential:** `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or
-  `ANTHROPIC_API_KEY` is set in the conductor's environment, and the decorator forwards it by name.
+  `ANTHROPIC_API_KEY` is set in the runner's environment, and the decorator forwards it by name.
   Nothing from the operator's home is mounted, so `~/.claude`, `~/.ssh`, `~/.bakers`,
   `~/.config/dropsh` and the Docker socket are absent.
 - **Run token:** `BB_CONDUCTOR_TOKEN`, issued per run and bound to its worktree. It enters the run
   the same way.
 - **Home:** a fresh per-run home on the host (`~/.cache/bakers-isolation/<run uuid>`) is mounted at
   `/home/run`. Only `~/.claude/projects/<worktree key>` is mounted into it at Claude's path, so the
-  conductor still reads the run's transcript after finalising.
+  runner still reads the run's transcript after finalising.
 - **Git push:** fails inside the run, because there is no SSH key. Push from the host instead, after
-  the run in the conductor or as a conductor tool. Push is part of delivery, so this is a follow-up.
+  the run in the runner or as a runner tool. Push is part of delivery, so this is a follow-up.
 - **Residual exposure:** the model credential is readable inside the run, and a compromised run can
   use it until it is revoked. A proxy that adds the credential on egress keeps it out of the run.
   That is part of the egress follow-up.
@@ -121,12 +121,12 @@ Known risks to watch in the Claude run:
 | Dedicated Unix user | none | user per host, file permissions on shared paths | none, shared file system | separate home | host-wide firewall only | Linux, macOS | Rejected: one user for every run, so runs see each other and anything world-readable. |
 | Box as boundary (one VM per operator) | none per run | the box template | none | in the box | box firewall | any | Keep as the outer boundary. Runs on one box still share everything inside it. |
 | **Container per run** | 1.2 s cold, 0.4 s warm (measured), plus plugin sync | one image per harness | worktree, `.git`, transcript | per run, by name | allowlist with bridge network and proxy | Linux native, macOS through a VM | **Recommended first backend.** |
-| Docker Sandboxes (`sbx` 0.51), a microVM per sandbox with its own Docker engine | 6.1–6.4 s create with the image cached, 45 s with the first pull (measured) | Docker's agent kits; a daemon (`sbx daemon start`), a Docker account login and a global policy preset per host | extra workspaces at their host paths (`PATH[:TARGET][:ro]`), so the Git common directory works (measured) | Claude login stays on the host. Its MCP gateway adds the bearer header from the host secret store, so the run token stays out of the run (measured); header secrets are global per host | preset policies (`balanced`: deny by default, 195 allow rules) and per-sandbox rules; the run's own Docker engine is isolated (0 of the host's 11 containers visible) | needs KVM. Packaged for Ubuntu 24.04+ and Rocky only; on Debian 13 the Ubuntu `.deb` works but gets no updates | **Later backend.** The host's `127.0.0.1` is not reachable: `host.docker.internal` answered 403 from its proxy even with a per-sandbox allow rule. The conductor tools work through `sbx mcp add --url http://127.0.0.1:<port>/ --skip-ssrf-check --skip-auth` and `--static-mcp` (measured). The agent's `--mcp-config` would then point at `$MCP_GATEWAY_URL` instead of the tool server. |
+| Docker Sandboxes (`sbx` 0.51), a microVM per sandbox with its own Docker engine | 6.1–6.4 s create with the image cached, 45 s with the first pull (measured) | Docker's agent kits; a daemon (`sbx daemon start`), a Docker account login and a global policy preset per host | extra workspaces at their host paths (`PATH[:TARGET][:ro]`), so the Git common directory works (measured) | Claude login stays on the host. Its MCP gateway adds the bearer header from the host secret store, so the run token stays out of the run (measured); header secrets are global per host | preset policies (`balanced`: deny by default, 195 allow rules) and per-sandbox rules; the run's own Docker engine is isolated (0 of the host's 11 containers visible) | needs KVM. Packaged for Ubuntu 24.04+ and Rocky only; on Debian 13 the Ubuntu `.deb` works but gets no updates | **Later backend.** The host's `127.0.0.1` is not reachable: `host.docker.internal` answered 403 from its proxy even with a per-sandbox allow rule. The runner tools work through `sbx mcp add --url http://127.0.0.1:<port>/ --skip-ssrf-check --skip-auth` and `--static-mcp` (measured). The agent's `--mcp-config` would then point at `$MCP_GATEWAY_URL` instead of the tool server. |
 | Micro-VM per run (Firecracker, Kata) | about a second | kernel and rootfs images, KVM on the host | virtio-fs shares | per run | per-VM network | Linux with KVM only | Later backend. Kata as a Docker runtime reuses `runtime-docker`. See also the [microVM provider survey](microvm-runtimes.md). |
 | Hosted sandbox per run | seconds, remote | provider image | the worktree is synced or cloned remotely, no local DDEV | sent to the provider | provider policy | any, needs network | Rejected for now. DDEV and the tool server are local, so every tool call crosses the network. |
 
 The container per run wins because it is the only option that separates runs from each other and
-from the operator's home while keeping the worktree, Git and the local conductor tools at their
+from the operator's home while keeping the worktree, Git and the local runner tools at their
 paths. It also runs on Linux today and gives the micro-VM a backend slot without new interfaces.
 
 ## Recorded prototype run
@@ -138,21 +138,21 @@ exist only there; the built backend's checks are in the ticket's test plan.
 
 1. `docker build -t bakers-run-isolation:spike experimental/run-isolation`
 2. Start time: `time docker run --rm bakers-run-isolation:spike true` twice (cold after the build, warm).
-3. Playground: `bash .bakers/scripts/conductor-e2e.sh`, then `bash .bakers/scripts/conductor-e2e.sh stop`.
+3. Playground: `bash .bakers/scripts/runner-e2e.sh`, then `bash .bakers/scripts/runner-e2e.sh stop`.
 4. `cp experimental/run-isolation/isolation-docker.mjs workspaces/bakers-playground/.bakers/`
 5. In `workspaces/bakers-playground/.bakers/conductor.config.js` set
    `executor: { plugin: './isolation-docker.mjs', with: { inner: '@bakers-build/addon-herdr', mounts: ['<absolute worktree>/bakers-cli'] } }`.
    The relative `plugin` path resolves from the config directory (ESLint-style resolution).
-6. Run Claude in `system` mode for this conductor (the claude addon's security setting).
-7. `export CLAUDE_CODE_OAUTH_TOKEN=<token from claude setup-token>`, then `bash .bakers/scripts/conductor-e2e.sh start`.
+6. Run Claude in `system` mode for this runner (the claude addon's security setting).
+7. `export CLAUDE_CODE_OAUTH_TOKEN=<token from claude setup-token>`, then `bash .bakers/scripts/runner-e2e.sh start`.
 8. Create a playground ticket in `plan`:
-   `ddev drush php:script scripts/e2e/playground-ticket.php -- <conductor id> 'Isolation probe' plan`.
+   `ddev drush php:script scripts/e2e/playground-ticket.php -- <runner id> 'Isolation probe' plan`.
    Its description asks the agent to report, as a comment, the output of: the `bakers_ticket_read`
    tool on its own ticket; `ls -la ~ ~/.ssh ~/.bakers /home/*/.ssh`;
    `test -S /var/run/docker.sock && echo socket || echo no-socket`; `git status`;
    `git push --dry-run origin HEAD`.
 9. While the run is active: `docker ps --filter name=bb-run-` on the host.
-10. After finalising: `ls ~/.claude/projects/<worktree key>/<run uuid>.jsonl`, and the conductor log
+10. After finalising: `ls ~/.claude/projects/<worktree key>/<run uuid>.jsonl`, and the runner log
     `workspaces/bakers-playground/.bakers/log.txt` shows the transcript captured.
 
 Expected: the container is listed; `bakers_ticket_read` returns the ticket; `~/.ssh`, `~/.bakers`
@@ -166,13 +166,13 @@ is found.
 | Launch rewrite self-check, `node --test experimental/run-isolation/isolation-docker.test.mjs` | passed | 4 tests pass: the argv a shell makes of the command is `docker run --rm -it --name bb-run-7 --network host …`; mounts are only the worktree, the Git common directory, the read-only CLI build, the run home and the transcript directory; secrets appear only as `-e KEY`; other methods delegate and `cleanupRun` removes `bb-run-<id>`. |
 | Container probe, `bash experimental/run-isolation/probe.sh` (maintainer, Debian 13 x86_64, Docker; `-it` dropped for lack of a TTY) | passed | The container started from the decorator's own `wrapRun` output. Inside it: `user: 1000 home: /home/run`; `git status` returned `## feat/bakers-155-spike-attach-r`, so the Git common directory resolves; `/home/run/.ssh`, `/home/run/.bakers`, `/home/*/.ssh` and `/root/.ssh` absent; `docker socket: absent`; a stand-in service on the host's `127.0.0.1` answered 200 (`host.docker.internal` gave `ENOTFOUND`, so `--network host` is what carries it); `git push --dry-run` failed; `claude: 2.1.321 (Claude Code)`. |
 | `sbx` probe, `sg kvm -c 'bash experimental/run-isolation/probe.sh --sbx-only'` (maintainer, same host, `sbx` 0.51.0 from the Ubuntu 24.04 `.deb`, policy `balanced`) | passed (as a probe) | `sbx create … shell <worktree> <git common dir>` took 44813 ms with the first kit pull and 6380 / 6145 ms after it; `sbx exec` took 465–1081 ms. Inside: `user: 1000 home: /home/agent`; `git status` worked; `.ssh` and `.bakers` absent; a Docker socket is present, but it is the sandbox's own engine (`containers on host: 11, inside: 0`); `127.0.0.1` failed; `host.docker.internal` returned 403, also after `sbx policy allow network --sandbox bb-probe host.docker.internal:<port>`; `git push --dry-run` failed; `BB_CONDUCTOR_TOKEN` set by `-e`. Setup needed `sbx daemon start`, `sbx login` and `sbx policy init balanced`. |
-| Conductor tool from inside, Docker (`probe.sh`; stand-in MCP server `mcp-standin.mjs` on the host's `127.0.0.1`, same SDK and Streamable HTTP transport, 401 without the bearer token) | passed | `initialize`, `tools/list` → `bakers_ticket_read`, `tools/call` → `standin-ok`, all 200, with `BB_CONDUCTOR_TOKEN` from the run env. |
-| Conductor tool from inside, `sbx` gateway (`probe.sh --sbx-only`; the same stand-in registered with `sbx mcp add … --header 'Authorization: Bearer ${token}'`, secret in the host store, sandbox created with `--static-mcp`) | passed | Inside, `MCP_GATEWAY_URL=http://mcp-gateway.docker.internal/mcp`. Called without a token: `initialize` 200 (`mcp-gateway-bb-probe`), `tools/list` → `bakers_ticket_read code-mode mcp-exec`, `tools/call bakers_ticket_read` → `standin-ok`. The direct route still fails: `127.0.0.1` no answer, `host.docker.internal` 403 "Approval required". |
+| Runner tool from inside, Docker (`probe.sh`; stand-in MCP server `mcp-standin.mjs` on the host's `127.0.0.1`, same SDK and Streamable HTTP transport, 401 without the bearer token) | passed | `initialize`, `tools/list` → `bakers_ticket_read`, `tools/call` → `standin-ok`, all 200, with `BB_CONDUCTOR_TOKEN` from the run env. |
+| Runner tool from inside, `sbx` gateway (`probe.sh --sbx-only`; the same stand-in registered with `sbx mcp add … --header 'Authorization: Bearer ${token}'`, secret in the host store, sandbox created with `--static-mcp`) | passed | Inside, `MCP_GATEWAY_URL=http://mcp-gateway.docker.internal/mcp`. Called without a token: `initialize` 200 (`mcp-gateway-bb-probe`), `tools/list` → `bakers_ticket_read code-mode mcp-exec`, `tools/call bakers_ticket_read` → `standin-ok`. The direct route still fails: `127.0.0.1` no answer, `host.docker.internal` 403 "Approval required". |
 | Through the real herdr executor, Docker (`node experimental/run-isolation/herdr-probe.mjs docker`) | passed | `startRun` returned after the launch watch, 4.35 s; inside: `home: /home/run`, `git status` worked, `.ssh` and `.bakers` absent, `bakers_ticket_read` → `standin-ok`; `cleanupRun` closed the tab. The report's `tty: NO` came from a probe bug (it tested stdout, which went to the report file). |
 | Through the real herdr executor, `sbx` (`herdr-probe.mjs sbx`, launch command `sbx exec -it … bb-herdr sh in-run.sh`) | passed | Launch watch passed; inside: `tty: yes (/dev/pts/0)`, `home: /home/agent`, `git status` worked, `.ssh` and `.bakers` absent; the gateway answered (no server registered in this run, so only its built-in tools). |
-| F2 Claude run of a ticket state, `bakers_ticket_read` from inside | not_run | The tool call from inside is proven against a stand-in on the same SDK and transport, in a container started by the real herdr executor. A real conductor run (steps 3–9) is still outstanding: the spike run's sandbox cannot reach the Docker socket and has no model credential. |
+| F2 Claude run of a ticket state, `bakers_ticket_read` from inside | not_run | The tool call from inside is proven against a stand-in on the same SDK and transport, in a container started by the real herdr executor. A real runner run (steps 3–9) is still outstanding: the spike run's sandbox cannot reach the Docker socket and has no model credential. |
 | F3 no SSH key, no `~/.bakers`, no socket, push fails | passed | Container probe above. |
-| F4 start time and transcript read | passed (start time), not_run (transcript) | 1181 ms cold, 396 ms warm. The transcript read needs the conductor run (step 10). |
+| F4 start time and transcript read | passed (start time), not_run (transcript) | 1181 ms cold, 396 ms warm. The transcript read needs the runner run (step 10). |
 
 ## 6. `runtime-sbx` evaluation
 
@@ -204,9 +204,9 @@ Status after the build:
    quarantine is replaced by the run clone below.
 
 3. **Egress allowlist** — built as `runtime-docker`'s `network: 'allowlist'` mode, with one proxy
-   sidecar per conductor that adds the model credential. Verified design on Linux; macOS documented,
+   sidecar per runner that adds the model credential. Verified design on Linux; macOS documented,
    not run.
-4. **Push from the host** — no code needed: `forge_push` runs in the conductor with the forge
+4. **Push from the host** — no code needed: `forge_push` runs in the runner with the forge
    credential, and the run holds none.
 5. **`runtime-sbx`** — evaluated in section 6; not adopted.
 6. **Host-executed code and Git** — decided and built; see the next section.
@@ -231,11 +231,11 @@ container; only checked commits come back.
 ### What was chosen
 
 1. **A fresh run clone.** At every isolated run start the workspace (Git workspace or herdr) clones
-   the ticket branch at the stable worktree path. The Git directory lives in the conductor's cache
+   the ticket branch at the stable worktree path. The Git directory lives in the runner's cache
    (`$XDG_CACHE_HOME/bakers/run-git/<hash>.git`) and is mounted as `.git` only inside the run. On
    the host the workspace's `.git` is a stub the host rewrites at every run start (`HEAD` on the
    ticket branch, no objects), so host tools there name the ticket branch instead of finding the
-   parent checkout above; the conductor itself runs no Git there. Under herdr the host also registers the stub as
+   parent checkout above; the runner itself runs no Git there. Under herdr the host also registers the stub as
    a linked worktree of the parent (`<parent .git>/worktrees/run-<hash>`, removed with the clone),
    so host Git there works on the parent repository like in any linked worktree; the run never sees
    the stub, because its own Git directory is mounted over it. The run writes that work tree, so the
@@ -311,7 +311,7 @@ mounted read-only in the run. While a run is open, the parent must not be pruned
 ### Known exception
 
 This repository's `conductor-e2e` provision profile builds the run's CLI and starts it as a
-conductor on the host. By maintainer decision it stays, as the one documented exception to "the
+runner on the host. By maintainer decision it stays, as the one documented exception to "the
 host runs only protected code". The exception includes its teardown in `after_done`, which stops
 a playground with the run's CLI, and the run-writable marker `workspaces/.playground-isolated`,
 which names host paths that playground runs see read-only.

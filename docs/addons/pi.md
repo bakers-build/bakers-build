@@ -10,7 +10,7 @@ Ask your AI to check this harness and its [bakers skills](/skills-and-workflows/
 
 ## Setup
 
-Follow the [vendor installation guide](https://pi.dev/docs/latest/quickstart), then authenticate `pi` as the conductor user and check it resolves on `PATH`.
+Follow the [vendor installation guide](https://pi.dev/docs/latest/quickstart), then authenticate `pi` as the runner user and check it resolves on `PATH`.
 
 ## Enable it
 
@@ -32,7 +32,7 @@ Without `env_deny`, the [default list](/provision/security/execution#ticket-env-
 
 [Isolation models](/agents/isolation-models): platform support.
 
-pi has no OS sandbox and no tool-permission gate: its tools run with the conductor user's own permissions. bakers.build therefore offers no `sandbox` and no [bypass mode](/provision/security/execution#modes) for pi; both fail loading before pi starts.
+pi has no OS sandbox and no tool-permission gate: its tools run with the runner user's own permissions. bakers.build therefore offers no `sandbox` and no [bypass mode](/provision/security/execution#modes) for pi; both fail loading before pi starts.
 
 | `permissions` | Launch flags |
 |---|---|
@@ -63,7 +63,7 @@ bakers agents
 - `--session-dir`, `--approve`, `-a`, `--no-approve` and `-na` are reserved; putting them in `args` fails loading.
 - The addon starts `pi`; it does not install it or sign it in. The binary must be on `PATH`.
 - Listed in a project config, an agent addon is ignored with a warning.
-- Runs reach the conductor's [addon tools](build/tools.md) through `bakers tools`, not through MCP.
+- Runs reach the runner's [addon tools](build/tools.md) through `bakers tools`, not through MCP.
 
 More: [Choose agents and models](/agents/configure-and-select-agents), [Machines](/agents/agent-policy-reference#harnesses).
 

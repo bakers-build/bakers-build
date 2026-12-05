@@ -15,5 +15,5 @@ export const claudeModelApi: AgentModelApi = {
     ANTHROPIC_API_KEY: { set: { 'x-api-key': '{value}' } },
   },
   credentialHint:
-    'set CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or ANTHROPIC_API_KEY in the conductor environment',
+    'set CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or ANTHROPIC_API_KEY in the runner environment',
 };

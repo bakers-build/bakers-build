@@ -8,7 +8,7 @@ Ask AI to check [skills](/skills-and-workflows/install-the-bakers-skills).
 
 ## Setup
 
-[Install Claude](https://docs.claude.com/en/docs/claude-code/setup), authenticate as the conductor user and put its binary on `PATH`, also for non-interactive shells.
+[Install Claude](https://docs.claude.com/en/docs/claude-code/setup), authenticate as the runner user and put its binary on `PATH`, also for non-interactive shells.
 
 ## Enable it
 

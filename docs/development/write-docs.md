@@ -14,7 +14,7 @@ The public manual is Markdown under `docs/`, rendered by VitePress from `docs/.v
 
 Start with ticket tasks. Provision owns machine setup, worktree compatibility, tools and integrations, security, and environment examples. Tools are a general concept; security explains their access boundaries. DDEV, Docker Compose and Node.js are examples, not an exhaustive support list. Keep worker preparation separate from application-server hosting. Give each overview section a short introduction before its links. Configuration links to the topic that owns behavior.
 
-`docs/index.md` renders at `/manual`, `docs/landing.md` at `/`. `SRC_EXCLUDE` excludes repository operating guidance under `bakers/`, internal contributor guides under `development/`, decisions, conductor notes and the internal metrics document. Development stays in the source checkout; it is absent from public navigation, pages, search and sitemap. Public guides must not link to `/development/` routes.
+`docs/index.md` renders at `/manual`, `docs/landing.md` at `/`. `SRC_EXCLUDE` excludes repository operating guidance under `bakers/`, internal contributor guides under `development/`, decisions, runner notes and the internal metrics document. Development stays in the source checkout; it is absent from public navigation, pages, search and sitemap. Public guides must not link to `/development/` routes.
 
 ## Writing
 

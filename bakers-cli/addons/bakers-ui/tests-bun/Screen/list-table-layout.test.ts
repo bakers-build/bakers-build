@@ -225,7 +225,7 @@ describe('BB-345 — the row-wide attributes are ONE continuous bar', () => {
     // the exact frame.
     const frame = await paintChars(120, [TICKET], 0);
     expect(frame[0]).toBe(
-      'IDENTIFIER STATE         PRIO  WHO  BY   RUN          PARENT     COND           TITLE',
+      'IDENTIFIER STATE         PRIO  WHO  BY   RUN          PARENT     RUNNER         TITLE',
     );
     expect(frame[1]).toBe(
       'BB-1       todo          —     CW   —    idle         BB-175     x              TITLE-MARK',

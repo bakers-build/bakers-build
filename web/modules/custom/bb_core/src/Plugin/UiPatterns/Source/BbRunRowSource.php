@@ -35,7 +35,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Source(
   id: 'bb_run_row',
   label: new TranslatableMarkup('[bakers.build] Run row'),
-  description: new TranslatableMarkup("The run, as the one item of a `list` — state, from-state, conductor, start and duration."),
+  description: new TranslatableMarkup("The run, as the one item of a `list` — state, from-state, runner, start and duration."),
   prop_types: ['unknown'],
   context_definitions: [
     // `EntityContextDefinition` rather than `ContextDefinition`, and core

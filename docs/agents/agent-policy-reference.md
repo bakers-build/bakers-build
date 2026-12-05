@@ -18,7 +18,7 @@ Harness addons in the top-level `addons` supply agent plugins and their initial 
 | `enabled` | Optional allowlist of aliases. Omitted means every candidate. `[]` removes all and fails. An unknown alias fails. |
 | `disabled` | Denylist applied after `enabled`. Default empty. An unknown alias fails. |
 
-Loading builds the effective catalog in this order: candidates from the top-level `addons`, then `catalog` overlays (later wins), then `enabled`, then `disabled`. Errors appear when the conductor or `bakers agents` loads the file; `bakers config check --scope machine` checks only the shape of `agents`, not whether its aliases resolve. Each failure is a one-line message, for example `agents.routes.default names unavailable alias 'codex'`.
+Loading builds the effective catalog in this order: candidates from the top-level `addons`, then `catalog` overlays (later wins), then `enabled`, then `disabled`. Errors appear when the runner or `bakers agents` loads the file; `bakers config check --scope machine` checks only the shape of `agents`, not whether its aliases resolve. Each failure is a one-line message, for example `agents.routes.default names unavailable alias 'codex'`.
 
 ### Configure selection
 
@@ -30,7 +30,7 @@ These fields choose among the configured aliases; they do not configure the plug
 
 ### Which agent runs a state
 
-The conductor takes the first match, top to bottom. Labels are ticket labels; `<state>` is the current workflow state.
+The runner takes the first match, top to bottom. Labels are ticket labels; `<state>` is the current workflow state.
 
 1. `agent:<alias>@<state>` naming an available alias.
 2. `agent:<alias>` naming an available alias.
@@ -41,7 +41,7 @@ The conductor takes the first match, top to bottom. Labels are ticket labels; `<
 7. The first remaining candidate, when there is no `routes.default['*']`.
 8. Priority order: candidates with a `priority` function first, then config order.
 
-Unknown or unavailable labels log a warning and fall through; `agent:default` is ignored. A direct alias always beats a route, whatever the label order. A machine `agents.select` function, or the deprecated project `select_agent`, replaces this whole chain; an unknown alias or a throw fails the run. Routes choose an agent for the current state only; they neither pick a conductor nor move the ticket, so the same route names must exist on every host that may run the ticket.
+Unknown or unavailable labels log a warning and fall through; `agent:default` is ignored. A direct alias always beats a route, whatever the label order. A machine `agents.select` function, or the deprecated project `select_agent`, replaces this whole chain; an unknown alias or a throw fails the run. Routes choose an agent for the current state only; they neither pick a runner nor move the ticket, so the same route names must exist on every host that may run the ticket.
 
 ## Harnesses
 

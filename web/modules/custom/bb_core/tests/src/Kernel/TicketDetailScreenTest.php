@@ -256,7 +256,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $previous = -1;
     // The form is the Properties block; Effort, Code and Relations are their
     // own read-only blocks beside it.
-    foreach (['Stall', 'Assignee', 'Reviewers', 'Conductor', 'Priority', 'Labels', 'Created by'] as $label) {
+    foreach (['Stall', 'Assignee', 'Reviewers', 'Runner', 'Priority', 'Labels', 'Created by'] as $label) {
       $position = strpos($html, $label);
       self::assertIsInt($position);
       self::assertGreaterThan($previous, $position);
@@ -1268,7 +1268,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       [
         'assignee_user_id' => 'Unassigned',
         'reviewers' => 'No reviewers',
-        'conductor_id' => 'No conductor',
+        'conductor_id' => 'No runner',
         'priority' => 'No priority',
         'ticket_type' => 'No type',
         'recipe' => 'No recipe',
@@ -1314,7 +1314,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     }
     $html = $this->renderScreen();
     self::assertStringNotContainsString('data-form-save', $html);
-    foreach (['Stall', 'Assignee', 'Reviewers', 'Conductor', 'Priority', 'Type', 'Recipe', 'Labels'] as $label) {
+    foreach (['Stall', 'Assignee', 'Reviewers', 'Runner', 'Priority', 'Type', 'Recipe', 'Labels'] as $label) {
       self::assertStringContainsString($label, $html);
     }
     $this->container->get('request_stack')->getCurrentRequest()->setMethod('POST');
@@ -1367,7 +1367,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
         'Origin' => 'text',
         'Referenced' => 'badge',
       ],
-      array_diff_key($kinds, array_flip(['Assignee', 'Reviewers', 'Conductor', 'Priority', 'Type', 'Recipe', 'Labels'])),
+      array_diff_key($kinds, array_flip(['Assignee', 'Reviewers', 'Runner', 'Priority', 'Type', 'Recipe', 'Labels'])),
     );
   }
 
@@ -1473,7 +1473,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $html = $this->renderScreen();
 
     foreach ([
-      'Assignee', 'Reviewers', 'Conductor', 'Priority', 'Labels', 'Created by', 'Estimate', 'Spent',
+      'Assignee', 'Reviewers', 'Runner', 'Priority', 'Labels', 'Created by', 'Estimate', 'Spent',
       'Branch', 'Base branch', 'Environments', 'Env vars', 'Parent',
       'Blocked by', 'Referenced',
     ] as $label) {
@@ -1659,7 +1659,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
         $idle = $item['cells']['value']['label'] ?? NULL;
       }
     }
-    self::assertSame('no conductor', $idle, 'A classified ticket with no conductor names that stall.');
+    self::assertSame('no runner', $idle, 'A classified ticket with no conductor names that stall.');
 
     $this->ticket->setFrozen(TRUE)->save();
     $reloaded = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->load($this->ticket->id());

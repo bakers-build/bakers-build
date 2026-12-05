@@ -308,7 +308,7 @@ describe('ticketContentModel Overview', () => {
       'closed: no',
       'branch: none',
       'base: none',
-      'conductor: none',
+      'runner: none',
       'estimate: none',
       'spent: none',
       'environments: none',
@@ -329,7 +329,7 @@ describe('ticketContentModel Overview', () => {
     const expanded = texts(entry?.expanded);
     expect(expanded).toContain('frozen: yes');
     expect(expanded).toContain('frozen at: 2026-04-08T12:00:00+00:00');
-    expect(expanded).toContain('stall: no conductor');
+    expect(expanded).toContain('stall: no runner');
   });
 
   it('keeps branch metadata as a plain unparsed string', () => {

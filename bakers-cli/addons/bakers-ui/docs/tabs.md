@@ -96,10 +96,10 @@ between Comments and Related.
 
 There is no built-in **Addons** tab (contract 1 is retired). Instead, Overview
 grows a second card under Details/Related whenever the ticket's
-conductor runs a message-capable addon: `↓`/`j` (or `↑`/`k` back) selects it
+runner runs a message-capable addon: `↓`/`j` (or `↑`/`k` back) selects it
 from Overview's own list, `Enter` opens the send/poll screen for that addon,
 where `←`/`→` switch addon, `Enter` sends a message or opens its input form,
-and `l` copies a link. A ticket whose conductor runs no addon with messages
+and `l` copies a link. A ticket whose runner runs no addon with messages
 adds no such card. Equal weights retain registration order; omitted weights
 append after numbered defaults.
 

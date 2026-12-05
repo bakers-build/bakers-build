@@ -2,15 +2,15 @@ component: bb_theme:property_pill
 name: Default
 props:
   name: conductor_id
-  label: Conductor
+  label: Runner
   icon: conductor
   picker_id: story-property-pill-conductor
-  aria_label: Change conductor. Currently cw-framework.
+  aria_label: Change runner. Currently cw-framework.
   value_label: cw-framework
   values:
     - cw-framework
   clearable: true
-  clear_label: No conductor
+  clear_label: No runner
   options:
     - value: cw-framework
       label: cw-framework

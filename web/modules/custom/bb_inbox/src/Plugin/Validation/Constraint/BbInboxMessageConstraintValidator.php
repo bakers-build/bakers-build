@@ -73,7 +73,7 @@ final class BbInboxMessageConstraintValidator extends ConstraintValidator implem
       return;
     }
     if ($op === InboxMessageEvent::OP_CREATE && $value->conductor() === NULL) {
-      $this->context->addViolation('The ticket has no conductor.');
+      $this->context->addViolation('The ticket has no runner.');
       return;
     }
     if ($op === InboxMessageEvent::OP_RESULT && !$this->hasValidResultWrite($value)) {

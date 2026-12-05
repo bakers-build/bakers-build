@@ -35,7 +35,7 @@ field_settings:
       module:
         - bb_core
   conductor_id:
-    label: Conductor
+    label: Runner
     datasource_id: 'entity:bb_run'
     property_path: conductor_id
     type: integer

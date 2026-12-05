@@ -1,6 +1,6 @@
 # Connection
 
-A connection is a private file that names one bakers.build server and how you sign in to it. Terminal commands and the conductor use it. A chat connector is configured in your chat client instead, see [Chat connector](#chat-connector). For first setup, let `bb-init` guide [machine preparation and sign-in](/provision/machine).
+A connection is a private file that names one bakers.build server and how you sign in to it. Terminal commands and the runner use it. A chat connector is configured in your chat client instead, see [Chat connector](#chat-connector). For first setup, let `bb-init` guide [machine preparation and sign-in](/provision/machine).
 
 ## Files
 
@@ -12,7 +12,7 @@ A connection is a private file that names one bakers.build server and how you si
 | Relocate | `BAKERS_HOME` names the `.bakers` directory itself and moves `connections/` with it. See [Machine](/configuration/machine#location). |
 | Permissions | The CLI writes them with mode `0600`. Keep them outside Git. |
 
-Create a named connection with `bakers config init --scope connection --connection <id>`. Tokens never live in these files: sign-in stores them in dropsh's per-host session store under `~/.config/dropsh/`, mode `0600`. For isolated source-build runs, set an absolute `XDG_CONFIG_HOME` to store tokens in `$XDG_CONFIG_HOME/dropsh/`; use the same value for login, CLI and conductor. This source workspace patches dropsh 0.8.2; published packages require the equivalent upstream fix.
+Create a named connection with `bakers config init --scope connection --connection <id>`. Tokens never live in these files: sign-in stores them in dropsh's per-host session store under `~/.config/dropsh/`, mode `0600`. For isolated source-build runs, set an absolute `XDG_CONFIG_HOME` to store tokens in `$XDG_CONFIG_HOME/dropsh/`; use the same value for login, CLI and runner. This source workspace patches dropsh 0.8.2; published packages require the equivalent upstream fix.
 
 ## Fields
 
@@ -39,7 +39,7 @@ export default {
 | `plugins[].plugin`, `plugins[].export`, `plugins[].with`, `plugins[].options` | A descriptor's package name, the named export to load (default export when absent), and its options: `with`, or `options` when `with` is absent. Other keys in a descriptor fail. |
 | `addons` | Optional package entries: a name or `{ use, alias?, with? }`. Contributions are appended after `plugins`. UI addons add tabs to `bakers ui`; see [Addons](/addons/configure-addons). An entry that cannot be resolved is an error here. |
 | `addons[].use`, `addons[].alias`, `addons[].with`, `addons[].priority` | An entry's package name, its alias, its options (`with`) and an optional `priority` function. |
-| `server` | Optional conductor server slot for this connection: `{ use, export?, with? }`, or a constructed plugin with `kind: 'server'`. Default `@bakers-build/addon-remote-drupal`. A project `server` slot or a server addon in the project's `addons` wins over it. |
+| `server` | Optional runner server slot for this connection: `{ use, export?, with? }`, or a constructed plugin with `kind: 'server'`. Default `@bakers-build/addon-remote-drupal`. A project `server` slot or a server addon in the project's `addons` wins over it. |
 | `server.use`, `server.export`, `server.with` | The server slot's package, its named factory and the factory's options, as in a project [slot descriptor](/configuration/project#slot-descriptors). |
 
 Unknown keys fail. The top-level values are passed to every plugin as base options; an entry's own `with` wins. There is no merge of arbitrary plugins across files.
@@ -72,7 +72,7 @@ A connection declares one `@dropsh/plugin-oauth2` entry with `id: 'bakers'` and 
 |---|---|---|
 | `oauth2_device_code` | Default. A person signs in; no secret, works over SSH and in containers. | `bakers init` |
 | `oauth2_authcode` | A person signs in and a browser runs on the same machine as the CLI. | Hand-edit only |
-| `oauth2_client_credentials` | Unattended conductor or CI, no human to confirm a code. | `--auth-type client_credentials` |
+| `oauth2_client_credentials` | Unattended runner or CI, no human to confirm a code. | `--auth-type client_credentials` |
 
 | `with` field | Meaning |
 |---|---|
@@ -142,7 +142,7 @@ A fragment that replaces the OAuth descriptor. Sign in with `bakers auth login`;
 
 ### Client credentials
 
-For a conductor on a server. The operator issues the consumer and its secret; the consumer must hold the `bb:session` scope, or the token request fails with `invalid_request` and the hint `Check the scope parameter`. Provisioning is covered in [Server](/self-hosting/server).
+For a runner on a server. The operator issues the consumer and its secret; the consumer must hold the `bb:session` scope, or the token request fails with `invalid_request` and the hint `Check the scope parameter`. Provisioning is covered in [Server](/self-hosting/server).
 
 ```sh
 export BAKERS_CLIENT_SECRET='<issued secret>'

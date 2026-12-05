@@ -493,7 +493,7 @@ final class TicketCreateFormTest extends KernelTestBase {
     $display->setComponent('conductor_id', $component)->save();
     self::assertSame(
       $this->conductor->id(),
-      $this->submit(['title' => $this->line('Opens on a conductor')])->get('conductor_id')->target_id,
+      $this->submit(['title' => $this->line('Opens on a runner')])->get('conductor_id')->target_id,
       'The default is what the dialog opens on.',
     );
 

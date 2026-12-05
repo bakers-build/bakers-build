@@ -8,7 +8,7 @@ export const commands: BbPreset['commands'] = (acc) => [
     name: 'daemon',
     plugin: '@bakers-build/addon-daemon',
     describe:
-      'install, remove or inspect the background service that starts autostart conductors',
+      'install, remove or inspect the background service that starts autostart runners',
   },
 ];
 

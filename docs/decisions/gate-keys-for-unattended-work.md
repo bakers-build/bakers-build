@@ -20,7 +20,7 @@ and no migration for tickets that carry `auto` today.
 
 ## 1. Today
 
-No conductor, server (`bb_core`) or CLI source reads `auto` or `ticket-question`. Only skills read
+No runner, server (`bb_core`) or CLI source reads `auto` or `ticket-question`. Only skills read
 them; one script writes `auto`.
 
 | Where | Path | What it does |
@@ -29,7 +29,7 @@ them; one script writes `auto`.
 | `auto` | `.claude/skills/bakers-build/skills/bb-label-auto/SKILL.md` | authorizes every transition, origin status and the merge; the run decides technical questions and records them under `Decisions`; one user question per run; an unplanned risky change is a technical problem that ends the run |
 | `ticket-question` | `.claude/skills/bakers-build/skills/bb-label-ticket-question/SKILL.md` | the run reaches a human only through the ticket: a `# Question` comment with label `Question`, or `# Error`/`# Architecture` with label `technical problem`, then `frozen: true`; authorizes only these writes |
 | Host hand-over | the host's conversation, documented in `docs/skills-and-workflows/collaboration.md` (*Choose your level of involvement*) | the host adds `auto` (and `ticket-question`) when it hands a specified ticket over; `bb-create-ticket` never adds it (checked by `tests/skill-eval/profiles/create-ticket-handover.mjs`) |
-| CI failure | `scripts/ci/github-failure-ticket.sh` | creates a `bug` with recipe `superpowers`, assigns the `cw-framework` conductor and adds `auto` |
+| CI failure | `scripts/ci/github-failure-ticket.sh` | creates a `bug` with recipe `superpowers`, assigns the `cw-framework` runner and adds `auto` |
 | Docs | `types-recipes-labels.md`, `workflow-file.md`, `docs/development/skill-contract.md`, `docs/bakers/github-migration.md`, `docs/bakers/development-skills.md`, `.claude/skills/bakers-build/README.md` | describe the labels |
 | Tests | `tests/skill-eval/fixtures/auto-*.json`, `label-route-probe.json`, `tests/skill-eval/profiles/bb-label-auto.mjs`, `bakers-cli/core/tests/workflow/skill-state-evals.test.ts`, `skill-tool-calls.test.ts`, `bakers-cli/core/tests/packaging/github-failure-ticket.test.ts`, `tests/contract/skill-references.py` | assert today's behavior |
 
@@ -104,7 +104,7 @@ A label says which gates the run passes on its own. It stays fixed for the ticke
   marker. When a person assignee and a reviewer are both set, either one's confirmation passes, so
   a merge never waits on two people. With nobody left the run stops with a question naming the
   missing reviewer; no fallback to the ticket author, since an empty assignee is rare (it becomes
-  the conductor's owner). The requester chose this in working and plan.
+  the runner's owner). The requester chose this in working and plan.
 - **Deployment and verification**: `human-review` and `human-accept` do not apply; a run that finds
   one stops and asks for `auto` or no label. `auto` keeps today's behavior.
 - **Label rules** (one label, deployment and verification, the confirming person) are written
@@ -117,7 +117,7 @@ A label says which gates the run passes on its own. It stays fixed for the ticke
   or accepting.
 - **`ticket-question`** stays a modifier on any label: it decides where the run asks, never which
   gates it passes. No gate set is derived from the assignee, because an empty assignee becomes the
-  conductor's owner; the assignee only names who decides a `criterion`.
+  runner's owner; the assignee only names who decides a `criterion`.
 - The recipient profile decides no gate.
 
 ## 4. Defaults by starter and type

@@ -214,7 +214,7 @@ export function cliToken(
     );
     if (!value)
       throw new Error(
-        `${cmd} gave no token: run '${cmd} auth login' on the conductor's machine`,
+        `${cmd} gave no token: run '${cmd} auth login' on the runner's machine`,
       );
     seen.push(value);
     cached = { value, until: Date.now() + 300_000 };

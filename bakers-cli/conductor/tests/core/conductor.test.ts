@@ -1345,7 +1345,7 @@ describe('Conductor', () => {
       CHECKOUT,
     );
     await conductor.start();
-    const started = calls.find((c) => c.msg === 'conductor started');
+    const started = calls.find((c) => c.msg === 'runner started');
     expect(started).toBeDefined();
     expect(started?.level).toBe('info');
   });
@@ -2931,7 +2931,7 @@ describe('Conductor', () => {
     expect(remote.calls.markCleanedUp).toEqual([]);
   });
 
-  // --- reaper: standalone reconciliation (bakers oven clean) --------------
+  // --- reaper: standalone reconciliation (bakers runner clean) --------------
   // reap() is the SAME reconciliation the tick runs; called directly it recovers
   // this conductor's orphans a live tick never processed (conductor down at done
   // / restarted). DB-driven off the cleaned_up flag, scoped to this conductor
@@ -5062,7 +5062,7 @@ describe('Conductor poll loop — reaped checkout', () => {
       setTimeout(() => ac.abort(), 25);
       await served;
 
-      expect(calls.some((c) => c.msg === 'conductor tick')).toBe(true);
+      expect(calls.some((c) => c.msg === 'runner tick')).toBe(true);
       expect(calls.some((c) => c.msg?.includes('checkout is gone'))).toBe(
         false,
       );

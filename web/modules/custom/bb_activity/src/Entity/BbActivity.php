@@ -95,7 +95,7 @@ final class BbActivity extends BbContentEntityBase {
       ->setSetting('target_type', 'bb_run');
 
     $fields['conductor_id'] = BaseFieldDefinition::create('entity_reference')
-      ->setLabel(new TranslatableMarkup('Conductor'))
+      ->setLabel(new TranslatableMarkup('Runner'))
       ->setSetting('target_type', 'bb_conductor');
 
     $fields['comment_id'] = BaseFieldDefinition::create('entity_reference')

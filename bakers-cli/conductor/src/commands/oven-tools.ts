@@ -65,7 +65,7 @@ export async function ovenTools(
   const token = env[CONDUCTOR_TOKEN_ENV];
   if (!url || !token) {
     io.err(
-      `no conductor tools in this shell: ${CONDUCTOR_URL_ENV} and ${CONDUCTOR_TOKEN_ENV} are set only inside a conductor run with a tool server`,
+      `no runner tools in this shell: ${CONDUCTOR_URL_ENV} and ${CONDUCTOR_TOKEN_ENV} are set only inside a runner run with a tool server`,
     );
     return EXIT.invalid;
   }
@@ -94,7 +94,7 @@ export async function ovenTools(
     const tool = tools.find((t) => t.name === name);
     if (!tool) {
       io.err(
-        `unknown conductor tool ${name}; available: ${tools.map((t) => t.name).join(', ') || '(none)'}`,
+        `unknown runner tool ${name}; available: ${tools.map((t) => t.name).join(', ') || '(none)'}`,
       );
       return EXIT.invalid;
     }
@@ -127,7 +127,7 @@ export async function ovenTools(
       return EXIT.rejected;
     }
     io.err(
-      `conductor tool server ${url}: ${err instanceof Error ? err.message : String(err)}`,
+      `runner tool server ${url}: ${err instanceof Error ? err.message : String(err)}`,
     );
     return EXIT.transport;
   } finally {

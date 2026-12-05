@@ -79,7 +79,7 @@ export function renderCommittedConfig(inputs: {
   hooks?: { after_create?: string; after_done?: string };
 }): string {
   return `// The project's bakers.build configuration — committed and identical for
-// everyone. A conductor is this machine (machine.config.js) + this project +
+// everyone. A runner is this machine (machine.config.js) + this project +
 // the variant (project.<name>.config.js). Connections are private files.
 //
 // Each addon in \`addons\` fills its slots through its preset: herdr supplies
@@ -91,7 +91,7 @@ export default {
   project: { name: ${JSON.stringify(inputs.project)}${inputs.bakersWorkspace ? `, workspace: ${JSON.stringify(inputs.bakersWorkspace)}` : ''} },
   // The run budget (max_parallel) is set on the machine in the backend.
   // Transcripts upload only where the server's run-log storage allows it.
-  // Set to false to keep this conductor's transcripts local even then.
+  // Set to false to keep this runner's transcripts local even then.
   // Metrics are unaffected either way.
   capture_logs: true,
 ${

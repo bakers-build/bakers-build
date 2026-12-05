@@ -155,7 +155,7 @@ const ticketDoc: TicketDetailDocument = {
       derived_status: 'idle',
       workflow: 'bb_work',
       description:
-        'The ticket description body, quoting Conductors and Runs on purpose.',
+        'The ticket description body, quoting Runners and Runs on purpose.',
     },
     relationships: { runs: { data: [] } },
   },

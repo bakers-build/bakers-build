@@ -1,6 +1,6 @@
 # Self-hosting
 
-Run the bakers.build application server on your infrastructure. It stores workspaces, tickets, comments and runs. Conductors and agents remain on separate execution machines; prepare those under [Provision](/provision/).
+Run the bakers.build application server on your infrastructure. It stores workspaces, tickets, comments and runs. Runners and agents remain on separate execution machines; prepare those under [Provision](/provision/).
 
 Start with [hosted or self-run](/self-hosting/hosted-or-self-run) to understand ownership and data. If you operate the server:
 

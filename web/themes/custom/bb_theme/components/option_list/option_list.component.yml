@@ -16,7 +16,7 @@ description: >-
   selection; that control is what makes a facet operable with JavaScript
   disabled, the same standard the panel's native <details> is held to. Clearing
   is the FIRST ROW of this list, marked when nothing else is, rather than a
-  button above it or a native option — so "no conductor" reads as a value the
+  button above it or a native option — so "no runner" reads as a value the
   operator chose. It is the one row that carries NO form control: an empty
   submitted value is a constraint a search backend matches nothing against
   rather than the absence of one, so clearing is an ADDRESS (clear_url, rendered
@@ -58,7 +58,7 @@ props:
       title: Clear row label
       description: >-
         Label of the clear row. Defaults to an em-dashed none marker: — none —.
-        Name the field's own empty state where it reads better ("No conductor").
+        Name the field's own empty state where it reads better ("No runner").
     clear_url:
       type: string
       title: Clear row address

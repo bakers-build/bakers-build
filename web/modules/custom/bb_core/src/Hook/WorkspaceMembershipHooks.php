@@ -202,9 +202,9 @@ final class WorkspaceMembershipHooks {
     }
 
     $this->logger->error(
-      'Conductor @conductor is assigned to project @project (@label), which its owning user '
+      'Runner @conductor is assigned to project @project (@label), which its owning user '
       . '@name (uid @uid) cannot see. The owner must belong to one of the project\'s teams, or '
-      . 'hold the workspace admin rank, or every read this conductor issues as that owner will '
+      . 'hold the workspace admin rank, or every read this runner issues as that owner will '
       . 'silently return empty.',
       [
         '@conductor' => $conductor->id() ?? 'new',

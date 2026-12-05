@@ -23,7 +23,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[FieldFormatter(
   id: 'bb_conductor_utilization',
-  label: new TranslatableMarkup('Conductor utilization meter'),
+  label: new TranslatableMarkup('Runner utilization meter'),
   field_types: ['string'],
 )]
 final class BbConductorUtilizationFormatter extends FormatterBase {

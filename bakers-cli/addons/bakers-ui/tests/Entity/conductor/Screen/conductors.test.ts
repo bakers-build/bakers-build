@@ -146,7 +146,7 @@ function harness(
   return context;
 }
 
-describe('the Conductors screen', () => {
+describe('the Runners screen', () => {
   /**
    * BB-375 — conductors refresh through the shared ui-refresh / `R` path, not
    * a screen-private 5 s timer. Enter must not arm an interval of its own.
@@ -262,7 +262,7 @@ describe('the Conductors screen', () => {
 
     const body = screen.present(context).body;
     expect(cellValues(body)).toContain('cw-framework');
-    expect(idsOf(body)).toContain('conductor-row-c-1');
+    expect(idsOf(body)).toContain('runner-row-c-1');
     screen.leave();
   });
 
@@ -293,7 +293,7 @@ describe('the Conductors screen', () => {
       ' PID',
       ' MARKS',
       ' LOAD',
-      'No conductors on this control plane.',
+      'No runners on this control plane.',
     ]);
     screen.leave();
   });
@@ -311,8 +311,8 @@ describe('the Conductors screen', () => {
     // The table's own node, keyed by the configuration's noun — evidence that
     // the rows come from `listTableTree` and not from a conductor-local
     // renderer, which is what AC 1 asks for.
-    expect(idsOf(body)).toContain('conductor-table');
-    expect(idsOf(body)).toContain('conductor-header-name');
+    expect(idsOf(body)).toContain('runner-table');
+    expect(idsOf(body)).toContain('runner-header-name');
     expect(
       renderTree(nodeById(body, 'conductors-filter-mine-chip')!).join(''),
     ).toBe('m mine');

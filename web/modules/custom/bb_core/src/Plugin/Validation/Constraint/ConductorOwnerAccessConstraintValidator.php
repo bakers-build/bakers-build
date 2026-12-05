@@ -65,7 +65,8 @@ final class ConductorOwnerAccessConstraintValidator extends ConstraintValidator 
       $this->context->addViolation($constraint->forbiddenMessage, [
         '@label' => $conductor->label(),
         '@owner' => $owner instanceof UserInterface ? $owner->getDisplayName() : '',
-        '@source' => $conductor->getEffectiveAssignment()['source'],
+        // The source value 'conductor' names the runner's own setting.
+        '@source' => str_replace('conductor', 'runner', $conductor->getEffectiveAssignment()['source']),
       ]);
     }
   }

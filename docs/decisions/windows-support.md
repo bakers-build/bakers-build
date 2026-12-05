@@ -1,9 +1,9 @@
-# Windows support for the CLI and conductor: cost estimate
+# Windows support for the CLI and runner: cost estimate
 
 - **Status:** Proposed 2026-12-03, spike added 2026-12-05. A cost estimate and a recommendation.
   Follow-ups 1 (spike, without the Docker Desktop and `/mnt/c` repeats) and 3 (docs) are done;
   nothing else is built.
-- **Scope:** the bakers CLI, the conductor, its addons and `bakers ui` on Windows. Out of scope: the
+- **Scope:** the bakers CLI, the runner, its addons and `bakers ui` on Windows. Out of scope: the
   bakers server (web-only already), and building any of it.
 - **Checked revision:** `origin/next @ d21371135093c8fde28f84e37c5caff81f6bf773`. Every `path:line`
   below resolves at that SHA, and paths are relative to the repository root.
@@ -18,7 +18,7 @@
 ## Recommendation
 
 **Support Windows through WSL2 only, at the best-effort tier, and do not build native Windows.**
-The [WSL2 spike](#wsl2-spike) (follow-up 1) passed: install, conductor, a ticket run with herdr and
+The [WSL2 spike](#wsl2-spike) (follow-up 1) passed: install, runner, a ticket run with herdr and
 Claude in bwrap and on `system`, DDEV, `bakers ports` and `bakers ui` work in Ubuntu on Windows 11.
 The WSL2 docs (follow-up 3) ship with this change. Do follow-up 2 (3 days) next, because it removes
 the two traps the spike hit, and follow-up 4 after BAKERS-434. Today nobody asks for Windows (see
@@ -62,7 +62,7 @@ signed in, by decision, so runs end at Claude's first-start screen; everything b
 |---|---|---|
 | WSL install | pass, with a workaround | `wsl --install` over SSH kept reporting "not installed"; the WSL `.msi` from GitHub fixed it |
 | Node, `npm i -g @bakers-build/bakers` | pass | Ubuntu Node 22, user npm prefix |
-| `conductor start` / `stop` / restart | pass | `conductor check` asked for `socat` (fresh Ubuntu); WSL stops the distro, and the conductor, when the last session ends |
+| `runner start` / `stop` / restart | pass | `runner check` asked for `socat` (fresh Ubuntu); WSL stops the distro, and the runner, when the last session ends |
 | Ticket run, herdr + Claude, `runtime-bwrap` | pass up to Claude | first dispatch failed with herdr `server_not_running`; with herdr open: claim, worktree, run clone, bwrap after ~40 s, Claude starts in the pane |
 | Ticket run, `system` runtime | pass up to Claude | claim to dispatch in 6 s |
 | `ddev start`, Docker CE (`docker.io`) | pass | HTTP 200 from the DDEV site, `ddev exec php` |
@@ -80,10 +80,10 @@ Inside the live bwrap run, `/init`, `/mnt/c/WINDOWS`, `system32`, PowerShell and
 | | Native Windows | WSL2 only | Both |
 |---|---|---|---|
 | **What the user gets** | bakers in PowerShell or cmd, next to Windows tools. No outer isolation. Rex is blocked. | bakers inside a Linux distro on Windows: the Linux feature set with bwrap (`runtime-docker` unverified; Docker CE serves DDEV), with Windows editors over `\\wsl$`. | Either route, their choice. |
-| **What we build** | A shell choice (Git Bash `sh.exe`) and a Windows launch-script variant; a `win32` process probe, a stop over IPC, a restart without `execve`, a secrets ACL check, tree kill; a cross-platform ports lock; a CIM process backend for the Cloudflare quick tunnel; `.cmd` spawning; path normalization; agent adapter fixes; a Windows CI lane | Preflight checks in `conductor start` (a `/mnt/*` checkout, Windows binaries on `PATH`, WSL1, Docker Desktop vs Docker CE, systemd); a filter for Windows directories in bwrap's `softwarePaths`; one docs page; a manual smoke run | Everything in both columns |
+| **What we build** | A shell choice (Git Bash `sh.exe`) and a Windows launch-script variant; a `win32` process probe, a stop over IPC, a restart without `execve`, a secrets ACL check, tree kill; a cross-platform ports lock; a CIM process backend for the Cloudflare quick tunnel; `.cmd` spawning; path normalization; agent adapter fixes; a Windows CI lane | Preflight checks in `runner start` (a `/mnt/*` checkout, Windows binaries on `PATH`, WSL1, Docker Desktop vs Docker CE, systemd); a filter for Windows directories in bwrap's `softwarePaths`; one docs page; a manual smoke run | Everything in both columns |
 | **One-time** | about 48.5 days (51.5 with the Task Scheduler daemon) | 6 to 11.5 days (7 to 12.5 with the daemon; see [Cost](#cost)) | about 55 to 64 days |
 | **Ongoing** | 4 to 4.3 days/month best effort, 13 to 13.5 first-class | 0.7 days/month best effort, 1.75 first-class | the sum, about 5 to 15 days/month |
-| **Stays unsupported** | outer isolation (bwrap; Docker unless 8 more days), Rex, host-port discovery, Claude sandbox mode | Windows-side executors driving a WSL conductor (herdr.exe, desktop Orca), checkouts on `/mnt/c`, WSL1 | the union of the native column, for native users |
+| **Stays unsupported** | outer isolation (bwrap; Docker unless 8 more days), Rex, host-port discovery, Claude sandbox mode | Windows-side executors driving a WSL runner (herdr.exe, desktop Orca), checkouts on `/mnt/c`, WSL1 | the union of the native column, for native users |
 
 ## Findings per area
 
@@ -91,8 +91,8 @@ Inside the live bwrap run, `/init`, `/mnt/c/WINDOWS`, `system32`, PowerShell and
 
 - The process probe supports only Linux and macOS: `supported = platform === 'linux'` plus a `ps` branch for darwin (`bakers-cli/core/src/core/proc.ts:249`). So `stop`, `stop --now` and `start --force` refuse on Windows with "cannot verify on this platform" (`bakers-cli/core/src/core/proc.ts:123`). `code-read`
 - The owner check calls `process.getuid?.()` and treats `undefined` as "not ours" (`bakers-cli/core/src/core/proc.ts:149`). Node: getuid is "not available on Windows" ([process](https://nodejs.org/api/process.html)). A Windows probe needs a SID comparison. `code-read`
-- A `--foreground` start does not refuse a duplicate when verification fails (`bakers-cli/conductor/src/commands/conductor.ts:594`). On Windows a second loop could run under the same conductor id. `code-read`
-- Graceful stop listens for `SIGTERM`/`SIGINT` and writes `offline` on the way out (`bakers-cli/conductor/src/commands/conductor.ts:714`). Node: on Windows, sending one of these signals with `process.kill` (which is what `bakers conductor stop` does) terminates the target unconditionally ([process](https://nodejs.org/api/process.html)). The status then follows only on lease expiry. `code-read`
+- A `--foreground` start does not refuse a duplicate when verification fails (`bakers-cli/conductor/src/commands/conductor.ts:594`). On Windows a second loop could run under the same runner id. `code-read`
+- Graceful stop listens for `SIGTERM`/`SIGINT` and writes `offline` on the way out (`bakers-cli/conductor/src/commands/conductor.ts:714`). Node: on Windows, sending one of these signals with `process.kill` (which is what `bakers runner stop` does) terminates the target unconditionally ([process](https://nodejs.org/api/process.html)). The status then follows only on lease expiry. `code-read`
 - `restart_on_change` and the update re-exec depend on `process.execve` (`bakers-cli/conductor/src/commands/conductor.ts:716`), which Node does not offer on Windows ([process](https://nodejs.org/api/process.html)). The code degrades to a warning (`bakers-cli/conductor/src/commands/conductor.ts:773`). `code-read`
 - The secrets file is refused when `mode & 0o077` is set (`bakers-cli/core/src/core/secrets-file.ts:51`). Node can only change the write bit on Windows ([fs](https://nodejs.org/api/fs.html)), so the file probably always looks world-readable and every start fails. This is the most likely first blocker. `unverified`
 - `0600`/`0700` modes on the tool-server state and the endpoint file that holds the bearer token (`bakers-cli/conductor/src/core/tool-server.ts:164`) are ignored on NTFS. Only the profile directory's ACL protects them. `unverified`
@@ -100,7 +100,7 @@ Inside the live bwrap run, `/init`, `/mnt/c/WINDOWS`, `system32`, PowerShell and
 - Run cleanup reads `/proc/*/environ` and is Linux only (`bakers-cli/core/src/core/proc.ts:289`). On Windows a finished run's processes stay alive. `code-read`
 - The detached start uses `detached: true` without `windowsHide` (`bakers-cli/conductor/src/process/detached-spawn.ts:34`), so it probably opens a console window. `unverified`
 - Runtime paths go through `homedir()` and `join` (`bakers-cli/core/src/cli/bakers-dir.ts:69`) and split on `path.sep` (`bakers-cli/core/src/core/runtime-paths.ts:5`), so they are portable in principle. There is no pid file; the heartbeat is HTTP. `code-read`
-- **WSL2:** `process.platform` is `linux`, so the `/proc` probe, signals and `execve` take the Linux paths (`bakers-cli/core/src/core/proc.ts:249`). Risk: Microsoft says systemd services do not keep a WSL instance alive ([WSL systemd](https://learn.microsoft.com/en-us/windows/wsl/systemd)), so a detached conductor (`bakers-cli/conductor/src/process/detached-spawn.ts:34`) dies when the instance shuts down. Risk: a checkout or `~` under `/mnt/c` can report mode `0777` and trip the secrets check (`bakers-cli/core/src/core/secrets-file.ts:51`). Spike: start, stop and restart work; the instance shut down with the last session and took the conductor with it (confirmed). `/mnt/c` stays untested. `spike-verified`
+- **WSL2:** `process.platform` is `linux`, so the `/proc` probe, signals and `execve` take the Linux paths (`bakers-cli/core/src/core/proc.ts:249`). Risk: Microsoft says systemd services do not keep a WSL instance alive ([WSL systemd](https://learn.microsoft.com/en-us/windows/wsl/systemd)), so a detached runner (`bakers-cli/conductor/src/process/detached-spawn.ts:34`) dies when the instance shuts down. Risk: a checkout or `~` under `/mnt/c` can report mode `0777` and trip the secrets check (`bakers-cli/core/src/core/secrets-file.ts:51`). Spike: start, stop and restart work; the instance shut down with the last session and took the runner with it (confirmed). `/mnt/c` stays untested. `spike-verified`
 
 ### 2. Launch scripts and shell use
 
@@ -119,7 +119,7 @@ Inside the live bwrap run, `/init`, `/mnt/c/WINDOWS`, `system32`, PowerShell and
 - **herdr-core** passes argv instead of typing (`bakers-cli/addons/herdr-core/src/index.ts:160`). Its resize forwarder uses `SIGWINCH` and `ps` (`bakers-cli/addons/herdr-core/src/resize-forwarding.ts:41`) and is probably a harmless no-op on Windows. Upstream has a PowerShell installer ([herdr core](https://herdr.dev/core/)). `unverified`
 - **Rex** starts `rex new … -- sh <wrapPath>` (`bakers-cli/addons/rex/src/index.ts:162`). Upstream has a Windows *server* that logs in as one account; the Windows client is for testers only, and a Windows `rex` CLI is not documented ([Rex](https://www.superlogical.com/rex/)). That blocks native Rex. `unverified`
 - **Orca** types `--command` (`bakers-cli/addons/orca/src/index.ts:121`) and selects `path:<ws>`, which is untested with a drive-letter colon (`bakers-cli/addons/orca/src/index.ts:117`). Upstream builds for Windows ([orca.dev](https://orca.dev/)). `unverified`
-- **WSL2:** each executor's Linux build inside the distro takes the Linux path. Not supported: a Windows-side herdr.exe or desktop Orca driving a conductor in WSL. Their panes cannot reach WSL `/tmp`, and paths differ (`/home/…` against `\\wsl$\…`). `rex server install` (`bakers-cli/addons/rex/src/index.ts:48`) presumably needs systemd in the distro. Spike: herdr's Linux build ran the run, but only once herdr was open; without it the first `worktree list` (`bakers-cli/addons/herdr/src/worktrees.ts:97`) failed with `server_not_running` and the ticket stayed claimed until restarted. `spike-verified` (herdr; Orca and Rex untested)
+- **WSL2:** each executor's Linux build inside the distro takes the Linux path. Not supported: a Windows-side herdr.exe or desktop Orca driving a runner in WSL. Their panes cannot reach WSL `/tmp`, and paths differ (`/home/…` against `\\wsl$\…`). `rex server install` (`bakers-cli/addons/rex/src/index.ts:48`) presumably needs systemd in the distro. Spike: herdr's Linux build ran the run, but only once herdr was open; without it the first `worktree list` (`bakers-cli/addons/herdr/src/worktrees.ts:97`) failed with `server_not_running` and the ticket stayed claimed until restarted. `spike-verified` (herdr; Orca and Rex untested)
 
 ### 4. Runtimes and isolation
 
@@ -142,7 +142,7 @@ Inside the live bwrap run, `/init`, `/mnt/c/WINDOWS`, `system32`, PowerShell and
 - Agent CLIs start through `execFile`/`spawn` without a shell (`bakers-cli/addons/claude/src/index.ts:194`, `bakers-cli/addons/grok/src/managed-launch.ts:69`), which hits the `.cmd` problem from [area 2](#_2-launch-scripts-and-shell-use). `unverified`
 - Hooks: bakers installs no agent hooks of its own. A search finds no addon that writes a `hooks` block; Claude's prepared home only merges the user's `settings.json` (`bakers-cli/addons/claude/src/run.ts:36`). Codex runs with `--dangerously-bypass-hook-trust` (`bakers-cli/addons/codex/src/index.ts:78`). Project lifecycle hooks run through `sh -c` (`bakers-cli/conductor/src/core/hook-runner.ts:34`). Project plugins with `.sh` hooks need Git Bash natively. `code-read`
 - Upstream: Claude Code supports native Windows without sandboxing, and WSL2 fully ([setup](https://code.claude.com/docs/en/setup)). OpenCode recommends WSL ([opencode](https://opencode.ai/docs/windows-wsl)). Pi supports Windows through Git Bash, and WSL ([pi](https://raw.githubusercontent.com/badlogic/pi-mono/main/packages/coding-agent/docs/windows.md)). Grok says "use PowerShell or WSL" ([Grok](https://docs.grok.com/build/overview)). Kimi was not checked. The OpenCode and Pi adapters build plain `sh` strings (`bakers-cli/addons/opencode/src/index.ts:129`, `bakers-cli/addons/pi/src/index.ts:225`). `code-read` (vendor docs)
-- **WSL2 risk:** with the Windows `PATH` appended, a bare `claude` or `codex` in the launch string (`bakers-cli/addons/claude/src/index.ts:513`, `bakers-cli/addons/codex/src/index.ts:393`) can resolve to a Windows `.exe` and run unsandboxed. Logins are separate (`bakers-cli/addons/claude/src/index.ts:351`), so users log in again inside WSL. Spike: Claude inside WSL showed its first-start screen, so the Windows login did not carry over, and `conductor check` asked for `socat` (`bakers-cli/addons/claude/src/index.ts:736`). The `.exe` shadowing was not observed. `spike-verified` (re-login, socat)
+- **WSL2 risk:** with the Windows `PATH` appended, a bare `claude` or `codex` in the launch string (`bakers-cli/addons/claude/src/index.ts:513`, `bakers-cli/addons/codex/src/index.ts:393`) can resolve to a Windows `.exe` and run unsandboxed. Logins are separate (`bakers-cli/addons/claude/src/index.ts:351`), so users log in again inside WSL. Spike: Claude inside WSL showed its first-start screen, so the Windows login did not carry over, and `runner check` asked for `socat` (`bakers-cli/addons/claude/src/index.ts:736`). The `.exe` shadowing was not observed. `spike-verified` (re-login, socat)
 
 ### 6. Workspace and tooling
 
@@ -230,11 +230,11 @@ Notes on the figures:
 
 What stays unsupported under the recommended path (WSL2, best effort):
 
-- Native Windows (PowerShell or cmd). Follow-up 2 makes `bakers conductor start` refuse on `win32`
+- Native Windows (PowerShell or cmd). Follow-up 2 makes `bakers runner start` refuse on `win32`
   and point at WSL2.
 - WSL1. bwrap needs WSL2's kernel.
 - Checkouts and `~/.bakers` on `/mnt/c` (slow, and file modes are emulated).
-- Windows-side executors driving a conductor in WSL: herdr.exe, desktop Orca, the Windows Rex client.
+- Windows-side executors driving a runner in WSL: herdr.exe, desktop Orca, the Windows Rex client.
 - Docker Desktop's WSL integration for `runtime-docker` and frp direct routing. Docker CE inside the
   distro is the supported setup.
 - Windows CI. Linux CI stands in for WSL2.
@@ -270,7 +270,7 @@ risks no step covered, which stay `unverified`; see [WSL2 spike](#wsl2-spike).
 - **Goal:** turn this report's `unverified` WSL2 risks into facts before anything is built.
 - **Scope:** on one Windows 11 machine, with Ubuntu in WSL2 and the repository on ext4:
   - `npm i -g @bakers-build/bakers`
-  - `bakers conductor start`
+  - `bakers runner start`
   - one ticket run with herdr and Claude in the bwrap runtime
   - `ddev start` with Docker CE in the distro
   - `bakers ports up`
@@ -284,17 +284,17 @@ risks no step covered, which stay `unverified`; see [WSL2 spike](#wsl2-spike).
   - The decision doc is updated to match.
 - **Estimate:** 1.5 days.
 
-### 2. Refuse native Windows and check the WSL2 setup at conductor start
+### 2. Refuse native Windows and check the WSL2 setup at runner start
 
 - **Goal:** native Windows users get a clear refusal, and WSL2 users get warnings for the known
   traps instead of silent failures.
 - **Scope:**
-  - `bakers conductor start` on `win32` exits with a message that points at the WSL2 docs.
+  - `bakers runner start` on `win32` exits with a message that points at the WSL2 docs.
   - On Linux under WSL (detected through `/proc/sys/fs/binfmt_misc/WSLInterop` or `WSL_DISTRO_NAME`),
     it warns when the project root or `~/.bakers` is under `/mnt/`, when the agent or `npm` binary
     resolves under `/mnt/`, when running on WSL1, and when Docker is Docker Desktop.
   - `runtime-bwrap`'s `softwarePaths` skips `/mnt/*` entries.
-  - A herdr executor whose server is not running fails the conductor start, or the claim, with a
+  - A herdr executor whose server is not running fails the runner start, or the claim, with a
     hint to open herdr, instead of claiming the ticket and leaving it stuck.
 - **Acceptance:**
   - Unit tests cover each warning and the `win32` refusal.
@@ -308,7 +308,7 @@ risks no step covered, which stay `unverified`; see [WSL2 spike](#wsl2-spike).
 `docs/agents/isolation-models.md`, and platform badges on the runtime addon pages, rendered from
 `bakers.platforms` in each addon's `package.json`.
 
-- **Goal:** one page that gets a Windows user to a working conductor.
+- **Goal:** one page that gets a Windows user to a working runner.
 - **Scope:** a page under `docs/` covering:
   - the WSL2 install
   - Linux Node in the distro
@@ -330,13 +330,13 @@ risks no step covered, which stay `unverified`; see [WSL2 spike](#wsl2-spike).
 
 ### 4. WSL2 autostart on Windows logon (after BAKERS-434)
 
-- **Goal:** the conductor in WSL2 starts at Windows logon and stays up.
+- **Goal:** the runner in WSL2 starts at Windows logon and stays up.
 - **Scope:**
   - Reuse BAKERS-434's systemd user unit inside the distro.
   - Document or generate a Task Scheduler logon task that starts `wsl.exe` for the distro, so the
     instance comes up and stays alive.
 - **Acceptance:**
-  - After a Windows reboot and logon, the conductor reports `online` without manual steps, shown on
+  - After a Windows reboot and logon, the runner reports `online` without manual steps, shown on
     one machine.
   - The docs page from follow-up 3 describes it.
 - **Estimate:** 1–2 days.

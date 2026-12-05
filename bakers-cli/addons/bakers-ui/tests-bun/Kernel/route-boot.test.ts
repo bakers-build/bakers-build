@@ -1042,7 +1042,7 @@ const bodyBounds = (rows: string[]): { first: number; end: number } => {
         row.includes('Tickets') ||
         row.includes('Projects') ||
         row.includes('Overview') ||
-        row.includes('Conductors')),
+        row.includes('Runners')),
   );
   let first =
     bar >= 0 ? bar + 1 + SEPARATOR_ROWS : chromeRowCount(chromeShape(2, true));
@@ -2263,7 +2263,7 @@ describe('the ticket detail screen’s bar row reaches ITS OWN tabs only (AC-14)
     // stops at the separator, so it covers the bar row itself.
     for (const row of rowsOf(tui).slice(0, TICKET_BODY_ROW - 1)) {
       expect(row, 'no chrome row renders a top-level bar').not.toContain(
-        'Conductors',
+        'Runners',
       );
     }
 

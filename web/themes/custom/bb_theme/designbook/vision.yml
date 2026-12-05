@@ -1,18 +1,18 @@
 product_name: bakers.build
-description: bakers.build is an AI-first ticket system for working through issues. Tickets are imported from different ticket systems, then follow a canonical workflow, and are pulled and worked off by a bakers.build conductor.
+description: bakers.build is an AI-first ticket system for working through issues. Tickets are imported from different ticket systems, then follow a canonical workflow, and are pulled and worked off by a bakers.build runner.
 problems:
   - title: Issues are scattered across many ticket systems
     solution: bakers.build imports tickets from different sources into one canonical model and workflow.
   - title: Working issues manually is slow and unfocused
-    solution: 'AI-first: tickets follow a state-machine workflow and a bakers.build conductor pulls and works them off automatically.'
+    solution: 'AI-first: tickets follow a state-machine workflow and a bakers.build runner pulls and works them off automatically.'
   - title: No single view of what agents are doing
-    solution: A monitoring dashboard/board shows ticket state, active runs and conductor load.
+    solution: A monitoring dashboard/board shows ticket state, active runs and runner load.
 features:
   - Ticket import from multiple ticket systems into a canonical model
   - Per-ticket workflow state machine (bb_work: qualification, plan, working, review, done, cancelled)
-  - bakers.build conductor pulls and dispatches tickets to AI agents
+  - bakers.build runner pulls and dispatches tickets to AI agents
   - AI agents work off issues end-to-end
-  - Monitoring dashboard and board for tickets, runs and conductors
+  - Monitoring dashboard and board for tickets, runs and runners
 design_reference:
   type: claude_design
   url: https://claude.ai/design/p/6dc13314-59d8-44e4-b81f-dad03ff46dfa

@@ -18,7 +18,7 @@ bakers deployment tickets --since <ref> --to <ref> [--project <name>]
 bakers deployment tickets --since v1.4.0 --to HEAD
 ```
 
-Run it inside the project's checkout: it reads `git log` for `<since>..<to>` in the working directory and resolves each identifier it finds against the control plane over your connection. It needs no conductor: the machine does not have to be set up to run one, and the project config is never loaded. The project comes from the first of these that is available:
+Run it inside the project's checkout: it reads `git log` for `<since>..<to>` in the working directory and resolves each identifier it finds against the control plane over your connection. It needs no runner: the machine does not have to be set up to run one, and the project config is never loaded. The project comes from the first of these that is available:
 
 1. `--project <name>`;
 2. `project.name` in the checkout's `.bakers/project.config.js`, read without running the file;

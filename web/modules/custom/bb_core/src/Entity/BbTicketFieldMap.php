@@ -84,7 +84,7 @@ final class BbTicketFieldMap {
       ->setDisplayConfigurable('view', TRUE);
     $fields['base_branch'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('Base branch'))
-      ->setDescription(new TranslatableMarkup('Branch the ticket\'s work is based on (computed; never writable): the direct parent\'s branch_name when the ticket has a parent — so a child inherits its parent\'s release or integration branch — else the first project repo default_branch, else "main". Consumed by the conductor (worktree base) and the coding skill (MR target).'))
+      ->setDescription(new TranslatableMarkup('Branch the ticket\'s work is based on (computed; never writable): the direct parent\'s branch_name when the ticket has a parent — so a child inherits its parent\'s release or integration branch — else the first project repo default_branch, else "main". Consumed by the runner (worktree base) and the coding skill (MR target).'))
       ->setComputed(TRUE)
       ->setClass(BaseBranchItemList::class)
       ->setDisplayConfigurable('view', TRUE);
@@ -96,7 +96,7 @@ final class BbTicketFieldMap {
       ->setDisplayConfigurable('view', TRUE);
     $fields['frozen'] = BaseFieldDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('Frozen'))
-      ->setDescription(new TranslatableMarkup('When set, conductors skip this ticket at the next claim. Setting it cancels the active runs.'))
+      ->setDescription(new TranslatableMarkup('When set, runners skip this ticket at the next claim. Setting it cancels the active runs.'))
       ->setDefaultValue(FALSE)
       ->setInitialValue(FALSE)
       ->setDisplayConfigurable('view', TRUE)
@@ -119,7 +119,7 @@ final class BbTicketFieldMap {
       ->setDisplayOptions('form', ['type' => 'datetime_timestamp', 'weight' => 16]);
     $fields['cleaned_up'] = BaseFieldDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('Cleaned up'))
-      ->setDescription(new TranslatableMarkup("The ticket's herdr worktree has been torn down. Distinct from `closed`: `closed` is the ticket lifecycle, `cleaned_up` is the infra teardown, so a teardown miss keeps `cleaned_up`=FALSE (retried by the conductor reaper) without withholding the close."))
+      ->setDescription(new TranslatableMarkup("The ticket's herdr worktree has been torn down. Distinct from `closed`: `closed` is the ticket lifecycle, `cleaned_up` is the infra teardown, so a teardown miss keeps `cleaned_up`=FALSE (retried by the runner reaper) without withholding the close."))
       ->setDefaultValue(FALSE)
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'boolean_checkbox', 'weight' => 17]);

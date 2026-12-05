@@ -280,8 +280,8 @@ final class TicketHealth {
     $args = ['@count' => intdiv($age, 86400)];
     return match ($code) {
       'technical_problem' => new TranslatableMarkup('Technical problem'),
-      'no_access' => new TranslatableMarkup('Conductor has no access'),
-      'conductor_offline' => new TranslatableMarkup('Conductor offline'),
+      'no_access' => new TranslatableMarkup('Runner has no access'),
+      'conductor_offline' => new TranslatableMarkup('Runner offline'),
       'run_failed' => new TranslatableMarkup('Last run failed'),
       'run_expired' => new TranslatableMarkup('Last run expired'),
       'needs_info' => new TranslatableMarkup('Needs info'),

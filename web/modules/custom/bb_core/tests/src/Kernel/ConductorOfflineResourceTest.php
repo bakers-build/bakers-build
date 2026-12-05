@@ -107,7 +107,7 @@ final class ConductorOfflineResourceTest extends KernelTestBase {
     try {
       ConductorOfflineResource::create($this->container)
         ->process(Request::create('/', 'POST'), $conductor);
-      $this->fail('A foreign account must not take a conductor offline.');
+      $this->fail('A foreign account must not take a runner offline.');
     }
     catch (AccessDeniedHttpException) {
     }
@@ -176,7 +176,7 @@ final class ConductorOfflineResourceTest extends KernelTestBase {
         Request::create('/', 'POST'),
         $conductor,
       );
-      $this->fail('Update access without ownership must not take a conductor offline.');
+      $this->fail('Update access without ownership must not take a runner offline.');
     }
     catch (AccessDeniedHttpException) {
     }

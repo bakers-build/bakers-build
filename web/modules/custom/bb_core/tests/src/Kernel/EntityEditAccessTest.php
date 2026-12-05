@@ -255,8 +255,8 @@ final class EntityEditAccessTest extends KernelTestBase {
     $conductor = $this->createConductor($home['project'], (int) $owner->id());
 
     self::assertTrue($conductor->access('update', $owner), 'the owner must update their conductor');
-    self::assertFalse($conductor->access('update', $peer), 'a peer must not update a conductor they do not own');
-    self::assertFalse($conductor->access('update', $foreignLead), 'a foreign lead must not update a conductor in another workspace');
+    self::assertFalse($conductor->access('update', $peer), 'a peer must not update a runner they do not own');
+    self::assertFalse($conductor->access('update', $foreignLead), 'a foreign lead must not update a runner in another workspace');
     self::assertFalse($conductor->access('delete', $owner), 'conductor delete stays off the rank');
   }
 

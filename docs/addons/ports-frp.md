@@ -64,7 +64,7 @@ To undo it, stop and remove that service and delete `client_config_path`; `route
 
 ## Check it works
 
-Use `bakers ports list`, then `bakers ports up <service-key>` with the conductor running. Sharing returns a `https://<ticket>-<key>.<zone>` URL that serves it.
+Use `bakers ports list`, then `bakers ports up <service-key>` with the runner running. Sharing returns a `https://<ticket>-<key>.<zone>` URL that serves it.
 
 If sharing stays off, check in order:
 

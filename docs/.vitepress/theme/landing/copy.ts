@@ -43,7 +43,7 @@ const en = {
     screenshots: [
       { image: 'insights', title: 'Insights', text: 'See throughput, AI usage and how your backlog changes, here on a real workspace.', alt: 'Insights dashboard of a live workspace with throughput, runs per ticket, rating, AI usage and a new-versus-done chart.' },
       { image: 'project-overview', title: 'Project overview', text: 'See what needs attention and what is in progress, here on a real project.', alt: 'Project overview of a live project with counts of unhealthy, intake and in-progress tickets, a list of tickets that need attention and the project properties.' },
-      { image: 'ticket-list', title: 'Tickets', text: 'Find your next task and follow work from plan to review.', alt: 'Project ticket list with filters, each ticket showing its state, author, conductor and recent runs.' },
+      { image: 'ticket-list', title: 'Tickets', text: 'Find your next task and follow work from plan to review.', alt: 'Project ticket list with filters, each ticket showing its state, author, runner and recent runs.' },
       { image: 'time-tracking', title: 'Time tracking', text: 'See recorded hours per customer account and month. Pull your own worklogs through the MCP server, for example for your invoice.', alt: 'Billing report with the month’s hours, accounts and AI tokens, and a table of hours, tickets and people per customer account.' },
     ],
   },
@@ -70,10 +70,10 @@ const en = {
   oven: {
     title: 'Bake it yourself or let us run the oven. Both free.',
     text: 'The core is open source. Self-hosted and hosted are both free for now. Start on one laptop and add machines when it is no longer enough. Addons come in when you need them.',
-    self: ['self-hosted · free', 'Self-host', 'Open source. The control plane and conductors run on your own machines.', 'Set it up yourself'],
-    hosted: ['hosted · free', 'We run the oven', 'We host the control plane for your team. Conductors and code stay on your machines.'],
+    self: ['self-hosted · free', 'Self-host', 'Open source. The control plane and runners run on your own machines.', 'Set it up yourself'],
+    hosted: ['hosted · free', 'We run the oven', 'We host the control plane for your team. Runners and code stay on your machines.'],
     addons: ['Addons', 'More tools', 'Addons connect agents, clients and tunnels, and add time evidence. Every shipped addon is open source and free.', 'See addons'],
-    note: "Self-hosted or hosted, the conductors and your code stay on your team's machines. Hosting means only the control plane runs on bakers.build's servers. It holds tickets, handoffs and each run's footprint; your code and run transcripts stay with you.",
+    note: "Self-hosted or hosted, the runners and your code stay on your team's machines. Hosting means only the control plane runs on bakers.build's servers. It holds tickets, handoffs and each run's footprint; your code and run transcripts stay with you.",
   },
   faq: {
     eyebrow: 'Questions',
@@ -84,7 +84,7 @@ const en = {
       ['What does the AI see?', "The ticket and the code it works on. Requests go from your machine straight to your agent's provider, on your own subscription. By default the agent runs in a sandbox and writes only to its own working folder."],
       ['Do I need to install anything?', 'Not if you only write tickets and approve them: you work in the browser or in a chat with Claude. Whoever sets up the line installs the CLI once.'],
       ['Who merges?', 'A person. You approve the plan, confirm the result, confirm the review verdict and authorize the merge.'],
-      ['Do I need developers for this?', 'Once, for the setup: a developer sets up the line and the conductor. After that you write tickets and approve them without waiting for free capacity. For more complex changes, you bring in a developer.'],
+      ['Do I need developers for this?', 'Once, for the setup: a developer sets up the line and the runner. After that you write tickets and approve them without waiting for free capacity. For more complex changes, you bring in a developer.'],
       ['Which agents can I use?', 'Claude Code, Codex, Grok, Kimi, OpenCode and Pi, on your own subscription. Swappable per project.'],
       ['How is this different from a coding agent in my editor?', 'An editor agent helps one person in one session. bakers.build runs the whole process for a team: tickets queue up centrally, any registered machine can pick them up, every run is recorded, and the process itself is versioned.'],
       ['Does it fit our stack?', 'Drupal and documentation come with ready skills. For another stack, a developer writes a skill once. Until then, documentation tickets and anything without build checks already run.'],
@@ -136,7 +136,7 @@ const de: Copy = {
     screenshots: [
       { image: 'insights', title: 'Insights', text: 'Sieh den Durchsatz, die KI-Nutzung und die Entwicklung deines Backlogs, hier in einem echten Arbeitsbereich.', alt: 'Insights-Dashboard eines Live-Arbeitsbereichs mit Durchsatz, Läufen pro Ticket, Bewertung, KI-Nutzung und einem Diagramm neuer und abgeschlossener Tickets.' },
       { image: 'project-overview', title: 'Projektübersicht', text: 'Sieh, was Aufmerksamkeit braucht und was in Arbeit ist, hier in einem echten Projekt.', alt: 'Projektübersicht eines Live-Projekts mit der Zahl problematischer, neuer und laufender Tickets, einer Liste der Tickets, die Aufmerksamkeit brauchen, und den Projekteigenschaften.' },
-      { image: 'ticket-list', title: 'Tickets', text: 'Finde deine nächste Aufgabe und verfolge die Arbeit vom Plan bis zum Review.', alt: 'Ticketliste eines Projekts mit Filtern; jedes Ticket zeigt Status, Autor, Conductor und letzte Läufe.' },
+      { image: 'ticket-list', title: 'Tickets', text: 'Finde deine nächste Aufgabe und verfolge die Arbeit vom Plan bis zum Review.', alt: 'Ticketliste eines Projekts mit Filtern; jedes Ticket zeigt Status, Autor, Runner und letzte Läufe.' },
       { image: 'time-tracking', title: 'Zeiterfassung', text: 'Sieh die erfassten Stunden pro Kundenkonto und Monat. Hol dir deine eigenen Worklogs über den MCP-Server, etwa für deine Rechnung.', alt: 'Abrechnungsbericht mit Stunden, Konten und KI-Tokens des Monats und einer Tabelle mit Stunden, Tickets und Personen pro Kundenkonto.' },
     ],
   },
@@ -163,10 +163,10 @@ const de: Copy = {
   oven: {
     title: 'Selbst backen oder wir heizen den Ofen. Beides kostenlos.',
     text: 'Der Kern ist Open Source. Selbst hosten und gehostet kosten vorerst beide nichts. Du startest auf einem Laptop und nimmst weitere Rechner dazu, wenn er nicht mehr reicht. Addons kommen dazu, wenn du sie brauchst.',
-    self: ['selbst gehostet · kostenlos', 'Selbst hosten', 'Open Source. Control Plane und Conductors laufen auf deinen eigenen Rechnern.', 'Selbst einrichten'],
-    hosted: ['gehostet · kostenlos', 'Wir heizen den Ofen', 'Wir hosten die Control Plane für dein Team. Conductors und Code bleiben auf deinen Rechnern.'],
+    self: ['selbst gehostet · kostenlos', 'Selbst hosten', 'Open Source. Control Plane und Runners laufen auf deinen eigenen Rechnern.', 'Selbst einrichten'],
+    hosted: ['gehostet · kostenlos', 'Wir heizen den Ofen', 'Wir hosten die Control Plane für dein Team. Runners und Code bleiben auf deinen Rechnern.'],
     addons: ['Addons', 'Mehr Werkzeuge', 'Addons binden Agenten, Clients und Tunnel an und sammeln Zeitnachweise. Jedes mitgelieferte Addon ist Open Source und kostenlos.', 'Addons ansehen'],
-    note: 'Selbst betrieben oder gehostet: Conductors und Code bleiben auf den Rechnern deines Teams. Beim Hosting läuft nur die Control Plane auf den Servern von bakers.build. Sie speichert Tickets, Übergaben und den Footprint jedes Laufs; Code und Laufprotokolle bleiben bei dir.',
+    note: 'Selbst betrieben oder gehostet: Runners und Code bleiben auf den Rechnern deines Teams. Beim Hosting läuft nur die Control Plane auf den Servern von bakers.build. Sie speichert Tickets, Übergaben und den Footprint jedes Laufs; Code und Laufprotokolle bleiben bei dir.',
   },
   faq: {
     eyebrow: 'Fragen',
@@ -177,7 +177,7 @@ const de: Copy = {
       ['Was sieht die KI?', 'Das Ticket und den Code, an dem sie arbeitet. Die Anfragen gehen von deinem Rechner direkt an den Anbieter deines Agenten, mit deinem eigenen Abo. Standardmäßig läuft der Agent in einer Sandbox und schreibt nur in seinen eigenen Arbeitsordner.'],
       ['Muss ich etwas installieren?', 'Nicht, wenn du nur Tickets schreibst und freigibst: Du arbeitest im Browser oder im Chat mit Claude. Wer die Backstraße einrichtet, installiert einmal die CLI.'],
       ['Wer merged?', 'Ein Mensch. Du gibst den Plan frei, bestätigst das Ergebnis, bestätigst das Urteil des Reviews und gibst den Merge frei.'],
-      ['Brauche ich dafür Entwickler?', 'Einmal, für die Einrichtung: Ein Entwickler richtet die Backstraße und den Conductor ein. Danach schreibst du Tickets und gibst frei, ohne auf freie Kapazität zu warten. Für komplexere Änderungen holst du dir einen Entwickler dazu.'],
+      ['Brauche ich dafür Entwickler?', 'Einmal, für die Einrichtung: Ein Entwickler richtet die Backstraße und den Runner ein. Danach schreibst du Tickets und gibst frei, ohne auf freie Kapazität zu warten. Für komplexere Änderungen holst du dir einen Entwickler dazu.'],
       ['Welche Agenten kann ich nutzen?', 'Claude Code, Codex, Grok, Kimi, OpenCode und Pi, mit deinem eigenen Abo. Pro Projekt austauschbar.'],
       ['Was ist anders als ein Coding-Agent im Editor?', 'Ein Editor-Agent hilft einer Person in einer Sitzung. bakers.build betreibt den ganzen Ablauf fürs Team: Tickets sammeln sich zentral, jeder angemeldete Rechner kann sie übernehmen, jeder Lauf wird protokolliert, und der Ablauf selbst ist versioniert.'],
       ['Passt das zu unserem Stack?', 'Für Drupal und für Dokumentation gibt es fertige Skills. Für einen anderen Stack schreibt ein Entwickler einmal einen eigenen Skill. Bis dahin laufen Doku-Tickets und alles ohne Build-Checks schon.'],

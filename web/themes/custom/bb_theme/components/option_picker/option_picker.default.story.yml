@@ -3,9 +3,9 @@ name: Default
 variant: field
 props:
   variant: field
-  label: Conductor
+  label: Runner
   icon: conductor
-  aria_label: Change conductor. Nothing is set.
+  aria_label: Change runner. Nothing is set.
   open: false
   name: conductor
   id: option-picker-default
@@ -17,7 +17,7 @@ slots:
         name: conductor
         multiple: false
         clearable: true
-        clear_label: No conductor
+        clear_label: No runner
         options:
           - value: '6'
             label: cw-framework

@@ -245,8 +245,8 @@ export interface ConductorListContext {
  * <max>` ratio, not free text, so it takes a budget rather than a share too.
  */
 export const CONDUCTOR_TABLE = {
-  noun: 'conductor',
-  emptyMessage: 'No conductors on this control plane.',
+  noun: 'runner',
+  emptyMessage: 'No runners on this control plane.',
   columns: [
     {
       /**

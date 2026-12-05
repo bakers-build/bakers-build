@@ -7,7 +7,7 @@ description: >
   (`user.user.default`); `/user/{user}/profile` is the Profile form
   (`bb_profile.bb_profile.default`, the profile for the workspace in
   context). Reached from the shell person mark, which swaps the
-  rail to Account, Conductors and Machines. Onboarding uses its own form and
+  rail to Account, Runners and Machines. Onboarding uses its own form and
   chrome.
 status: in-progress
 order: 16
@@ -17,7 +17,7 @@ scenes:
     section: user
     docs: >-
       The account's read-only identity and View/Edit tabs. The left rail keeps
-      Account, Conductors and Machines at the top, with Workspaces (/home)
+      Account, Runners and Machines at the top, with Workspaces (/home)
       directly above Log out at the bottom. No body action duplicates. Drupal
       preserves a validated workspace origin through View/Edit, validation and
       Save.

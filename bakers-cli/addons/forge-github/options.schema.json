@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bakers.build/schema/addon-forge-github/options.schema.json",
   "title": "@bakers-build/addon-forge-github options",
-  "description": "The forge entry's with.backend.with: a GitHub App, or the conductor's gh login with auth 'gh'.",
+  "description": "The forge entry's with.backend.with: a GitHub App, or the runner's gh login with auth 'gh'.",
   "type": "object",
   "additionalProperties": false,
   "required": ["repository"],
@@ -14,7 +14,7 @@
     },
     "auth": {
       "const": "gh",
-      "description": "Use the conductor's own gh login instead of a GitHub App."
+      "description": "Use the runner's own gh login instead of a GitHub App."
     },
     "app_id": {
       "type": ["integer", "string"],
@@ -34,7 +34,7 @@
     "private_key_env": {
       "type": "string",
       "minLength": 1,
-      "description": "Names the variable that holds the credential: the conductor's shell, then the project env file, then ~/.bakers/.bakers.env."
+      "description": "Names the variable that holds the credential: the runner's shell, then the project env file, then ~/.bakers/.bakers.env."
     }
   },
   "if": {

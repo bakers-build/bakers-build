@@ -15,19 +15,19 @@ bakers.build is driven by the `bakers` command from `@bakers-build/bakers`. The 
 |---|---|
 | `npm install -g @gaia-ai/gaia` | `npm install -g @bakers-build/bakers` |
 | `gaia …` | `bakers …` |
-| `gaia conductor start`, `stop`, `status`, `ls` | `bakers conductor start`, `stop`, `status`, `ls` |
-| `gaia conductor poll` | `bakers conductor once` |
-| `gaia conductor reap` | `bakers conductor clean` |
+| `gaia runner start`, `stop`, `status`, `ls` | `bakers runner start`, `stop`, `status`, `ls` |
+| `gaia runner poll` | `bakers runner once` |
+| `gaia runner reap` | `bakers runner clean` |
 | `~/.gaia`, `.gaia`, `.gaia-worktrees` | `~/.bakers`, `.bakers`, `.bakers-worktrees` |
 
 There is no `conductor` alias and no `gaia` binary in the new package. Old configuration and sign-ins are not migrated: you configure and sign in once more.
 
 ## Steps
 
-1. **Stop every old conductor.** In each project checkout where one runs:
+1. **Stop every old runner.** In each project checkout where one runs:
 
    ```sh
-   gaia conductor stop
+   gaia runner stop
    ```
 
    Do this before uninstalling, because the old command is what stops the old process.
@@ -42,14 +42,14 @@ There is no `conductor` alias and no `gaia` binary in the new package. Old confi
 
 3. **Configure the machine and sign in.** Follow [machine setup](/provision/machine) using your bakers.build server URL. It owns the current initialization prompts and verification. The machine UUID is generated; your account identity comes from sign-in.
 
-4. **Connect each project and register its conductor.** In the project checkout:
+4. **Connect each project and register its runner.** In the project checkout:
 
    ```sh
    bakers config init --scope project --project <project>
-   bakers conductor once
+   bakers runner once
    ```
 
-   `bakers conductor once` registers the conductor for this checkout and runs one cycle. Start it for good with `bakers conductor start`. See [Connect a project by hand](/get-started/connect-a-project) and [bakers conductor](/configuration/project/conductors-and-variants).
+   `bakers runner once` registers the runner for this checkout and runs one cycle. Start it for good with `bakers runner start`. See [Connect a project by hand](/get-started/connect-a-project) and [bakers runner](/configuration/project/runners-and-variants).
 
 5. **Clean up.** After a test ticket succeeds, inspect and back up the old `~/.gaia`, `.gaia` and `.gaia-worktrees` directories. Preserve uncommitted work and data before removing obsolete files; the new CLI does not read them.
 
@@ -85,7 +85,7 @@ bakers 0.1.0 is too old for this server (requires >= 0.2.0). Update: npm install
 
 The second one appears when a `bakers` installation is older than the server allows. Run `bakers update` to fix it.
 
-The old `gaia` shell commands print the server's error body, so it shows the first message. `gaia conductor …` prints only its own short error, such as `HTTP 404` or `Not authenticated for profile 'gaia'`, and exits non-zero. If an old conductor fails like that against a bakers.build server, it is the wrong program: follow the steps above.
+The old `gaia` shell commands print the server's error body, so it shows the first message. `gaia runner …` prints only its own short error, such as `HTTP 404` or `Not authenticated for profile 'gaia'`, and exits non-zero. If an old runner fails like that against a bakers.build server, it is the wrong program: follow the steps above.
 
 ## For operators
 
@@ -95,4 +95,4 @@ The minimum version lives in the `min_client_version` key of `bb_core.settings` 
 drush config:set bb_core.settings min_client_version 0.2.0
 ```
 
-Raise it only once the matching `@bakers-build/bakers` release is published, or every conductor stops claiming.
+Raise it only once the matching `@bakers-build/bakers` release is published, or every runner stops claiming.

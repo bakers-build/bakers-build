@@ -36,7 +36,7 @@ flowchart LR
 ## Configure and verify
 
 - `bakers agents` shows each agent's effective mode and rules.
-- `bakers conductor check` checks the sandbox prerequisites on this host.
+- `bakers runner check` checks the sandbox prerequisites on this host.
 
 ## Details
 

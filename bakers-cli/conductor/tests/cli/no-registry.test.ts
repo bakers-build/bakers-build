@@ -157,7 +157,7 @@ describe('the local conductor registry is gone', () => {
       remote: new ListRemote([]),
       config: makeConfig(),
     });
-    const conductor = program.commands.find((c) => c.name() === 'conductor');
+    const conductor = program.commands.find((c) => c.name() === 'runner');
     const names = (conductor?.commands ?? []).map((c) => c.name());
 
     expect(names).not.toContain('rm');
@@ -196,7 +196,7 @@ describe('the local conductor registry is gone', () => {
       startPollIntervalMs: 0,
       startPollAttempts: 1,
     };
-    await buildConductorProgram(deps).parseAsync(['conductor', ...argv], {
+    await buildConductorProgram(deps).parseAsync(['runner', ...argv], {
       from: 'user',
     });
   }

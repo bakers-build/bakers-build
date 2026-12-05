@@ -13,7 +13,7 @@ use Symfony\Component\Validator\Constraint as SymfonyConstraint;
  */
 #[Constraint(
   id: 'BbConductorOwnerAccess',
-  label: new TranslatableMarkup('Conductor owner has access'),
+  label: new TranslatableMarkup('Runner owner has access'),
 )]
 final class ConductorOwnerAccessConstraint extends SymfonyConstraint {
 
@@ -22,13 +22,13 @@ final class ConductorOwnerAccessConstraint extends SymfonyConstraint {
    *
    * @var string
    */
-  public string $message = 'Conductor @label cannot be assigned: its owner has no access to this project.';
+  public string $message = 'Runner @label cannot be assigned: its owner has no access to this project.';
 
   /**
    * The violation message when the owner's setting forbids the actor.
    *
    * @var string
    */
-  public string $forbiddenMessage = 'Conductor @label cannot be assigned: its owner @owner forbids assignment by others (@source setting).';
+  public string $forbiddenMessage = 'Runner @label cannot be assigned: its owner @owner forbids assignment by others (@source setting).';
 
 }

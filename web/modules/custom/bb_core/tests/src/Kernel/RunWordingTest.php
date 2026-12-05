@@ -246,7 +246,7 @@ step 2
     $now = $this->container->get('datetime.time')->getRequestTime();
     self::assertSame(
       sprintf(
-        'The claim lapsed %s before the run started. The run expires the next time a conductor asks for work, and the ticket can be claimed again.',
+        'The claim lapsed %s before the run started. The run expires the next time a runner asks for work, and the ticket can be claimed again.',
         $date->label($now - 600),
       ),
       $this->container->get(RunExplanation::class)->forRun($run),

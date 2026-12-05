@@ -1151,7 +1151,7 @@ describe('resolveConfigPath — named configs (BB-126)', () => {
     const message = (caught as Error).message;
     expect(message).toContain('shop');
     expect(message).toContain('intra');
-    expect(message).toContain('--conductor');
+    expect(message).toContain('--runner');
   });
 
   // BB-137 back-compat: a lone variant config resolves with no selector.

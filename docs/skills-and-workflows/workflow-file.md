@@ -30,7 +30,7 @@ Add only the phase sections your project needs:
 | Test users and how to get manual-review logins | `## bb-phase-outtake` |
 | Optional GitLab origin-label mapping | `## bb-phase-transition` |
 
-Every matching table row applies. These are instructions the agent reads, not configuration parsed or enforced by the conductor. Install every named skill; a missing required skill stops the agent. For shipped recipes, install their plugins through the project's `marketplaces`; [recipe plugin entries](/skills-and-workflows/recipes#shipped-recipes-and-their-plugins) lists them. Keep longer repository conventions in repository docs and link them.
+Every matching table row applies. These are instructions the agent reads, not configuration parsed or enforced by the runner. Install every named skill; a missing required skill stops the agent. For shipped recipes, install their plugins through the project's `marketplaces`; [recipe plugin entries](/skills-and-workflows/recipes#shipped-recipes-and-their-plugins) lists them. Keep longer repository conventions in repository docs and link them.
 
 ## Example: run PHP checks in DDEV
 

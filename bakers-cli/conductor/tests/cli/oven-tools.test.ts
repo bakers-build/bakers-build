@@ -133,7 +133,7 @@ describe('bakers conductor tools', () => {
   it('exits 4 outside a run, for an unknown tool and for invalid --data', async () => {
     const outside = await run(undefined, {}, {});
     expect(outside.code).toBe(4);
-    expect(outside.err).toMatch(/no conductor tools in this shell/);
+    expect(outside.err).toMatch(/no runner tools in this shell/);
     expect((await run('nope')).code).toBe(4);
     expect((await run('where', { data: '[1]' })).code).toBe(4);
     expect((await run('where', { data: '{' })).code).toBe(4);

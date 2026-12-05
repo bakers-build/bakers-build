@@ -286,7 +286,7 @@ final class TicketFacetSearch {
     }
     $missing = array_diff($uuids, array_keys($found));
     if ($missing) {
-      throw new \InvalidArgumentException(sprintf('Conductor %s does not exist or is not readable.', implode(', ', $missing)));
+      throw new \InvalidArgumentException(sprintf('Runner %s does not exist or is not readable.', implode(', ', $missing)));
     }
     return array_values($found);
   }

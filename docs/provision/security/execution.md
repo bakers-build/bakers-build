@@ -1,6 +1,6 @@
 ---
 title: Agent permissions
-description: Agent permission modes, native sandbox rules, prerequisites and exceptions; use conductor tools for operations beyond the agent’s own access.
+description: Agent permission modes, native sandbox rules, prerequisites and exceptions; use runner tools for operations beyond the agent’s own access.
 ---
 
 # Agent permissions
@@ -15,7 +15,7 @@ Set `permissions` in the harness entry's `with`. A `catalog` entry uses its own 
 
 | `permissions` | Meaning | MCP servers | Denied ticket env vars |
 |---|---|---|---|
-| `sandbox` | No permission bypass; the harness's own OS sandbox, tuned by the `sandbox` keys | explicit `sandbox.mcp_servers` plus run-bound conductor tools, where supported | dropped |
+| `sandbox` | No permission bypass; the harness's own OS sandbox, tuned by the `sandbox` keys | explicit `sandbox.mcp_servers` plus run-bound runner tools, where supported | dropped |
 | `system` (default) | bakers.build adds no security flag; your own harness configuration decides | yours | dropped |
 | `yolo` | **The bypass mode**: harness safeguards bypassed; outer runtime still applies | yours | passed |
 | `custom` | Only your `config`, handed to the harness unchanged | as `config` says | dropped |
@@ -24,10 +24,10 @@ Bypass flags: Claude `--dangerously-skip-permissions`; Codex `--sandbox danger-f
 
 ## Sandbox prerequisites
 
-`sandbox` mode needs the harness's OS sandbox on the machine that runs the conductor. Check every enabled agent with:
+`sandbox` mode needs the harness's OS sandbox on the machine that runs the runner. Check every enabled agent with:
 
 ```sh
-bakers conductor check
+bakers runner check
 ```
 
 It prints `<agent>: sandbox ok`, or `sandbox unavailable: <agent>: <cause> — <fix>`, and exits 1 when one agent cannot start its sandbox. Other modes are not checked.
@@ -37,13 +37,13 @@ It prints `<agent>: sandbox ok`, or `sandbox unavailable: <agent>: <cause> — <
 | Linux | `bwrap` (package `bubblewrap`) and `socat`, and unprivileged user namespaces | its own `codex sandbox`, which needs unprivileged user namespaces | Landlock active in the kernel (`landlock` in `/sys/kernel/security/lsm`), plus `bwrap` for `allow_write` |
 | macOS | nothing to install: the built-in Seatbelt sandbox | nothing to install: the built-in Seatbelt sandbox | nothing to install: the built-in Seatbelt sandbox |
 
-Install Linux prerequisites through your host's package manager. Native sandbox mode inside an outer runtime needs those prerequisites there too; `conductor check` probes only the host.
+Install Linux prerequisites through your host's package manager. Native sandbox mode inside an outer runtime needs those prerequisites there too; `runner check` probes only the host.
 
-`bakers conductor check` never checks OpenCode: it has no OS sandbox.
+`bakers runner check` never checks OpenCode: it has no OS sandbox.
 
-A host or container that forbids unprivileged user namespaces shows `bwrap cannot set up its sandbox: …` (Claude) or `codex sandbox cannot start: …` (Codex). Allow them on the host (on Ubuntu 24.04 and later, AppArmor restricts them), or run the conductor where they are allowed.
+A host or container that forbids unprivileged user namespaces shows `bwrap cannot set up its sandbox: …` (Claude) or `codex sandbox cannot start: …` (Codex). Allow them on the host (on Ubuntu 24.04 and later, AppArmor restricts them), or run the runner where they are allowed.
 
-While an enabled agent cannot start its sandbox, the conductor claims nothing and logs `claims withheld: sandbox unavailable: …` on every cycle; `bakers conductor start` prints the same line as a warning. No run is created, so no ticket is parked by the failed-run limit. After the fix the next cycle claims, without a restart. A run whose sandbox becomes unavailable between the cycle and its start fails with the same message in its error log, and no agent starts.
+While an enabled agent cannot start its sandbox, the runner claims nothing and logs `claims withheld: sandbox unavailable: …` on every cycle; `bakers runner start` prints the same line as a warning. No run is created, so no ticket is parked by the failed-run limit. After the fix the next cycle claims, without a restart. A run whose sandbox becomes unavailable between the cycle and its start fails with the same message in its error log, and no agent starts.
 
 ## Claude in `sandbox` mode
 
@@ -59,7 +59,7 @@ What the default blocks:
 
 What it does not block:
 
-- `trusted_commands` (default [none](/provision/security/shared-settings#no-global-tools)) exempts commands from the inner sandbox. Prefer conductor tools over broad shell exemptions; any outer runtime still limits the command.
+- `trusted_commands` (default [none](/provision/security/shared-settings#no-global-tools)) exempts commands from the inner sandbox. Prefer runner tools over broad shell exemptions; any outer runtime still limits the command.
 - With `network: ['*']`, a sandboxed command can still reach any host.
 - Unconfirmed: whether `--strict-mcp-config` hides plugin MCP servers.
 
@@ -84,7 +84,7 @@ A linked worktree's run writes its Git dir and the shared `objects`, `refs`, `lo
 
 Known limit (upstream report pending): in a linked worktree, Claude Code creates empty `config.lock`, `config.worktree`, `remotes/`, `branches/` in the shared `.git`; all but `config.lock` persist.
 
-At run end the conductor ends processes carrying the run's `BAKERS_RUN_UUID` (Linux).
+At run end the runner ends processes carrying the run's `BAKERS_RUN_UUID` (Linux).
 
 ## Grok in `sandbox` mode
 
@@ -106,13 +106,13 @@ What it does not block:
 
 ## Ticket env vars
 
-Before a run, the conductor removes ticket and project `env_vars` whose names match the harness's deny list. They never reach the agent or any workspace hook, and a warning names the keys and the ticket, never the values. In `yolo` they are passed, and the warning still appears. `env_deny` replaces the list per harness; `[]` passes everything. Harnesses without `permissions` (Kimi) always drop with the default list:
+Before a run, the runner removes ticket and project `env_vars` whose names match the harness's deny list. They never reach the agent or any workspace hook, and a warning names the keys and the ticket, never the values. In `yolo` they are passed, and the warning still appears. `env_deny` replaces the list per harness; `[]` passes everything. Harnesses without `permissions` (Kimi) always drop with the default list:
 
 `ANTHROPIC_*`, `OPENAI_*`, `CLAUDE_*`, `CODEX_*`, `NODE_OPTIONS`, `LD_*`, `DYLD_*`, `PATH`, `BASH_ENV`, `ENV`, `GIT_*`, `SSH_*`, `*_PROXY`, `*_proxy`
 
 These names redirect the model API, inject code into every process, or reconfigure git, SSH and proxies. The server stores any name; filtering happens locally.
 
-The inbox and addon listener contexts for `after_done`, `on_freeze` and `on_resume` use the default deny list because they have no run agent. The `after_done` shell command and `provision_up` inherit the conductor environment without injected ticket variables; see [hook environments](/configuration/project/hooks#environment).
+The inbox and addon listener contexts for `after_done`, `on_freeze` and `on_resume` use the default deny list because they have no run agent. The `after_done` shell command and `provision_up` inherit the runner environment without injected ticket variables; see [hook environments](/configuration/project/hooks#environment).
 
 ## Risk of loosening
 
@@ -120,7 +120,7 @@ The inbox and addon listener contexts for `after_done`, `on_freeze` and `on_resu
 
 ## Use tools for required operations
 
-Keep operations requiring extra authority behind [conductor tools](/provision/tools-and-integrations#work-across-permissions-and-isolation): `provision_up` for application preparation, DDEV tools for application checks, Forge for delivery, Ports for previews. This keeps the shell restricted and credentials with the integration. Enable the appropriate addons and tool access; a denied tool call is not fixed by choosing an outer runtime.
+Keep operations requiring extra authority behind [runner tools](/provision/tools-and-integrations#work-across-permissions-and-isolation): `provision_up` for application preparation, DDEV tools for application checks, Forge for delivery, Ports for previews. This keeps the shell restricted and credentials with the integration. Enable the appropriate addons and tool access; a denied tool call is not fixed by choosing an outer runtime.
 
 Tools execute with their own permissions, outside the agent boundary where configured. Their authorization, mounts and editable scripts still need review. Native sandbox and outer isolation rules do not automatically constrain a host-side tool.
 

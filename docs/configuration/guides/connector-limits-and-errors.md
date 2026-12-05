@@ -30,7 +30,7 @@ including one issued to the CLI.
 
 - No shell or filesystem access — the connector cannot infer a branch, read a local checkout, or
   run commands. It works only through the bakers tools that bakers.build serves at `/mcp`.
-- No conductor assignment, no working/review/done transitions, no bug tickets. The
+- No runner assignment, no working/review/done transitions, no bug tickets. The
   connector's instructions stop at `plan` (feature/chore) by design — see the
   [instructions bundle](/configuration/guides/claude-project-instructions)'s "What this bundle
   deliberately drops" section. **This is an instructions-level policy**: `bakers_ticket_transition`

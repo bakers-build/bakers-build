@@ -58,7 +58,7 @@ start() {
   out="$(cd "$workspace" && "$bakers" conductor start)"
   echo "$out"
   # Only a fresh start counts: "already running" can be a record whose heartbeat outlived its process.
-  id="$(sed -n 's/^started conductor \([^ ]*\) .*/\1/p' <<<"$out" | head -1)"
+  id="$(sed -n 's/^started \(conductor\|runner\) \([^ ]*\) .*/\2/p' <<<"$out" | head -1)"
   [ -n "$id" ] || { echo 'conductor-e2e: conductor start reported no started conductor' >&2; exit 1; }
   cat <<EOF
 

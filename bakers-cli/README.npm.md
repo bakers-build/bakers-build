@@ -1,6 +1,6 @@
 # @bakers-build/bakers
 
-The bakers.build conductor + client CLI, published as a single self-contained npm
+The bakers.build runner + client CLI, published as a single self-contained npm
 package. Install it globally and run `bakers` anywhere — no repo clone, no local
 build (no `pnpm`, no `tsc`).
 
@@ -20,7 +20,7 @@ bakers --help
 
 ## What it does
 
-`bakers` is the conductor node and client for a bakers.build network: it registers with a
+`bakers` is the runner node and client for a bakers.build network: it registers with a
 Drupal control plane, claims tickets over JSON:API, and runs agents through
 spawn plugins (Claude, Codex, herdr, and a deterministic fake for tests). Point
 it at a control plane with a `.bakers/project.config.js` (scaffold one with
@@ -68,7 +68,7 @@ variable (masked, protected) with publish rights to the `@bakers-build` scope.
 To reproduce the published artifact locally:
 
 ```bash
-pnpm run prepare:publish   # stage conductor/publish/ + each plugins/*/publish/
+pnpm run prepare:publish   # stage runner/publish/ + each plugins/*/publish/
 pnpm run verify:package    # pack the staged set, install it in a temp dir, smoke-test
 ```
 

@@ -356,9 +356,7 @@ describe('BB-241 Amendment A — rendered row geometry (AC-13)', () => {
       // Body index = chromeRowCount for the screen's shape (incl. SEPARATOR_ROWS).
       // The project bar is checked first: it also opens on [Overview].
       if (
-        rows.some((row) =>
-          /Conductors|\[My work\]|\[Work\]|\[Tickets\]/.test(row),
-        )
+        rows.some((row) => /Runners|\[My work\]|\[Work\]|\[Tickets\]/.test(row))
       )
         return BAR_CHROME;
       if (rows.some((row) => /\[Overview\]/.test(row))) return TICKET_CHROME;
@@ -370,7 +368,7 @@ describe('BB-241 Amendment A — rendered row geometry (AC-13)', () => {
     // is a project-level label and appears on no ticket-level bar.
     for (const row of ticket.slice(0, firstBody(ticket))) {
       expect(row, 'no chrome row carries the project bar').not.toContain(
-        'Conductors',
+        'Runners',
       );
     }
     // And the other half of "exactly one": the ticket level's own bar IS drawn.

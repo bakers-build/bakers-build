@@ -152,16 +152,16 @@ export function createConductorProcessHost(
       if (!hostKey || hostKey !== expected) {
         return {
           ok: false,
-          message: `conductor's host_key (${hostKey ?? '(none)'}) is not this machine's (${expected}) — refusing to start a conductor on another host`,
+          message: `runner's host_key (${hostKey ?? '(none)'}) is not this machine's (${expected}) — refusing to start a runner on another host`,
         };
       }
       try {
-        // Awaited, so "starting …" is claimed only once `conductor start`
+        // Awaited, so "starting …" is claimed only once `runner start`
         // succeeded — and a spawn error or its failure line becomes the
         // reported reason instead of an unhandled one.
         await spawn({
           command: 'bakers',
-          args: ['conductor', 'start'],
+          args: ['runner', 'start'],
           cwd: workspaceRoot,
           env: {
             ...process.env,

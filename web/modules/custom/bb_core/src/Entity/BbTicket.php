@@ -170,7 +170,7 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
       return;
     }
     foreach (TicketInterventions::activeRuns($this, \Drupal::entityTypeManager(), $conductor ?: NULL) as $run) {
-      TicketInterventions::cancelRun($run, 'conductor reassigned');
+      TicketInterventions::cancelRun($run, 'runner reassigned');
     }
   }
 
@@ -409,8 +409,8 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
         'weight' => 8,
       ]);
     $fields['conductor_id'] = BaseFieldDefinition::create('entity_reference')
-      ->setLabel(new TranslatableMarkup('Conductor'))
-      ->setDescription(new TranslatableMarkup("The conductor this ticket is assigned to. Assigning a conductor is what starts a run, and it fills an empty user assignee with the conductor's owner; an assignee that is already set is never overwritten."))
+      ->setLabel(new TranslatableMarkup('Runner'))
+      ->setDescription(new TranslatableMarkup("The runner this ticket is assigned to. Assigning a runner is what starts a run, and it fills an empty user assignee with the runner's owner; an assignee that is already set is never overwritten."))
       ->setSetting('target_type', 'bb_conductor')
       ->setSetting('handler', 'bb_conductor_by_ticket_project')
       ->addConstraint('BbConductorProjectMatch')
@@ -569,7 +569,7 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
     // @see \Drupal\Tests\bb_core\Kernel\TicketEnvVarsFieldAccessTest
     $fields['env_vars'] = BaseFieldDefinition::create('string_long')
       ->setLabel(new TranslatableMarkup('Environment variables'))
-      ->setDescription(new TranslatableMarkup('.env-style KEY=value lines (one per line, # comments allowed). Inherited by sub-tickets; injected into hooks + the agent by the conductor. Readable by anyone who can view this ticket.'))
+      ->setDescription(new TranslatableMarkup('.env-style KEY=value lines (one per line, # comments allowed). Inherited by sub-tickets; injected into hooks + the agent by the runner. Readable by anyone who can view this ticket.'))
       ->setDisplayOptions('form', ['type' => 'string_textarea', 'weight' => 16, 'settings' => ['rows' => 5]])
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayConfigurable('view', TRUE);

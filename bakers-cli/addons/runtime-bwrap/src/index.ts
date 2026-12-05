@@ -38,9 +38,7 @@ export function runtimeBwrap(options: BwrapOptions = {}): RuntimePlugin {
           }
         });
       if (!bwrap)
-        throw new Error(
-          'runtime-bwrap: install bubblewrap on the conductor host',
-        );
+        throw new Error('runtime-bwrap: install bubblewrap on the runner host');
       try {
         execFileSync(
           bwrap,

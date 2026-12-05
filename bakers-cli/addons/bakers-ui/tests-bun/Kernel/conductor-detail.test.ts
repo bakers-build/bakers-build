@@ -232,7 +232,7 @@ describe('the conductor detail scope', () => {
     const tui = await bootConductors();
     await tui.press('\r');
     await settle();
-    expect(text(tui)).toContain('bakers.build conductor — cw-framework');
+    expect(text(tui)).toContain('bakers.build runner — cw-framework');
     expect(text(tui)).toContain('Held work');
     expect(text(tui)).toContain('Assigned');
     await quit(tui);
@@ -248,12 +248,12 @@ describe('the conductor detail scope', () => {
     await tui.press('r');
     await settle();
     await tui.renderOnce();
-    expect(text(tui)).toContain('No runs to restart on conductor cw-framework');
+    expect(text(tui)).toContain('No runs to restart on runner cw-framework');
 
     await tui.press('\x1b');
     await settle();
     await tui.renderOnce();
-    expect(text(tui)).toContain('bakers.build conductor — cw-framework');
+    expect(text(tui)).toContain('bakers.build runner — cw-framework');
     await quit(tui);
   });
 
@@ -277,7 +277,7 @@ describe('the conductor detail scope', () => {
     });
     await tui.press('\r');
     await settle();
-    expect(text(tui)).toContain('bakers.build conductor —');
+    expect(text(tui)).toContain('bakers.build runner —');
     await quit(tui);
   });
 
@@ -324,7 +324,7 @@ describe('the conductor detail scope', () => {
     await settle();
     await tui.press('\t');
     await settle();
-    expect(text(tui)).toContain('This conductor holds no run.');
+    expect(text(tui)).toContain('This runner holds no run.');
     await quit(tui);
   });
 
@@ -346,7 +346,7 @@ describe('the conductor detail scope', () => {
     await tui.press('\t');
     await tui.press('\t');
     await settle();
-    expect(text(tui)).toContain('No ticket is assigned to this conductor.');
+    expect(text(tui)).toContain('No ticket is assigned to this runner.');
     await quit(tui);
   });
 

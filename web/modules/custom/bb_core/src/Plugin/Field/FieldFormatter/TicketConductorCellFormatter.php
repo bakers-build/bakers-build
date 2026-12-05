@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[FieldFormatter(
   id: 'bb_ticket_conductor_cell',
   label: new TranslatableMarkup('Table cell: lease badge'),
-  description: new TranslatableMarkup("The referenced conductor as a lease badge, outlined when the record is the reader's own."),
+  description: new TranslatableMarkup("The referenced runner as a lease badge, outlined when the record is the reader's own."),
   field_types: ['entity_reference'],
 )]
 final class TicketConductorCellFormatter extends TicketReferenceCellFormatterBase {

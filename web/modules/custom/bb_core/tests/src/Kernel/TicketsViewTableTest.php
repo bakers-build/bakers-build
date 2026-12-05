@@ -180,7 +180,7 @@ final class TicketsViewTableTest extends KernelTestBase {
 
     self::assertStringContainsString('data-component-id="bb_theme:table"', $html);
     self::assertStringNotContainsString('data-list-item', $html);
-    self::assertSame(['Ticket', 'State', 'Conductor', 'Assignee', 'Updated'], $this->headers($html));
+    self::assertSame(['Ticket', 'State', 'Runner', 'Assignee', 'Updated'], $this->headers($html));
   }
 
   /**
@@ -210,7 +210,7 @@ final class TicketsViewTableTest extends KernelTestBase {
     self::assertStringNotContainsString('High', $cell, 'Priority is not shown.');
 
     self::assertStringContainsString('Working', $this->cellOf($html, $ticket, 'State'));
-    self::assertStringContainsString('cw-framework', $this->cellOf($html, $ticket, 'Conductor'));
+    self::assertStringContainsString('cw-framework', $this->cellOf($html, $ticket, 'Runner'));
     self::assertStringContainsString('data-component-id="bb_theme:person"', $this->cellOf($html, $ticket, 'Assignee'), 'The assignee is a person mark.');
     self::assertMatchesRegularExpression('/just now|\d+ \w+ ago/', $this->cellOf($html, $ticket, 'Updated'));
     $this->assertRail($this->itemOf($html, $ticket), 'bg-state-running');
@@ -223,7 +223,7 @@ final class TicketsViewTableTest extends KernelTestBase {
     $ticket = $this->ticket(['state' => 'working']);
     $html = $this->renderList($this->executed());
 
-    self::assertSame('—', trim((new Crawler($this->cellOf($html, $ticket, 'Conductor')))->text()));
+    self::assertSame('—', trim((new Crawler($this->cellOf($html, $ticket, 'Runner')))->text()));
     self::assertStringNotContainsString('by', (new Crawler($this->cellOf($html, $ticket, 'Ticket')))->text(), 'No creator is no "by".');
     self::assertStringContainsString('Unassigned', $this->cellOf($html, $ticket, 'Assignee'), 'An unclaimed ticket is named, not dashed.');
   }

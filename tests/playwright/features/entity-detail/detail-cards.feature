@@ -72,7 +72,7 @@ Feature: Entity detail pages show read-only cards; Settings edit
       | group.edit           | Identity      | identity      | Description       | —                        | 404    |
       | project.edit         | Properties    | properties    | Identifier prefix | EDP1                     | 404    |
       | team.home            | Identity      | identity      | Workspace         | Northside Bakery         | 404    |
-      | conductor.properties | Identity      | identity      | Conductor ID      | bdd-properties-conductor | 404    |
+      | conductor.properties | Identity      | identity      | Runner ID         | bdd-properties-conductor | 404    |
 
   Scenario Outline: A reader of another workspace gets no detail page of <fixture>
     Given I am logged in as the account "south-contributor"

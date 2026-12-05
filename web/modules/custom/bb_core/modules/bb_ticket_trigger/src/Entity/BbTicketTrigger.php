@@ -135,7 +135,7 @@ final class BbTicketTrigger extends BbContentEntityBase implements BbTicketTrigg
       ->setDisplayOptions('form', ['type' => 'plugin_selector:plugin_select_list', 'weight' => 0]);
     $fields['actor_uid'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Service account'))
-      ->setDescription(new TranslatableMarkup("The workspace service account that owns the tickets this trigger creates. Everything else, such as the conductor, comes from the template. The account needs the Contributor rank and a membership in the project's team."))
+      ->setDescription(new TranslatableMarkup("The workspace service account that owns the tickets this trigger creates. Everything else, such as the runner, comes from the template. The account needs the Contributor rank and a membership in the project's team."))
       ->setSetting('target_type', 'user')
       ->addConstraint('BbTicketTriggerActor')
       ->setDisplayConfigurable('form', TRUE)
