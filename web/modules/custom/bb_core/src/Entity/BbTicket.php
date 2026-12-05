@@ -192,18 +192,16 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
     if (!$project instanceof BbProjectInterface || $project->getKey() === '') {
       return;
     }
-    if (!$this->get('number')->isEmpty()) {
-      if (!$this->isNew()) {
-        return;
-      }
-      $next = (int) $this->get('number')->value;
-      $project->claimNumber($next);
+    $given = $this->get('number')->isEmpty() ? NULL : (int) $this->get('number')->value;
+    if ($given !== NULL && !$this->isNew()) {
+      return;
     }
-    else {
-      // The project owns the counter and the FOR UPDATE row lock that keeps
-      // concurrent allocations distinct; the ticket only freezes the result.
-      $next = $project->allocateNextNumber();
+    if ($given !== NULL) {
+      $project->claimNumber($given);
     }
+    // The project owns the counter and the FOR UPDATE row lock that keeps
+    // concurrent allocations distinct; the ticket only freezes the result.
+    $next = $given ?? $project->allocateNextNumber();
     $this->set('number', $next);
     $this->set('identifier', $project->getKey() . '-' . $next);
   }

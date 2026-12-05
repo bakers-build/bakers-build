@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\Tests\bb_core\Kernel\Tool\BakersToolTestBase;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -27,6 +28,7 @@ final class TicketImportFieldsTest extends BakersToolTestBase {
       'title' => 'New',
       'project_id' => $this->project->id(),
     ]);
+    self::assertInstanceOf(BbTicketInterface::class, $new);
     foreach (['created', 'imported_by', 'imported_at', 'imported_author'] as $field) {
       foreach ([$new, $existing] as $ticket) {
         self::assertFalse($ticket->get($field)->access('edit', $lead), $field);

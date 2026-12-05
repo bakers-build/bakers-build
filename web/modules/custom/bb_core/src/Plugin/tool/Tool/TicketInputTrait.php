@@ -28,6 +28,13 @@ trait TicketInputTrait {
   }
 
   /**
+   * The request time; ToolBase's final constructor injects no time service.
+   */
+  protected function requestTime(): int {
+    return \Drupal::time()->getRequestTime();
+  }
+
+  /**
    * The fence that decides where the caller may create.
    */
   protected function fence(): BbRankEntityFence {
@@ -299,8 +306,8 @@ trait TicketInputTrait {
   /**
    * An account as the ticket tools return people, mail only when viewable.
    *
-   * @return array{uuid: string|null, name: string, mail: string|null, service_account: bool}
-   *   The person.
+   * @return array<string, mixed>
+   *   The person: uuid, name, mail and service_account.
    */
   protected function person(EntityInterface $account): array {
     assert($account instanceof UserInterface);

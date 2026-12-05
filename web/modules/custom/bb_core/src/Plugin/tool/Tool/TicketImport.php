@@ -301,53 +301,8 @@ final class TicketImport extends ToolBase {
     }
     $project = $this->leadProject($values['project']);
     TicketWriteBudget::check($values['description'] ?? '');
-    $now = \Drupal::time()->getRequestTime();
-    $created = $this->pastTime('created', $values['created'], $now);
-    $changed = empty($values['changed']) ? $created : $this->pastTime('changed', $values['changed'], $now);
-    if ($changed < $created) {
-      throw new \InvalidArgumentException('changed must not be before created.');
-    }
-    $origin = $this->origin($values['origin']);
-    if ($origin === NULL) {
-      throw new \InvalidArgumentException('origin is required: the absolute http(s) URL of the source ticket.');
-    }
-    $state = $values['state'] ?? NULL;
-    if ($state !== NULL && $state !== '' && TypeWorkflows::stateMetadata($values['workflow'], $state) === []) {
-      throw new \InvalidArgumentException(sprintf('state %s is not a state of workflow %s.', $state, $values['workflow']));
-    }
     $ignored = [];
-    $fields = [
-      'title' => $values['title'],
-      'workflow' => $values['workflow'],
-      'project_id' => $project->id(),
-      'description' => ['value' => $values['description'] ?? NULL, 'format' => 'bb_rich'],
-      'parent_id' => empty($values['parent']) ? NULL : $this->projectTicket($project, $values['parent'], $ignored)?->id(),
-      'priority' => $this->priority($values['priority'] ?? NULL, FALSE),
-      'time_estimate' => $this->timeEstimate($values['time_estimate'] ?? NULL, FALSE),
-      'origin' => $origin,
-      'created' => $created,
-      'changed' => $changed,
-      'imported_by' => $this->currentUser->id(),
-      'imported_at' => $now,
-      'owner_user_id' => $this->currentUser->id(),
-    ];
-    if (isset($values['number'])) {
-      $fields['number'] = $this->freeNumber($project, (int) $values['number']);
-    }
-    if ($state !== NULL && $state !== '') {
-      // Given on create, the state is the item's original value: no transition.
-      $fields['state'] = $state;
-    }
-    if (!empty($values['author'])) {
-      $author = $this->memberAuthor($project, $values['author']);
-      $fields[$author ? 'owner_user_id' : 'imported_author'] = $author ? $author->id() : mb_substr($values['author'], 0, 255);
-    }
-    foreach (array_intersect_key(['type' => 'ticket_type', 'recipe' => 'recipe'], array_filter($values)) as $vid => $field) {
-      $fields[$field] = $this->term($project->getGroup()?->getWorkspace(), $vid, $values[$vid])->id();
-    }
-    if (!empty($values['branch_name'])) {
-      $fields['branch_name'] = $values['branch_name'];
-    }
+    $fields = $this->importFields($project, $values) + $this->createFields($project, $values, $ignored);
     $ticket = $this->entities()->getStorage('bb_ticket')->create($fields);
     assert($ticket instanceof BbTicketInterface);
     if (isset($fields['branch_name']) && !$ticket->get('branch_name')->access('edit', $this->currentUser)) {
@@ -358,19 +313,138 @@ final class TicketImport extends ToolBase {
     foreach ($values['reviewers'] ?? [] as $uuid) {
       $unreviewed = !$this->addReviewer($ticket, $uuid) || $unreviewed;
     }
-    foreach (array_unique($values['blocked_by'] ?? []) as $reference) {
+    $this->linkBlockers($project, $ticket, $values['blocked_by'] ?? [], $ignored);
+    if (TypeWorkflows::isTerminal($values['workflow'], (string) $ticket->get('state')->value)) {
+      // Closed back then, with no worktree here to clean up.
+      $ticket->markClosed($fields['changed'])->markCleanedUp();
+    }
+    $this->assertValid($ticket);
+    $ticket->save();
+    return $this->imported($ticket, $unassigned, $unreviewed, $ignored);
+  }
+
+  /**
+   * Appends the project's tickets among the references as blockers, any state.
+   *
+   * @param \Drupal\bb_core\Entity\BbProjectInterface $project
+   *   The project.
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket being imported.
+   * @param array<string> $references
+   *   Identifiers or UUIDs.
+   * @param array<string> $ignored
+   *   Collects references that matched no ticket of the project.
+   */
+  private function linkBlockers(BbProjectInterface $project, BbTicketInterface $ticket, array $references, array &$ignored): void {
+    foreach (array_unique($references) as $reference) {
       $blocker = $this->projectTicket($project, $reference, $ignored);
       if ($blocker && !in_array($blocker->id(), $ticket->getBlockedByIds())) {
         $ticket->get('blocked_by')->appendItem($blocker->id());
       }
     }
-    if (TypeWorkflows::isTerminal($values['workflow'], (string) $ticket->get('state')->value)) {
-      // Closed back then, with no worktree here to clean up.
-      $ticket->markClosed($changed)->markCleanedUp();
+  }
+
+  /**
+   * The fields the create tool sets too, under its rules.
+   *
+   * @param \Drupal\bb_core\Entity\BbProjectInterface $project
+   *   The project.
+   * @param array<string, mixed> $values
+   *   The tool inputs.
+   * @param array<string> $ignored
+   *   Collects references that matched no ticket of the project.
+   *
+   * @return array<string, mixed>
+   *   Field values.
+   */
+  private function createFields(BbProjectInterface $project, array $values, array &$ignored): array {
+    $fields = [
+      'title' => $values['title'],
+      'workflow' => $values['workflow'],
+      'project_id' => $project->id(),
+      'description' => ['value' => $values['description'] ?? NULL, 'format' => 'bb_rich'],
+      'parent_id' => empty($values['parent']) ? NULL : $this->projectTicket($project, $values['parent'], $ignored)?->id(),
+      'priority' => $this->priority($values['priority'] ?? NULL, FALSE),
+      'time_estimate' => $this->timeEstimate($values['time_estimate'] ?? NULL, FALSE),
+    ];
+    foreach (array_intersect_key(['type' => 'ticket_type', 'recipe' => 'recipe'], array_filter($values)) as $vid => $field) {
+      $fields[$field] = $this->term($project->getGroup()?->getWorkspace(), $vid, $values[$vid])->id();
     }
-    $this->assertValid($ticket);
-    $ticket->save();
-    return $this->imported($ticket, $unassigned, $unreviewed, $ignored);
+    if (!empty($values['branch_name'])) {
+      $fields['branch_name'] = $values['branch_name'];
+    }
+    return $fields;
+  }
+
+  /**
+   * The fields only an import sets: times, origin, state, number, owner, audit.
+   *
+   * @param \Drupal\bb_core\Entity\BbProjectInterface $project
+   *   The project.
+   * @param array<string, mixed> $values
+   *   The tool inputs.
+   *
+   * @return array<string, mixed>
+   *   Field values.
+   *
+   * @throws \InvalidArgumentException
+   */
+  private function importFields(BbProjectInterface $project, array $values): array {
+    $now = $this->requestTime();
+    $created = $this->pastTime('created', $values['created'], $now);
+    $changed = empty($values['changed']) ? $created : $this->pastTime('changed', $values['changed'], $now);
+    if ($changed < $created) {
+      throw new \InvalidArgumentException('changed must not be before created.');
+    }
+    $origin = $this->origin($values['origin']);
+    if ($origin === NULL) {
+      throw new \InvalidArgumentException('origin is required: the absolute http(s) URL of the source ticket.');
+    }
+    $fields = [
+      'origin' => $origin,
+      'created' => $created,
+      'changed' => $changed,
+      'imported_by' => $this->currentUser->id(),
+      'imported_at' => $now,
+    ];
+    if (isset($values['number'])) {
+      $fields['number'] = $this->freeNumber($project, (int) $values['number']);
+    }
+    return $fields + $this->stateField($values['workflow'], $values['state'] ?? NULL) + $this->ownerFields($project, $values['author'] ?? NULL);
+  }
+
+  /**
+   * The given state as a field value; none keeps the initial state.
+   *
+   * Given on create, the state is the item's original value: no transition.
+   *
+   * @return array<string, string>
+   *   The state field, or nothing.
+   *
+   * @throws \InvalidArgumentException
+   */
+  private function stateField(string $workflow, ?string $state): array {
+    if ($state === NULL || $state === '') {
+      return [];
+    }
+    if (TypeWorkflows::stateMetadata($workflow, $state) === []) {
+      throw new \InvalidArgumentException(sprintf('state %s is not a state of workflow %s.', $state, $workflow));
+    }
+    return ['state' => $state];
+  }
+
+  /**
+   * The owner: a member author, else the importer with the author as text.
+   *
+   * @return array<string, mixed>
+   *   The owner and, for a non-member author, the kept name.
+   */
+  private function ownerFields(BbProjectInterface $project, ?string $author): array {
+    $member = $author ? $this->memberAuthor($project, $author) : NULL;
+    if ($member) {
+      return ['owner_user_id' => $member->id()];
+    }
+    return ['owner_user_id' => $this->currentUser->id()] + ($author ? ['imported_author' => mb_substr($author, 0, 255)] : []);
   }
 
   /**
@@ -450,7 +524,7 @@ final class TicketImport extends ToolBase {
   /**
    * The number when no ticket of the project holds it.
    *
-   * claimNumber() guards the race on save; this names the holder up front.
+   * The save claims it again under the row lock; this names the holder first.
    *
    * @throws \InvalidArgumentException
    */
@@ -458,7 +532,10 @@ final class TicketImport extends ToolBase {
     if ($number < 1) {
       throw new \InvalidArgumentException('number must be 1 or more.');
     }
-    $holder = $this->entities()->getStorage('bb_ticket')->loadByProperties(['project_id' => $project->id(), 'number' => $number]);
+    $holder = $this->entities()->getStorage('bb_ticket')->loadByProperties([
+      'project_id' => $project->id(),
+      'number' => $number,
+    ]);
     $holder = reset($holder);
     if ($holder instanceof BbTicketInterface) {
       throw new \InvalidArgumentException(sprintf('number %d is taken in project %s by %s; nothing was imported.', $number, $project->getKey(), $holder->getIdentifier()));
@@ -472,7 +549,8 @@ final class TicketImport extends ToolBase {
   private function memberAuthor(BbProjectInterface $project, string $author): ?UserInterface {
     $workspace = $project->getGroup()?->getWorkspace();
     $storage = $this->entities()->getStorage('user');
-    $accounts = $storage->loadByProperties([str_contains($author, '@') ? 'mail' : 'name' => $author, 'status' => 1]);
+    $field = str_contains($author, '@') ? 'mail' : 'name';
+    $accounts = $storage->loadByProperties([$field => $author, 'status' => 1]);
     $account = reset($accounts);
     return $workspace && $account instanceof UserInterface && Og::getMembership($workspace, $account) ? $account : NULL;
   }

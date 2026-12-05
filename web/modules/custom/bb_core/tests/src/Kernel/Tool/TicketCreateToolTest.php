@@ -578,7 +578,7 @@ final class TicketCreateToolTest extends BakersToolTestBase {
     self::assertInstanceOf(BbTicketInterface::class, $stored);
     self::assertSame('qualification', $stored->get('state')->value);
     self::assertGreaterThanOrEqual(\Drupal::time()->getRequestTime(), (int) $stored->get('created')->value);
-    self::assertSame((int) $this->actor->id(), (int) $stored->getOwnerId());
+    self::assertSame((int) $this->actor->id(), (int) $stored->get('owner_user_id')->target_id);
     self::assertNotSame('TC-1945', $stored->getIdentifier());
     self::assertTrue($stored->get('imported_at')->isEmpty());
   }

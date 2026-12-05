@@ -270,7 +270,7 @@ final class TicketIdentifierTest extends KernelTestBase {
   }
 
   /**
-   * A given number on a new ticket builds the identifier and raises the counter.
+   * A given number on a new ticket sets the identifier and raises the counter.
    */
   public function testPresetNumberBuildsIdentifierAndRaisesCounter(): void {
     $project = $this->createProject('Bb', 'BB');

@@ -65,7 +65,14 @@ final class TicketImportToolTest extends BakersToolTestBase {
    *   Inputs overriding the defaults.
    */
   private function imported(array $values = []): BbTicketInterface {
-    $ticket = $this->container->get('entity.repository')->loadEntityByUuid('bb_ticket', $this->outputs($this->import($values))['id']);
+    return $this->stored($this->outputs($this->import($values))['id']);
+  }
+
+  /**
+   * The stored ticket of this UUID.
+   */
+  private function stored(string $uuid): BbTicketInterface {
+    $ticket = $this->container->get('entity.repository')->loadEntityByUuid('bb_ticket', $uuid);
     self::assertInstanceOf(BbTicketInterface::class, $ticket);
     return $this->reload($ticket);
   }
@@ -82,7 +89,7 @@ final class TicketImportToolTest extends BakersToolTestBase {
    */
   public function testLeadImportsWithTimesStateAndNumber(): void {
     $out = $this->outputs($this->import(['number' => 1945, 'state' => 'working', 'changed' => self::CHANGED]));
-    $ticket = $this->reload($this->container->get('entity.repository')->loadEntityByUuid('bb_ticket', $out['id']));
+    $ticket = $this->stored($out['id']);
     self::assertSame('K-1945', $ticket->getIdentifier());
     self::assertSame('K-1945', $out['identifier']);
     self::assertSame(1945, $out['number']);
@@ -92,7 +99,7 @@ final class TicketImportToolTest extends BakersToolTestBase {
     self::assertSame('https://issues.example.com/browse/ABC-1', $ticket->get('origin')->value);
     self::assertSame((int) $this->lead->id(), (int) $ticket->get('imported_by')->target_id);
     self::assertSame(\Drupal::time()->getRequestTime(), (int) $ticket->get('imported_at')->value);
-    self::assertSame((int) $this->lead->id(), (int) $ticket->getOwnerId());
+    self::assertSame((int) $this->lead->id(), (int) $ticket->get('owner_user_id')->target_id);
     self::assertSame(date('c', strtotime(self::CREATED)), $out['created']);
     self::assertSame([], $out['ignored_references']);
   }
@@ -231,7 +238,7 @@ final class TicketImportToolTest extends BakersToolTestBase {
     $this->account('outsider');
     foreach (['outsider', 'Jane Former <jane@old.example.com>'] as $author) {
       $ticket = $this->imported(['author' => $author]);
-      self::assertSame((int) $this->lead->id(), (int) $ticket->getOwnerId());
+      self::assertSame((int) $this->lead->id(), (int) $ticket->get('owner_user_id')->target_id);
       self::assertSame($author, $ticket->get('imported_author')->value);
     }
   }
@@ -243,7 +250,7 @@ final class TicketImportToolTest extends BakersToolTestBase {
     $this->actor->setEmail('actor@example.com')->save();
     foreach (['actor', 'actor@example.com'] as $author) {
       $ticket = $this->imported(['author' => $author]);
-      self::assertSame((int) $this->actor->id(), (int) $ticket->getOwnerId());
+      self::assertSame((int) $this->actor->id(), (int) $ticket->get('owner_user_id')->target_id);
       self::assertTrue($ticket->get('imported_author')->isEmpty());
     }
   }
@@ -262,7 +269,7 @@ final class TicketImportToolTest extends BakersToolTestBase {
     ]);
     $elsewhere = $this->ticket('OT-1', ['project_id' => $other->id()])->getIdentifier();
     $out = $this->outputs($this->import(['parent' => 'K-6', 'blocked_by' => ['K-5', 'NOPE-1', $elsewhere]]));
-    $ticket = $this->reload($this->container->get('entity.repository')->loadEntityByUuid('bb_ticket', $out['id']));
+    $ticket = $this->stored($out['id']);
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
     $id = static fn (string $identifier) => (int) array_key_first($storage->loadByProperties(['identifier' => $identifier]));
     self::assertSame($id('K-6'), (int) $ticket->get('parent_id')->target_id);
