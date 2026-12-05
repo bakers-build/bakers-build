@@ -27,7 +27,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[FieldFormatter(
   id: 'bb_addon_conductors',
-  label: new TranslatableMarkup('Addon conductors of the route workspace'),
+  label: new TranslatableMarkup('Addon runners of the route workspace'),
   field_types: ['entity_reference'],
 )]
 final class AddonConductorsFormatter extends FormatterBase {
@@ -112,7 +112,7 @@ final class AddonConductorsFormatter extends FormatterBase {
       }
     }
     if ($elements === []) {
-      $elements[] = ['#plain_text' => (string) $this->t('No conductor in this workspace')];
+      $elements[] = ['#plain_text' => (string) $this->t('No runner in this workspace')];
     }
     $cache->applyTo($elements[0]);
     return $elements;

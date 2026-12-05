@@ -224,8 +224,8 @@ third_party_settings:
                                             settings:
                                               icon: conductor
                                               tone: lease
-                                              singular: '1 open ticket with a conductor'
-                                              plural: '@count open tickets with a conductor'
+                                              singular: '1 open ticket with a runner'
+                                              plural: '@count open tickets with a runner'
                                             third_party_settings: {  }
                     node_id: list_item_conductor_tickets
                   -

@@ -22,7 +22,7 @@ final class TicketTemplateInspectorRows extends InspectorRows {
     'workflow' => 'Workflow',
     'target_state' => 'Target state',
     'labels' => 'Labels',
-    'conductor_id' => 'Conductor',
+    'conductor_id' => 'Runner',
     'enabled' => 'Enabled',
     'owner_user_id' => 'Created by',
   ];

@@ -114,14 +114,14 @@ final class ListingPatternTest extends KernelTestBase {
       'owner_user_id' => $this->reader->id(),
     ]);
     $this->createEntity('bb_ticket', [
-      'title' => 'Open with a conductor',
+      'title' => 'Open with a runner',
       'workflow' => 'bb_work',
       'state' => 'working',
       'project_id' => $project->id(),
       'conductor_id' => $conductor->id(),
     ]);
     $this->createEntity('bb_ticket', [
-      'title' => 'Closed with a conductor',
+      'title' => 'Closed with a runner',
       'workflow' => 'bb_work',
       'state' => 'done',
       'closed' => TRUE,
@@ -146,7 +146,7 @@ final class ListingPatternTest extends KernelTestBase {
     $plural = fn (int $count, string $one, string $many): string => $count === 1 ? $one : str_replace('@count', (string) $count, $many);
     self::assertSame([
       $plural($before['open'] + 2, '1 open ticket', '@count open tickets'),
-      $plural($before['conductor'] + 1, '1 open ticket with a conductor', '@count open tickets with a conductor'),
+      $plural($before['conductor'] + 1, '1 open ticket with a runner', '@count open tickets with a runner'),
       $plural($before['closed'] + 2, '1 closed ticket', '@count closed tickets'),
     ], $titles);
   }
@@ -218,7 +218,7 @@ final class ListingPatternTest extends KernelTestBase {
     $this->addMembership($this->fixture('a', 'bb_team'), $limited, []);
     $titles = $this->badgeTitles($this->itemFor($this->renderView($this->executed('projects', [], NULL, NULL, $limited), $limited), (string) $project->label()));
 
-    self::assertSame(['0 open tickets', '0 open tickets with a conductor', '0 closed tickets'], $titles);
+    self::assertSame(['0 open tickets', '0 open tickets with a runner', '0 closed tickets'], $titles);
   }
 
   /**

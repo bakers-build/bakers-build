@@ -21,11 +21,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Source(
   id: 'bb_conductor_occupancy',
-  label: new TranslatableMarkup('[bakers.build] Conductor occupancy'),
-  description: new TranslatableMarkup('Live occupancy and the tickets running on this conductor.'),
+  label: new TranslatableMarkup('[bakers.build] Runner occupancy'),
+  description: new TranslatableMarkup('Live occupancy and the tickets running on this runner.'),
   prop_types: ['slot'],
   context_definitions: [
-    'entity' => new EntityContextDefinition('entity:bb_conductor', label: new TranslatableMarkup('Conductor'), required: TRUE),
+    'entity' => new EntityContextDefinition('entity:bb_conductor', label: new TranslatableMarkup('Runner'), required: TRUE),
   ],
 )]
 final class ConductorOccupancySource extends SourcePluginBase implements ContainerFactoryPluginInterface {

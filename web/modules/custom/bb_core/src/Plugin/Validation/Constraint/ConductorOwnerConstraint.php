@@ -17,7 +17,7 @@ use Symfony\Component\Validator\Constraint as SymfonyConstraint;
  */
 #[Constraint(
   id: 'BbConductorOwner',
-  label: new TranslatableMarkup('bakers.build conductor owner integrity'),
+  label: new TranslatableMarkup('bakers.build runner owner integrity'),
 )]
 final class ConductorOwnerConstraint extends SymfonyConstraint {
 
@@ -26,13 +26,13 @@ final class ConductorOwnerConstraint extends SymfonyConstraint {
    *
    * @var string
    */
-  public string $messageNotSelf = 'Conductor registrations must be owned by the authenticated account.';
+  public string $messageNotSelf = 'Runner registrations must be owned by the authenticated account.';
 
   /**
    * Violation message when an existing conductor's owner is changed.
    *
    * @var string
    */
-  public string $messageLocked = 'The conductor owner cannot be changed.';
+  public string $messageLocked = 'The runner owner cannot be changed.';
 
 }

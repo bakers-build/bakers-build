@@ -205,7 +205,7 @@ final class RunRetryAccessTest extends ClaimKernelTestBase {
 
     $this->container->get('state')->set('bb_property_access_test.denied', ['edit' => ['conductor_id']]);
     self::assertTrue(TicketInterventions::mayRetryRun($run, $this->reloadTicket($ticket)), 'Retry needs no conductor access.');
-    self::assertFalse(TicketInterventions::mayRedispatchRun($run, $this->reloadTicket($ticket)), 'No conductor edit access.');
+    self::assertFalse(TicketInterventions::mayRedispatchRun($run, $this->reloadTicket($ticket)), 'No runner edit access.');
     $this->container->get('state')->delete('bb_property_access_test.denied');
 
     $other->set('active', FALSE)->save();

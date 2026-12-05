@@ -190,7 +190,7 @@ final class AssignedActivityTest extends KernelTestBase {
 
     $ticket->set('title', 'renamed')->save();
     $ticket->set('conductor_id', NULL)->save();
-    self::assertCount(1, $this->rows($ticket, 'assigned'), 'Later saves and a conductor switch add nothing.');
+    self::assertCount(1, $this->rows($ticket, 'assigned'), 'Later saves and a runner switch add nothing.');
   }
 
   /**

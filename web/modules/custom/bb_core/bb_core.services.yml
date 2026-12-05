@@ -104,6 +104,11 @@ services:
     arguments: ['@current_user']
     tags:
       - { name: event_subscriber }
+  bb_core.conductor_path_redirect_subscriber:
+    class: Drupal\bb_core\EventSubscriber\ConductorPathRedirectSubscriber
+    arguments: ['@redirect_response_subscriber']
+    tags:
+      - { name: event_subscriber }
   bb_core.client_version_subscriber:
     class: Drupal\bb_core\EventSubscriber\ClientVersionSubscriber
     arguments: ['@config.factory', '@session_configuration', '@page_cache_kill_switch']

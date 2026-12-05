@@ -91,7 +91,7 @@ final class WorkspaceTransfer {
       $inventory->merge($step->inventory($source, $target));
     }
     $inventory->warn($this->t('Addresses under /%slug/ stop working; they do not redirect to the target.', ['%slug' => $source->getSlug()]));
-    $inventory->warn($this->t('A conductor configured with the workspace %name or its id fails to register until it names the target instead.', ['%name' => $source->label()]));
+    $inventory->warn($this->t('A runner configured with the workspace %name or its id fails to register until it names the target instead.', ['%name' => $source->label()]));
     return $inventory;
   }
 

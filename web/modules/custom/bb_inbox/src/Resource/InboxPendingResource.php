@@ -110,10 +110,10 @@ final class InboxPendingResource extends ResourceBase implements ContainerInject
       ->loadByProperties(['conductor_id' => $conductor_id]);
     $conductor = reset($conductors);
     if (!$conductor instanceof BbConductorInterface) {
-      throw new NotFoundHttpException('No such conductor.');
+      throw new NotFoundHttpException('No such runner.');
     }
     if (!$this->registrar->serves($conductor, $this->currentUser)) {
-      throw new AccessDeniedHttpException('Only the conductor owner reads its inbox.');
+      throw new AccessDeniedHttpException('Only the runner owner reads its inbox.');
     }
     return $conductor;
   }
@@ -136,7 +136,7 @@ final class InboxPendingResource extends ResourceBase implements ContainerInject
     foreach ($storage->loadMultiple($ids) as $message) {
       if ($message instanceof BbInboxMessageInterface) {
         $message->setResult(BbInboxMessageInterface::STATUS_FAILED, [
-          'markdown' => 'The conductor did not answer in time.',
+          'markdown' => 'The runner did not answer in time.',
         ])->save();
       }
     }

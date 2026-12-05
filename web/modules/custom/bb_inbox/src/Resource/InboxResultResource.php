@@ -50,7 +50,7 @@ final class InboxResultResource extends EntityResourceBase implements ContainerI
    */
   public function process(Request $request, BbInboxMessageInterface $bb_inbox_message): ResourceResponse {
     if (!$bb_inbox_message->access('update', $this->currentUser)) {
-      throw new AccessDeniedHttpException('Only the conductor owner may answer this message.');
+      throw new AccessDeniedHttpException('Only the runner owner may answer this message.');
     }
     // Decoded as objects: an associative decode would store a nested `{}`
     // as `[]`, which the result contract then rejects.

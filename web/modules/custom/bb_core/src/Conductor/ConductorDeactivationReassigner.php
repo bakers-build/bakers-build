@@ -199,14 +199,14 @@ final class ConductorDeactivationReassigner {
    */
   private function logSkipped(BbConductorInterface $conductor, array $stranded, array $failed = []): void {
     if ($stranded !== []) {
-      $this->logger->notice('Deactivating conductor @conductor left @count ticket(s) on it, stranded with an in-flight run or no project: @tickets.', [
+      $this->logger->notice('Deactivating runner @conductor left @count ticket(s) on it, stranded with an in-flight run or no project: @tickets.', [
         '@conductor' => $conductor->id(),
         '@count' => count($stranded),
         '@tickets' => implode(', ', $stranded),
       ]);
     }
     if ($failed !== []) {
-      $this->logger->notice('Deactivating conductor @conductor left @count ticket(s) on it because their reassignment save failed: @tickets.', [
+      $this->logger->notice('Deactivating runner @conductor left @count ticket(s) on it because their reassignment save failed: @tickets.', [
         '@conductor' => $conductor->id(),
         '@count' => count($failed),
         '@tickets' => implode(', ', $failed),
@@ -261,7 +261,7 @@ final class ConductorDeactivationReassigner {
     catch (EntityStorageException $e) {
       // One bad ticket must not strand the rest of the batch, since the
       // conductor row is already saved inactive by the time this runs.
-      $this->logger->error('Failed to reassign ticket @ticket off deactivated conductor @conductor: @message', [
+      $this->logger->error('Failed to reassign ticket @ticket off deactivated runner @conductor: @message', [
         '@ticket' => $ticket->id(),
         '@conductor' => $conductor->id(),
         '@message' => $e->getMessage(),

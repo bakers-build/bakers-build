@@ -5,6 +5,6 @@ dependencies:
     - bb_core
 id: bb_conductor.list_item_machine
 label: Machine list item
-description: One row of the conductors on a machine page.
+description: One row of the runners on a machine page.
 targetEntityType: bb_conductor
 cache: true

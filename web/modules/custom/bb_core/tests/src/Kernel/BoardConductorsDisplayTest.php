@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * The "Active conductors" list below the project Board.
+ * The "Active runners" list below the project Board.
  *
  * BAKERS-55 AC-19: `view.conductors.board` lists the project's active
  * conductors with their open tickets and load, ignoring the Board's filters;
@@ -65,7 +65,7 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
     $view = Views::getView('conductors');
     $view->setDisplay('board');
 
-    self::assertSame('Active conductors', (string) $view->getTitle());
+    self::assertSame('Active runners', (string) $view->getTitle());
     self::assertStringNotContainsString('not affected by ticket filters', $this->table()->html());
   }
 

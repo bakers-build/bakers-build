@@ -31,7 +31,7 @@ use Drupal\bb_core\Entity\BbTicketInterface;
   context_definitions: [
     'ticket' => new EntityContextDefinition('entity:bb_ticket', new TranslatableMarkup('Ticket')),
     'run' => new EntityContextDefinition('entity:bb_run', new TranslatableMarkup('Run')),
-    'conductor' => new EntityContextDefinition('entity:bb_conductor', new TranslatableMarkup('Conductor')),
+    'conductor' => new EntityContextDefinition('entity:bb_conductor', new TranslatableMarkup('Runner')),
   ],
 )]
 final class Claimed extends ActivityKindBase {
@@ -47,7 +47,7 @@ final class Claimed extends ActivityKindBase {
     $conductor = $this->getContextValue('conductor');
     assert($run instanceof BbRunInterface && $conductor instanceof BbConductorInterface);
     if ($run->isNew() || $conductor->isNew()) {
-      throw new \InvalidArgumentException('A claim needs a saved run and conductor.');
+      throw new \InvalidArgumentException('A claim needs a saved run and runner.');
     }
     $step = (string) $run->get('state_at_start')->value;
     if ($step === 'qualification' || $this->hasEarlierWorkRun($ticket, $run)) {

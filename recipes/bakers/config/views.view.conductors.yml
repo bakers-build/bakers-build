@@ -10,15 +10,15 @@ dependencies:
     - better_exposed_filters
     - user
 id: conductors
-label: Conductors
+label: Runners
 module: views
 description: |-
   Three listings of bb_conductor. The user-area rail item (user_list) is the
-  conductors assigned to the account in the URL, any workspace. The project
-  tab (project_list) is that project's conductors, any owner. The Board block
-  (board) is that project's active conductors, placed below the Board columns.
+  runners assigned to the account in the URL, any workspace. The project
+  tab (project_list) is that project's runners, any owner. The Board block
+  (board) is that project's active runners, placed below the Board columns.
   All walk project_id then group_id because bb_conductor carries no workspace
-  field of its own. Both joins are INNER: a conductor whose project or group
+  field of its own. Both joins are INNER: a runner whose project or group
   is gone has no workspace to be listed under.
 tag: ''
 base_table: bb_conductor
@@ -30,7 +30,7 @@ display:
     display_plugin: default
     position: 0
     display_options:
-      title: Conductors
+      title: Runners
       pager:
         type: full
         options:
@@ -79,7 +79,7 @@ display:
           admin_label: 'No results text'
           plugin_id: text_custom
           empty: true
-          content: 'There are no conductors in this workspace yet.'
+          content: 'There are no runners in this workspace yet.'
           tokenize: false
       sorts:
         label:
@@ -208,7 +208,7 @@ display:
                         -
                           source_id: textfield
                           source:
-                            value: Conductors
+                            value: Runners
                           node_id: conductors_heading
                     content:
                       sources:
@@ -234,11 +234,11 @@ display:
       tags: {  }
   board:
     id: board
-    display_title: 'Board conductors'
+    display_title: 'Board runners'
     display_plugin: block
     position: 3
     display_options:
-      title: 'Active conductors'
+      title: 'Active runners'
       pager:
         type: none
         options:
@@ -256,7 +256,7 @@ display:
           admin_label: 'No results text'
           plugin_id: text_custom
           empty: true
-          content: 'This project has no active conductors.'
+          content: 'This project has no active runners.'
           tokenize: false
       sorts:
         label:
@@ -351,9 +351,9 @@ display:
         arguments: false
         filters: false
         filter_groups: false
-      display_description: "The project's active conductors for the Board, whatever its ticket filters say."
+      display_description: "The project's active runners for the Board, whatever its ticket filters say."
       display_extenders: {  }
-      block_description: 'Active conductors'
+      block_description: 'Active runners'
       block_category: bakers.build
     cache_metadata:
       max-age: 0
@@ -362,11 +362,11 @@ display:
       tags: {  }
   machine_conductors:
     id: machine_conductors
-    display_title: 'Machine conductors'
+    display_title: 'Machine runners'
     display_plugin: block
     position: 4
     display_options:
-      title: Conductors
+      title: Runners
       pager:
         type: none
         options:
@@ -384,7 +384,7 @@ display:
           admin_label: 'No results text'
           plugin_id: text_custom
           empty: true
-          content: 'This machine has no conductors.'
+          content: 'This machine has no runners.'
           tokenize: false
       sorts:
         label:
@@ -465,9 +465,9 @@ display:
         arguments: false
         filters: false
         filter_groups: false
-      display_description: "The machine's conductors on its Overview; Restart runs per row for the owner."
+      display_description: "The machine's runners on its Overview; Restart runs per row for the owner."
       display_extenders: {  }
-      block_description: 'Machine conductors'
+      block_description: 'Machine runners'
       block_category: bakers.build
     cache_metadata:
       max-age: 0
@@ -476,11 +476,11 @@ display:
       tags: {  }
   project_list:
     id: project_list
-    display_title: 'Project conductors'
+    display_title: 'Project runners'
     display_plugin: page
     position: 2
     display_options:
-      title: Conductors
+      title: Runners
       exposed_form:
         type: bef
         options:
@@ -531,7 +531,7 @@ display:
           admin_label: 'No results text'
           plugin_id: text_custom
           empty: true
-          content: 'This project has no conductors.'
+          content: 'This project has no runners.'
           tokenize: false
       arguments:
         'null':
@@ -568,7 +568,7 @@ display:
           field: project_id
           relationship: none
           group_type: group
-          admin_label: 'Project conductors'
+          admin_label: 'Project runners'
           entity_type: bb_conductor
           entity_field: project_id
           plugin_id: entity_target_id
@@ -674,7 +674,7 @@ display:
                                 description:
                                   source_id: textfield
                                   source:
-                                    value: 'The conductors assigned to this project.'
+                                    value: 'The runners assigned to this project.'
                               slots:
                                 content:
                                   sources:
@@ -715,7 +715,7 @@ display:
                                       node_id: conductors_project_list_exposed
                           node_id: conductors_project_list_zone
               node_id: conductors_project_list_canvas
-      path: _workspace/%bb_workspace/project/%bb_project/conductors
+      path: _workspace/%bb_workspace/project/%bb_project/runners
     cache_metadata:
       max-age: -1
       contexts:
@@ -729,11 +729,11 @@ display:
       tags: {  }
   user_list:
     id: user_list
-    display_title: 'User conductors'
+    display_title: 'User runners'
     display_plugin: page
     position: 1
     display_options:
-      title: Conductors
+      title: Runners
       exposed_form:
         type: bef
         options:
@@ -784,7 +784,7 @@ display:
           admin_label: 'No results text'
           plugin_id: text_custom
           empty: true
-          content: 'This account has no conductors.'
+          content: 'This account has no runners.'
           tokenize: false
       arguments:
         owner_user_id:
@@ -910,7 +910,7 @@ display:
                                 description:
                                   source_id: textfield
                                   source:
-                                    value: 'The conductors assigned to this account.'
+                                    value: 'The runners assigned to this account.'
                               slots:
                                 content:
                                   sources:
@@ -951,7 +951,7 @@ display:
                                       node_id: conductors_list_exposed
                           node_id: conductors_list_zone
               node_id: conductors_user_list_canvas
-      path: user/%user/conductors
+      path: user/%user/runners
     cache_metadata:
       max-age: -1
       contexts:

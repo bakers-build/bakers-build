@@ -23,11 +23,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Source(
   id: 'bb_conductor_actions',
-  label: new TranslatableMarkup('[bakers.build] Conductor actions'),
-  description: new TranslatableMarkup('Disable or enable a conductor, behind a confirmation.'),
+  label: new TranslatableMarkup('[bakers.build] Runner actions'),
+  description: new TranslatableMarkup('Disable or enable a runner, behind a confirmation.'),
   prop_types: ['slot'],
   context_definitions: [
-    'entity' => new EntityContextDefinition('entity:bb_conductor', label: new TranslatableMarkup('Conductor'), required: TRUE),
+    'entity' => new EntityContextDefinition('entity:bb_conductor', label: new TranslatableMarkup('Runner'), required: TRUE),
   ],
 )]
 final class BbConductorActionsSource extends SourcePluginBase {
@@ -72,7 +72,7 @@ final class BbConductorActionsSource extends SourcePluginBase {
         // The dialog's own libraries arrive too late for the first click.
         '#attached' => ['library' => ['core/drupal.htmx']],
         '#props' => [
-          'label' => (string) ($active ? $this->t('Disable conductor') : $this->t('Enable conductor')),
+          'label' => (string) ($active ? $this->t('Disable runner') : $this->t('Enable runner')),
           'href' => BbConductorActionForm::confirmationUrl($conductor, FALSE)->toString(),
           'variant' => $active ? 'danger' : 'neutral',
           'attributes' => $attributes,

@@ -56,8 +56,8 @@ final class ProtectedLabelPermissions implements ContainerInjectionInterface {
         'restrict access' => TRUE,
       ];
       $permissions[self::own($namespace)] = [
-        'title' => $this->t('Set %namespace labels on tickets with own conductor', ['%namespace' => $namespace]),
-        'description' => $this->t('Add %namespace: labels to tickets and ticket templates assigned to a conductor the account owns. "Own" means the account owns the assigned conductor, not the ticket.', ['%namespace' => $namespace]),
+        'title' => $this->t('Set %namespace labels on tickets with own runner', ['%namespace' => $namespace]),
+        'description' => $this->t('Add %namespace: labels to tickets and ticket templates assigned to a runner the account owns. "Own" means the account owns the assigned runner, not the ticket.', ['%namespace' => $namespace]),
         'restrict access' => TRUE,
       ];
     }

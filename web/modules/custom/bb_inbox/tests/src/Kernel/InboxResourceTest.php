@@ -114,7 +114,7 @@ final class InboxResourceTest extends KernelTestBase {
     $this->pendingData($this->conductorOwner, (string) $this->conductor->get('conductor_id')->value);
     $stale = $this->reloadMessage($stale);
     self::assertSame('failed', $stale->status());
-    self::assertSame('The conductor did not answer in time.', $stale->result()['markdown'] ?? NULL);
+    self::assertSame('The runner did not answer in time.', $stale->result()['markdown'] ?? NULL);
     self::assertSame('running', $this->reloadMessage($fresh)->status());
   }
 
@@ -237,7 +237,7 @@ final class InboxResourceTest extends KernelTestBase {
 
     try {
       $this->send($this->guest, 'test.echo', ['text' => 'after removal']);
-      self::fail('Sending must refuse a conductor whose owner no longer serves the workspace.');
+      self::fail('Sending must refuse a runner whose owner no longer serves the workspace.');
     }
     catch (InboxRejected) {
     }

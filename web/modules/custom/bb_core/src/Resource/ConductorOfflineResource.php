@@ -81,7 +81,7 @@ final class ConductorOfflineResource extends EntityResourceBase implements Conta
   private function assertMayTakeOffline(BbConductorInterface $conductor): void {
     if (!$conductor->access('update', $this->currentUser)) {
       throw new AccessDeniedHttpException(
-        'The current user may not update this conductor.',
+        'The current user may not update this runner.',
       );
     }
     if (
@@ -89,7 +89,7 @@ final class ConductorOfflineResource extends EntityResourceBase implements Conta
       && !$this->rankCapability->isInstanceAdmin($this->currentUser)
     ) {
       throw new AccessDeniedHttpException(
-        'The current user may not take this conductor offline.',
+        'The current user may not take this runner offline.',
       );
     }
   }

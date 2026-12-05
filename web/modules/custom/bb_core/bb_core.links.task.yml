@@ -55,7 +55,7 @@ view.runs.project_runs:
   weight: 4
 
 view.conductors.project_list:
-  title: 'Conductors'
+  title: 'Runners'
   route_name: view.conductors.project_list
   base_route: entity.bb_project.canonical
   weight: 5

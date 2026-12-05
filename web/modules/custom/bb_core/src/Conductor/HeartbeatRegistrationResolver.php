@@ -71,7 +71,7 @@ final class HeartbeatRegistrationResolver {
   public function projectId(array $attrs, AccountInterface $owner): int {
     $name = isset($attrs['project']) && is_string($attrs['project']) ? $attrs['project'] : '';
     if ($name === '') {
-      throw new UnprocessableEntityHttpException('project is required to register a conductor.');
+      throw new UnprocessableEntityHttpException('project is required to register a runner.');
     }
     $admin = $this->rankCapability->isInstanceAdmin($owner);
     $ids = $this->candidateIds($name, $attrs, $admin ? NULL : $owner);
@@ -138,7 +138,7 @@ final class HeartbeatRegistrationResolver {
     $project = $this->entityTypeManager->getStorage('bb_project')->load($projectId);
     $workspace = $project instanceof BbProjectInterface ? $this->workspaceResolver->resolve($project) : NULL;
     if ($workspace === NULL) {
-      throw new UnprocessableEntityHttpException('project has no workspace; cannot register a conductor.');
+      throw new UnprocessableEntityHttpException('project has no workspace; cannot register a runner.');
     }
     return $workspace;
   }

@@ -206,7 +206,7 @@ final class TicketActionFormTest extends KernelTestBase {
     ));
     $question = (string) $form['question']['#slots']['body']['#plain_text'];
     self::assertStringContainsString('Run #' . $run->id() . ' stops', $question, 'The dialog names the run.');
-    self::assertStringContainsString('the conductor may start another run', $question, 'The dialog names the consequence.');
+    self::assertStringContainsString('the runner may start another run', $question, 'The dialog names the consequence.');
     $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL));
     self::assertSame('cancelled', $this->reloadRun($run)->getRunState());
     self::assertSame('running', $this->reloadRun($other)->getRunState());
@@ -304,7 +304,7 @@ final class TicketActionFormTest extends KernelTestBase {
     $other = $this->adminConductor('other');
     $this->askRunAction($run, TicketInterventions::REDISPATCH);
     $form = $this->actionForm($ticket);
-    self::assertStringContainsString('Choose the conductor that takes over', (string) $form['question']['#slots']['body']['#plain_text']);
+    self::assertStringContainsString('Choose the runner that takes over', (string) $form['question']['#slots']['body']['#plain_text']);
 
     $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL)->setValue('conductor', (string) $other->id()));
     self::assertSame((int) $other->id(), (int) $this->reload($ticket)->get('conductor_id')->target_id);

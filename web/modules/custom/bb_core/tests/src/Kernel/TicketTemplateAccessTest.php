@@ -216,7 +216,7 @@ final class TicketTemplateAccessTest extends KernelTestBase {
     $messages = [];
     $paths = $this->violationPathsAs($this->newTemplate('a', ['conductor_id' => $foreign]), $this->insider, $messages);
     self::assertContains('conductor_id', $paths);
-    self::assertContains('The selected conductor belongs to a different project and cannot be assigned to this ticket.', $messages);
+    self::assertContains('The selected runner belongs to a different project and cannot be assigned to this ticket.', $messages);
   }
 
   /**

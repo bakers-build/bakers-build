@@ -36,7 +36,7 @@ final class ConductorTakeover {
       ->execute();
     if ((int) $taken > 0) {
       throw new ConflictHttpException(sprintf(
-        'Conductor id "%s" belongs to another user; give this machine its own id: remove machine_id from ~/.bakers/machine.config.js and run bakers init.',
+        'Runner id "%s" belongs to another user; give this machine its own id: remove machine_id from ~/.bakers/machine.config.js and run bakers init.',
         $conductorId,
       ));
     }
@@ -87,19 +87,19 @@ final class ConductorTakeover {
           return $match;
         }
       }
-      throw new UnprocessableEntityHttpException(sprintf('Conductor %s is not your conductor for this machine, project and variant.', $adopt));
+      throw new UnprocessableEntityHttpException(sprintf('Runner %s is not your runner for this machine, project and variant.', $adopt));
     }
     if ($matches === []) {
       return NULL;
     }
-    $start = $variant === 'conductor' ? 'bakers oven start' : sprintf('bakers --conductor %s oven start', $variant);
+    $start = $variant === 'conductor' ? 'bakers runner start' : sprintf('bakers --runner %s runner start', $variant);
     $offers = array_map(
       fn (BbConductorInterface $c) => sprintf('"%s" (%s --adopt %s)', $c->label(), $start, $c->uuid()),
       $matches,
     );
     throw new ConductorTakeoverOffer(
       sprintf(
-        'This machine, project and variant already have %s; take it over, or create a new conductor with %s --new.',
+        'This machine, project and variant already have %s; take it over, or create a new runner with %s --new.',
         implode(', ', $offers),
         $start,
       ),
@@ -126,7 +126,7 @@ final class ConductorTakeover {
     if (!$fresh instanceof BbConductorInterface
       || $this->variant($fresh->get('conductor_name')->value) !== $this->variant($match->get('conductor_name')->value)
       || array_filter($fields, fn ($f) => $fresh->get($f)->getValue() != $match->get($f)->getValue()) !== []) {
-      throw new ConflictHttpException('The conductor to take over changed meanwhile; retry.');
+      throw new ConflictHttpException('The runner to take over changed meanwhile; retry.');
     }
     return $fresh;
   }
