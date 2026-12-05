@@ -1,0 +1,30 @@
+component: bb_theme:property_row
+name: Default
+props:
+  label: Assignee
+  kind: select
+  editable: true
+slots:
+  value:
+    - type: component
+      component: bb_theme:property_pill
+      props:
+        label: Assignee
+        picker_id: story-property-row-assignee
+        value_label: Christian Wiedemann
+        open: false
+        multiple: false
+        values:
+          - "3"
+        options:
+          - value: "1"
+            label: Maya Lindqvist
+            selected: false
+          - value: "2"
+            label: Jonas Weber
+            selected: false
+          - value: "3"
+            label: Christian Wiedemann
+            selected: true
+        clearable: true
+        clear_label: Unassigned

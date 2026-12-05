@@ -11724,7 +11724,7 @@ a pass.
 ### Step: write-component
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:story-image-node-renderer, ctx:region-properties, ctx:referenced-content-view-mode, ctx:presenter-composition, ctx:markup-derivation, ctx:local-image-assets, ctx:icon-sprite, ctx:component-contract-index, ctx:token-backed-utilities, ctx:region-properties-2, ctx:font-availability, ctx:component-styling, ctx:component-source, ctx:navigation, ctx:slot-rendering, ctx:sdc-components, ctx:region-properties-3, ctx:reference-field-semantics, ctx:layout-constraints, ctx:js-behavior, ctx:static-assets, ctx:section, ctx:pager, ctx:page, ctx:navigation-2, ctx:logo, ctx:link, ctx:js-behavior-2, ctx:icon, ctx:header, ctx:grid, ctx:form, ctx:footer, ctx:container, ctx:component-template, ctx:button]
 
-- [ ] create-variant-story — page_header--ticket_run_active
+- [x] create-variant-story — page_header--ticket_run_active
 
   Instruction: task:create-variant-story
 
@@ -11817,9 +11817,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — page_header--ticket_run_failed
+- [x] create-variant-story — page_header--ticket_run_failed
 
   Instruction: task:create-variant-story
 
@@ -11912,9 +11912,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — page_header--ticket_run_stuck
+- [x] create-variant-story — page_header--ticket_run_stuck
 
   Instruction: task:create-variant-story
 
@@ -12007,9 +12007,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — page_header--ticket_runner_offline
+- [x] create-variant-story — page_header--ticket_runner_offline
 
   Instruction: task:create-variant-story
 
@@ -12102,9 +12102,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — page_header--ticket_frozen
+- [x] create-variant-story — page_header--ticket_frozen
 
   Instruction: task:create-variant-story
 
@@ -12197,9 +12197,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — page_header--ticket_blocked
+- [x] create-variant-story — page_header--ticket_blocked
 
   Instruction: task:create-variant-story
 
@@ -12292,9 +12292,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — page_header--ticket_unassigned
+- [x] create-variant-story — page_header--ticket_unassigned
 
   Instruction: task:create-variant-story
 
@@ -12387,9 +12387,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — page_header--ticket_done
+- [x] create-variant-story — page_header--ticket_done
 
   Instruction: task:create-variant-story
 
@@ -12482,9 +12482,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — page_header--ticket_cancelled
+- [x] create-variant-story — page_header--ticket_cancelled
 
   Instruction: task:create-variant-story
 
@@ -12577,7 +12577,7 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 - [ ] create-variant-story — page_header--ticket_multiple_reviewers
 
@@ -12677,7 +12677,7 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
 ### Step: refresh-components
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:component-contract-index, ctx:sdc-components]
 
-- [ ] refresh-components — page_header ticket states
+- [x] refresh-components — page_header ticket states
 
   Instruction: task:refresh-components
 
@@ -12717,12 +12717,12 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 ### Step: validate
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:playwright-validate, ctx:component-contract-index, ctx:sdc-components]
 
-- [ ] validate — bb-theme-layout-page-header--ticket-run-active
+- [x] validate — bb-theme-layout-page-header--ticket-run-active
 
   Instruction: task:validate
 
@@ -12749,9 +12749,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-layout-page-header--ticket-run-failed
+- [x] validate — bb-theme-layout-page-header--ticket-run-failed
 
   Instruction: task:validate
 
@@ -12778,9 +12778,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-layout-page-header--ticket-run-stuck
+- [x] validate — bb-theme-layout-page-header--ticket-run-stuck
 
   Instruction: task:validate
 
@@ -12807,9 +12807,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-layout-page-header--ticket-runner-offline
+- [x] validate — bb-theme-layout-page-header--ticket-runner-offline
 
   Instruction: task:validate
 
@@ -12836,9 +12836,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-layout-page-header--ticket-frozen
+- [x] validate — bb-theme-layout-page-header--ticket-frozen
 
   Instruction: task:validate
 
@@ -12865,9 +12865,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-layout-page-header--ticket-blocked
+- [x] validate — bb-theme-layout-page-header--ticket-blocked
 
   Instruction: task:validate
 
@@ -12894,9 +12894,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-layout-page-header--ticket-unassigned
+- [x] validate — bb-theme-layout-page-header--ticket-unassigned
 
   Instruction: task:validate
 
@@ -12923,9 +12923,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-layout-page-header--ticket-done
+- [x] validate — bb-theme-layout-page-header--ticket-done
 
   Instruction: task:validate
 
@@ -12952,9 +12952,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-layout-page-header--ticket-cancelled
+- [x] validate — bb-theme-layout-page-header--ticket-cancelled
 
   Instruction: task:validate
 
@@ -12981,7 +12981,7 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 - [ ] validate — bb-theme-layout-page-header--ticket-multiple-reviewers
 

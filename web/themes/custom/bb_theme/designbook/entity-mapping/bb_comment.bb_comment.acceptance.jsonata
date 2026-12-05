@@ -1,0 +1,12 @@
+(
+  $fields := $;
+  [
+    {
+      "component": "bb_theme:rich-text",
+      "props": {
+        "label": "Acceptance criteria",
+        "body": $fields.body
+      }
+    }
+  ]
+)

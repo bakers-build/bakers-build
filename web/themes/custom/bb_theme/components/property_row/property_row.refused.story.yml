@@ -1,0 +1,33 @@
+component: "bb_theme:property_row"
+name: "Refused"
+variant: "refused"
+props:
+  label: "Runner"
+  kind: "select"
+  editable: true
+  status: "refused"
+  message: "The runner srv01-bakers is offline."
+slots:
+  value:
+    - type: "component"
+      component: "bb_theme:option_picker"
+      props:
+        variant: "inline"
+        label: "Runner"
+        id: "story-property-row-refused"
+        open: false
+        value_label: "cw-framework"
+        values:
+          - "1"
+      slots:
+        options:
+          component: "bb_theme:option_list"
+          props:
+            multiple: false
+            options:
+              - value: "1"
+                label: "cw-framework"
+                selected: true
+              - value: "2"
+                label: "srv01-bakers"
+                selected: false

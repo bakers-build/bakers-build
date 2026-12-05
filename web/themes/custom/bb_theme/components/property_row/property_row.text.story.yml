@@ -1,0 +1,11 @@
+component: bb_theme:property_row
+name: Text
+variant: text
+props:
+  label: Estimate
+  kind: text
+slots:
+  value:
+    - type: element
+      tag: span
+      value: 4h

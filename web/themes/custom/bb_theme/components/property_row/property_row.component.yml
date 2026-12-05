@@ -1,0 +1,85 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Property row
+status: stable
+group: Data Display
+description: >-
+  One inspector property: a faint label column and a value column, no divider.
+  Kind sets the value layout (select picker, plain text, mono, stacked
+  label-over-value, multi-value chips). Editable rows show the edit affordance
+  on hover; a save status (saving, saved, refused) sits after the value, and a
+  refusal reason renders below the row.
+provider: bb_theme
+props:
+  type: object
+  required:
+    - label
+  properties:
+    label:
+      type: string
+      title: Label
+      description: Property name, e.g. Type, Runner, Recipe.
+    kind:
+      type: string
+      title: Kind
+      enum:
+        - select
+        - text
+        - mono
+        - stacked
+        - multi
+      default: select
+      description: Value layout.
+    editable:
+      type: boolean
+      title: Editable
+      default: false
+      description: Whether the value can be changed in place.
+    status:
+      type: string
+      title: Save status
+      enum:
+        - none
+        - saving
+        - saved
+        - refused
+      default: none
+      description: Inline save feedback rendered with save_status.
+    message:
+      type: string
+      title: Reason
+      description: Refusal reason shown below the row when status is refused.
+slots:
+  value:
+    title: Value
+    description: >-
+      The property value: an inline option_picker, text, a mono value or several
+      values.
+variants:
+  select:
+    title: Select
+    description: A single-value inline picker (option_picker, inline variant) as the value.
+  text:
+    title: Text
+    description: A plain read-only text value.
+  mono:
+    title: Mono
+    description: A monospaced value such as a branch name.
+  stacked:
+    title: Stacked
+    description: Label above a long value.
+  multi:
+    title: Multi
+    description: Several values (chips) for a multi-value property.
+  saving:
+    title: Saving
+    description: Editable select row while the change is being saved.
+  saved:
+    title: Saved
+    description: Editable select row after the server accepted the change.
+  refused:
+    title: Refused
+    description: Editable select row whose change was refused, with the reason below.
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true
