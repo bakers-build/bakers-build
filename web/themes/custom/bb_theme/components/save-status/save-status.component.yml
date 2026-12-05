@@ -6,6 +6,8 @@ group: Data Display
 description: >-
   A 14px inline save indicator: a spinner while saving, a check when saved, an
   error mark when the save was refused. Carries an accessible label.
+  `option_picker` renders it in its status area when given `save_state`, so a
+  `picker` cell of `list`/`table` shows its save feedback through it.
 provider: bb_theme
 props:
   type: object

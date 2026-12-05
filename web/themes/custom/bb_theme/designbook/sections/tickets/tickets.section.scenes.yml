@@ -1612,291 +1612,111 @@ scenes:
                         slots:
                           heading: Properties
                           content:
-                          - component: bb_theme:zone
+                          - component: bb_theme:list
                             props:
-                              inset: none
-                              gap: none
-                              columns: 1
-                            slots:
-                              content:
-                                - component: bb_theme:property_row
-                                  props:
-                                    label: Assignee
-                                    kind: select
-                                    editable: true
-                                    status: none
-                                  slots:
+                              layout: plain
+                              items:
+                                - cells:
+                                    label: { kind: text, value: 'Assignee', emphasis: faint }
                                     value:
-                                      - component: bb_theme:option_picker
-                                        props:
-                                          variant: inline
-                                          label: Assignee
-                                          id: meta-assignee
-                                          open: false
-                                          value_label: Maya Lindqvist
-                                          values:
-                                            - '1'
-                                        slots:
-                                          options:
-                                            component: bb_theme:option_list
-                                            props:
-                                              multiple: false
-                                              options:
-                                                  - value: '1'
-                                                    label: Maya Lindqvist
-                                                    selected: true
-                                                  - value: '2'
-                                                    label: Jonas Weber
-                                                    selected: false
-                                                  - value: '3'
-                                                    label: Aiko Tanaka
-                                                    selected: false
-                                - component: bb_theme:property_row
-                                  props:
-                                    label: Reviewers
-                                    kind: multi
-                                    editable: true
-                                    status: none
-                                  slots:
+                                      kind: picker
+                                      label: 'Assignee'
+                                      picker_id: meta-assignee
+                                      value_labels: ['Maya Lindqvist']
+                                      options:
+                                        - { value: '1', label: 'Maya Lindqvist', selected: true }
+                                        - { value: '2', label: 'Jonas Weber', selected: false }
+                                        - { value: '3', label: 'Aiko Tanaka', selected: false }
+                                - cells:
+                                    label: { kind: text, value: 'Reviewers', emphasis: faint }
                                     value:
-                                      - component: bb_theme:option_picker
-                                        props:
-                                          variant: inline
-                                          label: Reviewers
-                                          id: meta-reviewers
-                                          open: false
-                                          multiple: true
-                                          selected_chips: true
-                                          value_labels:
-                                            - Jonas Weber
-                                          selected:
-                                            - value: '1'
-                                              label: Jonas Weber
-                                          values:
-                                            - '1'
-                                        slots:
-                                          options:
-                                            - type: component
-                                              component: bb_theme:option_list
-                                              props:
-                                                multiple: true
-                                                options:
-                                                  - value: '1'
-                                                    label: Jonas Weber
-                                                    selected: true
-                                                  - value: '2'
-                                                    label: Aiko Tanaka
-                                                    selected: false
-                          - component: bb_theme:zone
+                                      kind: picker
+                                      label: 'Reviewers'
+                                      picker_id: meta-reviewers
+                                      multiple: true
+                                      selected_chips: true
+                                      value_labels: ['Jonas Weber']
+                                      selected:
+                                        - { value: '1', label: 'Jonas Weber' }
+                                      options:
+                                        - { value: '1', label: 'Jonas Weber', selected: true }
+                                        - { value: '2', label: 'Aiko Tanaka', selected: false }
+                          - component: bb_theme:list
                             props:
-                              inset: none
-                              gap: none
-                              columns: 1
-                            slots:
-                              content:
-                                - component: bb_theme:property_row
-                                  props:
-                                    label: Type
-                                    kind: select
-                                    editable: true
-                                    status: none
-                                  slots:
+                              layout: plain
+                              items:
+                                - cells:
+                                    label: { kind: text, value: 'Type', emphasis: faint }
                                     value:
-                                      - component: bb_theme:option_picker
-                                        props:
-                                          variant: inline
-                                          label: Type
-                                          id: meta-type
-                                          open: false
-                                          value_label: Feature
-                                          values:
-                                            - '1'
-                                        slots:
-                                          options:
-                                            component: bb_theme:option_list
-                                            props:
-                                              multiple: false
-                                              options:
-                                                  - value: '1'
-                                                    label: Feature
-                                                    selected: true
-                                                  - value: '2'
-                                                    label: Bug
-                                                    selected: false
-                                                  - value: '3'
-                                                    label: Chore
-                                                    selected: false
-                                - component: bb_theme:property_row
-                                  props:
-                                    label: Priority
-                                    kind: select
-                                    editable: true
-                                    status: none
-                                  slots:
+                                      kind: picker
+                                      label: 'Type'
+                                      picker_id: meta-type
+                                      value_labels: ['Feature']
+                                      options:
+                                        - { value: '1', label: 'Feature', selected: true }
+                                        - { value: '2', label: 'Bug', selected: false }
+                                        - { value: '3', label: 'Chore', selected: false }
+                                - cells:
+                                    label: { kind: text, value: 'Priority', emphasis: faint }
                                     value:
-                                      - component: bb_theme:option_picker
-                                        props:
-                                          variant: inline
-                                          label: Priority
-                                          id: meta-priority
-                                          open: false
-                                          value_label: Medium
-                                          values:
-                                            - '2'
-                                        slots:
-                                          options:
-                                            component: bb_theme:option_list
-                                            props:
-                                              multiple: false
-                                              options:
-                                                  - value: '1'
-                                                    label: Low
-                                                    selected: false
-                                                  - value: '2'
-                                                    label: Medium
-                                                    selected: true
-                                                  - value: '3'
-                                                    label: High
-                                                    selected: false
-                                - component: bb_theme:property_row
-                                  props:
-                                    label: Labels
-                                    kind: multi
-                                    editable: true
-                                    status: none
-                                  slots:
+                                      kind: picker
+                                      label: 'Priority'
+                                      picker_id: meta-priority
+                                      value_labels: ['Medium']
+                                      options:
+                                        - { value: '1', label: 'Low', selected: false }
+                                        - { value: '2', label: 'Medium', selected: true }
+                                        - { value: '3', label: 'High', selected: false }
+                                - cells:
+                                    label: { kind: text, value: 'Labels', emphasis: faint }
                                     value:
-                                      - component: bb_theme:option_picker
-                                        props:
-                                          variant: inline
-                                          label: Labels
-                                          id: meta-labels
-                                          open: false
-                                          multiple: true
-                                          selected_chips: true
-                                          value_labels:
-                                            - backend
-                                            - designbook
-                                          selected:
-                                            - value: '1'
-                                              label: backend
-                                            - value: '2'
-                                              label: designbook
-                                          values:
-                                            - '1'
-                                            - '2'
-                                        slots:
-                                          options:
-                                            - type: component
-                                              component: bb_theme:option_list
-                                              props:
-                                                multiple: true
-                                                options:
-                                                  - value: '1'
-                                                    label: backend
-                                                    selected: true
-                                                  - value: '2'
-                                                    label: designbook
-                                                    selected: true
-                                                  - value: '3'
-                                                    label: ui
-                                                    selected: false
-                          - component: bb_theme:zone
+                                      kind: picker
+                                      label: 'Labels'
+                                      picker_id: meta-labels
+                                      multiple: true
+                                      selected_chips: true
+                                      value_labels: ['backend', 'designbook']
+                                      selected:
+                                        - { value: '1', label: 'backend' }
+                                        - { value: '2', label: 'designbook' }
+                                      options:
+                                        - { value: '1', label: 'backend', selected: true }
+                                        - { value: '2', label: 'designbook', selected: true }
+                                        - { value: '3', label: 'ui', selected: false }
+                          - component: bb_theme:list
                             props:
-                              inset: none
-                              gap: none
-                              columns: 1
-                            slots:
-                              content:
-                                - component: bb_theme:property_row
-                                  props:
-                                    label: Runner
-                                    kind: mono
-                                    editable: true
-                                    status: none
-                                  slots:
+                              layout: plain
+                              items:
+                                - cells:
+                                    label: { kind: text, value: 'Runner', emphasis: faint }
                                     value:
-                                      - component: bb_theme:option_picker
-                                        props:
-                                          variant: inline
-                                          label: Runner
-                                          id: meta-conductor
-                                          open: false
-                                          value_label: srv01-bakers
-                                          values:
-                                            - '1'
-                                        slots:
-                                          options:
-                                            component: bb_theme:option_list
-                                            props:
-                                              multiple: false
-                                              options:
-                                                  - value: '1'
-                                                    label: srv01-bakers
-                                                    selected: true
-                                                  - value: '2'
-                                                    label: cw-framework
-                                                    selected: false
-                                - component: bb_theme:property_row
-                                  props:
-                                    label: Recipe
-                                    kind: select
-                                    editable: true
-                                    status: none
-                                  slots:
+                                      kind: picker
+                                      label: 'Runner'
+                                      picker_id: meta-conductor
+                                      value_labels: ['srv01-bakers']
+                                      options:
+                                        - { value: '1', label: 'srv01-bakers', selected: true }
+                                        - { value: '2', label: 'cw-framework', selected: false }
+                                - cells:
+                                    label: { kind: text, value: 'Recipe', emphasis: faint }
                                     value:
-                                      - component: bb_theme:option_picker
-                                        props:
-                                          variant: inline
-                                          label: Recipe
-                                          id: meta-recipe
-                                          open: false
-                                          value_label: ddev-drupal
-                                          values:
-                                            - '1'
-                                        slots:
-                                          options:
-                                            component: bb_theme:option_list
-                                            props:
-                                              multiple: false
-                                              options:
-                                                  - value: '1'
-                                                    label: ddev-drupal
-                                                    selected: true
-                                                  - value: '2'
-                                                    label: designbook
-                                                    selected: false
-                          - component: bb_theme:zone
+                                      kind: picker
+                                      label: 'Recipe'
+                                      picker_id: meta-recipe
+                                      value_labels: ['ddev-drupal']
+                                      options:
+                                        - { value: '1', label: 'ddev-drupal', selected: true }
+                                        - { value: '2', label: 'designbook', selected: false }
+                          - component: bb_theme:list
                             props:
-                              inset: none
-                              gap: none
-                              columns: 1
-                            slots:
-                              content:
-                                - component: bb_theme:property_row
-                                  props:
-                                    label: Estimate
-                                    kind: text
-                                    editable: true
-                                    status: none
-                                  slots:
-                                    value:
-                                      - component: bb_theme:text
-                                        props:
-                                          text: 4 h
-                                          as: span
-                                - component: bb_theme:property_row
-                                  props:
-                                    label: Spent
-                                    kind: text
-                                    editable: false
-                                    status: none
-                                  slots:
-                                    value:
-                                      - component: bb_theme:text
-                                        props:
-                                          text: 1 h 20 min
-                                          as: span
+                              layout: plain
+                              items:
+                                - cells:
+                                    label: { kind: text, value: 'Estimate', emphasis: faint }
+                                    value: { kind: text, value: '4 h' }
+                                - cells:
+                                    label: { kind: text, value: 'Spent', emphasis: faint }
+                                    value: { kind: text, value: '1 h 20 min' }
                       - component: bb_theme:link-group
                         props:
                           label: Links
@@ -1924,49 +1744,19 @@ scenes:
                         slots:
                           heading: Relations
                           content:
-                              - component: bb_theme:zone
+                              - component: bb_theme:list
                                 props:
-                                  inset: none
-                                  gap: none
-                                  columns: 1
-                                slots:
-                                  content:
-                                  - component: bb_theme:property_row
-                                    props:
-                                      label: Parent
-                                      kind: text
-                                      editable: false
-                                      status: none
-                                    slots:
-                                      value:
-                                        - component: bb_theme:text
-                                          props:
-                                            text: BB-120
-                                            as: span
-                                  - component: bb_theme:property_row
-                                    props:
-                                      label: Blocked by
-                                      kind: text
-                                      editable: false
-                                      status: none
-                                    slots:
-                                      value:
-                                        - component: bb_theme:text
-                                          props:
-                                            text: None
-                                            as: span
-                                  - component: bb_theme:property_row
-                                    props:
-                                      label: Origin
-                                      kind: text
-                                      editable: false
-                                      status: none
-                                    slots:
-                                      value:
-                                        - component: bb_theme:text
-                                          props:
-                                            text: 'GitLab #19'
-                                            as: span
+                                  layout: plain
+                                  items:
+                                    - cells:
+                                        label: { kind: text, value: 'Parent', emphasis: faint }
+                                        value: { kind: text, value: 'BB-120' }
+                                    - cells:
+                                        label: { kind: text, value: 'Blocked by', emphasis: faint }
+                                        value: { kind: text, value: 'None' }
+                                    - cells:
+                                        label: { kind: text, value: 'Origin', emphasis: faint }
+                                        value: { kind: text, value: 'GitLab #19' }
                       - component: bb_theme:collapsible
                         props:
                           open: true
@@ -2002,84 +1792,38 @@ scenes:
                         slots:
                           label: Code
                           content:
-                            - component: bb_theme:property_row
+                            - component: bb_theme:list
                               props:
-                                label: Branch
-                                kind: mono
-                                editable: false
-                                status: none
-                              slots:
-                                value:
-                                  - component: bb_theme:text
-                                    props:
-                                      text: bakers/bb-142-designbook
-                                      as: span
-                            - component: bb_theme:property_row
-                              props:
-                                label: Base branch
-                                kind: mono
-                                editable: false
-                                status: none
-                              slots:
-                                value:
-                                  - component: bb_theme:text
-                                    props:
-                                      text: next
-                                      as: span
-                            - component: bb_theme:property_row
-                              props:
-                                label: Environments
-                                kind: text
-                                editable: false
-                                status: none
-                              slots:
-                                value:
-                                  - component: bb_theme:text
-                                    props:
-                                      text: bb-142.ddev.site
-                                      as: span
-                            - component: bb_theme:property_row
-                              props:
-                                label: Env vars
-                                kind: text
-                                editable: false
-                                status: none
-                              slots:
-                                value:
-                                  - component: bb_theme:text
-                                    props:
-                                      text: 2 variables
-                                      as: span
+                                layout: plain
+                                items:
+                                  - cells:
+                                      label: { kind: text, value: 'Branch', emphasis: faint }
+                                      value: { kind: mono, value: 'bakers/bb-142-designbook' }
+                                  - cells:
+                                      label: { kind: text, value: 'Base branch', emphasis: faint }
+                                      value: { kind: mono, value: 'next' }
+                                  - cells:
+                                      label: { kind: text, value: 'Environments', emphasis: faint }
+                                      value: { kind: text, value: 'bb-142.ddev.site' }
+                                  - cells:
+                                      label: { kind: text, value: 'Env vars', emphasis: faint }
+                                      value: { kind: text, value: '2 variables' }
                       - component: bb_theme:collapsible
                         props:
                           open: true
                         slots:
                           label: Billing
                           content:
-                            - component: bb_theme:property_row
+                            - component: bb_theme:list
                               props:
-                                label: Billing
-                                kind: text
-                                editable: false
-                                status: none
-                              slots:
-                                value:
-                                  - component: bb_theme:text
-                                    props:
-                                      text: Bakers Platform
-                                      as: span
-                            - component: bb_theme:property_row
-                              props:
-                                label: Source
-                                kind: text
-                                editable: false
-                                status: none
-                              slots:
-                                value:
-                                  - component: bb_theme:text
-                                    props:
-                                      text: project default
-                                      as: span
+                                layout: plain
+                                items:
+                                  - cells:
+                                      label: { kind: text, value: 'Billing', emphasis: faint }
+                                      value: { kind: text, value: 'Bakers Platform' }
+                                  - cells:
+                                      label: { kind: text, value: 'Source', emphasis: faint }
+                                      value: { kind: text, value: 'project default' }
   - name: ticket-detail (long handoff)
     group: Screens
     section: tickets

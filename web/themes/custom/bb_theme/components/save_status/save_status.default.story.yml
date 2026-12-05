@@ -1,5 +1,0 @@
-component: bb_theme:save_status
-name: Default
-props:
-  state: saved
-  label: Saved
