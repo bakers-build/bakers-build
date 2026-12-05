@@ -111,6 +111,70 @@ describe('isolated git', () => {
     ).rejects.toThrow();
   });
 
+  describe('a differently named branch on another remote (issue fork)', () => {
+    const forkOf = (f: ReturnType<typeof gitFixture>) => {
+      const fork = join(f.root, 'fork.git');
+      git(f.root, 'init', '--bare', '-q', '-b', 'main', fork);
+      const sha = (branch: string) =>
+        git(f.root, '--git-dir', fork, 'rev-parse', `refs/heads/${branch}`);
+      return { fork, sha };
+    };
+
+    it('pushes the local ticket branch to the mapped name and records it as the ticket branch', async () => {
+      const f = gitFixture();
+      const { fork, sha } = forkOf(f);
+      const pushed = await pushBranch(
+        f.clone,
+        authOf(fork),
+        'feat/bb-7-work',
+        {},
+        '123-slug',
+      );
+      expect(pushed).toBe(await localSha(f.clone, 'feat/bb-7-work'));
+      expect(sha('123-slug')).toBe(pushed);
+      expect(f.remoteSha('feat/bb-7-work')).toBeUndefined();
+      expect(git(f.clone, 'rev-parse', 'origin/feat/bb-7-work')).toBe(pushed);
+    });
+
+    it("fetches a remote branch into the local ticket branch's tracking ref", async () => {
+      const f = gitFixture();
+      const { fork, sha } = forkOf(f);
+      git(
+        f.clone,
+        'push',
+        '-q',
+        `file://${fork}`,
+        'feat/bb-7-work:refs/heads/123-slug',
+      );
+      const refs = await fetchBranches(f.clone, authOf(fork), ['123-slug'], {
+        '123-slug': 'feat/bb-7-work',
+      });
+      expect(refs).toEqual([{ name: 'feat/bb-7-work', sha: sha('123-slug') }]);
+      expect(git(f.clone, 'rev-parse', 'origin/feat/bb-7-work')).toBe(
+        sha('123-slug'),
+      );
+      expect(() =>
+        git(f.clone, 'rev-parse', '--verify', '-q', 'origin/123-slug'),
+      ).toThrow();
+    });
+
+    it('leases against the mapped remote name', async () => {
+      const f = gitFixture();
+      const { fork, sha } = forkOf(f);
+      const auth = authOf(fork);
+      await pushBranch(f.clone, auth, 'feat/bb-7-work', {}, '123-slug');
+      git(f.clone, 'commit', '-q', '--amend', '-m', 'rewritten');
+      const rewritten = await pushBranch(
+        f.clone,
+        auth,
+        'feat/bb-7-work',
+        { forceWithLease: true },
+        '123-slug',
+      );
+      expect(sha('123-slug')).toBe(rewritten);
+    });
+  });
+
   it('fails for a branch the clone does not have', async () => {
     const f = gitFixture();
     await expect(

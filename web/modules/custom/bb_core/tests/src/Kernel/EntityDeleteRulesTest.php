@@ -40,6 +40,7 @@ final class EntityDeleteRulesTest extends KernelTestBase {
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_project',
       'bb_team', 'bb_environment', 'bb_conductor', 'bb_machine', 'bb_ticket',
       'bb_ticket_template', 'bb_comment', 'bb_run', 'bb_term', 'bb_invite',
+      'bb_profile',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -325,6 +326,44 @@ final class EntityDeleteRulesTest extends KernelTestBase {
     $this->reload($workspace)?->delete();
     $this->assertNull($this->reload($workspace));
     $this->assertNull($this->reload($first));
+  }
+
+  /**
+   * A workspace takes its members' profiles with it.
+   */
+  public function testWorkspaceDeletesItsProfiles(): void {
+    $workspace = $this->make('bb_workspace', ['name' => 'W', 'slug' => 'w']);
+    $other = $this->make('bb_workspace', ['name' => 'O', 'slug' => 'o']);
+    $user = $this->make('user', ['name' => 'u']);
+    $profile = $this->make('bb_profile', ['uid' => $user->id(), 'workspace_id' => $workspace->id()]);
+    $kept = $this->make('bb_profile', ['uid' => $user->id(), 'workspace_id' => $other->id()]);
+
+    $workspace->delete();
+
+    $this->assertNull($this->reload($profile));
+    $this->assertNotNull($this->reload($kept));
+  }
+
+  /**
+   * A deleted project leaves the profiles that marked it as favorite.
+   */
+  public function testProjectDeleteDetachesFavorites(): void {
+    $workspace = $this->make('bb_workspace', ['name' => 'W', 'slug' => 'w']);
+    $group = $this->make('bb_group', ['name' => 'G', 'workspace_id' => $workspace->id()]);
+    $project = $this->make('bb_project', ['name' => 'P', 'group_id' => $group->id()]);
+    $kept = $this->make('bb_project', ['name' => 'Q', 'group_id' => $group->id()]);
+    $user = $this->make('user', ['name' => 'u']);
+    $profile = $this->make('bb_profile', [
+      'uid' => $user->id(),
+      'workspace_id' => $workspace->id(),
+      'favorite_projects' => [$project->id(), $kept->id()],
+    ]);
+
+    $project->delete();
+
+    $reloaded = $this->reload($profile);
+    $this->assertNotNull($reloaded);
+    $this->assertSame([(int) $kept->id()], array_map('intval', array_column($reloaded->get('favorite_projects')->getValue(), 'target_id')));
   }
 
 }

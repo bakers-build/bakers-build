@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Entity;
 
 use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\bb_core\Form\BbWorkspaceDeleteForm;
+use Drupal\bb_core\Form\BbWorkspaceTransferForm;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -53,6 +54,7 @@ use Drupal\user\EntityOwnerTrait;
       // `settings` form mode of the same name.
       'settings' => BbWorkspaceForm::class,
       'delete' => BbWorkspaceDeleteForm::class,
+      'transfer' => BbWorkspaceTransferForm::class,
     ],
     // Only the delete route: /home lists and creates workspaces, Settings
     // edits one.
@@ -60,6 +62,7 @@ use Drupal\user\EntityOwnerTrait;
   ],
   links: [
     'delete-form' => '/_workspace/{bb_workspace}/delete',
+    'transfer-form' => '/_workspace/{bb_workspace}/transfer',
   ],
   admin_permission: 'administer bakers',
   base_table: 'bb_workspace',

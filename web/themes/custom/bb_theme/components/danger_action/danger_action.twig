@@ -1,0 +1,11 @@
+{# One action of a danger zone in its own danger-framed box: title and description left, the action right.
+   The row wraps under the text on a narrow column such as a detail-page card. #}
+<div{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-wrap', 'items-center', 'justify-between', 'gap-stack', 'p-group', 'border', 'border-state-unassigned', 'rounded-sm']) }}>
+  <div class="flex flex-col min-w-0">
+    <span class="text-body font-semibold text-text">{{ title }}</span>
+    {%- if description %}
+    <span class="text-meta text-text-light">{{ description }}</span>
+    {%- endif %}
+  </div>
+  <div class="shrink-0">{% block action %}{% if action %}{{ action }}{% endif %}{% endblock %}</div>
+</div>

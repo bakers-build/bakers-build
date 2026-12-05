@@ -172,6 +172,25 @@ final class ActivityFeedLineTest extends KernelTestBase {
   }
 
   /**
+   * A failed run whose error log cannot be read keeps its row.
+   */
+  public function testFailedRunWithUnreadableLogKeepsItsRow(): void {
+    $this->installEntitySchema('file');
+    // Its path names another workspace, as after a manual move.
+    $file = $this->entity('file', ['uri' => 'private://bakers-run-logs/00000000-0000-0000-0000-000000000000/x/foreign.log.gz']);
+    $this->run->setRunState('failed');
+    $this->run->set('error_log_file', $file->id())->save();
+    $props = $this->line([
+      'kind' => 'run_ended',
+      'step' => 'working',
+      'run_id' => $this->run->id(),
+      'conductor_id' => $this->conductor->id(),
+    ]);
+    self::assertSame('failed', $props['tag']);
+    self::assertSame('run failed in working', $props['statement']);
+  }
+
+  /**
    * A row whose kind plugin is gone still shows, as its stored kind.
    */
   public function testRowWhosePluginIsGoneShowsItsStoredKind(): void {

@@ -20,6 +20,11 @@
       "pattern": "/",
       "description": "The project path, e.g. group/repo."
     },
+    "fork": {
+      "type": "string",
+      "pattern": "/.*\\{iid\\}|\\{iid\\}.*/",
+      "description": "Issue fork mode: the fork path of an origin issue of project, {iid} is its number, e.g. issue/shop-{iid}."
+    },
     "auth": {
       "const": "glab",
       "description": "Use the conductor's own glab login instead of a token."

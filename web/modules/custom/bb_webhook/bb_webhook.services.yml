@@ -7,3 +7,8 @@ services:
     class: Drupal\bb_webhook\EventSubscriber\WebhookNoStoreSubscriber
     tags:
       - { name: event_subscriber }
+  bb_webhook.workspace_transfer_step:
+    class: Drupal\bb_webhook\WorkspaceTransfer\WebhookStep
+    arguments: ['@database']
+    tags:
+      - { name: bb_core.workspace_transfer_step, priority: 50 }

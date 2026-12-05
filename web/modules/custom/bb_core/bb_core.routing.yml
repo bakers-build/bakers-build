@@ -628,3 +628,14 @@ bb_core.user.profile:
       user:
         type: entity:user
     _bb_user_area: TRUE
+
+# Transfer a workspace into another one its owner owns, from the danger zone
+# of the workspace settings. The public address is `/{workspace}/transfer`.
+entity.bb_workspace.transfer_form:
+  path: '/_workspace/{bb_workspace}/transfer'
+  defaults:
+    _entity_form: 'bb_workspace.transfer'
+    _title: 'Transfer workspace'
+    _description: 'Move everything of this workspace into another workspace you own.'
+  requirements:
+    _custom_access: '\Drupal\bb_core\Access\WorkspaceTransferAccess::access'

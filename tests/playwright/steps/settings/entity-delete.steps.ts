@@ -33,7 +33,7 @@ function exists(reference: string): boolean {
   return lastLine(`print \\Drupal::entityTypeManager()->getStorage("${type}")->load("${id}") ? "yes" : "no";`) === 'yes';
 }
 
-After({ tags: '@feature:entity-delete or @feature:delete-dialog or @feature:workspace-delete' }, async ({ page }) => {
+After({ tags: '@feature:entity-delete or @feature:delete-dialog or @feature:workspace-delete or @feature:workspace-transfer' }, async ({ page }) => {
   const record = disposables.get(page);
   disposables.delete(page);
   if (!record) return;
@@ -136,15 +136,16 @@ Then('I land on the workspace overview', async ({ page }) => {
   expect(new URL(page.url()).pathname).toBe('/home');
 });
 
-Then('the Settings page of the workspace {string} offers no Delete workspace', async ({ page }, slug: string) => {
+Then('the Settings page of the workspace {string} offers no {string}', async ({ page }, slug: string, label: string) => {
   // A member may be refused Settings itself; either way no action shows.
   const response = await page.goto(`/${slug}/settings`);
   expect([200, 403]).toContain(response?.status());
-  await expect(page.locator(`a[href^="/${slug}/delete"]`)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: label, exact: true })).toHaveCount(0);
 });
 
-Then('the delete page of the workspace {string} answers {int}', async ({ page }, slug: string, status: number) => {
-  const response = await page.goto(`/${slug}/delete`);
+// The workspace action page by its last path segment, e.g. "delete" or "transfer".
+Then('the {string} page of the workspace {string} answers {int}', async ({ page }, action: string, slug: string, status: number) => {
+  const response = await page.goto(`/${slug}/${action}`);
   expect(response?.status()).toBe(status);
 });
 
@@ -251,4 +252,78 @@ When('I confirm the deletion in the dialog', async ({ page }) => {
   // dialog to leave rather than for the address to change.
   await deleteDialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.locator('dialog[data-dialog]:has(form[id$="-delete-form"])')).toHaveCount(0);
+});
+
+// Workspace transfer: the disposable workspace's second helper is the target.
+function transferTarget(page: Page): { id: string; label: string } {
+  const reference = subject(page).created.slice(1).find((r) => r.startsWith('bb_workspace:'));
+  if (!reference) throw new Error('The disposable workspace has no transfer target.');
+  const id = reference.split(':')[1];
+  return { id, label: lastLine(`print \\Drupal::entityTypeManager()->getStorage("bb_workspace")->load("${id}")->label();`) };
+}
+
+Then('the page offers the action {string}', async ({ page }, label: string) => {
+  await expect(page.getByRole('link', { name: label, exact: true })).toBeVisible();
+});
+
+// The danger zone's Transfer action opens the transfer form in the shell's dialog.
+Then('the Transfer action opens its dialog with the target workspace', async ({ page }) => {
+  const trigger = page.locator('a[data-hx-get]', { hasText: 'Transfer workspace' }).first();
+  await expect(trigger, 'The Transfer action does not open the overlay').toBeAttached();
+  await expect
+    .poll(() => trigger.evaluate((el: Element) => !!(el as unknown as Record<string, unknown>)['htmx-internal-data']), {
+      message: 'htmx never processed the Transfer action',
+      timeout: 20000,
+    })
+    .toBe(true);
+  const answered = page.waitForResponse(
+    (candidate) => candidate.request().method() === 'GET' && candidate.url().includes('_wrapper_format=island_dialog'),
+    { timeout: 20000 },
+  );
+  await trigger.click();
+  expect((await answered).status()).toBe(200);
+  const dialog = page.locator('dialog[data-dialog][open]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Move everything of').locator('option', { hasText: transferTarget(page).label })).toHaveCount(1);
+});
+
+When('I open the transfer page of the disposable workspace', async ({ page }) => {
+  // The managing page is /<slug>/settings.
+  const response = await page.goto(`/${subject(page).manage.split('/')[1]}/transfer`);
+  expect(response?.status()).toBe(200);
+});
+
+// Other workspaces the fixture account owns may exist in parallel scenarios;
+// the kernel test pins the exact option list.
+Then('the transfer page offers the target workspace, not the disposable one', async ({ page }) => {
+  const select = page.getByLabel('Move everything of');
+  await expect(select.locator('option', { hasText: transferTarget(page).label })).toHaveCount(1);
+  await expect(select.locator('option', { hasText: subject(page).label })).toHaveCount(0);
+});
+
+When('I choose the target workspace and continue', async ({ page }) => {
+  await page.getByLabel('Move everything of').selectOption(transferTarget(page).id);
+  await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Continue', exact: true }).click(),
+  ]);
+  await page.waitForLoadState();
+});
+
+When('I confirm the transfer', async ({ page }) => {
+  await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Transfer workspace', exact: true }).click(),
+  ]);
+  await page.waitForLoadState();
+});
+
+Then('the ticket of the disposable workspace opens under the target workspace', async ({ page }) => {
+  const ticket = subject(page).created.find((r) => r.startsWith('bb_ticket:'))?.split(':')[1];
+  const target = transferTarget(page).id;
+  const slug = lastLine(`print \\Drupal::entityTypeManager()->getStorage("bb_workspace")->load("${target}")->getSlug();`);
+  const path = lastLine(`print \\Drupal::entityTypeManager()->getStorage("bb_ticket")->load("${ticket}")->toUrl()->toString();`);
+  expect(path.startsWith(`/${slug}/`)).toBe(true);
+  const response = await page.goto(path);
+  expect(response?.status()).toBe(200);
 });

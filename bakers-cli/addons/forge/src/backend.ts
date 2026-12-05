@@ -42,6 +42,18 @@ export interface ForgeMerge {
   readonly body: string;
 }
 
+/**
+ * Where a ticket whose origin is an issue with its own fork works: the fork's
+ * git remote and branch, and the fork project the MR comes from.
+ */
+export interface ForkTarget {
+  readonly auth: GitAuth;
+  /** The fork branch the ticket branch maps to. */
+  readonly branch: string;
+  readonly projectId: number;
+  readonly path: string;
+}
+
 export interface IssueLabel {
   readonly name: string;
   /** False for a label inherited from a group. */
@@ -54,12 +66,19 @@ export interface ForgeBackend {
   secrets(): readonly string[];
   /** The configured repository URL and the header that authenticates git. */
   gitAuth(): Promise<GitAuth>;
-  findOpenPr(head: string): Promise<ForgePr | undefined>;
+  /**
+   * The issue fork for this origin; undefined when the backend has no fork
+   * mode or the origin is not one of its issues. Refuses a missing fork.
+   */
+  forkTarget?(issueUrl: string, title: string): Promise<ForkTarget | undefined>;
+  /** With `fork`, only an MR from that fork. */
+  findOpenPr(head: string, fork?: ForkTarget): Promise<ForgePr | undefined>;
   createPr(input: {
     head: string;
     base: string;
     title: string;
     body: string;
+    fork?: ForkTarget;
   }): Promise<ForgePr>;
   /** Also retargets the PR to `base`, which may have moved since it opened. */
   updatePr(
@@ -74,15 +93,15 @@ export interface ForgeBackend {
   checks(
     ref: string,
     base: string,
-    opts?: { allRuns?: boolean },
+    opts?: { allRuns?: boolean; fork?: ForkTarget },
   ): Promise<ForgeCheck[]>;
   /** A conflict or a not yet computed mergeability is a reason. */
   mergeBlocker(pr: ForgePr): Promise<string | undefined>;
   /** Merges with every option sent explicitly; deletes the source when asked. */
   merge(pr: ForgePr, options: ForgeMerge): Promise<void>;
   isMerged(pr: ForgePr): Promise<boolean>;
-  /** The [tail] of a job's log; refuses a job outside the repository. */
-  jobLog(jobId: number, maxBytes: number): Promise<LogTail>;
+  /** The [tail] of a job's log; refuses a job outside the repository (or `fork`). */
+  jobLog(jobId: number, maxBytes: number, fork?: ForkTarget): Promise<LogTail>;
   /**
    * The origin issue's operations, by its web URL; a backend refuses a URL
    * outside its host before any request. Labels include inherited ones.
