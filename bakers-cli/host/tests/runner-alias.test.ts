@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_COMMANDS, runHost, scanTarget } from '../src/host.js';
 
-// `bakers runner` is the command; `bakers conductor` (its former name) and
-// `bakers oven` stay hidden aliases, and `--conductor` a hidden alias of the
-// global `--runner` flag, so existing scripts keep working.
+// `bakers runner` is the command; `bakers conductor` (its former name) stays a
+// hidden alias, and `--conductor` a hidden alias of the global `--runner` flag,
+// so existing scripts keep working. The older `oven` alias is gone.
 describe('bakers runner, with conductor as a hidden alias', () => {
   const savedCode = process.exitCode;
   const savedCommands = process.env.BAKERS_COMMANDS;
@@ -56,12 +56,22 @@ describe('bakers runner, with conductor as a hidden alias', () => {
     'ls',
     'status',
     'tools',
-  ])('bakers conductor|oven <sub> --help equals bakers runner <sub> --help: %s', async (sub) => {
+  ])('bakers conductor <sub> --help equals bakers runner <sub> --help: %s', async (sub) => {
     const runner = await run(['runner', sub, '--help']);
     expect(runner.code).toBe(0);
     expect(runner.out).toContain(`bakers runner ${sub}`);
     expect(await run(['conductor', sub, '--help'])).toEqual(runner);
-    expect(await run(['oven', sub, '--help'])).toEqual(runner);
+  });
+
+  it('bakers oven is an unknown command', async () => {
+    let err = '';
+    vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+      err += chunk;
+      return true;
+    });
+    const oven = await run(['oven', 'status']);
+    expect(oven.code).toBe(1);
+    expect(err).toMatch(/unknown command 'oven'/);
   });
 
   it('bakers help conductor shows the runner help', async () => {

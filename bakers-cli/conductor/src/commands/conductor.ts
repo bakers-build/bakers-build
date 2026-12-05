@@ -170,7 +170,7 @@ async function defaultMigrateConfig(): Promise<string | undefined> {
 }
 
 /**
- * `oven start --dry-run` in a child with this process's own runtime and argv:
+ * `runner start --dry-run` in a child with this process's own runtime and argv:
  * the changed files are imported fresh there, never into this process.
  */
 async function defaultCheckConfig(): Promise<string | undefined> {
@@ -205,7 +205,7 @@ async function runChild(args: string[]): Promise<string | undefined> {
 }
 
 /**
- * `oven start --dry-run`: load what a start would load — config with project
+ * `runner start --dry-run`: load what a start would load — config with project
  * resolution, executor, workspace and agents — then stop before registering.
  */
 async function cmdDryRun(deps: BbCliDeps): Promise<number> {
@@ -762,7 +762,7 @@ async function cmdStartForeground(
   let restart = false;
   let reason = 'serve ended';
   let signalled = false;
-  // A stop wins over a restart already decided: `oven stop` must stay a stop.
+  // A stop wins over a restart already decided: `runner stop` must stay a stop.
   const onSignal = (signal: NodeJS.Signals) => {
     restart = false;
     signalled = true;
@@ -1061,7 +1061,7 @@ function isInteractive(deps: BbCliDeps): boolean {
   );
 }
 
-/** `oven start --adopt <uuid>` / `--new`: the takeover decision, given up front. */
+/** `runner start --adopt <uuid>` / `--new`: the takeover decision, given up front. */
 export interface TakeoverChoice {
   adopt?: string;
   createNew?: boolean;
@@ -1678,7 +1678,7 @@ async function tryConfig(
 /** Prompt for the developer Kürzel / user id on an interactive terminal. */
 // --- the conductor command tree --------------------------------------------
 
-/** Build the `oven` subcommand tree (lifecycle + registry). */
+/** Build the `runner` subcommand tree (lifecycle + registry). */
 export function createConductorCommand(deps: BbCliDeps): Command {
   const conductor = new Command('runner')
     .description('node-agent lifecycle + local registry')

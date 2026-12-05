@@ -31,8 +31,14 @@ const ALLOWED = [
   /\S*\\\S*/g,
 ]
 const WORD = /\bconductors?\b/i
-// Stall reason values the API returns.
-const MACHINE_VALUES = new Set(['no conductor', 'conductor no access'])
+// Stall reason values the API returns, and the server's takeover hint, which keeps
+// the command form every CLI generation accepts.
+const MACHINE_VALUES = new Set([
+  'no conductor',
+  'conductor no access',
+  'bakers conductor start',
+  'bakers --conductor %s conductor start',
+])
 
 export function isHit(literal) {
   if (MACHINE_VALUES.has(literal.trim())) return false
@@ -62,6 +68,8 @@ assert.equal(isHit('@conductor is enabled.'), false)
 assert.equal(isHit('no conductor'), false)
 assert.equal(isHit('set runtime label on bb_ticket with own conductor'), false)
 assert.equal(isHit('No conductor'), true)
+assert.equal(isHit('bakers --conductor %s conductor start'), false)
+assert.equal(isHit('run bakers conductor start now'), true)
 assert.equal(isHit('  conductors: ['), false)
 assert.equal(isHit('├── conductor/  # the run engine'), false)
 assert.equal(isHit('Open /{workspace}/conductor/{id} now'), true)

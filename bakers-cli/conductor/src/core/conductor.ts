@@ -262,7 +262,7 @@ function renderPrompt(
 
 /**
  * A conductor's registration payload, built from its config: what the engine
- * heartbeats with, and what `oven start` registers before it spawns one.
+ * heartbeats with, and what `runner start` registers before it spawns one.
  * `conductor_name` is the variant (the config stem, derived through core's
  * own mapping), which the control plane matches a takeover on.
  */
@@ -451,7 +451,7 @@ export class Conductor {
       ),
     ];
     const registry = this.config.tools ?? (await loadTools([]));
-    // Runs closed while no server ran (`oven once`, a crash) lose their grant here.
+    // Runs closed while no server ran (`runner once`, a crash) lose their grant here.
     const openRuns = await this.remote.fetchActiveRuns(this.id).then(
       (runs) => runs.map((r) => r.runUuid),
       (err: unknown) => {

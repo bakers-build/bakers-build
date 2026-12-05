@@ -3,7 +3,7 @@
 `bakers runner` is the node agent: it registers this machine's runner for a project checkout, claims tickets and runs agents on them, using the checkout's existing configuration.
 
 ::: info Formerly conductor
-`bakers conductor`, `bakers oven` and `--conductor` still work as hidden aliases. Identifiers such as `conductor_id` keep the name; old links redirect.
+`bakers conductor` and `--conductor` still work as hidden aliases. Identifiers such as `conductor_id` keep the name; old links redirect.
 :::
 
 What a cycle does and how to run several runners is in [Runners](/configuration/project/runners-and-variants); the config file is in [Project configuration](/configuration/project).

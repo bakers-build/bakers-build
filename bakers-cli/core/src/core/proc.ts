@@ -65,8 +65,8 @@ export type VerifyOutcome =
  * is "is a bakers conductor foreground loop", not an exact argv match.
  */
 const CONDUCTOR_CMDLINE_MARKERS = ['start', '--foreground'];
-/** `runner`, or `conductor` or `oven` for a runner an older CLI started. */
-const CONDUCTOR_COMMAND = /(^|[\s\0])(runner|conductor|oven)([\s\0]|$)/;
+/** `runner`, or `conductor` for a runner an older CLI started. */
+const CONDUCTOR_COMMAND = /(^|[\s\0])(runner|conductor)([\s\0]|$)/;
 
 function looksLikeBbConductor(cmdline: string): boolean {
   return (

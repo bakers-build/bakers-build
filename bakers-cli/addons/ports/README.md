@@ -89,7 +89,7 @@ bakers ports reap                         machine-wide reconciliation + legacy c
 
 `up`, `down`, `status` and `reap` call the ports tools of the running runner of this checkout
 (found through `<BAKERS_HOME>/conductors/*.json`, with its operator token): the runner is the only
-writer of the tunnel routes. With no live runner they exit 1 naming `bakers oven start` and write
+writer of the tunnel routes. With no live runner they exit 1 naming `bakers runner start` and write
 nothing. `list` stays local. Agents use the same tools, `ports_up`, `ports_down`, `ports_status` and
 `ports_reap`, through the runner's MCP server (`src/tools.ts`).
 

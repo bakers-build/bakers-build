@@ -33,7 +33,7 @@ import {
 describe('signalVerifiedProcess', () => {
   const HOST = 'cw-dev-box';
   const CONDUCTOR_CMDLINE =
-    'node /usr/local/bin/bakers oven start --foreground --no-update-check';
+    'node /usr/local/bin/bakers runner start --foreground --no-update-check';
 
   it('signals a live pid whose command line identifies a bakers conductor, owned by this user, on this host', () => {
     const probe = fakeProbe({
@@ -71,6 +71,26 @@ describe('signalVerifiedProcess', () => {
 
     expect(outcome.ok).toBe(true);
     expect(probe.sent).toEqual([[4242, 'SIGTERM']]);
+  });
+
+  it('does NOT signal a process started with the removed oven alias', () => {
+    const probe = fakeProbe({
+      4242: {
+        cmdline: 'node /usr/local/bin/bakers oven start --foreground',
+        uid: process.getuid?.() ?? 0,
+      },
+    });
+
+    const outcome = signalVerifiedProcess({
+      pid: 4242,
+      hostKey: HOST,
+      thisHostKey: HOST,
+      signal: 'SIGTERM',
+      probe,
+    });
+
+    expect(outcome.ok).toBe(false);
+    expect(probe.sent).toEqual([]);
   });
 
   it('does NOT signal when there is no pid on record', () => {
@@ -268,7 +288,7 @@ describe('signalVerifiedProcess', () => {
 describe('verifyConductorProcess', () => {
   const HOST = 'cw-dev-box';
   const CONDUCTOR_CMDLINE =
-    'node /usr/local/bin/bakers oven start --foreground --no-update-check';
+    'node /usr/local/bin/bakers runner start --foreground --no-update-check';
 
   it('never calls probe.send — it is read-only', () => {
     const probe = fakeProbe({

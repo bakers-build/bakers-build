@@ -157,7 +157,7 @@ describe('bakers conductor start --foreground shutdown', () => {
 
   /**
    * Drives one serve cycle and then asks the process to stop, exactly as a
-   * `bakers oven stop` would: the SIGTERM handler cmdStartForeground
+   * `bakers runner stop` would: the SIGTERM handler cmdStartForeground
    * installs aborts the loop.
    */
   async function runForeground(
@@ -203,7 +203,7 @@ describe('bakers conductor start --foreground shutdown', () => {
 
 /**
  * A remote that lets the serve loop run exactly one tick, then signals the
- * process to stop — the same SIGTERM a `bakers oven stop` sends.
+ * process to stop — the same SIGTERM a `bakers runner stop` sends.
  */
 class ShutdownRemote extends FakeBbRemote {
   registrations: ConductorRegistration[] = [];

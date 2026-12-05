@@ -100,7 +100,7 @@ const hermeticFetch = (async () =>
 
 /**
  * The detached-spawn seam, recorded instead of executed: a test that reached
- * the real spawn would start a real `bakers oven start --foreground` against
+ * the real spawn would start a real `bakers runner start --foreground` against
  * the real `.bakers` config. Every deps bundle injects this, so the suite is
  * hermetic by default. The child never exits unless a test says so.
  */
@@ -280,7 +280,7 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
   // Must match makeConfig's host_key.
   const HOST = 'test-machine';
   const CONDUCTOR_CMDLINE =
-    'node /usr/local/bin/bakers oven start --foreground --no-update-check';
+    'node /usr/local/bin/bakers runner start --foreground --no-update-check';
 
   function runningRow(over: Partial<ConductorStatus> = {}): ConductorStatus {
     const now = Math.floor(Date.now() / 1000);
@@ -915,7 +915,7 @@ class TakeoverRemote extends FakeBbRemote {
     this.registrations.push(reg);
     if (!reg.adopt && !reg.create_new) {
       throw new ConductorTakeoverRequired(
-        `This machine, project and variant already have "cw-framework" (bakers oven start --adopt ${OLD}); take it over, or create a new conductor with bakers oven start --new.`,
+        `This machine, project and variant already have "cw-framework" (bakers conductor start --adopt ${OLD}); take it over, or create a new runner with bakers conductor start --new.`,
         this.adoptable,
       );
     }
@@ -1539,7 +1539,7 @@ describe('bakers conductor start update prompt', () => {
   });
 });
 
-// The `bakers oven stop` behaviour tests live in ./stop.test.ts (BB-232).
+// The `bakers runner stop` behaviour tests live in ./stop.test.ts (BB-232).
 // The suite that stood here asserted the previous model — kill the registered
 // herdr handle, then write `offline` from the stopping process — and both
 // halves were deliberately replaced: a heartbeat overwrites an externally
@@ -1551,5 +1551,5 @@ describe('bakers conductor start update prompt', () => {
 // local registry entry, and there is no registry. Its absence is asserted in
 // ./no-registry.test.ts.
 
-// `bakers oven ls` builds its rows from the control plane alone now; the
+// `bakers runner ls` builds its rows from the control plane alone now; the
 // registry-only case it used to assert cannot occur. See ./no-registry.test.ts.

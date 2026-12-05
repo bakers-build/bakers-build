@@ -92,9 +92,9 @@ final class ConductorTakeover {
     if ($matches === []) {
       return NULL;
     }
-    // Older CLIs print this hint verbatim; oven and --conductor work in every
-    // CLI generation, runner only in new ones.
-    $start = $variant === 'conductor' ? 'bakers oven start' : sprintf('bakers --conductor %s oven start', $variant);
+    // Older CLIs print this hint verbatim; `conductor` and `--conductor`
+    // work in every CLI generation, `runner` only in new ones.
+    $start = $variant === 'conductor' ? 'bakers conductor start' : sprintf('bakers --conductor %s conductor start', $variant);
     $offers = array_map(
       fn (BbConductorInterface $c) => sprintf('"%s" (%s --adopt %s)', $c->label(), $start, $c->uuid()),
       $matches,

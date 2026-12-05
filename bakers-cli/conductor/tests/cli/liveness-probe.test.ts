@@ -27,7 +27,7 @@ vi.mock('dropsh', async (orig) => {
 });
 
 /**
- * `bakers oven ls`/`status` probing THIS machine's own pid (BB-473,
+ * `bakers runner ls`/`status` probing THIS machine's own pid (BB-473,
  * defect 2): `deriveConductorLiveness` (core) is record-only and MUST NOT
  * change (it also classifies conductors on other hosts this machine cannot
  * probe) — `classify()` additionally consults an injected `ProcProbe` when
@@ -41,7 +41,7 @@ describe('bakers conductor ls/status: local pid probe (BB-473)', () => {
   const originalLog = process.env.BAKERS_CONDUCTOR_LOG;
   const HOST = 'cw-dev-box';
   const CONDUCTOR_CMDLINE =
-    'node /usr/local/bin/bakers oven start --foreground --no-update-check';
+    'node /usr/local/bin/bakers runner start --foreground --no-update-check';
 
   beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), 'bakers-liveness-probe-'));

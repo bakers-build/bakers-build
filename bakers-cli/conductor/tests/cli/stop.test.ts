@@ -27,7 +27,7 @@ vi.mock('dropsh', async (orig) => {
 });
 
 /**
- * `bakers oven stop` is a verified signal, and nothing else.
+ * `bakers runner stop` is a verified signal, and nothing else.
  *
  * It no longer kills a herdr tab (that killed the pane, not necessarily the
  * conductor) and no longer writes `offline` itself — a heartbeat would erase
@@ -47,7 +47,7 @@ describe('bakers conductor stop', () => {
   const WORKSPACE = '/home/dev/project';
   const HOST = '0b6f3c1e-9a2d-4e57-8c41-2f7d9e5a1b30';
   const CONDUCTOR_CMDLINE =
-    'node /usr/local/bin/bakers oven start --foreground --no-update-check';
+    'node /usr/local/bin/bakers runner start --foreground --no-update-check';
 
   beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), 'bakers-stop-'));

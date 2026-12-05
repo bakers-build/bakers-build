@@ -283,7 +283,7 @@ export async function runHost(
   argv: string[],
   opts: { forceTarget?: string; bases?: string[] } = {},
 ): Promise<void> {
-  // A hidden alias (`conductor` or `oven` for `runner`) runs as its command: the argv
+  // A hidden alias (`conductor` for `runner`) runs as its command: the argv
   // names the command, so help, dispatch and the plugin see one name.
   const index = firstPositionalIndex(argv);
   const at = argv[index] === 'help' ? index + 1 : index;

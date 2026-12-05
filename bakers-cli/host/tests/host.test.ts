@@ -185,7 +185,7 @@ describe('lazy mount — only the matched command module is imported (AC-2)', ()
   });
 });
 
-describe('runHost — `oven` stays a hidden alias of `runner`', () => {
+describe('runHost — `conductor` stays a hidden alias of `runner`', () => {
   const savedCode = process.exitCode;
   const saved = process.env.BAKERS_COMMANDS;
   afterEach(() => {
@@ -211,17 +211,17 @@ describe('runHost — `oven` stays a hidden alias of `runner`', () => {
     exit.mockRestore();
     return text;
   }
-  it('dispatches bakers oven <subcommand> to runner, and bakers --help lists runner, not oven', async () => {
+  it('dispatches bakers conductor <subcommand> to runner, and bakers --help lists runner, not conductor', async () => {
     delete process.env.BAKERS_COMMANDS;
     process.exitCode = 0;
-    const sub = await output(['oven', 'start', '--help']);
+    const sub = await output(['conductor', 'start', '--help']);
     expect(exited).toBe(0);
     expect(sub).toContain('bakers runner start');
     expect(sub).toContain('--foreground');
 
     const help = await output(['--help']);
     expect(help).toMatch(/^\s+runner\b/m);
-    expect(help).not.toMatch(/\boven\b/);
+    expect(help).not.toMatch(/\b(oven|conductor)\b/);
   });
 });
 

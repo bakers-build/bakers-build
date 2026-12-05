@@ -406,13 +406,15 @@ console.log(m[1]);
     ok('`bakers --help` prints usage from the installed meta-package bin');
 
     // Public commands remain discoverable without loading their runtimes.
-    for (const cmd of ['conductor', 'ui', 'tools', 'auth', 'deployment']) {
+    for (const cmd of ['runner', 'ui', 'tools', 'auth', 'deployment']) {
       if (!new RegExp(`\\b${cmd}\\b`).test(help)) {
         fail(`\`bakers --help\` did not list the '${cmd}' command`);
       }
     }
-    if (/\boven\b/.test(help))
-      fail('Hidden oven alias leaked into top-level help');
+    if (/\b(oven|conductor)\b/.test(help.replace(/BAKERS_CONDUCTOR\w*/g, '')))
+      fail(
+        'Hidden conductor alias or removed oven name leaked into top-level help',
+      );
     if (/\bdropsh\b/.test(help))
       fail('Compatibility command leaked into top-level help');
     for (const [command, expected] of [

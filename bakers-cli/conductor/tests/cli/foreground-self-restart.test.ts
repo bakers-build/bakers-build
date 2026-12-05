@@ -42,7 +42,7 @@ vi.mock('dropsh', async (orig) => {
 const CHANGED = '/project/.bakers/conductor.config.local.js';
 
 /**
- * `oven start --foreground` restarts itself when a loaded file changes: a
+ * `runner start --foreground` restarts itself when a loaded file changes: a
  * passing config check drains the loop like SIGTERM, keeps the conductor
  * online and replaces the process in place; a failing one keeps it running.
  */
