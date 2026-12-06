@@ -152,12 +152,12 @@ Then('the inspector shows exactly the link groups {string}', async ({ page }, ex
   expect(labels.map((label) => label.trim())).toEqual(wanted);
 });
 
-Then('the Links group sits above Properties', async ({ page }) => {
-  // Document order of the group and the two headings.
+Then('the Links group sits above the property rows', async ({ page }) => {
+  // Document order of the group, the first row and the last row.
   const order = await page.locator(LINKS).evaluate((inspector) => {
     const at = (el: Element | null | undefined) => (el ? [...inspector.querySelectorAll('*')].indexOf(el) : -1);
-    const heading = (name: string) => [...inspector.querySelectorAll('h2, h3')].find((h) => h.textContent?.trim() === name);
-    return [at(inspector.querySelector('.link-group')), at(heading('Properties')), at(heading('Relations'))];
+    const labels = [...inspector.querySelectorAll('[data-cell="label"]')];
+    return [at(inspector.querySelector('.link-group')), at(labels.find((l) => l.textContent?.trim() === 'Assignee')), at(labels.find((l) => l.textContent?.trim() === 'Origin'))];
   });
   expect(order.every((index) => index >= 0)).toBe(true);
   expect(order).toEqual([...order].sort((a, b) => a - b));

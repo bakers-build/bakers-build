@@ -9,7 +9,7 @@ Feature: Ticket properties persist inline without JavaScript
     Given I am logged in as "Administrator"
     And I visit the ticket "BB-145"
     And I remember the inline properties for cleanup
-    And the Properties and Relations blocks hold the property pickers
+    And the property block holds the property pickers
 
   @nojs
   Scenario: Manual Save remains available without JavaScript

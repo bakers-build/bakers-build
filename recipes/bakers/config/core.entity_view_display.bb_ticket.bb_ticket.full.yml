@@ -215,7 +215,7 @@ third_party_settings:
                           label:
                             source_id: textfield
                             source:
-                              value: 'Details · Assignee, Priority, Labels, Branch'
+                              value: Details
                         slots:
                           rows:
                             sources:

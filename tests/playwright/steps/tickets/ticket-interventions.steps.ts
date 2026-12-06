@@ -176,7 +176,7 @@ Then('the ticket page offers {string}', async ({ page }, name: string) => {
 
 Then('the ticket page does not offer {string}', async ({ page }, name: string) => {
   // Offered links are asserted visible first, so absence here is not a slow render.
-  await expect(page.locator('[data-canvas-region="inspector"]')).toContainText('Properties');
+  await expect(page.locator('[data-canvas-region="inspector"]')).toContainText('Assignee');
   await expect(offers(page, name)).toHaveCount(0);
 });
 
@@ -186,7 +186,7 @@ Then('the page header names the stall {string}', async ({ page }, reason: string
 
 Then('the Properties block offers no picker', async ({ page }) => {
   const inspector = page.locator('[data-canvas-region="inspector"]');
-  await expect(inspector).toContainText('Properties');
+  await expect(inspector).toContainText('Assignee');
   await expect(inspector.locator('[data-option-picker-name]')).toHaveCount(0);
 });
 

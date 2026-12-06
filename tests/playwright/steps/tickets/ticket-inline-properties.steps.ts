@@ -60,7 +60,7 @@ Then('the inline Labels menu fits the viewport at desktop and mobile sizes', asy
         await page.setViewportSize(viewport);
         if (viewport.width < 1024) {
             // Below `lg` the Details fold behind a disclosure, closed by default.
-            const details = page.getByRole('button', { name: 'Details · Assignee, Priority, Labels, Branch' });
+            const details = page.getByRole('button', { name: 'Details', exact: true });
             await expect(details).toHaveAttribute('aria-expanded', 'false');
             await details.click();
             await expect(details).toHaveAttribute('aria-expanded', 'true');
@@ -88,13 +88,13 @@ Then('the Properties block exposes the people pickers', async ({ page }) => {
     }
 });
 
-Then('the Properties and Relations blocks hold the property pickers', async ({ page }) => {
+Then('the property block holds the property pickers', async ({ page }) => {
     await expect(propertyForm(page)).toHaveCount(1);
     for (const label of ['Assignee', 'Reviewers', 'Runner', 'Priority', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by']) {
         await expect(picker(page, label).locator('[data-option-picker-trigger]')).toBeVisible();
     }
     // The rows in their groups: people, classification, execution, effort,
-    // then the Relations block. Stall, creator and runs are the page header's.
+    // relations. Stall, creator and runs are the page header's.
     const labels = await propertyForm(page).locator('[data-cell="label"]').allTextContents();
     expect(labels).toEqual(['Assignee', 'Reviewers', 'Type', 'Priority', 'Labels', 'Runner', 'Recipe', 'Estimate', 'Spent', 'Parent', 'Blocked by', 'Origin']);
     await expect(page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Code/ })).toHaveCount(1);

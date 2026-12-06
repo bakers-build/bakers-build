@@ -89,11 +89,11 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    *   The form.
    */
   public function renderInlineInputs(array $element): array {
-    foreach (array_keys(TicketInspectorRows::PROPERTY_BLOCKS) as $heading) {
-      if (!isset($element['inspector'][strtolower($heading)]['#slots']['content'])) {
+    foreach (array_keys(TicketInspectorRows::PROPERTY_BLOCKS) as $block) {
+      if (!isset($element['inspector'][$block]['#slots']['content'])) {
         continue;
       }
-      $lists = &$element['inspector'][strtolower($heading)]['#slots']['content'];
+      $lists = &$element['inspector'][$block]['#slots']['content'];
       foreach (array_keys($lists) as $index) {
         foreach ($lists[$index]['#props']['items'] ?? [] as $key => $item) {
           $markup = $item['cells']['value']['markup'] ?? NULL;
@@ -201,7 +201,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
   }
 
   /**
-   * Puts the ticket's Links group first, above the Properties block.
+   * Puts the ticket's Links group first, above the property rows.
    *
    * @param array<string, mixed> $blocks
    *   The blocks as TicketInspectorRows::propertiesBlock() returns them.

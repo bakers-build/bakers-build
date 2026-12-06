@@ -111,40 +111,38 @@ final class TicketInspectorRows extends InspectorRows {
   ];
 
   /**
-   * The editable blocks of the rail: Properties in four groups, then Relations.
+   * The editable block of the rail: its rows in five groups, no heading.
    *
    * Each group is its own plain list, so the gap between two lists separates
-   * them; the inspector draws the divider between the two blocks. Stall and
-   * creator are the page header's, the runs the Runs zone's.
+   * them. Stall and creator are the page header's, the runs the Runs zone's;
+   * sub-tickets are the Related block's.
    */
   public const array PROPERTY_BLOCKS = [
-    'Properties' => [
+    'properties' => [
       ['assignee_user_id', 'reviewers'],
       ['ticket_type', 'priority', 'labels'],
       ['conductor_id', 'recipe'],
       ['time_estimate', 'time_spent'],
-    ],
-    'Relations' => [
       ['parent_id', 'blocked_by', 'origin'],
     ],
   ];
 
   /**
-   * The rail's editable blocks, keyed by heading.
+   * The rail's editable block.
    *
    * @param array<string, array<string, mixed>> $rows
    *   The `list` items keyed by field, as build() returns them; editable
    *   fields may already carry picker cells.
    * @param string $heading
-   *   Unused: each block names itself.
+   *   Unused: the block has no heading.
    *
    * @return array<string, mixed>
-   *   One `zone` render array per block that has a row, each holding one
-   *   `list` per group.
+   *   One `zone` render array keyed `properties`, when it has a row, holding
+   *   one `list` per group.
    */
   public function propertiesBlock(array $rows, string $heading = 'Properties'): array {
     $blocks = [];
-    foreach (self::PROPERTY_BLOCKS as $block_heading => $groups) {
+    foreach (self::PROPERTY_BLOCKS as $block => $groups) {
       $lists = [];
       foreach ($groups as $fields) {
         // In the group's own order, not in build()'s.
@@ -154,14 +152,11 @@ final class TicketInspectorRows extends InspectorRows {
         }
       }
       if ($lists !== []) {
-        $blocks[strtolower($block_heading)] = [
+        $blocks[$block] = [
           '#type' => 'component',
           '#component' => 'bb_theme:zone',
           '#props' => ['inset' => 'none', 'gap' => 'md', 'columns' => 1],
-          '#slots' => [
-            'heading' => ['#plain_text' => $block_heading],
-            'content' => $lists,
-          ],
+          '#slots' => ['content' => $lists],
         ];
       }
     }

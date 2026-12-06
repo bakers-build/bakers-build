@@ -255,7 +255,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertStringNotContainsString('data-option-picker-name="conductor_id"', $html);
     self::assertStringNotContainsString('data-option-picker-name="priority"', $html);
     $previous = -1;
-    // The form is the Properties and Relations blocks, in their groups.
+    // The form is the property block, in its groups.
     foreach (['Assignee', 'Reviewers', 'Priority', 'Labels', 'Runner', 'Parent'] as $label) {
       $position = strpos($html, $label);
       self::assertIsInt($position);
@@ -645,7 +645,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The estimate is an editable Properties row, first in the effort group.
+   * The estimate is an editable property row, first in the effort group.
    */
   public function testEstimateIsAnEditableRowAfterPriority(): void {
     $this->ticket->set('time_estimate', 23400)->save();
@@ -653,8 +653,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
+    // People, classification, execution, then effort, then relations.
     $lists = $form['inspector']['properties']['#slots']['content'];
-    self::assertSame('Estimate', (string) end($lists)['#props']['items'][0]['cells']['label']['value']);
+    self::assertSame('Estimate', (string) $lists[3]['#props']['items'][0]['cells']['label']['value']);
     self::assertSame('rendered', $this->estimateCell($form)['kind']);
     $input = $this->estimateInput((string) $this->container->get('renderer')->renderInIsolation($form));
     self::assertNotNull($input, 'The row carries the estimate input.');
@@ -1113,14 +1114,14 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The links are one Links group on top of the inspector, above Properties.
+   * The links are one Links group on top of the inspector, above the rows.
    */
   public function testTheLinksLeadTheInspector(): void {
     $this->giveTheTicketItsLinks();
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
-    self::assertSame(['links', 'properties', 'relations'], Element::children($form['inspector']));
+    self::assertSame(['links', 'properties'], Element::children($form['inspector']));
     self::assertSame('bb_theme:link-group', $form['inspector']['links']['#component']);
     self::assertSame('Links', $form['inspector']['links']['#props']['label']);
     self::assertCount(7, $form['inspector']['links']['#props']['links']);
@@ -1231,8 +1232,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $source->setContextValue('entity', $this->ticket);
     $form = $source->getPropValue();
     self::assertSame('bb_theme:zone', $form['readonly']['properties']['#component']);
-    self::assertSame('bb_theme:zone', $form['readonly']['relations']['#component']);
-    self::assertCount(12, self::blockItems($form['readonly']), 'Nine Properties rows and three Relations rows.');
+    self::assertArrayNotHasKey('relations', $form['readonly']);
+    self::assertCount(12, self::blockItems($form['readonly']), 'Twelve rows in one block.');
     self::assertFalse($form['actions']['submit']['#access']);
     $ordinary = $this->container->get('plugin.manager.ui_patterns_source')->createInstance('entity_form', [
       'settings' => ['operation' => 'default'],
@@ -1530,7 +1531,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $html = $this->renderScreen();
     self::assertStringNotContainsString('data-option-picker-name', $html, 'No property renders as a picker.');
     self::assertSame([], $this->headerActionLabels($this->headerActions()), 'No Edit, Cancel or freeze.');
-    self::assertStringContainsString('Properties', $html);
+    self::assertStringContainsString('Assignee', $html);
 
     $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
     $this->container->get('theme_installer')->install(['bb_theme']);
@@ -1716,9 +1717,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
   public function testTicketWithoutDescriptionRendersWithoutTheAboutZone(): void {
     $before = $this->renderScreen();
     self::assertSame(
-      ['Description', 'Runs', 'Properties', 'Relations'],
+      ['Description', 'Runs'],
       $this->zoneHeadings($before),
-      'The control: Description, Runs saying it has no runs yet, and the two property blocks.',
+      'The control: Description and Runs saying it has no runs yet; the property block has no heading.',
     );
 
     $this->ticket->set('description', NULL);
@@ -1733,7 +1734,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'The screen is the whole screen, not a fragment that survived.',
     );
     self::assertSame(
-      ['Runs', 'Properties', 'Relations'],
+      ['Runs'],
       $this->zoneHeadings($html),
       'No description, no Description zone; the others keep their headings.',
     );
@@ -2035,7 +2036,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The rows of the Properties and Relations blocks, in order.
+   * The rows of the property block, in order.
    *
    * @param array<string, mixed> $blocks
    *   The blocks as `TicketInspectorRows::propertiesBlock()` returns them.
@@ -2045,10 +2046,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   private static function blockItems(array $blocks): array {
     $items = [];
-    foreach (['properties', 'relations'] as $block) {
-      foreach ($blocks[$block]['#slots']['content'] ?? [] as $list) {
-        array_push($items, ...$list['#props']['items']);
-      }
+    foreach ($blocks['properties']['#slots']['content'] ?? [] as $list) {
+      array_push($items, ...$list['#props']['items']);
     }
     return $items;
   }

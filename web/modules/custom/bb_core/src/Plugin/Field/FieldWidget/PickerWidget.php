@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Plugin\Field\FieldWidget;
 
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\Attribute\FieldWidget;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\WidgetBase;
@@ -13,6 +14,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Security\TrustedCallbackInterface;
+use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Reference\ReferenceOptions;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -53,6 +55,11 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
   protected RequestStack $requestStack;
 
   /**
+   * Loads picked tickets for their identifiers.
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
@@ -65,6 +72,7 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
     );
     $widget->referenceOptions = $container->get('bb_core.reference_options');
     $widget->requestStack = $container->get('request_stack');
+    $widget->entityTypeManager = $container->get('entity_type.manager');
     return $widget;
   }
 
@@ -340,6 +348,7 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
    */
   private function pickerProps(FieldItemListInterface $items): array {
     $options = $this->options($items);
+    $hidden = [];
     // Edit forms must retain a stored value or rejected attempt the picker
     // does not offer. It shows its title only when the reader may view it.
     if (!$items->getEntity()->isNew()) {
@@ -349,6 +358,9 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       $viewable = $this->referenceOptions->viewableLabels($host, $this->fieldDefinition->getName(), $missing);
       foreach ($missing as $value) {
         $options[$value] = $viewable[$value] ?? (string) $this->t('Unavailable selection (@value)', ['@value' => $value]);
+        if (!isset($viewable[$value])) {
+          $hidden[] = $value;
+        }
       }
     }
     // A value the field does not OFFER is not a value the field is showing.
@@ -368,7 +380,8 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       'label' => $this->pickerLabel(),
       'icon' => (string) $this->getSetting('icon'),
     ];
-    $props += $this->pickedProps($options, $values, $multiple);
+    $shown = $this->shownLabels($options, array_diff($values, $hidden));
+    $props += $this->pickedProps($shown, $values, $multiple);
     $props['values'] = $values;
     $props['searchable'] = (bool) $this->getSetting('searchable');
     $props['selected_chips'] = (bool) $this->getSetting('selected_chips');
@@ -377,7 +390,7 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       array_map(
         static fn (string $value): array => [
           'value' => $value,
-          'label' => $options[$value] ?? '',
+          'label' => $shown[$value] ?? '',
         ],
         $values,
       ),
@@ -502,6 +515,34 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       $plain[(string) $value] = (string) $label;
     }
     return $plain;
+  }
+
+  /**
+   * The candidates' labels, a picked ticket shown by its identifier alone.
+   *
+   * The panel keeps "BB-1 · Title" to search by; the value and its chip name
+   * the ticket the way every ticket label does.
+   *
+   * @param array<string, string> $options
+   *   The candidates, keyed by value.
+   * @param array<int, string> $values
+   *   The picked values the reader may see; an unavailable one keeps its
+   *   label and never reveals its identifier.
+   *
+   * @return array<string, string>
+   *   The candidates, picked tickets relabelled.
+   */
+  private function shownLabels(array $options, array $values): array {
+    if ($values === [] || $this->fieldDefinition->getType() !== 'entity_reference'
+      || $this->fieldDefinition->getSetting('target_type') !== 'bb_ticket') {
+      return $options;
+    }
+    foreach ($this->entityTypeManager->getStorage('bb_ticket')->loadMultiple($values) as $id => $ticket) {
+      if ($ticket instanceof BbTicketInterface && $ticket->getIdentifier() !== '' && isset($options[(string) $id])) {
+        $options[(string) $id] = $ticket->getIdentifier();
+      }
+    }
+    return $options;
   }
 
   /**

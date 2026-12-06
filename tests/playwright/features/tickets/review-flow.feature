@@ -19,7 +19,7 @@ Feature: Reviewers write private reviews the assignee publishes
   Scenario: A draft stays with its author, editable, until submitted
     Given I am logged in as the account "north-guest"
     When I visit the disposable review ticket
-    Then the Reviews block sits above Properties
+    Then the Reviews block sits above the property rows
     And no review surface is left in the main column
     When I write the review "Chips lose focus" and save it as a draft
     Then the review dialog is closed
