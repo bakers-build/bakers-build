@@ -65,9 +65,20 @@ slots:
       attributes:
         class: "inline-block w-stack"
         aria-hidden: "true"
+    - type: "component"
+      component: "bb_theme:badge"
+      props:
+        label: "Feature"
+        tone: "neutral"
     - type: "element"
       tag: "span"
-      value: "Feature · created "
+      value: " "
+      attributes:
+        class: "inline-block w-stack"
+        aria-hidden: "true"
+    - type: "element"
+      tag: "span"
+      value: "created "
     - type: "component"
       component: "bb_theme:time"
       props:

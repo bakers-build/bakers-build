@@ -1569,9 +1569,13 @@ scenes:
                             tone: running
                             icon: run
                             suffix: 12 min
+                        - component: bb_theme:badge
+                          props:
+                            label: Feature
+                            tone: neutral
                         - component: bb_theme:text
                           props:
-                            text: Feature · created 5 days ago by Jonas Weber
+                            text: created 5 days ago by Jonas Weber
                             as: span
                             size: meta
                             tone: faint

@@ -61,7 +61,7 @@
           "component": "bb_theme:segmented_control",
           "props": {
             "label": "Document",
-            "items": [{"label":"Spec","url":"?document=spec","active":true},{"label":"Plan","url":"?document=plan","active":false},{"label":"Test plan","url":"?document=test","active":false},{"label":"Review","url":"?document=review","active":false}]
+            "items": [{"label":"Summary","url":"?document=summary","active":true},{"label":"Spec","url":"?document=spec","active":false},{"label":"Plan","url":"?document=plan","active":false},{"label":"Test plan","url":"?document=test","active":false},{"label":"Acceptance","url":"?document=acceptance","active":false},{"label":"Review","url":"?document=review","active":false}]
           }
         },
         "content": [$map($fields.ticket_comments, function($id) { { "entity": "view.ticket_comments", "view_mode": "documents", "record": $lookup({"1":0,"4":2,"9":1}, $string($id)) } })]

@@ -1657,9 +1657,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * Spent is the reader's visible, unvoided time logged on the ticket.
+   * Spent is the ticket's unvoided time logged, the same for every reader.
    */
-  public function testSpentSumsTheVisibleWorklogs(): void {
+  public function testSpentSumsTheUnvoidedWorklogs(): void {
     $account = $this->createUser(['view bb_ticket']);
     self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
@@ -1683,7 +1683,26 @@ final class TicketDetailScreenTest extends KernelTestBase {
     }
     $storage->resetCache();
     $rows = $this->container->get('bb_core.ticket_inspector_rows')->build($this->ticket);
-    self::assertSame('2h 30m', $rows['time_spent']['cells']['value']['value'], 'Voided and foreign entries are not counted.');
+    self::assertSame('3h 0m', $rows['time_logged']['cells']['value']['value'], 'Voided entries are not counted; other people\'s are.');
+  }
+
+  /**
+   * Documents offer the summary first and the acceptance index among them.
+   */
+  public function testDocumentsLeadWithTheSummary(): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_comment');
+    foreach (['plan', 'acceptance', 'comment', 'summary'] as $type) {
+      $storage->create([
+        'ticket_id' => $this->ticket->id(),
+        'author' => 1,
+        'body' => ['value' => $type . ' body', 'format' => 'bb_rich'],
+        'type' => $type,
+      ])->save();
+    }
+
+    $documents = $this->container->get('bb_core.ticket_documents');
+    self::assertSame(['summary', 'plan', 'acceptance'], $documents->kinds($this->ticket->id()));
+    self::assertSame('summary', $documents->active($this->ticket->id()));
   }
 
   /**

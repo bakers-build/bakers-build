@@ -512,7 +512,7 @@ display:
           entity_field: type
           plugin_id: string
           operator: regular_expression
-          value: '^(spec|plan|test|review)$'
+          value: '^(summary|spec|plan|test|acceptance|review)$'
           group: 1
           exposed: false
           expose:

@@ -157,9 +157,10 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
   /**
    * The sub-line's parts in order.
    *
-   * The state badge, the environments the ticket was deployed to, the stall
-   * badge when the ticket is still, the runs summary badge when it has runs,
-   * then type, creator and age. Assignee and runner are inspector rows.
+   * The state badge, the environments the ticket was deployed to, the
+   * stall badge when the ticket is still, the runs summary badge when it has
+   * runs, the type badge, then creator and age. Assignee and runner are
+   * inspector rows.
    *
    * @return list<string|array<string, mixed>>
    *   Plain-text parts, badges as `bb_theme:badge` and the creator's age as a
@@ -181,7 +182,11 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     }
     $type = $ticket->get('ticket_type')->entity;
     if ($type !== NULL) {
-      $parts[] = (string) $type->label();
+      $parts[] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:badge',
+        '#props' => ['label' => (string) $type->label(), 'tone' => 'neutral'],
+      ];
     }
     $owner = $ticket->get('owner_user_id')->entity;
     if ($owner instanceof AccountInterface) {

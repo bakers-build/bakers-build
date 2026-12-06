@@ -47,10 +47,13 @@ final class TicketDocuments {
    *   Label per comment type.
    */
   public static function labels(): array {
+    // The newest handoff summary first: it states where the ticket stands.
     return [
+      'summary' => new TranslatableMarkup('Summary'),
       'spec' => new TranslatableMarkup('Spec'),
       'plan' => new TranslatableMarkup('Plan'),
       'test' => new TranslatableMarkup('Test plan'),
+      'acceptance' => new TranslatableMarkup('Acceptance'),
       'review' => new TranslatableMarkup('Review'),
     ];
   }

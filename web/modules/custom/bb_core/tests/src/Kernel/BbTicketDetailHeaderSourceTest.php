@@ -160,6 +160,27 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   }
 
   /**
+   * The ticket's type is a neutral badge on the sub-line.
+   */
+  public function testSublineShowsTheTypeBadge(): void {
+    $term = $this->container->get('entity_type.manager')->getStorage('bb_term')
+      ->create(['vid' => 'type', 'name' => 'Feature']);
+    $term->save();
+    $ticket = $this->createTicket(['ticket_type' => $term->id()]);
+    $type = 'Feature';
+
+    $badges = array_filter(
+      BbTicketDetailHeaderSource::sublineElement($ticket),
+      static fn (mixed $part): bool => is_array($part)
+        && ($part['#component'] ?? '') === 'bb_theme:badge'
+        && $part['#props']['label'] === $type,
+    );
+
+    self::assertCount(1, $badges);
+    self::assertSame('neutral', array_values($badges)[0]['#props']['tone']);
+  }
+
+  /**
    * The creator's age follows their name, relative, with the date on hover.
    */
   public function testSublineCarriesCreatorAndAge(): void {
