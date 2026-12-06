@@ -265,7 +265,8 @@
     ? ['inline-flex', 'items-center', 'justify-center', 'align-middle', 'size-6', 'rounded-full', 'border', 'border-control-border', 'bg-app', 'text-text-light', 'cursor-pointer', 'hover:bg-surface-3', 'hover:text-text', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring']
     : trigger_classes %}
   {%- if use_chips %}
-  <span data-option-picker-chips class="inline-flex flex-wrap items-center gap-inline-xs" {%- if chip_items is empty %} hidden{% endif %}>
+  {#- `contents`: the chips flow in the picker's own row, one gap between every chip and the plus. #}
+  <span data-option-picker-chips class="contents" {%- if chip_items is empty %} hidden{% endif %}>
     {%- for item in chip_items %}
     <span data-option-picker-chip data-value="{{ item.value }}" class="inline-flex items-center gap-inline-xs h-6 max-w-40 px-1.5 rounded-full border border-control-border bg-app text-meta">
       <span class="min-w-0 truncate" title="{{ item.label }}">{{ item.label }}</span>
