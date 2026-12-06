@@ -152,12 +152,12 @@ Then('the inspector shows exactly the link groups {string}', async ({ page }, ex
   expect(labels.map((label) => label.trim())).toEqual(wanted);
 });
 
-Then('the Links group sits above the property rows', async ({ page }) => {
-  // Document order of the group, the first row and the last row.
+Then('the Links group sits between the property rows and Relations', async ({ page }) => {
+  // Document order of the first property row, the group and the last relation.
   const order = await page.locator(LINKS).evaluate((inspector) => {
     const at = (el: Element | null | undefined) => (el ? [...inspector.querySelectorAll('*')].indexOf(el) : -1);
     const labels = [...inspector.querySelectorAll('[data-cell="label"]')];
-    return [at(inspector.querySelector('.link-group')), at(labels.find((l) => l.textContent?.trim() === 'Assignee')), at(labels.find((l) => l.textContent?.trim() === 'Origin'))];
+    return [at(labels.find((l) => l.textContent?.trim() === 'Assignee')), at(inspector.querySelector('.link-group')), at(labels.find((l) => l.textContent?.trim() === 'Origin'))];
   });
   expect(order.every((index) => index >= 0)).toBe(true);
   expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -611,8 +611,8 @@ Given('the disposable ticket has an open and a closed sub-ticket', async ({ page
   Drush.exec('search-api:index bb_tickets');
 });
 
-When('I open the Related block', async ({ page }) => {
-  await page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Related/ }).click();
+When('I open the Relations block', async ({ page }) => {
+  await page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Relations/ }).click();
 });
 
 Then('the inspector offers no {string} link', async ({ page }, name: string) => {

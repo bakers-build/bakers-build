@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Ticket;
 
 use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\EnvVars;
@@ -47,6 +48,7 @@ final class TicketInspectorRows extends InspectorRows {
   public function __construct(
     private readonly BbDate $date,
     private readonly TicketRunSummary $runSummary,
+    private readonly ModuleHandlerInterface $moduleHandler,
   ) {}
 
   /**
@@ -65,7 +67,10 @@ final class TicketInspectorRows extends InspectorRows {
    *   Twenty `list` items, in the order the scene fixes.
    */
   public function build(BbTicketInterface $ticket): array {
-    return $this->buildRows($ticket, self::FIELDS);
+    $rows = $this->buildRows($ticket, self::FIELDS);
+    // Another module may own a row's value, as bb_track owns Spent.
+    $this->moduleHandler->alter('bb_ticket_inspector_rows', $rows, $ticket);
+    return $rows;
   }
 
   /**
@@ -111,7 +116,9 @@ final class TicketInspectorRows extends InspectorRows {
   ];
 
   /**
-   * The editable block of the rail: its rows in five groups, no heading.
+   * The editable blocks of the rail: three headless groups, then Relations.
+   *
+   * The type is fixed once the ticket exists, so it is no row here.
    *
    * Each group is its own plain list, so the gap between two lists separates
    * them. Stall and creator are the page header's, the runs the Runs zone's;
@@ -120,9 +127,11 @@ final class TicketInspectorRows extends InspectorRows {
   public const array PROPERTY_BLOCKS = [
     'properties' => [
       ['assignee_user_id', 'reviewers'],
-      ['ticket_type', 'priority', 'labels'],
-      ['conductor_id', 'recipe'],
+      ['conductor_id', 'recipe', 'labels', 'priority'],
       ['time_estimate', 'time_spent'],
+    ],
+    // Collapsed, below the Links group.
+    'relations' => [
       ['parent_id', 'blocked_by', 'origin'],
     ],
   ];
@@ -137,8 +146,8 @@ final class TicketInspectorRows extends InspectorRows {
    *   Unused: the block has no heading.
    *
    * @return array<string, mixed>
-   *   One `zone` render array keyed `properties`, when it has a row, holding
-   *   one `list` per group.
+   *   A `zone` keyed `properties` and a collapsed `collapsible` keyed
+   *   `relations`, each when it has a row, holding one `list` per group.
    */
   public function propertiesBlock(array $rows, string $heading = 'Properties'): array {
     $blocks = [];
@@ -151,14 +160,20 @@ final class TicketInspectorRows extends InspectorRows {
           $lists[] = $this->list($items);
         }
       }
-      if ($lists !== []) {
-        $blocks[$block] = [
-          '#type' => 'component',
-          '#component' => 'bb_theme:zone',
-          '#props' => ['inset' => 'none', 'gap' => 'md', 'columns' => 1],
-          '#slots' => ['content' => $lists],
-        ];
+      if ($lists === []) {
+        continue;
       }
+      $blocks[$block] = $block === 'relations' ? [
+        '#type' => 'component',
+        '#component' => 'bb_theme:collapsible',
+        '#props' => ['open' => FALSE],
+        '#slots' => ['label' => ['#plain_text' => 'Relations'], 'content' => $lists],
+      ] : [
+        '#type' => 'component',
+        '#component' => 'bb_theme:zone',
+        '#props' => ['inset' => 'none', 'gap' => 'md', 'columns' => 1],
+        '#slots' => ['content' => $lists],
+      ];
     }
     return $blocks;
   }

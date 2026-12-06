@@ -1,5 +1,5 @@
 import { Given, When, Then } from '../../bdd.fixtures';
-import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { Drush } from '../../support/drush';
 import { deleteDisposableTicket, lastLine, subject } from '../../support/disposable-ticket';
 import { createBdd } from 'playwright-bdd';
@@ -11,11 +11,21 @@ const { After } = createBdd(test);
 const snapshots = new WeakMap<Page, { url: string; title: string; values: Record<string, string[]> }>();
 const rejectedStatuses = new WeakMap<Page, number>();
 const authenticatedCookies = new WeakMap<Page, Awaited<ReturnType<BrowserContext['cookies']>>>();
-const fields: Record<string, string> = { Assignee: 'assignee_user_id', Reviewers: 'reviewers', Runner: 'conductor_id', Priority: 'priority', Type: 'ticket_type', Recipe: 'recipe', Labels: 'labels', Parent: 'parent_id', 'Blocked by': 'blocked_by' };
+const fields: Record<string, string> = { Assignee: 'assignee_user_id', Reviewers: 'reviewers', Runner: 'conductor_id', Priority: 'priority', Recipe: 'recipe', Labels: 'labels', Parent: 'parent_id', 'Blocked by': 'blocked_by' };
 const propertyForm = (page: Page) => page.locator('form[data-form-save][action$="/property"]');
 const savedMessage = (page: Page) => propertyForm(page).locator('#messages-status');
 const saveButton = (page: Page) => propertyForm(page).getByRole('button', { name: 'Save', exact: true });
 const picker = (page: Page, label: string) => propertyForm(page).locator(`[data-option-picker-name="${fields[label]}"]`);
+// Parent, Blocked by and Origin sit in the Relations disclosure, collapsed by default.
+async function reveal(page: Page, label: string) {
+    await revealAt(picker(page, label));
+}
+async function revealAt(control: Locator) {
+    const disclosure = control.locator('xpath=ancestor::details[1]');
+    if (await disclosure.count() && !(await disclosure.evaluate(details => (details as HTMLDetailsElement).open))) {
+        await disclosure.locator(':scope > summary').click();
+    }
+}
 const fieldStatus = (page: Page, label: string) => picker(page, label).locator('[data-picker-part="status"]');
 const propertyPost = (page: Page) => page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/property'));
 // The typed Properties inputs, by the word a step names them with.
@@ -90,13 +100,14 @@ Then('the Properties block exposes the people pickers', async ({ page }) => {
 
 Then('the property block holds the property pickers', async ({ page }) => {
     await expect(propertyForm(page)).toHaveCount(1);
-    for (const label of ['Assignee', 'Reviewers', 'Runner', 'Priority', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by']) {
+    for (const label of ['Assignee', 'Reviewers', 'Runner', 'Recipe', 'Labels', 'Priority', 'Parent', 'Blocked by']) {
+        await reveal(page, label);
         await expect(picker(page, label).locator('[data-option-picker-trigger]')).toBeVisible();
     }
-    // The rows in their groups: people, classification, execution, effort,
-    // relations. Stall, creator and runs are the page header's.
+    // The rows in their groups: people, execution, effort, then the collapsed
+    // relations. Stall, creator and runs are the page header's; the type is fixed.
     const labels = await propertyForm(page).locator('[data-cell="label"]').allTextContents();
-    expect(labels).toEqual(['Assignee', 'Reviewers', 'Type', 'Priority', 'Labels', 'Runner', 'Recipe', 'Estimate', 'Spent', 'Parent', 'Blocked by', 'Origin']);
+    expect(labels).toEqual(['Assignee', 'Reviewers', 'Runner', 'Recipe', 'Labels', 'Priority', 'Estimate', 'Spent', 'Parent', 'Blocked by', 'Origin']);
     await expect(page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Code/ })).toHaveCount(1);
     await expect(page.getByText('Undefined array key')).toHaveCount(0);
 });
@@ -285,6 +296,7 @@ async function pick(page: Page, label: string, option: string) {
 async function choose(page: Page, label: string, option: string) {
     const control = picker(page, label);
     await expect(propertyForm(page)).not.toHaveAttribute('inert');
+    await reveal(page, label);
     const trigger = control.locator('[data-option-picker-trigger]');
     const panel = control.locator('[data-option-picker-panel]');
     // A multi-select panel reopens after its pick saved. Clicking its trigger
@@ -396,7 +408,8 @@ Then('the inline {string} chips are {string}', async ({ page }, label: string, c
     // Chips follow the unsorted candidate list, not pick order, so they compare as a set.
     const expected = chips === '' ? [] : chips.split(', ').map(name => name.trim()).sort();
     await expect.poll(async () =>
-        (await control.locator('[data-option-picker-chip]').allTextContents())
+        // The chip's label carries the name; a person chip also shows an avatar.
+        (await control.locator('[data-option-picker-chip] > span[title]').evaluateAll(labels => labels.map(label => label.getAttribute('title') ?? '')))
             .map(text => text.trim())
             .filter(Boolean)
             .sort(),
@@ -431,7 +444,7 @@ Then('the inline property save is rejected with HTTP {int}', async ({ page }, st
 Then('the inline {string} save succeeds without navigation', async ({ page }, label: string) => {
     // One channel: the field says it, no form message repeats it.
     await expect(fieldStatus(page, label)).toHaveText('Saved');
-    await expect(picker(page, label).getByRole('combobox')).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(picker(page, label).locator('[data-option-picker-trigger]')).not.toHaveAttribute('aria-invalid', 'true');
     await expect(savedMessage(page)).toHaveCount(0);
     await expect(saveButton(page)).toBeHidden();
     await expect(page).toHaveURL(snapshots.get(page)!.url);
@@ -448,6 +461,8 @@ Then('the inline {string} selection is empty', async ({ page }, label: string) =
 });
 
 Then('the inline {string} selection includes {string}', async ({ page }, label: string, value: string) => {
+    // A collapsed control has no accessible name.
+    await reveal(page, label);
     await expect(picker(page, label).locator('[data-option-picker-trigger]')).toHaveAccessibleName(new RegExp(value));
     if (label === 'Labels') expect((await values(page)).labels).toEqual(expect.arrayContaining(snapshots.get(page)!.values.labels));
 });
@@ -481,7 +496,7 @@ Then('the inline {string} shows an unsaved error with the attempted value {strin
     await expect(fieldStatus(page, label)).toHaveText(/\S/);
     await expect(fieldStatus(page, label)).not.toHaveText('Saved');
     await expect(fieldStatus(page, label).getByRole('alert')).toHaveCount(1);
-    await expect(picker(page, label).getByRole('combobox')).toHaveAttribute('aria-invalid', 'true');
+    await expect(picker(page, label).locator('[data-option-picker-trigger]')).toHaveAttribute('aria-invalid', 'true');
     await expect(propertyForm(page).getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(1);
     await expect(savedMessage(page)).toHaveCount(0);
     await expect(picker(page, label).locator('[data-option-picker-trigger]')).toContainText(value);
@@ -490,7 +505,7 @@ Then('the inline {string} shows an unsaved error with the attempted value {strin
 
 Then('the inline {string} says {string}', async ({ page }, label: string, message: string) => {
     await expect(fieldStatus(page, label)).toHaveText(message);
-    await expect(picker(page, label).getByRole('combobox')).toHaveAttribute('aria-invalid', 'true');
+    await expect(picker(page, label).locator('[data-option-picker-trigger]')).toHaveAttribute('aria-invalid', 'true');
     // Said at the field only: no form message repeats it.
     await expect(propertyForm(page).getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(1);
 });
@@ -606,6 +621,7 @@ When('another editor sets the reviewers of {string} to {string}', async ({}, ide
 When(/^I type the inline (estimate|origin) "([^"]*)"$/, async ({ page }, name: string, text: string) => {
     await markDocument(page);
     const response = propertyPost(page);
+    await revealAt(typedInput(page, name));
     await typedInput(page, name).fill(text);
     await typedInput(page, name).blur();
     await response;
@@ -640,6 +656,7 @@ Then(/^the Properties show the (estimate|origin) "([^"]*)" without an input$/, a
 });
 
 Then(/^saving the (estimate|origin) "([^"]*)" with the manual Save button persists it$/, async ({ page }, name: string, text: string) => {
+    await revealAt(typedInput(page, name));
     await typedInput(page, name).fill(text);
     await saveButton(page).click();
     await expect(savedMessage(page)).toContainText(/bakers.build ticket .+ saved\./);

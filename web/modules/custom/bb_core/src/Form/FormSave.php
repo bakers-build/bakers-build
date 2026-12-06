@@ -42,6 +42,9 @@ final class FormSave {
     $form['#attributes']['data-hx-sync'] = 'this:drop';
     $form['#attributes']['data-hx-push-url'] = 'false';
     $form['#attributes']['data-hx-select-oob'] = 'unset';
+    // The form's own request settings, not its links': a sub-ticket link in
+    // the form navigates like any other link instead of swapping the form.
+    $form['#attributes']['data-hx-disinherit'] = '*';
     // Filled by form-save.js only when the request itself fails; a completed
     // save or a validation error reports through the messages below.
     $form['save_status'] = [

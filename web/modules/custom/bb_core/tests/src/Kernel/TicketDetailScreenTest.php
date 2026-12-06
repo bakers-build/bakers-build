@@ -120,7 +120,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
       'bb_project', 'bb_ticket', 'bb_comment', 'bb_run',
       'bb_conductor', 'bb_term', 'bb_environment', 'bb_addon',
-      'bb_track_account',
+      'bb_track_account', 'bb_track_worklog',
     ];
     foreach ($types as $type) {
       $this->installEntitySchema($type);
@@ -256,7 +256,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertStringNotContainsString('data-option-picker-name="priority"', $html);
     $previous = -1;
     // The form is the property block, in its groups.
-    foreach (['Assignee', 'Reviewers', 'Priority', 'Labels', 'Runner', 'Parent'] as $label) {
+    foreach (['Assignee', 'Reviewers', 'Runner', 'Labels', 'Priority', 'Parent'] as $label) {
       $position = strpos($html, $label);
       self::assertIsInt($position);
       self::assertGreaterThan($previous, $position);
@@ -470,7 +470,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertEqualsCanonicalizing(
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
-        'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id', 'blocked_by',
+        'time_estimate', 'recipe', 'labels', 'parent_id', 'blocked_by',
         'origin',
       ],
       array_keys(json_decode(base64_decode(strtr($input['property_baseline'], '-_', '+/')), TRUE)),
@@ -646,6 +646,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
   /**
    * The estimate is an editable property row, first in the effort group.
+   *
+   * Spent beside it is read-only.
    */
   public function testEstimateIsAnEditableRowAfterPriority(): void {
     $this->ticket->set('time_estimate', 23400)->save();
@@ -653,9 +655,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
-    // People, classification, execution, then effort, then relations.
+    // People, execution, then effort; relations are their own block.
     $lists = $form['inspector']['properties']['#slots']['content'];
-    self::assertSame('Estimate', (string) $lists[3]['#props']['items'][0]['cells']['label']['value']);
+    self::assertSame('Estimate', (string) $lists[2]['#props']['items'][0]['cells']['label']['value']);
     self::assertSame('rendered', $this->estimateCell($form)['kind']);
     $input = $this->estimateInput((string) $this->container->get('renderer')->renderInIsolation($form));
     self::assertNotNull($input, 'The row carries the estimate input.');
@@ -1016,8 +1018,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $sources = $inspector['source']['component']['slots']['rows']['sources'];
     self::assertSame(
       [
-        'zone_reviews', 'ticket_properties',
-        'ticket_property_group_relations', 'ticket_property_group_code',
+        'zone_reviews', 'ticket_properties', 'ticket_property_group_code',
         'ticket_billing_group',
       ],
       array_column($sources, 'node_id'),
@@ -1114,17 +1115,20 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The links are one Links group on top of the inspector, above the rows.
+   * The links are one Links group after a rule, between rows and Relations.
    */
-  public function testTheLinksLeadTheInspector(): void {
+  public function testTheLinksFollowTheProperties(): void {
     $this->giveTheTicketItsLinks();
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
-    self::assertSame(['links', 'properties'], Element::children($form['inspector']));
-    self::assertSame('bb_theme:link-group', $form['inspector']['links']['#component']);
-    self::assertSame('Links', $form['inspector']['links']['#props']['label']);
-    self::assertCount(7, $form['inspector']['links']['#props']['links']);
+    self::assertSame(['properties', 'links', 'relations'], Element::children($form['inspector']));
+    self::assertTrue($form['inspector']['links']['#props']['rule']);
+    $links = $form['inspector']['links']['#slots']['content'];
+    self::assertSame('bb_theme:link-group', $links['#component']);
+    self::assertSame('Links', $links['#props']['label']);
+    self::assertCount(7, $links['#props']['links']);
+    self::assertFalse($form['inspector']['relations']['#slots']['content']['#props']['open'], 'Relations is collapsed.');
   }
 
   /**
@@ -1192,7 +1196,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertEqualsCanonicalizing(
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
-        'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id', 'blocked_by',
+        'time_estimate', 'recipe', 'labels', 'parent_id', 'blocked_by',
         'origin',
       ],
       array_keys($display->getComponents()),
@@ -1203,7 +1207,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
         'reviewers' => 'No reviewers',
         'conductor_id' => 'No runner',
         'priority' => 'No priority',
-        'ticket_type' => 'No type',
         'recipe' => 'No recipe',
         'labels' => 'No labels',
         'parent_id' => 'No parent',
@@ -1232,8 +1235,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $source->setContextValue('entity', $this->ticket);
     $form = $source->getPropValue();
     self::assertSame('bb_theme:zone', $form['readonly']['properties']['#component']);
-    self::assertArrayNotHasKey('relations', $form['readonly']);
-    self::assertCount(12, self::blockItems($form['readonly']), 'Twelve rows in one block.');
+    self::assertSame('bb_theme:zone', $form['readonly']['relations']['#component']);
+    self::assertCount(11, self::blockItems($form['readonly']), 'Eight property rows and three relations.');
     self::assertFalse($form['actions']['submit']['#access']);
     $ordinary = $this->container->get('plugin.manager.ui_patterns_source')->createInstance('entity_form', [
       'settings' => ['operation' => 'default'],
@@ -1246,7 +1249,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     }
     $html = $this->renderScreen();
     self::assertStringNotContainsString('data-form-save', $html);
-    foreach (['Assignee', 'Reviewers', 'Runner', 'Priority', 'Type', 'Recipe', 'Labels'] as $label) {
+    foreach (['Assignee', 'Reviewers', 'Runner', 'Priority', 'Recipe', 'Labels', 'Spent'] as $label) {
       self::assertStringContainsString($label, $html);
     }
     $this->container->get('request_stack')->getCurrentRequest()->setMethod('POST');
@@ -1405,7 +1408,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $html = $this->renderScreen();
 
     foreach ([
-      'Assignee', 'Reviewers', 'Runner', 'Priority', 'Labels', 'Estimate', 'Spent',
+      'Assignee', 'Reviewers', 'Runner', 'Priority', 'Labels', 'Estimate',
       'Branch', 'Base branch', 'Environments', 'Env vars', 'Parent',
       'Blocked by', 'Referenced',
     ] as $label) {
@@ -1654,16 +1657,47 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The Related block holds the sub-tickets view with its Show in list.
+   * Spent is the reader's visible, unvoided time logged on the ticket.
    */
-  public function testRelatedHoldsTheSubTicketsView(): void {
+  public function testSpentSumsTheVisibleWorklogs(): void {
+    $account = $this->createUser(['view bb_ticket']);
+    self::assertInstanceOf(UserInterface::class, $account);
+    $this->setCurrentUser($account);
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog');
+    $mine = (int) $account->id();
+    $entries = [[5400, 0, $mine], [3600, 0, $mine], [7200, 1, $mine], [1800, 0, 1]];
+    foreach ($entries as [$seconds, $voided, $owner]) {
+      $entry = $storage->create([
+        'owner_user_id' => $owner,
+        'work_date' => '2026-12-01',
+        'duration_seconds' => $seconds,
+        'project_id' => $this->ticket->get('project_id')->target_id,
+        'ticket_id' => $this->ticket->id(),
+        'state' => 'recorded',
+      ]);
+      $entry->save();
+      if ($voided) {
+        // Voiding is a billing workflow of its own; only the flag matters here.
+        $this->container->get('database')->update('bb_track_worklog')->fields(['voided' => 1])->condition('id', $entry->id())->execute();
+      }
+    }
+    $storage->resetCache();
+    $rows = $this->container->get('bb_core.ticket_inspector_rows')->build($this->ticket);
+    self::assertSame('2h 30m', $rows['time_spent']['cells']['value']['value'], 'Voided and foreign entries are not counted.');
+  }
+
+  /**
+   * The collapsed Relations block also holds the sub-tickets view.
+   */
+  public function testRelationsHoldTheSubTicketsView(): void {
     $this->enrichTheTicket();
     $html = $this->renderScreen();
     // The label is the summary's plain text, after its chevron.
-    preg_match('#Related\s*</summary>(.*?)</details>#s', $html, $match);
+    preg_match('#Relations\s*</summary>(.*?)</details>#s', $html, $match);
     $relations = $match[1] ?? NULL;
 
-    self::assertIsString($relations, 'The Related block renders.');
+    self::assertIsString($relations, 'The Relations block renders.');
+    self::assertStringContainsString('Blocked by', $relations);
     self::assertStringContainsString('Sub-tickets', $relations);
     self::assertStringContainsString('Show in list →', $relations);
     self::assertStringContainsString('Referenced', $relations);
@@ -1772,7 +1806,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * A run administrator is told "No runs yet" on a ticket without runs.
+   * A run administrator is told "No runs yet" in the Runs zone's body.
    *
    * Only a reader who may view every run is told there are none: for anyone
    * else a count of 0 visible runs is not that statement.
@@ -1782,7 +1816,10 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertInstanceOf(UserInterface::class, $administrator);
     $this->setCurrentUser($administrator);
 
-    self::assertSame('No runs yet', $this->runsSummary($this->renderScreen()));
+    $html = $this->renderScreen();
+    self::assertContains('Runs', $this->zoneHeadings($html));
+    self::assertStringContainsString('No runs yet', $html, 'The Runs zone says it has none.');
+    self::assertCount(0, (new Crawler($html))->filter('[data-badge-label]')->reduce(static fn (Crawler $badge): bool => trim($badge->text()) === 'No runs yet'), 'Not as a badge on the heading row.');
   }
 
   /**
@@ -2046,8 +2083,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   private static function blockItems(array $blocks): array {
     $items = [];
-    foreach ($blocks['properties']['#slots']['content'] ?? [] as $list) {
-      array_push($items, ...$list['#props']['items']);
+    $relations = $blocks['relations']['#slots']['content']['#slots']['content'] ?? [];
+    foreach (array_merge($blocks['properties']['#slots']['content'] ?? [], $relations) as $list) {
+      array_push($items, ...($list['#props']['items'] ?? []));
     }
     return $items;
   }

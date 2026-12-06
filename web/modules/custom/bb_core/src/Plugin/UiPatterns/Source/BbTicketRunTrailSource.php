@@ -11,6 +11,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbRun;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Run\RunSummary;
+use Drupal\bb_core\Run\TicketRunSummary;
 use Drupal\bb_core\Time\BbDate;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
@@ -19,8 +20,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * The ticket's Runs overview: "+N earlier", then its two newest runs.
  *
- * Counts only the runs the reader may view. No visible run gives nothing, so
- * the zone stays hidden.
+ * Counts only the runs the reader may view. A reader who may view every run is
+ * told "No runs yet"; any other reader who sees no run gets nothing, so the
+ * zone stays hidden.
  */
 #[Source(
   id: 'bb_ticket_run_trail',
@@ -49,12 +51,18 @@ final class BbTicketRunTrailSource extends SourcePluginBase implements Container
   protected BbDate $date;
 
   /**
+   * Says whether "No runs yet" is true for this reader.
+   */
+  protected TicketRunSummary $runSummary;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->entityTypeManager = $container->get('entity_type.manager');
     $instance->date = $container->get('bb_core.date');
+    $instance->runSummary = $container->get('bb_core.ticket_run_summary');
     return $instance;
   }
 
@@ -81,7 +89,11 @@ final class BbTicketRunTrailSource extends SourcePluginBase implements Container
       ->execute();
     $build = ['#cache' => RunSummary::CACHE];
     if ($ids === []) {
-      return $build;
+      return $this->runSummary->forTicket($ticket->id())?->count === 0 ? $build + [
+        '#type' => 'component',
+        '#component' => 'bb_theme:empty-state',
+        '#props' => ['message' => (string) $this->t('No runs yet'), 'icon' => 'run', 'compact' => TRUE],
+      ] : $build;
     }
     $ids = array_values($ids);
     /** @var \Drupal\bb_core\Entity\BbRun[] $runs */

@@ -164,24 +164,6 @@ content:
       note_prefix: ''
       note_suffix: ''
     third_party_settings: {  }
-  ticket_type:
-    type: bb_picker
-    weight: 4
-    region: content
-    settings:
-      picker_region: pills
-      label: Type
-      icon: tag
-      searchable: false
-      selected_chips: false
-      clear_label: 'No type'
-      create_label: ''
-      context_parameter: ''
-      default_value: ''
-      note_lead: ''
-      note_prefix: ''
-      note_suffix: ''
-    third_party_settings: {  }
   time_estimate:
     type: bb_duration
     weight: 3
@@ -189,6 +171,7 @@ content:
     settings: {  }
     third_party_settings: {  }
 hidden:
+  ticket_type: true
   assignee_color: true
   assignee_initials: true
   assignee_name: true

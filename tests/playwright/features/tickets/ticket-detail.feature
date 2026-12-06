@@ -97,10 +97,10 @@ Feature: The ticket detail screen is one canvas inside the shell's island
   # The ticket's links are ONE group, Links, at the top of the inspector;
   # BB-142 carries six links spanning mr, ci, report, design, ddev and chat.
   # The origin is a Relations row, not a link group.
-  Scenario: The links form one group above the property rows
+  Scenario: The links form one group between the property rows and Relations
     When I visit the ticket "BB-142"
     Then the inspector shows exactly the link groups "Links"
-    And the Links group sits above the property rows
+    And the Links group sits between the property rows and Relations
 
   # A Slack thread permalink is a chat link: listed under Links with the inbox
   # icon, not the doc icon.
@@ -114,7 +114,7 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     Given a disposable ticket titled "Parent of two"
     And the disposable ticket has an open and a closed sub-ticket
     When I visit the disposable ticket
-    And I open the Related block
+    And I open the Relations block
     And I open "Show in list →"
     Then the list shows the parent filter for the disposable ticket and exactly its sub-tickets
 

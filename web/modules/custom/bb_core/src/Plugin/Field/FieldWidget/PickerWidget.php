@@ -14,7 +14,6 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Security\TrustedCallbackInterface;
-use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Reference\ReferenceOptions;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -317,10 +316,15 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
    *   The `bb_theme:property_pill` render array for this field.
    */
   public function pickerElement(FieldItemListInterface $items): array {
+    $props = $this->pickerProps($items);
+    $markups = $props['value_markups'];
+    unset($props['value_markups']);
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:property_pill',
-      '#props' => $this->pickerProps($items) + [
+      // Render arrays, not props: for a rail picker's `value_markups` slot.
+      '#value_markups' => $markups,
+      '#props' => $props + [
         // Grammar 3a's weight, asked for by the field that carries it rather
         // than applied by whatever places it: the region IS the widget's own
         // setting, so nothing else has to know which field is the lead.
@@ -358,10 +362,8 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       $viewable = $this->referenceOptions->viewableLabels($host, $this->fieldDefinition->getName(), $missing);
       foreach ($missing as $value) {
         $options[$value] = $viewable[$value] ?? (string) $this->t('Unavailable selection (@value)', ['@value' => $value]);
-        if (!isset($viewable[$value])) {
-          $hidden[] = $value;
-        }
       }
+      $hidden = array_values(array_diff($missing, array_map('strval', array_keys($viewable))));
     }
     // A value the field does not OFFER is not a value the field is showing.
     // Measured on `?create=ticket&project=999999` before this rule existed:
@@ -380,7 +382,8 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       'label' => $this->pickerLabel(),
       'icon' => (string) $this->getSetting('icon'),
     ];
-    $shown = $this->shownLabels($options, array_diff($values, $hidden));
+    $picked = new PickedReferences($this->entityTypeManager, $this->fieldDefinition);
+    $shown = $picked->labels($options, array_diff($values, $hidden));
     $props += $this->pickedProps($shown, $values, $multiple);
     $props['values'] = $values;
     $props['searchable'] = (bool) $this->getSetting('searchable');
@@ -405,6 +408,7 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       $props['create_label'] = (string) $this->getSetting('create_label');
     }
     $props['options'] = $this->optionRows($options, $values);
+    $props['value_markups'] = $picked->markups(array_values(array_diff($values, $hidden)));
 
     return $props;
   }
@@ -515,34 +519,6 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       $plain[(string) $value] = (string) $label;
     }
     return $plain;
-  }
-
-  /**
-   * The candidates' labels, a picked ticket shown by its identifier alone.
-   *
-   * The panel keeps "BB-1 · Title" to search by; the value and its chip name
-   * the ticket the way every ticket label does.
-   *
-   * @param array<string, string> $options
-   *   The candidates, keyed by value.
-   * @param array<int, string> $values
-   *   The picked values the reader may see; an unavailable one keeps its
-   *   label and never reveals its identifier.
-   *
-   * @return array<string, string>
-   *   The candidates, picked tickets relabelled.
-   */
-  private function shownLabels(array $options, array $values): array {
-    if ($values === [] || $this->fieldDefinition->getType() !== 'entity_reference'
-      || $this->fieldDefinition->getSetting('target_type') !== 'bb_ticket') {
-      return $options;
-    }
-    foreach ($this->entityTypeManager->getStorage('bb_ticket')->loadMultiple($values) as $id => $ticket) {
-      if ($ticket instanceof BbTicketInterface && $ticket->getIdentifier() !== '' && isset($options[(string) $id])) {
-        $options[(string) $id] = $ticket->getIdentifier();
-      }
-    }
-    return $options;
   }
 
   /**

@@ -94,11 +94,18 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
         continue;
       }
       $lists = &$element['inspector'][$block]['#slots']['content'];
+      // Relations: the collapsible inside its ruled zone.
+      if (isset($lists['#component'])) {
+        $lists = &$lists['#slots']['content'];
+      }
       foreach (array_keys($lists) as $index) {
         foreach ($lists[$index]['#props']['items'] ?? [] as $key => $item) {
           $markup = $item['cells']['value']['markup'] ?? NULL;
           if (is_array($markup)) {
             $lists[$index]['#props']['items'][$key]['cells']['value']['markup'] = $this->renderer->render($markup);
+          }
+          foreach ($item['cells']['value']['value_markups'] ?? [] as $value => $person) {
+            $lists[$index]['#props']['items'][$key]['cells']['value']['value_markups'][$value] = $this->renderer->render($person);
           }
         }
       }
@@ -141,7 +148,8 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    * {@inheritdoc}
    */
   protected function readOnly(): array {
-    return $this->withLinks($this->inspectorRows->propertiesBlock($this->inspectorRows->build($this->entity)), $this->entity);
+    $rows = $this->inspectorRows->build($this->entity);
+    return $this->withLinks($this->inspectorRows->propertiesBlock($rows), $rows, $this->entity);
   }
 
   /**
@@ -176,7 +184,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     }
     // `#parents` lets the form error handler walk this display-only element
     // after a rejected save.
-    $element['inspector'] = self::displayOnly($this->withLinks($this->inspectorRows->propertiesBlock($rows), $entity)) + [
+    $element['inspector'] = self::displayOnly($this->withLinks($this->inspectorRows->propertiesBlock($rows), $rows, $entity)) + [
       '#weight' => -100,
       '#parents' => ['inspector'],
     ];
@@ -201,22 +209,58 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
   }
 
   /**
-   * Puts the ticket's Links group first, above the property rows.
+   * The rail's blocks in order: properties, a rule, Links, a rule, Relations.
+   *
+   * Relations is collapsed and also holds what the Related group showed: the
+   * sub-tickets and the referenced tickets.
    *
    * @param array<string, mixed> $blocks
    *   The blocks as TicketInspectorRows::propertiesBlock() returns them.
+   * @param array<string, array<string, mixed>> $rows
+   *   The `list` items keyed by field, as TicketInspectorRows::build()
+   *   returns them.
    * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
    *   The ticket.
    *
    * @return array<string, mixed>
-   *   The blocks led by `links`, when the ticket has links.
+   *   The blocks keyed `properties`, `links` and `relations`, each when it
+   *   has something to show.
    */
-  private function withLinks(array $blocks, BbTicketInterface $ticket): array {
+  private function withLinks(array $blocks, array $rows, BbTicketInterface $ticket): array {
+    $ordered = array_diff_key($blocks, ['relations' => TRUE]);
     $links = TicketLinkGroups::build($ticket->get('links')->access('view') ? $ticket->get('links')->getValue() : []);
-    if ($links === []) {
-      return $blocks;
+    if ($links !== []) {
+      $ordered['links'] = self::ruled($links[0]);
     }
-    return ['links' => $links[0]] + $blocks;
+    if (isset($blocks['relations'])) {
+      $blocks['relations']['#slots']['content'][] = [
+        '#type' => 'view',
+        '#name' => 'ticket_relations',
+        '#display_id' => 'sub_tickets',
+        '#arguments' => [(string) $ticket->id()],
+      ];
+      $blocks['relations']['#slots']['content'][] = $this->inspectorRows->groupRows('relations', $rows);
+      $ordered['relations'] = self::ruled($blocks['relations']);
+    }
+    return $ordered;
+  }
+
+  /**
+   * A block after a divider, as the inspector separates its own blocks.
+   *
+   * @param array<string, mixed> $block
+   *   The block.
+   *
+   * @return array<string, mixed>
+   *   A ruled `zone` holding it.
+   */
+  private static function ruled(array $block): array {
+    return [
+      '#type' => 'component',
+      '#component' => 'bb_theme:zone',
+      '#props' => ['inset' => 'none', 'gap' => 'sm', 'columns' => 1, 'rule' => TRUE],
+      '#slots' => ['content' => $block],
+    ];
   }
 
   /**
@@ -237,7 +281,8 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    *   The picker cell.
    */
   private function pickerCell(PickerWidgetInterface $widget, BbTicketInterface $entity, string $field, array $element, ?array $status): array {
-    $props = $widget->pickerElement($entity->get($field))['#props'];
+    $picker = $widget->pickerElement($entity->get($field));
+    $props = $picker['#props'];
     return [
       'kind' => 'picker',
       'name' => $field,
@@ -254,6 +299,10 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
       'searchable' => $props['searchable'] ?? FALSE,
       'selected_chips' => $props['selected_chips'] ?? FALSE,
       'selected' => $props['selected'] ?? [],
+      // The rail's look: value and chevron, people as avatar and name.
+      'bare' => TRUE,
+      'values' => $props['values'] ?? [],
+      'value_markups' => $picker['#value_markups'] ?? [],
       'open' => FALSE,
       'autosave' => $this->autosaves(),
     ] + ($status ?? ['status' => '', 'invalid' => FALSE]);

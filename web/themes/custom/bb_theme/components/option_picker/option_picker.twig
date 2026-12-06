@@ -189,6 +189,14 @@
      'text-text', 'text-left', 'cursor-pointer', 'hover:bg-surface-3',
      'focus:border-primary', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring']
   : pill_classes|merge(pill_weight) %}
+{#- BARE: the inline trigger as text plus chevron, no border, background or icon. -#}
+{% set is_bare = is_inline and bare|default(false) %}
+{% set markups = is_bare ? value_markups|default({}) : {} %}
+{% if is_bare %}
+  {% set trigger_classes = ['inline-flex', 'items-center', 'align-middle', 'max-w-full', 'gap-1', 'h-6',
+     'rounded-xs', 'text-body', 'text-text', 'text-left', 'cursor-pointer', 'hover:bg-surface-3',
+     'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'] %}
+{% endif %}
 {#- A compact facet sits in a toolbar row: own width, label for assistive technology only. #}
 {% set is_compact = is_facet and compact %}
 <div{{ (attributes ?: create_attribute()).addClass(['relative', use_chips ? 'inline-flex flex-wrap items-center gap-1.5' : (is_facet and not is_compact ? 'block w-full' : (is_inline ? 'inline-block max-w-full' : 'inline-block'))]) }}
@@ -262,14 +270,15 @@
   {% set trigger_classes = is_facet ? ['flex', 'items-center', 'gap-inline', 'w-full', 'min-h-control', 'px-inline', 'py-inline', 'rounded-xs', 'border', 'border-control-border', 'bg-app', 'text-body', 'text-text', 'text-left', 'cursor-pointer', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'] : trigger_classes %}
   {#- Selected chips are additive: the chips come first and the trigger is a round plus that adds one. #}
   {% set trigger_classes = use_chips and is_inline
-    ? ['inline-flex', 'items-center', 'justify-center', 'align-middle', 'size-6', 'rounded-full', 'border', 'border-control-border', 'bg-app', 'text-text-light', 'cursor-pointer', 'hover:bg-surface-3', 'hover:text-text', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring']
+    ? ['inline-flex', 'items-center', 'justify-center', 'align-middle', 'size-6', is_bare ? 'rounded-xs' : 'rounded-full', is_bare ? 'border-0' : 'border', 'border-control-border', is_bare ? 'bg-transparent' : 'bg-app', 'text-text-light', 'cursor-pointer', 'hover:bg-surface-3', 'hover:text-text', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring']
     : trigger_classes %}
   {%- if use_chips %}
   {#- `contents`: the chips flow in the picker's own row, one gap between every chip and the plus. #}
   <span data-option-picker-chips class="contents" {%- if chip_items is empty %} hidden{% endif %}>
     {%- for item in chip_items %}
-    <span data-option-picker-chip data-value="{{ item.value }}" class="inline-flex items-center gap-inline-xs h-6 max-w-40 px-1.5 rounded-full border border-control-border bg-app text-meta">
-      <span class="min-w-0 truncate" title="{{ item.label }}">{{ item.label }}</span>
+    {%- set markup = markups[item.value]|default(null) %}
+    <span data-option-picker-chip data-value="{{ item.value }}" class="inline-flex items-center gap-inline-xs h-6 max-w-40 {{ markup ? 'min-w-0' : 'px-1.5 rounded-full border border-control-border bg-app text-meta' }}">
+      <span class="min-w-0 truncate" title="{{ item.label }}">{{ markup ?: item.label }}</span>
       <button type="button"
         data-option-picker-chip-remove
         class="shrink-0 text-text-faint hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
@@ -295,7 +304,7 @@
     {%- if refused %} aria-invalid="true"{% endif %}
     title="{{ trigger_title }}">
     {#- On the round add button the plus is the only mark. #}
-    {%- if icon and not is_facet and not use_chips %}<span data-picker-part="icon" class="shrink-0 {{ prominent ? 'text-primary' : 'text-text-light' }}">{{ include('bb_theme:icon', { name: icon, size: 'sm' }, with_context = false) }}</span>{% endif %}
+    {%- if icon and not is_facet and not use_chips and not is_bare %}<span data-picker-part="icon" class="shrink-0 {{ prominent ? 'text-primary' : 'text-text-light' }}">{{ include('bb_theme:icon', { name: icon, size: 'sm' }, with_context = false) }}</span>{% endif %}
     {#- The field name. On a pill it is always rendered — beside the value when one is set (C17), and
         alone when none is. On the inline variant it is left out, because that control sits in a
         labelled row and the same word twice on one line reads as two fields. #}
@@ -304,7 +313,7 @@
     {%- if has_value and not use_chips %}<span data-picker-part="separator" class="shrink-0 text-text-faint" aria-hidden="true">·</span>{% endif %}
     {%- endif %}
     {%- if has_value and not use_chips %}
-    <span data-picker-part="value" class="min-w-0 truncate {{ value_bound }}">{{ first_value }}</span>
+    <span data-picker-part="value" class="min-w-0 truncate {{ value_bound }}">{{ markups[values|default([])|first]|default(first_value) }}</span>
     {%- if value_count > 1 %}<span data-picker-part="more" class="shrink-0 text-text-light">+{{ value_count - 1 }}</span>{% endif %}
     {%- elseif not has_value and not use_chips and (is_inline or is_facet or field_name is empty) %}
     <span data-picker-part="value" class="min-w-0 truncate text-text-light {{ value_bound }}">{{ is_facet ? 'Any' : (field_name is not empty ? field_name : '—') }}</span>

@@ -286,44 +286,6 @@ third_party_settings:
                                           -
                                             source_id: bb_ticket_property_group
                                             source:
-                                              group: relations
-                                              part: label
-                                              context_mapping:
-                                                entity: entity
-                                            node_id: ticket_property_group_relations_label
-                                      content:
-                                        sources:
-                                          -
-                                            source_id: block
-                                            source:
-                                              plugin_id: 'views_block:ticket_relations-sub_tickets'
-                                            node_id: ticket_property_group_relations_view
-                                          -
-                                            source_id: bb_ticket_property_group
-                                            source:
-                                              group: relations
-                                              part: rows
-                                              context_mapping:
-                                                entity: entity
-                                            node_id: ticket_property_group_relations_rows
-                                node_id: ticket_property_group_relations
-                              -
-                                source_id: component
-                                source:
-                                  component:
-                                    component_id: 'bb_theme:collapsible'
-                                    variant_id: null
-                                    props:
-                                      open:
-                                        source_id: checkbox
-                                        source:
-                                          value: false
-                                    slots:
-                                      label:
-                                        sources:
-                                          -
-                                            source_id: bb_ticket_property_group
-                                            source:
                                               group: code
                                               part: label
                                               context_mapping:
