@@ -160,3 +160,39 @@ Then('the rail heading {string} shows the {string} icon', async ({ page }, label
     `Rail heading "${label}" does not use icon "${icon}"`,
   ).toBeVisible();
 });
+
+// Sub-navigation of a link row (the row's own `div > a`) and every dot-menu popup.
+Then('the collapsed rail shows no sub-navigation', async ({ page }) => {
+  await expect(page.locator('html')).toHaveAttribute('data-sidebar-collapsed', '');
+  const panels = page.locator(`${RAIL} [data-navigation] li:has(> div > a) > ul`);
+  expect(await panels.count(), 'The rail has no link row with sub-navigation').toBeGreaterThan(0);
+  for (const el of [...(await panels.all()), ...(await page.locator(`${RAIL} [role="menu"]`).all())]) {
+    await expect(el).toBeHidden();
+  }
+});
+
+// Without Alpine only the server markup and the head script act, as in the frame before Alpine runs.
+When('I reload the page before Alpine starts', async ({ page }) => {
+  await page.route('**/alpine.js*', (route) => route.abort());
+  await page.reload();
+  await page.unroute('**/alpine.js*');
+});
+
+async function storedDisclosures(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('bakers.nav.'))
+      .sort()
+      .map((k) => `${k}=${localStorage.getItem(k)}`),
+  );
+}
+
+const remembered = new WeakMap<Page, string[]>();
+
+When('I remember the stored rail disclosures', async ({ page }) => {
+  remembered.set(page, await storedDisclosures(page));
+});
+
+Then('the stored rail disclosures are unchanged', async ({ page }) => {
+  expect(await storedDisclosures(page)).toEqual(remembered.get(page));
+});
