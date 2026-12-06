@@ -60,16 +60,20 @@ final class TicketTriggerDetailTest extends KernelTestBase {
   }
 
   /**
-   * A row is one link, to the trigger's detail under its template.
+   * A row's summary opens the trigger; its menu edits, toggles and deletes.
    */
-  public function testRowIsOneLinkToTheTrigger(): void {
+  public function testRowLinksToTheTriggerAndOffersItsActions(): void {
     $template = $this->triggerTemplate('a');
     $detail = '/space-a/ticket-template/' . $template->id() . '/trigger/' . $this->trigger->id();
     self::assertSame($detail, $this->trigger->toUrl()->toString());
 
     $html = $this->renderListDisplay('bb_ticket_triggers', 'template_list', ['space-a', (string) $template->id()]);
 
-    $this->assertRowsLinkOnlyToTheirDetail($html, [$detail]);
+    [$row] = $this->assertRowsLinkToTheirDetail($html, [$detail]);
+    self::assertStringContainsString('data-action-menu', $row, 'The row carries its action menu.');
+    self::assertStringContainsString('href="' . $detail . '/edit', $row, 'Edit');
+    self::assertStringContainsString('href="' . $detail . '/delete', $row, 'Delete');
+    self::assertMatchesRegularExpression('#data-hx-get="[^"]*_wrapper_format=island_dialog[^"]*"[^>]*role="menuitem"[^>]*>\s*(Pause|Resume)#', $row, 'Pause or Resume opens its confirmation in the overlay');
   }
 
   /**

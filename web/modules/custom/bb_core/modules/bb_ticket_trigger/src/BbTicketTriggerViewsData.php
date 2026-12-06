@@ -41,6 +41,11 @@ final class BbTicketTriggerViewsData extends EntityViewsData {
       'help' => new TranslatableMarkup("The next due occurrence in the trigger's own time zone."),
       'field' => ['id' => 'bb_ticket_trigger_next_run'],
     ];
+    $data['bb_ticket_trigger']['actions'] = [
+      'title' => new TranslatableMarkup('Trigger actions'),
+      'help' => new TranslatableMarkup('Edit, Pause/Resume and Delete as an action menu.'),
+      'field' => ['id' => 'bb_ticket_trigger_actions'],
+    ];
     return $data;
   }
 

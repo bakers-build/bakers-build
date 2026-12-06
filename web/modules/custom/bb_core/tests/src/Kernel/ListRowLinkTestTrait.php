@@ -7,7 +7,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 use Drupal\views\Views;
 
 /**
- * Renders a list display and asserts each row is one link to its detail.
+ * Renders a list display and asserts each row's name opens its detail.
  */
 trait ListRowLinkTestTrait {
 
@@ -31,24 +31,28 @@ trait ListRowLinkTestTrait {
   }
 
   /**
-   * Each row holds one link, its detail, and no control of its own.
+   * Each row's first link is its detail; its row actions may follow.
+   *
+   * A row runs up to the next row: its actions nest lists of their own.
    *
    * @param string $html
    *   The rendered list.
    * @param list<string> $hrefs
    *   The expected detail paths, one per row, in any order.
+   *
+   * @return list<string>
+   *   Each row's markup, in list order.
    */
-  protected function assertRowsLinkOnlyToTheirDetail(string $html, array $hrefs): void {
+  protected function assertRowsLinkToTheirDetail(string $html, array $hrefs): array {
     $rows = [];
+    $firsts = [];
     foreach (array_slice(preg_split('/<(?:li\b[^>]*\bdata-list-item\b|tr[^>]*class="[^"]*table__row)/', $html) ?: [], 1) as $row) {
-      $row = explode('</li>', explode('</tr>', $row)[0])[0];
-      preg_match_all('/<a\s[^>]*href="([^"]*)"/', $row, $links);
-      self::assertCount(1, $links[1], 'A row holds exactly one link.');
-      self::assertStringNotContainsString('<button', $row, 'A row holds no button.');
-      self::assertStringNotContainsString('data-action-menu', $row, 'A row holds no action menu.');
-      $rows[] = html_entity_decode($links[1][0]);
+      // A row without a link lists as '', which no detail path matches.
+      $firsts[] = preg_match('/<a\s[^>]*href="([^"]*)"/', $row, $link) ? html_entity_decode($link[1]) : '';
+      $rows[] = $row;
     }
-    self::assertEqualsCanonicalizing($hrefs, $rows);
+    self::assertEqualsCanonicalizing($hrefs, $firsts);
+    return $rows;
   }
 
 }
