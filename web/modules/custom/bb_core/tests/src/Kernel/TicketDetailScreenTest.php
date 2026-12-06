@@ -470,8 +470,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertEqualsCanonicalizing(
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
-        'time_estimate', 'recipe', 'labels', 'parent_id', 'blocked_by',
-        'origin',
+        'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id',
+        'blocked_by', 'origin',
       ],
       array_keys(json_decode(base64_decode(strtr($input['property_baseline'], '-_', '+/')), TRUE)),
     );
@@ -1196,8 +1196,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertEqualsCanonicalizing(
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
-        'time_estimate', 'recipe', 'labels', 'parent_id', 'blocked_by',
-        'origin',
+        'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id',
+        'blocked_by', 'origin',
       ],
       array_keys($display->getComponents()),
     );
@@ -1207,6 +1207,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
         'reviewers' => 'No reviewers',
         'conductor_id' => 'No runner',
         'priority' => 'No priority',
+        'ticket_type' => 'No type',
         'recipe' => 'No recipe',
         'labels' => 'No labels',
         'parent_id' => 'No parent',

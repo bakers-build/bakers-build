@@ -113,8 +113,6 @@ final class TicketInspectorRows extends InspectorRows {
   /**
    * The editable blocks of the rail: three headless groups, then Relations.
    *
-   * The type is fixed once the ticket exists, so it is no row here.
-   *
    * Each group is its own plain list, so the gap between two lists separates
    * them. Stall and creator are the page header's, the runs the Runs zone's;
    * sub-tickets are the Related block's.
@@ -122,7 +120,7 @@ final class TicketInspectorRows extends InspectorRows {
   public const array PROPERTY_BLOCKS = [
     'properties' => [
       ['assignee_user_id', 'reviewers'],
-      ['conductor_id', 'recipe', 'labels', 'priority'],
+      ['conductor_id', 'ticket_type', 'recipe', 'labels', 'priority'],
       ['time_estimate', 'time_logged'],
     ],
     // Collapsed, below the Links group.

@@ -1568,10 +1568,6 @@ scenes:
                       subline:
                         - component: bb_theme:badge
                           props:
-                            label: Feature
-                            tone: neutral
-                        - component: bb_theme:badge
-                          props:
                             label: Working
                             tone: neutral
                             icon: status-running
@@ -1685,6 +1681,20 @@ scenes:
                                       options:
                                         - { value: '1', label: 'srv01-bakers', selected: true }
                                         - { value: '2', label: 'cw-framework', selected: false }
+                                - cells:
+                                    label: { kind: text, value: 'Type', emphasis: faint }
+                                    value:
+                                      kind: picker
+                                      label: 'Type'
+                                      picker_id: meta-type
+                                      bare: true
+                                      clearable: true
+                                      clear_label: 'No type'
+                                      value_labels: ['Feature']
+                                      options:
+                                        - { value: '1', label: 'Feature', selected: true }
+                                        - { value: '2', label: 'Bug', selected: false }
+                                        - { value: '3', label: 'Chore', selected: false }
                                 - cells:
                                     label: { kind: text, value: 'Recipe', emphasis: faint }
                                     value:

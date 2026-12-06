@@ -2,7 +2,7 @@ component: bb_theme:page_header
 name: 'Ticket: Runner offline'
 props:
   title: Add designbook entity view-mode for bb_ticket
-  description: Working · Runner offline · Feature · created 5 days ago by Jonas Weber
+  description: Working · Runner offline · created 5 days ago by Jonas Weber
 slots:
   breadcrumb:
     - type: component
@@ -49,11 +49,6 @@ slots:
           - label: Cancel ticket
             url: '#'
   subline:
-    - type: component
-      component: bb_theme:badge
-      props:
-        label: Feature
-        tone: neutral
     - type: component
       component: bb_theme:badge
       props:

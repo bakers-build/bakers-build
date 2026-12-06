@@ -560,7 +560,7 @@ Then('the page header names the state of ticket {string}', async ({ page }, iden
       `->loadByProperties(["identifier" => "${safe(identifier)}"]))) ? $e->getState()->getLabel() : "");`,
   );
   expect(state, `ticket ${identifier} has no state`).not.toBe('');
-  // The type badge leads the sub-line; the state is one of the badges after it.
+  // The state is one of the sub-line's badges.
   await expect(page.locator(SUBLINE).locator('[data-badge-label]').getByText(state, { exact: true })).toHaveCount(1);
 });
 

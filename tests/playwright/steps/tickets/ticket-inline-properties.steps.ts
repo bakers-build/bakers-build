@@ -100,14 +100,14 @@ Then('the Properties block exposes the people pickers', async ({ page }) => {
 
 Then('the property block holds the property pickers', async ({ page }) => {
     await expect(propertyForm(page)).toHaveCount(1);
-    for (const label of ['Assignee', 'Reviewers', 'Runner', 'Recipe', 'Labels', 'Priority', 'Parent', 'Blocked by']) {
+    for (const label of ['Assignee', 'Reviewers', 'Runner', 'Type', 'Recipe', 'Labels', 'Priority', 'Parent', 'Blocked by']) {
         await reveal(page, label);
         await expect(picker(page, label).locator('[data-option-picker-trigger]')).toBeVisible();
     }
     // The rows in their groups: people, execution, effort, then the collapsed
-    // relations. Stall, creator and runs are the page header's; the type is fixed.
+    // relations. Stall, creator and runs are the page header's.
     const labels = await propertyForm(page).locator('[data-cell="label"]').allTextContents();
-    expect(labels).toEqual(['Assignee', 'Reviewers', 'Runner', 'Recipe', 'Labels', 'Priority', 'Estimate', 'Spent', 'Parent', 'Blocked by', 'Origin']);
+    expect(labels).toEqual(['Assignee', 'Reviewers', 'Runner', 'Type', 'Recipe', 'Labels', 'Priority', 'Estimate', 'Spent', 'Parent', 'Blocked by', 'Origin']);
     await expect(page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Code/ })).toHaveCount(1);
     await expect(page.getByText('Undefined array key')).toHaveCount(0);
 });

@@ -37,6 +37,7 @@ Feature: Ticket properties save each pick on their own
       | Assignee | north-member | Unassigned  |
       | Priority | High    | No priority |
       | Labels   | bug     | No labels   |
+      | Type     | chore   | No type     |
 
   Scenario: Saving another property preserves earlier inline changes
     When I select inline "Priority" option "High"

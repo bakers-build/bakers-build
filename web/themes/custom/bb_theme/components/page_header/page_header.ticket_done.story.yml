@@ -2,7 +2,7 @@ component: bb_theme:page_header
 name: 'Ticket: Done'
 props:
   title: Add designbook entity view-mode for bb_ticket
-  description: Done · Feature · created 5 days ago by Jonas Weber
+  description: Done · created 5 days ago by Jonas Weber
 slots:
   breadcrumb:
     - type: component
@@ -49,11 +49,6 @@ slots:
           - label: Cancel ticket
             url: '#'
   subline:
-    - type: component
-      component: bb_theme:badge
-      props:
-        label: Feature
-        tone: neutral
     - type: component
       component: bb_theme:badge
       props:

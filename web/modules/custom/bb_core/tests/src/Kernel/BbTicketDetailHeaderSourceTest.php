@@ -161,9 +161,9 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   }
 
   /**
-   * The ticket's type is the sub-line's first badge, neutral.
+   * The ticket's type is no sub-line badge: it is the rail's editable row.
    */
-  public function testSublineShowsTheTypeBadge(): void {
+  public function testSublineLeavesTheTypeToTheRail(): void {
     $term = $this->container->get('entity_type.manager')->getStorage('bb_term')
       ->create(['vid' => 'type', 'name' => 'Feature']);
     $term->save();
@@ -176,9 +176,8 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
         && ($part['#component'] ?? '') === 'bb_theme:badge',
     ));
 
-    self::assertSame($type, $badges[0]['#props']['label'], 'The type is the first badge.');
-    self::assertSame('neutral', $badges[0]['#props']['tone']);
-    self::assertCount(1, array_filter($badges, static fn (array $badge): bool => $badge['#props']['label'] === $type));
+    self::assertCount(0, array_filter($badges, static fn (array $badge): bool => $badge['#props']['label'] === $type));
+    self::assertStringNotContainsString($type, $this->headerDescription($ticket));
   }
 
   /**
