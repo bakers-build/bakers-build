@@ -1,0 +1,31 @@
+{
+ "role": "actual",
+ "source": {
+  "kind": "storybook",
+  "identity": "http://localhost:6006/iframe.html?id=bb-theme-layout-page-header--ticket-runner-offline&viewMode=story",
+  "revision": "dcfe41b6d"
+ },
+ "elements": [
+  {
+   "id": "ticket-header-runner-offline",
+   "locator": {
+    "kind": "css",
+    "value": "body > div:nth-of-type(5)"
+   },
+   "states": [
+    {
+     "name": "review",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 900
+    }
+   ]
+  }
+ ],
+ "assets_dir": "assets"
+}
