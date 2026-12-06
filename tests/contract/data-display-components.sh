@@ -380,7 +380,7 @@ DELETED_ALLOWLIST=''
 # Data Display (kebab-case). 75 + 1 = 76.
 # 77, BAKERS-451: `trail`, an ordered row of steps with a chevron between
 # them. The ticket's Runs overview shows "+3 earlier", then its newest runs,
-# where `list` could only stack every run. Data Display (single word). 76 + 1 = 77.
+# where `list` could only stack every run. Navigation (single word). 76 + 1 = 77.
 TARGET_COMPONENT_COUNT=77
 
 # The three containers and the props that make them containers (D2).

@@ -2,7 +2,7 @@ $schema: >-
   https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
 name: Trail
 status: stable
-group: Data Display
+group: Navigation
 description: >-
   An ordered row of steps, oldest first, with a chevron between two steps. Each
   step is a title on one line and an optional meta line beneath it; a step with
