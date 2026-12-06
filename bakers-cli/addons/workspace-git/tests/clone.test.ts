@@ -88,7 +88,9 @@ it('creates a run clone instead of a linked worktree and refreshes it on every e
     'origin/next',
   );
   expect(second.created).toBe(false);
-  expect(existsSync(join(second.path, 'left-over'))).toBe(false);
+  expect(readFileSync(join(second.path, 'left-over'), 'utf8')).toBe(
+    'uncommitted',
+  );
   expect(second.clone?.gitDir).toBe(first.clone?.gitDir);
 });
 

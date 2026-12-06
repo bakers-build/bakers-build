@@ -258,7 +258,8 @@ export function restoreChanges({ dir, paths }: SetAside, workspace: string) {
 /**
  * A fresh clone of the ticket branch for one isolated run. The previous run's
  * Git directory is discarded, so no ref, config or hook it wrote survives; the
- * workspace keeps only ignored files, and a linked worktree's uncommitted work.
+ * workspace resets tracked files and keeps untracked and ignored ones, and a
+ * linked worktree's uncommitted work.
  */
 export function createRunClone(options: RunCloneOptions): RunClone {
   const { workspace, branch, target, shared = false } = options;
@@ -398,9 +399,8 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   );
   const tree = (...args: string[]) =>
     git(['--git-dir', gitDir, '--work-tree', workspace, ...args], workspace);
-  // Index first, so clean removes only untracked files and reset rewrites only changed ones.
+  // Index first, so reset rewrites only tracked files; untracked and ignored ones stay.
   tree('read-tree', 'HEAD');
-  tree('clean', '-ffdq');
   tree('reset', '--hard', '--quiet');
   if (setAside) {
     try {

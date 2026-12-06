@@ -134,7 +134,7 @@ it('borrows the parent objects through alternates when shared', () => {
   expect(run('status', '--porcelain')).toBe('');
 });
 
-it('starts every run fresh: drops run refs, config and uncommitted work, keeps ignored files', () => {
+it('starts every run with a fresh Git directory: drops run refs, config and tracked changes, keeps untracked and ignored files', () => {
   const { root, workspace, gitDir, create, run } = fixture();
   create();
   run('update-ref', 'refs/heads/planted', 'HEAD');
@@ -153,7 +153,7 @@ it('starts every run fresh: drops run refs, config and uncommitted work, keeps i
     'fsmonitor',
   );
   expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('base');
-  expect(existsSync(join(workspace, 'untracked'))).toBe(false);
+  expect(readFileSync(join(workspace, 'untracked'), 'utf8')).toBe('left over');
   expect(readFileSync(join(workspace, 'node_modules/kept'), 'utf8')).toBe(
     'installed',
   );
