@@ -165,7 +165,12 @@ export class GitWorkspace implements BbWorkspace {
         ...extra,
       };
     }
-    leaveRunClone(path);
+    const setAside = leaveRunClone(path);
+    if (setAside)
+      this.logger?.warn(
+        { path, setAside: setAside.dir, files: setAside.paths },
+        'run clone: uncommitted work set aside',
+      );
     // Reuse the branch's worktree wherever it lives: old `<root>-worktrees/`
     // checkouts keep working and are never moved.
     const listed = await this.runGit(

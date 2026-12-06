@@ -11,8 +11,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
+import {
+  type DispatchBlocked,
+  isDispatchBlocked,
+} from '../src/core/dispatch-blocked.js';
 import { transferIsolatedCommit } from '../src/core/isolated-git.js';
 import {
   createRunClone,
@@ -262,15 +266,71 @@ it('saves the previous run commits before starting fresh, and sets a refused Git
   ).toBe(refused);
 });
 
-it('refuses a linked worktree with uncommitted work and keeps it untouched', () => {
-  const { parent, workspace, create } = fixture();
+/** Setup output and edits a dispatch did not make: two untracked, one modified, one deleted. */
+function dirty(workspace: string) {
+  mkdirSync(join(workspace, '.ddev'));
+  writeFileSync(join(workspace, '.ddev/config.local.yaml'), 'ddev');
+  mkdirSync(join(workspace, 'recipes'));
+  writeFileSync(join(workspace, 'recipes/README.txt'), 'scaffold');
+  writeFileSync(join(workspace, 'file'), 'edited');
+  rmSync(join(workspace, 'dir/tracked'));
+}
+const DIRT = [
+  '.ddev/config.local.yaml',
+  'dir/tracked',
+  'file',
+  'recipes/README.txt',
+];
+
+it("carries a linked worktree's uncommitted work into the run clone", () => {
+  const { parent, workspace, gitDir, create, run } = fixture();
   git(parent, 'worktree', 'add', '-q', workspace, 'ticket');
-  writeFileSync(join(workspace, 'new.txt'), 'uncommitted');
+  dirty(workspace);
 
-  expect(create).toThrow(/uncommitted work/);
+  create();
 
-  expect(readFileSync(join(workspace, 'new.txt'), 'utf8')).toBe('uncommitted');
+  expect(statSync(join(workspace, '.git')).isDirectory()).toBe(true);
+  expect(readFileSync(join(workspace, '.ddev/config.local.yaml'), 'utf8')).toBe(
+    'ddev',
+  );
+  expect(readFileSync(join(workspace, 'recipes/README.txt'), 'utf8')).toBe(
+    'scaffold',
+  );
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+  expect(existsSync(join(workspace, 'dir/tracked'))).toBe(false);
+  expect(run('status', '--porcelain', '--untracked-files=all')).toBe(
+    'D dir/tracked\n M file\n?? .ddev/config.local.yaml\n?? recipes/README.txt',
+  );
+  expect(readdirSync(`${gitDir}.set-aside`)).toEqual([]);
+});
+
+it('holds a linked worktree whose uncommitted work cannot be set aside, names its files and keeps it untouched', async () => {
+  const { parent, workspace, gitDir, create } = fixture();
+  git(parent, 'worktree', 'add', '-q', workspace, 'ticket');
+  dirty(workspace);
+  mkdirSync(dirname(gitDir), { recursive: true });
+  writeFileSync(`${gitDir}.set-aside`, 'in the way');
+
+  let error: unknown;
+  try {
+    create();
+  } catch (err) {
+    error = err;
+  }
+
+  expect(isDispatchBlocked(error)).toBe(true);
+  const message = (error as Error).message;
+  expect(message).toContain(workspace);
+  for (const path of DIRT) expect(message).toContain(path);
+  expect(message).not.toContain('commit or remove it');
   expect(readFileSync(join(workspace, '.git'), 'utf8')).toMatch(/^gitdir: /);
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+  const { recheck } = error as DispatchBlocked;
+  expect(await recheck()).toBe(false);
+  git(workspace, 'checkout', '.');
+  rmSync(join(workspace, '.ddev'), { recursive: true });
+  rmSync(join(workspace, 'recipes'), { recursive: true });
+  expect(await recheck()).toBe(true);
 });
 
 it('turns a clean linked worktree into a run clone and drops the parent worktree entry', () => {

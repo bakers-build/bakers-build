@@ -217,40 +217,92 @@ it('turns a run clone into a linked worktree when the next run does not isolate'
   expect(readFileSync(join(linked.path, 'work'), 'utf8')).toBe('done');
 });
 
-it('refuses to turn a run clone with uncommitted work into a worktree', async () => {
-  const workspace = new GitWorkspace({ root });
+/** Setup output and edits the run left: two untracked, one modified, one deleted. */
+function dirty(path: string) {
+  mkdirSync(join(path, '.ddev'));
+  writeFileSync(join(path, '.ddev/config.local.yaml'), 'ddev');
+  mkdirSync(join(path, 'recipes'));
+  writeFileSync(join(path, 'recipes/README.txt'), 'scaffold');
+  writeFileSync(join(path, 'WORKFLOW.md'), 'edited');
+  rmSync(join(path, 'locked/settings.php'));
+}
+const DIRT = [
+  '.ddev/config.local.yaml',
+  'WORKFLOW.md',
+  'locked/settings.php',
+  'recipes/README.txt',
+];
+
+it("sets a run clone's uncommitted work aside and becomes a worktree", async () => {
+  const warnings: { obj: object; msg?: string }[] = [];
+  const logger = {
+    debug() {},
+    info() {},
+    error() {},
+    warn: (obj: object, msg?: string) => warnings.push({ obj, msg }),
+  };
+  const workspace = new GitWorkspace({ root, logger });
   const cloned = await workspace.ensure('GL-9', 'feat/gl-9', undefined, {
     clone: true,
   });
-  writeFileSync(join(cloned.path, 'pending'), 'unsaved');
+  const { gitDir } = loadRunClone(cloned.path)!;
+  dirty(cloned.path);
 
-  await expect(
-    workspace.ensure('GL-9', 'feat/gl-9', undefined, { clone: false }),
-  ).rejects.toThrow(/uncommitted work/);
-  expect(readFileSync(join(cloned.path, 'pending'), 'utf8')).toBe('unsaved');
-  expect(loadRunClone(cloned.path)).toBeDefined();
+  const linked = await workspace.ensure('GL-9', 'feat/gl-9', undefined, {
+    clone: false,
+  });
+
+  expect(linked.path).toBe(cloned.path);
+  expect(loadRunClone(linked.path)).toBeUndefined();
+  expect(git(linked.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(
+    'feat/gl-9',
+  );
+  const [stamp, ...more] = readdirSync(`${gitDir}.set-aside`);
+  expect(more).toEqual([]);
+  const dir = join(`${gitDir}.set-aside`, stamp!);
+  const files = join(dir, 'files');
+  expect(readFileSync(join(files, '.ddev/config.local.yaml'), 'utf8')).toBe(
+    'ddev',
+  );
+  expect(readFileSync(join(files, 'recipes/README.txt'), 'utf8')).toBe(
+    'scaffold',
+  );
+  expect(readFileSync(join(files, 'WORKFLOW.md'), 'utf8')).toBe('edited');
+  expect(existsSync(join(files, 'locked/settings.php'))).toBe(false);
+  const status = readFileSync(join(dir, 'status.txt'), 'utf8');
+  for (const path of DIRT) expect(status).toContain(path);
+  expect(warnings).toEqual([
+    {
+      obj: {
+        path: cloned.path,
+        setAside: dir,
+        files: expect.arrayContaining(DIRT),
+      },
+      msg: 'run clone: uncommitted work set aside',
+    },
+  ]);
 });
 
-it('names the changed files and both ways out, and rechecks until the clone is clean', async () => {
+it('holds a run clone whose uncommitted work cannot be set aside, names its files, and rechecks until it is clean', async () => {
   const workspace = new GitWorkspace({ root });
   const cloned = await workspace.ensure('GL-9', 'feat/gl-9', undefined, {
     clone: true,
   });
-  writeFileSync(join(cloned.path, 'pending'), 'unsaved');
+  writeFileSync(`${loadRunClone(cloned.path)!.gitDir}.set-aside`, 'in the way');
+  dirty(cloned.path);
 
   const refusal = await workspace
     .ensure('GL-9', 'feat/gl-9', undefined, { clone: false })
     .catch((err: unknown) => err);
   expect(isDispatchBlocked(refusal)).toBe(true);
   const message = (refusal as Error).message;
-  expect(message.split('\n')[0]).toBe(
-    `run clone: ${cloned.path} has uncommitted work`,
+  expect(message.split('\n')[0]).toContain(
+    `run clone: ${cloned.path} has uncommitted work that could not be set aside`,
   );
-  expect(message).toContain('pending');
-  expect(message).toMatch(/commit/);
-  expect(message).toContain(
-    `discard it (git -C ${cloned.path} checkout . && git -C ${cloned.path} clean -fd)`,
-  );
+  for (const path of DIRT) expect(message).toContain(path);
+  expect(message).not.toContain('commit or remove it');
+  expect(loadRunClone(cloned.path)).toBeDefined();
+  expect(readFileSync(join(cloned.path, 'WORKFLOW.md'), 'utf8')).toBe('edited');
   const { recheck } = refusal as DispatchBlocked;
   expect(await recheck()).toBe(false);
 

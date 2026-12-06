@@ -207,7 +207,9 @@ export {
   registerRunCloneWorktree,
   removeRunClone,
   runCloneGitDir,
+  type SetAside,
   saveRunClone,
+  setAsideChanges,
 } from './core/run-clone.js';
 export { cliRootOf } from './core/runtime-paths.js';
 export {
