@@ -6,7 +6,10 @@ namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Htmx\Htmx;
+use Drupal\Core\Menu\LocalActionManagerInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
+use Drupal\Core\Render\Element;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
@@ -15,14 +18,15 @@ use Drupal\bb_core\Form\BbRestartRunsForm;
 use Drupal\bb_core\Ticket\TicketInterventions;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * The ticket page's header actions: Edit, then the More menu.
  *
- * The menu holds the interventions: Restart runs, freezing and Cancel
- * ticket, then what other modules add through hook_bb_ticket_actions_alter()
- * (Addons). AI agents drive the workflow; nothing here steps it. In the shell's
- * page header the ticket comes from the route, on the ticket page only.
+ * The menu holds the interventions: Restart runs and freezing, then the
+ * ticket page's local actions (Addons), then Cancel ticket, destructive last.
+ * AI agents drive the workflow; nothing here steps it. In the shell's page
+ * header the ticket comes from the route, on the ticket page only.
  */
 #[Source(
   id: 'bb_ticket_interventions',
@@ -33,7 +37,21 @@ use Drupal\ui_patterns\SourcePluginBase;
     'entity' => new EntityContextDefinition('entity:bb_ticket', label: new TranslatableMarkup('Ticket'), required: FALSE),
   ],
 )]
-final class BbTicketInterventionsSource extends SourcePluginBase {
+final class BbTicketInterventionsSource extends SourcePluginBase implements ContainerFactoryPluginInterface {
+
+  /**
+   * The local actions, Addons among them.
+   */
+  protected LocalActionManagerInterface $localActions;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->localActions = $container->get('plugin.manager.menu.local_action');
+    return $instance;
+  }
 
   /**
    * {@inheritdoc}
@@ -66,6 +84,8 @@ final class BbTicketInterventionsSource extends SourcePluginBase {
         TicketInterventions::freezeUrl($ticket, TRUE, TRUE),
       );
     }
+    $cache = new CacheableMetadata();
+    array_push($items, ...$this->localActionItems($cache));
     if (TicketInterventions::mayCancelTicket($ticket)) {
       $items[] = $this->dialogItem(
         (string) $this->t('Cancel ticket'),
@@ -73,8 +93,6 @@ final class BbTicketInterventionsSource extends SourcePluginBase {
         TicketInterventions::confirmationUrl($ticket, NULL, TRUE),
       );
     }
-    $cache = new CacheableMetadata();
-    $this->moduleHandler->alter('bb_ticket_actions', $items, $ticket, $cache);
     $build['edit'] = $this->editButton($ticket);
     if ($items !== []) {
       $build['more'] = [
@@ -96,6 +114,37 @@ final class BbTicketInterventionsSource extends SourcePluginBase {
       ->addCacheTags(['og_membership_list', 'bb_run_list'])
       ->applyTo($build);
     return $build;
+  }
+
+  /**
+   * The ticket page's local actions the visitor may open, as menu items.
+   *
+   * @param \Drupal\Core\Cache\CacheableMetadata $cache
+   *   Collects what the items depend on.
+   *
+   * @return list<array<string, mixed>>
+   *   The `action_menu` items.
+   */
+  private function localActionItems(CacheableMetadata $cache): array {
+    // Their route parameters come from the current route.
+    if ($this->routeMatch->getRouteName() !== 'entity.bb_ticket.canonical') {
+      return [];
+    }
+    $links = $this->localActions->getActionsForRoute('entity.bb_ticket.canonical');
+    $cache->addCacheableDependency(CacheableMetadata::createFromRenderArray($links));
+    $items = [];
+    foreach (Element::children($links, TRUE) as $key) {
+      $link = $links[$key];
+      if (!$link['#access']->isAllowed()) {
+        continue;
+      }
+      $items[] = [
+        'label' => (string) $link['#link']['title'],
+        'url' => $link['#link']['url']->toString(),
+        'attributes' => $link['#link']['localized_options']['attributes'] ?? [],
+      ];
+    }
+    return $items;
   }
 
   /**

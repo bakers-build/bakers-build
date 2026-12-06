@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\bb_addon\Controller;
 
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Template\Attribute;
 use Drupal\bb_addon\AddonOverlayUrls;
@@ -46,6 +48,15 @@ final class TicketAddonsController implements ContainerInjectionInterface {
       $container->get('plugin.manager.island'),
       $container->get('bb_addon.island_host'),
     );
+  }
+
+  /**
+   * Allows the card only for a ticket whose runner runs an addon.
+   */
+  public function access(BbTicketInterface $bb_ticket): AccessResultInterface {
+    return AccessResult::allowedIf($this->repository->forTicket($bb_ticket) !== [])
+      ->addCacheableDependency($bb_ticket)
+      ->addCacheTags(['bb_addon_list']);
   }
 
   /**
