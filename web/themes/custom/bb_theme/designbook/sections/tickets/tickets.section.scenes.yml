@@ -1650,48 +1650,6 @@ scenes:
                               layout: plain
                               items:
                                 - cells:
-                                    label: { kind: text, value: 'Type', emphasis: faint }
-                                    value:
-                                      kind: picker
-                                      label: 'Type'
-                                      picker_id: meta-type
-                                      value_labels: ['Feature']
-                                      options:
-                                        - { value: '1', label: 'Feature', selected: true }
-                                        - { value: '2', label: 'Bug', selected: false }
-                                        - { value: '3', label: 'Chore', selected: false }
-                                - cells:
-                                    label: { kind: text, value: 'Priority', emphasis: faint }
-                                    value:
-                                      kind: picker
-                                      label: 'Priority'
-                                      picker_id: meta-priority
-                                      value_labels: ['Medium']
-                                      options:
-                                        - { value: '1', label: 'Low', selected: false }
-                                        - { value: '2', label: 'Medium', selected: true }
-                                        - { value: '3', label: 'High', selected: false }
-                                - cells:
-                                    label: { kind: text, value: 'Labels', emphasis: faint }
-                                    value:
-                                      kind: picker
-                                      label: 'Labels'
-                                      picker_id: meta-labels
-                                      multiple: true
-                                      selected_chips: true
-                                      value_labels: ['backend', 'designbook']
-                                      selected:
-                                        - { value: '1', label: 'backend' }
-                                        - { value: '2', label: 'designbook' }
-                                      options:
-                                        - { value: '1', label: 'backend', selected: true }
-                                        - { value: '2', label: 'designbook', selected: true }
-                                        - { value: '3', label: 'ui', selected: false }
-                          - component: bb_theme:list
-                            props:
-                              layout: plain
-                              items:
-                                - cells:
                                     label: { kind: text, value: 'Runner', emphasis: faint }
                                     value:
                                       kind: picker
@@ -1711,6 +1669,33 @@ scenes:
                                       options:
                                         - { value: '1', label: 'ddev-drupal', selected: true }
                                         - { value: '2', label: 'designbook', selected: false }
+                                - cells:
+                                    label: { kind: text, value: 'Labels', emphasis: faint }
+                                    value:
+                                      kind: picker
+                                      label: 'Labels'
+                                      picker_id: meta-labels
+                                      multiple: true
+                                      selected_chips: true
+                                      value_labels: ['backend', 'designbook']
+                                      selected:
+                                        - { value: '1', label: 'backend' }
+                                        - { value: '2', label: 'designbook' }
+                                      options:
+                                        - { value: '1', label: 'backend', selected: true }
+                                        - { value: '2', label: 'designbook', selected: true }
+                                        - { value: '3', label: 'ui', selected: false }
+                                - cells:
+                                    label: { kind: text, value: 'Priority', emphasis: faint }
+                                    value:
+                                      kind: picker
+                                      label: 'Priority'
+                                      picker_id: meta-priority
+                                      value_labels: ['Medium']
+                                      options:
+                                        - { value: '1', label: 'Low', selected: false }
+                                        - { value: '2', label: 'Medium', selected: true }
+                                        - { value: '3', label: 'High', selected: false }
                           - component: bb_theme:list
                             props:
                               layout: plain
