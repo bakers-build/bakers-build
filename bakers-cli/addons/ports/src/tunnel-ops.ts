@@ -83,6 +83,7 @@ function validateTransportOutput(
       hostname: r.hostname,
       url: r.url,
       data: r.data,
+      access: r.access,
       desired: r.desired,
       applied: r.applied,
       error: r.error,
@@ -246,6 +247,8 @@ export async function bringUp(
       insecureTls: rule.insecureTls,
       direct: rule.direct,
       data: existing?.data,
+      // Same credentials for the same route across every `up`, origin changes included.
+      access: existing?.access,
       url: originUnchanged ? existing.url : undefined,
       desired: 'present',
       applied: 'pending',
@@ -272,7 +275,14 @@ export async function bringUp(
     // optimistically from the desired state written above.
     const at =
       applied.url ?? (applied.hostname ? `https://${applied.hostname}` : '');
-    return { ok: true, message: `shared at ${at}`, hostname: applied.hostname };
+    const access = applied.access
+      ? ` (user ${applied.access.user}, password ${applied.access.password})`
+      : '';
+    return {
+      ok: true,
+      message: `shared at ${at}${access}`,
+      hostname: applied.hostname,
+    };
   });
 }
 

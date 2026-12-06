@@ -26,6 +26,8 @@ function fakeTransport(
     zone?: string | undefined;
     onReconcile?: (records: readonly TunnelDesiredRecord[]) => void;
     failNext?: boolean;
+    /** Grant credentials like frp does: keep a carried `access`, else mint one. */
+    grantAccess?: boolean;
   } = {},
 ): PortsTransport & { reconcileCalls: number } {
   const transport = {
@@ -57,6 +59,14 @@ function fakeTransport(
                 applied: 'applied' as const,
                 error: undefined,
                 url: `https://${r.hostname}`,
+                ...(opts.grantAccess
+                  ? {
+                      access: r.access ?? {
+                        user: 'preview',
+                        password: `pw-${transport.reconcileCalls}`,
+                      },
+                    }
+                  : {}),
               }
             : r,
         )
@@ -235,6 +245,42 @@ describe('bringUp / takeDown / reap orchestration', () => {
     );
     expect(second.ok).toBe(true);
     expect(transport.reconcileCalls).toBe(2);
+  });
+
+  it('bringUp reports the credentials a transport grants next to the URL', async () => {
+    const deps = fakeDeps();
+    const transport = fakeTransport({ grantAccess: true });
+    const result = await bringUp(
+      { key: 'docs', service: 'http://127.0.0.1:4173' },
+      ctxFor('/wt/pynq-42', 'pynq-42', transport),
+      deps,
+    );
+    expect(result.message).toBe(
+      'shared at https://pynq-42-docs.preview.example (user preview, password pw-1)',
+    );
+  });
+
+  it('bringUp carries stored credentials into the next reconcile, also when the origin changed', async () => {
+    const deps = fakeDeps();
+    const transport = fakeTransport({ grantAccess: true });
+    const ctx = ctxFor('/wt/pynq-42', 'pynq-42', transport);
+    await bringUp({ key: 'docs', service: 'http://127.0.0.1:4173' }, ctx, deps);
+    const second = await bringUp(
+      { key: 'docs', service: 'http://127.0.0.1:5173' },
+      ctx,
+      deps,
+    );
+    expect(second.message).toContain('password pw-1');
+  });
+
+  it('bringUp without granted credentials reports the bare URL', async () => {
+    const deps = fakeDeps();
+    const result = await bringUp(
+      { key: 'docs', service: 'http://127.0.0.1:4173' },
+      ctxFor('/wt/pynq-42', 'pynq-42', fakeTransport()),
+      deps,
+    );
+    expect(result.message).toBe('shared at https://pynq-42-docs.preview.example');
   });
 
   it('recordMatchesRule sees a changed direct origin', () => {

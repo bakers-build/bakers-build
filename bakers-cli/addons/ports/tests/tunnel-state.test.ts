@@ -118,6 +118,37 @@ describe('readMachineTunnelState', () => {
     });
   });
 
+  it('keeps preview access credentials through a round-trip', async () => {
+    const deps = fakeDeps();
+    const withAccess = record({
+      access: { user: 'preview', password: 'p4ssw0rd-example' },
+    });
+    await writeMachineTunnelState(
+      '/home/.bakers',
+      { schemaVersion: 2, ...IDENTITY, records: [withAccess] },
+      deps,
+    );
+    const result = await readMachineTunnelState('/home/.bakers', deps);
+    expect(result).toMatchObject({ ok: true, state: { records: [withAccess] } });
+  });
+
+  it.each([
+    ['a string', 'preview:secret'],
+    ['a missing password', { user: 'preview' }],
+    ['an empty password', { user: 'preview', password: '' }],
+    ['an extra field', { user: 'preview', password: 'x', realm: 'r' }],
+  ])('rejects access given as %s as malformed', async (_label, access) => {
+    const deps = fakeDeps({
+      '/home/.bakers/tunnels.json': JSON.stringify({
+        schemaVersion: 2,
+        ...IDENTITY,
+        records: [{ ...record(), access }],
+      }),
+    });
+    const result = await readMachineTunnelState('/home/.bakers', deps);
+    expect(result).toMatchObject({ ok: false, reason: 'malformed' });
+  });
+
   it('rejects a non-string direct origin as malformed', async () => {
     const deps = fakeDeps({
       '/home/.bakers/tunnels.json': JSON.stringify({
