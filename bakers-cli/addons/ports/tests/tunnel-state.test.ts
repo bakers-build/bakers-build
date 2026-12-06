@@ -129,7 +129,10 @@ describe('readMachineTunnelState', () => {
       deps,
     );
     const result = await readMachineTunnelState('/home/.bakers', deps);
-    expect(result).toMatchObject({ ok: true, state: { records: [withAccess] } });
+    expect(result).toMatchObject({
+      ok: true,
+      state: { records: [withAccess] },
+    });
   });
 
   it.each([

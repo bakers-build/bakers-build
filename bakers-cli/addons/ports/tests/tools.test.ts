@@ -133,7 +133,10 @@ describe('ports tools', () => {
     });
     await tools.ports_up!(request({ service: 'web' }, 'BB-7'));
     const status = JSON.parse((await tools.ports_status!(request({}))).text);
-    expect(status[0]).toMatchObject({ user: 'preview', password: 'pw-example' });
+    expect(status[0]).toMatchObject({
+      user: 'preview',
+      password: 'pw-example',
+    });
   });
 
   it('fails naming the cause when the transport cannot load', async () => {

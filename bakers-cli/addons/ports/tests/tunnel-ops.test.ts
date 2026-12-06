@@ -280,7 +280,9 @@ describe('bringUp / takeDown / reap orchestration', () => {
       ctxFor('/wt/pynq-42', 'pynq-42', fakeTransport()),
       deps,
     );
-    expect(result.message).toBe('shared at https://pynq-42-docs.preview.example');
+    expect(result.message).toBe(
+      'shared at https://pynq-42-docs.preview.example',
+    );
   });
 
   it('recordMatchesRule sees a changed direct origin', () => {

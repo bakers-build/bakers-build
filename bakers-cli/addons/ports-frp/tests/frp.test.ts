@@ -806,7 +806,10 @@ describe('reconcileFrp preview protection', () => {
   it('gives every route its own credentials and writes them with the noindex header', async () => {
     const { deps, writes } = fakeWorld({ statusSequence: running });
     const result = await reconcileFrp(
-      [record(), record({ key: 'docs', hostname: 'bb-99-docs.preview.example' })],
+      [
+        record(),
+        record({ key: 'docs', hostname: 'bb-99-docs.preview.example' }),
+      ],
       baseCfg(),
       deps,
       noopCheckpoint,
@@ -825,7 +828,12 @@ describe('reconcileFrp preview protection', () => {
 
   it('keeps the credentials of a route across a repeated reconcile', async () => {
     const { deps, writes } = fakeWorld({ statusSequence: running });
-    const first = await reconcileFrp([record()], baseCfg(), deps, noopCheckpoint);
+    const first = await reconcileFrp(
+      [record()],
+      baseCfg(),
+      deps,
+      noopCheckpoint,
+    );
     const second = await reconcileFrp(
       first.records,
       baseCfg(),
@@ -886,7 +894,12 @@ describe('reconcileFrp preview protection', () => {
 
   it('keeps freshly minted credentials when the reload fails, so a retry reuses them', async () => {
     const { deps } = fakeWorld({ reload: 'fail' });
-    const failed = await reconcileFrp([record()], baseCfg(), deps, noopCheckpoint);
+    const failed = await reconcileFrp(
+      [record()],
+      baseCfg(),
+      deps,
+      noopCheckpoint,
+    );
     expect(failed.ok).toBe(false);
     const retry = await reconcileFrp(
       failed.records,
@@ -929,14 +942,15 @@ describe('validateSettings', () => {
     );
   });
 
-  it.each([['docs'], ['Docs!'], [[42]]])(
-    'rejects public given as %j',
-    (value) => {
-      expect(() => validateSettings({ ...valid, public: value })).toThrow(
-        /public/,
-      );
-    },
-  );
+  it.each([
+    ['docs'],
+    ['Docs!'],
+    [[42]],
+  ])('rejects public given as %j', (value) => {
+    expect(() => validateSettings({ ...valid, public: value })).toThrow(
+      /public/,
+    );
+  });
 });
 
 describe('docs/addons/ports-frp.md › Set up', () => {
