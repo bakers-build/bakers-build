@@ -132,7 +132,7 @@ When('I choose {string} in the dialog', async ({ page }, name: string) => {
 });
 
 When('I close the dialog with its close button', async ({ page }) => {
-  const dialog = page.locator('#bakers-overlay dialog');
+  const dialog = page.locator('#bakers-overlay > dialog');
   await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await expect(dialog).toBeHidden();
 });
