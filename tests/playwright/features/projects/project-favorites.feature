@@ -51,3 +51,24 @@ Feature: Favorite projects in the navigation rail
     And I click the rail entry "My work"
     And I click the rail entry "Projects"
     Then the rail disclosure "bakers.build Platform sub-navigation" is expanded
+
+  Scenario: The collapsed rail hides the opened favorites and keeps them open
+    Given the account "fixture-favorites" has the favorite project "bakers.build Platform"
+    When I visit the "Projects" listing
+    And I toggle the rail disclosure "bakers.build Platform sub-navigation"
+    Then the rail lists the Tickets of the favorite "bakers.build Platform"
+    When I remember the stored rail disclosures
+    And I click the sidebar collapse toggle
+    Then the navigation rail is collapsed
+    And the collapsed rail shows no sub-navigation
+    When I click the collapsed rail destination "My work"
+    Then the collapsed rail shows no sub-navigation
+    When I reload the page
+    Then the collapsed rail shows no sub-navigation
+    When I reload the page before Alpine starts
+    Then the collapsed rail shows no sub-navigation
+    When I reload the page
+    And I click the sidebar collapse toggle
+    Then the rail disclosure "bakers.build Platform sub-navigation" is expanded
+    And the rail lists the favorite "bakers.build Platform" under Projects
+    And the stored rail disclosures are unchanged
