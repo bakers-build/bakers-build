@@ -143,7 +143,7 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   }
 
   /**
-   * The sub-line leads with the ticket's state as a badge, by its label.
+   * The sub-line leads with the ticket's state as a large pill, by its label.
    */
   public function testSublineLeadsWithTheStateBadge(): void {
     $ticket = $this->createTicket();
@@ -154,7 +154,8 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
     $state = (string) $ticket->getState()->getLabel();
     self::assertNotSame('', $state);
     self::assertSame($state, $first['#props']['label']);
-    self::assertTrue($first['#props']['dot']);
+    self::assertSame('lg', $first['#props']['size']);
+    self::assertSame('status-prepare', $first['#props']['icon'], 'A new ticket is in the prepare phase.');
     self::assertSame(0, strpos($this->headerDescription($ticket), $state), 'The sub-line starts with the state.');
     self::assertStringNotContainsString('bb_work', $this->headerDescription($ticket));
   }

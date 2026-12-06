@@ -1,42 +1,77 @@
 # `plain` as an inspector's property rows: a single-value picker, a multi-value
 # picker (chips first, then the round plus that adds one), plain text and mono.
-component: "bb_theme:list"
-name: "Plain properties"
+component: bb_theme:list
+name: Plain properties
 props:
-  layout: "plain"
+  layout: plain
   items:
     - cells:
-        label: { kind: "text", value: "Assignee", emphasis: "faint" }
+        label:
+          kind: text
+          value: Assignee
+          emphasis: faint
         value:
-          kind: "picker"
-          label: "Assignee"
-          picker_id: "story-list-plain-assignee"
+          kind: picker
+          bare: true
+          label: Assignee
+          picker_id: story-list-plain-assignee
           clearable: true
-          clear_label: "Unassigned"
-          value_labels: ["Christian Wiedemann"]
+          clear_label: Unassigned
+          value_labels:
+            - Christian Wiedemann
           options:
-            - { value: "1", label: "Maya Lindqvist", selected: false }
-            - { value: "2", label: "Jonas Weber", selected: false }
-            - { value: "3", label: "Christian Wiedemann", selected: true }
+            - value: '1'
+              label: Maya Lindqvist
+              selected: false
+            - value: '2'
+              label: Jonas Weber
+              selected: false
+            - value: '3'
+              label: Christian Wiedemann
+              selected: true
     - cells:
-        label: { kind: "text", value: "Labels", emphasis: "faint" }
+        label:
+          kind: text
+          value: Labels
+          emphasis: faint
         value:
-          kind: "picker"
-          label: "Labels"
-          picker_id: "story-list-plain-labels"
+          kind: picker
+          bare: true
+          label: Labels
+          picker_id: story-list-plain-labels
           multiple: true
           selected_chips: true
-          value_labels: ["backend", "designbook"]
+          value_labels:
+            - backend
+            - designbook
           selected:
-            - { value: "1", label: "backend" }
-            - { value: "2", label: "designbook" }
+            - value: '1'
+              label: backend
+            - value: '2'
+              label: designbook
           options:
-            - { value: "1", label: "backend", selected: true }
-            - { value: "2", label: "designbook", selected: true }
-            - { value: "3", label: "frontend", selected: false }
+            - value: '1'
+              label: backend
+              selected: true
+            - value: '2'
+              label: designbook
+              selected: true
+            - value: '3'
+              label: frontend
+              selected: false
     - cells:
-        label: { kind: "text", value: "Estimate", emphasis: "faint" }
-        value: { kind: "text", value: "4h" }
+        label:
+          kind: text
+          value: Estimate
+          emphasis: faint
+        value:
+          kind: text
+          value: 4h
     - cells:
-        label: { kind: "text", value: "Branch", emphasis: "faint" }
-        value: { kind: "mono", value: "bakers/bb-142-designbook" }
+        label:
+          kind: text
+          value: Branch
+          emphasis: faint
+        value:
+          kind: mono
+          value: bakers/bb-142-designbook

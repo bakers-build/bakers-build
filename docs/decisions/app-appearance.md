@@ -44,7 +44,7 @@ The CSS name is `--color-<token>`. The values were exported from Figma on 2026-1
 | state-attention-tint | #FCEFC0 | #4A3B10 |
 | state-attention-ink | #5A4500 | #F8DE7A |
 | **state-attention-mark** (new) | #8F6B00 | #F3CE3A |
-| state-running | #8A7860 | #A8977E |
+| state-running | #718F39 | #BFE07A |
 | state-running-tint | #EFE9DE | #3A2E20 |
 | state-running-ink | #3D3224 | #E3D6C1 |
 | state-unassigned | #C8432F | #E8644E |
@@ -101,7 +101,7 @@ I measured every text and background pair in both Figma boards. Light has 28 pai
 | `state-ink` on `state-done` | 10.6:1 | 12.6:1 | 4.5:1 |
 | `control-border` on `surface` | 4.1:1 | 4.2:1 | 3:1 |
 | `state-attention-mark` on `surface-2` | 4.1:1 | 10.3:1 | 3:1 |
-| `state-running` on `surface-2` | 3.5:1 | 5.6:1 | 3:1 |
+| `state-running` on `surface-2` | 3.1:1 | 10.6:1 | 3:1 |
 | `state-unassigned` on `surface-2` | 4.0:1 | 4.8:1 | 3:1 |
 | `state-attention` on `surface` (dot) | **1.5:1** | 11.2:1 | 3:1 |
 

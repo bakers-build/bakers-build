@@ -1539,11 +1539,19 @@ scenes:
                               - label: Tickets
                                 url: /project/bakers-platform/tickets
                               - label: BB-142
+                                mono: true
                       actions:
                         - component: bb_theme:button
                           props:
                             label: Edit
                             type: button
+                            variant: neutral
+                          slots:
+                            icon:
+                              - component: bb_theme:icon
+                                props:
+                                  name: pencil
+                                  size: sm
                         - component: bb_theme:action_menu
                           props:
                             label: More
@@ -1565,13 +1573,15 @@ scenes:
                         - component: bb_theme:badge
                           props:
                             label: Working
-                            tone: running
-                            dot: true
+                            tone: neutral
+                            icon: status-running
+                            size: lg
                         - component: bb_theme:badge
                           props:
                             label: Run running
                             tone: running
-                            icon: run
+                            dot: true
+                            plain: true
                             suffix: 12 min
                         - component: bb_theme:text
                           props:
@@ -1628,6 +1638,9 @@ scenes:
                                       picker_id: meta-assignee
                                       bare: true
                                       value_labels: ['Maya Lindqvist']
+                                      values: ['1']
+                                      value_markups:
+                                        '1': { variant: compact, size: sm, display_name: 'Maya Lindqvist', initials: ML, color: running }
                                       options:
                                         - { value: '1', label: 'Maya Lindqvist', selected: true }
                                         - { value: '2', label: 'Jonas Weber', selected: false }
@@ -1642,6 +1655,9 @@ scenes:
                                       multiple: true
                                       selected_chips: true
                                       value_labels: ['Jonas Weber']
+                                      values: ['1']
+                                      value_markups:
+                                        '1': { variant: compact, size: sm, display_name: 'Jonas Weber', initials: JW, color: lease }
                                       selected:
                                         - { value: '1', label: 'Jonas Weber' }
                                       options:

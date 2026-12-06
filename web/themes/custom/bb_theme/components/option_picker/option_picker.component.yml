@@ -6,28 +6,28 @@ group: Action
 description: >-
   A trigger plus an option_list popover, in three variants over ONE component.
   facet is a labeled, full-width list filter. field is the PROPERTY PILL of an
-  add or edit surface — a small rounded chip of icon plus text in the
-  form's pills row beneath the text lines — which carries hidden inputs and writes
-  when the form does; inline makes the displayed value itself the trigger and
-  writes on pick, because for a reversible field the pick IS the write. They are
-  one component deliberately: the dialog pattern and the inline pattern have to
-  be one agreed pattern rather than two that happen to look alike. The pill
-  renders BOTH the field name and the value once one is set — "Runner ·
-  cw-framework" — and the field name alone when nothing is: it used to swap one
-  string for the other, and a bare value cannot be told apart from the field's
-  own name, so a pill reading "backend, ui" could as easily have been a field
-  called that. The inline variant does not repeat the field name, because it
-  sits in a labelled meta_row and the same word twice on one line reads as two
-  fields. SEVERAL selected values render as the first value plus a +N count,
-  which is what fits a 28px pill without wrapping the row it sits in; the panel
-  is left to option_list, which already owns multi-select properly, so nothing
-  of it is duplicated here. An OVER-LONG value is bounded and truncated so one
-  long term cannot stretch a pill row off the surface, and its full text stays
-  reachable in the title attribute and in the state-carrying aria-label, while
-  the panel may grow with its content up to a ceiling so a long term is legible
-  where it is actually chosen. Each of those three is a second-iteration change
-  (C17, C18, C19), made after the human read the rendered screens; this is the
-  one pre-existing component the no-modification boundary was lifted for. The
+  add or edit surface — a small rounded chip of icon plus text in the form's
+  pills row beneath the text lines — which carries hidden inputs and writes when
+  the form does; inline makes the displayed value itself the trigger and writes
+  on pick, because for a reversible field the pick IS the write. They are one
+  component deliberately: the dialog pattern and the inline pattern have to be
+  one agreed pattern rather than two that happen to look alike. The pill renders
+  BOTH the field name and the value once one is set — "Runner · cw-framework" —
+  and the field name alone when nothing is: it used to swap one string for the
+  other, and a bare value cannot be told apart from the field's own name, so a
+  pill reading "backend, ui" could as easily have been a field called that. The
+  inline variant does not repeat the field name, because it sits in a labelled
+  meta_row and the same word twice on one line reads as two fields. SEVERAL
+  selected values render as the first value plus a +N count, which is what fits
+  a 28px pill without wrapping the row it sits in; the panel is left to
+  option_list, which already owns multi-select properly, so nothing of it is
+  duplicated here. An OVER-LONG value is bounded and truncated so one long term
+  cannot stretch a pill row off the surface, and its full text stays reachable
+  in the title attribute and in the state-carrying aria-label, while the panel
+  may grow with its content up to a ceiling so a long term is legible where it
+  is actually chosen. Each of those three is a second-iteration change (C17,
+  C18, C19), made after the human read the rendered screens; this is the one
+  pre-existing component the no-modification boundary was lifted for. The
   control carries a state-carrying aria-label in both variants, because the
   surface has no visible labels and the accessible name is therefore the only
   name the control has. role=combobox plus aria-haspopup=listbox say what the
@@ -82,9 +82,9 @@ props:
       title: Accessible name
       description: >-
         The state-carrying accessible name, in the form "Change runner.
-        Currently no runner is set." Rendered for both variants, because with
-        no visible label this is the only name the control has. Derived from
-        label and value_label when omitted, so it is never empty.
+        Currently no runner is set." Rendered for both variants, because with no
+        visible label this is the only name the control has. Derived from label
+        and value_label when omitted, so it is never empty.
     icon:
       type: string
       title: Leading icon
@@ -112,15 +112,17 @@ props:
       description: >-
         The inline variant without a control border, background or icon: the
         value and a chevron, a plus without a ring beside chips. For a rail
-        whose label column already says the value is a property. Ignored
-        outside the inline variant.
+        whose label column already says the value is a property. Ignored outside
+        the inline variant.
     value_markups:
       type: object
       title: Value markups
       description: >-
         Rendered values keyed by value, such as a person's avatar and name. A
         bare trigger and its chips show them in place of the label; the label
-        stays the accessible name and the title.
+        stays the accessible name and the title. An entry may instead be a
+        mapping of `bb_theme:person` props (it has a `display_name`), which
+        renders that person: a story cannot pass rendered markup.
     open:
       type: boolean
       title: Panel open
@@ -201,11 +203,11 @@ props:
         - saved
         - refused
       description: >-
-        The last write as a state, rendered with save-status at the start of
-        the status region: a spinner while saving, a check once saved, an error
-        mark when refused. `status` stays the visible text after it, so a
-        refusal names its reason; `refused` marks the field invalid as
-        `invalid` does. Omitted, the region shows `status` alone.
+        The last write as a state, rendered with save-status at the start of the
+        status region: a spinner while saving, a check once saved, an error mark
+        when refused. `status` stays the visible text after it, so a refusal
+        names its reason; `refused` marks the field invalid as `invalid` does.
+        Omitted, the region shows `status` alone.
     search_url:
       type: string
       title: Server search URL
@@ -260,8 +262,8 @@ variants:
     title: Field
     description: >-
       The property pill of an add or edit surface — a rounded outline chip of
-      icon plus text in the form's pills row, carrying hidden inputs; the value is
-      written when the form is submitted.
+      icon plus text in the form's pills row, carrying hidden inputs; the value
+      is written when the form is submitted.
   inline:
     title: Inline
     description: >-

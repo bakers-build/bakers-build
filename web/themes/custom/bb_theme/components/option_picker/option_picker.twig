@@ -277,6 +277,7 @@
   <span data-option-picker-chips class="contents" {%- if chip_items is empty %} hidden{% endif %}>
     {%- for item in chip_items %}
     {%- set markup = markups[item.value]|default(null) %}
+    {%- if markup.display_name is defined %}{% set markup = include('bb_theme:person', markup, with_context = false) %}{% endif %}
     <span data-option-picker-chip data-value="{{ item.value }}" class="inline-flex items-center gap-inline-xs h-6 max-w-40 {{ markup ? 'min-w-0' : 'px-1.5 rounded-full border border-control-border bg-app text-meta' }}">
       <span class="min-w-0 truncate" title="{{ item.label }}">{{ markup ?: item.label }}</span>
       <button type="button"
@@ -313,7 +314,10 @@
     {%- if has_value and not use_chips %}<span data-picker-part="separator" class="shrink-0 text-text-faint" aria-hidden="true">·</span>{% endif %}
     {%- endif %}
     {%- if has_value and not use_chips %}
-    <span data-picker-part="value" class="min-w-0 truncate {{ value_bound }}">{{ markups[values|default([])|first]|default(first_value) }}</span>
+    {#- A person-props entry (a story cannot pass rendered markup) renders as `bb_theme:person`, as the live compact view mode does. #}
+    {%- set value_markup = markups[values|default([])|first]|default(null) %}
+    {%- if value_markup.display_name is defined %}{% set value_markup = include('bb_theme:person', value_markup, with_context = false) %}{% endif %}
+    <span data-picker-part="value" class="min-w-0 truncate {{ value_bound }}">{{ value_markup|default(first_value) }}</span>
     {%- if value_count > 1 %}<span data-picker-part="more" class="shrink-0 text-text-light">+{{ value_count - 1 }}</span>{% endif %}
     {%- elseif not has_value and not use_chips and (is_inline or is_facet or field_name is empty) %}
     <span data-picker-part="value" class="min-w-0 truncate text-text-light {{ value_bound }}">{{ is_facet ? 'Any' : (field_name is not empty ? field_name : '—') }}</span>

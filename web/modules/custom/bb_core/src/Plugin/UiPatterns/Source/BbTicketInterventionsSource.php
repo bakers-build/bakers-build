@@ -179,6 +179,13 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
         'variant' => 'neutral',
         'attributes' => new Attribute($item['attributes']),
       ],
+      '#slots' => [
+        'icon' => [
+          '#type' => 'component',
+          '#component' => 'bb_theme:icon',
+          '#props' => ['name' => 'pencil', 'size' => 'sm'],
+        ],
+      ],
     ];
   }
 

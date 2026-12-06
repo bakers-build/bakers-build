@@ -46,6 +46,17 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
   protected DeploymentLookup $deploymentLookup;
 
   /**
+   * The state pill's icon per workflow phase.
+   */
+  private const array PHASE_ICONS = [
+    'prepare' => 'status-prepare',
+    'running' => 'status-running',
+    'review' => 'status-review',
+    'done' => 'status-done',
+    'cancelled' => 'x-circle',
+  ];
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
@@ -183,12 +194,15 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
       $parts[] = [
         '#type' => 'component',
         '#component' => 'bb_theme:badge',
-        '#props' => TicketStallReason::badge($stall, $ticket->getFrozenAt()),
+        '#props' => ['size' => 'lg'] + TicketStallReason::badge($stall, $ticket->getFrozenAt()),
       ];
     }
     $runs = \Drupal::service('bb_core.ticket_run_summary')->forTicket($ticket->id());
     if ($runs !== NULL && $runs->count > 0) {
-      $parts[] = $runs->build();
+      // The run state qualifies the state pill: a dot and plain text.
+      $summary = $runs->build();
+      $summary['#props'] = ['dot' => TRUE, 'plain' => TRUE, 'icon' => ''] + $summary['#props'];
+      $parts[] = $summary;
     }
     $owner = $ticket->get('owner_user_id')->entity;
     if ($owner instanceof AccountInterface) {
@@ -212,7 +226,12 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
       $parts[] = [
         '#type' => 'component',
         '#component' => 'bb_theme:badge',
-        '#props' => ['label' => $label, 'tone' => 'neutral', 'dot' => TRUE],
+        '#props' => [
+          'label' => $label,
+          'tone' => 'neutral',
+          'size' => 'lg',
+          'icon' => self::PHASE_ICONS[$ticket->getBbPhase() ?? ''] ?? '',
+        ],
       ];
     }
     foreach (\Drupal::service('bb_core.deployment_lookup')->deployedEnvironments($ticket) as $environment) {

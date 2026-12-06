@@ -132,7 +132,7 @@ const LINKS = '[data-canvas-region="inspector"]';
 Then('the page header\'s breadcrumb ends with {string}', async ({ page }, last: string) => {
   const crumbs = page.locator(HEADER).getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem');
   // The crumb carries the separator before it.
-  await expect(crumbs.last()).toHaveText(new RegExp(`(^|›)\\s*${last}\\s*$`));
+  await expect(crumbs.last()).toHaveText(new RegExp(`(^|/)\\s*${last}\\s*$`));
   expect(await crumbs.count(), 'the trail names the project and its tickets first').toBeGreaterThan(1);
 });
 

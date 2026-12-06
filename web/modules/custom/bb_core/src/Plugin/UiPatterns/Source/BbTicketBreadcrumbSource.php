@@ -52,7 +52,9 @@ final class BbTicketBreadcrumbSource extends SourcePluginBase {
         'url' => Url::fromRoute('view.tickets.project_tickets', $parameters)->toString(),
       ];
     }
-    $items[] = ['label' => $ticket->getIdentifier() !== '' ? $ticket->getIdentifier() : (string) $ticket->label()];
+    $items[] = $ticket->getIdentifier() !== ''
+      ? ['label' => $ticket->getIdentifier(), 'mono' => TRUE]
+      : ['label' => (string) $ticket->label()];
     $build += [
       '#type' => 'component',
       '#component' => 'bb_theme:breadcrumb',

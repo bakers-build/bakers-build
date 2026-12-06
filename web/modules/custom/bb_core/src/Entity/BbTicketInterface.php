@@ -185,6 +185,15 @@ interface BbTicketInterface extends BbContentEntityInterface {
   public function getFrozenAt(): ?int;
 
   /**
+   * The general phase of this ticket, or NULL when its state has drifted.
+   *
+   * @return string|null
+   *   One of `TypeWorkflows::PHASES`, or NULL when the stored state is not
+   *   defined by the stored workflow.
+   */
+  public function getBbPhase(): ?string;
+
+  /**
    * Whether the ticket is finalised (transcript captured, wound up).
    */
   public function isClosed(): bool;
