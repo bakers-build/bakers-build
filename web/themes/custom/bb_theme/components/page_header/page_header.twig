@@ -97,7 +97,7 @@
         {#- A badge stands a stack's width from the next part; text parts sit closer. #}
         {#- On a phone the sub-line wraps as a row of whole parts with room between
             its lines, so a badge neither touches the next line nor breaks inside. #}
-        <p id="page-header-description" class="max-md:wrap-break-word md:truncate text-meta text-text-faint {{ has_subline ? 'md:*:me-inline-xs md:*:data-badge:me-stack max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-inline-xs' : '' }}"{% if description %} title="{{ description }}"{% endif %}>{{ has_subline ? subline_content : description }}</p>
+        <p id="page-header-description" class="max-md:wrap-break-word md:truncate text-meta text-text-faint {{ has_subline ? 'md:*:data-badge:me-stack max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-inline-xs' : '' }}"{% if description %} title="{{ description }}"{% endif %}>{{ has_subline ? subline_content : description }}</p>
       {% endif %}
     </div>
     </div>
