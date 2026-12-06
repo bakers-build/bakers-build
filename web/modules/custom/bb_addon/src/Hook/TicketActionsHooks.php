@@ -26,8 +26,8 @@ final class TicketActionsHooks {
   /**
    * Implements hook_bb_ticket_actions_alter().
    *
-   * Addons, when the ticket's runner runs any: the addons card on its own
-   * page, which every viewer of the ticket may open.
+   * Addons, when the ticket's runner runs any: the addons card in the
+   * overlay, its own page without JavaScript; every viewer may open it.
    *
    * @param array<int, array<string, mixed>> $items
    *   The `action_menu` items.
@@ -43,6 +43,7 @@ final class TicketActionsHooks {
       $items[] = [
         'label' => (string) $this->t('Addons'),
         'url' => AddonOverlayUrls::overlay($ticket)->toString(),
+        'attributes' => AddonOverlayUrls::dialogAttributes($ticket),
       ];
     }
   }

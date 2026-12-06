@@ -17,7 +17,7 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
     Then the ticket page offers no workflow step
     When I open "Cancel ticket"
     Then a dialog asks "Cancel"
-    When I choose "Keep the ticket" in the dialog
+    When I close the dialog with its close button
     Then the disposable ticket is in state "working"
     When I open "Cancel ticket"
     And I choose "Cancel ticket" in the dialog
@@ -31,7 +31,10 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
     When I open "Freeze ticket"
     Then a dialog asks "will not be claimed"
     And a dialog asks "active run is ended"
-    When I choose "Freeze ticket" in the dialog
+    When I choose "Cancel" in the dialog
+    Then the ticket page offers "Freeze ticket"
+    When I open "Freeze ticket"
+    And I choose "Freeze ticket" in the dialog
     Then the page says "is frozen"
     And the disposable run is "cancelled"
     And the page header names the stall "frozen"
@@ -66,7 +69,7 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
     Then the page heading is the disposable run title
     When I open "Cancel run"
     Then the dialog names the disposable run and that the conductor may start another run
-    And the dialog's first choice is "Keep the run"
+    And the dialog's first choice is "Cancel"
     When I choose "Cancel run" in the dialog
     Then the disposable run is "cancelled"
     And the disposable ticket is in state "working"

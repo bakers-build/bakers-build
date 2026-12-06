@@ -120,6 +120,8 @@ When("I open the ticket's Addons", async ({ page }) => {
   await menu.locator('summary').click();
   await menu.getByRole('menuitem', { name: 'Addons', exact: true }).click();
   await expect(card(page)).toBeVisible();
+  // With JavaScript the card opens in the overlay, as the menu's other items.
+  await expect(page.locator('#bakers-overlay dialog [data-addons-card]')).toBeVisible();
   // The shared conductor can run other addons (the overview probe), whose tab
   // may come first; every assertion here is about Ports.
   const ports = card(page).getByRole('link', { name: 'Ports', exact: true });

@@ -131,6 +131,12 @@ When('I choose {string} in the dialog', async ({ page }, name: string) => {
   await expect(dialog).toBeHidden();
 });
 
+When('I close the dialog with its close button', async ({ page }) => {
+  const dialog = page.locator('#bakers-overlay dialog');
+  await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(dialog).toBeHidden();
+});
+
 Then('the confirmation is a page of its own', async ({ page }) => {
   await expect(page).toHaveURL(/\/action\?/);
   await expect(page.locator('#bakers-overlay dialog')).toHaveCount(0);
