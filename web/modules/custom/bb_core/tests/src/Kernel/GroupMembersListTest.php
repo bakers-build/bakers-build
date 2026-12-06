@@ -180,14 +180,19 @@ final class GroupMembersListTest extends KernelTestBase {
   }
 
   /**
-   * A team roster row is one link to the member's page and holds no control.
+   * A team roster row links to the member's page and carries its controls.
+   *
+   * The name opens the member's page; the role pick and Remove act right on
+   * the row, so a lead need not open the page to manage the crew.
    */
-  public function testTeamRosterRowIsOneLinkToTheMemberPage(): void {
-    $item = new Crawler($this->itemNaming($this->itemsOf($this->renderFace('team', $this->team)), 'rosa'));
+  public function testTeamRosterRowLinksToTheMemberPageAndOffersItsControls(): void {
+    $html = $this->itemNaming($this->itemsOf($this->renderFace('team', $this->team)), 'rosa');
+    $item = new Crawler($html);
+    $uid = (int) $this->rosa->id();
 
-    self::assertCount(1, $item->filter('a[href]'), 'one link');
-    self::assertStringEndsWith('/team/' . $this->team->id() . '/members/' . $this->rosa->id(), (string) $item->filter('a')->attr('href'));
-    self::assertCount(0, $item->filter('button, input[type="submit"]'), 'no control');
+    self::assertStringEndsWith('/team/' . $this->team->id() . '/members/' . $uid, (string) $item->filter('[data-cell="name"] a')->attr('href'));
+    self::assertStringContainsString('name="member_role_' . $uid . '"', $html, 'the role pick is on the row');
+    self::assertStringContainsString('name="remove_member_' . $uid . '"', $html, 'Remove is on the row');
   }
 
   /**

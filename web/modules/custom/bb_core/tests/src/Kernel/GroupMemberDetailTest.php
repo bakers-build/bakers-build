@@ -108,9 +108,9 @@ final class GroupMemberDetailTest extends KernelTestBase {
   }
 
   /**
-   * Every roster row is one link to its member's page, with no control.
+   * Every roster row's name links to its member's page.
    */
-  public function testRosterRowsAreOneLinkEach(): void {
+  public function testRosterRowsLinkToTheMemberPage(): void {
     $this->setCurrentUser($this->lead);
     $page = new Crawler($this->renderFace());
 
@@ -118,11 +118,10 @@ final class GroupMemberDetailTest extends KernelTestBase {
     self::assertGreaterThan(0, $rows->count());
     foreach ($rows as $row) {
       $row = new Crawler($row);
-      self::assertCount(1, $row->filter('a[href]'), 'One link per row.');
-      self::assertCount(0, $row->filter('button, input[type="submit"]'), 'No control in a row.');
+      self::assertCount(1, $row->filter('[data-cell="name"] a[href]'), 'The name is the row\'s link.');
     }
     $rosa = $page->filter('li[data-list-item]')->reduce(static fn (Crawler $row): bool => str_contains($row->text(), 'rosa'));
-    self::assertStringEndsWith('/members/' . $this->rosa->id(), (string) $rosa->filter('a')->attr('href'));
+    self::assertStringEndsWith('/members/' . $this->rosa->id(), (string) $rosa->filter('[data-cell="name"] a')->attr('href'));
   }
 
   /**

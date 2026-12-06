@@ -344,7 +344,7 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
   }
 
   /**
-   * An expired invitation renders as expired and its detail stays revocable.
+   * An expired invitation renders as expired and stays revocable.
    */
   public function testExpiredInvitationRendersExpiredAndStaysRevocable(): void {
     $now = \Drupal::time()->getRequestTime();
@@ -357,12 +357,12 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     $tenancyInvite = $this->container->get('bb_core.workspace_invite');
     self::assertInstanceOf(WorkspaceInvite::class, $tenancyInvite);
 
-    $built = $tenancyInvite->inviteItems([$invite]);
+    $built = $tenancyInvite->inviteItems([$invite], TRUE);
 
     $state = $built['items'][0]['cells']['joined'];
     self::assertSame('Expired', $state['label']);
-    self::assertSame([], $built['controls'], 'the row carries no control');
-    self::assertTrue($invite->access('delete'), 'its detail still offers Revoke');
+    self::assertArrayHasKey('remove', $built['controls'][0], 'the revoke control is still offered');
+    self::assertSame([], $tenancyInvite->inviteItems([$invite])['controls'], 'none for a reader who may not write');
   }
 
   /**
@@ -431,9 +431,8 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     $invited = $row($page, 'waiting@example.com');
     self::assertStringStartsWith('Invited', trim($invited->filter('[data-cell="joined"]')->text()));
     self::assertNotSame('Invited', trim($invited->filter('[data-cell="joined"]')->text()), 'the invitation carries its date');
-    self::assertCount(1, $invited->filter('a[href]'), 'the row is one link');
-    self::assertMatchesRegularExpression('#/invite/\d+$#', (string) $invited->filter('a')->attr('href'), 'to the invitation');
-    self::assertCount(0, $invited->filter('button'), 'Revoke is on the invitation, not its row');
+    self::assertMatchesRegularExpression('#/invite/\d+$#', (string) $invited->filter('[data-cell="name"] a')->attr('href'), 'the name opens the invitation');
+    self::assertCount(1, $invited->filter('[aria-label="Revoke invitation for waiting@example.com"], [title="Revoke invitation for waiting@example.com"]'), 'the row carries its revoke');
   }
 
   /**

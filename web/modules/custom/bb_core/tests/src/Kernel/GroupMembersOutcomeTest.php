@@ -241,14 +241,14 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
   }
 
   /**
-   * The acting manager's own page offers Leave rather than Remove.
+   * The acting manager's own row and page offer Leave rather than Remove.
    */
   public function testTheOwnRowOffersLeave(): void {
     $lead = $this->createUser(['view bb_workspace', 'update any bb_workspace'], 'lena');
     self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
-    $page = function (UserInterface $member): Crawler {
+    $page = function (?UserInterface $member): Crawler {
       $this->enterRoute($this->workspace, $member);
       $form = $this->container->get('form_builder')->getForm(
         GroupMembersForm::class,
@@ -259,6 +259,9 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
 
     self::assertStringStartsWith('Leave Acme.', (string) $page($lead)->filter('#members-remove-' . $lead->id())->attr('aria-label'));
     self::assertStringStartsWith('Remove ada from Acme.', (string) $page($this->crew[0])->filter('#members-remove-' . $this->crew[0]->id())->attr('aria-label'));
+    $roster = $page(NULL);
+    self::assertStringStartsWith('Leave Acme.', (string) $roster->filter('#members-remove-' . $lead->id())->attr('aria-label'), 'the roster row offers Leave too');
+    self::assertStringStartsWith('Remove ada from Acme.', (string) $roster->filter('#members-remove-' . $this->crew[0]->id())->attr('aria-label'), 'and Remove on the others');
   }
 
   /**

@@ -35,9 +35,9 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * markup, so the pressed trigger is read from the request, not from
  * `getTriggeringElement()`, and `#required` is not used.
  *
- * On the roster each row is one link to its member's page; that page (its
- * route carries `{user}`) is the same island showing that member alone, with
- * the controls. One form owns every write of the face (role, remove with its
+ * On the roster each row's name links to its member's page and the row
+ * carries its controls; that page (its route carries `{user}`) is the same
+ * island showing that member alone. One form owns every write of the face (role, remove with its
  * confirmation, transfer, revoke), which is what keeps the island to one
  * POST target; the branching that costs lives in the write helpers. Adding
  * and inviting are dialogs of their own, opened from the page header.
@@ -156,7 +156,7 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
     $member = $data['member'] ?? NULL;
     $rows = is_int($member)
       ? $this->memberRows($group, $member, $may_write, $may_transfer, $tenancy)
-      : $this->rosterRows($group, $data['routes']['member'], $tenancy);
+      : $this->rosterRows($group, $data['routes']['member'], $may_write, $may_transfer, $tenancy);
     $form['roster'] = $this->listZone(
       $rows,
       $this->t('@group has no members yet.', ['@group' => $group->label()]),
@@ -253,24 +253,28 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
   }
 
   /**
-   * The roster: each row one link to its member's or invitation's page.
+   * The roster: each name links to its member's or invitation's page.
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $group
    *   The group.
    * @param array{0: string, 1: array<string, int|string>} $member_route
    *   The member page's route name and parameters.
+   * @param bool $may_write
+   *   Whether the acting account may change the crew.
+   * @param bool $may_transfer
+   *   Whether the acting account owns the group.
    * @param bool $tenancy
    *   Whether the group is the workspace, which lists invitations too.
    *
    * @return array{items: array<int, array<string, mixed>>, controls: array<int, array<string, array<string, mixed>>>}
-   *   The rows, without controls.
+   *   The rows and their controls.
    *
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function rosterRows(ContentEntityInterface $group, array $member_route, bool $tenancy): array {
+  private function rosterRows(ContentEntityInterface $group, array $member_route, bool $may_write, bool $may_transfer, bool $tenancy): array {
     $teams = $tenancy ? $this->membershipWriter->teamNamesByMember($group) : NULL;
     $memberships = array_values($this->membershipWriter->memberships($group));
-    $rows = $this->itemBuilder->items($memberships, $group, FALSE, FALSE, $teams, (int) $this->currentUser()->id());
+    $rows = $this->itemBuilder->items($memberships, $group, $may_write, $may_transfer, $teams, (int) $this->currentUser()->id());
     [$route, $parameters] = $member_route;
     $rows['items'] = self::linked($rows['items'], array_map(
       static fn ($membership): Url => Url::fromRoute($route, ['user' => $membership->getOwnerId()] + $parameters),
@@ -281,7 +285,7 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
     }
     // Invitations are rows of the same list, in the same newest-first order.
     $pending = array_values($this->tenancyInvite->pendingInvites($group));
-    $invites = $this->tenancyInvite->inviteItems($pending);
+    $invites = $this->tenancyInvite->inviteItems($pending, $may_write);
     // The invitation page is no member page: a boosted click inside this
     // island would re-render the island there, so it loads as a document.
     $invites['items'] = self::linked($invites['items'], array_map(static fn ($invite): Url => $invite->toUrl(), $pending), TRUE);
