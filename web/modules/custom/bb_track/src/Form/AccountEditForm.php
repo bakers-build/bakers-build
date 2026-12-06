@@ -60,20 +60,20 @@ final class AccountEditForm extends WrappedDialogFormBase {
   /**
    * The trigger opening this dialog for a new or an existing account.
    *
-   * An existing account's dialog returns to its detail, a new one's to the
-   * project's billing list.
+   * The dialog returns to $return when given; otherwise an existing account's
+   * returns to its detail, a new one's to the project's billing list.
    *
    * @return array<string, mixed>
    *   A button component.
    */
-  public static function trigger(BbProjectInterface $project, ?Account $billing_account, string $label, string $variant, bool $icon_only): array {
+  public static function trigger(BbProjectInterface $project, ?Account $billing_account, string $label, string $variant, bool $icon_only, ?Url $return = NULL): array {
     $parameters = ['bb_project' => $project->uuid()];
     $route = 'bb_track.account_add';
     if ($billing_account instanceof Account) {
       $route = 'bb_track.account_edit';
       $parameters['bb_track_account'] = $billing_account->id();
     }
-    $destination = ($billing_account instanceof Account ? $billing_account->toUrl() : Url::fromRoute('bb_track.account', ['bb_project' => $project->uuid()]))->toString();
+    $destination = ($return ?? ($billing_account instanceof Account ? $billing_account->toUrl() : Url::fromRoute('bb_track.account', ['bb_project' => $project->uuid()])))->toString();
     $url = static fn (array $query): Url => Url::fromRoute($route, $parameters, ['query' => $query]);
     $build = [
       '#type' => 'component',

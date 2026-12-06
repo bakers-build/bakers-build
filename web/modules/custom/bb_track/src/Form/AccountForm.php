@@ -8,6 +8,7 @@ use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Security\TrustedCallbackInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_track\Entity\Account;
@@ -75,6 +76,8 @@ final class AccountForm extends FormBase implements TrustedCallbackInterface {
         <=> [(int) !$b->get('is_default')->value, $b->label()];
     });
 
+    // A row's Edit returns to this list, not to the account's detail.
+    $list = Url::fromRoute('bb_track.account', ['bb_project' => $bb_project->uuid()]);
     $items = [];
     $form['controls'] = ['#tree' => FALSE];
     foreach ($active as $id => $billing_account) {
@@ -95,7 +98,7 @@ final class AccountForm extends FormBase implements TrustedCallbackInterface {
         'edit' => ['kind' => 'rendered'],
       ];
       $controls = [
-        'edit' => AccountEditForm::trigger($bb_project, $billing_account, (string) $this->t('Edit'), 'ghost', FALSE),
+        'edit' => AccountEditForm::trigger($bb_project, $billing_account, (string) $this->t('Edit'), 'ghost', FALSE, $list),
       ];
       if ($default) {
         $cells['default'] = [
