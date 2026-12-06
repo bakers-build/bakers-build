@@ -792,6 +792,14 @@ describe('ports up/down/status/reap through the conductor (AC5, AC6)', () => {
                       local: 'http://x',
                       url: 'https://u',
                     },
+                    {
+                      service: 'docs',
+                      status: 'applied',
+                      local: 'http://y',
+                      url: 'https://d',
+                      user: 'preview',
+                      password: 'pw',
+                    },
                   ]),
                 }
               : parsed.tool === 'ports_down'
@@ -821,7 +829,7 @@ describe('ports up/down/status/reap through the conductor (AC5, AC6)', () => {
         ticket: 'BB-7',
       });
       expect((await run(['status'], wt, home)).out).toBe(
-        'web\thttps://u\tapplied\n',
+        'web\thttps://u\tapplied\ndocs\thttps://d\tpreview:pw\tapplied\n',
       );
       expect(await run(['down', 'web'], wt, home)).toEqual({
         out: 'nothing to stop\n',

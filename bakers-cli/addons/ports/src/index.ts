@@ -532,6 +532,8 @@ export function registerPorts(program: Command, worktree: () => string): void {
         service: string;
         status: string;
         url?: string;
+        user?: string;
+        password?: string;
         error?: string;
         stale?: boolean;
       }[];
@@ -543,8 +545,9 @@ export function registerPorts(program: Command, worktree: () => string): void {
         const staleMark = r.stale
           ? ' stale (origin changed — run bakers ports up)'
           : '';
+        const access = r.user ? `\t${r.user}:${r.password}` : '';
         process.stdout.write(
-          `${r.service}\t${r.url ?? '-'}\t${r.status}${r.error ? ` (${r.error})` : ''}${staleMark}\n`,
+          `${r.service}\t${r.url ?? '-'}${access}\t${r.status}${r.error ? ` (${r.error})` : ''}${staleMark}\n`,
         );
         const notice = quickTunnelNotice(r.url);
         if (notice) process.stdout.write(`  (${notice})\n`);

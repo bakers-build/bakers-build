@@ -195,6 +195,9 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         ...(r.url || r.hostname
           ? { url: r.url ?? `https://${r.hostname}` }
           : {}),
+        ...(r.access
+          ? { user: r.access.user, password: r.access.password }
+          : {}),
         ...(r.error ? { error: r.error } : {}),
         ...(stale.has(r.key) ? { stale: true } : {}),
       }));
