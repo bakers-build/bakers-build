@@ -254,7 +254,8 @@
         Without it the name is derived from the label, for inert scenes. The
         accessible name keeps reading the label. `autosave`, `status` and
         `invalid` go to `option_picker` unchanged: the pick submits the form, and
-        the field says "Saved" or names the error. #}
+        the field says "Saved" or names the error. `save_state` goes there too,
+        only when set, and draws that answer as a save-status mark. #}
     {%- set field = c.name|default(c.label|lower) -%}
     {%- set spoken = c.label|lower -%}
     {%- set picked = c.value_labels|default([]) -%}
@@ -283,12 +284,15 @@
       searchable: c.searchable|default(false),
       selected_chips: c.selected_chips|default(false),
       selected: c.selected|default([]),
+      bare: c.bare|default(false),
+      values: c.values|default([]),
+      value_markups: c.value_markups|default({}),
       open: c.open|default(false),
       autosave: c.autosave|default(false),
       status: c.status|default(''),
       invalid: c.invalid|default(false),
       options: panel,
-    }, with_context = false) }}
+    }|merge(c.save_state ? { save_state: c.save_state } : {}), with_context = false) }}
   {%- elseif c.kind == 'masked' -%}
     {#- A VALUE THAT MUST NOT BE PRINTED. Normally no value reaches this template
         at all — masking happens upstream in the formatter that reads the field, so

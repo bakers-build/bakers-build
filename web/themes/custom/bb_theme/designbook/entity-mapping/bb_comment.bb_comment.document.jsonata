@@ -1,0 +1,22 @@
+(
+  $fields := $;
+  [
+    {
+      "component": "bb_theme:text",
+      "props": {
+        "as": "span",
+        "size": "meta",
+        "tone": "faint",
+        "text": $fields.author_name
+      }
+    },
+    {
+      "component": "bb_theme:rich-text",
+      "props": {
+        "clamp": true,
+        "clamp_lines": 5,
+        "body": $fields.body
+      }
+    }
+  ]
+)

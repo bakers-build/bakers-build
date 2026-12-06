@@ -234,8 +234,8 @@ ui_requirements: >
   any of` for labels). The list scene no longer composes `filter-bar` at all;
   the position indicator
 
-  sits in the summary's `meta` slot, right-aligned on the chip row. **Nothing is wired**: no
-  query, no URL writing,
+  sits in the summary's `meta` slot, right-aligned on the chip row. **Nothing is
+  wired**: no query, no URL writing,
 
   and no saved views — a filter set kept as a favouritable custom view is how
   the reference persists
@@ -1527,376 +1527,298 @@ scenes:
                 header:
                   - component: bb_theme:page_header
                     props:
-                      title: BB-142 · Add designbook entity view-mode for bb_ticket
-                      description: >-
-                        bakers.build Platform · Plan/Work/Review · assigned to
-                        Christian Wiedemann · created by Christian Wiedemann · 1
-                        month ago · cw · framework
+                      title: Add designbook entity view-mode for bb_ticket
                     slots:
+                      breadcrumb:
+                        - component: bb_theme:breadcrumb
+                          props:
+                            label: Breadcrumb
+                            items:
+                              - label: Bakers Platform
+                                url: /project/bakers-platform
+                              - label: Tickets
+                                url: /project/bakers-platform/tickets
+                              - label: BB-142
+                      actions:
+                        - component: bb_theme:button
+                          props:
+                            label: Edit
+                            type: button
+                        - component: bb_theme:action_menu
+                          props:
+                            label: More
+                            open: false
+                            items:
+                              - label: Freeze
+                                url: '#freeze'
+                              - label: Cancel ticket
+                                url: '#cancel'
+                              - label: More settings
+                                url: '#settings'
+                              - label: Addons
+                                url: '#addons'
                       subline:
+                        - component: bb_theme:badge
+                          props:
+                            label: Working
+                            tone: running
+                            dot: true
+                        - component: bb_theme:badge
+                          props:
+                            label: Run running
+                            tone: running
+                            icon: run
+                            suffix: 12 min
+                        - component: bb_theme:badge
+                          props:
+                            label: Feature
+                            tone: neutral
                         - component: bb_theme:text
                           props:
-                            text: >-
-                              bakers.build Platform · Plan/Work/Review ·
-                              assigned to Christian Wiedemann · created by
-                              Christian Wiedemann · 1 month ago · 
+                            text: created 5 days ago by Jonas Weber
                             as: span
                             size: meta
                             tone: faint
-                        - component: bb_theme:badge
+                      tabs:
+                        - component: bb_theme:tabs
                           props:
-                            label: cw · framework
-                            tone: lease
-                            mono: true
-                            icon: lock
-                  - component: bb_theme:summary-band
-                    slots:
-                      flow:
-                        component: bb_theme:state-flow
-                        props:
-                          states:
-                            - backlog
-                            - qualification
-                            - plan
-                            - working
-                            - review
-                            - done
-                          current: working
-                          label: Workflow
-                      summary:
-                        entity: view.ticket_comments
-                        view_mode: latest_summary
-                        record: 0
-                      links:
-                        - component: bb_theme:link-group
-                          props:
-                            label: Origin
-                            links:
-                              - url: >-
-                                  https://gitlab.example.com/bakers/bakers/-/issues/142
-                                title: >-
-                                  https://gitlab.example.com/bakers/bakers/-/issues/142
-                                kind: doc
-                        - component: bb_theme:link-group
-                          props:
-                            label: Code
-                            links:
-                              - url: >-
-                                  https://gitlab.example.com/bakers/bakers/-/merge_requests/88
-                                title: MR !88 — designbook entity view-mode
-                                kind: mr
-                              - url: >-
-                                  https://gitlab.example.com/bakers/bakers/-/tree/bakers/bb-142-designbook-entity-view-mode
-                                title: bakers/bb-142-designbook-entity-view-mode
-                                kind: branch
-                        - component: bb_theme:link-group
-                          props:
-                            label: Test results
-                            links:
-                              - url: >-
-                                  https://gitlab.example.com/bakers/bakers/-/pipelines/48213
-                                title: 'Pipeline #48213 (passed)'
-                                kind: ci
-                              - url: >-
-                                  https://gitlab.example.com/bakers/bakers/-/jobs/48213/artifacts/file/playwright-report/index.html
-                                title: Playwright BDD report — 48 scenarios
-                                kind: report
-                                passed: 46
-                                failed: 2
-                                duration: 3m 41s
-                        - component: bb_theme:link-group
-                          props:
-                            label: Try it yourself
-                            links:
-                              - url: https://bb-142.ddev.site/bakers/ticket
-                                title: Tickets screen on the bb-142 worktree
-                                kind: ddev
-                        - component: bb_theme:link-group
-                          props:
-                            label: More
-                            links:
-                              - url: https://bakers.example.com/docs/designbook
-                                title: Designbook docs
-                                kind: doc
+                            label: Ticket sections
+                            items:
+                              - label: Overview
+                                url: '#overview'
+                                active: true
+                              - label: Comments 3
+                                url: '#comments'
+                                active: false
+                              - label: Runs 5
+                                url: '#runs'
+                                active: false
+                              - label: Activity
+                                url: '#activity'
+                                active: false
                 main:
                   - entity: bb_ticket.bb_ticket
                     view_mode: full
                     select: $[id='1']
                 inspector:
                   - component: bb_theme:inspector
+                    props:
+                      label: Properties
+                      surface: true
                     slots:
                       rows:
-                        - component: bb_theme:form
-                          slots:
-                            lines:
+                      - component: bb_theme:zone
+                        props:
+                          heading_size: section
+                          inset: none
+                          gap: md
+                          columns: 1
+                        slots:
+                          heading: Properties
+                          content:
+                          - component: bb_theme:list
+                            props:
+                              layout: plain
+                              items:
+                                - cells:
+                                    label: { kind: text, value: 'Assignee', emphasis: faint }
+                                    value:
+                                      kind: picker
+                                      label: 'Assignee'
+                                      picker_id: meta-assignee
+                                      bare: true
+                                      value_labels: ['Maya Lindqvist']
+                                      options:
+                                        - { value: '1', label: 'Maya Lindqvist', selected: true }
+                                        - { value: '2', label: 'Jonas Weber', selected: false }
+                                        - { value: '3', label: 'Aiko Tanaka', selected: false }
+                                - cells:
+                                    label: { kind: text, value: 'Reviewers', emphasis: faint }
+                                    value:
+                                      kind: picker
+                                      label: 'Reviewers'
+                                      picker_id: meta-reviewers
+                                      bare: true
+                                      multiple: true
+                                      selected_chips: true
+                                      value_labels: ['Jonas Weber']
+                                      selected:
+                                        - { value: '1', label: 'Jonas Weber' }
+                                      options:
+                                        - { value: '1', label: 'Jonas Weber', selected: true }
+                                        - { value: '2', label: 'Aiko Tanaka', selected: false }
+                          - component: bb_theme:list
+                            props:
+                              layout: plain
+                              items:
+                                - cells:
+                                    label: { kind: text, value: 'Runner', emphasis: faint }
+                                    value:
+                                      kind: picker
+                                      label: 'Runner'
+                                      picker_id: meta-conductor
+                                      bare: true
+                                      value_labels: ['srv01-bakers']
+                                      options:
+                                        - { value: '1', label: 'srv01-bakers', selected: true }
+                                        - { value: '2', label: 'cw-framework', selected: false }
+                                - cells:
+                                    label: { kind: text, value: 'Recipe', emphasis: faint }
+                                    value:
+                                      kind: picker
+                                      label: 'Recipe'
+                                      picker_id: meta-recipe
+                                      bare: true
+                                      value_labels: ['ddev-drupal']
+                                      options:
+                                        - { value: '1', label: 'ddev-drupal', selected: true }
+                                        - { value: '2', label: 'designbook', selected: false }
+                                - cells:
+                                    label: { kind: text, value: 'Labels', emphasis: faint }
+                                    value:
+                                      kind: picker
+                                      label: 'Labels'
+                                      picker_id: meta-labels
+                                      bare: true
+                                      multiple: true
+                                      selected_chips: true
+                                      value_labels: ['backend', 'designbook']
+                                      selected:
+                                        - { value: '1', label: 'backend' }
+                                        - { value: '2', label: 'designbook' }
+                                      options:
+                                        - { value: '1', label: 'backend', selected: true }
+                                        - { value: '2', label: 'designbook', selected: true }
+                                        - { value: '3', label: 'ui', selected: false }
+                                - cells:
+                                    label: { kind: text, value: 'Priority', emphasis: faint }
+                                    value:
+                                      kind: picker
+                                      label: 'Priority'
+                                      picker_id: meta-priority
+                                      bare: true
+                                      value_labels: ['Medium']
+                                      options:
+                                        - { value: '1', label: 'Low', selected: false }
+                                        - { value: '2', label: 'Medium', selected: true }
+                                        - { value: '3', label: 'High', selected: false }
+                          - component: bb_theme:list
+                            props:
+                              layout: plain
+                              items:
+                                - cells:
+                                    label: { kind: text, value: 'Estimate', emphasis: faint }
+                                    value: { kind: text, value: '4 h' }
+                                - cells:
+                                    label: { kind: text, value: 'Spent', emphasis: faint }
+                                    value: { kind: text, value: '1 h 20 min' }
+                      - component: bb_theme:link-group
+                        props:
+                          label: Links
+                          links:
+                            - url: >-
+                                https://gitlab.example.com/bakers/bakers/-/merge_requests/88
+                              title: MR !88
+                              kind: mr
+                            - url: >-
+                                https://gitlab.example.com/bakers/bakers/-/pipelines/48213
+                              title: 'Pipeline #48213'
+                              kind: ci
+                            - url: https://bakers.example.com/docs/designbook
+                              title: Docs preview
+                              kind: doc
+                            - url: https://bb-142.ddev.site
+                              title: bb-142.ddev.site
+                              kind: ddev
+                      - component: bb_theme:zone
+                        props:
+                          heading_size: section
+                          inset: none
+                          gap: md
+                          columns: 1
+                        slots:
+                          heading: Relations
+                          content:
                               - component: bb_theme:list
                                 props:
                                   layout: plain
                                   items:
                                     - cells:
-                                        label:
-                                          kind: text
-                                          value: Assignee
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Assignee
-                                          picker_id: meta-assignee
-                                          multiple: false
-                                          clearable: true
-                                          clear_label: Unassigned
-                                          open: false
-                                          value_labels:
-                                            - Christian Wiedemann
-                                          options:
-                                            - value: '1'
-                                              label: Christian Wiedemann
-                                              selected: true
-                                            - value: '2'
-                                              label: Sven Gruber
-                                              selected: false
-                                            - value: '3'
-                                              label: Marieke van Dijk
-                                              selected: false
+                                        label: { kind: text, value: 'Parent', emphasis: faint }
+                                        value: { kind: text, value: 'BB-120' }
                                     - cells:
-                                        label:
-                                          kind: text
-                                          value: Reviewers
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Reviewers
-                                          icon: user
-                                          picker_id: meta-reviewers
-                                          multiple: true
-                                          searchable: true
-                                          selected_chips: true
-                                          clearable: true
-                                          clear_label: No reviewers
-                                          open: false
-                                          value_labels: []
-                                          selected: []
-                                          options:
-                                            - value: '4'
-                                              label: Ada Lovelace
-                                              selected: false
-                                            - value: '5'
-                                              label: Alan Mathison Turing
-                                              selected: false
-                                            - value: '1'
-                                              label: Christian Wiedemann
-                                              selected: false
+                                        label: { kind: text, value: 'Blocked by', emphasis: faint }
+                                        value: { kind: text, value: 'None' }
                                     - cells:
-                                        label:
-                                          kind: text
-                                          value: Runner
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          multiple: false
-                                          clearable: true
-                                          clear_label: No runner
-                                          open: false
-                                          value_labels:
-                                            - cw-framework
-                                          options:
-                                            - value: '1'
-                                              label: cw-framework
-                                              selected: true
-                                            - value: '2'
-                                              label: mvd-thinkpad
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Priority
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
-                                          multiple: false
-                                          clearable: true
-                                          clear_label: No priority
-                                          open: false
-                                          value_labels:
-                                            - P2
-                                          options:
-                                            - value: '1'
-                                              label: P1
-                                              description: High
-                                              selected: false
-                                            - value: '2'
-                                              label: P2
-                                              description: Medium
-                                              selected: true
-                                            - value: '3'
-                                              label: P3
-                                              description: Low
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Labels
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Labels
-                                          picker_id: meta-labels
-                                          multiple: true
-                                          clearable: true
-                                          clear_label: No labels
-                                          creatable: true
-                                          create_label: label
-                                          open: false
-                                          value_labels:
-                                            - backend
-                                            - ui
-                                          options:
-                                            - value: '1'
-                                              label: backend
-                                              selected: true
-                                            - value: '2'
-                                              label: ui
-                                              selected: true
-                                            - value: '3'
-                                              label: bug
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Estimate
-                                          emphasis: faint
-                                        value:
-                                          kind: text
-                                          value: 4h
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Spent
-                                          emphasis: faint
-                                        value:
-                                          kind: text
-                                          value: 3h
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Branch
-                                          emphasis: faint
-                                        value:
-                                          kind: mono
-                                          value: >-
-                                            bakers/bb-142-designbook-entity-view-mode
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Base branch
-                                          emphasis: faint
-                                        value:
-                                          kind: mono
-                                          value: develop
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Environments
-                                          emphasis: faint
-                                        value:
-                                          kind: text
-                                          value: develop
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Env vars
-                                          emphasis: faint
-                                        key:
-                                          kind: mono
-                                          value: BB_TARGET
-                                        value:
-                                          kind: masked
-                                          revealed: false
-                                        origin:
-                                          kind: badge
-                                          label: own
-                                          tone: neutral
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Parent
-                                          emphasis: faint
-                                        value:
-                                          kind: mono
-                                          value: BB-100
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Sub-tickets
-                                          emphasis: faint
-                                        value:
-                                          kind: mono
-                                          value: BB-145, BB-146
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: ''
-                                          emphasis: faint
-                                        value:
-                                          kind: link
-                                          value: Show in list →
-                                          url: >-
-                                            /?path=/story/designbook-sections-my-work-scenes--ticket-list
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Blocked by
-                                          emphasis: faint
-                                        value:
-                                          kind: mono
-                                          value: BB-110, BB-105
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Origin
-                                          emphasis: faint
-                                        value:
-                                          kind: text
-                                          value: >-
-                                            https://gitlab.example.com/bakers/bakers/-/issues/142
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Referenced
-                                          emphasis: faint
-                                        value:
-                                          kind: text
-                                          value: —
-                                          emphasis: faint
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Created by
-                                          emphasis: faint
-                                        value:
-                                          kind: text
-                                          value: Christian Wiedemann · 1 month ago
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Runs
-                                          emphasis: faint
-                                        value:
-                                          kind: badge
-                                          label: 6 runs · last cancelled
-                                          tone: stale
-                                          icon: run
-                                          suffix: 2 hours ago
-                            actions:
-                              - component: bb_theme:button
-                                props:
-                                  variant: primary
-                                  type: submit
-                                  label: Save
+                                        label: { kind: text, value: 'Origin', emphasis: faint }
+                                        value: { kind: text, value: 'GitLab #19' }
+                      - component: bb_theme:collapsible
+                        props:
+                          open: true
+                        slots:
+                          label: Related
+                          content:
+                            - component: bb_theme:link-group
+                              props:
+                                label: Sub-tickets
+                                links:
+                                  - url: /bakers/ticket/BB-143
+                                    title: BB-143 · Sample data for all ticket states · Done
+                                    kind: doc
+                                  - url: /bakers/ticket/BB-144
+                                    title: BB-144 · State-flow bar in view mode · Review
+                                    kind: doc
+                                  - url: /bakers/ticket/BB-147
+                                    title: BB-147 · Comment timeline component · Working
+                                    kind: doc
+                                  - url: /bakers/ticket/BB-148
+                                    title: BB-148 · Reference chips for relations · Plan
+                                    kind: doc
+                            - component: bb_theme:link-group
+                              props:
+                                label: Referenced
+                                links:
+                                  - url: /bakers/ticket/BB-098
+                                    title: BB-098 · Designbook scene for the ticket list · Done
+                                    kind: doc
+                      - component: bb_theme:collapsible
+                        props:
+                          open: true
+                        slots:
+                          label: Code
+                          content:
+                            - component: bb_theme:list
+                              props:
+                                layout: plain
+                                items:
+                                  - cells:
+                                      label: { kind: text, value: 'Branch', emphasis: faint }
+                                      value: { kind: mono, value: 'bakers/bb-142-designbook' }
+                                  - cells:
+                                      label: { kind: text, value: 'Base branch', emphasis: faint }
+                                      value: { kind: mono, value: 'next' }
+                                  - cells:
+                                      label: { kind: text, value: 'Environments', emphasis: faint }
+                                      value: { kind: text, value: 'bb-142.ddev.site' }
+                                  - cells:
+                                      label: { kind: text, value: 'Env vars', emphasis: faint }
+                                      value: { kind: text, value: '2 variables' }
+                      - component: bb_theme:collapsible
+                        props:
+                          open: true
+                        slots:
+                          label: Billing
+                          content:
+                            - component: bb_theme:list
+                              props:
+                                layout: plain
+                                items:
+                                  - cells:
+                                      label: { kind: text, value: 'Billing', emphasis: faint }
+                                      value: { kind: text, value: 'Bakers Platform' }
+                                  - cells:
+                                      label: { kind: text, value: 'Source', emphasis: faint }
+                                      value: { kind: text, value: 'project default' }
   - name: ticket-detail (long handoff)
     group: Screens
     section: tickets

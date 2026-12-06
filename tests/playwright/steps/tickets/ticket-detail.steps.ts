@@ -102,8 +102,9 @@ Then('no canvas is present in the document', async ({ page }) => {
   await expect(page.locator(CANVAS)).toHaveCount(0);
 });
 
-Then('the canvas has a header region', async ({ page }) => {
-  await expect(page.locator('[data-canvas-region="header"]')).toHaveCount(1);
+Then('the canvas has no header region', async ({ page }) => {
+  await expect(page.locator('[data-canvas-region="main"]')).toHaveCount(1);
+  await expect(page.locator('[data-canvas-region="header"]')).toHaveCount(0);
 });
 
 Then('the canvas has a main region', async ({ page }) => {
@@ -122,48 +123,44 @@ Then('the canvas has no filter rail', async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------
-// The summary band (AC 4, AC 6).
+// The page header and the inspector's links (AC 4, AC 6).
 // ---------------------------------------------------------------------------
 
-function bandRegion(page: Page, name: string): Locator {
-  const region = page.locator(`.summary-band__${name}`);
-  return region;
-}
+const HEADER = '[data-page-header]';
+const LINKS = '[data-canvas-region="inspector"]';
 
-Then(
-  'the band region {string} comes before the band region {string}',
-  async ({ page }, first: string, second: string) => {
-    const a = bandRegion(page, first);
-    const b = bandRegion(page, second);
-    await expect(a).toHaveCount(1);
-    await expect(b).toHaveCount(1);
-    // Node.compareDocumentPosition is the only DOM-order answer that does not
-    // depend on the two nodes being siblings — and they are not: `flow` sits in
-    // summary-band__header while `summary` and `links` sit in
-    // summary-band__body.
-    const handleA = await a.elementHandle();
-    const handleB = await b.elementHandle();
-    const follows = await page.evaluate(
-      ([x, y]) =>
-        Boolean(
-          (x as Element).compareDocumentPosition(y as Element) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        ),
-      [handleA, handleB],
-    );
-    expect(follows, `${second} should follow ${first} in the DOM`).toBe(true);
-  },
-);
+Then('the page header\'s breadcrumb ends with {string}', async ({ page }, last: string) => {
+  const crumbs = page.locator(HEADER).getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem');
+  // The crumb carries the separator before it.
+  await expect(crumbs.last()).toHaveText(new RegExp(`(^|›)\\s*${last}\\s*$`));
+  expect(await crumbs.count(), 'the trail names the project and its tickets first').toBeGreaterThan(1);
+});
 
-Then('the band shows exactly the link groups {string}', async ({ page }, expected: string) => {
+Then('the page header offers {string} and a More menu', async ({ page }, name: string) => {
+  await expect(page.locator(HEADER).getByRole('link', { name, exact: true })).toBeVisible();
+  await expect(page.locator(`${HEADER} [data-action-menu] summary`)).toBeVisible();
+});
+
+Then('the inspector shows exactly the link groups {string}', async ({ page }, expected: string) => {
   const wanted = expected.split(',').map((label) => label.trim());
   // textContent, not innerText. The label carries Tailwind's `uppercase`, so
   // innerText comes back as "CODE" — a rendering of the group name and not the
   // name. What D5 fixes is the name the grouper emits ("Code"), and a scenario
   // that spelled it in caps would start failing the day the type scale changed
   // its mind about case, which is not this criterion.
-  const labels = await page.locator('.summary-band__links .link-group__label').allTextContents();
+  const labels = await page.locator(`${LINKS} .link-group__label`).allTextContents();
   expect(labels.map((label) => label.trim())).toEqual(wanted);
+});
+
+Then('the Links group sits between the property rows and Relations', async ({ page }) => {
+  // Document order of the first property row, the group and the last relation.
+  const order = await page.locator(LINKS).evaluate((inspector) => {
+    const at = (el: Element | null | undefined) => (el ? [...inspector.querySelectorAll('*')].indexOf(el) : -1);
+    const labels = [...inspector.querySelectorAll('[data-cell="label"]')];
+    return [at(labels.find((l) => l.textContent?.trim() === 'Assignee')), at(inspector.querySelector('.link-group')), at(labels.find((l) => l.textContent?.trim() === 'Origin'))];
+  });
+  expect(order.every((index) => index >= 0)).toBe(true);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
 });
 
 Then(
@@ -171,7 +168,7 @@ Then(
   async ({ page }, group: string, url: string, icon: string) => {
     // The group by its label's text (not innerText: the label is uppercased by CSS).
     const groupEl = page
-      .locator('.summary-band__links .link-group')
+      .locator(`${LINKS} .link-group`)
       .filter({ has: page.locator('.link-group__label', { hasText: new RegExp(`^\\s*${group}\\s*$`) }) });
     await expect(groupEl).toHaveCount(1);
     const row = groupEl.locator('.link-row').filter({ has: page.locator(`a[href="${url}"]`) });
@@ -202,7 +199,7 @@ Then('a tab row is present', async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------
-// The handoff stream (AC 7).
+// The handoff stream is gone; its detector stays for the negative.
 // ---------------------------------------------------------------------------
 
 /** The handoff stream — `bb_theme:collapsible`, inside the body. */
@@ -210,9 +207,6 @@ function handoffStream(page: Page): Locator {
   return page.locator('[data-canvas-region="main"] details.collapsible');
 }
 
-// "Native" is the whole claim: collapsible.twig ships no .js file, so the
-// control works with JavaScript disabled. Asserting the tag name is what makes
-// a scripted accordion fail this instead of quietly replacing it.
 // A long description is clamped behind Show more; the toggle exists only
 // while the clamped text overflows.
 When('I expand the description', async ({ page }) => {
@@ -221,57 +215,9 @@ When('I expand the description', async ({ page }) => {
   await expect(main.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
 });
 
-// The handoff section renders only when there are handoffs.
+// No block of the body is a collapsible handoff stream.
 Then('no handoff stream is shown', async ({ page }) => {
   await expect(handoffStream(page)).toHaveCount(0);
-});
-
-Then('the handoff stream is a native details element', async ({ page }) => {
-  const stream = handoffStream(page);
-  await expect(stream).toHaveCount(1);
-  await expect(stream.locator('> summary')).toHaveCount(1);
-});
-
-// AC 7's ordering: run history above, the stream LAST. Asserted by walking from
-// the stream up to the body and requiring it to be the last element child at
-// every hop — "nothing in the body comes after it", which a sibling-index check
-// would only answer for one level.
-Then('the handoff stream is the last block in the main region', async ({ page }) => {
-  // Reports WHAT follows the stream rather than just "false", so a failure
-  // names the block that was rendered after it instead of sending the next
-  // reader back to the DOM to find out.
-  const verdict = await handoffStream(page).evaluate((node: Element) => {
-    let current: Element | null = node;
-    while (current !== null && current.getAttribute('data-canvas-region') !== 'main') {
-      const parent: Element | null = current.parentElement;
-      if (parent === null) {
-        return "the handoff stream is not inside the canvas' main region";
-      }
-      if (parent.lastElementChild !== current) {
-        const after = parent.lastElementChild;
-        return `something follows the handoff stream: <${after?.tagName.toLowerCase()} class="${after?.className}">`;
-      }
-      current = parent;
-    }
-    return 'last';
-  });
-  expect(verdict).toBe('last');
-});
-
-Then('the handoff stream is closed', async ({ page }) => {
-  await expect(handoffStream(page)).not.toHaveAttribute('open', /.*/);
-});
-
-Then('the handoff stream is open', async ({ page }) => {
-  await expect(handoffStream(page)).toHaveAttribute('open', /.*/);
-});
-
-When('I open the handoff stream', async ({ page }) => {
-  const stream = handoffStream(page);
-  if (!(await stream.evaluate((el) => (el as HTMLDetailsElement).open))) {
-    await stream.locator('> summary').click();
-  }
-  await expect(stream).toHaveAttribute('open', /.*/);
 });
 
 // ---------------------------------------------------------------------------
@@ -577,66 +523,45 @@ Then('the response status is {int}', async ({}, expected: number) => {
 
 const MAIN_REGION = '[data-canvas-region="main"]';
 
-Then('the canvas header holds the summary band and no page header', async ({ page }) => {
-  const header = page.locator('[data-canvas-region="header"]');
-  await expect(header.locator('[data-component-id="bb_theme:summary-band"]')).toHaveCount(1);
-  await expect(header.locator('[data-component-id="bb_theme:page_header"]')).toHaveCount(0);
-});
-
 Then('the inspector region holds exactly one inspector', async ({ page }) => {
   await expect(
     page.locator('[data-canvas-region="inspector"] [data-component-id="bb_theme:inspector"]'),
   ).toHaveCount(1);
 });
 
-/** The Run history heading, which goes with the rows it labels. */
+/** The Runs heading, which goes with the trail it labels. */
 function runHistoryHeading(page: Page) {
-  return page.locator(MAIN_REGION).getByRole('heading', { name: 'Run history', exact: true });
+  return page.locator(MAIN_REGION).getByRole('heading', { name: 'Runs', exact: true });
 }
 
-Then('the run history shows {int} run rows', async ({ page }, count: number) => {
+Then('the runs overview counts {int} earlier run(s) and links the {int} newest', async ({ page }, earlier: number, newest: number) => {
   await expect(runHistoryHeading(page)).toBeVisible();
-  await expect(page.locator(`${MAIN_REGION} [data-cell="state"]`)).toHaveCount(count);
+  const steps = page.locator(MAIN_REGION).getByRole('list', { name: 'Newest runs' }).getByRole('listitem');
+  await expect(steps).toHaveCount(newest + 1);
+  await expect(steps.first()).toContainText(`+${earlier} earlier`);
+  for (let i = 1; i <= newest; i++) {
+    await expect(steps.nth(i).locator('a[href*="/run/"]')).toHaveCount(1);
+  }
 });
 
-Then('every run row shows its state, its conductor and when it started', async ({ page }) => {
-  const rows = await page.locator(`${MAIN_REGION} [data-cell="state"]`).count();
-  expect(rows, 'no run row to inspect').toBeGreaterThan(0);
-  await expect(page.locator(`${MAIN_REGION} [data-cell="conductor"]`)).toHaveCount(rows);
-  await expect(page.locator(MAIN_REGION).getByText('started', { exact: true })).toHaveCount(rows);
-});
-
-Then('the run history comes before the handoff stream', async ({ page }) => {
-  const precedes = await runHistoryHeading(page).evaluate(
-    (heading, stream) => Boolean(heading.compareDocumentPosition(stream as Node) & Node.DOCUMENT_POSITION_FOLLOWING),
-    await page.locator(`${MAIN_REGION} details.collapsible`).elementHandle(),
-  );
-  expect(precedes, 'the run history does not come before the handoff stream').toBe(true);
-});
-
-// A reader who may view runs sees the Run history heading with "No runs yet".
+// A reader who may view runs sees the Runs heading with "No runs yet".
 Then('the run history shows no runs', async ({ page }) => {
   await expect(page.locator(MAIN_REGION).getByText('No runs yet', { exact: true })).toBeVisible();
-  await expect(page.locator(`${MAIN_REGION} [data-cell="state"]`)).toHaveCount(0);
+  await expect(page.locator(MAIN_REGION).getByRole('list', { name: 'Newest runs' })).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------
-// Semantics: the state flow marks one current step.
+// The page header names the ticket's state in words.
 // ---------------------------------------------------------------------------
 
-Then(
-  'the workflow list marks the state of ticket {string} as its one current step',
-  async ({ page }, identifier: string) => {
-    const state = php(
-      'print (($e = current(\\Drupal::entityTypeManager()->getStorage("bb_ticket")' +
-        `->loadByProperties(["identifier" => "${safe(identifier)}"]))) ? $e->get("state")->value : "");`,
-    );
-    const list = page.getByRole('list', { name: 'Workflow', exact: true });
-    const current = list.locator('li[aria-current="step"]');
-    await expect(current, 'the workflow list marks no single current step').toHaveCount(1);
-    await expect(current).toContainText(state);
-  },
-);
+Then('the page header names the state of ticket {string}', async ({ page }, identifier: string) => {
+  const state = php(
+    'print (($e = current(\\Drupal::entityTypeManager()->getStorage("bb_ticket")' +
+      `->loadByProperties(["identifier" => "${safe(identifier)}"]))) ? $e->getState()->getLabel() : "");`,
+  );
+  expect(state, `ticket ${identifier} has no state`).not.toBe('');
+  await expect(page.locator(SUBLINE).locator('[data-badge-label]').first()).toHaveText(state);
+});
 
 // ---------------------------------------------------------------------------
 // The page header: the creator's age (AC 10) and a long title (AC 9).
@@ -658,8 +583,8 @@ Then(
 );
 
 Then('the age in the page header shows its exact date on hover', async ({ page }) => {
-  const age = page.locator(`${SUBLINE} time`);
-  await expect(age).toHaveCount(1);
+  // The age closes the sub-line; a runs summary badge before it has its own time.
+  const age = page.locator(`${SUBLINE} time`).last();
   await expect(age).toHaveText(/^\d+ \w+ ago$/);
   await expect(age).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
   await expect(age).toHaveAttribute('title', /\d{4}, \d{2}:\d{2}/);
@@ -715,21 +640,11 @@ Then('the page heading shows the whole title of the disposable ticket as text, a
 });
 
 // ---------------------------------------------------------------------------
-// Data formats: handoff times and the report source.
+// Data formats: the report source.
 // ---------------------------------------------------------------------------
 
-Then('every handoff time is a time element with its exact date on hover', async ({ page }) => {
-  const times = page.locator(`${MAIN_REGION} details.collapsible time`);
-  const count = await times.count();
-  expect(count, 'the handoff stream shows no time').toBeGreaterThan(0);
-  for (let i = 0; i < count; i++) {
-    await expect(times.nth(i)).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
-    await expect(times.nth(i)).toHaveAttribute('title', /\d{4}, \d{2}:\d{2}/);
-  }
-});
-
 Then('every report row names its source before its counts', async ({ page }) => {
-  const rows = page.locator('.summary-band__links .link-report-row');
+  const rows = page.locator(`${LINKS} .link-report-row`);
   const count = await rows.count();
   expect(count, 'the band shows no report row').toBeGreaterThan(0);
   for (let i = 0; i < count; i++) {

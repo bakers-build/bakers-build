@@ -94,7 +94,9 @@
       {% endif %}
       {%- if description or has_subline %}
         {#- One page header per page: the fixed id lets an htmx swap refresh the line out of band. #}
-        <p id="page-header-description" class="max-md:wrap-break-word md:truncate text-meta text-text-faint"{% if description %} title="{{ description }}"{% endif %}>{{ has_subline ? subline_content : description }}</p>
+        {#- On a phone the sub-line wraps as a row of whole parts with room between
+            its lines, so a badge neither touches the next line nor breaks inside. #}
+        <p id="page-header-description" class="max-md:wrap-break-word md:truncate text-meta text-text-faint {{ has_subline ? 'md:*:me-inline-xs max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-inline-xs' : '' }}"{% if description %} title="{{ description }}"{% endif %}>{{ has_subline ? subline_content : description }}</p>
       {% endif %}
     </div>
     </div>

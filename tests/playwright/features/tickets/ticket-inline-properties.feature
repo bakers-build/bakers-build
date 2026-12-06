@@ -9,12 +9,12 @@ Feature: Ticket properties save each pick on their own
     Given I am logged in as "Administrator"
     And I visit the ticket "BB-142"
     And I remember the inline properties for cleanup
-    And the Properties block holds the property pickers and Created by
+    And the property block holds the property pickers
 
   Scenario: A conductor selection survives reload and can be cleared
     When I select inline "Runner" option "srv01-bakers"
     Then the inline "Runner" save succeeds without navigation
-    And the Properties block holds the property pickers and Created by
+    And the property block holds the property pickers
     When I reload the page
     Then the inline "Runner" selection is "srv01-bakers"
     When I select inline "Runner" option "No runner"
@@ -71,7 +71,7 @@ Feature: Ticket properties save each pick on their own
     Given the next conductor save contains an invalid reference
     When I select inline "Runner" option "srv01-bakers"
     Then the inline "Runner" shows an unsaved error with the attempted value "Unavailable selection (2147483647)"
-    And the Properties block holds the property pickers and Created by
+    And the property block holds the property pickers
     And the stored conductor is unchanged
     When I correct the inline "Runner" selection
     Then the inline "Runner" save succeeds without navigation

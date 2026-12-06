@@ -9,11 +9,13 @@
  * its own styling classes — so the input keeps working while the look comes
  * from the component (single source of truth). Submit, checkbox and radio have
  * their own theme-suggestion overrides; hidden inputs fall here but carry no
- * visual. An element with `#compact` set renders the 32 px toolbar field.
+ * visual. An element with `#compact` set renders the 32 px toolbar field;
+ * `#bb_size` picks the form_input size (`xs` in a property row).
  *
- * With `#autosave` a committed change submits the enclosing form, as an inline
- * picker's pick does, and `#status` says "Saved" or names the refusal; it is
- * an alert when `#invalid`.
+ * With `#autosave` a committed change marks the input pending and submits the
+ * enclosing form, as an inline picker's pick does; the form's autosave
+ * behaviour says "Saving…" beside it. `#status` says "Saved" or names the
+ * refusal, drawn by save-status; it is a refusal when `#invalid`.
  *
  * @see web/themes/custom/bb_theme/components/form_input/form_input.twig
  */
@@ -24,18 +26,27 @@
 {% if autosave %}
   {% set attributes = attributes
     .setAttribute('x-data', '{}')
-    .setAttribute('x-on:change', '$el.form?.requestSubmit()')
+    .setAttribute('x-on:change', "$el.setAttribute('data-autosave-pending', '" ~ status_id ~ "'); $el.form?.requestSubmit()")
     .setAttribute('aria-describedby', ((attributes['aria-describedby'] ?? '') ~ ' ' ~ status_id)|trim) %}
   {% if invalid %}
     {% set attributes = attributes.setAttribute('aria-invalid', 'true') %}
   {% endif %}
 {% endif %}
+{#- An autosaving input shares a frame with its status place: Saving and Saved
+    float beside the input and take no room, as at a picker; a refusal drops
+    into the flow under it, its reason has to be read, and wraps within the
+    field's column instead of widening it. #}
+{%- if autosave %}<span class="relative inline-flex flex-wrap items-center max-w-full">{% endif -%}
 {{ include('bb_theme:form_input', {
   attributes: attributes,
   disabled: attributes.offsetExists('disabled'),
   readonly: attributes.offsetExists('readonly'),
   compact: element['#compact']|default(false),
-}, with_context = false) }}{{ children }}
-{%- if autosave %}
-<span id="{{ status_id }}" data-input-status role="{{ invalid ? 'alert' : 'status' }}"{% if invalid %} data-invalid{% endif %} class="empty:hidden text-meta text-text-light data-invalid:text-state-attention-ink">{{ element['#status'] }}</span>
-{%- endif %}
+  size: element['#bb_size']|default('default'),
+}, with_context = false) }}
+{%- if autosave -%}
+{%- set status = element['#status']|default('') -%}
+<span id="{{ status_id }}" data-input-status class="empty:hidden absolute left-full top-1/2 -translate-y-1/2 ms-inline inline-flex whitespace-nowrap has-[[data-state=refused]]:static has-[[data-state=refused]]:block has-[[data-state=refused]]:basis-full has-[[data-state=refused]]:translate-y-0 has-[[data-state=refused]]:ms-0 has-[[data-state=refused]]:whitespace-normal">
+  {%- if status %}{{ include('bb_theme:save-status', { state: invalid ? 'refused' : 'saved', label: status }, with_context = false) }}{% endif -%}
+</span></span>
+{%- endif %}{{ children }}

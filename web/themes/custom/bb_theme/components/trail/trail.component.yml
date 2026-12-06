@@ -1,0 +1,55 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Trail
+status: stable
+group: Navigation
+description: >-
+  An ordered row of steps, oldest first, with a chevron between two steps. Each
+  step is a title on one line and an optional meta line beneath it; a step with
+  a `tone` leads its title with that tone's dot, a step with a `url` links its
+  title. The ticket's Runs overview draws its newest runs with it, led by an
+  untoned "+3 earlier" step. The title carries the state in words, so the dot
+  never carries meaning alone. The caller orders and shortens the steps; the
+  row wraps when it cannot fit.
+provider: bb_theme
+props:
+  type: object
+  properties:
+    label:
+      type: string
+      title: Accessible name
+      description: aria-label for the ordered list.
+    items:
+      type: array
+      title: Steps
+      description: The steps, oldest first.
+      items:
+        type: object
+        properties:
+          title:
+            type: string
+            title: Title
+          meta:
+            type: string
+            title: Meta line
+          tone:
+            type: string
+            enum:
+              - running
+              - attention
+              - wait
+              - critical
+              - lease
+              - idle
+              - stale
+              - offline
+              - neutral
+            title: Tone
+            description: The dot before the title. Omitted means no dot.
+          url:
+            type: string
+            title: Target
+        required:
+          - title
+  required:
+    - items
