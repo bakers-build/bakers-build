@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  cpSync,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -11,6 +12,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { DispatchBlocked } from './dispatch-blocked.js';
 import {
   refreshRunCloneIndex,
   transferIsolatedCommit,
@@ -177,10 +179,86 @@ const tryGit = (args: string[]) => {
   }
 };
 
+/** Uncommitted work copied out of a work tree; `paths` are its `git status` paths. */
+export interface SetAside {
+  dir: string;
+  paths: string[];
+}
+
+/**
+ * Copy every path `git status` lists (untracked, modified; a deleted one only
+ * in `status.txt`) to `<gitDir>.set-aside/<stamp>/files/`, byte for byte.
+ * `undefined` when the tree is clean. A failed copy is a {@link DispatchBlocked}
+ * naming the work tree and its files, held until `recheck`.
+ * shortcut: copies, O(size of the dirty files); move instead if large untracked trees show up.
+ */
+export function setAsideChanges(
+  workspace: string,
+  gitArgs: string[],
+  gitDir: string,
+  recheck: () => boolean,
+): SetAside | undefined {
+  const entries = execFileSync(
+    'git',
+    [
+      ...gitArgs,
+      'status',
+      '--porcelain',
+      '-z',
+      '--untracked-files=all',
+      '--no-renames',
+    ],
+    { cwd: workspace, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+  )
+    .split('\0')
+    .filter(Boolean);
+  if (!entries.length) return undefined;
+  const paths = entries.map((entry) => entry.slice(3));
+  const dir = join(
+    `${gitDir}.set-aside`,
+    new Date().toISOString().replace(/[:.]/g, '-'),
+  );
+  try {
+    mkdirSync(join(dir, 'files'), { recursive: true });
+    writeFileSync(join(dir, 'status.txt'), `${entries.join('\n')}\n`);
+    for (const path of paths)
+      if (lstatSync(join(workspace, path), { throwIfNoEntry: false }))
+        cpSync(join(workspace, path), join(dir, 'files', path), {
+          recursive: true,
+          verbatimSymlinks: true,
+          preserveTimestamps: true,
+        });
+  } catch (err) {
+    throw new DispatchBlocked(
+      [
+        `run clone: ${workspace} has uncommitted work that could not be set aside (${(err as Error).message})`,
+        ...entries,
+      ].join('\n'),
+      recheck,
+    );
+  }
+  return { dir, paths };
+}
+
+/** Put set-aside work back at its own paths; a path deleted then is deleted again. */
+export function restoreChanges({ dir, paths }: SetAside, workspace: string) {
+  for (const path of paths) {
+    const copy = join(dir, 'files', path);
+    if (lstatSync(copy, { throwIfNoEntry: false }))
+      cpSync(copy, join(workspace, path), {
+        recursive: true,
+        force: true,
+        verbatimSymlinks: true,
+        preserveTimestamps: true,
+      });
+    else rmSync(join(workspace, path), { recursive: true, force: true });
+  }
+}
+
 /**
  * A fresh clone of the ticket branch for one isolated run. The previous run's
  * Git directory is discarded, so no ref, config or hook it wrote survives; the
- * workspace keeps only ignored files.
+ * workspace keeps only ignored files, and a linked worktree's uncommitted work.
  */
 export function createRunClone(options: RunCloneOptions): RunClone {
   const { workspace, branch, target, shared = false } = options;
@@ -193,18 +271,25 @@ export function createRunClone(options: RunCloneOptions): RunClone {
     git(['--git-dir', parentGitDir, ...args]);
   git(['check-ref-format', `refs/heads/${branch}`]);
   // A linked worktree from before isolation: the refresh below would delete
-  // its uncommitted work, and the parent would keep a stale worktree entry.
+  // its uncommitted work, so it is set aside and put back after it, and the
+  // parent would keep a stale worktree entry.
   const link = join(workspace, '.git');
+  let setAside: SetAside | undefined;
   if (lstatSync(link, { throwIfNoEntry: false })?.isFile()) {
     const admin = readFileSync(link, 'utf8')
       .replace(/^gitdir: /, '')
       .trim();
     if (dirname(admin) !== join(parentGitDir, 'worktrees'))
       throw new Error(`run clone: ${workspace} belongs to another repository`);
-    if (git(['status', '--porcelain'], workspace))
-      throw new Error(
-        `run clone: ${workspace} is a linked worktree with uncommitted work; commit or remove it, then dispatch again`,
-      );
+    // The host made this work and `after_create` does not run again: carry it over.
+    setAside = setAsideChanges(
+      workspace,
+      [],
+      gitDir,
+      () =>
+        !lstatSync(link, { throwIfNoEntry: false })?.isFile() ||
+        !git(['status', '--porcelain'], workspace),
+    );
     rmSync(admin, { recursive: true, force: true });
     rmSync(link);
   }
@@ -317,6 +402,16 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   tree('read-tree', 'HEAD');
   tree('clean', '-ffdq');
   tree('reset', '--hard', '--quiet');
+  if (setAside) {
+    try {
+      restoreChanges(setAside, workspace);
+    } catch (err) {
+      throw new Error(
+        `run clone: ${workspace} could not get its uncommitted work back; it is kept in ${setAside.dir} (${(err as Error).message})`,
+      );
+    }
+    rmSync(setAside.dir, { recursive: true, force: true });
+  }
   const record: RunClone = {
     gitDir,
     workspace,

@@ -4,13 +4,14 @@ import { join } from 'node:path';
 import type { WorktreeTeardown } from '@bakers-build/conductor/contract';
 import {
   createRunClone,
-  DispatchBlocked,
   loadRunClone,
   type RunClone,
   type RunCloneOptions,
   registerRunCloneWorktree,
   removeRunClone,
+  type SetAside,
   saveRunClone,
+  setAsideChanges,
   transferIsolatedCommit,
 } from '@bakers-build/core';
 import { restoreWritable } from './fs.js';
@@ -50,32 +51,33 @@ export function removeRunCloneWorkspace(
 
 /**
  * Leave a run clone for a run that does not isolate: bring its commits to the
- * ticket branch, refuse uncommitted work, then remove the clone so the caller
- * adds a linked worktree at the same path. No-op when `workspace` is no clone.
+ * ticket branch, set its uncommitted work aside in the conductor cache, then
+ * remove the clone so the caller adds a linked worktree at the same path.
+ * Returns what was set aside; `undefined` when nothing was, or `workspace` is no clone.
  */
-export function leaveRunClone(workspace: string): void {
+export function leaveRunClone(workspace: string): SetAside | undefined {
   const record = loadRunClone(workspace);
-  if (!record) return;
+  if (!record) return undefined;
   const tip = transferIsolatedCommit(record);
   saveRunClone({ ...record, expected: tip });
   // Registered, host Git reads the work tree with the host's overrides, never the run's config.
   registerRunCloneWorktree({ ...record, expected: tip });
-  const status = () =>
-    execFileSync(
-      'git',
-      ['--git-dir', join(workspace, '.git'), 'status', '--porcelain'],
-      { cwd: workspace, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-    ).trim();
-  const changes = status();
-  if (changes)
-    throw new DispatchBlocked(
-      [
-        `run clone: ${workspace} has uncommitted work`,
-        changes,
-        `Commit it in ${workspace}, or discard it (git -C ${workspace} checkout . && git -C ${workspace} clean -fd); the next dispatch then starts the run.`,
-      ].join('\n'),
-      () => !existsSync(workspace) || !loadRunClone(workspace) || !status(),
-    );
+  const gitArgs = ['--git-dir', join(workspace, '.git')];
+  // The run wrote these files in the sandbox: they never go back into a host work tree.
+  const setAside = setAsideChanges(
+    workspace,
+    gitArgs,
+    record.gitDir,
+    () =>
+      !existsSync(workspace) ||
+      !loadRunClone(workspace) ||
+      !execFileSync('git', [...gitArgs, 'status', '--porcelain'], {
+        cwd: workspace,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).trim(),
+  );
   if (removeRunCloneWorkspace(workspace) !== 'removed')
     throw new Error(`run clone: ${workspace} could not be removed`);
+  return setAside;
 }
