@@ -250,6 +250,12 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
     $description = $this->headerDescription($reloaded);
 
     self::assertStringEndsWith('· frozen', $description);
+    $flags = array_values(array_filter(
+      BbTicketDetailHeaderSource::sublineElement($reloaded),
+      static fn (mixed $part): bool => is_array($part) && ($part['#props']['label'] ?? '') === 'frozen',
+    ));
+    self::assertTrue($flags[0]['#props']['outlined']);
+    self::assertSame('snowflake', $flags[0]['#props']['icon']);
   }
 
   /**

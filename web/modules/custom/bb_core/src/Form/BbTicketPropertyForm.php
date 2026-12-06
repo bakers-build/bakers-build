@@ -301,6 +301,8 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
       'selected' => $props['selected'] ?? [],
       // The rail's look: value and chevron, people as avatar and name.
       'bare' => TRUE,
+      // A runner's name is a machine identifier.
+      'mono' => $field === 'conductor_id',
       'values' => $props['values'] ?? [],
       'value_markups' => $picker['#value_markups'] ?? [],
       'open' => FALSE,

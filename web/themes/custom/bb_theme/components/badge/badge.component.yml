@@ -113,6 +113,14 @@ props:
         red tone (`wait`, `critical`) keeps its colour on the label, because
         "failed" in body text would otherwise read as calm as "running".
       default: false
+    outlined:
+      type: boolean
+      title: Outlined
+      description: >-
+        With `size: lg`, a hairline border on the page instead of the tint: a
+        flag beside the state pill (frozen, blocked), so it never reads as a
+        second state. Ignored on `md` and `plain`.
+      default: false
     mono:
       type: boolean
       title: Monospaced

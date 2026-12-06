@@ -53,7 +53,17 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     'running' => 'status-running',
     'review' => 'status-review',
     'done' => 'status-done',
-    'cancelled' => 'x-circle',
+    'cancelled' => 'status-cancelled',
+  ];
+
+  /**
+   * The stall flag's icon per stall reason.
+   */
+  private const array STALL_ICONS = [
+    'frozen' => 'snowflake',
+    'blocked' => 'minus-circle',
+    'no conductor' => 'signpost-missing',
+    'conductor no access' => 'signpost-denied',
   ];
 
   /**
@@ -194,7 +204,14 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
       $parts[] = [
         '#type' => 'component',
         '#component' => 'bb_theme:badge',
-        '#props' => ['size' => 'lg'] + TicketStallReason::badge($stall, $ticket->getFrozenAt()),
+        // A flag beside the state pill: outlined, so it never reads as a state.
+        '#props' => [
+          'size' => 'lg',
+          'outlined' => TRUE,
+          'tone' => 'neutral',
+          'dot' => FALSE,
+          'icon' => self::STALL_ICONS[$stall] ?? '',
+        ] + TicketStallReason::badge($stall, $ticket->getFrozenAt()),
       ];
     }
     $runs = \Drupal::service('bb_core.ticket_run_summary')->forTicket($ticket->id());

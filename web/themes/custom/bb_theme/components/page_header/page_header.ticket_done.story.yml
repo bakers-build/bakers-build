@@ -54,12 +54,6 @@ slots:
       props:
         label: Feature
         tone: neutral
-    - type: element
-      tag: span
-      value: ' '
-      attributes:
-        class: inline-block w-stack
-        aria-hidden: 'true'
     - type: component
       component: bb_theme:badge
       props:
@@ -67,12 +61,6 @@ slots:
         tone: neutral
         icon: status-done
         size: lg
-    - type: element
-      tag: span
-      value: ' '
-      attributes:
-        class: inline-block w-stack
-        aria-hidden: 'true'
     - type: element
       tag: span
       value: 'created '

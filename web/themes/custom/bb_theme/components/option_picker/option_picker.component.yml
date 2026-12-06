@@ -114,6 +114,13 @@ props:
         value and a chevron, a plus without a ring beside chips. For a rail
         whose label column already says the value is a property. Ignored outside
         the inline variant.
+    mono:
+      type: boolean
+      title: Monospaced value
+      description: >-
+        Sets the trigger's value in the mono face, for a machine identifier such
+        as a runner's name.
+      default: false
     value_markups:
       type: object
       title: Value markups

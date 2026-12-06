@@ -139,7 +139,7 @@
         {% set single = plain and item.cells|keys|length == 2 %}
         {% for key, c in item.cells %}
           {% set fits = single and not loop.first and c and c.kind|default('text') in ['text', 'mono', 'link', 'picker', 'rendered'] %}
-          {% if c and actions[key] is not defined %}<span class="min-w-0 {{ not plain ? 'md:whitespace-nowrap max-md:wrap-anywhere' : (loop.first ? 'whitespace-nowrap w-list-plain-label-width shrink-0 self-start leading-6' : (fits ? 'flex-1 wrap-anywhere' : 'wrap-anywhere')) }}" data-cell="{{ key }}">
+          {% if c and actions[key] is not defined %}<span class="min-w-0 {{ not plain ? 'md:whitespace-nowrap max-md:wrap-anywhere' : (loop.first ? 'whitespace-nowrap w-list-plain-label-width shrink-0 self-start leading-6' : (fits ? 'flex-1 wrap-anywhere' : 'wrap-anywhere')) ~ (plain and not loop.first and c.kind|default('text') == 'text' ? ' font-medium' : '') }}" data-cell="{{ key }}">
             {%- if fits and c.kind|default('text') != 'picker' -%}
               {#- The inset keeps a link's focus ring inside the clip. The margin takes it back
                   on the left and vertically, inside the row; on the right it would reach past

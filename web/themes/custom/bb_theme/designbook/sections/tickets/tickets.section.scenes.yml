@@ -1585,10 +1585,15 @@ scenes:
                             suffix: 12 min
                         - component: bb_theme:text
                           props:
-                            text: created 5 days ago by Jonas Weber
+                            text: created 5 days ago by
                             as: span
                             size: meta
                             tone: faint
+                        - component: bb_theme:text
+                          props:
+                            text: Jonas Weber
+                            as: span
+                            size: meta
                       tabs:
                         - component: bb_theme:tabs
                           props:
@@ -1673,6 +1678,7 @@ scenes:
                                       kind: picker
                                       label: 'Runner'
                                       picker_id: meta-conductor
+                                      mono: true
                                       bare: true
                                       value_labels: ['srv01-bakers']
                                       options:
