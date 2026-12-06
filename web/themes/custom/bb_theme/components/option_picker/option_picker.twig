@@ -322,10 +322,12 @@
     {% if use_chips %}<span data-picker-part="add" class="shrink-0" aria-hidden="true">{{ include('bb_theme:icon', { name: 'plus', size: 'sm' }, with_context = false) }}</span>{% elseif is_inline %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
   </button>
   {%- if has_status %}
-  {#- The last write, drawn by save-status at this field; the form's autosave behaviour
+  {#- Saving and Saved float beside the field and take no room, so the row never
+      jumps; a refusal stays in the flow, its reason has to be read.
+      The last write, drawn by save-status at this field; the form's autosave behaviour
       fills the same place with "Saving…" while a pick is in flight. -#}
   {% set shown_state = save_state ?: (status ? (refused ? 'refused' : 'saved') : '') %}
-  <span id="{{ picker_id }}__status" data-picker-part="status" class="empty:hidden {{ use_chips ? '' : 'ml-inline' }} inline-flex align-middle">
+  <span id="{{ picker_id }}__status" data-picker-part="status" class="empty:hidden relative inline-flex align-middle {{ use_chips ? '' : '*:ml-inline' }} *:data-[state=saving]:absolute *:data-[state=saved]:absolute *:left-0 *:top-1/2 *:-translate-y-1/2 *:whitespace-nowrap">
     {%- if shown_state %}{{ include('bb_theme:save-status', { state: shown_state }|merge(status ? { label: status } : {}), with_context = false) }}{% endif -%}
   </span>
   {%- endif %}

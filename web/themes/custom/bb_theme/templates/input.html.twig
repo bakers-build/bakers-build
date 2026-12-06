@@ -32,16 +32,21 @@
     {% set attributes = attributes.setAttribute('aria-invalid', 'true') %}
   {% endif %}
 {% endif %}
+{#- An autosaving input shares a frame with its status place: Saving and Saved
+    float beside the input and take no room, as at a picker; a refusal drops
+    into the flow under it, its reason has to be read, and wraps within the
+    field's column instead of widening it. #}
+{%- if autosave %}<span class="relative inline-flex flex-wrap items-center max-w-full">{% endif -%}
 {{ include('bb_theme:form_input', {
   attributes: attributes,
   disabled: attributes.offsetExists('disabled'),
   readonly: attributes.offsetExists('readonly'),
   compact: element['#compact']|default(false),
   size: element['#bb_size']|default('default'),
-}, with_context = false) }}{{ children }}
-{%- if autosave %}
-{% set status = element['#status']|default('') %}
-<span id="{{ status_id }}" data-input-status class="empty:hidden inline-flex align-middle">
+}, with_context = false) }}
+{%- if autosave -%}
+{%- set status = element['#status']|default('') -%}
+<span id="{{ status_id }}" data-input-status class="empty:hidden absolute left-full top-1/2 -translate-y-1/2 ms-inline inline-flex whitespace-nowrap has-[[data-state=refused]]:static has-[[data-state=refused]]:block has-[[data-state=refused]]:basis-full has-[[data-state=refused]]:translate-y-0 has-[[data-state=refused]]:ms-0 has-[[data-state=refused]]:whitespace-normal">
   {%- if status %}{{ include('bb_theme:save-status', { state: invalid ? 'refused' : 'saved', label: status }, with_context = false) }}{% endif -%}
-</span>
-{%- endif %}
+</span></span>
+{%- endif %}{{ children }}
