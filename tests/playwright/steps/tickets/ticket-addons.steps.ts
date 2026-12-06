@@ -163,3 +163,13 @@ Then('I do not see the link {string}', async ({ page }, url: string) => {
 Then('the addons card shows {string}', async ({ page }, text: string) => {
   await expect(card(page)).toContainText(text);
 });
+
+When('the conductor answers it with {string}', async ({ page }, markdown: string) => {
+  answer(page, 'ports.tunnel', markdown);
+});
+
+Then('I cannot open the disposable addons ticket', async ({ page }) => {
+  const response = await page.goto(subject(page).url);
+  expect([403, 404]).toContain(response?.status());
+  await expect(card(page)).toHaveCount(0);
+});

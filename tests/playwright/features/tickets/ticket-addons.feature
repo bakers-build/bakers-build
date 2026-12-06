@@ -34,3 +34,16 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     When I visit the disposable addons ticket
     Then I do not see the link "https://reviewer.trycloudflare.com"
     And the addons card shows "You have not sent a message to this addon."
+
+  Scenario: A lead sees the preview credentials next to its URL
+    Given a disposable addons ticket whose conductor runs the ports addon
+    And I am logged in as the account "north-lead"
+    When I visit the disposable addons ticket
+    And I click "Share tunnels" in the addons card
+    And the conductor answers it with "web: shared at https://bb-1-web.preview.example (user preview, password e2e-Pw-0123456789abcd)"
+    Then the addons card shows "user preview, password e2e-Pw-0123456789abcd"
+
+  Scenario: A stranger cannot open the ticket's addons
+    Given a disposable addons ticket whose conductor runs the ports addon
+    And I am logged in as the account "no-bakery"
+    Then I cannot open the disposable addons ticket
