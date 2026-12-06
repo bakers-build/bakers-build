@@ -1626,6 +1626,7 @@ scenes:
                                       kind: picker
                                       label: 'Assignee'
                                       picker_id: meta-assignee
+                                      bare: true
                                       value_labels: ['Maya Lindqvist']
                                       options:
                                         - { value: '1', label: 'Maya Lindqvist', selected: true }
@@ -1637,6 +1638,7 @@ scenes:
                                       kind: picker
                                       label: 'Reviewers'
                                       picker_id: meta-reviewers
+                                      bare: true
                                       multiple: true
                                       selected_chips: true
                                       value_labels: ['Jonas Weber']
@@ -1655,6 +1657,7 @@ scenes:
                                       kind: picker
                                       label: 'Runner'
                                       picker_id: meta-conductor
+                                      bare: true
                                       value_labels: ['srv01-bakers']
                                       options:
                                         - { value: '1', label: 'srv01-bakers', selected: true }
@@ -1665,6 +1668,7 @@ scenes:
                                       kind: picker
                                       label: 'Recipe'
                                       picker_id: meta-recipe
+                                      bare: true
                                       value_labels: ['ddev-drupal']
                                       options:
                                         - { value: '1', label: 'ddev-drupal', selected: true }
@@ -1675,6 +1679,7 @@ scenes:
                                       kind: picker
                                       label: 'Labels'
                                       picker_id: meta-labels
+                                      bare: true
                                       multiple: true
                                       selected_chips: true
                                       value_labels: ['backend', 'designbook']
@@ -1691,6 +1696,7 @@ scenes:
                                       kind: picker
                                       label: 'Priority'
                                       picker_id: meta-priority
+                                      bare: true
                                       value_labels: ['Medium']
                                       options:
                                         - { value: '1', label: 'Low', selected: false }
