@@ -58,6 +58,7 @@ props:
           bare: true
           label: Runner
           picker_id: story-list-plain-refused
+          mono: true
           save_state: refused
           status: The runner srv01-bakers is offline.
           value_labels:

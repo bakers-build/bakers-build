@@ -1594,6 +1594,7 @@ scenes:
                             text: Jonas Weber
                             as: span
                             size: meta
+                            tone: strong
                       tabs:
                         - component: bb_theme:tabs
                           props:
