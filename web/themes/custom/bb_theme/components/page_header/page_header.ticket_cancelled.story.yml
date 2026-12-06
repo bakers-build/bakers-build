@@ -44,9 +44,8 @@ slots:
     - type: "component"
       component: "bb_theme:badge"
       props:
-        label: "Cancelled"
+        label: "Feature"
         tone: "neutral"
-        icon: "x-circle"
     - type: "element"
       tag: "span"
       value: " "
@@ -56,8 +55,9 @@ slots:
     - type: "component"
       component: "bb_theme:badge"
       props:
-        label: "Feature"
+        label: "Cancelled"
         tone: "neutral"
+        icon: "x-circle"
     - type: "element"
       tag: "span"
       value: " "

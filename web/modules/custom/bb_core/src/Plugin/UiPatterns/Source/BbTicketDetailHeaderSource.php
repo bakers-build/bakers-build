@@ -157,9 +157,10 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
   /**
    * The sub-line's parts in order.
    *
-   * The state badge, the environments the ticket was deployed to, the
-   * stall badge when the ticket is still, the runs summary badge when it has
-   * runs, the type badge, then creator and age. Assignee and runner are
+   * The type badge first, so its position tells it from the other neutral
+   * badges, then the state badge, the environments the ticket was deployed
+   * to, the stall badge when the ticket is still, the runs summary badge
+   * when it has runs, then creator and age. Assignee and runner are
    * inspector rows.
    *
    * @return list<string|array<string, mixed>>
@@ -167,7 +168,16 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    *   `bb_theme:time` element.
    */
   private static function sublineParts(BbTicketInterface $ticket): array {
-    $parts = self::stateAndDeployments($ticket);
+    $parts = [];
+    $type = $ticket->get('ticket_type')->entity;
+    if ($type !== NULL) {
+      $parts[] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:badge',
+        '#props' => ['label' => (string) $type->label(), 'tone' => 'neutral'],
+      ];
+    }
+    $parts = array_merge($parts, self::stateAndDeployments($ticket));
     $stall = (string) $ticket->get('stall_reason')->value;
     if ($stall !== '') {
       $parts[] = [
@@ -179,14 +189,6 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     $runs = \Drupal::service('bb_core.ticket_run_summary')->forTicket($ticket->id());
     if ($runs !== NULL && $runs->count > 0) {
       $parts[] = $runs->build();
-    }
-    $type = $ticket->get('ticket_type')->entity;
-    if ($type !== NULL) {
-      $parts[] = [
-        '#type' => 'component',
-        '#component' => 'bb_theme:badge',
-        '#props' => ['label' => (string) $type->label(), 'tone' => 'neutral'],
-      ];
     }
     $owner = $ticket->get('owner_user_id')->entity;
     if ($owner instanceof AccountInterface) {

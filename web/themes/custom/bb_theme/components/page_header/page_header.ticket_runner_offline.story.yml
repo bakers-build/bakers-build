@@ -44,6 +44,17 @@ slots:
     - type: "component"
       component: "bb_theme:badge"
       props:
+        label: "Feature"
+        tone: "neutral"
+    - type: "element"
+      tag: "span"
+      value: " "
+      attributes:
+        class: "inline-block w-stack"
+        aria-hidden: "true"
+    - type: "component"
+      component: "bb_theme:badge"
+      props:
         label: "Working"
         tone: "neutral"
         icon: "status-running"
@@ -59,17 +70,6 @@ slots:
         label: "Runner offline"
         tone: "wait"
         dot: true
-    - type: "element"
-      tag: "span"
-      value: " "
-      attributes:
-        class: "inline-block w-stack"
-        aria-hidden: "true"
-    - type: "component"
-      component: "bb_theme:badge"
-      props:
-        label: "Feature"
-        tone: "neutral"
     - type: "element"
       tag: "span"
       value: " "

@@ -44,9 +44,8 @@ slots:
     - type: "component"
       component: "bb_theme:badge"
       props:
-        label: "Done"
+        label: "Feature"
         tone: "neutral"
-        icon: "status-done"
     - type: "element"
       tag: "span"
       value: " "
@@ -56,8 +55,9 @@ slots:
     - type: "component"
       component: "bb_theme:badge"
       props:
-        label: "Feature"
+        label: "Done"
         tone: "neutral"
+        icon: "status-done"
     - type: "element"
       tag: "span"
       value: " "

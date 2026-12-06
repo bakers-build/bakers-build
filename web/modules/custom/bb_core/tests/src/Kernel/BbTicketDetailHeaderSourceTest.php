@@ -160,7 +160,7 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   }
 
   /**
-   * The ticket's type is a neutral badge on the sub-line.
+   * The ticket's type is the sub-line's first badge, neutral.
    */
   public function testSublineShowsTheTypeBadge(): void {
     $term = $this->container->get('entity_type.manager')->getStorage('bb_term')
@@ -169,15 +169,15 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
     $ticket = $this->createTicket(['ticket_type' => $term->id()]);
     $type = 'Feature';
 
-    $badges = array_filter(
+    $badges = array_values(array_filter(
       BbTicketDetailHeaderSource::sublineElement($ticket),
       static fn (mixed $part): bool => is_array($part)
-        && ($part['#component'] ?? '') === 'bb_theme:badge'
-        && $part['#props']['label'] === $type,
-    );
+        && ($part['#component'] ?? '') === 'bb_theme:badge',
+    ));
 
-    self::assertCount(1, $badges);
-    self::assertSame('neutral', array_values($badges)[0]['#props']['tone']);
+    self::assertSame($type, $badges[0]['#props']['label'], 'The type is the first badge.');
+    self::assertSame('neutral', $badges[0]['#props']['tone']);
+    self::assertCount(1, array_filter($badges, static fn (array $badge): bool => $badge['#props']['label'] === $type));
   }
 
   /**

@@ -1560,6 +1560,10 @@ scenes:
                       subline:
                         - component: bb_theme:badge
                           props:
+                            label: Feature
+                            tone: neutral
+                        - component: bb_theme:badge
+                          props:
                             label: Working
                             tone: running
                             dot: true
@@ -1569,10 +1573,6 @@ scenes:
                             tone: running
                             icon: run
                             suffix: 12 min
-                        - component: bb_theme:badge
-                          props:
-                            label: Feature
-                            tone: neutral
                         - component: bb_theme:text
                           props:
                             text: created 5 days ago by Jonas Weber
