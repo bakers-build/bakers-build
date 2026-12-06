@@ -372,7 +372,27 @@ final class DeleteDialogTest extends KernelTestBase {
   }
 
   /**
-   * A revoke confirmed in the dialog leaves the invitation's page for Members.
+   * A revoke confirmed in the dialog closes it and refreshes the Members list.
+   *
+   * No page load: the list stays where it was and re-renders in place.
+   */
+  public function testInviteRevokeInDialogClosesItAndRefreshesMembers(): void {
+    $invite = $this->createEntity('bb_invite', [
+      'email' => 'invitee@example.com',
+      'workspace_id' => $this->fixture('a', 'bb_workspace')->id(),
+    ]);
+
+    $response = $this->confirmInDialog($invite);
+
+    self::assertNull($this->reload($invite), 'the invitation is revoked');
+    self::assertFalse($response->headers->has('HX-Location'), 'no page load');
+    self::assertSame('closest [data-dialog]', $response->headers->get('HX-Retarget'));
+    self::assertSame('delete', $response->headers->get('HX-Reswap'));
+    self::assertStringContainsString('bakers.members.changed', (string) $response->headers->get('HX-Trigger'));
+  }
+
+  /**
+   * A revoke confirmed in the dialog over its own page goes on to Members.
    */
   public function testInviteRevokeInDialogReturnsToMembers(): void {
     $invite = $this->createEntity('bb_invite', [
@@ -380,7 +400,7 @@ final class DeleteDialogTest extends KernelTestBase {
       'workspace_id' => $this->fixture('a', 'bb_workspace')->id(),
     ]);
 
-    $response = $this->confirmInDialog($invite);
+    $response = $this->confirmInDialog($invite, $invite->toUrl()->toString());
 
     self::assertNull($this->reload($invite), 'the invitation is revoked');
     self::assertStringContainsString('/settings/members', (string) $response->headers->get('HX-Location'), 'back to the roster');
@@ -442,8 +462,8 @@ final class DeleteDialogTest extends KernelTestBase {
   /**
    * Posts an entity's delete form the way the dialog does; expects a landing.
    */
-  private function confirmInDialog(EntityInterface $entity): Response {
-    [, $form_state, $response] = $this->postDelete($entity);
+  private function confirmInDialog(EntityInterface $entity, string $under = self::UNDER): Response {
+    [, $form_state, $response] = $this->postDelete($entity, $under);
     self::assertInstanceOf(Response::class, $response, 'The dialog answers a response: ' . json_encode(array_map('strval', $form_state->getErrors())));
     return $response;
   }
@@ -454,13 +474,13 @@ final class DeleteDialogTest extends KernelTestBase {
    * @return array{0: array<string, mixed>, 1: \Drupal\Core\Form\FormStateInterface, 2: ?\Symfony\Component\HttpFoundation\Response}
    *   The built form, its state and the response it answered with, if any.
    */
-  private function postDelete(EntityInterface $entity): array {
+  private function postDelete(EntityInterface $entity, string $under = self::UNDER): array {
     $form_object = $this->container->get('entity_type.manager')
       ->getFormObject($entity->getEntityTypeId(), 'delete')
       ->setEntity($entity);
     $form_id = $form_object->getFormId();
     $request = Request::create(
-      $entity->toUrl('delete-form')->toString() . '?_wrapper_format=island_dialog&destination=' . urlencode(self::UNDER),
+      $entity->toUrl('delete-form')->toString() . '?_wrapper_format=island_dialog&destination=' . urlencode($under),
       'POST',
       [
         'op' => 'Delete',
