@@ -64,7 +64,7 @@ To undo it, stop and remove that service and delete `client_config_path`; `route
 
 ## Check it works
 
-Use `bakers ports list`, then `bakers ports up <service-key>` with the runner running. Sharing returns a `https://<ticket>-<key>.<zone>` URL that serves it.
+Use `bakers ports list`, then `bakers ports up <service-key>` with the runner running. Sharing returns a `https://<ticket>-<key>.<zone>` URL with its user and password; the URL asks for them, then serves the service.
 
 If sharing stays off, check in order:
 
@@ -75,9 +75,13 @@ If sharing stays off, check in order:
 
 ## Good to know
 
-- The URL exposes the service publicly. Stop sharing with `bakers ports down <service-key>` when finished.
+- Every shared URL is protected by default: frps asks for a user and password before it forwards a request. Each route gets its own random password (user `preview`), kept across repeated `up`, reap and restarts, and removed with `bakers ports down <service-key>`. Stop sharing when finished.
+- The credentials show next to the URL in `bakers ports up`, `bakers ports status`, the `ports_up` tool result and the ticket's Addons card, which only people who can view the ticket see. They are stored in `<BAKERS_HOME>/tunnels.json` and `<BAKERS_HOME>/frp/routes.json`, both mode `600`. Share them only with the people who should open the preview, never in ticket comments.
+- `public: ['<service-key>']` shares the listed keys without credentials, on every ticket of the machine. Use it only for content that may be open to anyone.
+- Every route, public or not, sends `X-Robots-Tag: noindex, nofollow, noarchive`, so search engines do not index previews.
+- The application also receives the preview's `Authorization` header; an app that checks Basic Auth itself can reject it.
 
-- It writes only `<BAKERS_HOME>/frp/routes.json`. It never starts `frpc`. It reads the client config to validate it, but does not use its server-auth token.
+- It writes only `<BAKERS_HOME>/frp/routes.json` (mode `600`, it holds the route passwords). It never starts `frpc`. It reads the client config to validate it, but does not use its server-auth token.
 - A client config of the wrong shape is rejected before anything changes.
 - A service whose claim names a container address is proxied straight to that IP. An unreachable IP, for example on Docker Desktop, fails that service; OrbStack works.
 - An HTTPS origin is shared only when its rule allows skipping certificate checks, because frp's `http2https` plugin cannot verify it.

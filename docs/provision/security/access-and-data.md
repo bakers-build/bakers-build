@@ -61,7 +61,7 @@ Choose [agent permissions](/provision/security/execution) for allowed actions an
 
 ## Public previews and ports
 
-Localhost previews are local by default. A public tunnel can expose the application to anyone with the URL while it runs; review authentication, sample data and secrets before sharing. Machine `tunnel: true` permits a single ad hoc preview; [Ports](/addons/ports) has separately configured transport policy. Stop tunnels when their purpose ends.
+Localhost previews are local by default. A public tunnel can expose the application to anyone with the URL while it runs; review authentication, sample data and secrets before sharing. [frp](/addons/ports-frp) previews ask for a per-preview user and password by default and send `noindex`; its `public` option is the explicit exception for listed service keys. The credentials show next to the URL in `bakers ports up`/`status`, the `ports_up` tool and the ticket's Addons card, for people who can view the ticket; keep them out of ticket comments. Machine `tunnel: true` permits a single ad hoc preview; [Ports](/addons/ports) has separately configured transport policy. Stop tunnels when their purpose ends.
 
 Isolate each worktree's service names, ports and data. Cleanup that deletes a worktree's database, without a snapshot, loses its data; export anything needed first. Native processes and Compose services also need scoped cleanup.
 
