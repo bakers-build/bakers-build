@@ -545,7 +545,7 @@ export function registerPorts(program: Command, worktree: () => string): void {
         const staleMark = r.stale
           ? ' stale (origin changed — run bakers ports up)'
           : '';
-        const access = r.user ? `\t${r.user}:${r.password}` : '';
+        const access = `\t${r.user ? `${r.user}:${r.password}` : '-'}`;
         process.stdout.write(
           `${r.service}\t${r.url ?? '-'}${access}\t${r.status}${r.error ? ` (${r.error})` : ''}${staleMark}\n`,
         );

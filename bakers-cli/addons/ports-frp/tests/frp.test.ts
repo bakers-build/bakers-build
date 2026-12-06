@@ -855,6 +855,51 @@ describe('reconcileFrp preview protection', () => {
     expect(written[0].responseHeaders).toEqual(NOINDEX);
   });
 
+  it('rewrites a routes.json from before protection instead of refusing it as foreign', async () => {
+    const oldProxies = [
+      {
+        name: 'bb-99-storybook',
+        type: 'http' as const,
+        customDomains: ['bb-99-storybook.preview.example'] as [string],
+        localIP: '127.0.0.1',
+        localPort: 6006,
+      },
+    ] as unknown as Parameters<typeof computeGeneration>[1];
+    const { deps, writes } = fakeWorld({
+      initialFile: JSON.stringify({ proxies: oldProxies }),
+      statusSequence: running,
+    });
+    const result = await reconcileFrp(
+      [
+        record({
+          applied: 'applied',
+          data: { generation: computeGeneration(IDENTITY, oldProxies) },
+        }),
+      ],
+      baseCfg(),
+      deps,
+      noopCheckpoint,
+    );
+    expect(result.records[0]?.applied).toBe('applied');
+    expect(JSON.parse(writes[0]!.data).proxies[0].httpUser).toBe('preview');
+  });
+
+  it('keeps freshly minted credentials when the reload fails, so a retry reuses them', async () => {
+    const { deps } = fakeWorld({ reload: 'fail' });
+    const failed = await reconcileFrp([record()], baseCfg(), deps, noopCheckpoint);
+    expect(failed.ok).toBe(false);
+    const retry = await reconcileFrp(
+      failed.records,
+      baseCfg(),
+      deps,
+      noopCheckpoint,
+    );
+    expect(retry.records[0]?.access).toEqual({
+      user: 'preview',
+      password: 'secret-1',
+    });
+  });
+
   it('mints a 128-bit url-safe password', () => {
     const a = previewPassword();
     expect(a).toMatch(/^[A-Za-z0-9_-]{22}$/);
