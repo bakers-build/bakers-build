@@ -56,10 +56,14 @@ final class ServiceAccountActions extends FieldPluginBase {
       return '';
     }
     $list = Url::fromRoute('view.bb_service_accounts.settings', ['bb_workspace' => $workspace->getSlug()])->toString();
+    $route = ['bb_workspace' => $workspace->getSlug(), 'user' => $user->id()];
     $links = [
-      [$this->t('Profile'), Url::fromRoute('bb_core.user.profile', ['user' => $user->id()], ['query' => ['destination' => $list]])],
+      [
+        $this->t('Profile'),
+        Url::fromRoute('bb_core.user.profile', ['user' => $user->id()], ['query' => ['destination' => $list]]),
+      ],
       [$this->t('Manage API keys'), Url::fromRoute('view.bb_api_keys.page', ['user' => $user->id()])],
-      [$this->t('Disable'), Url::fromRoute('bb_api_key.service_account.disable', ['bb_workspace' => $workspace->getSlug(), 'user' => $user->id()])],
+      [$this->t('Disable'), Url::fromRoute('bb_api_key.service_account.disable', $route)],
     ];
     $cacheability = new CacheableMetadata();
     $items = [];

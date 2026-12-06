@@ -62,26 +62,22 @@ final class ApiKeyRevokeLink extends FieldPluginBase {
       return '';
     }
     $workspace = $this->serviceAccountManager->workspace($owner);
-    if ($workspace === NULL) {
-      $url = Url::fromRoute('bb_api_key.delete', ['user' => $owner->id(), 'consumer' => $key->id()]);
-      // The revoke confirm dialog over this list; the href is the page.
-      $link = (clone $url)->setOption('attributes', OverlayTrigger::attributes($url));
-      $attached = ['library' => ['core/drupal.htmx']];
-    }
-    else {
-      // Then back to this list.
-      $url = Url::fromRoute('bb_api_key.service_account.key_revoke', [
+    // A service account's key: its workspace's form, then back to this list.
+    $url = $workspace === NULL
+      ? Url::fromRoute('bb_api_key.delete', ['user' => $owner->id(), 'consumer' => $key->id()])
+      : Url::fromRoute('bb_api_key.service_account.key_revoke', [
         'bb_workspace' => $workspace->getSlug(),
         'user' => $owner->id(),
         'consumer' => $key->id(),
       ], ['query' => $this->getDestinationArray()]);
-      $link = $url;
-      $attached = [];
-    }
     $access = $url->access(NULL, TRUE);
-    $build = $access->isAllowed()
-      ? ['#type' => 'link', '#title' => $this->t('Revoke'), '#url' => $link, '#attached' => $attached]
-      : [];
+    $build = $access->isAllowed() ? ['#type' => 'link', '#title' => $this->t('Revoke'), '#url' => $url] : [];
+    if ($workspace === NULL && $build !== []) {
+      // A personal key's revoke confirm opens as a dialog over this list; the
+      // href is the page.
+      $build['#url'] = (clone $url)->setOption('attributes', OverlayTrigger::attributes($url));
+      $build['#attached']['library'][] = 'core/drupal.htmx';
+    }
     CacheableMetadata::createFromObject($key)
       ->addCacheableDependency($access)
       ->addCacheContexts(['url.path', 'url.query_args'])
