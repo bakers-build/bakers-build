@@ -48,5 +48,5 @@
     {% endif %}
   </div>
   {#- An open dialog in the overlay lays a scrim over the page that takes the clicks, so nothing behind it navigates away. #}
-  <div id="bakers-overlay" hx-target="this" class="has-[dialog[open]]:fixed has-[dialog[open]]:inset-0 has-[dialog[open]]:z-999 has-[dialog[open]]:bg-text/30">{% block overlay %}{% if overlay %}{{ overlay }}{% endif %}{% endblock %}</div>
+  <div id="bakers-overlay" hx-target="this" class="has-open:fixed has-open:inset-0 has-open:z-999 has-open:bg-text/30">{% block overlay %}{% if overlay %}{{ overlay }}{% endif %}{% endblock %}</div>
 </div>
