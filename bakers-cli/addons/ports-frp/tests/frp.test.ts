@@ -9,7 +9,15 @@ import {
   validateSettings,
 } from '../src/frp.js';
 import type { FrpDeps, FrpReconcileConfig } from '../src/reconcile.js';
-import { computeGeneration, reconcileFrp } from '../src/reconcile.js';
+import {
+  computeGeneration,
+  previewPassword,
+  reconcileFrp,
+} from '../src/reconcile.js';
+
+const NOINDEX = {
+  set: { 'X-Robots-Tag': 'noindex, nofollow, noarchive' },
+} as const;
 
 const ROUTES_PATH = '/home/.bakers/frp/routes.json';
 const IDENTITY =
@@ -57,6 +65,18 @@ describe('toFrpProxy', () => {
       localIP: '127.0.0.1',
       localPort: 6006,
       hostHeaderRewrite: 'localhost:6006',
+      responseHeaders: NOINDEX,
+    });
+  });
+
+  it('protects a route with its access credentials', () => {
+    const proxy = toFrpProxy(
+      record({ access: { user: 'preview', password: 'pw-example' } }),
+    );
+    expect(proxy).toMatchObject({
+      httpUser: 'preview',
+      httpPassword: 'pw-example',
+      responseHeaders: NOINDEX,
     });
   });
 
@@ -77,6 +97,7 @@ describe('toFrpProxy', () => {
         localAddr: '127.0.0.1:443',
         hostHeaderRewrite: 'myproject.local.test',
       },
+      responseHeaders: NOINDEX,
     });
   });
 
@@ -115,6 +136,7 @@ describe('toFrpProxy with a direct container origin', () => {
       localIP: '172.18.0.19',
       localPort: 80,
       requestHeaders: { set: { 'X-Forwarded-Proto': 'https' } },
+      responseHeaders: NOINDEX,
     });
   });
 
@@ -214,6 +236,7 @@ function fakeWorld(
   let statusCallCount = 0;
   const statusSequence = opts.statusSequence ?? [];
   const probes: [string, number, number][] = [];
+  let secrets = 0;
 
   const deps: FrpDeps = {
     readFile: async (path) => {
@@ -261,6 +284,10 @@ function fakeWorld(
     canConnect: async (host, port, timeoutMs) => {
       probes.push([host, port, timeoutMs]);
       return opts.reachable ?? true;
+    },
+    randomSecret: () => {
+      secrets += 1;
+      return `secret-${secrets}`;
     },
   };
   return {
@@ -439,26 +466,25 @@ describe('reconcileFrp', () => {
   });
 
   it('an interrupted write (crash mid-write) leaves old content intact and the record pending', async () => {
-    const priorContent = JSON.stringify({
-      owner: 'bakers-ports-frp',
-      identity: IDENTITY,
-      generation: 'deadbeefcafef00d',
-      proxies: [
-        {
-          name: 'bb-99-storybook',
-          type: 'http',
-          customDomains: ['bb-99-storybook.preview.example'],
-          localIP: '127.0.0.1',
-          localPort: 6006,
-        },
-      ],
-    });
+    const priorProxies = [
+      {
+        name: 'bb-99-storybook',
+        type: 'http' as const,
+        customDomains: ['bb-99-storybook.preview.example'] as [string],
+        localIP: '127.0.0.1',
+        localPort: 6006,
+        responseHeaders: NOINDEX,
+      },
+    ];
+    // The generation this client recorded when it wrote the file.
+    const generation = computeGeneration(IDENTITY, priorProxies);
+    const priorContent = JSON.stringify({ proxies: priorProxies });
     const { deps, files } = fakeWorld({
       initialFile: priorContent,
       failWrite: true,
     });
     const result = await reconcileFrp(
-      [record({ data: { generation: 'deadbeefcafef00d' } })],
+      [record({ data: { generation } })],
       baseCfg(),
       deps,
       noopCheckpoint,
@@ -765,12 +791,107 @@ describe('reconcileFrp', () => {
   });
 });
 
+describe('reconcileFrp preview protection', () => {
+  const running = [
+    [
+      {
+        http: [
+          { name: 'bb-99-storybook', status: 'running' },
+          { name: 'bb-99-docs', status: 'running' },
+        ],
+      },
+    ],
+  ];
+
+  it('gives every route its own credentials and writes them with the noindex header', async () => {
+    const { deps, writes } = fakeWorld({ statusSequence: running });
+    const result = await reconcileFrp(
+      [record(), record({ key: 'docs', hostname: 'bb-99-docs.preview.example' })],
+      baseCfg(),
+      deps,
+      noopCheckpoint,
+    );
+    expect(result.records.map((r) => r.access)).toEqual([
+      { user: 'preview', password: 'secret-1' },
+      { user: 'preview', password: 'secret-2' },
+    ]);
+    const written = JSON.parse(writes[0]!.data).proxies;
+    expect(written[0]).toMatchObject({
+      httpUser: 'preview',
+      httpPassword: 'secret-1',
+      responseHeaders: NOINDEX,
+    });
+  });
+
+  it('keeps the credentials of a route across a repeated reconcile', async () => {
+    const { deps, writes } = fakeWorld({ statusSequence: running });
+    const first = await reconcileFrp([record()], baseCfg(), deps, noopCheckpoint);
+    const second = await reconcileFrp(
+      first.records,
+      baseCfg(),
+      deps,
+      noopCheckpoint,
+    );
+    expect(second.records[0]?.access).toEqual(first.records[0]?.access);
+    expect(writes[1]!.data).toBe(writes[0]!.data);
+  });
+
+  it('shares a public key without credentials, still noindex, and drops stored ones', async () => {
+    const { deps, writes } = fakeWorld({ statusSequence: running });
+    const result = await reconcileFrp(
+      [
+        record({ access: { user: 'preview', password: 'old' } }),
+        record({ key: 'docs', hostname: 'bb-99-docs.preview.example' }),
+      ],
+      baseCfg({ publicKeys: ['storybook'] }),
+      deps,
+      noopCheckpoint,
+    );
+    expect(result.records[0]?.access).toBeUndefined();
+    expect(result.records[1]?.access).toBeDefined();
+    const written = JSON.parse(writes[0]!.data).proxies;
+    expect(written[0].httpUser).toBeUndefined();
+    expect(written[0].httpPassword).toBeUndefined();
+    expect(written[0].responseHeaders).toEqual(NOINDEX);
+  });
+
+  it('mints a 128-bit url-safe password', () => {
+    const a = previewPassword();
+    expect(a).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(previewPassword()).not.toBe(a);
+  });
+});
+
 describe('validateSettings', () => {
+  const valid = {
+    zone: 'preview.example',
+    client_config_path: '/etc/frp/frpc.json',
+    admin_port: 7400,
+    admin_user: 'admin',
+    admin_password: 'secret',
+  };
+
   it('names the ports addon entry, not the retired machine ports key', () => {
     expect(() => validateSettings({})).toThrow(
       "the @bakers-build/addon-ports entry's with.transport.with for 'frp' is missing: zone",
     );
   });
+
+  it('reads public service keys, none by default', () => {
+    expect(validateSettings(valid).publicKeys).toEqual([]);
+    expect(validateSettings({ ...valid, public: ['docs'] }).publicKeys).toEqual(
+      ['docs'],
+    );
+  });
+
+  it.each([['docs'], ['Docs!'], [[42]]])(
+    'rejects public given as %j',
+    (value) => {
+      expect(() => validateSettings({ ...valid, public: value })).toThrow(
+        /public/,
+      );
+    },
+  );
 });
 
 describe('docs/addons/ports-frp.md › Set up', () => {
