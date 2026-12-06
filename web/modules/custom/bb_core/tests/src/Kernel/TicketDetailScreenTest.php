@@ -1237,7 +1237,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $form = $source->getPropValue();
     self::assertSame('bb_theme:zone', $form['readonly']['properties']['#component']);
     self::assertSame('bb_theme:zone', $form['readonly']['relations']['#component']);
-    self::assertCount(11, self::blockItems($form['readonly']), 'Eight property rows and three relations.');
+    self::assertCount(12, self::blockItems($form['readonly']), 'Nine property rows and three relations.');
     self::assertFalse($form['actions']['submit']['#access']);
     $ordinary = $this->container->get('plugin.manager.ui_patterns_source')->createInstance('entity_form', [
       'settings' => ['operation' => 'default'],
@@ -1250,7 +1250,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     }
     $html = $this->renderScreen();
     self::assertStringNotContainsString('data-form-save', $html);
-    foreach (['Assignee', 'Reviewers', 'Runner', 'Priority', 'Recipe', 'Labels', 'Spent'] as $label) {
+    foreach (['Assignee', 'Reviewers', 'Runner', 'Priority', 'Type', 'Recipe', 'Labels', 'Spent'] as $label) {
       self::assertStringContainsString($label, $html);
     }
     $this->container->get('request_stack')->getCurrentRequest()->setMethod('POST');
