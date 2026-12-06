@@ -86,7 +86,7 @@
 {% if plain %}
   {% set badge_classes = badge_classes|merge(['min-h-5', 'md:h-5', 'text-body', plain_map[tone_key]|default('text-text')]) %}
 {% elseif is_lg %}
-  {% set badge_classes = badge_classes|merge(['min-h-7', 'md:h-7', 'px-2.5', 'rounded-full', 'text-item-title', outlined ? 'border border-border text-text' : tint_map[tone_key]|default(quiet)]) %}
+  {% set badge_classes = badge_classes|merge(['min-h-7', 'md:h-7', 'px-inline', 'rounded-full', 'text-item-title', outlined ? 'border border-border text-text' : tint_map[tone_key]|default(quiet)]) %}
 {% else %}
   {% set badge_classes = badge_classes|merge(['min-h-5', 'md:h-5', 'px-inline', 'rounded-sm', 'text-badge', tint_map[tone_key]|default(quiet)]) %}
 {% endif %}
