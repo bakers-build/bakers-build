@@ -497,7 +497,7 @@ services:
   # Read-only formatting for the ticket-detail inspector.
   bb_core.ticket_inspector_rows:
     class: Drupal\bb_core\Ticket\TicketInspectorRows
-    arguments: ['@bb_core.date', '@bb_core.ticket_run_summary', '@module_handler']
+    arguments: ['@bb_core.date', '@bb_core.ticket_run_summary']
   Drupal\bb_core\Ticket\TicketInspectorRows:
     alias: bb_core.ticket_inspector_rows
 

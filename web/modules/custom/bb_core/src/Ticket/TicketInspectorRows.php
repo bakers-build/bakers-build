@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Ticket;
 
 use Drupal\Core\Entity\FieldableEntityInterface;
-use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\EnvVars;
@@ -34,7 +33,7 @@ final class TicketInspectorRows extends InspectorRows {
     'owner_user_id' => 'Created by',
     'runs' => 'Runs',
     'time_estimate' => 'Estimate',
-    'time_spent' => 'Spent',
+    'time_logged' => 'Spent',
     'branch_name' => 'Branch',
     'base_branch' => 'Base branch',
     'environments' => 'Environments',
@@ -48,7 +47,6 @@ final class TicketInspectorRows extends InspectorRows {
   public function __construct(
     private readonly BbDate $date,
     private readonly TicketRunSummary $runSummary,
-    private readonly ModuleHandlerInterface $moduleHandler,
   ) {}
 
   /**
@@ -67,10 +65,7 @@ final class TicketInspectorRows extends InspectorRows {
    *   Twenty `list` items, in the order the scene fixes.
    */
   public function build(BbTicketInterface $ticket): array {
-    $rows = $this->buildRows($ticket, self::FIELDS);
-    // Another module may own a row's value, as bb_track owns Spent.
-    $this->moduleHandler->alter('bb_ticket_inspector_rows', $rows, $ticket);
-    return $rows;
+    return $this->buildRows($ticket, self::FIELDS);
   }
 
   /**
@@ -95,7 +90,7 @@ final class TicketInspectorRows extends InspectorRows {
     }
     $value = match ($field) {
       'priority' => $this->text($entity->getPriority() === NULL ? '' : 'P' . $entity->getPriority()),
-      'time_estimate', 'time_spent' => $this->duration($entity, $field),
+      'time_estimate', 'time_logged' => $this->duration($entity, $field),
       'origin' => $this->text((string) $entity->get('origin')->value),
       'branch_name', 'base_branch' => $this->mono((string) $entity->get($field)->value),
       'stall_reason' => $this->stall($entity),
@@ -108,7 +103,7 @@ final class TicketInspectorRows extends InspectorRows {
    * The read-only blocks of the rail and the fields each one shows.
    */
   public const array GROUPS = [
-    'effort' => ['time_spent'],
+    'effort' => ['time_logged'],
     'code' => ['branch_name', 'base_branch', 'environments', 'env_vars'],
     // Parent and Blocked by are editable properties, in the Properties block;
     // sub-tickets and deployments come from the ticket_relations view.
@@ -128,7 +123,7 @@ final class TicketInspectorRows extends InspectorRows {
     'properties' => [
       ['assignee_user_id', 'reviewers'],
       ['conductor_id', 'recipe', 'labels', 'priority'],
-      ['time_estimate', 'time_spent'],
+      ['time_estimate', 'time_logged'],
     ],
     // Collapsed, below the Links group.
     'relations' => [
