@@ -15,6 +15,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { DispatchBlocked } from './dispatch-blocked.js';
 import {
   refreshRunCloneIndex,
+  runCloneTip,
   transferIsolatedCommit,
 } from './isolated-git.js';
 import { UI_REFRESH_FILE } from './ui-refresh.js';
@@ -38,6 +39,10 @@ export interface RunClone {
   protectedPaths?: string[];
   /** Set when forge_update_branch changed protected paths the run cannot see: push refuses until a fresh clone. */
   restartPending?: string;
+  /** The previous run's uncommitted changes to tracked files, stored as `stash@{0}` on its tip. */
+  stash?: { paths: string[]; patch?: string };
+  /** The previous run's uncommitted work, copied aside because its tip could not be transferred. */
+  setAside?: SetAside;
 }
 
 export interface RunCloneOptions {
@@ -214,10 +219,7 @@ export function setAsideChanges(
     .filter(Boolean);
   if (!entries.length) return undefined;
   const paths = entries.map((entry) => entry.slice(3));
-  const dir = join(
-    `${gitDir}.set-aside`,
-    new Date().toISOString().replace(/[:.]/g, '-'),
-  );
+  const dir = join(`${gitDir}.set-aside`, stamp());
   try {
     mkdirSync(join(dir, 'files'), { recursive: true });
     writeFileSync(join(dir, 'status.txt'), `${entries.join('\n')}\n`);
@@ -238,6 +240,79 @@ export function setAsideChanges(
     );
   }
   return { dir, paths };
+}
+
+const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
+
+const STASH_MESSAGE = 'bakers: uncommitted work of the previous run';
+
+/**
+ * Store the work tree's changes to tracked files as `stash@{0}` on `base`, in
+ * the run's fresh Git directory (never the previous run's), and copy them as a
+ * patch to `<gitDir>.set-aside/<stamp>.patch`. `undefined` when nothing changed.
+ */
+function stashChanges(
+  tree: (...args: string[]) => string,
+  base: string,
+  gitDir: string,
+): RunClone['stash'] {
+  tree('read-tree', base);
+  tree('add', '--update');
+  const paths = tree('diff-index', '--cached', '--name-only', '-z', base)
+    .split('\0')
+    .filter(Boolean);
+  if (!paths.length) return undefined;
+  const ident = ['-c', 'user.name=bakers', '-c', 'user.email=bakers@localhost'];
+  const index = tree(
+    ...ident,
+    'commit-tree',
+    `${base}^{tree}`,
+    '-p',
+    base,
+    '-m',
+    `index on ${base}`,
+  );
+  const work = tree(
+    ...ident,
+    'commit-tree',
+    tree('write-tree'),
+    '-p',
+    base,
+    '-p',
+    index,
+    '-m',
+    STASH_MESSAGE,
+  );
+  tree(...ident, 'stash', 'store', '-m', STASH_MESSAGE, work);
+  const patch = join(`${gitDir}.set-aside`, `${stamp()}.patch`);
+  try {
+    mkdirSync(dirname(patch), { recursive: true });
+    writeFileSync(
+      patch,
+      execFileSync(
+        'git',
+        [
+          '--git-dir',
+          gitDir,
+          'diff',
+          '--binary',
+          '--no-ext-diff',
+          '--no-textconv',
+          base,
+          work,
+        ],
+        {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+          maxBuffer: Infinity,
+        },
+      ),
+    );
+  } catch {
+    // The stash still holds the work; only the safety copy is missing.
+    return { paths };
+  }
+  return { paths, patch };
 }
 
 /** Put set-aside work back at its own paths; a path deleted then is deleted again. */
@@ -298,9 +373,13 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   // holds commits: bring them over, or set its Git directory aside when the
   // transfer refuses them, so starting fresh never destroys work.
   const previous = loadRecord(gitDir);
+  // The previous run's tip: its uncommitted changes are stashed on it below.
+  let base: string | undefined;
   if (previous) {
     try {
-      transferIsolatedCommit(previous);
+      const tip = runCloneTip(previous);
+      transferIsolatedCommit(previous, tip);
+      base = tip;
     } catch {
       rmSync(`${gitDir}.unsaved`, { recursive: true, force: true });
       renameSync(gitDir, `${gitDir}.unsaved`);
@@ -399,6 +478,24 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   );
   const tree = (...args: string[]) =>
     git(['--git-dir', gitDir, '--work-tree', workspace, ...args], workspace);
+  // A run that ended without committing (cancel, crash) keeps its tracked changes as a stash.
+  let stash: RunClone['stash'];
+  let leftOver: SetAside | undefined;
+  if (
+    base &&
+    tryGit(['--git-dir', gitDir, 'cat-file', '-e', `${base}^{commit}`]) !==
+      undefined
+  )
+    stash = stashChanges(tree, base, gitDir);
+  else if (previous) {
+    tree('read-tree', 'HEAD');
+    leftOver = setAsideChanges(
+      workspace,
+      ['--git-dir', gitDir, '--work-tree', workspace],
+      gitDir,
+      () => !lstatSync(workspace, { throwIfNoEntry: false }),
+    );
+  }
   // Index first, so reset rewrites only tracked files; untracked and ignored ones stay.
   tree('read-tree', 'HEAD');
   tree('reset', '--hard', '--quiet');
@@ -420,6 +517,8 @@ export function createRunClone(options: RunCloneOptions): RunClone {
     expected,
     ...(target ? { target } : {}),
     shared,
+    ...(stash && { stash }),
+    ...(leftOver && { setAside: leftOver }),
   };
   saveRunClone(record);
   return record;

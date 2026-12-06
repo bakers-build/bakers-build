@@ -255,8 +255,8 @@ container; only checked commits come back.
    parent repository is not mounted in the run. The clone carries the target branch as
    `origin/<target>`; nothing is merged. Tracked files are reset; untracked and ignored
    files (`node_modules`, `vendor`) are kept, because only the Git directory carries what the
-   host must not run (amended 2026-12-06; untracked files were removed before). Changes to tracked
-   files do not reach the next run. herdr opens
+   host must not run (amended 2026-12-06; untracked files were removed before). Uncommitted changes to tracked
+   files return as `stash@{0}` on the previous run's tip, built in the new Git directory. herdr opens
    the clone with `herdr worktree open` and shows it under its repository.
 2. **Protected paths from the project only.** `runtime: { read_only: [...] }` in
    `.bakers/project.config.js`, plus the fixed `.bakers`. No machine key, addon default, `'$inherit'`

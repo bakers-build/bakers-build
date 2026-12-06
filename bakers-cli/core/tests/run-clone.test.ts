@@ -160,6 +160,60 @@ it('starts every run with a fresh Git directory: drops run refs, config and trac
   expect(existsSync(join(root, 'executed'))).toBe(false);
 });
 
+it("stashes the previous run's uncommitted tracked changes on its own tip, with a patch copy", () => {
+  const { parent, workspace, create, run } = fixture();
+  create();
+  writeFileSync(join(workspace, 'file'), 'edited');
+  rmSync(join(workspace, 'dir/tracked'));
+  // The branch moves between the runs: the stash must not revert that.
+  git(parent, 'checkout', '-q', 'ticket');
+  writeFileSync(join(parent, 'moved'), 'upstream');
+  git(parent, 'add', 'moved');
+  commit(parent, 'moved');
+  git(parent, 'checkout', '-q', 'main');
+
+  const record = create();
+
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('base');
+  expect(record.stash?.paths).toEqual(['dir/tracked', 'file']);
+  expect(run('stash', 'list')).toContain(
+    'bakers: uncommitted work of the previous run',
+  );
+  expect(readFileSync(record.stash!.patch!, 'utf8')).toContain('+edited');
+  run('stash', 'apply', '--quiet');
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+  expect(existsSync(join(workspace, 'dir/tracked'))).toBe(false);
+  expect(readFileSync(join(workspace, 'moved'), 'utf8')).toBe('upstream');
+});
+
+it('stashes nothing when the previous run left no tracked change', () => {
+  const { workspace, create, run } = fixture();
+  create();
+  writeFileSync(join(workspace, 'untracked'), 'kept');
+
+  const record = create();
+
+  expect(record.stash).toBeUndefined();
+  expect(run('stash', 'list')).toBe('');
+});
+
+it("sets a previous run's uncommitted work aside when its tip cannot be transferred", () => {
+  const { workspace, create, run } = fixture();
+  create();
+  mkdirSync(join(workspace, '.bakers'));
+  writeFileSync(join(workspace, '.bakers/planted'), 'x');
+  run('add', '-A');
+  run('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'planted');
+  writeFileSync(join(workspace, 'file'), 'edited');
+
+  const record = create();
+
+  expect(record.stash).toBeUndefined();
+  expect(readFileSync(join(record.setAside!.dir, 'files/file'), 'utf8')).toBe(
+    'edited',
+  );
+});
+
 it('does not write through a symlink the previous run planted over a tracked directory', () => {
   const { root, workspace, create } = fixture();
   create();

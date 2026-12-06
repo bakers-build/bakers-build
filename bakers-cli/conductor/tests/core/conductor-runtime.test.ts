@@ -306,6 +306,31 @@ describe('runtime slot — launch wrapping', () => {
     expect(empty.seen.prompt).toBe('');
   });
 
+  it("tells the next run in a clone about the previous run's stashed changes, and only then", async () => {
+    const runtime = recordingRuntime([], { wraps: [], cleanups: [] });
+    const first = setup(runtime, false, {}, 'workflow');
+    first.config.prompt = 'Project instructions.';
+    await first.run();
+    expect(first.seen.prompt).toContain(
+      'untracked files stay, other uncommitted changes come back as a stash',
+    );
+    expect(first.seen.prompt).not.toContain('stash@{0}');
+    writeFileSync(join(worktree, '.ddev/keep'), 'edited');
+
+    const next = setup(runtime, false, {}, 'workflow');
+    next.config.prompt = 'Project instructions.';
+    await next.run();
+
+    expect(next.seen.prompt).toContain(
+      "stash@{0} holds the previous run's uncommitted changes (1 file): review with git stash show -p, then apply or drop it.",
+    );
+    expect(next.logs).toContainEqual(
+      expect.objectContaining({
+        msg: 'run clone: uncommitted work of the previous run kept',
+      }),
+    );
+  });
+
   it('wraps the launch before startRun', async () => {
     const rec: Recorded = { wraps: [], cleanups: [] };
     const s = setup(recordingRuntime([], rec), true);
