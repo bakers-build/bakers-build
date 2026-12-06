@@ -325,6 +325,8 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     $input = &$widget['widget'][0]['value'];
     $input['#title_display'] = 'invisible';
     $input['#description_display'] = 'invisible';
+    // Level with the row's pickers.
+    $input['#bb_size'] = 'xs';
     $input['#autosave'] = $this->autosaves();
     $input['#status'] = $status['status'] ?? '';
     $input['#invalid'] = $status['invalid'] ?? FALSE;

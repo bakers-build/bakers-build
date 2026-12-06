@@ -9,7 +9,8 @@
  * its own styling classes — so the input keeps working while the look comes
  * from the component (single source of truth). Submit, checkbox and radio have
  * their own theme-suggestion overrides; hidden inputs fall here but carry no
- * visual. An element with `#compact` set renders the 32 px toolbar field.
+ * visual. An element with `#compact` set renders the 32 px toolbar field;
+ * `#bb_size` picks the form_input size (`xs` in a property row).
  *
  * With `#autosave` a committed change marks the input pending and submits the
  * enclosing form, as an inline picker's pick does; the form's autosave
@@ -36,6 +37,7 @@
   disabled: attributes.offsetExists('disabled'),
   readonly: attributes.offsetExists('readonly'),
   compact: element['#compact']|default(false),
+  size: element['#bb_size']|default('default'),
 }, with_context = false) }}{{ children }}
 {%- if autosave %}
 {% set status = element['#status']|default('') %}
