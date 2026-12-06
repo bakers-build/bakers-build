@@ -326,6 +326,11 @@ final class ServiceAccountHooks {
       'help' => new TranslatableMarkup('Active or Disabled, as a badge.'),
       'field' => ['id' => 'bb_service_account_status'],
     ];
+    $data['users_field_data']['bb_service_account_actions'] = [
+      'title' => new TranslatableMarkup('Service account actions'),
+      'help' => new TranslatableMarkup('Profile, Manage API keys and Disable, as a row action menu.'),
+      'field' => ['id' => 'bb_service_account_actions'],
+    ];
   }
 
   /**
