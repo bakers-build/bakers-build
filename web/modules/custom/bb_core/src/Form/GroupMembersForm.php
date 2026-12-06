@@ -37,10 +37,11 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  *
  * On the roster each row's name links to its member's page and the row
  * carries its controls; that page (its route carries `{user}`) is the same
- * island showing that member alone. One form owns every write of the face (role, remove with its
- * confirmation, transfer, revoke), which is what keeps the island to one
- * POST target; the branching that costs lives in the write helpers. Adding
- * and inviting are dialogs of their own, opened from the page header.
+ * island showing that member alone. One form owns every write of the face
+ * (role, remove with its confirmation, transfer, revoke), which is what keeps
+ * the island to one POST target; the branching that costs lives in the write
+ * helpers. Adding and inviting are dialogs of their own, opened from the page
+ * header.
  *
  * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
