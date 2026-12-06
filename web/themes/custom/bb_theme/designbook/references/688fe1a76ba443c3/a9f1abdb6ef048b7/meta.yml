@@ -1,0 +1,31 @@
+{
+ "role": "actual",
+ "source": {
+  "kind": "storybook",
+  "identity": "http://localhost:6006/iframe.html?id=bb-theme-layout-page-header--ticket-run-failed&viewMode=story",
+  "revision": "d1f3386af-dirty"
+ },
+ "elements": [
+  {
+   "id": "ticket-header-run-failed",
+   "locator": {
+    "kind": "css",
+    "value": "body > div:nth-of-type(5)"
+   },
+   "states": [
+    {
+     "name": "review",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 900
+    }
+   ]
+  }
+ ],
+ "assets_dir": "assets"
+}
