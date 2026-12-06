@@ -180,7 +180,6 @@ Then(
   async ({ page }, label: string, action: string) => {
     const row = page.locator('[data-list-item], tr').filter({ hasText: label });
     await expect(row.first(), `The machine Overview lists no conductor "${label}"`).toBeVisible();
-    // The operations menu is collapsed, so its links are in the DOM but hidden.
     await expect(row.first().locator('a[href*="/restart"]').filter({ hasText: action })).toBeAttached();
   },
 );
@@ -199,8 +198,7 @@ When('I open {string} on the machine', async ({ page }, name: string) => {
 
 When('I open {string} on the conductor {string}', async ({ page }, name: string, label: string) => {
   const row = page.locator('[data-list-item], tr').filter({ hasText: label }).first();
-  await row.locator('[data-action-menu] summary').click();
-  await row.getByRole('menuitem', { name, exact: true }).click();
+  await row.getByRole('link', { name, exact: true }).click();
 });
 
 When('I press Escape in the Restart runs dialog', async ({ page }) => {

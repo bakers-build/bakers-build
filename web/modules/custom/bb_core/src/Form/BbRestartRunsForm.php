@@ -84,8 +84,8 @@ final class BbRestartRunsForm extends EntityForm {
    * @return array<string, mixed>
    *   The button render array.
    */
-  public static function button(BbMachineInterface|BbConductorInterface|BbTicketInterface $target): array {
-    $attributes = self::dialogAttributes($target);
+  public static function button(BbMachineInterface|BbConductorInterface|BbTicketInterface $target, ?string $destination = NULL): array {
+    $attributes = self::dialogAttributes($target, $destination);
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:button',
@@ -93,7 +93,7 @@ final class BbRestartRunsForm extends EntityForm {
       '#attached' => ['library' => ['core/drupal.htmx']],
       '#props' => [
         'label' => (string) new TranslatableMarkup('Restart runs'),
-        'href' => self::confirmationUrl($target, FALSE)->toString(),
+        'href' => self::confirmationUrl($target, FALSE, $destination)->toString(),
         'variant' => 'neutral',
         'attributes' => $attributes,
       ],
