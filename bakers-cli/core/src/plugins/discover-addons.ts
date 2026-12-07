@@ -34,6 +34,11 @@ import { pathToFileURL } from 'node:url';
 import { resolveModuleEslintStyle } from '../cli/resolve-module.js';
 import type { ConductorLogger } from '../core/logger.js';
 import {
+  type AddonEnv,
+  envRefNames,
+  resolveEnvRefs,
+} from '../core/secrets-file.js';
+import {
   type AddonEntry,
   type BbPreset,
   type BbSurface,
@@ -337,6 +342,8 @@ export async function discoverAddons(
     /** Resolution bases per top-level entry (index-aligned); a missing index
      *  uses `bases`. A meta-addon's children inherit their parent's bases. */
     entryBases?: Array<string[] | undefined>;
+    /** Resolves the `$env.NAME` values of an entry's `with`; called only when it has some. */
+    env?: (names: readonly string[]) => AddonEnv;
   } = {},
 ): Promise<DiscoveredContributions> {
   const acc = emptyContributions();
@@ -395,7 +402,19 @@ export async function discoverAddons(
       ) {
         await walk(preset.addons, listBases);
       }
-      const presetOpts = mergeGlobals(opts.globals, withOpts);
+      const refs = envRefNames(withOpts);
+      let resolved = withOpts;
+      if (refs.length) {
+        if (!opts.env)
+          throw new Error(`addon '${spec}': $env references need a resolver`);
+        resolved = resolveEnvRefs(
+          withOpts,
+          opts.env(refs),
+          `addon '${spec}': with`,
+        );
+        acc.envRefs.push({ name: addonPackage(key).name, names: refs });
+      }
+      const presetOpts = mergeGlobals(opts.globals, resolved);
       await applyPreset(
         preset,
         presetOpts,

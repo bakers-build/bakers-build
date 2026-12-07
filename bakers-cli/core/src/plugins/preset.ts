@@ -142,6 +142,8 @@ export interface DiscoveredContributions {
     tools: unknown;
     options?: unknown;
   }>;
+  /** Per addon, the names of its `$env.NAME` option values; never a value. */
+  envRefs: Array<{ name: string; names: string[] }>;
 }
 
 /**
@@ -257,5 +259,6 @@ export function emptyContributions(): DiscoveredContributions {
     uiEntries: [],
     addonInbox: [],
     addonTools: [],
+    envRefs: [],
   };
 }
