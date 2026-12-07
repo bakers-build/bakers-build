@@ -51,6 +51,8 @@ export interface TunnelDesiredRecord {
 export interface TunnelAccess {
   readonly user: string;
   readonly password: string;
+  /** Set when the credentials come from configuration, not minted per route. */
+  readonly fixed?: true | undefined;
 }
 
 /** The transport + remote identity this state belongs to — refuse reuse for
@@ -144,8 +146,9 @@ const ALLOWED_RECORD_KEYS = new Set([
 function isAccess(v: unknown): v is TunnelAccess {
   if (typeof v !== 'object' || v === null) return false;
   const obj = v as Record<string, unknown>;
+  const keys = Object.keys(obj).length;
   return (
-    Object.keys(obj).length === 2 &&
+    (keys === 2 || (keys === 3 && obj.fixed === true)) &&
     typeof obj.user === 'string' &&
     obj.user !== '' &&
     typeof obj.password === 'string' &&
