@@ -26,14 +26,13 @@ token out, and cw-framework fits its `max_parallel` of 15 tickets idle and at le
 |---|---|---|
 | First start under 60 s | **Missed.** 73.7–81.6 s with the web image pulled from a LAN registry; the mirror setting makes no difference. Pulling the 4.46 GB image alone took 24 s in a separate sandbox. A kept sandbox restarts in 17 s (2026-12-06), 23 s with Storybook, but every ticket pays the cold start once. | AC1 |
 | Full setup completes | **Met.** `recipe-test` install and Storybook answer in 8 GB and in 4 GB. | AC2 |
-| Credentials stay out | **Not met; the agent run is blocked.** The run token stays on the host and the tool server answers through the MCP gateway. No agent run happened: `sbx` injects Anthropic credentials only as an API key, and our agents log in with a Claude subscription (OAuth), which the proxy rejects as a key and strips as a bearer header. The probe used a subscription token from the tools' env file; that file is for tools only and must never reach an agent, so the probe shows the injection behaviour, not a usable setup. The token would have to enter the sandbox, which defeats the check. Registry-token injection is blocked too (private CA). | AC3 |
+| Credentials stay out | **Met at `runtime-docker` parity; registry token blocked.** The run token stays on the host and the tool server answers through the MCP gateway. The agent ran inside with the subscription OAuth token passed in as an environment variable, as `runtime-docker` does outside allowlist mode (cw, 2026-12-07): `claude -p` read BAKERS-476 through the gateway in 10 s. `sbx` cannot keep that token host-side: it injects Anthropic credentials only as an API key. Registry-token injection is blocked (private CA). | AC3 |
 | Commit return path | **Met.** `sbx create --clone` returns commits to the host, which can push them. | AC4 |
 | Preview links | **Partly.** `sbx ports` publishes router and Storybook (200 on the host); `bakers ports up` is blocked: it cannot see services inside a sandbox. | AC5 |
 | 15 idle, 5 loaded | **Not met for idle.** A sandbox keeps the memory it once used: 10 tickets (8 GB limit) or 11 (4 GB limit) after their setup, not 15. Five loaded fit. | AC6 |
 | Windows 11, macOS | Not measured ([AC7](#other-hosts)). The rejection does not depend on them. | AC7 |
 
-What would reopen it: `sbx` injecting a Claude subscription token host-side (or runs moving to API
-keys), memory that a stopped or idle sandbox returns to the host, and a first start under 60 s
+What would reopen it: memory that a stopped or idle sandbox returns to the host, and a first start under 60 s
 with the images already in the sandbox.
 
 ## Measurements
@@ -60,8 +59,9 @@ before (`settings-before.txt`) and are unchanged after (`settings-after.txt`).
 | AC3 | `sbx secret set mcp:b476-bakers:token` (stdin), `sbx mcp add b476-bakers --url http://127.0.0.1:<tool port> --skip-ssrf-check --skip-auth --header 'Authorization: Bearer ${token}'`, `sbx mcp load`; MCP calls with `curl` from inside, no agent | `initialize` 200 *(session)*, `tools/list` contains `bakers_ticket_read`, the call returns BAKERS-476 | `t4-gateway.log` |
 | AC3 | env, `/proc/*/environ`, `/home/agent`, `/etc`, `/tmp` of `b476-clone` exported and searched on the host for the raw run token and registry password | 0 hits each. The run-token result shows the gateway kept it out. The registry password never entered `b476-clone` (no `docker login` there; its scoped secret was never used successfully), so that 0 shows only that storing the secret did not copy it in. | `t4-secrets.log` |
 | AC3 | `sbx secret set --registry <LAN registry> --sandbox b476-clone`, `docker pull` inside without login | **blocked**: 502 from the sbx proxy, "upstream … x509: certificate signed by unknown authority". The proxy terminates the registry's TLS to add credentials and trusts public CAs only; the engine inside cannot be set to an insecure registry from the agent's container. | `t4-daemon-extract.log` |
-| AC3 | a subscription `CLAUDE_CODE_OAUTH_TOKEN` taken from the tools' `runtime-docker` env file (tools only; it never entered the sandbox, it stayed a host-side sbx secret and was removed) as `sbx secret set anthropic --sandbox b476-clone`, then `claude -p` with a dummy `ANTHROPIC_API_KEY` | the proxy replaces the client's `x-api-key` with the host credential; the API answers "Invalid API key": a subscription token is no API key | `t4-agent.log`, `t4-daemon-extract.log` |
+| AC3 | a subscription `CLAUDE_CODE_OAUTH_TOKEN` from the `runtime-docker` env file, kept host-side, as `sbx secret set anthropic --sandbox b476-clone`, then `claude -p` with a dummy `ANTHROPIC_API_KEY` | the proxy replaces the client's `x-api-key` with the host credential; the API answers "Invalid API key": a subscription token is no API key | `t4-agent.log`, `t4-daemon-extract.log` |
 | AC3 | the same token as `sbx secret set-custom --host api.anthropic.com --env CLAUDE_CODE_OAUTH_TOKEN`, placeholder exported, `claude -p` and `curl` | **agent run blocked**: `claude -p` answers "Not logged in"; `claude auth status` reports `oauth_token`, and a `curl` with the placeholder gets 401 "Missing Authorization header" *(session)*: the proxy strips client credentials for `api.anthropic.com`. The only working route would put the token inside. Not done. | `t4-agent.log` |
+| AC3 | a fresh `claude` sandbox `b476-agent`, gateway as above; the subscription `CLAUDE_CODE_OAUTH_TOKEN` passed with `sbx exec -e`, `claude -p` asked to call `bakers_ticket_read`; afterwards env, `/proc/*/environ`, `/home/agent`, `/etc`, `/tmp` searched on the host | `BAKERS-476 \| working \| …`, `is_error` false, 3 turns, 10 s. Run token 0 hits; the passed-in token 0 hits once the exec ended (it lives only in the exec's environment). | `t4-agent-inside.log` |
 | AC5 | `sbx ports b476-pull-a --publish 443` and `--publish 6007`; `curl` from the host | `127.0.0.1:32770` `/user/login` 200, `127.0.0.1:32771` 200 | `t5-ports.log` |
 | AC5 | `bakers ports up` | **blocked**: the DDEV claimer finds services through the host's Docker Compose observations (`com.ddev.approot`, `bakers-cli/addons/ddev/src/discovery.ts`); a sandbox's containers live in its own engine. frp itself could target the published port (`bakers-cli/addons/ports-frp/src/frp.ts:243-256`, `http2https` with a host header). | code read |
 
@@ -111,8 +111,8 @@ fixtures) would have gone with them.
 ## Reopened decisions
 
 - [Run isolation §6](run-isolation.md#6-runtime-sbx-evaluation), `runtime-sbx` "not adopted":
-  **stands.** This spike adds two reasons: the model credential of a subscription login cannot be
-  kept out, and each sandbox holds 4.5–5.4 GiB after a Drupal setup.
+  **stands.** This spike adds two reasons: a subscription token can only be passed in, as with
+  `runtime-docker`, not kept in the proxy as allowlist mode does; and each sandbox holds 4.5–5.4 GiB after a Drupal setup.
 - [MicroVM runtimes](microvm-runtimes.md), "DDEV stays on the host" (2026-12-03): **stands.**
   DDEV runs inside `sbx`, but slower to a first start and with more memory per ticket than on
   the host.
@@ -124,8 +124,8 @@ Neither record is superseded, so neither gets a pointer.
 1. **Prebuilt DDEV web base image** — publish `ddev/ddev-webserver` plus the Playwright layer to the
    project registry and use it as `webimage`; the 2026-12-06 probe put about 146 s of the 221 s web
    build on Playwright's Chromium, which every first host start pays too.
-2. **Re-measure when `sbx` injects subscription tokens** — repeat AC3's `claude -p` once `sbx`
-   supports a Claude OAuth token host-side, or once runs use API keys.
+2. **Proxy-side subscription token** — repeat AC3's `claude -p` with the token kept host-side
+   once `sbx` injects Claude OAuth tokens, to match `runtime-docker`'s allowlist mode.
 3. **Registry-token injection against ghcr.io** — repeat AC3's registry check with a public CA.
 4. **Memory return of a stopped sandbox** — measure whether `sbx stop` between states, or a later
    `sbx`, returns memory, and redo the capacity table.
