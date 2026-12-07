@@ -16,10 +16,9 @@ To use bakers.build, install the published CLI with `npm install -g @bakers-buil
    corepack enable pnpm
    ```
 
-2. Build every package once, then bootstrap from the repository root. On a fresh clone the bootstrap alone stops at the addon build (see [Troubleshooting](#troubleshooting)). The bootstrap is idempotent, so run it again after any pull that touches `bakers-cli/`.
+2. Bootstrap from the repository root. It installs and builds every package. The bootstrap is idempotent, so run it again after any pull that touches `bakers-cli/`.
 
    ```sh
-   (cd bakers-cli && pnpm install --config.minimumReleaseAge=0 && pnpm -r run build)
    bakers-cli/scripts/setup.sh
    ```
 
@@ -44,7 +43,7 @@ The CLI runs the compiled `dist/` folders, so an edit has no effect until you re
 pnpm install && pnpm -r run build
 ```
 
-`pnpm run build:all` is the same command under another name. The recursive build orders the packages by their workspace dependencies. Once every package has been built, re-running the bootstrap also rebuilds them and refreshes the resolution farm and the shim.
+`pnpm run build:all` is the same command under another name. The recursive build orders the packages by their workspace dependencies. Re-running the bootstrap runs the same build and also refreshes the resolution farm and the shim.
 
 ## What the bootstrap does
 
@@ -52,7 +51,7 @@ pnpm install && pnpm -r run build
 
 1. **Prerequisites.** It checks that pnpm exists and that Node is 20.19 or later.
 2. **Install.** It runs `pnpm install --config.minimumReleaseAge=0` in `bakers-cli/`. The flag avoids the workspace's supply-chain age policy, which would fail a plain install on a fresh tree.
-3. **Build.** It calls `tsc` for each package in dependency order: `core`, then `conductor`, then every folder under `addons/`, then `ui`, then `host`. The runner comes before the addons because every runner addon imports its contract. The addon `workspace-git` is forced first because `herdr` depends on it.
+3. **Build.** It runs `pnpm -r run build`, which builds every workspace package in dependency order, so a new package or dependency needs no change to the script.
 4. **Resolution farm.** It links every package into the repository's `node_modules/@bakers-build/` under its real package name, and the `@dropsh/*` packages beside it, so a `.bakers/project.config.js` can resolve its bare imports.
 5. **PATH shim.** It copies `bakers-cli/templates/bakers.pathshim.sh` to `~/.local/bin/bakers`. This writes outside the repository. A different `bakers` already there is left untouched and the script prints the command that replaces it.
 6. **herdr plugin.** When `herdr` is on the PATH it links the repository's `spiceedit` plugin. This is best effort and never fails the bootstrap.
@@ -133,7 +132,6 @@ It needs network access to the npm registry. `pnpm run prepare:publish` alone wr
 ## Troubleshooting
 
 - **`ERR_MODULE_NOT_FOUND` for `@bakers-build/bakers`, an addon or `@dropsh/*`.** The resolution farm or a build is missing or stale. Re-run the bootstrap, or rebuild as shown above.
-- **The bootstrap stops at the addon build with a `TS2307` error naming `@bakers-build/addon-name-refs`.** It builds the addons in directory order, and `essentials` comes before `name-refs`, which it needs. Build once with the recursive command instead, then run the bootstrap again: `cd bakers-cli && pnpm install && pnpm -r run build`.
 - **`bakers: command not found`.** `~/.local/bin` is not on the PATH; use the `export` line above.
 - **`bakers: test workspace ... names checkout ..., which is not built.** This is deliberate. The message prints the rebuild command to run.
 - **`bakers: no global bakers on PATH, and no .bakers-testbuild workspace above ...`.** You are outside every test workspace and have no global CLI. Install `@bakers-build/bakers` or call `./bakers-cli/bin/bakers`.
