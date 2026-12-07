@@ -471,6 +471,7 @@ scenes:
                                   id: edit-tickets-title
                                   name: title
                                   value: ''
+                                  placeholder: "Title, 123, BB-123, #19 or an origin link"
                         - component: bb_theme:zone
                           props:
                             inset: none

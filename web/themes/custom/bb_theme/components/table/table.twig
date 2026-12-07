@@ -571,7 +571,7 @@
     {% set sort_aria = { 'asc': 'ascending', 'desc': 'descending', 'none': 'none' } %}
     <tr>
       {% for column in columns %}
-        <th class="text-left {{ listing ? 'text-body' : 'text-label' }} text-text-light bg-app px-stack py-stack border-b border-border-2 whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.fit ? 'w-0' : '' }} {{ listing and loop.first ? 'pl-8' : '' }} {{ listing and loop.last ? 'pr-8' : '' }}"
+        <th class="text-left {{ listing ? 'text-body' : 'text-label' }} text-text-light {{ listing ? 'border-border' : 'bg-app border-border-2' }} {{ column.fit ? 'w-0' : 'px-stack' }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first ? 'pl-8' : '' }} {{ listing and loop.last ? 'pr-8' : '' }}"
           {%- if column.sort %} aria-sort="{{ sort_aria[column.sort]|default('none') }}"{% endif %}>
           {%- if column.sort %}
             <a data-table-sort class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
@@ -603,7 +603,7 @@
           {#- A row-header column names its row for assistive technology and
               stays at the left edge while the table scrolls sideways. #}
           {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
-          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} px-stack {{ column.fit ? 'w-0' : '' }} {{ listing and loop.first ? 'pl-8' : '' }} {{ listing and loop.last ? 'pr-8' : '' }} align-middle whitespace-nowrap border-b border-border-2 {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header : stack_value }} {{ stack_cell }}">
+          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ column.fit ? 'w-0' : 'px-stack' }} {{ listing and loop.first ? 'pl-8' : '' }} {{ listing and loop.last ? 'pr-8' : '' }} align-middle whitespace-nowrap border-b border-border-2 {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? (listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header) : stack_value }} {{ stack_cell }}">
             {%- if loop.first %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
             {%- if column.row_header and row.depth is defined -%}
               {#- A TREE ROW: indented one step per level, its disclosure a plain
