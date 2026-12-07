@@ -199,10 +199,10 @@ final class TeamMemberAddForm extends WrappedDialogFormBase {
     }
     $membership = $this->membershipWriter->membershipOf($team, $uids[0]);
     if ($membership !== NULL) {
-      $this->messenger()->addMessage($this->formatPlural(count($uids), 'Added @name as @role.', 'Added @count members as @role.', [
+      $this->messenger()->addStatus($this->formatPlural(count($uids), 'Added @name as @role.', 'Added @count members as @role.', [
         '@name' => $this->face->memberName($team, $uids[0]),
         '@role' => $this->itemBuilder->roleLabel($membership, $team),
-      ]), WorkspaceInviteForm::RESULT_MESSAGE_TYPE);
+      ]));
     }
     if (!$this->isDialogRequest()) {
       $form_state->setRedirectUrl($this->returnUrl());

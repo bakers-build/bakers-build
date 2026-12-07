@@ -8,6 +8,3 @@ form_save:
 members:
   js:
     js/members.js: {}
-  dependencies:
-    - core/drupal
-    - core/drupal.announce

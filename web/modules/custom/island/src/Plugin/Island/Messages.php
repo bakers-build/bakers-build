@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\island\Plugin\Island;
 
-use Drupal\Core\Render\Element\StatusMessages;
+use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Security\TrustedCallbackInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\island\Attribute\Island;
@@ -34,9 +34,23 @@ final class Messages extends IslandPluginBase implements TrustedCallbackInterfac
    */
   public function build(array $data = [], array $options = []): array {
     return [
-      '#type' => 'container',
-      '#attributes' => ['id' => self::REGION_ID],
-      'messages' => ['#type' => 'status_messages'],
+      'region' => [
+        '#type' => 'container',
+        '#attributes' => ['id' => self::REGION_ID],
+        'messages' => ['#type' => 'status_messages'],
+      ],
+      // The error bar island.outcome.js puts at a form whose request failed;
+      // outside the region, which an answer's messages replace.
+      'failure' => [
+        '#type' => 'html_tag',
+        '#tag' => 'template',
+        '#attributes' => ['id' => 'island-failure'],
+        'bar' => [
+          '#theme' => 'status_messages',
+          '#message_list' => ['error' => [new TranslatableMarkup('Not saved. Try again.')]],
+          '#status_headings' => ['error' => new TranslatableMarkup('Error message')],
+        ],
+      ],
     ];
   }
 
@@ -81,8 +95,15 @@ final class Messages extends IslandPluginBase implements TrustedCallbackInterfac
    *   The error place with its messages.
    */
   public static function renderErrors(array $element): array {
-    $element['messages'] = StatusMessages::renderMessages('error');
-    if ($element['messages']['#message_list'] ?? []) {
+    // Read directly: StatusMessages::renderMessages('error') renders an empty
+    // error bar when there is none.
+    $errors = \Drupal::messenger()->deleteByType(MessengerInterface::TYPE_ERROR);
+    if ($errors !== []) {
+      $element['messages'] = [
+        '#theme' => 'status_messages',
+        '#message_list' => [MessengerInterface::TYPE_ERROR => $errors],
+        '#status_headings' => [MessengerInterface::TYPE_ERROR => new TranslatableMarkup('Error message')],
+      ];
       // One visitor's errors are never cached; an empty place may be.
       $element['#cache']['max-age'] = 0;
     }

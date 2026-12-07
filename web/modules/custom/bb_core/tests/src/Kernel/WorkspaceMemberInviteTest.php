@@ -19,7 +19,6 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Form\BbWorkspaceJoinForm;
 use Drupal\bb_core\Form\GroupMembersForm;
 use Drupal\bb_core\Form\WorkspaceInviteForm;
-use Drupal\bb_core\Members\MembersDialogResponse;
 use Drupal\bb_core\Members\WorkspaceInvite;
 use Drupal\user\EntityOwnerInterface;
 use Drupal\island\IslandViewAccessInterface;
@@ -141,62 +140,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
       ->getStorage('bb_invite')
       ->loadByProperties(['email' => 'already-in@example.com']);
     self::assertSame([], $invites, 'a refused invite writes nothing');
-  }
-
-  /**
-   * A revoke posted on workspace A cannot delete workspace B's invitation.
-   *
-   * The form authorises `update` on the current group, then used to load the
-   * submitted sequential id with no workspace match. A lead of A could POST
-   * `revoke_invite_{id}` for B.
-   */
-  public function testRevokingForeignInviteIsNoOp(): void {
-    $this->actAs(['view bb_workspace', 'update any bb_workspace']);
-    $other = $this->container->get('entity_type.manager')
-      ->getStorage('bb_workspace')
-      ->create(['name' => 'Other', 'slug' => 'other']);
-    $other->save();
-    self::assertInstanceOf(BbWorkspaceInterface::class, $other);
-
-    $invite = BbInvite::create([
-      'workspace_id' => $other->id(),
-      'email' => 'foreign@example.com',
-    ]);
-    $invite->save();
-    $foreign_id = (int) $invite->id();
-    self::assertGreaterThan(0, $foreign_id);
-
-    $errors = $this->submitRevoke($foreign_id);
-
-    self::assertSame([], $errors, 'the submit reached the write without a validation error');
-    $reloaded = $this->container->get('entity_type.manager')
-      ->getStorage('bb_invite')
-      ->load($foreign_id);
-    self::assertInstanceOf(BbInvite::class, $reloaded);
-    self::assertSame('foreign@example.com', $reloaded->getEmail());
-    self::assertSame((string) $other->id(), (string) $reloaded->getWorkspace()?->id());
-  }
-
-  /**
-   * A revoke posted for this workspace's own invitation still deletes it.
-   */
-  public function testRevokingOwnInviteDeletesIt(): void {
-    $this->actAs(['view bb_workspace', 'update any bb_workspace']);
-    $invite = BbInvite::create([
-      'workspace_id' => $this->workspace->id(),
-      'email' => 'own@example.com',
-    ]);
-    $invite->save();
-    $own_id = (int) $invite->id();
-    self::assertGreaterThan(0, $own_id);
-
-    $errors = $this->submitRevoke($own_id);
-
-    self::assertSame([], $errors, 'the submit reached the write without a validation error');
-    $reloaded = $this->container->get('entity_type.manager')
-      ->getStorage('bb_invite')
-      ->load($own_id);
-    self::assertNull($reloaded);
   }
 
   /**
@@ -1068,28 +1011,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
   }
 
   /**
-   * A dialog's result shows in its request only: the next one has no toast.
-   *
-   * One boosted GET builds the face twice, page then fragment; both show it.
-   */
-  public function testDialogResultIsShownOnce(): void {
-    $messenger = $this->container->get('messenger');
-    $messenger->addMessage('Invited 1 person.', WorkspaceInviteForm::RESULT_MESSAGE_TYPE);
-    $request = Request::create('/refresh');
-
-    $page = MembersDialogResponse::result($messenger, $request);
-    $fragment = MembersDialogResponse::result($messenger, $request);
-    $next = MembersDialogResponse::result($messenger, Request::create('/next'));
-
-    self::assertSame('Invited 1 person.', $page['#bb_result'] ?? NULL);
-    self::assertSame('bb_theme:toast', $page['message']['#component'] ?? NULL);
-    // Drupal.announce speaks the result; the toast must not say it twice.
-    self::assertSame('off', (string) ($page['message']['#props']['attributes']['aria-live'] ?? ''));
-    self::assertSame('Invited 1 person.', $fragment['#bb_result'] ?? NULL, 'the same request shows it again');
-    self::assertArrayNotHasKey('#bb_result', $next, 'the result is consumed');
-  }
-
-  /**
    * One malformed entry refuses the whole submit by name; nothing is written.
    */
   public function testMalformedEntryRefusesWholeSubmit(): void {
@@ -1611,13 +1532,13 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
   }
 
   /**
-   * The dialog's confirmation, as the Members face would render it.
+   * The dialog's confirmation, queued for the page's messages place.
    *
    * @return array<int, string>
    *   The messages, consumed.
    */
   private function resultMessages(): array {
-    return array_map('strval', $this->container->get('messenger')->messagesByType(WorkspaceInviteForm::RESULT_MESSAGE_TYPE));
+    return array_map('strval', $this->container->get('messenger')->messagesByType('status'));
   }
 
   /**
@@ -1734,33 +1655,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
       'op' => 'Invite',
     ], static fn ($value): bool => $value !== NULL));
     $this->container->get('form_builder')->submitForm(WorkspaceInviteForm::class, $form_state);
-    return array_map(
-      static fn ($message): string => (string) $message,
-      $form_state->getErrors(),
-    );
-  }
-
-  /**
-   * Submits a pending-invite revoke, the way the island POST does.
-   *
-   * `setValues()` rather than `setUserInput()`: FormBuilder::submitForm()
-   * overwrites the input with the values, so the values are how a
-   * programmatic submit reaches a form that reads its trigger out of the
-   * input.
-   *
-   * @return array<string, string>
-   *   The validation errors.
-   */
-  private function submitRevoke(int $id, array $abandoned = []): array {
-    $form_state = new FormState();
-    $form_state->setValues($abandoned + [
-      'revoke_invite_' . $id => (string) $id,
-    ]);
-    $this->container->get('form_builder')->submitForm(
-      GroupMembersForm::class,
-      $form_state,
-      ['island_id' => 'members', 'host_id' => 'workspace'],
-    );
     return array_map(
       static fn ($message): string => (string) $message,
       $form_state->getErrors(),

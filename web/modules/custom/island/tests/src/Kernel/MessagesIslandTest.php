@@ -69,6 +69,9 @@ final class MessagesIslandTest extends KernelTestBase {
     self::assertStringNotContainsString('Name is required.', $page);
     self::assertStringContainsString('Saved.', $page);
     self::assertStringNotContainsString('Saved.', $form);
+
+    $none = ['errors' => Messages::errors()];
+    self::assertSame('', trim((string) $this->container->get('renderer')->renderRoot($none)), 'no errors, no bar');
   }
 
   /**
