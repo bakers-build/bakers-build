@@ -32,10 +32,12 @@ The command may start its environment first and has 25 seconds. The last output 
 | Where | Who | Gets |
 |---|---|---|
 | The [tool](/addons/build/tools) `link(key, args?)` | Agents in a run of the ticket | The URL, marked `(local only — no tunnel runs)` without a tunnel. Its description lists the keys, args and enum labels. |
-| *Links* in the ticket's *Addons* card | Anyone who may update the ticket | One form per key, enum labels as choices. The answer links to the URL and is visible only to the sender and the runner's owner. |
+| *Links* in the ticket's *Addons* card | Anyone who may update the ticket | One form per key, enum labels as choices. The answer links to the URL and is visible only to the sender, the runner's owner and site administrators. |
 | `<ticket url>/link/<key>?<arg>=<value>…` | Anyone who may update the ticket | A redirect to a fresh URL on every open. An offline runner, an unknown key or invalid arguments show a notice; a failed or timed-out answer, or one without a usable link, shows a notice with a retry. |
 
 The entry point is the link to hand to a person: it stays valid, never carries a token and opens only for people who may update the ticket. A guest of the ticket sees no *Links* form and gets no redirect. The runner needs the ticket's worktree; without `hooks.links` there is no tool and no form, and the entry point answers with a notice that the link cannot be opened.
+
+A failed link shows the command's output, URLs cut to their origin, to the person who opened it, so a link command prints nothing secret besides the URL.
 
 ## Verify
 
