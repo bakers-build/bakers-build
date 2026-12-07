@@ -1494,9 +1494,10 @@ describe('BB-241 — a click on the selected row activates it (AC-5, R2)', () =>
   it('one click fires the action exactly once', async () => {
     const tui = await bootSpecDocument();
     expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
-    const tab = rowIndexOf(tui, '[Spec]');
+    // A lone document draws its tab as a plain `Spec` label, no brackets.
+    const tab = rowIndexOf(tui, 'Spec');
     expect(tab).toBeGreaterThan(-1);
-    const col = (rowsOf(tui)[tab] ?? '').indexOf('[Spec]') + 2;
+    const col = (rowsOf(tui)[tab] ?? '').indexOf('Spec') + 2;
     await click(tui, tab + 1, col);
     // A click on the open tab collapses it; twice would open it again.
     expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(0);
