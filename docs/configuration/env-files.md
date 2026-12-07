@@ -32,6 +32,6 @@ addons: [
 - **Order**: like an `_env` option: a non-empty shell value, then the project file, then the machine file. Runtime and agent files do not count.
 - **Unset**: a name set nowhere stops the config load with the option's path, the variable and the files searched. A config without references reads no env file at load.
 - **Escape**: a value starting with `$$env.` reaches the addon with one `$` removed: `'$$env.X'` gives `'$env.X'`.
-- **Hidden**: `bakers config check`, `slot_options` and the config files keep `$env.NAME`. The start log and `bakers agents` (`addon_env`) list each name with its source, never its value. Errors name paths and variables, never values.
+- **Hidden**: `bakers config check`, `slot_options` and the config files keep `$env.NAME`. The start log and `bakers agents` (`addon_env`) list each name with its source, never its value; names in the connection's `server` are not listed there. Errors name paths and variables, never values.
 - **Checks**: `bakers config check` validates an addon's `with` against its options schema with the references resolved; a name it cannot resolve is an `env_unset` warning, and that entry's options stay unchecked.
 - **Versus `_env`**: an `_env` option names a variable the addon resolves at each call. A reference is resolved once at load and works for every option of every addon. Both keep working.
