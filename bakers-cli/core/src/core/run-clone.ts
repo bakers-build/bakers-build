@@ -42,7 +42,7 @@ export interface RunClone {
   restartPending?: string;
   /** The previous run's uncommitted changes to tracked files, stored as `stash@{0}` on its tip. */
   stash?: { paths: string[]; patch?: string };
-  /** The previous run's uncommitted work, copied aside because its tip could not be transferred. */
+  /** The previous run's uncommitted work copied aside: all of it when its tip could not be transferred, else its untracked files the new tip tracks. */
   setAside?: SetAside;
 }
 
@@ -203,6 +203,8 @@ export function setAsideChanges(
   gitArgs: string[],
   gitDir: string,
   recheck: () => boolean,
+  /** Only these paths; default every path `git status` lists. */
+  only?: Set<string>,
 ): SetAside | undefined {
   const entries = execFileSync(
     'git',
@@ -217,7 +219,7 @@ export function setAsideChanges(
     { cwd: workspace, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   )
     .split('\0')
-    .filter(Boolean);
+    .filter((entry) => entry && (!only || only.has(entry.slice(3))));
   if (!entries.length) return undefined;
   const paths = entries.map((entry) => entry.slice(3));
   const dir = join(`${gitDir}.set-aside`, stamp());
@@ -317,7 +319,7 @@ function stashChanges(
 }
 
 /** Put set-aside work back at its own paths; a path deleted then is deleted again. */
-export function restoreChanges({ dir, paths }: SetAside, workspace: string) {
+function restoreChanges({ dir, paths }: SetAside, workspace: string) {
   for (const path of paths) {
     const copy = join(dir, 'files', path);
     if (lstatSync(copy, { throwIfNoEntry: false }))
@@ -347,6 +349,17 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   const parent = (...args: string[]) =>
     git(['--git-dir', parentGitDir, ...args]);
   git(['check-ref-format', `refs/heads/${branch}`]);
+  const tip = () =>
+    parent('rev-parse', '--verify', `refs/heads/${branch}^{commit}`);
+  // Git runs a submodule's own config; the host never checks one out for a run.
+  // Refused before anything moves, so the work tree stays as it was; a
+  // transferred commit cannot add one (its gitlinks are refused).
+  if (
+    parent('ls-tree', '-r', '-z', tip())
+      .split('\0')
+      .some((entry) => entry.startsWith('160000 '))
+  )
+    throw new Error('run clone: submodules are not supported');
   // A linked worktree from before isolation: the refresh below would delete
   // its uncommitted work, so it is set aside and put back after it, and the
   // parent would keep a stale worktree entry.
@@ -395,18 +408,7 @@ export function createRunClone(options: RunCloneOptions): RunClone {
       renameSync(gitDir, `${gitDir}.unsaved`);
     }
   }
-  const expected = parent(
-    'rev-parse',
-    '--verify',
-    `refs/heads/${branch}^{commit}`,
-  );
-  // Git runs a submodule's own config; the host never checks one out for a run.
-  if (
-    parent('ls-tree', '-r', '-z', expected)
-      .split('\0')
-      .some((entry) => entry.startsWith('160000 '))
-  )
-    throw new Error('run clone: submodules are not supported');
+  const expected = tip();
 
   rmSync(gitDir, { recursive: true, force: true });
   mkdirSync(dirname(gitDir), { recursive: true });
@@ -491,27 +493,66 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   // A run that ended without committing (cancel, crash) keeps its tracked changes as a stash.
   let stash: RunClone['stash'];
   let leftOver: SetAside | undefined;
-  if (
+  const gitArgs = ['--git-dir', gitDir, '--work-tree', workspace];
+  const clean = () =>
+    !lstatSync(workspace, { throwIfNoEntry: false }) ||
+    !tryGit([...gitArgs, '-C', workspace, 'status', '--porcelain'])?.trim();
+  const stashed =
     base &&
     tryGit(['--git-dir', gitDir, 'cat-file', '-e', `${base}^{commit}`]) !==
       undefined
-  )
-    stash = stashChanges(tree, base, gitDir);
+      ? base
+      : undefined;
+  if (stashed) stash = stashChanges(tree, stashed, gitDir);
   else if (previous) {
     tree('read-tree', 'HEAD');
-    const gitArgs = ['--git-dir', gitDir, '--work-tree', workspace];
-    leftOver = setAsideChanges(
-      workspace,
-      gitArgs,
-      gitDir,
-      () =>
-        !lstatSync(workspace, { throwIfNoEntry: false }) ||
-        !tryGit([...gitArgs, '-C', workspace, 'status', '--porcelain'])?.trim(),
-    );
+    leftOver = setAsideChanges(workspace, gitArgs, gitDir, clean);
   }
   // Index first, so reset rewrites only tracked files; untracked and ignored ones stay.
   tree('read-tree', 'HEAD');
-  tree('reset', '--hard', '--quiet');
+  // Every file the reset rewrites, copied first: a reset that fails halfway
+  // gets them back, and an untracked file the tip now tracks stays recoverable.
+  const overwritten = stashed
+    ? setAsideChanges(
+        workspace,
+        gitArgs,
+        gitDir,
+        clean,
+        new Set(tree('diff', '--name-only', '--no-renames', '-z').split('\0')),
+      )
+    : undefined;
+  try {
+    tree('reset', '--hard', '--quiet');
+  } catch (err) {
+    if (overwritten && previous && stashed) {
+      // Path by path: one the reset could not rewrite need not come back either.
+      const failed = overwritten.paths.filter((path) => {
+        try {
+          restoreChanges({ ...overwritten, paths: [path] }, workspace);
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      // The retry stashes again on the same tip: this clone's branch and record point there.
+      run('update-ref', `refs/heads/${branch}`, stashed);
+      saveRunClone({ ...previous, expected: stashed });
+      if (failed.length)
+        throw new Error(
+          `run clone: ${workspace} could not be refreshed; its overwritten files are kept in ${overwritten.dir} (${(err as Error).message})`,
+        );
+      rmSync(overwritten.dir, { recursive: true, force: true });
+    }
+    throw err;
+  }
+  if (overwritten && stashed) {
+    const tracked = new Set(
+      tree('ls-tree', '-r', '--name-only', '-z', stashed).split('\0'),
+    );
+    const paths = overwritten.paths.filter((path) => !tracked.has(path));
+    if (paths.length) leftOver = { dir: overwritten.dir, paths };
+    else rmSync(overwritten.dir, { recursive: true, force: true });
+  }
   if (setAside) {
     try {
       restoreChanges(setAside, workspace);

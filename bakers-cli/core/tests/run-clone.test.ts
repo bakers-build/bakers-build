@@ -187,6 +187,46 @@ it("stashes the previous run's uncommitted tracked changes on its own tip, with 
   expect(readFileSync(join(workspace, 'moved'), 'utf8')).toBe('upstream');
 });
 
+// Root ignores the read-only directory that makes the first refresh fail.
+it.skipIf(process.getuid?.() === 0)(
+  'keeps every tracked change of the previous run in the stash when a retry follows a failed refresh',
+  () => {
+    const { workspace, create, run } = fixture();
+    create();
+    writeFileSync(join(workspace, 'file'), 'edited');
+    writeFileSync(join(workspace, 'dir/tracked'), 'edited');
+    chmodSync(join(workspace, 'dir'), 0o555);
+    expect(() => create()).toThrow();
+    chmodSync(join(workspace, 'dir'), 0o755);
+
+    const record = create();
+
+    expect(record.stash?.paths).toEqual(['dir/tracked', 'file']);
+    run('stash', 'apply', '--quiet');
+    expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+    expect(readFileSync(join(workspace, 'dir/tracked'), 'utf8')).toBe('edited');
+  },
+);
+
+it('sets aside an untracked file of the previous run that the moved tip now tracks', () => {
+  const { parent, workspace, create } = fixture();
+  create();
+  writeFileSync(join(workspace, 'newfile'), 'run-untracked');
+  git(parent, 'checkout', '-q', 'ticket');
+  writeFileSync(join(parent, 'newfile'), 'upstream');
+  git(parent, 'add', 'newfile');
+  commit(parent, 'newfile');
+  git(parent, 'checkout', '-q', 'main');
+
+  const record = create();
+
+  expect(readFileSync(join(workspace, 'newfile'), 'utf8')).toBe('upstream');
+  expect(record.setAside?.paths).toEqual(['newfile']);
+  expect(
+    readFileSync(join(record.setAside!.dir, 'files/newfile'), 'utf8'),
+  ).toBe('run-untracked');
+});
+
 it('stashes nothing when the previous run left no tracked change', () => {
   const { workspace, create, run } = fixture();
   create();
@@ -411,6 +451,28 @@ it.skipIf(process.getuid?.() === 0)(
     expect(existsSync(`${gitDir}.pending.json`)).toBe(false);
   },
 );
+
+it('refuses a submodule before it touches a linked worktree', () => {
+  const { parent, workspace, gitDir, create } = fixture();
+  git(parent, 'checkout', '-q', 'ticket');
+  git(
+    parent,
+    'update-index',
+    '--add',
+    '--cacheinfo',
+    `160000,${git(parent, 'rev-parse', 'HEAD')},sub`,
+  );
+  commit(parent, 'submodule');
+  git(parent, 'checkout', '-q', 'main');
+  git(parent, 'worktree', 'add', '-q', workspace, 'ticket');
+  writeFileSync(join(workspace, 'file'), 'edited');
+
+  expect(() => create()).toThrow('run clone: submodules are not supported');
+
+  expect(statSync(join(workspace, '.git')).isFile()).toBe(true);
+  expect(existsSync(`${gitDir}.pending.json`)).toBe(false);
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+});
 
 it('holds a linked worktree whose uncommitted work cannot be set aside, names its files and keeps it untouched', async () => {
   const { parent, workspace, gitDir, create } = fixture();

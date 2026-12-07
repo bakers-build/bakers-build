@@ -115,7 +115,7 @@ Git drivers off. The run never sees the parent repository.
 
 The clone carries the ticket's target branch as `origin/<target>`; nothing is merged. Tracked files
 are reset; untracked files and ignored files such as `node_modules` and `vendor` are kept.
-Uncommitted changes to tracked files come back as `stash@{0}`, based on the previous run's tip, and as a patch in the runner cache; the prompt names it. A run should still commit before it ends.
+Uncommitted tracked changes return as `stash@{0}` on the previous run's tip, with a patch in the runner cache, which also keeps any untracked file the branch now tracks; the prompt names the stash.
 A host-runtime worktree becomes a clone with its uncommitted work; a clone that becomes a
 worktree sets it aside ([slot catalogs](/configuration/slot-catalogs#unsandboxed-runs)).
 
