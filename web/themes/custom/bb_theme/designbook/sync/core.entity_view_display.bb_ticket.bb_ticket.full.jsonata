@@ -3,25 +3,26 @@
  *
  * THE TICKET DETAIL'S BODY, AND ONLY ITS BODY (BB-414 D3). BB-378 split the
  * screen in two: the scene owns the arrangement, the `full` view mode emits the
- * three zones of the body. BB-414 D1 hands the arrangement to a controller
- * rather than to a second page layout, so nothing here may emit the screen's
- * frame or its heading.
+ * zones of the body. BB-414 D1 hands the arrangement to a controller rather
+ * than to a second page layout, so nothing here may emit the screen's frame or
+ * its heading.
  *
- * IT NAMES EXACTLY THE THREE COMPONENTS ITS ENTITY MAPPING NAMES, and that is a
- * checked statement rather than a convention: `data-display-components.sh` check B7 reads the
- * addresses out of `entity-mapping/bb_ticket.bb_ticket.full.jsonata` and out
- * of this whole file — comments included, in BOTH address forms — and fails when
- * the two sets differ. Adding this generator is what turned that mapping from
- * B7's generator-less list into a live comparison (BB-414 F11/R5), so no
- * fourth address may be written down here, not even in prose.
+ * EVERY COMPONENT IT PLACES IS ONE ITS ENTITY MAPPING NAMES, and that is a
+ * checked statement rather than a convention: `data-display-components.sh`
+ * check B7 reads the addresses out of
+ * `entity-mapping/bb_ticket.bb_ticket.full.jsonata` and out of this whole file
+ * — comments included, in BOTH address forms — and fails when this file names
+ * one the mapping does not. So no further address may be written down here,
+ * not even in prose.
  *
  * ------------------------------------------------------------------------------
- * THE THREE ZONES, in the order the four questions a developer opens this screen
- * with are answered:
- *
- *   About        the description
- *   Run history  one row per run
- *   Handoffs     the rest of what the agents wrote, LAST and collapsed
+ * THE FOUR ZONES, in the order the live display's `main` region places them
+ * (BAKERS-451): Description, Acceptance criteria, Runs (its summary badge comes
+ * from the `bb_ticket_runs_summary` source, its trail from `bb_ticket_run_trail`)
+ * and Documents (its filter from `bb_ticket_document_tabs`, the documents of the
+ * selected kind from `bb_ticket_documents`). The live display
+ * still closes `main` with the collapsed Handoffs stream; the mapping no longer
+ * previews it, so it is not emitted here.
  *
  * ------------------------------------------------------------------------------
  * WHERE THIS DEPARTS FROM D3, AND WHY — measured, not preferred.
@@ -38,11 +39,11 @@
  * `field_property:bb_ticket:description:processed` is the same intent in the
  * shape the prop can take: `prop_types: ["string", "enum"]`, and `processed` is
  * precisely "already rendered by the text format", which is that prop's stated
- * contract. The two zones whose content is a SLOT keep D3's field-formatter
- * sources unchanged, because there the prop types do intersect.
+ * contract. The zones whose content is a listing take a views block into that
+ * SLOT, where the prop types do intersect.
  *
  * A slot cannot take `textfield` either (`prop_types: ["string", "identifier"]`),
- * so the three headings are `token` sources — `prop_types: ["slot", "string",
+ * so the zone headings are `token` sources — `prop_types: ["slot", "string",
  * "url"]` — carrying a literal with no placeholder in it.
  *
  * ------------------------------------------------------------------------------
@@ -106,7 +107,7 @@
                     {
                       "source_id": "token",
                       "source": {
-                        "value": "About"
+                        "value": "Description"
                       },
                       "node_id": "zone_about_heading"
                     }
@@ -124,6 +125,12 @@
                             "body": {
                               "source_id": "field_property:bb_ticket:description:processed",
                               "source": {}
+                            },
+                            "clamp": {
+                              "source_id": "checkbox",
+                              "source": {
+                                "value": true
+                              }
                             },
                             "label": {
                               "source_id": "token",
@@ -176,9 +183,9 @@
                     {
                       "source_id": "token",
                       "source": {
-                        "value": "Run history"
+                        "value": "Acceptance criteria"
                       },
-                      "node_id": "zone_runs_heading"
+                      "node_id": "zone_acceptance_heading"
                     }
                   ]
                 },
@@ -187,9 +194,78 @@
                     {
                       "source_id": "block",
                       "source": {
-                        "plugin_id": "views_block:ticket_runs-ticket_runs"
+                        "plugin_id": "views_block:ticket_comments-acceptance"
                       },
-                      "node_id": "zone_runs_list"
+                      "node_id": "zone_acceptance_list"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "node_id": "zone_acceptance"
+        },
+        {
+          "source_id": "component",
+          "source": {
+            "component": {
+              "component_id": "bb_theme:zone",
+              "variant_id": null,
+              "props": {
+                "inset": {
+                  "source_id": "select",
+                  "source": {
+                    "value": "none"
+                  }
+                },
+                "gap": {
+                  "source_id": "select",
+                  "source": {
+                    "value": "sm"
+                  }
+                },
+                "columns": {
+                  "source_id": "select",
+                  "source": {
+                    "value": 1
+                  }
+                }
+              },
+              "slots": {
+                "heading": {
+                  "sources": [
+                    {
+                      "source_id": "token",
+                      "source": {
+                        "value": "Runs"
+                      },
+                      "node_id": "zone_runs_heading"
+                    }
+                  ]
+                },
+                "actions": {
+                  "sources": [
+                    {
+                      "source_id": "bb_ticket_runs_summary",
+                      "source": {
+                        "context_mapping": {
+                          "entity": "entity"
+                        }
+                      },
+                      "node_id": "zone_runs_summary"
+                    }
+                  ]
+                },
+                "content": {
+                  "sources": [
+                    {
+                      "source_id": "bb_ticket_run_trail",
+                      "source": {
+                        "context_mapping": {
+                          "entity": "entity"
+                        }
+                      },
+                      "node_id": "zone_runs_trail"
                     }
                   ]
                 }
@@ -202,43 +278,70 @@
           "source_id": "component",
           "source": {
             "component": {
-              "component_id": "bb_theme:collapsible",
+              "component_id": "bb_theme:zone",
               "variant_id": null,
               "props": {
-                "open": {
-                  "source_id": "checkbox",
+                "inset": {
+                  "source_id": "select",
                   "source": {
-                    "value": false
+                    "value": "none"
+                  }
+                },
+                "gap": {
+                  "source_id": "select",
+                  "source": {
+                    "value": "sm"
+                  }
+                },
+                "columns": {
+                  "source_id": "select",
+                  "source": {
+                    "value": 1
                   }
                 }
               },
               "slots": {
-                "label": {
+                "heading": {
                   "sources": [
                     {
                       "source_id": "token",
                       "source": {
-                        "value": "Handoffs — what the agents wrote"
+                        "value": "Documents"
                       },
-                      "node_id": "collapsible_handoffs_label"
+                      "node_id": "zone_documents_heading"
+                    }
+                  ]
+                },
+                "actions": {
+                  "sources": [
+                    {
+                      "source_id": "bb_ticket_document_tabs",
+                      "source": {
+                        "context_mapping": {
+                          "entity": "entity"
+                        }
+                      },
+                      "node_id": "zone_documents_tabs"
                     }
                   ]
                 },
                 "content": {
                   "sources": [
                     {
-                      "source_id": "block",
+                      "source_id": "bb_ticket_documents",
                       "source": {
-                        "plugin_id": "views_block:ticket_comments-handoffs"
+                        "context_mapping": {
+                          "entity": "entity"
+                        }
                       },
-                      "node_id": "collapsible_handoffs_stream"
+                      "node_id": "zone_documents_list"
                     }
                   ]
                 }
               }
             }
           },
-          "node_id": "collapsible_handoffs"
+          "node_id": "zone_documents"
         }
       ]
     }

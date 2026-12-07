@@ -5,8 +5,8 @@ import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { When, Then } from '../../bdd.fixtures';
 
-const DETAILS = 'Details · Assignee, Priority, Labels, Branch';
-const disclosure = (page: Page) => page.getByRole('button', { name: DETAILS });
+const DETAILS = 'Details';
+const disclosure = (page: Page) => page.getByRole('button', { name: DETAILS, exact: true });
 const assignee = (page: Page) => page.locator('[data-canvas-region="inspector"]').getByText('Assignee', { exact: true }).first();
 
 Then('the ticket details are folded', async ({ page }) => {

@@ -120,7 +120,7 @@ it('requests a single server-side filtered page for the current user', async () 
   // BB-540 — exactly ONE page request, server-side filtered.
   expect(ticketQueries).toHaveLength(1);
   expect(text).toContain('WORK-1');
-  expect(presented.meta).toContain('1 open ticket(s)');
+  expect(presented.meta).toContain('1 of ? ticket(s)');
 });
 
 it('honours criteria.project as a server-side filter when set', async () => {
@@ -354,4 +354,123 @@ it('opens the My work parent picker on p', async () => {
   await tick();
   myWork.handleInput('p', router.context());
   expect(router.active?.id).toBe('my.work.parent-filter');
+});
+
+/** 35 open tickets for `user-1`, served 20 per page; `withCount: false`
+ *  drops `meta.count`, a server that reports no total. */
+function pagedWork(withCount = true) {
+  const ticketQueries: string[] = [];
+  const get = vi.fn(async (path: string, params?: unknown) => {
+    const query = decodeURIComponent(
+      (params as DrupalJsonApiParams | undefined)?.getQueryString() ?? '',
+    );
+    if (path === 'user/user') {
+      return {
+        data: [
+          {
+            id: 'user-1',
+            attributes: { name: 'cw', display_name: 'Christian' },
+          },
+        ],
+      };
+    }
+    ticketQueries.push(query);
+    const offset = Number(/page\[offset\]=(\d+)/.exec(query)?.[1] ?? 0);
+    const count = Math.min(20, 35 - offset);
+    return {
+      data: Array.from({ length: count }, (_, i) => ({
+        id: `ticket-${offset + i + 1}`,
+        attributes: {
+          identifier: `W-${offset + i + 1}`,
+          title: `Work ${offset + i + 1}`,
+          closed: false,
+        },
+        relationships: { labels: { data: [] } },
+      })),
+      ...(offset + count < 35 ? { links: { next: { href: 'next' } } } : {}),
+      ...(withCount ? { meta: { count: 35 } } : {}),
+    };
+  });
+  const context: ScreenContext = {
+    sessionGeneration: 1,
+    services: {
+      client: { get, collection: vi.fn() } as never,
+      currentUser: 'cw',
+      workspace: 'bakers',
+    },
+    requestDraw: vi.fn(),
+    isActive: () => true,
+  };
+  const offsets = () =>
+    ticketQueries.map(
+      (query) => /page\[offset\]=(\d+)/.exec(query)?.[1] ?? '0',
+    );
+  return { context, ticketQueries, offsets };
+}
+
+it('states the server total and the shown range of more than one page of work', async () => {
+  const { context } = pagedWork();
+  const screen = new MyWorkScreen();
+  screen.enter(context);
+  await tick();
+
+  const meta = screen.present(context).meta;
+  expect(meta).toContain('1–20 of 35 ticket(s)');
+  expect(meta).toContain('page 1');
+});
+
+it('pages My work forward and back, and → on the last page does nothing', async () => {
+  const { context, offsets } = pagedWork();
+  const screen = new MyWorkScreen();
+  screen.enter(context);
+  await tick();
+
+  expect(screen.handleInput('right', context)).toBe(true);
+  await tick();
+  let shown = screen.present(context);
+  let text = renderTree(shown.body).join('\n');
+  expect(offsets()).toEqual(['0', '20']);
+  expect(text).toContain('W-21');
+  expect(text).toContain('W-35');
+  expect(shown.meta).toContain('21–35 of 35 ticket(s)');
+  expect(shown.meta).toContain('page 2');
+
+  screen.handleInput('right', context);
+  await tick();
+  expect(offsets()).toEqual(['0', '20']);
+
+  screen.handleInput('left', context);
+  await tick();
+  shown = screen.present(context);
+  text = renderTree(shown.body).join('\n');
+  expect(offsets()).toEqual(['0', '20', '0']);
+  expect(text).toContain('W-1');
+  expect(shown.meta).toContain('1–20 of 35 ticket(s)');
+});
+
+it('returns to page one on a criterion change and keeps the assignee and state filters', async () => {
+  const { context, ticketQueries, offsets } = pagedWork();
+  const screen = new MyWorkScreen();
+  screen.enter(context);
+  await tick();
+  screen.handleInput('right', context);
+  await tick();
+  expect(offsets()).toEqual(['0', '20']);
+
+  screen.handleInput('s', context);
+  await tick();
+  const last = ticketQueries.at(-1)!;
+  expect(offsets().at(-1)).toBe('0');
+  expect(last).toContain('assignee_user_id.id]=user-1');
+  expect(last).toContain(screen.criteria.state!);
+  expect(screen.present(context).meta).toContain('page 1');
+});
+
+it('spells an unreported total as unknown', async () => {
+  const { context } = pagedWork(false);
+  const screen = new MyWorkScreen();
+  screen.enter(context);
+  await tick();
+
+  expect(screen.present(context).meta).toContain('1–20 of ? ticket(s)');
 });

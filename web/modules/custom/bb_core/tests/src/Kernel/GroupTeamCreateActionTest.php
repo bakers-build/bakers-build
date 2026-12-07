@@ -166,10 +166,11 @@ final class GroupTeamCreateActionTest extends KernelTestBase {
 
       $header = Yaml::parseFile($root . '/island.profile.bb_shell.yml')['placements']['shell_page_header']['configuration']['component'];
       self::assertSame('bb_theme:page_header', $header['component_id']);
-      // One create source renders every screen's dialog local actions; the
-      // project favorite follows it.
+      // One create source renders every screen's dialog local actions, then
+      // the ticket page's header actions (empty off the ticket route), then
+      // the project favorite.
       self::assertSame(
-        ['bb_create_action', 'island_placement'],
+        ['bb_create_action', 'bb_ticket_interventions', 'island_placement'],
         array_column($header['slots']['actions']['sources'], 'source_id'),
       );
       self::assertSame([], $header['slots']['actions']['sources'][0]['source']);

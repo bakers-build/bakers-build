@@ -151,6 +151,7 @@ export {
   type RootGitExec,
   stopMarkerOf,
 } from './core/checkout-root.js';
+export { configExport, hideEnvValues, hideInError } from './core/config-env.js';
 export {
   DispatchBlocked,
   isDispatchBlocked,
@@ -172,6 +173,7 @@ export {
 } from './core/host-commands.js';
 export {
   changedProtectedPaths,
+  pushToSandbox,
   refreshRunTarget,
   runCloneTip,
   transferIsolatedCommit,

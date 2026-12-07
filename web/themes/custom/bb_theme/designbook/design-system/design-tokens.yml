@@ -184,6 +184,18 @@ primitive:
       '24':
         $value: 24px
         $type: dimension
+      '28':
+        $value: 28px
+        $type: dimension
+        $description: >-
+          Page title size, read from the ticket detail header (Figma
+          sr31HfHNWbCeNsxvXbt4wv, title line box 36px).
+        $extensions:
+          designbook:
+            provenance: observation
+            reference: 3a2b0e29e246a9d7/1c5206badc9ff3a3
+            nodes:
+              - '1091:3785'
       '40':
         $value: 40px
         $type: dimension
@@ -269,16 +281,16 @@ primitive:
             reference: 8c75dc05ca021b53/7d9c10ecf400eb5b
             nodes:
               - '68:87'
-      '30':
-        $value: 30px
+      '36':
+        $value: 36px
         $type: dimension
-        $description: Whole-pixel line height 30px.
+        $description: Whole-pixel line height 36px, the page title's line box.
         $extensions:
           designbook:
             provenance: observation
-            reference: 8c75dc05ca021b53/7d9c10ecf400eb5b
+            reference: 3a2b0e29e246a9d7/1c5206badc9ff3a3
             nodes:
-              - '68:54'
+              - '1091:3785'
       '44':
         $value: 44px
         $type: dimension
@@ -505,8 +517,12 @@ semantic:
       $value: '{primitive.style.color.butter}'
       $type: color
     state-running:
-      $value: '{primitive.style.color.muted}'
+      $value: '#718F39'
       $type: color
+      $description: >-
+        Running is green (the feature-type green): a run in progress reads as
+        healthy at a glance. Decided for the ticket detail header (Figma
+        sr31HfHNWbCeNsxvXbt4wv) and applied app-wide.
     state-lease:
       $value: '{primitive.style.color.crust}'
       $type: color
@@ -604,9 +620,9 @@ semantic:
     page-title:
       $value:
         fontFamily: '{primitive.style.fontFamily.display}'
-        fontSize: '{primitive.style.fontSize.24}'
+        fontSize: '{primitive.style.fontSize.28}'
         fontWeight: '{primitive.style.fontWeight.bold}'
-        lineHeight: '{primitive.style.lineHeight.30}'
+        lineHeight: '{primitive.style.lineHeight.36}'
         letterSpacing: '{primitive.style.letterSpacing.tight}'
       $type: typography
       $description: Page title.
@@ -1284,7 +1300,7 @@ themes:
             where butter itself is too light.
         state-running:
           $type: color
-          $value: '#A8977E'
+          $value: '{primitive.style.color.lime}'
         state-unassigned:
           $type: color
           $value: '#E8644E'

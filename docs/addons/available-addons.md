@@ -76,5 +76,6 @@ The [DDEV addon](/addons/ddev) and [Compose discovery](/addons/docker-compose) f
 | [Docker runtime](/addons/runtime-docker) | Starts each agent run in its own container |
 | [Bubblewrap runtime](/addons/runtime-bwrap) | Isolates complete agent processes on Linux |
 | [microsandbox runtime](/addons/runtime-microsandbox) | Starts each agent run in its own microVM on Linux/KVM (experimental) |
+| [sbx runtime](/addons/runtime-sbx) | Runs a ticket's agent, worktree and DDEV in one Docker Sandbox per ticket on Linux/KVM (experimental) |
 
 [Configure addons](/addons/configure-addons) · [Build your own](/addons/build/build-your-first-addon)

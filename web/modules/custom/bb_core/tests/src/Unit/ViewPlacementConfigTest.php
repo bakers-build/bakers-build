@@ -32,15 +32,7 @@ final class ViewPlacementConfigTest extends UnitTestCase {
    */
   public static function places(): array {
     return [
-      'ticket run history' => ['bb_ticket.bb_ticket.full', 'ticket_runs', 'ticket_runs', 'bb_run', 'teaser'],
-      'ticket handoffs' => ['bb_ticket.bb_ticket.full', 'ticket_comments', 'handoffs', 'bb_comment', 'teaser'],
-      'ticket latest summary' => [
-        'bb_ticket.bb_ticket.full', 'ticket_comments', 'latest_summary', 'bb_comment', 'teaser',
-      ],
       'ticket reviews' => ['bb_ticket.bb_ticket.full', 'ticket_comments', 'reviews', 'bb_comment', 'review_entry'],
-      'ticket sub-tickets' => [
-        'bb_ticket.bb_ticket.full', 'ticket_relations', 'sub_tickets', 'bb_ticket', 'list_item_compact',
-      ],
       'ticket deployments' => ['bb_ticket.bb_ticket.full', 'ticket_relations', 'deployments', 'bb_ticket', 'chip'],
       'run latest summary' => ['bb_run.bb_run.full', 'ticket_comments', 'run_latest_summary', 'bb_comment', 'teaser'],
       'comment previous' => [

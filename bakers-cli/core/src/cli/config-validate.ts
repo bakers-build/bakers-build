@@ -13,6 +13,7 @@ import {
 } from 'acorn';
 import type { ErrorObject, ValidateFunction } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import { defaultExportObject } from './config-source.js';
 import { resolveModuleEslintStyle } from './resolve-module.js';
 
 /** The three configuration file kinds, one schema each. */
@@ -303,14 +304,8 @@ export function staticConfig(text: string): StaticConfig | undefined {
   } catch {
     return undefined;
   }
-  const declaration = program.body.find(
-    (node) => node.type === 'ExportDefaultDeclaration',
-  );
-  if (
-    declaration?.type !== 'ExportDefaultDeclaration' ||
-    declaration.declaration.type !== 'ObjectExpression'
-  )
-    return undefined;
+  const exported = defaultExportObject(program);
+  if (!exported) return undefined;
   const result: StaticConfig = {
     value: {},
     computed: new Set(),
@@ -399,7 +394,7 @@ export function staticConfig(text: string): StaticConfig | undefined {
     }
     return object;
   };
-  result.value = readObject(declaration.declaration, '');
+  result.value = readObject(exported, '');
   return result;
 }
 

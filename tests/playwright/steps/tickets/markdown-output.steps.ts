@@ -14,9 +14,15 @@ import { safe } from '../../support/listing';
 const MAIN = '[data-canvas-region="main"]';
 const RICH_TEXT = '[data-component-id="bb_theme:rich-text"]';
 
-/** The ticket description: the rich-text inside the About zone of the main region. */
+/** The main region's zone with this heading. */
+function zone(page: Page, heading: string): Locator {
+  return page.locator(`${MAIN} [data-component-id="bb_theme:zone"]`)
+    .filter({ has: page.getByRole('heading', { name: heading, exact: true }) });
+}
+
+/** The ticket description: the rich-text inside the Description zone of the main region. */
 function aboutBody(page: Page): Locator {
-  return page.locator(`${MAIN} [data-component-id="bb_theme:zone"] ${RICH_TEXT}`);
+  return zone(page, 'Description').locator(RICH_TEXT);
 }
 
 function releaseTable(body: Locator): Locator {
@@ -24,11 +30,10 @@ function releaseTable(body: Locator): Locator {
 }
 
 Then(
-  'the description, the summary and {int} handoff comments render through rich-text',
-  async ({ page }, handoffs: number) => {
+  'the description and the document render through rich-text',
+  async ({ page }) => {
     await expect(aboutBody(page)).toHaveCount(1);
-    await expect(page.locator(`[data-component-id="bb_theme:summary-band"] ${RICH_TEXT}`)).toHaveCount(1);
-    await expect(page.locator(`${MAIN} details.collapsible ${RICH_TEXT}`)).toHaveCount(handoffs);
+    await expect(zone(page, 'Documents').locator(RICH_TEXT)).toHaveCount(1);
   },
 );
 
@@ -36,7 +41,8 @@ Then(
 Then('every rich-text body shows the release-check table', async ({ page }) => {
   const bodies = page.locator(RICH_TEXT);
   const count = await bodies.count();
-  expect(count).toBeGreaterThanOrEqual(4);
+  // The description and the selected document.
+  expect(count).toBeGreaterThanOrEqual(2);
   for (let i = 0; i < count; i++) {
     const body = bodies.nth(i);
     await expect(releaseTable(body)).toBeVisible();
@@ -122,7 +128,8 @@ Then('the About body is a named, focusable scroll region wider than its viewport
 Then('the table scroll regions have distinct accessible names', async ({ page }) => {
   const regions = page.locator(`${RICH_TEXT}[role="region"]`);
   const count = await regions.count();
-  expect(count).toBeGreaterThanOrEqual(4);
+  // The description and the selected document.
+  expect(count).toBeGreaterThanOrEqual(2);
   const names: string[] = [];
   for (let i = 0; i < count; i++) {
     names.push((await regions.nth(i).getAttribute('aria-label')) ?? '');

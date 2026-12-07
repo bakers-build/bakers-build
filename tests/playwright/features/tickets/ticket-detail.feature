@@ -1,8 +1,7 @@
 @feature:ticket-detail
 Feature: The ticket detail screen is one canvas inside the shell's island
-  BB-414 D9. The screen a developer works in: a page_header and a
-  summary-band in the canvas header, the ticket's body in main, the inspector
-  beside it. The canvas is the CONTROLLER's (D1) and the view mode emits only
+  BB-414 D9. The screen a developer works in: the shell's page header names
+  the ticket, the ticket's body fills main, the inspector sits beside it. The canvas is the CONTROLLER's (D1) and the view mode emits only
   the body, so "exactly one canvas per page" is the assertion that keeps the two
   halves from both drawing one.
 
@@ -15,8 +14,8 @@ Feature: The ticket detail screen is one canvas inside the shell's island
   Background:
     Given I am logged in as "Administrator"
 
-  # NEGATIVE CONTROLS. Three claims in this file are NEGATIVES — no tab row, no
-  # filter rail, the handoff stream closed — and a detector that cannot report
+  # NEGATIVE CONTROLS. Claims in this file are NEGATIVES — no tab row, no
+  # filter rail — and a detector that cannot report
   # the positive proves nothing at all. Each of these drives one detector to the
   # side the assertions never exercise, against a surface that really has the
   # thing. Without them "no tab row is present" would pass just as happily
@@ -51,20 +50,21 @@ Feature: The ticket detail screen is one canvas inside the shell's island
 
   # AC 3. The screen owns the canvas and the view mode owns only the body; two
   # canvases on one page is exactly what that split fails as.
-  Scenario: The screen is exactly one canvas, with a header, a main and an inspector
+  # The ticket's name, state and actions are the shell's page header; the
+  # canvas carries no header of its own.
+  Scenario: The screen is exactly one canvas, with a main and an inspector
     When I visit the ticket "BB-142"
     Then exactly one canvas is present in the document
-    And the canvas has a header region
+    And the canvas has no header region
     And the canvas has a main region
     And the canvas has an inspector region
     And the canvas has no filter rail
-    And the canvas header holds the summary band and no page header
     And the inspector region holds exactly one inspector
 
-  Scenario: The band puts flow, summary and links in reading order
+  Scenario: The page header leads with the ticket's trail and offers Edit and More
     When I visit the ticket "BB-142"
-    Then the band region "flow" comes before the band region "summary"
-    And the band region "summary" comes before the band region "links"
+    Then the page header's breadcrumb ends with "BB-142"
+    And the page header offers "Edit" and a More menu
 
   # AC 10. The sub-line names who created the ticket and how long ago; the
   # exact date is one hover away, on the time element.
@@ -94,25 +94,19 @@ Feature: The ticket detail screen is one canvas inside the shell's island
       | Quote "here" title                        |
       | <img src=x onerror="window.__bbXss=1">    |
 
-  # AC 6's grouping, observed on the surface rather than on the grouper. BB-142
-  # carries six links spanning mr, ci, report, design, ddev and chat — so all
-  # four groups have rows, and its origin adds the Origin group first. An
-  # empty group must be ABSENT, which is what the exact list asserts;
-  # TicketLinkGroupsTest covers a ticket without one.
-  Scenario: The link groups that have rows are shown
+  # The ticket's links are ONE group, Links, at the top of the inspector;
+  # BB-142 carries six links spanning mr, ci, report, design, ddev and chat.
+  # The origin is a Relations row, not a link group.
+  Scenario: The links form one group between the property rows and Relations
     When I visit the ticket "BB-142"
-    Then the band shows exactly the link groups "Origin, Code, Test results, Try it yourself, More"
+    Then the inspector shows exactly the link groups "Links"
+    And the Links group sits between the property rows and Relations
 
-  # The origin is the issue the work came from, linked as itself.
-  Scenario: The origin is a link in its own group
-    When I visit the ticket "BB-142"
-    Then the link group "Origin" has a row for "https://gitlab.example.com/bakers/bakers/-/issues/142" with the icon "link"
-
-  # A Slack thread permalink is a chat link: listed under More, with the inbox
+  # A Slack thread permalink is a chat link: listed under Links with the inbox
   # icon, not the doc icon.
-  Scenario: A Slack thread permalink is a chat row under More
+  Scenario: A Slack thread permalink is a chat row under Links
     When I visit the ticket "BB-142"
-    Then the link group "More" has a row for "https://example.slack.com/archives/C0123ABCD/p1700000000000100" with the icon "inbox"
+    Then the link group "Links" has a row for "https://example.slack.com/archives/C0123ABCD/p1700000000000100" with the icon "inbox"
 
   # BAKERS-56 AC-14: the link opens the project list on the ticket's direct
   # sub-tickets, closed ones included; without sub-tickets there is no link.
@@ -129,11 +123,10 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     When I visit the disposable ticket
     Then the inspector offers no "Show in list →" link
 
-  # The state flow is a list, not colour alone: exactly one step is current,
-  # and it is the ticket's own state.
-  Scenario: The state flow marks the ticket's state as the current step
+  # The state is a badge in words, not colour alone, and it is the ticket's own.
+  Scenario: The page header names the ticket's state
     When I visit the ticket "BB-142"
-    Then the workflow list marks the state of ticket "BB-142" as its one current step
+    Then the page header names the state of ticket "BB-142"
 
   # A test result names its source before its counts.
   Scenario: The report row leads with its source
@@ -147,30 +140,11 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     When I visit the ticket "BB-142"
     Then no tab row is present
 
-  # AC 7. Last in the body, a NATIVE <details> — not a scripted accordion —
-  # closed on arrival and openable.
-  Scenario: The handoff stream is last in the body, closed, and opens
+  # The body ends with Comments, a plain zone: no collapsible handoff stream.
+  Scenario: The body ends with Comments and shows no handoff stream
     When I visit the ticket "BB-142"
-    Then the run history shows 3 run rows
-    And every run row shows its state, its conductor and when it started
-    And the run history comes before the handoff stream
-    And the handoff stream is a native details element
-    And the handoff stream is the last block in the main region
-    And the handoff stream is closed
-    When I open the handoff stream
-    Then the handoff stream is open
-    And every handoff time is a time element with its exact date on hover
-
-  # AC 7's other half, and the reason collapsible.twig carries no .js file. Run
-  # in the `chromium-nojs` project, where javaScriptEnabled is false — so this
-  # scenario would fail the moment the component grew a scripted accordion.
-  @nojs
-  Scenario: The handoff stream still opens with JavaScript disabled
-    When I visit the ticket "BB-142"
-    Then the handoff stream is a native details element
-    And the handoff stream is closed
-    When I open the handoff stream
-    Then the handoff stream is open
+    Then the runs overview counts 1 earlier run and links the 2 newest
+    And no handoff stream is shown
 
   # AC 9, and the one claim in this file whose subject does not exist in the
   # seeded world. The inspector declared `sticky top-0` from the day it was

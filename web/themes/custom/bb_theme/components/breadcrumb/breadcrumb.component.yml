@@ -31,6 +31,12 @@ props:
           url:
             type: string
             title: URL
+          mono:
+            type: boolean
+            title: Monospaced
+            description: >-
+              Sets this crumb in the mono face, for a crumb that is an
+              identifier rather than a name, such as a ticket id.
         required:
           - label
 thirdPartySettings:

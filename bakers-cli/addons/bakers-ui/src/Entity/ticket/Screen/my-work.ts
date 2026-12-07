@@ -1,14 +1,11 @@
-import type { VNode } from '@opentui/core';
 import { actionItem } from '../../../Component/footer-actions/index.js';
-import { ListCursor } from '../../../lib/cursor.js';
 import type { RouteMetadata } from '../../../Routing/route.js';
-import { AsyncScreen } from '../../../Screen/async-screen.js';
 import type {
   FullScreenChrome,
   ListFilterBadge,
 } from '../../../Screen/full-screen.js';
+import { ListScreen } from '../../../Screen/list-screen.js';
 import type { ScreenContext } from '../../../Screen/screen.js';
-import { listRowIds, listTableTree } from '../../collection.js';
 import { resolveWhoCandidate } from '../../user/Data/users.js';
 import {
   DEFAULT_TICKET_CRITERIA,
@@ -26,17 +23,12 @@ import {
 import { TicketFilterBar } from './ticket-filter-bar.js';
 import { TicketSearch } from './ticket-search.js';
 
-interface MyWorkResult {
-  userName: string;
-  page: TicketPage;
-}
-
 const MY_WORK_TABLE = {
   ...TICKET_TABLE,
   emptyMessage: 'No open tickets.',
 };
 
-export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
+export class MyWorkScreen extends ListScreen<TicketRow> {
   readonly frameId = 'my-work';
   static readonly route = {
     id: 'my.work',
@@ -44,7 +36,7 @@ export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
     tab: { id: 'my-work', label: 'My work', scope: 'root', weight: 5 },
   } satisfies RouteMetadata;
   readonly id = MyWorkScreen.route.id;
-  private readonly cursor = new ListCursor();
+  protected readonly table = MY_WORK_TABLE;
   private currentCriteria: TicketCriteria = { ...DEFAULT_TICKET_CRITERIA };
   // BB-540: a single bar shared with the project ticket list, disabled for
   // `who` (My work = my tickets, the criterion is implicit) and `mine` (the
@@ -55,10 +47,6 @@ export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
   private readonly filter = new TicketFilterBar(this, new Set(['who', 'mine']));
   private readonly search = new TicketSearch(this);
 
-  get rows(): readonly TicketRow[] {
-    return this.readyValue?.page.rows ?? [];
-  }
-
   get searchQuery(): string {
     return this.currentCriteria.query;
   }
@@ -66,25 +54,19 @@ export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
     this.currentCriteria = { ...this.currentCriteria, query };
   }
 
-  showRows(rows: readonly TicketRow[]): void {
-    const current = this.readyValue;
-    if (!current) return;
-    this.replaceReady({
-      ...current,
-      page: { ...current.page, rows: [...rows], total: null, window: null },
-    });
-  }
-
+  /** The search is a criteria change like any other: page one. */
   reloadSearch(context: ScreenContext): Promise<boolean> {
-    this.cursor.reset();
+    this.page = 0;
+    this.selectedIndex = 0;
     return this.reloadInPlace(context);
   }
 
-  reload(context: ScreenContext): void {
-    this.retry(context);
-  }
+  protected tableContext(): void {}
 
-  protected async load(context: ScreenContext): Promise<MyWorkResult> {
+  protected async loadRows(
+    context: ScreenContext,
+    page: number,
+  ): Promise<TicketPage> {
     if (!context.services) throw new Error('My work requires services');
     const currentUser = context.services.currentUser;
     if (!currentUser) throw new Error('My work requires a current user');
@@ -95,30 +77,19 @@ export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
     if (identity.error) throw new Error(identity.error);
     const user = identity.rows[0];
     if (!user) throw new Error(`current user '${currentUser}' was not found`);
-    return {
-      userName: user.label,
-      // BB-540: server-side filtered (was `loadAllUserTickets`, which paged
-      // every open ticket). The My work overload passes
-      // `projectFromCriteria: true` to the builder, so `criteria.project`
-      // becomes a filter when set. Every other criterion rides along as
-      // before.
-      page: await loadFilteredUserTickets(
-        context.services.client,
-        user.id,
-        this.currentCriteria,
-        0,
-      ),
-    };
+    // BB-540: server-side filtered. The My work overload passes
+    // `projectFromCriteria: true` to the builder, so `criteria.project`
+    // becomes a filter when set. Every other criterion rides along.
+    return loadFilteredUserTickets(
+      context.services.client,
+      user.id,
+      this.currentCriteria,
+      page,
+    );
   }
 
   protected renderLoading(): string[] {
     return ['Loading my work…'];
-  }
-
-  protected renderReady(result: MyWorkResult): VNode {
-    return listTableTree(MY_WORK_TABLE, result.page.rows, undefined, {
-      selectedIndex: this.cursor.index,
-    });
   }
 
   renderNonInteractive(context: ScreenContext): string[] {
@@ -132,7 +103,8 @@ export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
   protected chrome(context: ScreenContext): FullScreenChrome {
     const describe = describeCriteria(this.currentCriteria);
     const meta = [
-      `${this.rows.length} open ticket(s)`,
+      this.countLabel(),
+      ...this.pagingSegments(),
       describe,
       context.services?.workspace ?? '',
       this.search.hint(),
@@ -143,8 +115,8 @@ export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
       title: 'My work',
       meta,
       selectable: this.rows.length,
-      selectedIndex: this.cursor.index,
-      rowIds: listRowIds(MY_WORK_TABLE, this.rows),
+      selectedIndex: this.selectedIndex,
+      rowIds: this.rowNodeIds,
     };
   }
 
@@ -166,14 +138,8 @@ export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
     return [
       actionItem('my-work-open', 'Enter', 'open'),
       actionItem('my-work-tab', 'Tab', 'tabs'),
+      ...this.pagingActionItems(),
     ];
-  }
-
-  select(index: number, context: ScreenContext): boolean {
-    if (index < 0 || index >= this.rows.length) return false;
-    this.cursor.index = index;
-    context.requestDraw();
-    return true;
   }
 
   activate(index: number, context: ScreenContext): boolean {
@@ -191,11 +157,10 @@ export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
     // cursor/enter branches stay below so the bar claims only the keys it
     // names.
     if (this.filter.handleKey(input, context)) return true;
-    if (this.cursor.handle(input, this.rows.length)) {
-      context.requestDraw();
-      return true;
-    }
-    if (input === 'enter') return this.activate(this.cursor.index, context);
+    // After the search branch, so the arrows stay inert while `/` is open.
+    if (this.handlePagingInput(input, context)) return true;
+    if (this.handleCursorInput(input, context)) return true;
+    if (input === 'enter') return this.activate(this.selectedIndex, context);
     return false;
   }
 
@@ -206,7 +171,7 @@ export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
 
   override reset(): void {
     this.search.reset();
-    this.cursor.reset();
+    this.resetList();
     this.currentCriteria = { ...DEFAULT_TICKET_CRITERIA };
     super.reset();
   }
@@ -217,10 +182,11 @@ export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
     return this.currentCriteria;
   }
 
-  /** Reload through `retry`, mirroring `TicketsScreen.setCriteria`. */
+  /** Every criteria change starts over at page one, as on `TicketsScreen`. */
   setCriteria(next: TicketCriteria, context: ScreenContext): void {
     this.currentCriteria = { ...next };
-    this.cursor.reset();
+    this.page = 0;
+    this.selectedIndex = 0;
     this.retry(context);
   }
 
@@ -263,7 +229,7 @@ export class MyWorkScreen extends AsyncScreen<MyWorkResult> {
   }
 
   /** Mirror of `TicketsScreen.filterRow` — delegates to the bar. */
-  protected filterRow(row: TicketRow): boolean {
+  protected override filterRow(row: TicketRow): boolean {
     return this.filter.applyTo(row);
   }
 }

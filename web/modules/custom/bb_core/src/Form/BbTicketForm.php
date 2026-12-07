@@ -53,7 +53,8 @@ final class BbTicketForm extends BbContentEntityFormBase {
     }
 
     if ($this->getOperation() === 'settings') {
-      $form['back'] = [
+      // The overlay closes back to the ticket itself.
+      $form['back'] = $this->isDialogRequest() ? [] : [
         '#type' => 'component',
         '#component' => 'bb_theme:button',
         '#props' => [
