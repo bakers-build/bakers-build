@@ -76,7 +76,12 @@ When('I visit the disposable review ticket', async ({ page }) => {
 /** The ticket page actually rendered for this reader, so an absence means something. */
 async function expectRenderedTicket(page: Page) {
   expect(visited.get(page)).toBe(200);
-  await expect(page.locator('[data-canvas-region="inspector"]').getByRole('heading', { name: 'Properties', exact: true })).toBeVisible();
+  await expect(assigneeRow(page)).toBeVisible();
+}
+
+/** The first property row; the property block has no heading. */
+function assigneeRow(page: Page) {
+  return page.locator('[data-canvas-region="inspector"] [data-cell="label"]').filter({ hasText: /^\s*Assignee\s*$/ }).first();
 }
 
 const dialog = (page: Page) => page.locator('#bakers-overlay dialog');
@@ -125,10 +130,10 @@ Then('the review dialog is closed', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`${subject(page).url}$`));
 });
 
-Then('the Reviews block sits above Properties', async ({ page }) => {
+Then('the Reviews block sits above the property rows', async ({ page }) => {
   const inspector = page.locator('[data-canvas-region="inspector"]');
   const reviews = inspector.getByRole('heading', { name: 'Reviews', exact: true });
-  const properties = inspector.getByRole('heading', { name: 'Properties', exact: true });
+  const properties = assigneeRow(page);
   await expect(reviews).toBeVisible();
   await expect(properties).toBeVisible();
   const [above, below] = [await reviews.boundingBox(), await properties.boundingBox()];
@@ -185,10 +190,6 @@ Then('the disposable review ticket answers {int} without the review {string}', a
   await expect(page.locator('body')).not.toContainText(text);
 });
 
-Then('the handoff stream shows the review {string}', async ({ page }, text: string) => {
-  await expect(page.locator('[data-canvas-region="main"] details', { hasText: text })).toHaveCount(1);
-});
-
 Then('I am not offered {string}', async ({ page }, label: string) => {
   await expect(page.locator('main')).toBeVisible();
   await expect(page.getByRole('link', { name: label, exact: true })).toHaveCount(0);
@@ -204,8 +205,8 @@ Then('I am offered {string} without leaving the page', async ({ page }, label: s
 });
 
 Then('the Properties block offers no Save', async ({ page }) => {
-  await expect(page.getByRole('heading', { name: 'Properties' })).toBeVisible();
-  await expect(page.locator('form[data-form-save]')).toHaveCount(0);
+  await expect(assigneeRow(page)).toBeVisible();
+  await expect(page.locator('form[data-form-save][action$="/property"]')).toHaveCount(0);
 });
 
 When('{string} tries to clear the reviewers of the disposable review ticket over JSON:API', async ({ page, apiClient }, account: string) => {

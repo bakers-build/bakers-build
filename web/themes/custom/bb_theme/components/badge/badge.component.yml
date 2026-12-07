@@ -92,6 +92,35 @@ props:
       description: >-
         An icon from the `bakers` sprite, drawn before the label — `lock` for a
         held lease. Decorative: the label carries the meaning.
+    size:
+      type: string
+      enum:
+        - md
+        - lg
+      title: Size
+      description: >-
+        `md` is the inline badge. `lg` is the state pill that leads a header
+        sub-line: taller, fully rounded, item-title type and a small icon, so
+        the one state a screen is about outweighs the facts beside it.
+      default: md
+    plain:
+      type: boolean
+      title: Plain
+      description: >-
+        Drops the tint: no background and no padding, the label as plain text
+        beside its dot. For a state that qualifies the line it sits in rather
+        than leading it, such as a ticket's run state after its state pill. A
+        red tone (`wait`, `critical`) keeps its colour on the label, because
+        "failed" in body text would otherwise read as calm as "running".
+      default: false
+    outlined:
+      type: boolean
+      title: Outlined
+      description: >-
+        With `size: lg`, a hairline border on the page instead of the tint: a
+        flag beside the state pill (frozen, blocked), so it never reads as a
+        second state. Ignored on `md` and `plain`.
+      default: false
     mono:
       type: boolean
       title: Monospaced
@@ -120,9 +149,9 @@ props:
       title: Suffix
       description: >-
         A quiet trailing value the label qualifies — a relative time, a count.
-        Rendered in sans with tabular figures at the smallest step, faint, so
-        it reads as an annotation of the label rather than a second label.
-        Mono is for machine values only.
+        Rendered in sans with tabular figures at the smallest step, faint, so it
+        reads as an annotation of the label rather than a second label. Mono is
+        for machine values only.
     suffix_datetime:
       type: string
       title: Suffix instant, ISO 8601

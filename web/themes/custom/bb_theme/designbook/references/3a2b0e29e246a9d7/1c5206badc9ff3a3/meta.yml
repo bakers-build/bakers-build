@@ -1,0 +1,511 @@
+{
+ "source": {
+  "kind": "figma",
+  "identity": "https://www.figma.com/design/sr31HfHNWbCeNsxvXbt4wv",
+  "revision": null
+ },
+ "role": "reference",
+ "elements": [
+  {
+   "id": "scene-ticket-detail-overview",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1091:3343"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1725
+    }
+   ]
+  },
+  {
+   "id": "scene-ticket-detail-comments",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1092:3347"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1291
+    }
+   ]
+  },
+  {
+   "id": "scene-ticket-detail-runs",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1092:3721"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1291
+    }
+   ]
+  },
+  {
+   "id": "scene-ticket-detail-activity",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1092:4164"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1291
+    }
+   ]
+  },
+  {
+   "id": "scene-ticket-detail-editing",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1155:3357"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1587
+    }
+   ]
+  },
+  {
+   "id": "scene-ticket-detail-more-menu",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1155:3742"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1345
+    }
+   ]
+  },
+  {
+   "id": "scene-ticket-detail-in-review",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1172:3437"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1607
+    }
+   ]
+  },
+  {
+   "id": "scene-ticket-detail-closed",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1172:3943"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1445
+    }
+   ]
+  },
+  {
+   "id": "scene-ticket-detail-run-failed",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1178:3437"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1437
+    }
+   ]
+  },
+  {
+   "id": "scene-ticket-detail-frozen",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1178:3935"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1345
+    }
+   ]
+  },
+  {
+   "id": "scene-ticket-detail-frozen-run-failed",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1178:4426"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1437
+    }
+   ]
+  },
+  {
+   "id": "scene-ticket-detail-addons-dialog",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1178:4930"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1345
+    }
+   ]
+  },
+  {
+   "id": "component-ticket-header-run-active",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1143:3354"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1180,
+     "height": 384
+    }
+   ]
+  },
+  {
+   "id": "component-ticket-header-run-failed",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1143:3419"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1180,
+     "height": 384
+    }
+   ]
+  },
+  {
+   "id": "component-ticket-header-run-stuck",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1143:3486"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1180,
+     "height": 384
+    }
+   ]
+  },
+  {
+   "id": "component-ticket-header-runner-offline",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1143:3553"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1180,
+     "height": 384
+    }
+   ]
+  },
+  {
+   "id": "component-ticket-header-frozen",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1143:3620"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1180,
+     "height": 384
+    }
+   ]
+  },
+  {
+   "id": "component-ticket-header-blocked",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1143:3689"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1180,
+     "height": 384
+    }
+   ]
+  },
+  {
+   "id": "component-ticket-header-unassigned",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1143:3762"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1180,
+     "height": 384
+    }
+   ]
+  },
+  {
+   "id": "component-ticket-header-done",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1143:3829"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1180,
+     "height": 384
+    }
+   ]
+  },
+  {
+   "id": "component-ticket-header-cancelled",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1143:3897"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1180,
+     "height": 384
+    }
+   ]
+  },
+  {
+   "id": "component-ticket-header-multiple-reviewers",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1147:3355"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1180,
+     "height": 414
+    }
+   ]
+  },
+  {
+   "id": "component-property-fields",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1166:3363"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 7040,
+     "height": 1906
+    }
+   ]
+  },
+  {
+   "id": "component-property-row",
+   "locator": {
+    "kind": "figma-node",
+    "value": "50:751"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 352,
+     "height": 245
+    }
+   ]
+  },
+  {
+   "id": "component-save-status",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1055:2211"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 106,
+     "height": 46
+    }
+   ]
+  }
+ ],
+ "assets_dir": "assets"
+}

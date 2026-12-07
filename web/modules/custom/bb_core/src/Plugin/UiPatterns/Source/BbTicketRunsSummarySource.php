@@ -17,9 +17,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * The ticket's runs summary, for the Run history heading row.
  *
- * "No runs yet" without runs for a reader who may view every run. Any other
- * reader who sees no run gets nothing, so the zone stays hidden (BB-414); the
- * empty result still varies by reader.
+ * Nothing without runs: the trail says "No runs yet" in the zone's body for a
+ * reader who may view every run (BB-414). The empty result still varies by
+ * reader.
  */
 #[Source(
   id: 'bb_ticket_runs_summary',
@@ -59,7 +59,8 @@ final class BbTicketRunsSummarySource extends SourcePluginBase implements Contai
     if (!$ticket instanceof BbTicketInterface || $ticket->isNew()) {
       return [];
     }
-    return $this->runSummary->forTicket($ticket->id())?->build() ?? ['#cache' => RunSummary::CACHE];
+    $summary = $this->runSummary->forTicket($ticket->id());
+    return $summary !== NULL && $summary->count > 0 ? $summary->build() : ['#cache' => RunSummary::CACHE];
   }
 
 }

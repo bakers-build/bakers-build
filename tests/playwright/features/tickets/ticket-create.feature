@@ -100,8 +100,11 @@ Feature: The create-ticket dialog's pickers write the values the form submits
     # THE SECOND CLICK. The trigger is no longer part of the swap it causes —
     # it targets the overlay and declares no peer — so this click is made on
     # the page's original trigger, and what it must prove is that a second
-    # fetch into an already-filled overlay still answers with a working dialog.
-    When I click the "New ticket" action
+    # fetch into the overlay still answers with a working dialog. The overlay's
+    # scrim keeps the trigger out of reach while a dialog is open, so the
+    # dialog is closed first.
+    When I close the dialog with its close button
+    And I click the "New ticket" action
     Then the document was not reloaded
     And the create-ticket dialog is present
 
@@ -123,8 +126,9 @@ Feature: The create-ticket dialog's pickers write the values the form submits
   #
   # CLICKED TWICE, per BB-408's rule: the trigger targets the overlay and
   # declares no out-of-band peer, so the second click lands on the page's
-  # original trigger and must still answer with a working dialog into an
-  # already-filled overlay.
+  # original trigger and must still answer with a working dialog. The
+  # overlay's scrim keeps the trigger out of reach while a dialog is open, so
+  # the dialog is closed between the clicks.
   Scenario: The My work screen's own add action opens the dialog over it
     Given I am logged in as "Administrator"
     When I visit the My work list
@@ -133,7 +137,8 @@ Feature: The create-ticket dialog's pickers write the values the form submits
     Then the document was not reloaded
     And the create-ticket dialog is present
     And the dialog is inside the shell overlay
-    When I click the "New ticket" action
+    When I close the dialog with its close button
+    And I click the "New ticket" action
     Then the document was not reloaded
     And the create-ticket dialog is present
 

@@ -84,17 +84,27 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
   }
 
   /**
-   * Other property pickers keep the existing chip-less presentation.
+   * Multi-value property pickers show each value as a chip; single ones none.
    */
-  public function testOtherPropertyPickersDoNotOptIntoChips(): void {
+  public function testOnlyMultiValuePropertyPickersShowChips(): void {
     $display = $this->container->get('entity_type.manager')
       ->getStorage('entity_form_display')
       ->load('bb_ticket.bb_ticket.property');
     self::assertNotNull($display);
-    foreach (['assignee_user_id', 'conductor_id', 'priority', 'labels'] as $field) {
-      self::assertFalse(
+    $expected = [
+      'reviewers' => TRUE,
+      'labels' => TRUE,
+      'blocked_by' => TRUE,
+      'assignee_user_id' => FALSE,
+      'conductor_id' => FALSE,
+      'priority' => FALSE,
+      'parent_id' => FALSE,
+    ];
+    foreach ($expected as $field => $chips) {
+      self::assertSame(
+        $chips,
         (bool) ($display->getComponents()[$field]['settings']['selected_chips'] ?? FALSE),
-        $field . ' stays on the existing presentation.',
+        $field . ($chips ? ' shows chips.' : ' renders without chips.'),
       );
     }
   }
@@ -125,7 +135,7 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
     $ticket = $this->ticket([$a->id(), $b->id()]);
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($ticket, 'property');
-    $items = $form['inspector']['#slots']['content']['#props']['items'];
+    $items = array_merge(...array_map(static fn (array $list): array => $list['#props']['items'], $form['inspector']['properties']['#slots']['content']));
     $cell = NULL;
     foreach ($items as $item) {
       if (($item['cells']['label']['value'] ?? '') === 'Reviewers') {

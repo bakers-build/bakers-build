@@ -6,7 +6,7 @@
    the run's box rather than overflowing it, and the copy's line breaks are
    kept, so a multiline plain-text value reads as separate lines. #}
 {% set size_map = { 'body': 'text-body', 'meta': 'text-meta', 'section-title': 'text-section-title', 'page-title': 'text-page-title font-display', 'prose': 'text-prose' } %}
-{% set tone_map = { 'default': '', 'light': 'text-text-light', 'faint': 'text-text-faint' } %}
+{% set tone_map = { 'default': '', 'light': 'text-text-light', 'faint': 'text-text-faint', 'strong': 'font-medium text-text' } %}
 {% set tag = href ? 'a' : (as in ['p', 'span', 'h1'] ? as : 'p') %}
 {% set text_classes = [
   'm-0',

@@ -7,6 +7,7 @@ namespace Drupal\bb_core\Form;
 use Drupal\Core\Entity\EntityForm;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Template\Attribute;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Run\TicketRetry;
@@ -84,9 +85,11 @@ final class BbTicketActionForm extends EntityForm {
       '#type' => 'component',
       '#component' => 'bb_theme:button',
       '#props' => [
-        'label' => (string) ($run !== NULL ? $this->t('Keep the run') : $this->t('Keep the ticket')),
+        'label' => (string) $this->t('Cancel'),
         'href' => $ticket->toUrl()->toString(),
         'variant' => 'ghost',
+        // island.dialog.js closes on Esc and the close control through this.
+        'attributes' => new Attribute(['data-dialog-cancel' => 'data-dialog-cancel']),
       ],
       '#weight' => 0,
     ];
