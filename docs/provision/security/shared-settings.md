@@ -13,18 +13,20 @@ description: Set the permissions mode, read-denied paths, writable paths and tru
 permissions: {
   mode: 'sandbox',                 // sandbox | system | bypass mode
   sandbox: {
-    deny_read: ['$inherit', '~/.aws'],
-    allow_write: ['$inherit', '~/.designbook'],
-    trusted_commands: [],
+    deny_read: ['~/.ssh', '~/.bakers', '~/.aws'],
+    allow_write: ['~/.designbook'],
+    trusted_commands: ['docker'],
   },
 },
 ```
 
-**One rule for every layer.** The layers, from bottom to top, are: harness default, project, machine, then the harness entry's `with`. A layer that sets a key replaces the value below it. The list element `'$inherit'` inserts the value of the layer below at that position; duplicates are dropped. `mode` replaces, with no placeholder; an entry's `permissions` replaces both shared modes. The former key `security` fails loading with `security was renamed: use permissions`.
+**One rule for every layer.** The layers, from bottom to top, are: harness default, project, machine, then the harness entry's `with`. A layer that sets a key replaces the value below it; there is no placeholder, so write the full list. Duplicates are dropped. `mode` replaces too; an entry's `permissions` replaces both shared modes. The former key `security` fails loading with `security was renamed: use permissions`.
 
-- Add one command without restating the layer below: `trusted_commands: ['$inherit', 'docker']`, on any layer. No harness trusts a command by default.
-- Veto a project grant on your machine: `trusted_commands: []`, or a list without `'$inherit'`, in `machine.config.js`.
-- A harness entry's list without `'$inherit'` replaces everything below it, so existing entries behave as before.
+- A `deny_read` list replaces the harness defaults: restate the defaults you want to keep, as Claude's `~/.ssh` and `~/.bakers` above. `bakers agents` lists them as `removed` when they are dropped.
+- No harness trusts a command by default, so `trusted_commands: ['docker']` trusts exactly `docker`.
+- Veto a project grant on your machine: a machine list replaces the project's, and `trusted_commands: []` in `machine.config.js` removes every grant.
+
+**Upgrade.** The former list placeholder for the layer below was removed. A config that still uses it fails loading; the error names the file and the key and ends in `was removed; a set list replaces the layer below, so write the full list`. Replace the placeholder with the values of the layer below that you want to keep.
 
 Only `mode` and those three lists can be shared; `network`, `mcp_servers`, `config` and `env_deny` stay per entry, and any other key fails loading with the file named. The shared `mode` takes `sandbox`, `system` or the [bypass mode](/provision/security/execution#modes); `custom` needs a harness entry's `config`.
 
@@ -45,7 +47,7 @@ Full mode and option details remain in [Run security](/provision/security/execut
 
 `bakers agents` prints each alias's effective `permissions`: the `mode` and its source, every list entry with its source (`default`, `project`, `machine`, `agent`), the `removed` defaults and the shared keys `not_applied` with the reason.
 
-**Risk.** Without any `mode`, runs use `system`. A committed project config that loosens the sandbox (a `mode` other than `sandbox`, an `allow_write` or `trusted_commands` entry, a `deny_read` without `'$inherit'`) gives **anyone who can push to the repository** more rights on every machine that runs the project and does not replace that key. With [the bypass mode](/provision/security/execution#modes) that is everything the run's environment allows. Each such loosening prints a warning whenever the runner loads, including at `bakers runner start`, naming the file and the grant. Replace the key in `machine.config.js` to refuse it. See [Risk of loosening](/provision/security/execution#risk-of-loosening).
+**Risk.** Without any `mode`, runs use `system`. A committed project config that loosens the sandbox (a `mode` other than `sandbox`, an `allow_write` or `trusted_commands` entry, a `deny_read`) gives **anyone who can push to the repository** more rights on every machine that runs the project and does not replace that key. With [the bypass mode](/provision/security/execution#modes) that is everything the run's environment allows. Each such loosening prints a warning whenever the runner loads, including at `bakers runner start`, naming the file and the grant. Replace the key in `machine.config.js` to refuse it. See [Risk of loosening](/provision/security/execution#risk-of-loosening).
 
 ## No global tools
 
