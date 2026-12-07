@@ -98,8 +98,10 @@ $types = \Drupal::entityTypeManager();
 user_load_by_name("update-member") ?: throw new \RuntimeException("member lost");
 $types->getStorage("bb_project")->loadByProperties(["key" => "UPD"]) ?: throw new \RuntimeException("project lost");
 $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]) ?: throw new \RuntimeException("account lost");
-// The import that ran out of memory on the account display must have landed.
-\Drupal\Core\Entity\Entity\EntityViewDisplay::load("bb_track_account.bb_track_account.full") ?: throw new \RuntimeException("account display not imported");
+// The import removed the displays of the detail pages that no longer exist.
+foreach (["bb_track_account.bb_track_account.full", "bb_invite.bb_invite.full", "bb_ticket_trigger.template.default", "consumer.consumer.default"] as $display) {
+  \Drupal\Core\Entity\Entity\EntityViewDisplay::load($display) && throw new \RuntimeException("$display not removed");
+}
 // The released ship ticket keeps its type and recipe (the deployment rename shipped in the release).
 $ticket = $types->getStorage("bb_ticket")->loadByProperties(["identifier" => "UPD-1"]);
 $ticket = reset($ticket) ?: throw new \RuntimeException("ship ticket lost");

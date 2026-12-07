@@ -42,16 +42,16 @@ Project-owned QA wrappers require Composer dependencies, not addon installation 
 
 ## Lists only open, details act
 
-In the web UI and in `bakers ui`, a list row only opens its entity's detail: one link in the
-primary cell (the whole row is the hit area), or Enter and a click in `bakers ui`. A row carries no
-other action: no row button, ⋯ menu, row submit, inline control or row key. Every action on an
-entity lives on its detail page or screen. List-level controls not tied to a row stay: filters,
-search, reload, workspace switch and create new. `ListRowActionsConfigTest` (bb_core) keeps the
-Views free of row operations.
+In `bakers ui`, a list row only opens its entity's detail screen: Enter or a click. A row carries
+no other action: no row key, menu or inline control. Every action on an entity lives on its detail
+screen. List-level controls not tied to a row stay: filters, search, reload, workspace switch and
+create new.
 
-Exempt: the time-sheet grids (Submission review, Worklog week) and the `bakers ui` ticket Addons
-tab, whose rows are the actions; Drupal core admin views under `/admin/*`; the global keys `R` and `W`.
-A table row (the ticket list) needs no whole-row hit area: the title and identifier links open it.
+Exempt: the ticket Addons tab, whose rows are the actions, and the global keys `R` and `W`.
+
+The web UI is not bound by this rule: a list row may carry its own actions (role pick, Remove,
+Revoke, an operations menu), and its primary cell links to the entity's detail page where one
+exists. Members, invitations, API keys, billing accounts and ticket triggers have none.
 
 ## Designbook owns the theme's artifacts
 
