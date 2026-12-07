@@ -100,6 +100,7 @@ class Workspace implements BbWorkspace {
 class Executor implements BbExecutor {
   readonly id = 'recording';
   readonly started: SpawnRunInput[] = [];
+  outcome: WorktreeTeardown = 'unverified';
   readonly hookEnv: Partial<Record<HookName, Record<string, string>>> = {};
   constructor(private readonly order: string[]) {}
   capabilities() {
@@ -125,7 +126,7 @@ class Executor implements BbExecutor {
     this.order.push('cleanupRun');
   }
   async removeWorktree(): Promise<WorktreeTeardown> {
-    return 'unverified';
+    return this.outcome;
   }
 }
 
@@ -322,7 +323,11 @@ describe('runtime slot — launch wrapping', () => {
       'objects',
       'refs',
     ]);
-    expect(launch.run).toEqual({ uuid: 'r-uuid', id: 7 });
+    expect(launch.run).toEqual({
+      uuid: 'r-uuid',
+      id: 7,
+      ticket: { uuid: 't-1', identifier: 'BB-1', worktreePath: worktree },
+    });
     expect(launch.harness).toBe('claude');
     expect(launch.env.BAKERS_CONDUCTOR_TOKEN).toMatch(/.+/);
     const started = s.executor.started[0] as SpawnRunInput;
@@ -542,6 +547,29 @@ describe('runtime slot — launch wrapping', () => {
     await s.run();
     expect(s.order).toEqual(['cleanupRun', 'cleanup', 'wrap', 'startRun']);
     expect(rec.cleanups).toEqual([{ uuid: 'r-uuid', id: 7 }]);
+  });
+
+  it("registers the runtime's host command for the run's worktree", async () => {
+    const s = setup(
+      recordingRuntime(
+        [],
+        { wraps: [], cleanups: [] },
+        {
+          hostCommand: (worktreePath, command) =>
+            `inside ${worktreePath} ${command}`,
+        },
+      ),
+    );
+    const commands = new Map<
+      string,
+      (worktreePath: string, command: string) => string | undefined
+    >();
+    (s.config as { runtime_host_command?: unknown }).runtime_host_command =
+      commands;
+    await s.run();
+    expect(commands.get(worktree)?.(worktree, 'up')).toBe(
+      `inside ${worktree} up`,
+    );
   });
 
   it('fails the dispatch when wrap throws', async () => {
@@ -925,5 +953,81 @@ describe('runtime slot — finalise cleanup', () => {
     await f.conductor.tick();
     expect(f.logs).toContain('runtime cleanup failed');
     expect(f.remote.calls.markFailed).toHaveLength(0);
+  });
+});
+
+describe('runtime slot — ticket teardown', () => {
+  const reaping = (outcome: WorktreeTeardown, removed: unknown[]) => {
+    const remote = new FakeBbRemote({
+      tickets: {
+        't-1': {
+          identifier: 'BB-1',
+          title: 'One',
+          state: 'done',
+          branchName: BRANCH,
+          closed: true,
+        },
+      },
+      runs: [
+        {
+          runUuid: 'r-uuid',
+          ticketUuid: 't-1',
+          stateAtStart: 'review',
+          state: 'done',
+          worktreePath: worktree,
+          closed: true,
+        },
+      ],
+    });
+    const executor = new Executor([]);
+    executor.outcome = outcome;
+    const mk = () => {};
+    const conductor = new TestConductor(
+      {
+        site: { base_url: 'http://web', jsonapi_prefix: '/jsonapi' },
+        conductor_id: 'bakers-test-conductor',
+        project: 'bakers',
+        states: ['working'],
+        prompt: DEFAULT_AGENT_PROMPT,
+        host_key: 'test-host',
+        config_path: `${CHECKOUT}/conductor.config.js`,
+        marketplaces: [],
+        runtime: recordingRuntime(
+          [],
+          { wraps: [], cleanups: [] },
+          {
+            removeTicket: async (ticket) => {
+              removed.push(ticket);
+            },
+          },
+        ),
+      } as unknown as ConductorFileConfig,
+      remote,
+      executor,
+      new Workspace(),
+      [],
+      { debug: mk, info: mk, warn: mk, error: mk },
+      CHECKOUT,
+    );
+    return { conductor, remote };
+  };
+
+  it.each([
+    'removed',
+    'already_absent',
+  ] as const)('removes the ticket from every runtime once its worktree is %s', async (outcome) => {
+    const removed: unknown[] = [];
+    const r = reaping(outcome, removed);
+    await r.conductor.reap();
+    expect(removed).toEqual([{ uuid: 't-1', worktreePath: worktree }]);
+    expect(r.remote.calls.markCleanedUp).toEqual(['t-1']);
+  });
+
+  it('keeps the runtime state of a ticket whose teardown is unverified', async () => {
+    const removed: unknown[] = [];
+    const r = reaping('unverified', removed);
+    await r.conductor.reap();
+    expect(removed).toEqual([]);
+    expect(r.remote.calls.markCleanedUp).toEqual([]);
   });
 });

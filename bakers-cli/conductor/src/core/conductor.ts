@@ -535,6 +535,23 @@ export class Conductor {
     }
   }
 
+  /** Best-effort per-ticket runtime teardown in every entry, like {@link cleanupRuntime}. */
+  private async removeRuntimeTicket(t: UncleanTicket): Promise<void> {
+    for (const alias of Object.keys(this.runtimes.entries)) {
+      try {
+        await (await this.runtimeFor(alias)).removeTicket?.({
+          uuid: t.ticketUuid,
+          worktreePath: t.worktreePath,
+        });
+      } catch (err) {
+        this.logger.warn(
+          { ticket: t.ticketUuid, runtime: alias, err: String(err) },
+          'runtime ticket cleanup failed',
+        );
+      }
+    }
+  }
+
   /** Tell an open `bakers ui` in the checkout (and the run's worktree) to reload. */
   private signalUi(worktree?: string): void {
     signalUi(this.checkoutRoot);
@@ -912,7 +929,10 @@ export class Conductor {
       this.revokeRunTools(r.runUuid);
       await this.remote.finalizeRun(r.runUuid, uploadedLog, captured.metrics);
       this.runRuntimes.delete(r.runUuid);
-      if (r.worktreePath) this.config.runtime_isolation?.delete(r.worktreePath);
+      if (r.worktreePath) {
+        this.config.runtime_isolation?.delete(r.worktreePath);
+        this.config.runtime_host_command?.delete(r.worktreePath);
+      }
       this.signalUi(r.worktreePath);
       this.logger.info(
         { run: r.runUuid, state: r.state, footprint: captured.metrics },
@@ -1622,6 +1642,7 @@ export class Conductor {
           }
         }
       }
+      if (t.worktreePath) await this.removeRuntimeTicket(t);
       // Teardown verified locally or the worktree was already absent: flag it
       // cleaned so it drops off the work list.
       await this.remote.markTicketCleanedUp(t.ticketUuid);
@@ -1759,7 +1780,10 @@ export class Conductor {
       );
       // A failed dispatch keeps no per-run runtime state behind.
       this.runRuntimes.delete(run.runUuid);
-      if (at.worktree) this.config.runtime_isolation?.delete(at.worktree);
+      if (at.worktree) {
+        this.config.runtime_isolation?.delete(at.worktree);
+        this.config.runtime_host_command?.delete(at.worktree);
+      }
       if (isDispatchBlocked(err)) {
         this.heldTickets.set(run.ticketUuid, err);
         this.logger.warn(
@@ -2134,18 +2158,22 @@ export class Conductor {
     };
     const isolates = this.runtimePlugin(run.runUuid).isolates === true;
     this.config.runtime_isolation?.set(ws.path, isolates);
+    if (runtime.hostCommand)
+      this.config.runtime_host_command?.set(
+        ws.path,
+        runtime.hostCommand.bind(runtime),
+      );
+    const runtimeRun = {
+      uuid: run.runUuid,
+      id: run.runId,
+      ticket: { uuid: t.uuid, identifier: t.identifier, worktreePath: ws.path },
+    };
     // Without it the run starts in an empty private home and cannot sign in.
     if (isolates && !chosen.agent.prepareRun)
       throw new Error(
         `agent ${chosen.alias ?? chosen.id}: the runtime isolates runs, but the agent has no prepareRun to prepare its login and configuration`,
       );
-    const runtimeContext = await runtime.prepareRun?.(
-      {
-        uuid: run.runUuid,
-        id: run.runId,
-      },
-      agentInfo,
-    );
+    const runtimeContext = await runtime.prepareRun?.(runtimeRun, agentInfo);
     if (runtimeContext?.env) Object.assign(env, runtimeContext.env);
     const preparation = runtimeContext
       ? await chosen.agent.prepareRun?.({
@@ -2224,7 +2252,7 @@ export class Conductor {
               : {}),
           }
         : {}),
-      run: { uuid: run.runUuid, id: run.runId },
+      run: runtimeRun,
       harness: chosen.agent.id,
       ...agentInfo,
       ...(runtimeContext
