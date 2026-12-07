@@ -114,10 +114,10 @@ objects; under [herdr](/addons/herdr#isolated-runs) a linked worktree of the par
 Git drivers off. The run never sees the parent repository.
 
 The clone carries the ticket's target branch as `origin/<target>`; nothing is merged. Tracked files
-are reset and untracked files removed; ignored files such as `node_modules` and `vendor` are kept.
-Uncommitted work is not carried over to the next run, so a run must commit before it ends.
-A linked worktree left from the host runtime is converted at its first isolated run; with
-uncommitted or untracked work it is refused instead, until that work is committed or removed.
+are reset; untracked files and ignored files such as `node_modules` and `vendor` are kept.
+Uncommitted tracked changes return as `stash@{0}` on the previous run's tip, with a patch in the runner cache, which also keeps any untracked file the branch now tracks; the prompt names the stash.
+A host-runtime worktree becomes a clone with its uncommitted work; a clone that becomes a
+worktree sets it aside ([slot catalogs](/configuration/slot-catalogs#unsandboxed-runs)).
 
 At run end, and inside `forge_push`, the host transfers the run's commits to the ticket branch in
 the parent repository:
