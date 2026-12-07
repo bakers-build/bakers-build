@@ -265,6 +265,7 @@ const zoneEntries = (
           : `${entry.title} · ${entry.metadata}`,
       headlineId: ticketContentRowId(entry.key),
       onMouseDown: () => activate(entry, props.select, props.toggle),
+      selected: props.selectedKey === entry.key,
       paddingBottom: 1,
       paddingLeft: 1,
       children: [

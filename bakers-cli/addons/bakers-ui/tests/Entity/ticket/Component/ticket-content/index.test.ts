@@ -3,7 +3,9 @@ import { TicketContent } from '../../../../../src/Entity/ticket/Component/ticket
 import {
   initialExpandedKeys,
   ticketContentModel,
+  ticketContentRowId,
 } from '../../../../../src/Entity/ticket/Component/ticket-content/model.js';
+import { FOREGROUND, FOREGROUND_ACTIVE } from '../../../../../src/lib/vnode.js';
 import type { TicketDetailDocument } from '../../../../../src/types.js';
 import { nodeById } from '../../../../render-tree.js';
 
@@ -97,4 +99,23 @@ it('keeps a non-web origin out of the link rows: it is a property', () => {
     .sidebar.groups.find((group) => group.title === 'Properties')
     ?.items.find((item) => item.key === 'origin');
   expect(origin).toEqual({ key: 'origin', value: 'legacy-tracker#16' });
+});
+
+it('paints the selected zone headline in the active colour, the others plain', () => {
+  const model = ticketContentModel(doc, undefined, 0);
+  const tree = TicketContent({
+    id: 'ticket-content',
+    model,
+    expandedKeys: new Set(),
+    selectedKey: 'section:Acceptance criteria',
+    select: noop,
+    toggle: noop,
+    terminalColumns: 80,
+    onDocumentTab: noop,
+  });
+  const fg = (key: string) =>
+    nodeById(tree, `${ticketContentRowId(key)}-text`)?.props.fg;
+  expect(fg('section:Acceptance criteria')).toBe(FOREGROUND_ACTIVE);
+  expect(fg('section:Description')).toBe(FOREGROUND);
+  expect(fg('section:Runs')).toBe(FOREGROUND);
 });

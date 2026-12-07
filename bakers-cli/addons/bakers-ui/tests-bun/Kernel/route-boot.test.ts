@@ -122,7 +122,7 @@ const ticketWithCommentsDoc = {
             'spec line 5',
             'NEWEST-BODY-DETAIL',
           ].join('\n'),
-        },,
+        },
       },
     },
   ],
