@@ -117,7 +117,7 @@ export async function runLink(
   // A runtime wrapper forwards only "$@", so there the args travel as positional parameters, never shell text.
   const wrapped = ctx.hostCommand?.(
     ctx.worktreePath,
-    `${vars.map(([name], i) => `export ${name}="$${i + 1}"; `).join('')}${def.command}`,
+    `${vars.map(([name], i) => `export ${name}="\${${i + 1}}"; `).join('')}${def.command}`,
   );
   const { exitCode, output } = await shell(
     wrapped ?? def.command,

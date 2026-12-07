@@ -119,6 +119,27 @@ describe('runLink', () => {
     await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
   });
 
+  it('passes a tenth arg through the wrapper as itself, not as the first arg', async () => {
+    const c = await ctx();
+    const names = Array.from({ length: 10 }, (_, i) => `a${i + 1}`);
+    const def: LinkDefinition = {
+      command: 'echo "https://site.test/$BAKERS_LINK_A10"',
+      description: 'Ten args',
+      args: Object.fromEntries(names.map((name) => [name, {}])),
+    };
+    const out = await runLink(
+      def,
+      'ten',
+      Object.fromEntries(names.map((name, i) => [name, `v${i}`])),
+      {
+        ...c,
+        hostCommand: (_: string, command: string) =>
+          `env -i PATH="$PATH" sh -c '${command.replaceAll("'", "'\\''")}' sh "$@"`,
+      },
+    );
+    expect(out.url).toBe('https://site.test/v9');
+  });
+
   it('sets an absent optional arg empty, not from the conductor env', async () => {
     vi.stubEnv('BAKERS_LINK_PATH', '/stale');
     try {
