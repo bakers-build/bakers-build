@@ -17,12 +17,12 @@
       {%- if item.label %}
         <li class="m-0 inline-flex items-center gap-x-1.5 p-0">
           {%- if shown %}
-            <span class="text-text-faint select-none" aria-hidden="true">›</span>
+            <span class="text-text-faint select-none" aria-hidden="true">/</span>
           {%- endif %}
           {%- if item.url %}
-            <a class="text-text-light no-underline hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ item.url }}">{{ item.label }}</a>
+            <a class="{{ item.mono ? 'font-mono ' : '' }}text-text-light no-underline hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ item.url }}">{{ item.label }}</a>
           {%- else %}
-            <span class="text-text" aria-current="page">{{ item.label }}</span>
+            <span class="{{ item.mono ? 'font-mono ' : '' }}text-text" aria-current="page">{{ item.label }}</span>
           {%- endif %}
         </li>
         {%- set shown = true %}

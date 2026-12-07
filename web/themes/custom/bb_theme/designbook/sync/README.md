@@ -169,8 +169,8 @@ it — it argues against the thing that was retired.** The deletion was about a
 whole-screen component nothing rendered, not about the ticket having a `full`
 display at all. What is here now emits three GENERIC containers, in the shape
 BB-378 itself decided: the scene owns the `canvas`, and the view mode emits
-only the body. The component set is `{zone, rich-text, collapsible}` — exactly
-what `entity-mapping/bb_ticket.bb_ticket.full.jsonata` names, which is a
+only the body. The component set is `{zone, rich-text}` — each named by
+`entity-mapping/bb_ticket.bb_ticket.full.jsonata` (BAKERS-451), which is a
 checked statement rather than a coincidence: adding the generator turned that
 mapping from B7's generator-less list into a live comparison
 (`tests/contract/data-display-components.sh`, BB-414 F11/R5).

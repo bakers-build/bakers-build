@@ -1,0 +1,41 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Save status
+status: stable
+group: Data Display
+description: >-
+  Inline save feedback at the changed field: a spinner and "Saving…" while
+  saving, a check and "Saved" when saved, an error mark and the reason when the
+  save was refused. Every autosaving form shows its feedback through it.
+  `option_picker` and an autosaving input render it in their status area.
+provider: bb_theme
+props:
+  type: object
+  required:
+    - state
+  properties:
+    state:
+      type: string
+      title: State
+      enum:
+        - saving
+        - saved
+        - refused
+      description: Save state.
+    label:
+      type: string
+      title: Label
+      description: The visible text, e.g. "Saved" or the refusal reason.
+variants:
+  saving:
+    title: Saving
+    description: Spinner while the change is saved.
+  saved:
+    title: Saved
+    description: Check mark after a successful save.
+  refused:
+    title: Refused
+    description: Error mark when the server refused the change.
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true

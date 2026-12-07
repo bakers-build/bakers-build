@@ -51,6 +51,19 @@ When('I click the collapsed rail destination {string}', async ({ page }, label: 
   await page.locator(`${RAIL} [data-navigation] a`).filter({ hasText: label }).click({ force: true });
 });
 
+// No { force: true }: an entry scrolled under the rail head or out of reach fails the hit test.
+When('I click the collapsed rail destination {string} as a user would', async ({ page }, label: string) => {
+  const link = page.locator(`${RAIL} [data-navigation] a`).filter({ hasText: label }).first();
+  const href = await link.getAttribute('href');
+  expect(href, `Rail entry "${label}" has no href`).toBeTruthy();
+  await link.click({ timeout: 8000 });
+  await page.waitForURL((url) => url.pathname === new URL(href!, url).pathname);
+});
+
+Then('the collapsed rail shows no open workspace menu', async ({ page }) => {
+  await expect(page.locator(`${SWITCHER} [role="menu"]`).first()).toBeHidden();
+});
+
 When('I click the sidebar collapse toggle', async ({ page }) => {
   // No { force: true }: Playwright's actionability check is the mechanism.
   // A covered toggle times out here, which is the defect.

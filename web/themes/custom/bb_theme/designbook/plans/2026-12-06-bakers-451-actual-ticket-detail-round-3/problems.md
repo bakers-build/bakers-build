@@ -1,0 +1,5 @@
+# Execution problems — extract-reference
+
+| When | Step | Task | Title | Why | Attempted correction |
+|---|---|---|---|---|---|
+| 2026-12-06T00:00:00Z | capture-image | capture-image | ticket-detail-* default r3 (all 12 scene subjects) | The coordinator committed c6be4d491 (scene inspector drops the Type row; second group becomes Runner, Recipe, Labels, Priority) after the scene dump and the 12 scene images were captured at c570cc047. The sealed capture block for revision e237007a9c1b22b6/4bc37a1181df7cd1 still names `source.revision: c570cc047`, and it can't be changed without a new revision directory and plan. | Before publishing, re-saved `extract--default.json` and recaptured all 12 scene PNGs into the same unpublished revision against Storybook at c6be4d491. I re-inspected the locators (all found; properties now 286x377) and checked the Type row is gone from the dump. The published scene evidence therefore reflects c6be4d491, but its capture block label says c570cc047. The 14 component revisions are unaffected because c6be4d491 changes only tickets.section.scenes.yml. |

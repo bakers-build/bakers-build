@@ -11,6 +11,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Form\FormSave;
 use Drupal\bb_track\Entity\Account;
 use Drupal\bb_track\WorkAssignments;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -22,8 +23,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * route (TicketAccountAccess); the write itself re-checks project update
  * access in WorkAssignments::linkTicket(). The
  * linkable accounts are the project's active ones except the default,
- * which is what Inherit falls back to. An explicit Save, like the
- * Properties rows; a pick made from a stale view writes nothing.
+ * which is what Inherit falls back to. Each pick saves itself, like the
+ * Properties rows, and says so at the picker; Save stays the fallback
+ * without JavaScript. A pick made from a stale view writes nothing.
  *
  * @SuppressWarnings("PHPMD.UnusedFormalParameter")
  */
@@ -144,7 +146,7 @@ final class TicketAccountForm extends FormBase {
     $form_state->set('ticket_id', (int) $ticket->id());
     $form['#cache']['max-age'] = 0;
     $form['#attributes']['data-hx-boost'] = 'false';
-    $form['#action'] = Url::fromRoute('bb_track.ticket_account', $ticket->toUrl()->getRouteParameters())->toString();
+    $form = FormSave::apply($form, Url::fromRoute('bb_track.ticket_account', $ticket->toUrl()->getRouteParameters()), TRUE);
     // #default_value, not #value: the posted link the page showed must win.
     $form['shown'] = ['#type' => 'hidden', '#default_value' => (string) (int) $linked?->id()];
     $options = [];
@@ -180,7 +182,8 @@ final class TicketAccountForm extends FormBase {
       'clearable' => TRUE,
       'clear_label' => (string) $this->t('Inherit'),
       'open' => FALSE,
-    ]);
+      'autosave' => TRUE,
+    ] + ($form_state->get('billing_status') ?? ['status' => '', 'invalid' => FALSE]));
     $form['row']['#attached']['library'][] = 'core/components.bb_theme--option_picker';
     // The picker's panel opens with JavaScript only; without it this native
     // choice is the control, and core's js-hide hides it with JavaScript.
@@ -200,6 +203,8 @@ final class TicketAccountForm extends FormBase {
     ];
     $form['actions'] = [
       '#type' => 'actions',
+      // Core's js-hide: Save stays the fallback without JavaScript only.
+      '#attributes' => ['class' => ['js-hide']],
       'submit' => [
         '#type' => 'submit',
         '#value' => $this->t('Save billing account'),
@@ -216,24 +221,38 @@ final class TicketAccountForm extends FormBase {
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $picked = self::picked($form_state);
     $ticket_id = (int) $form_state->get('ticket_id');
+    $refusal = NULL;
     try {
       $this->assignments->linkTicket(
         $ticket_id,
         $picked === '' ? NULL : (int) $picked,
         (int) $form_state->getValue('shown'),
       );
-      $this->messenger()->addStatus($picked === ''
-        ? $this->t('This ticket inherits its billing account again.')
-        : $this->t('Billing account linked to this ticket.'));
     }
     catch (\DomainException $error) {
-      $this->messenger()->addError($error->getMessage());
+      $refusal = $error->getMessage();
     }
     // A busy account lock, or a database error: logged, never shown raw.
     catch (\Throwable $error) {
       $this->logger('bb_track')->error('Billing account link failed: @message', ['@message' => $error->getMessage()]);
-      $this->messenger()->addError($this->t('The billing account could not be saved. Refresh and retry.'));
+      $refusal = (string) $this->t('The billing account could not be saved. Refresh and retry.');
     }
+    if ($this->getRequest()->headers->has('HX-Request')) {
+      // The autosaving answer: this form again, saying at the picker what the
+      // pick did. The rebuilt form shows what is stored now.
+      $form_state->set('billing_status', [
+        'status' => $refusal ?? (string) $this->t('Saved'),
+        'invalid' => $refusal !== NULL,
+      ]);
+      $form_state->setUserInput([]);
+      $form_state->setRebuild();
+      return;
+    }
+    $refusal !== NULL
+      ? $this->messenger()->addError($refusal)
+      : $this->messenger()->addStatus($picked === ''
+        ? $this->t('This ticket inherits its billing account again.')
+        : $this->t('Billing account linked to this ticket.'));
     $ticket = $this->entityTypes->getStorage('bb_ticket')->load($ticket_id);
     if ($ticket instanceof BbTicketInterface) {
       $form_state->setRedirectUrl($ticket->toUrl());

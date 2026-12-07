@@ -1,0 +1,7 @@
+component: bb_theme:badge
+name: Status (large)
+props:
+  label: Working
+  tone: neutral
+  icon: status-running
+  size: lg

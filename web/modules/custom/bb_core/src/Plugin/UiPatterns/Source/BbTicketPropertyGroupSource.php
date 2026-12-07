@@ -81,7 +81,7 @@ final class BbTicketPropertyGroupSource extends SourcePluginBase implements Cont
     }
     $rows = $this->inspectorRows->build($ticket);
     $build = match ($this->getSetting('part') ?? 'block') {
-      'label' => $this->inspectorRows->groupLabel($group, $rows),
+      'label' => $this->inspectorRows->groupLabel($group),
       'rows' => $this->inspectorRows->groupRows($group, $rows),
       default => $this->inspectorRows->groupBlock($group, $rows),
     };

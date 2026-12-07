@@ -100,20 +100,56 @@ trait TicketInputTrait {
    *   Each blocker's identifier, title and state, in stored order.
    */
   protected function blockers(BbTicketInterface $ticket): array {
-    $ids = $ticket->getBlockedByIds();
-    if (!$ids || !$ticket->get('blocked_by')->access('view', $this->currentUser)) {
+    if (!$ticket->get('blocked_by')->access('view', $this->currentUser)) {
+      return [];
+    }
+    return $this->ticketRows($ticket->getBlockedByIds());
+  }
+
+  /**
+   * The base_branch_override to store for a base_branch input.
+   *
+   * @return string|null
+   *   The branch, NULL for an empty or absent one; the field checks the name.
+   */
+  protected function baseBranchOverride(?string $value): ?string {
+    return $value === '' ? NULL : $value;
+  }
+
+  /**
+   * The readable parent as the ticket tools return it.
+   *
+   * @return array{identifier: string, title: string, state: string}|null
+   *   The parent's identifier, title and state; NULL when unset or unreadable.
+   */
+  protected function parentRow(BbTicketInterface $ticket): ?array {
+    $id = $ticket->get('parent_id')->target_id;
+    return $id === NULL ? NULL : ($this->ticketRows([$id])[0] ?? NULL);
+  }
+
+  /**
+   * The readable tickets of these ids, as identifier, title and state rows.
+   *
+   * @param array<int|string> $ids
+   *   Ticket ids, in the order to return.
+   *
+   * @return array<array{identifier: string, title: string, state: string}>
+   *   One row per readable ticket; unreadable ones are omitted.
+   */
+  protected function ticketRows(array $ids): array {
+    if (!$ids) {
       return [];
     }
     $storage = $this->entities()->getStorage('bb_ticket');
     // Entity access alone admits other workspaces; the scoped query does not.
     $readable = array_map('intval', $storage->getQuery()->accessCheck(TRUE)->condition('id', $ids, 'IN')->execute());
     $rows = [];
-    foreach ($storage->loadMultiple(array_intersect($ids, $readable)) as $blocker) {
-      if ($blocker instanceof BbTicketInterface && $blocker->access('view', $this->currentUser)) {
+    foreach ($storage->loadMultiple(array_intersect($ids, $readable)) as $found) {
+      if ($found instanceof BbTicketInterface && $found->access('view', $this->currentUser)) {
         $rows[] = [
-          'identifier' => $blocker->getIdentifier(),
-          'title' => $blocker->getTitle(),
-          'state' => (string) $blocker->get('state')->value,
+          'identifier' => $found->getIdentifier(),
+          'title' => $found->getTitle(),
+          'state' => (string) $found->get('state')->value,
         ];
       }
     }
