@@ -13,6 +13,7 @@ import {
   discoverScoped,
   envOptionNames,
   findDefaultExportObject,
+  hideEnvValues,
   hideInError,
   loadAddonPreset,
   loadEnvFiles,
@@ -253,7 +254,9 @@ function slotKeysOf(
         const { name } = blocks[slot];
         for (const { key, value } of view.rejected) {
           console.warn(
-            `warning: ${paths.project}: ${name}.${key} = ${JSON.stringify(value)} is not applied — ${paths.machine} ${name}.allow does not list ${key}`,
+            hideEnvValues(
+              `warning: ${paths.project}: ${name}.${key} = ${JSON.stringify(value)} is not applied — ${paths.machine} ${name}.allow does not list ${key}`,
+            ),
           );
           rejected.push({ slot, key, value });
         }
@@ -345,7 +348,9 @@ async function loadInboxAddons(
       loaded.push(await loadInbox(addon, addon.options, toolNames));
     } catch (err) {
       console.error(
-        `addon inbox skipped: ${err instanceof Error ? err.message : String(err)}`,
+        hideEnvValues(
+          `addon inbox skipped: ${err instanceof Error ? err.message : String(err)}`,
+        ),
       );
     }
   }

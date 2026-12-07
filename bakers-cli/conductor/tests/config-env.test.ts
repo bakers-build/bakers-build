@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readMachineContext } from '@bakers-build/core';
+import { hideEnvValues, readMachineContext } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConductorConfig } from '../src/config.js';
 
@@ -105,7 +105,6 @@ describe('env() in a config function reaches every addon path', () => {
       ),
     );
     expect(cfg.remote?.id).toBe(SECRET);
-    expect(JSON.stringify(cfg.slot_options ?? [])).not.toContain(SECRET);
   });
 
   it('the server addon in addons[] gets the value', async () => {
@@ -154,6 +153,59 @@ describe('env() in a config function reaches every addon path', () => {
     ).catch((e: Error) => e);
     expect((error as Error).message).toContain("bad id env('DEMO_SECRET')");
     expect(String((error as Error).stack)).not.toContain(SECRET);
+  });
+
+  it('a rejected project slot value is warned as env(NAME), never the value', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const cfg = await loadConductorConfig(
+        config(
+          `addons: [${BASE_ADDONS}], runtime: { image: env('DEMO_SECRET') }`,
+        ),
+      );
+      const lines = warn.mock.calls.map((c) => String(c[0]));
+      expect(lines.some((l) => l.includes('runtime.image'))).toBe(true);
+      expect(lines.join('\n')).not.toContain(SECRET);
+      expect(cfg.slot_options_rejected).toEqual([
+        { slot: 'runtime', key: 'image', value: SECRET },
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('an allowed project slot value from env() is hidden where slot_options is printed', async () => {
+    writeFileSync(
+      join(home, 'machine.config.js'),
+      `export default { ${MACHINE}, runtime: { allow: ['image'] } };`,
+    );
+    const cfg = await loadConductorConfig(
+      config(
+        `addons: [${BASE_ADDONS}], runtime: { image: env('DEMO_SECRET') }`,
+      ),
+    );
+    const printed = JSON.stringify(cfg.slot_options);
+    expect(printed).toContain(SECRET);
+    expect(hideEnvValues(printed)).not.toContain(SECRET);
+    expect(hideEnvValues(printed)).toContain("env('DEMO_SECRET')");
+  });
+
+  it('a skipped inbox addon whose error quotes a value logs env(NAME)', async () => {
+    preset(`export const inbox = {
+  contract: 2,
+  label: 'Demo',
+  messages: { ping: { label: 'Ping', access: 'view' } },
+  handlers: async (options) => { throw new Error('no ' + options?.nested?.greeting); },
+};`);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await loadConductorConfig(config(`addons: [${BASE_ADDONS}, ${DEMO}]`));
+      const lines = error.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(lines).toContain("no env('DEMO_SECRET')");
+      expect(lines).not.toContain(SECRET);
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it('an object config loads as before despite a bad env file', async () => {
