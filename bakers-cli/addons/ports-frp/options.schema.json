@@ -50,12 +50,12 @@
       "type": "string",
       "minLength": 1,
       "default": "preview",
-      "description": "Basic Auth user of every protected route."
+      "description": "Basic Auth user."
     },
     "password": {
       "type": "string",
       "minLength": 1,
-      "description": "One Basic Auth password for every protected route, e.g. env('FRP_PASSWORD'); absent: a random one per route."
+      "description": "One password for every route, e.g. env('FRP_PASSWORD') from an env file; applies on the next ports up. Default: random per route."
     }
   }
 }
