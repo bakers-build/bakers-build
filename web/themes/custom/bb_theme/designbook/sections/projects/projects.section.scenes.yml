@@ -2718,7 +2718,6 @@ scenes:
       THE ACCOUNTS ARE A `list` OF PATTERNED ROWS, NOT A TABLE: `headline:
       [name]`, `meta: [type, tickets]`, `right: [default, make_default, edit,
       archive]`. An account is read one at a time, not compared down a column.
-      The name opens the account's page.
 
 
       THE DEFAULT AND TICKET LINKS EXCLUDE EACH OTHER. The default row carries
@@ -2732,9 +2731,9 @@ scenes:
 
 
       ARCHIVED ACCOUNTS STAY READABLE, collapsed below, because existing
-      bookings keep their reference; each row links to the account's page as
-      well. Make default, Edit and Archive are drawn as `action` cells; on the
-      server they arrive as named submit triggers of the face's form.
+      bookings keep their reference. Make default, Edit and Archive are drawn
+      as `action` cells; on the server they arrive as named submit triggers of
+      the face's form.
     items:
       - scene: design-system:shell
         with:

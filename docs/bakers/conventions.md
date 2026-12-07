@@ -49,8 +49,9 @@ create new.
 
 Exempt: the ticket Addons tab, whose rows are the actions, and the global keys `R` and `W`.
 
-The web UI is not bound by this rule: a list row's primary cell links to the entity's detail page,
-and the row may carry its own actions (role pick, Remove, Revoke, an operations menu).
+The web UI is not bound by this rule: a list row may carry its own actions (role pick, Remove,
+Revoke, an operations menu), and its primary cell links to the entity's detail page where one
+exists. Members, invitations, API keys, billing accounts and ticket triggers have none.
 
 ## Designbook owns the theme's artifacts
 
