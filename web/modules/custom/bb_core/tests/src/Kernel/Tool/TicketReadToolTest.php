@@ -371,6 +371,31 @@ final class TicketReadToolTest extends BakersToolTestBase {
   }
 
   /**
+   * Returns the readable parent, children and the tickets it blocks.
+   */
+  public function testReturnsParentChildrenAndBlocks(): void {
+    $epic = $this->ticket('TR-P', ['title' => 'Epic']);
+    $child = $this->ticket('TR-P1', ['title' => 'Child', 'parent_id' => $epic->id()]);
+    $foreign = $this->entity('bb_workspace', [
+      'name' => 'foreign',
+      'slug' => 'foreign',
+      'owner_user_id' => $this->account('stranger')->id(),
+    ]);
+    $group = $this->entity('bb_group', ['name' => 'foreign-group', 'workspace_id' => $foreign->id()]);
+    $project = $this->entity('bb_project', ['name' => 'foreign-project', 'group_id' => $group->id()]);
+    $this->ticket('TR-P2', ['project_id' => $project->id(), 'parent_id' => $epic->id(), 'blocked_by' => [$epic->id()]]);
+    $waiting = $this->ticket('TR-P3', ['title' => 'Waiting', 'blocked_by' => [$epic->id()]]);
+    $read = $this->outputs($this->runTool('bakers_ticket_read', ['ticket' => $epic->getIdentifier()]));
+    self::assertNull($read['parent']);
+    self::assertSame([['identifier' => $child->getIdentifier(), 'title' => 'Child', 'state' => 'qualification']], $read['children']);
+    self::assertSame([['identifier' => $waiting->getIdentifier(), 'title' => 'Waiting', 'state' => 'qualification']], $read['blocks']);
+    $read = $this->outputs($this->runTool('bakers_ticket_read', ['ticket' => $child->getIdentifier()]));
+    self::assertSame(['identifier' => $epic->getIdentifier(), 'title' => 'Epic', 'state' => 'qualification'], $read['parent']);
+    self::assertSame([], $read['children']);
+    self::assertSame([], $read['blocks']);
+  }
+
+  /**
    * Returns the priority, 1 High to 3 Low, or null without one.
    */
   public function testReturnsPriority(): void {

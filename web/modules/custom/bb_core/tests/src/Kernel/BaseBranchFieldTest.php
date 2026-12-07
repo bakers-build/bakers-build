@@ -109,4 +109,19 @@ final class BaseBranchFieldTest extends KernelTestBase {
     self::assertSame('main', $t->get('base_branch')->value);
   }
 
+  /**
+   * A stored override wins over the parent and the project default.
+   */
+  public function testOverrideWinsOverParentAndDefault(): void {
+    $project = $this->project([['url' => 'https://x', 'default_branch' => 'develop']]);
+    $parent = $this->ticket(['title' => 'Parent', 'project_id' => $project->id()]);
+    $child = $this->ticket([
+      'title' => 'Child',
+      'project_id' => $project->id(),
+      'parent_id' => $parent->id(),
+      'base_branch_override' => 'release/2.0',
+    ]);
+    self::assertSame('release/2.0', $child->get('base_branch')->value);
+  }
+
 }
