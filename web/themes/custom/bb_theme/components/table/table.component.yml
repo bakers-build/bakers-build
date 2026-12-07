@@ -145,17 +145,25 @@ props:
               scope="row">`), so a screen reader announces every other cell of
               the row with it, and it stays in view at the left edge when the
               table scrolls sideways.
+          fit:
+            type: boolean
+            title: Fit content
+            description: >-
+              The column takes only its content width (the 40 px run-sign
+              column); the other columns share the rest.
     row_height:
       type: string
       enum:
         - default
         - md
+        - lg
       title: Row height
       description: >-
         Height of a single-line body row. `default` is the `row` token (34px)
         every table has had; `md` is the dense data-table row (36px) of a
         timesheet such as My time. Cozy density adds 6px to each. Absent means
-        `default`, so no existing table changes.
+        `default`, so no existing table changes. `lg` is the 76 px listing row
+        of the ticket list (BAKERS-466), with 32 px content margin.
     rows:
       type: array
       title: Rows
@@ -277,12 +285,12 @@ props:
               a string and core's validator rejects. The `bare` story is what
               covers that, because a guard nothing renders is closed but not
               covered. `meter` is a load against a capacity (BAKERS-55 Active
-              runners): a 120 px bar filled to `share` and the caller's
-              `label` ("2 / 3 parallel runs"); without `share` only the label
-              ("Unknown capacity"). `stack` is the eleventh: several facts of
-              one column on lines of their own, such as a ticket's title and
-              stall badge above its identifier, owner and runs. Each part is a
-              cell of another kind, so a stack adds layout and no new face.
+              runners): a 120 px bar filled to `share` and the caller's `label`
+              ("2 / 3 parallel runs"); without `share` only the label ("Unknown
+              capacity"). `stack` is the eleventh: several facts of one column
+              on lines of their own, such as a ticket's title and stall badge
+              above its identifier, owner and runs. Each part is a cell of
+              another kind, so a stack adds layout and no new face.
             additionalProperties:
               type: object
               properties:
@@ -303,6 +311,8 @@ props:
                     - input
                     - meter
                     - stack
+                    - run_sign
+                    - state_chip
                   title: Cell kind
                 value:
                   type: string
@@ -339,6 +349,7 @@ props:
                     - default
                     - faint
                     - strong
+                    - critical
                   title: Text emphasis
                   description: >-
                     The three emphases the five deleted row templates carried
@@ -601,10 +612,10 @@ props:
                     A `picker` panel opens with a CLEAR ROW as its first option,
                     which is the only way this design lets a field be unset —
                     `option_list` argues it at length: the row belongs to the
-                    listbox, so "no runner" reads as a value the operator
-                    chose rather than as an absence they must produce. Without
-                    it a rail can set a field and never empty it, which is a
-                    lost capability and not a lost decoration. Declared by
+                    listbox, so "no runner" reads as a value the operator chose
+                    rather than as an absence they must produce. Without it a
+                    rail can set a field and never empty it, which is a lost
+                    capability and not a lost decoration. Declared by
                     `option_list`, which is where the cell passes it.
                 clear_label:
                   type: string
@@ -836,6 +847,35 @@ props:
                     type: array
                     items:
                       type: object
+                state:
+                  type: string
+                  enum:
+                    - qualification
+                    - plan
+                    - working
+                    - review
+                    - done
+                    - cancelled
+                  title: State
+                  description: >-
+                    A `state_chip` cell: the state, rendered by
+                    `bb_theme:state-chip` with the cell `label`. A `run_sign`
+                    cell uses `tone` (running|attention) and `label` and renders
+                    `bb_theme:run-sign`.
+                outlined:
+                  type: boolean
+                  title: Outlined
+                  description: >-
+                    A `badge` cell: passes `outlined` to the badge, for the
+                    frozen and blocked flag chips.
+                placeholder:
+                  type: boolean
+                  title: Placeholder avatar
+                  description: >-
+                    A `person` cell: the dashed empty avatar of an unassigned
+                    ticket.
+  required: []
+  additionalProperties: false
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

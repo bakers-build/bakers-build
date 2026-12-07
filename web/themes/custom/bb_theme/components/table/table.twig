@@ -151,7 +151,8 @@
       badge (label required, text first) cannot be. #}
   {%- set emphasis_map = {
     'faint': 'text-text-faint',
-    'strong': 'font-semibold text-text'
+    'strong': 'font-semibold text-text',
+    'critical': 'text-state-unassigned'
   } -%}
   {%- if c.kind == 'mono' -%}
     {#- A machine name: an id, a branch, a key. The FACE is the information — it
@@ -189,6 +190,7 @@
       suffix_title: c.suffix_title|default(''),
       mono: c.mono|default(false),
       mine: c.mine|default(false),
+      outlined: c.outlined|default(false),
     }, with_context = false) }}
     {%- if c.url is defined and c.url is not empty %}</a>{% endif -%}
   {%- elseif c.kind == 'person' -%}
@@ -216,7 +218,14 @@
       mail: c.mail|default(''),
       picture: c.picture|default(''),
       image_fit: c.image_fit|default('cover'),
+      placeholder: c.placeholder|default(false),
     }, with_context = false) }}
+  {%- elseif c.kind == 'run_sign' -%}
+    {#- The ticket list's run sign (BAKERS-466); the caller omits the cell when
+        there is nothing to sign. #}
+    {{ include('bb_theme:run-sign', { tone: c.tone|default('running'), label: c.label|default('') }, with_context = false) }}
+  {%- elseif c.kind == 'state_chip' -%}
+    {{ include('bb_theme:state-chip', { state: c.state|default('working'), label: c.label|default('') }, with_context = false) }}
   {%- elseif c.kind == 'status' -%}
     {#- Working vs not: a filled disc while the row is in coding, an empty
         dashed ring otherwise. The rail carries occupancy and review; this
@@ -512,7 +521,12 @@
 {#- Row height: the default padded row, or a fixed dense (`md`) row whose
     content is centred without vertical padding, so the row is exactly that
     height. #}
-{% set row_height_map = { 'default': 'h-row py-stack', 'md': 'h-row-md py-0' } %}
+{#- `lg` is the listing row of the ticket list (BAKERS-466): a two-line row
+    padded to about 76px, 32px at the table's outer edges, its title line at the
+    section-title size and its meta lines at body size, so no text in it is
+    below 13px. #}
+{% set row_height_map = { 'default': 'h-row py-stack', 'md': 'h-row-md py-0', 'lg': 'h-row py-4 [&_[data-table-stack]>span~span]:text-body [&_[data-table-stack]>span:first-child>a]:text-section-title' } %}
+{% set listing = row_height == 'lg' %}
 {% set row_height_class = row_height_map[row_height|default('default')]|default('h-row py-stack') %}
 {#- LIVE SUMS: a timesheet's totals follow what the reader types, before the
     save, and after a refused save already on render. Each input names its
@@ -557,7 +571,7 @@
     {% set sort_aria = { 'asc': 'ascending', 'desc': 'descending', 'none': 'none' } %}
     <tr>
       {% for column in columns %}
-        <th class="text-left text-label text-text-light bg-app px-stack py-stack border-b border-border-2 whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }}"
+        <th class="text-left {{ listing ? 'text-body' : 'text-label' }} text-text-light bg-app px-stack py-stack border-b border-border-2 whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.fit ? 'w-0' : '' }} {{ listing and loop.first ? 'pl-8' : '' }} {{ listing and loop.last ? 'pr-8' : '' }}"
           {%- if column.sort %} aria-sort="{{ sort_aria[column.sort]|default('none') }}"{% endif %}>
           {%- if column.sort %}
             <a data-table-sort class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
@@ -589,7 +603,7 @@
           {#- A row-header column names its row for assistive technology and
               stays at the left edge while the table scrolls sideways. #}
           {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
-          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} has-data-table-stack:py-inline px-stack align-middle whitespace-nowrap border-b border-border-2 {{ loop.first ? 'relative pl-stack' : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header : stack_value }} {{ stack_cell }}">
+          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} px-stack {{ column.fit ? 'w-0' : '' }} {{ listing and loop.first ? 'pl-8' : '' }} {{ listing and loop.last ? 'pr-8' : '' }} align-middle whitespace-nowrap border-b border-border-2 {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header : stack_value }} {{ stack_cell }}">
             {%- if loop.first %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
             {%- if column.row_header and row.depth is defined -%}
               {#- A TREE ROW: indented one step per level, its disclosure a plain

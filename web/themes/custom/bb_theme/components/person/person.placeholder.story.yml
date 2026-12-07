@@ -1,0 +1,8 @@
+component: bb_theme:person
+name: Placeholder
+props:
+  variant: compact
+  display_name: Unassigned
+  initials: '?'
+  size: sm
+  placeholder: true

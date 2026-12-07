@@ -1,0 +1,43 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Run sign
+status: stable
+group: Data Display
+description: >-
+  The run sign before a ticket row: a dot in two kinds only. `running` is green
+  and pulses (a ring grows from the dot and fades; static under
+  prefers-reduced-motion); it also stands for a claimed ticket. `attention` is a
+  static red dot: action is needed and the reason stands in red after the runner
+  name. No sign renders when there is no run and no problem, and for done or
+  cancelled tickets the caller omits the component.
+provider: bb_theme
+props:
+  type: object
+  additionalProperties: false
+  required:
+    - tone
+    - label
+  properties:
+    tone:
+      type: string
+      enum:
+        - running
+        - attention
+      title: Kind
+      description: '`running` pulses green; `attention` is a static red dot.'
+    label:
+      type: string
+      title: Accessible name
+      description: >-
+        What the sign means, read by assistive technology and shown as the
+        tooltip, e.g. "Run running" or "Action needed: stalled 8 h".
+variants:
+  running:
+    title: Running
+    description: Green pulsing dot with the expanding halo.
+  attention:
+    title: Action needed
+    description: Static red dot.
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true

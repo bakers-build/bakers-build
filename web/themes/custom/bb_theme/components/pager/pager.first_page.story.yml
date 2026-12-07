@@ -1,0 +1,56 @@
+component: bb_theme:pager
+name: First page
+variant: first_page
+props:
+  items:
+    - label: '1'
+      current: true
+    - label: '2'
+      url: '?page=1'
+    - label: '3'
+      url: '?page=2'
+    - gap: true
+    - label: '13'
+      url: '?page=12'
+  next_url: '?page=1'
+slots:
+  range:
+    - type: component
+      component: bb_theme:collection-position
+      props:
+        from: 1
+        to: 20
+        total: 248
+        noun: tickets
+  per_page:
+    - type: component
+      component: bb_theme:option_picker
+      props:
+        variant: field
+        label: 20 per page
+        value_labels:
+          - 20 per page
+        aria_label: Items per page. Currently 20.
+        open: false
+        multiple: false
+        name: items_per_page
+        id: edit-items-per-page
+        values:
+          - '20'
+      slots:
+        options:
+          - type: component
+            component: bb_theme:option_list
+            props:
+              name: items_per_page
+              multiple: false
+              options:
+                - value: '20'
+                  label: 20 per page
+                  selected: true
+                - value: '50'
+                  label: 50 per page
+                  selected: false
+                - value: '100'
+                  label: 100 per page
+                  selected: false

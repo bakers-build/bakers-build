@@ -1,0 +1,6 @@
+component: bb_theme:state-chip
+name: Cancelled
+variant: cancelled
+props:
+  state: cancelled
+  label: Cancelled

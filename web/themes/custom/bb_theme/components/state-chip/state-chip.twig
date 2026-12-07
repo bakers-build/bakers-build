@@ -1,0 +1,21 @@
+{# Neutral state chip: a 16px progress ring (r=6, circumference ~37.7) and the
+   state name. The ring's arc length is the only per-state difference. #}
+{% set ring_state = state ?: variant %}
+{% set arcs = { plan: '9.42 37.7', working: '18.85 37.7', review: '28.27 37.7' } %}
+<span{{ attributes.addClass(['inline-flex', 'items-center', 'gap-1.5', 'rounded-full', 'bg-surface-2', 'py-1', 'pl-2', 'pr-3', 'text-body-strong', 'text-text', 'whitespace-nowrap']).setAttribute('data-state', ring_state) }}>
+  <svg class="size-4 shrink-0 text-text-light" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+    {% if ring_state == 'qualification' %}
+      <circle cx="8" cy="8" r="6" stroke-dasharray="2 2"/>
+    {% elseif ring_state == 'done' %}
+      <circle cx="8" cy="8" r="6"/>
+      <path d="M5.5 8.2l1.7 1.7 3.3-3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    {% elseif ring_state == 'cancelled' %}
+      <circle cx="8" cy="8" r="6" opacity="0.5"/>
+      <path d="M6 6l4 4M10 6l-4 4" stroke-linecap="round" opacity="0.7"/>
+    {% else %}
+      <circle cx="8" cy="8" r="6" opacity="0.3"/>
+      <circle cx="8" cy="8" r="6" stroke-width="2" stroke-dasharray="{{ arcs[ring_state]|default(arcs.working) }}" transform="rotate(-90 8 8)"/>
+    {% endif %}
+  </svg>
+  <span>{{ label }}</span>
+</span>

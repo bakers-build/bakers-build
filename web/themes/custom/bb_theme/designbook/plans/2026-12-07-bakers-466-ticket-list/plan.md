@@ -22298,7 +22298,7 @@ placed block.
 ### Step: write-component
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:story-image-node-renderer, ctx:region-properties, ctx:referenced-content-view-mode, ctx:presenter-composition, ctx:markup-derivation, ctx:local-image-assets, ctx:icon-sprite, ctx:component-contract-index, ctx:token-backed-utilities, ctx:region-properties-2, ctx:font-availability, ctx:component-styling, ctx:component-source, ctx:navigation, ctx:slot-rendering, ctx:sdc-components, ctx:region-properties-3, ctx:reference-field-semantics, ctx:layout-constraints, ctx:js-behavior, ctx:static-assets, ctx:section, ctx:pager, ctx:page, ctx:navigation-2, ctx:logo, ctx:link, ctx:js-behavior-2, ctx:icon, ctx:header, ctx:grid, ctx:form, ctx:footer, ctx:container, ctx:component-template, ctx:button]
 
-- [ ] write-component — run-sign
+- [x] write-component — run-sign
 
   Instruction: task:write-component
 
@@ -22392,9 +22392,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — run-sign--running
+- [x] create-variant-story — run-sign--running
 
   Instruction: task:create-variant-story
 
@@ -22456,9 +22456,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — run-sign--attention
+- [x] create-variant-story — run-sign--attention
 
   Instruction: task:create-variant-story
 
@@ -22520,9 +22520,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — state-chip
+- [x] write-component — state-chip
 
   Instruction: task:write-component
 
@@ -22633,9 +22633,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — state-chip--qualification
+- [x] create-variant-story — state-chip--qualification
 
   Instruction: task:create-variant-story
 
@@ -22714,9 +22714,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — state-chip--plan
+- [x] create-variant-story — state-chip--plan
 
   Instruction: task:create-variant-story
 
@@ -22795,9 +22795,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — state-chip--working
+- [x] create-variant-story — state-chip--working
 
   Instruction: task:create-variant-story
 
@@ -22876,9 +22876,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — state-chip--review
+- [x] create-variant-story — state-chip--review
 
   Instruction: task:create-variant-story
 
@@ -22957,9 +22957,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — state-chip--done
+- [x] create-variant-story — state-chip--done
 
   Instruction: task:create-variant-story
 
@@ -23038,9 +23038,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — state-chip--cancelled
+- [x] create-variant-story — state-chip--cancelled
 
   Instruction: task:create-variant-story
 
@@ -23119,9 +23119,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — pager
+- [x] write-component — pager
 
   Instruction: task:write-component
 
@@ -23252,9 +23252,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — pager--first_page
+- [x] create-variant-story — pager--first_page
 
   Instruction: task:create-variant-story
 
@@ -23353,9 +23353,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — pager--middle_page
+- [x] create-variant-story — pager--middle_page
 
   Instruction: task:create-variant-story
 
@@ -23454,9 +23454,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — pager--last_page
+- [x] create-variant-story — pager--last_page
 
   Instruction: task:create-variant-story
 
@@ -23555,9 +23555,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — pager--few_pages
+- [x] create-variant-story — pager--few_pages
 
   Instruction: task:create-variant-story
 
@@ -23656,9 +23656,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — pager--per_page_open
+- [x] create-variant-story — pager--per_page_open
 
   Instruction: task:create-variant-story
 
@@ -23757,9 +23757,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — person (placeholder delta)
+- [x] write-component — person (placeholder delta)
 
   Instruction: task:write-component
 
@@ -23897,9 +23897,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — person--placeholder
+- [x] create-variant-story — person--placeholder
 
   Instruction: task:create-variant-story
 
@@ -24005,9 +24005,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — table (listing delta)
+- [x] write-component — table (listing delta)
 
   Instruction: task:write-component
 
@@ -24543,9 +24543,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — table--ticket_list
+- [x] create-variant-story — table--ticket_list
 
   Instruction: task:create-variant-story
 
@@ -25049,7 +25049,7 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 ### Step: refresh-components
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:component-contract-index, ctx:sdc-components]
