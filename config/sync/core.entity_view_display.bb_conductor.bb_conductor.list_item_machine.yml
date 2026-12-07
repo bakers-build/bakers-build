@@ -117,6 +117,14 @@ third_party_settings:
                                               link: false
                                             third_party_settings: {  }
                     node_id: list_item_machine_project_id
+              right:
+                sources:
+                  -
+                    source_id: bb_conductor_actions
+                    source:
+                      context_mapping:
+                        entity: entity
+                    node_id: list_item_machine_actions
               right_meta:
                 sources:
                   -

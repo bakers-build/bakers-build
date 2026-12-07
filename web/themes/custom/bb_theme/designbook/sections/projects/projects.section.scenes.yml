@@ -136,8 +136,8 @@ user_flows: >
   **Runs** for
     native listings.
   - **Members** tab: the project's people as a list; add through the form on
-  that face. A roster row
-    carries no control (BAKERS-338): role changes and removal are not offered on the row.
+  that face, change a member's role on the member's own item, remove from the
+  item that names them.
   - **Settings** tab: Environments, with its add.
 
   - On Projects: the project table with Title search; create via `[+]` dialog
@@ -336,16 +336,6 @@ ui_requirements: >
 
   stay where the operator left them. A dialog would take the list away in order
   to add to it.
-
-
-  **No roster row carries a control (BAKERS-338).** A list row only opens its
-  entity's detail page;
-
-  the two paragraphs below describe the controls as they were, which now live on
-  a member's page
-
-  (workspace and team), never on a row. On the project roster the role reads as
-  a badge.
 
 
   Remove is SINGLE-STEP AND NAMES ITS EFFECT: the rule confirms an action
@@ -2153,13 +2143,9 @@ scenes:
 
       EACH MEMBER IS ONE LINE OF FACTS, NOT A LEFT-TO-RIGHT RUN OF CELLS: each
       item is a patterned row (BB-638) — `headline: [person]`, `meta: [joined,
-      team]`, `right: [state, role]` — so the person and the joined date sit on
-      the left and the role or state is right-aligned.
-
-      NO ROW CONTROLS (BAKERS-338). A list row carries no inline control: the
-      role reads as a badge and there is no remove or transfer on the row. The
-      two paragraphs below describe the controls as they were; role changes and
-      removal belong on a member's own page.
+      team]`, `right: [state, role, transfer, remove]` — so the person and the
+      joined date sit on the left and the role or state, transfer and remove are
+      right-aligned, as GroupMembersForm::listZone() renders it.
 
       THE ROLE IS PICKED ON THE MEMBER'S OWN ITEM. A role IS reversible, so here
       the pick genuinely is the write — no save button, no dirty state, no
@@ -2233,8 +2219,8 @@ scenes:
                     props:
                       gap: none
                       description: >-
-                        A project is a rights level — who belongs to it and in
-                        which role
+                        A project is a rights level — a member's role is picked
+                        on their own item
                     slots:
                       heading: Members
                       content:
@@ -2293,7 +2279,17 @@ scenes:
                               right:
                                 - state
                                 - role
+                                - transfer
+                                - remove
                             items:
+                              # BOTH INTERACTIVE CELLS ARE `rendered` (BB-435): the role picker's
+                              # panel and the remove button are markup `option_picker`/`button`
+                              # produce, addressed by the cell's key rather than shaped by `list`
+                              # itself — see the section prose above. Storybook never calls
+                              # `Drupal.attachBehaviors`, so no panel opens in a build; `markup` here
+                              # is the same tag-free, escaped-string stand-in `list.rendered.story.yml`
+                              # establishes, and the live picker/button proof is that story plus the
+                              # Kernel test that reads the real rendered surface.
                               - cells:
                                   person:
                                     kind: person
@@ -2302,12 +2298,14 @@ scenes:
                                     color: unassigned
                                     mail: christian.wiedemann@keytec.example
                                   role:
-                                    kind: badge
-                                    label: Lead
-                                    tone: neutral
+                                    kind: rendered
+                                    markup: Lead
                                   joined:
                                     kind: mono
                                     value: joined 2026-01-15
+                                  remove:
+                                    kind: rendered
+                                    markup: Remove
                               - cells:
                                   person:
                                     kind: person
@@ -2316,12 +2314,14 @@ scenes:
                                     color: running
                                     mail: sven.gruber@keytec.example
                                   role:
-                                    kind: badge
-                                    label: Member
-                                    tone: neutral
+                                    kind: rendered
+                                    markup: Member
                                   joined:
                                     kind: mono
                                     value: joined 2026-01-15
+                                  remove:
+                                    kind: rendered
+                                    markup: Remove
   - name: project-detail-settings
     group: Screens
     section: projects
@@ -2716,18 +2716,14 @@ scenes:
 
 
       THE ACCOUNTS ARE A `list` OF PATTERNED ROWS, NOT A TABLE: `headline:
-      [name]`, `meta: [type, tickets]`, `right: [default]`. An account is read
-      one at a time, not compared down a column. A row only opens the account's
-      page (BAKERS-338): the name is the one link, the whole row its hit area,
-      and the row carries no action. Edit, Make default and Archive live on the
-      account's page.
+      [name]`, `meta: [type, tickets]`, `right: [default, make_default, edit,
+      archive]`. An account is read one at a time, not compared down a column.
 
 
-      THE DEFAULT AND TICKET LINKS EXCLUDE EACH OTHER. The default account
-      carries the Default badge and its page offers no Archive — make another
-      account the default first, so a project always has one. An account with
-      linked tickets offers no Make default. Only an unlinked, non-default
-      account offers both.
+      THE DEFAULT AND TICKET LINKS EXCLUDE EACH OTHER. The default row carries
+      the Default badge and no Archive — make another account the default first,
+      so a project always has one. An account with linked tickets offers no Make
+      default. Only an unlinked, non-default account offers both.
 
 
       TICKETS ARE LINKED ON THE TICKET, NEVER HERE (the inspector's Billing
@@ -2735,8 +2731,9 @@ scenes:
 
 
       ARCHIVED ACCOUNTS STAY READABLE, collapsed below, because existing
-      bookings keep their reference; each row links to the account's page as
-      well.
+      bookings keep their reference. Make default, Edit and Archive are drawn
+      as `action` cells; on the server they arrive as named submit triggers of
+      the face's form.
     items:
       - scene: design-system:shell
         with:
@@ -2821,13 +2818,15 @@ scenes:
                                 - tickets
                               right:
                                 - default
+                                - make_default
+                                - edit
+                                - archive
                             items:
-                              - url: /_workspace/1/project/1/accounts/1
-                                cells:
+                              - cells:
                                   name:
-                                    kind: link
+                                    kind: text
                                     value: bakers.build Platform internal
-                                    url: /_workspace/1/project/1/accounts/1
+                                    emphasis: strong
                                   type:
                                     kind: text
                                     value: Internal
@@ -2843,12 +2842,15 @@ scenes:
                                     label: Default
                                     tone: running
                                     dot: true
-                              - url: /_workspace/1/project/1/accounts/2
-                                cells:
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                              - cells:
                                   name:
-                                    kind: link
+                                    kind: text
                                     value: Kunde X maintenance
-                                    url: /_workspace/1/project/1/accounts/2
+                                    emphasis: strong
                                   type:
                                     kind: text
                                     value: Time & Material
@@ -2857,12 +2859,19 @@ scenes:
                                     kind: text
                                     value: Linked to BB-12, BB-40
                                     emphasis: faint
-                              - url: /_workspace/1/project/1/accounts/3
-                                cells:
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
+                              - cells:
                                   name:
-                                    kind: link
+                                    kind: text
                                     value: Relaunch fixed price
-                                    url: /_workspace/1/project/1/accounts/3
+                                    emphasis: strong
                                   type:
                                     kind: text
                                     value: Fixed Price
@@ -2871,6 +2880,18 @@ scenes:
                                     kind: text
                                     value: No linked tickets
                                     emphasis: faint
+                                  make_default:
+                                    kind: action
+                                    label: Make default
+                                    variant: ghost
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
                         - component: bb_theme:collapsible
                           props:
                             open: false
@@ -2889,12 +2910,10 @@ scenes:
                                     right:
                                       - state
                                   items:
-                                    - url: /_workspace/1/project/1/accounts/4
-                                      cells:
+                                    - cells:
                                         name:
-                                          kind: link
+                                          kind: text
                                           value: Pilot phase
-                                          url: /_workspace/1/project/1/accounts/4
                                         type:
                                           kind: text
                                           value: Fixed Price
@@ -2913,9 +2932,8 @@ scenes:
 
 
       NAME AND BILLING TYPE, NOTHING ELSE: no ticket field — tickets link on the
-      ticket — and no default switch — Make default is on the account's page.
-      Edit, on that page, opens the same dialog filled in, titled Edit billing
-      account, submitting Save.
+      ticket — and no default switch — Make default is a row action. Edit opens
+      the same dialog filled in, titled Edit billing account, submitting Save.
     items:
       - scene: design-system:shell
         with:
@@ -2999,13 +3017,15 @@ scenes:
                                 - tickets
                               right:
                                 - default
+                                - make_default
+                                - edit
+                                - archive
                             items:
-                              - url: /_workspace/1/project/1/accounts/1
-                                cells:
+                              - cells:
                                   name:
-                                    kind: link
+                                    kind: text
                                     value: bakers.build Platform internal
-                                    url: /_workspace/1/project/1/accounts/1
+                                    emphasis: strong
                                   type:
                                     kind: text
                                     value: Internal
@@ -3021,12 +3041,15 @@ scenes:
                                     label: Default
                                     tone: running
                                     dot: true
-                              - url: /_workspace/1/project/1/accounts/2
-                                cells:
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                              - cells:
                                   name:
-                                    kind: link
+                                    kind: text
                                     value: Kunde X maintenance
-                                    url: /_workspace/1/project/1/accounts/2
+                                    emphasis: strong
                                   type:
                                     kind: text
                                     value: Time & Material
@@ -3035,12 +3058,19 @@ scenes:
                                     kind: text
                                     value: Linked to BB-12, BB-40
                                     emphasis: faint
-                              - url: /_workspace/1/project/1/accounts/3
-                                cells:
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
+                              - cells:
                                   name:
-                                    kind: link
+                                    kind: text
                                     value: Relaunch fixed price
-                                    url: /_workspace/1/project/1/accounts/3
+                                    emphasis: strong
                                   type:
                                     kind: text
                                     value: Fixed Price
@@ -3049,6 +3079,18 @@ scenes:
                                     kind: text
                                     value: No linked tickets
                                     emphasis: faint
+                                  make_default:
+                                    kind: action
+                                    label: Make default
+                                    variant: ghost
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
                         - component: bb_theme:collapsible
                           props:
                             open: false
@@ -3067,12 +3109,10 @@ scenes:
                                     right:
                                       - state
                                   items:
-                                    - url: /_workspace/1/project/1/accounts/4
-                                      cells:
+                                    - cells:
                                         name:
-                                          kind: link
+                                          kind: text
                                           value: Pilot phase
-                                          url: /_workspace/1/project/1/accounts/4
                                         type:
                                           kind: text
                                           value: Fixed Price
