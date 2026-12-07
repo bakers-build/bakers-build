@@ -60,9 +60,12 @@ interface TicketState {
 
 // unverified (sbx 0.51, no sbx in the run sandbox): the gateway URL inside a `--static-mcp` sandbox, as the run-isolation probe read it.
 const GATEWAY_URL = 'http://mcp-gateway.docker.internal/mcp';
-/** Host values that mean nothing inside the sandbox. */
+/** Host values that mean nothing inside the sandbox; the sbx client on the host needs its own. */
 const HOST_ONLY = (key: string) =>
-  key === 'PATH' || key === 'TMPDIR' || key.startsWith('XDG_');
+  key === 'PATH' ||
+  key === 'HOME' ||
+  key === 'TMPDIR' ||
+  key.startsWith('XDG_');
 
 const shortHash = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 8);
@@ -281,7 +284,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       const env: Record<string, string> = {};
       for (const [k, value] of Object.entries(launch.env))
         if (!HOST_ONLY(k)) env[k] = value;
-      Object.assign(env, credentials, { HOME: home });
+      Object.assign(env, credentials);
       // The gateway sets the real header; the agent's config still expands the name.
       if (token) env.BAKERS_CONDUCTOR_TOKEN = 'sbx-gateway';
       // unverified (sbx 0.51): `exec -e KEY` takes the value from the client's env, so values never reach argv.
@@ -291,6 +294,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         '-it',
         '-w',
         launch.workspacePath,
+        '-e',
+        `HOME=${home}`,
         ...Object.keys(env).flatMap((k) => ['-e', k]),
         name,
         'sh',

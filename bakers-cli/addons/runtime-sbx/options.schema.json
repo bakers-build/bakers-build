@@ -6,7 +6,11 @@
   "properties": {
     "allowHosts": {
       "type": "array",
-      "items": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9.*:-]+$" },
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9.*:-]+$"
+      },
       "default": [],
       "description": "Hosts each ticket's sandbox may reach beyond the sbx policy preset, e.g. ftp.drupal.org, packages.drupal.org, git.drupalcode.org and registry.npmjs.org for a Drupal setup."
     },

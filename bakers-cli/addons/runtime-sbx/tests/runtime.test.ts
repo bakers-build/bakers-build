@@ -252,7 +252,7 @@ it('passes the model credential by name into the agent exec only', async () => {
   const name = [...sandboxes][0] as string;
   expect(wrapped.command).toMatch(
     new RegExp(
-      `^sbx exec -it -w '${workspace}' (-e [A-Z_]+ )+'${name}' sh -c 'claude --go'$`,
+      `^sbx exec -it -w '${workspace}' -e 'HOME=[^']+' (-e [A-Z_]+ )+'${name}' sh -c 'claude --go'$`,
     ),
   );
   expect(wrapped.command).toContain('-e CLAUDE_CODE_OAUTH_TOKEN ');
@@ -260,7 +260,8 @@ it('passes the model credential by name into the agent exec only', async () => {
   expect(wrapped.env.CLAUDE_CODE_OAUTH_TOKEN).toBe('oauth-secret');
   // Host-only values stay out; the sandbox keeps its own PATH and HOME is the run home.
   expect(wrapped.command).not.toContain('-e PATH ');
-  expect(wrapped.env.HOME).toMatch(/\/runs\/run-1$/);
+  expect(wrapped.env).not.toHaveProperty('HOME');
+  expect(wrapped.command).toMatch(/ -e 'HOME=[^']*\/runs\/run-1' /);
   // The create of the sandbox never sees the credential.
   expect(JSON.stringify(sbx('create'))).not.toContain('oauth-secret');
 });
