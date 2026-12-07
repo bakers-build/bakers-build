@@ -1,0 +1,51 @@
+// A machine or project config may export `({ env }) => ({ … })`; `env('NAME')`
+// reads the env files like a `*_env` name. Values it returned stay out of output.
+
+import { addonEnv, loadEnvFiles } from './secrets-file.js';
+
+/** Each value `env()` returned, with its name; process-wide so every output can hide it. */
+const returned = new Map<string, string>();
+
+// shortcut: values under 4 characters are not hidden (hiding `1` mangles logs); widen when a short secret appears.
+const MIN_HIDDEN = 4;
+
+/** `raw` unchanged, or the result of calling it with `{ env }`; env files are read only on a call. */
+export async function configExport(
+  raw: unknown,
+  opts: {
+    project: string;
+    /** Collects each name read, for `addon_env`. */
+    read?: Set<string>;
+    home?: string;
+    shell?: Readonly<Record<string, string | undefined>>;
+  },
+): Promise<unknown> {
+  if (typeof raw !== 'function') return raw;
+  const env = (name: string): string => {
+    const found = addonEnv(
+      [name],
+      opts.project,
+      loadEnvFiles(opts.home),
+      opts.shell ?? process.env,
+      opts.home,
+    );
+    const value = found.values[name];
+    if (value === undefined)
+      throw new Error(
+        `env('${name}') is set in none of: ${found.searched.join(', ')}`,
+      );
+    opts.read?.add(name);
+    if (value.length >= MIN_HIDDEN) returned.set(value, name);
+    return value;
+  };
+  return await (raw as (ctx: { env: typeof env }) => unknown)({ env });
+}
+
+/** `text` with each value `env()` returned, raw or JSON-escaped, replaced by `env('NAME')`. */
+export function hideEnvValues(text: string): string {
+  let out = text;
+  for (const [value, name] of returned)
+    for (const form of [value, JSON.stringify(value).slice(1, -1)])
+      out = out.split(form).join(`env('${name}')`);
+  return out;
+}
