@@ -7,6 +7,7 @@ namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
+use Drupal\Core\Routing\RedirectDestinationInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbConductorInterface;
@@ -38,11 +39,17 @@ final class BbConductorActionsSource extends SourcePluginBase {
   protected AccountProxyInterface $currentUser;
 
   /**
+   * The page the actions render on, where their dialogs close back to.
+   */
+  protected RedirectDestinationInterface $redirectDestination;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->currentUser = $container->get('current_user');
+    $instance->redirectDestination = $container->get('redirect.destination');
     return $instance;
   }
 
@@ -60,11 +67,13 @@ final class BbConductorActionsSource extends SourcePluginBase {
       return [];
     }
     $build = [];
+    // The runner's page or a machine's runner row: dialogs close back there.
+    $back = $this->redirectDestination->get();
     if (BbConductorActionForm::mayChangeActivity($conductor)) {
       $active = (bool) $conductor->get('active')->value;
       // The create-trigger contract: the overlay is the target, and only the
       // answer's `dialog` element is swapped in.
-      $attributes = (new Htmx())->get(BbConductorActionForm::confirmationUrl($conductor, TRUE))
+      $attributes = (new Htmx())->get(BbConductorActionForm::confirmationUrl($conductor, TRUE, $back))
         ->target('#bakers-overlay')->select('dialog')->swap('innerHTML')->getAttributes();
       $build['activity'] = [
         '#type' => 'component',
@@ -73,18 +82,18 @@ final class BbConductorActionsSource extends SourcePluginBase {
         '#attached' => ['library' => ['core/drupal.htmx']],
         '#props' => [
           'label' => (string) ($active ? $this->t('Disable runner') : $this->t('Enable runner')),
-          'href' => BbConductorActionForm::confirmationUrl($conductor, FALSE)->toString(),
+          'href' => BbConductorActionForm::confirmationUrl($conductor, FALSE, $back)->toString(),
           'variant' => $active ? 'danger' : 'neutral',
           'attributes' => $attributes,
         ],
       ];
     }
     if (TicketInterventions::mayRestartRuns($conductor, $this->currentUser)) {
-      $build['restart'] = BbRestartRunsForm::button($conductor);
+      $build['restart'] = BbRestartRunsForm::button($conductor, $back);
     }
     $build += BbContentEntityFormBase::deleteAction($conductor);
     CacheableMetadata::createFromObject($conductor)
-      ->addCacheContexts(['user', 'url.path'])
+      ->addCacheContexts(['user', 'url.path', 'url.query_args'])
       ->addCacheTags(['og_membership_list'])
       ->applyTo($build);
     return $build;

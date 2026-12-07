@@ -43,8 +43,8 @@ final class BbConductorActionForm extends EntityForm {
   /**
    * The confirmation, as a dialog or as a plain page.
    */
-  public static function confirmationUrl(BbConductorInterface $conductor, bool $dialog): Url {
-    $query = ['destination' => $conductor->toUrl()->toString()];
+  public static function confirmationUrl(BbConductorInterface $conductor, bool $dialog, ?string $destination = NULL): Url {
+    $query = ['destination' => $destination ?? $conductor->toUrl()->toString()];
     if ($dialog) {
       $query['_wrapper_format'] = 'island_dialog';
     }
