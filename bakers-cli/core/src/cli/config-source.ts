@@ -25,6 +25,22 @@ import {
 
 const CLOSER: Record<string, string> = { '{': '}', '[': ']', '(': ')' };
 
+/** The default export's object: `export default { … }` or `export default (…) => ({ … })`. */
+export function defaultExportObject(
+  program: Program,
+): ObjectExpression | undefined {
+  const node = program.body.find(
+    (n) => n.type === 'ExportDefaultDeclaration',
+  )?.declaration;
+  if (node?.type === 'ObjectExpression') return node;
+  if (
+    node?.type === 'ArrowFunctionExpression' &&
+    node.body.type === 'ObjectExpression'
+  )
+    return node.body;
+  return undefined;
+}
+
 /** Skip a `//`-line comment; return the index of the terminating newline (or EOF). */
 export function skipLineComment(src: string, i: number): number {
   const nl = src.indexOf('\n', i);
@@ -310,19 +326,10 @@ export function inspectConfigSource(text: string): ConfigSourceInspection {
     const marker = /^\s*@bakers-schema-version\s+(\d+)\s*$/.exec(comment.value);
     if (marker) result.headerVersions.push(Number(marker[1]));
   }
-  const declaration = program.body.find(
-    (node) => node.type === 'ExportDefaultDeclaration',
-  );
-  if (
-    declaration?.type !== 'ExportDefaultDeclaration' ||
-    declaration.declaration.type !== 'ObjectExpression'
-  )
-    return result;
+  const exported = defaultExportObject(program);
+  if (!exported) return result;
   result.shape = 'object';
-  result.object = {
-    start: declaration.declaration.start,
-    end: declaration.declaration.end,
-  };
+  result.object = { start: exported.start, end: exported.end };
 
   const invalidate = (prefix: string) => {
     for (const [key, property] of result.properties) {
@@ -452,6 +459,6 @@ export function inspectConfigSource(text: string): ConfigSourceInspection {
       }
     }
   };
-  visitObject(declaration.declaration, '');
+  visitObject(exported, '');
   return result;
 }

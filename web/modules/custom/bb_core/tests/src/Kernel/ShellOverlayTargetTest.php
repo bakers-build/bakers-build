@@ -94,8 +94,9 @@ final class ShellOverlayTargetTest extends KernelTestBase {
   public function testTheOverlayTargetIsEmptyWithNoDialogOpen(): void {
     $html = $this->renderShell();
 
-    self::assertStringContainsString(
-      '<div id="' . CreateActionSource::TARGET_ID . '" hx-target="this"></div>',
+    // Styling attributes may follow; the immediate `</div>` proves emptiness.
+    self::assertMatchesRegularExpression(
+      '#<div id="' . preg_quote(CreateActionSource::TARGET_ID, '#') . '" hx-target="this"[^>]*></div>#',
       $html,
     );
   }
