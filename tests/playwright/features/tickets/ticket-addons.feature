@@ -45,7 +45,6 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     When I visit the disposable addons ticket
     And I open the ticket's Addons
     And I open the "Links" tab of the addons card
-    And I click "Log in to the preview" in the addons card
     Then the addons card offers the "user" choices "Lead in team North" and "Guest in team North"
     When I send the addons card form as "Lead in team North"
     Then a pending "links.login" message exists
@@ -56,10 +55,11 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     And I open the ticket's Addons
     Then I do not see the link "https://e2e-demo.trycloudflare.com/login"
 
-  Scenario: A guest is not offered the Links form
+  Scenario: A guest sees the Links tab without its form
     Given a disposable addons ticket whose conductor runs the links addon
     And I am logged in as the account "north-guest"
     When I visit the disposable addons ticket
     And I open the ticket's Addons
-    And I open the "Links" tab of the addons card if it has one
-    Then the addons card does not offer "Log in to the preview"
+    And I open the "Links" tab of the addons card
+    Then the addons card shows "You have not sent a message to this addon."
+    And the addons card has no form to send "Log in to the preview"

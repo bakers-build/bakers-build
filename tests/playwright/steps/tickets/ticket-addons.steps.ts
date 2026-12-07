@@ -165,13 +165,9 @@ When('I open the {string} tab of the addons card', async ({ page }, name: string
   await card(page).getByRole('link', { name, exact: true }).click();
 });
 
-When('I open the {string} tab of the addons card if it has one', async ({ page }, name: string) => {
-  const tab = card(page).getByRole('link', { name, exact: true });
-  if ((await tab.count()) > 0) await tab.click();
-});
-
-Then('the addons card does not offer {string}', async ({ page }, name: string) => {
-  await expect(card(page).getByRole('link', { name, exact: true })).toHaveCount(0);
+Then('the addons card has no form to send {string}', async ({ page }, name: string) => {
+  await expect(card(page).getByRole('combobox', { name: 'user', exact: true })).toHaveCount(0);
+  await expect(card(page).getByRole('button', { name, exact: true })).toHaveCount(0);
 });
 
 Then('the addons card offers the {string} choices {string} and {string}', async ({ page }, field: string, a: string, b: string) => {
