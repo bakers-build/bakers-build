@@ -7,6 +7,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\views\Views;
+use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
@@ -183,6 +184,8 @@ trait ProjectsViewTestTrait {
     $request->attributes->set(RouteObjectInterface::ROUTE_NAME, 'entity.' . $parameter . '.canonical');
     $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, new Route('/' . $parameter . '/{' . $parameter . '}'));
     $request->attributes->set($parameter, $entity);
+    // The router sets this on real requests; <current> URLs read it.
+    $request->attributes->set('_raw_variables', new ParameterBag([$parameter => (string) $entity->id()]));
     $request->setSession(new Session(new MockArraySessionStorage()));
     $this->container->get('request_stack')->push($request);
   }
