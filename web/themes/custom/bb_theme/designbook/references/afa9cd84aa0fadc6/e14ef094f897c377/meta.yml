@@ -1,0 +1,31 @@
+{
+ "role": "actual",
+ "source": {
+  "kind": "storybook",
+  "identity": "http://localhost:6006/iframe.html?id=bb-theme-layout-page-header--ticket-frozen&viewMode=story",
+  "revision": "e83dd63d3"
+ },
+ "elements": [
+  {
+   "id": "ticket-header-frozen",
+   "locator": {
+    "kind": "css",
+    "value": "body > div:nth-of-type(5)"
+   },
+   "states": [
+    {
+     "name": "review",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1488,
+     "height": 1600
+    }
+   ]
+  }
+ ],
+ "assets_dir": "assets"
+}

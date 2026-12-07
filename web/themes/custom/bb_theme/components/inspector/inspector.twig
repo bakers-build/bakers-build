@@ -43,6 +43,8 @@
   {%- set aside_classes = ['inspector', 'sticky', 'top-0', 'self-start', 'w-full', 'flex', 'flex-col', 'gap-inline-xs', 'shrink-0'] %}
   {%- set body_classes = 'flex flex-col gap-inline-xs' %}
 {%- endif %}
+{#- A disclosure sits in the page's flow below `lg`: sticky there it would ride over the body. #}
+{%- set aside_classes = label ? aside_classes|merge(['max-lg:static']) : aside_classes %}
 <aside{{ (attributes ?: create_attribute()).addClass(aside_classes) }}{% if label %} data-inspector-disclosure x-data="{ open: false }"{% endif %}>
   {%- if label %}
   <button type="button" class="lg:hidden flex w-full min-h-touch items-center justify-between gap-inline text-body-strong text-title cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" aria-controls="{{ body_id }}" aria-expanded="false" x-bind:aria-expanded="open ? 'true' : 'false'" x-on:click="open = !open">

@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_comment.document
+label: Document
+description: 'The comment as one document of the ticket detail''s Documents zone.'
+targetEntityType: bb_comment
+cache: true

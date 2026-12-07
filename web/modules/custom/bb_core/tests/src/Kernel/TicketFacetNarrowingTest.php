@@ -332,11 +332,12 @@ final class TicketFacetNarrowingTest extends KernelTestBase {
    *
    * The assignee's one ticket has priority 1, so adding priority 2 leaves the
    * state facet with no results at all; the chosen row is the widget's own
-   * (`withChosenRows()`), and every state row shows a number, so it reads 0.
+   * (`withChosenRows()`), labelled like a hit, and every state row shows a
+   * number, so it reads 0.
    */
   public function testChosenStateWithoutHitsCountsZero(): void {
     self::assertSame(
-      ['review' => ['review', '0']],
+      ['review' => ['Review', '0']],
       $this->offeredRows('state', [
         'assignee' => [(string) $this->assignee->id()],
         'priority' => ['2'],

@@ -165,11 +165,10 @@ scene_lacks() {
   return 0
 }
 
-# The view modes the ticket's Run history renders its runs at. Since BAKERS-214 the ticket mapping
-# embeds view.ticket_runs, whose rows name the bb_run view mode. Prints each distinct mode once, so
-# anything but exactly `teaser` (none, or a second mode) fails the comparison.
+# The view modes the Run history renders its runs at: view.ticket_runs, whose rows name the bb_run
+# view mode. Prints each distinct mode once, so anything but exactly `teaser` (none, or a second
+# mode) fails the comparison. Since BAKERS-451 the ticket page draws its newest runs as a trail.
 ticket_run_view_mode() {
-  grep -q '"entity": "view.ticket_runs"' "$MAPPING/bb_ticket.bb_ticket.full.jsonata" || return 0
   awk '/entity_type: bb_run/{f=1; next} f && /view_mode:/{print $2; f=0}' "$DESIGNBOOK/data/view.ticket_runs.yml" | sort -u | tr '\n' ' ' | sed 's/ $//'
 }
 
@@ -286,8 +285,9 @@ check "data-model declares a teaser view mode ON bb_run" \
   test "$(bb_run_block | grep -c 'teaser:' || true)" -eq 1
 check "data-model declares an overlay view mode ON bb_run" \
   test "$(bb_run_block | grep -c 'overlay:' || true)" -eq 1
-check "ticket mapping renders its runs at view_mode teaser (got '$(ticket_run_view_mode)')" \
+check "the run history renders its runs at view_mode teaser (got '$(ticket_run_view_mode)')" \
   test "$(ticket_run_view_mode)" = "teaser"
+check "ticket mapping draws its newest runs as a trail" file_contains "$MAPPING/bb_ticket.bb_ticket.full.jsonata" '"bb_theme:trail"'
 # The run history is the first view.ticket_runs record, ticket 1's six runs (run 7 included).
 check "the first ticket_runs record lists six runs" \
   test "$(awk '/^- id:/{n++} n==1 && /entity_type: bb_run/{c++} END{print c+0}' "$DESIGNBOOK/data/view.ticket_runs.yml")" -eq 6

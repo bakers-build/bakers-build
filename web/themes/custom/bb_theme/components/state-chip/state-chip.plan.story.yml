@@ -1,0 +1,6 @@
+component: bb_theme:state-chip
+name: Plan
+variant: plan
+props:
+  state: plan
+  label: Plan

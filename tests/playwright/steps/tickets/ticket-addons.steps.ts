@@ -112,6 +112,16 @@ const card = (page: Page) => page.locator('[data-addons-card]');
 
 When('I visit the disposable addons ticket', async ({ page }) => {
   await page.goto(subject(page).url);
+});
+
+When("I open the ticket's Addons", async ({ page }) => {
+  // Addons sits in the page header's More menu, a native details element.
+  const menu = page.locator('[data-page-header] [data-action-menu]');
+  await menu.locator('summary').click();
+  await menu.getByRole('menuitem', { name: 'Addons', exact: true }).click();
+  await expect(card(page)).toBeVisible();
+  // With JavaScript the card opens in the overlay, as the menu's other items.
+  await expect(page.locator('#bakers-overlay dialog [data-addons-card]')).toBeVisible();
   // The shared conductor can run other addons (the overview probe), whose tab
   // may come first; every assertion here is about Ports.
   const ports = card(page).getByRole('link', { name: 'Ports', exact: true });

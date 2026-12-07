@@ -54,6 +54,8 @@ bb_addon.overlay:
   requirements:
     _entity_access: 'bb_ticket.view'
     _user_is_logged_in: 'TRUE'
+    # Only for a ticket whose runner runs an addon; hides the Addons action.
+    _custom_access: '\Drupal\bb_addon\Controller\TicketAddonsController::access'
   options:
     no_cache: 'TRUE'
     parameters:

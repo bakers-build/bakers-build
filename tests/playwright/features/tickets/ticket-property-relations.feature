@@ -1,9 +1,10 @@
 @feature:ticket-inline-properties
 Feature: Parent and Blocked by are edited inline within the ticket's project
-  The detail view's Properties block offers open, visible tickets of the
+  The detail view's property rows offer open, visible tickets of the
   ticket's own project as Parent and Blocked by, and a pick is saved like any
-  other inline property. "BB-152" lies in "bakers.build Platform"; "GL-E2E-WFI" lies
-  in "bakers-e2e-project", which "north-lead" can read too.
+  other inline property; a picked ticket shows its identifier. "BB-152" lies
+  in "bakers.build Platform"; "GL-E2E-WFI" lies in "bakers-e2e-project",
+  which "north-lead" can read too.
 
   Background:
     Given I am logged in as the account "north-lead"
@@ -18,5 +19,5 @@ Feature: Parent and Blocked by are edited inline within the ticket's project
     When I select inline "Blocked by" option "BB-110 · Ship data-model schema for bb_ticket bundle"
     Then the inline "Blocked by" save succeeds without navigation
     When I reload the page
-    Then the inline "Parent" selection is "BB-100 · Designbook coverage for core bakers.build entities"
-    And the inline "Blocked by" selection includes "BB-110 · Ship data-model schema for bb_ticket bundle"
+    Then the inline "Parent" selection is "BB-100"
+    And the inline "Blocked by" selection includes "BB-110"

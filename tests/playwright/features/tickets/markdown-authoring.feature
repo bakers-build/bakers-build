@@ -76,7 +76,7 @@ Feature: A Markdown toolbar over every bb_rich body
     Given a disposable review ticket assigned to "north-lead" with reviewer "north-guest"
     And I am logged in as the account "north-lead"
     When I visit the disposable review ticket
-    And I follow the "More settings" action
+    And I follow the "Edit" action
     Then the "Description" field has a Markdown toolbar
     And the "Environment variables" field has no Markdown toolbar
 
@@ -104,7 +104,7 @@ Feature: A Markdown toolbar over every bb_rich body
     Given a disposable review ticket assigned to "north-lead" with reviewer "north-guest"
     And I am logged in as the account "north-lead"
     When I visit the disposable review ticket
-    And I follow the "More settings" action
+    And I follow the "Edit" action
     Then the "Description" field has no Markdown toolbar
     When I write "Edited without JavaScript" in the "Title" field
     And I write "**Plain** box\n\n- kept" in the "Description" field

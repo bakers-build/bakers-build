@@ -12,11 +12,13 @@ Feature: Contextual tickets keep route and filter state
   # team scenario below still exercises it on a screen that still has two
   # faces.
   # The project is the route context, and Group and Team are indexed from
-  # that same project, so none of the three can tell its tickets apart.
+  # that same project, so none of the three can tell its tickets apart. A
+  # filter with no option is not offered either (BAKERS-466): the three new
+  # tickets have no parent, assignee, priority or label.
   Scenario: Project tickets offer only filters that distinguish the project's tickets
     Given a dedicated project "Contextual filters" has 3 open tickets
     When I visit the contextual tickets for the project "Contextual filters"
-    Then the filters read "Closed, State, Parent, Workflow, Assignee, Created by, Priority, Labels" in order
+    Then the filters read "Closed, State, Workflow, Created by" in order
     When I note the listed tickets
     And I reopen the address with the removed keys "group[]=999999&team[]=999999&project[]=999999"
     Then the listed tickets are unchanged
@@ -32,7 +34,7 @@ Feature: Contextual tickets keep route and filter state
     Then the address does not carry "page="
     And the "State" facet shows "Working" as chosen
     And the contextual ticket route is unchanged
-    When I remove the "State" chip
+    When I click "Any state" in the "State" facet with a pointer
     And I choose "Plan" in the "State" facet
     And I reload the ticket list
     Then the "State" facet shows "Plan" as chosen
@@ -47,10 +49,10 @@ Feature: Contextual tickets keep route and filter state
     And I click the tab "Members"
     And I click the tab "Tickets"
     Then the application shell is present
-    And the filters read "Closed, Group, Project, Template, State, Parent, Workflow, Assignee, Created by, Priority, Labels" in order
+    And the filters read "Closed, State, Assignee, Priority, Labels, Group, Project, Parent, Workflow, Created by" in order
     When I choose "Working" in the "State" facet
     Then the "State" facet shows "Working" as chosen
-    When I remove the "State" chip
+    When I click "Any state" in the "State" facet with a pointer
     And I choose "Plan" in the "State" facet
     And I reload the ticket list
     Then the "State" facet shows "Plan" as chosen

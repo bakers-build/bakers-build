@@ -1,6 +1,7 @@
 # MicroVM providers as run runtimes
 
-- **Status:** Proposed 2026-12-03 as a survey result. A later ticket accepts or rejects it.
+- **Status:** Proposed 2026-12-03 as a survey result. Superseded 2026-12-07 in its DDEV decision by
+  [DDEV inside one sbx microVM per ticket](ddev-in-sbx.md).
 - **Scope:** which microVM providers and hosted agent sandboxes are worth a `runtime` addon next to
   `runtime-bwrap`, `runtime-docker` and the host. Builds on [run isolation](run-isolation.md): its `sbx` measurements
   ([§4–§6][ri]) and its micro-VM row ([§5][ri5]: Firecracker/Kata "about a second", KVM only, "Kata as

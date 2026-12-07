@@ -18,7 +18,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test } from '../../bdd.fixtures';
 import { markDocument } from '../../support/shell';
 import { php } from '../../support/drush';
-import { active, closedControl, facetRow, facetTrigger, listing, safe, SEARCH_TOOLBAR } from '../../support/listing';
+import { active, closedControl, facetRow, facetTrigger, listing, openFacet, safe, SEARCH_TOOLBAR } from '../../support/listing';
 
 const { After } = createBdd(test);
 
@@ -43,6 +43,8 @@ import { CONTENT_ISLAND, RAIL_ISLAND } from '../../support/shell';
 /** The ticket list: the tickets view's table, rendered as `bb_theme:table`. */
 const TICKET_TABLE = `${CONTENT_ISLAND} [data-component-id="bb_theme:table"]`;
 const TICKET_ROW = `${TICKET_TABLE} tr[data-table-row]`;
+/** The filter row above the ticket table (BAKERS-466). */
+const FILTER_ROW = `${CONTENT_ISLAND} [role="search"][aria-label="Ticket filters"]`;
 /** A ticket identifier such as `BAKERS-214`: the text of a row's identifier link. */
 const IDENTIFIER = /^[A-Z][A-Z0-9]*-\d+$/;
 
@@ -528,10 +530,7 @@ async function typeInFacetSearch(page: Page, query: string, facet: string): Prom
     null,
     { timeout: 20000 },
   );
-  const trigger = facetTrigger(target, facet);
-  if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
-    await trigger.click();
-  }
+  const trigger = await openFacet(target, facet);
   const panelId = await trigger.getAttribute('aria-controls');
   const search = target.locator(`#${panelId} [data-option-picker-search]`);
   await search.waitFor({ state: 'visible' });
@@ -797,32 +796,8 @@ Then(
 );
 
 /**
- * The summary sentence above the rows, as one line.
- *
- * Asserted as a SENTENCE rather than as props, because two thirds of the
- * wording is the component's: `active-filters.twig` derives `is` from one value
- * and `is either of` from several. A props assertion would check the half where
- * the wording does not live.
+ * The chip strip's sentence: what the list is narrowed to, above the rows.
  */
-/*
- * `no active filters are stated` IS DELETED, AND ITS TWO USES ARE BACK TO
- * ASSERTING THE STATEMENT.
- *
- * It existed for one day. On 2026-09-04 the human took `views_filters_summary`
- * over bakers's own summary code, and that module renders no summary when no
- * filter has a value — `buildFilterSummary()` returns `[]`, so the theme hook
- * this theme overrides is never invoked and `active-filters`' `empty_label`
- * could not be reached from inside it. The step stated that measurement in
- * place of `the active filters read "All tickets"`.
- *
- * `active-filters` now carries a `chips` slot and a `chips_only` variant, and
- * each display's `display_builder` tree wraps `view_header` in an outer node
- * that fills the slot: a slot that renders nothing is the signal the module
- * cannot send, so the outer node states the word. The two assertions are
- * therefore back to reading it, and the step that stated its absence is gone
- * rather than left standing over nothing.
- */
-
 Then('the active filters read {string}', async ({ page }, text: string) => {
   const strip = active(page)
     .locator('[data-component-id="bb_theme:active-filters"]')
@@ -830,27 +805,6 @@ Then('the active filters read {string}', async ({ page }, text: string) => {
   await expect(strip).toBeAttached();
   const actual = (await strip.innerText()).replace(/\s+/g, ' ').trim();
   expect(actual, `The chips read "${actual}"`).toContain(text);
-});
-
-Then('the filter panel is open', async ({ page }) => {
-  await expect(
-    active(page).locator('aside[data-component-id="bb_theme:filters"] details'),
-  ).toHaveAttribute('open', '');
-});
-
-Then('the filter panel is collapsed', async ({ page }) => {
-  await expect(
-    active(page).locator('aside[data-component-id="bb_theme:filters"] details'),
-  ).not.toHaveAttribute('open', '');
-});
-
-// The native `<summary>`, clicked with JavaScript off. No behaviour and no CSS
-// class is involved: `<details>` collapses because the browser collapses it.
-When('I click the {string} heading', async ({ page }, heading: string) => {
-  await active(page)
-    .locator('aside[data-component-id="bb_theme:filters"] details summary')
-    .filter({ hasText: heading })
-    .click();
 });
 
 /**
@@ -990,12 +944,9 @@ Then('the ticket list screen is rendered', async ({ page }) => {
   // IT USED TO ASSERT THE SUMMARY STRIP TOO, and that half went on 2026-09-04:
   // this scenario visits an UNFILTERED list, and `views_filters_summary`
   // renders no summary when no filter has a value, so the strip is legitimately
-  // absent. The aside is the right witness anyway — it renders from the view's
-  // exposed form whatever the query answered, where the strip never did.
-  await expect(target.locator('aside[data-component-id="bb_theme:filters"]')).toBeAttached();
-  await expect(
-    target.locator('aside[data-component-id="bb_theme:filters"] details'),
-  ).toBeAttached();
+  // absent. The filter row is the right witness anyway — it renders from the
+  // view's exposed form whatever the query answered, where the strip never did.
+  await expect(target.locator(FILTER_ROW)).toBeAttached();
 });
 
 /**
@@ -1076,8 +1027,12 @@ When('I visit the contextual tickets for the project {string}', async ({ page },
   contextualStatus = response?.status() ?? 0;
 });
 
+// By its address: the fixtures fill one page of 20 (BAKERS-466), and what the
+// scenario proves is that a filter pick drops `page=`.
 When('I open the next contextual ticket page', async ({ page }) => {
-  await page.getByRole('link', { name: 'Next page', exact: true }).click();
+  const url = new URL(page.url());
+  url.searchParams.set('page', '1');
+  await page.goto(url.toString());
   await expect(page).toHaveURL(/page=1/);
 });
 
@@ -1337,22 +1292,44 @@ Then('the address does not carry the key of {string}', async ({ page }, title: s
 });
 
 /**
- * One chip reads "<field> is <KEY> · <title>". Read off the chip itself: the
- * project and team tabs render the chips without the outer strip wrapper.
+ * A filter pill: the facet's picker trigger, found by the field its accessible
+ * name starts with. Not by role, because a pill in the closed "More filters"
+ * panel is hidden and still states its value.
  */
+function filterPill(target: Page, facet: string): Locator {
+  return target.locator(`[data-option-picker-trigger][aria-label^="Change ${safe(facet)}." i]`).first();
+}
+
+/** What a pill states: its text, accessible name and title, as one line. */
+async function pillText(pill: Locator): Promise<string> {
+  return pill.evaluate((el) =>
+    [el.textContent, el.getAttribute('aria-label'), el.getAttribute('title')].join(' ').replace(/\s+/g, ' ').trim(),
+  );
+}
+
+/** Every comma-separated value is stated on the facet's pill. */
+Then('the {string} filter states {string}', async ({ page }, facet: string, values: string) => {
+  const pill = filterPill(active(page), facet);
+  await expect(pill, `No "${facet}" filter pill`).toBeAttached();
+  for (const value of values.split(',').map((v) => v.trim())) {
+    await expect.poll(() => pillText(pill), `The "${facet}" pill does not state "${value}"`).toContain(value);
+  }
+});
+
 Then(
-  'the active filters read the key and title of {string} as {string}',
-  async ({ page }, title: string, field: string) => {
-    const chips = active(page).locator(`${CONTENT_ISLAND} [data-facet]`);
-    await expect(chips.filter({ hasText: `${field} is ${familyKey(title)} · ${title}` })).toHaveCount(1);
+  'the {string} filter states the key and title of {string}',
+  async ({ page }, facet: string, title: string) => {
+    const pill = filterPill(active(page), facet);
+    await expect.poll(() => pillText(pill)).toContain(`${familyKey(title)} · ${title}`);
   },
 );
 
-/** Ticks one checkbox of the filters aside; auto-submit applies it. */
+/** Ticks one checkbox of the filter row's "More filters" panel; auto-submit applies it. */
 When('I switch on {string}', async ({ page }, label: string) => {
   const target = active(page);
   const before = await target.evaluate(() => window.location.search);
-  await target.locator(`${CONTENT_ISLAND} aside`).getByRole('checkbox', { name: label }).check();
+  await target.locator('#filter-more').click();
+  await target.locator(FILTER_ROW).getByRole('checkbox', { name: label }).check();
   await target.waitForFunction((previous) => window.location.search !== previous, before, { timeout: 20000 });
 });
 
@@ -1370,11 +1347,15 @@ Then('the ticket listing lists exactly the tickets {string}', async ({ page }, t
   await expect(rows).toHaveCount(expected.length);
 });
 
-Then('the facets sit in the filters aside, not above the ticket listing', async ({ page }) => {
-  const aside = page.locator(`${CONTENT_ISLAND} aside`);
-  await expect(aside).toHaveCount(1);
-  await expect(aside.locator('form')).toHaveCount(1);
-  await expect(aside.getByRole('combobox', { name: /^Change State\./ })).toBeVisible();
+Then('the facets sit in the filter row above the ticket listing', async ({ page }) => {
+  // BAKERS-466: no filter column; the facets are a row between search and rows.
+  await expect(page.locator(`${CONTENT_ISLAND} [data-canvas-region="filters"]`)).toHaveCount(0);
+  const row = page.locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:filters"]`).filter({ has: page.locator('form') });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole('combobox', { name: /^Change State\./ })).toBeVisible();
+  const rowBox = await row.boundingBox();
+  const tableBox = await page.locator(`${CONTENT_ISLAND} table`).first().boundingBox();
+  expect(rowBox && tableBox && rowBox.y + rowBox.height <= tableBox.y, 'The filter row sits above the table.').toBeTruthy();
 });
 
 Then('the page carries exactly one main heading and one workspace description', async ({ page }) => {
@@ -1382,14 +1363,10 @@ Then('the page carries exactly one main heading and one workspace description', 
   await expect(page.getByText('Every ticket in this workspace.', { exact: true })).toHaveCount(1);
 });
 
-Then('exactly one active-filters strip sits above the ticket listing', async ({ page }) => {
-  const strips = page.locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:active-filters"]`);
-  await expect(strips).toHaveCount(1);
-  const above = await strips.first().evaluate(
-    (strip, table) => Boolean(strip.compareDocumentPosition(table as Node) & Node.DOCUMENT_POSITION_FOLLOWING),
-    await page.locator(`${TICKET_TABLE}`).elementHandle(),
-  );
-  expect(above, 'the active filters do not sit above the ticket listing').toBe(true);
+Then('the chip strip names no filter', async ({ page }) => {
+  await expect(
+    active(page).locator(`${CONTENT_ISLAND} [aria-label="Chosen facets"]`).getByRole('link', { name: /^Remove the .+ filter$/ }),
+  ).toHaveCount(0);
 });
 
 Then('the {string} facet offers {string}', async ({ page }, facet: string, labels: string) => {
@@ -1411,7 +1388,7 @@ Then('the {string} facet offers {string}', async ({ page }, facet: string, label
  */
 async function exposedFilterNames(page: Page): Promise<string[]> {
   return active(page)
-    .locator(`${CONTENT_ISLAND} aside`)
+    .locator(FILTER_ROW)
     .locator('[role="group"][aria-label="Closed rows"], [role="combobox"][aria-label^="Change "]')
     .evaluateAll((controls) =>
       controls.map((control) => {
@@ -1530,19 +1507,12 @@ Then('the listed tickets are unchanged', async ({ page }) => {
   ).toEqual([]);
 });
 
-/**
- * A display without a header word renders no strip at all while nothing is
- * active (`views_filters_summary` returns no summary), and that absence is the
- * claim: no removed key became an active filter.
- */
+/** None of the named fields is offered as a filter pill, so none can state a value. */
 Then('no active filter names {string}', async ({ page }, names: string) => {
-  const strip = active(page).locator('[data-component-id="bb_theme:active-filters"]');
-  if ((await strip.count()) === 0) {
-    return;
-  }
-  const text = (await strip.first().innerText()).replace(/\s+/g, ' ');
+  const target = active(page);
+  await expect(target.locator(`${CONTENT_ISLAND} [data-component-id="bb_theme:active-filters"]`)).toHaveCount(0);
   for (const name of names.split(',').map((value) => value.trim())) {
-    expect(text, `The active filters name "${name}"`).not.toContain(name);
+    await expect(filterPill(target, name), `A "${name}" filter pill is offered`).toHaveCount(0);
   }
 });
 
@@ -1678,8 +1648,9 @@ async function columnCell(page: Page, title: string, column: string): Promise<Lo
   return ticketRow(page, title).locator(':scope > td, :scope > th').nth(labels.indexOf(column));
 }
 
+// The leading run-sign column has no heading (BAKERS-466).
 Then('the ticket table has the columns {string}', async ({ page }, columns: string) => {
-  await expect(active(page).locator(`${TICKET_TABLE} thead th`)).toHaveText(columns.split(',').map((column) => column.trim()));
+  await expect(active(page).locator(`${TICKET_TABLE} thead th`)).toHaveText(['', ...columns.split(',').map((column) => column.trim())]);
 });
 
 Then('the ticket {string} shows {string} in its {string} column', async ({ page }, title: string, value: string, column: string) => {
@@ -1687,7 +1658,7 @@ Then('the ticket {string} shows {string} in its {string} column', async ({ page 
 });
 
 Then('the ticket {string} shows its assignee', async ({ page }, title: string) => {
-  await expect(await columnCell(page, title, 'Assignee')).not.toHaveText(/^\s*(Unassigned|—)?\s*$/);
+  await expect(await columnCell(page, title, 'Assignee · Runner')).not.toHaveText(/^\s*(Unassigned|—)?\s*$/);
 });
 
 // A boosted click on a row's ticket link, as a reader leaves the list.

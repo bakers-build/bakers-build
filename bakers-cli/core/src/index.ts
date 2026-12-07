@@ -151,6 +151,7 @@ export {
   type RootGitExec,
   stopMarkerOf,
 } from './core/checkout-root.js';
+export { configExport, hideEnvValues, hideInError } from './core/config-env.js';
 export {
   DispatchBlocked,
   isDispatchBlocked,
@@ -172,6 +173,7 @@ export {
 } from './core/host-commands.js';
 export {
   changedProtectedPaths,
+  pushToSandbox,
   refreshRunTarget,
   runCloneTip,
   transferIsolatedCommit,
@@ -207,7 +209,9 @@ export {
   registerRunCloneWorktree,
   removeRunClone,
   runCloneGitDir,
+  type SetAside,
   saveRunClone,
+  setAsideChanges,
 } from './core/run-clone.js';
 export { cliRootOf } from './core/runtime-paths.js';
 export {

@@ -8,10 +8,13 @@ import {
   assertSchemaVersion,
   assertValidConfig,
   type BbConnectionConfig,
+  configExport,
   discoverAddons,
   discoverScoped,
   envOptionNames,
   findDefaultExportObject,
+  hideEnvValues,
+  hideInError,
   loadAddonPreset,
   loadEnvFiles,
   loadRunClone,
@@ -168,7 +171,9 @@ function warnProjectLoosening(
     );
   for (const grant of grants)
     console.warn(
-      `warning: ${path} permissions ${grant} — the committed project config loosens the agent sandbox on every machine that runs it; see bakers agents`,
+      hideEnvValues(
+        `warning: ${path} permissions ${grant} — the committed project config loosens the agent sandbox on every machine that runs it; see bakers agents`,
+      ),
     );
 }
 
@@ -251,7 +256,9 @@ function slotKeysOf(
         const { name } = blocks[slot];
         for (const { key, value } of view.rejected) {
           console.warn(
-            `warning: ${paths.project}: ${name}.${key} = ${JSON.stringify(value)} is not applied — ${paths.machine} ${name}.allow does not list ${key}`,
+            hideEnvValues(
+              `warning: ${paths.project}: ${name}.${key} = ${JSON.stringify(value)} is not applied — ${paths.machine} ${name}.allow does not list ${key}`,
+            ),
           );
           rejected.push({ slot, key, value });
         }
@@ -343,7 +350,9 @@ async function loadInboxAddons(
       loaded.push(await loadInbox(addon, addon.options, toolNames));
     } catch (err) {
       console.error(
-        `addon inbox skipped: ${err instanceof Error ? err.message : String(err)}`,
+        hideEnvValues(
+          `addon inbox skipped: ${err instanceof Error ? err.message : String(err)}`,
+        ),
       );
     }
   }
@@ -658,12 +667,26 @@ function identityOf(
 export async function loadConductorConfig(
   configFile: string,
 ): Promise<ConductorEngineConfig> {
+  // An error may quote a value env() returned; show env('NAME') instead.
+  return loadEngineConfig(configFile).catch((error: unknown) => {
+    throw hideInError(error);
+  });
+}
+
+async function loadEngineConfig(
+  configFile: string,
+): Promise<ConductorEngineConfig> {
   const configPath = resolve(configFile);
   const bakers = readBbProjectSelection(configPath);
   const module = (await import(pathToFileURL(configPath).href)) as {
     default?: unknown;
   };
-  const raw = module.default;
+  // Names read through env() in the machine or this config, for addon_env.
+  const envRead = new Set<string>();
+  const raw = await configExport(module.default, {
+    project: bakers.project,
+    read: envRead,
+  });
   if (!isRecord(raw)) {
     throw new Error(`${configPath}: default export must be an object`);
   }
@@ -684,7 +707,10 @@ export async function loadConductorConfig(
       throw new Error(`${configPath}: ${(error as Error).message}`);
     }
   })();
-  const machineCtx = await readMachineContext();
+  const machineCtx = await readMachineContext(undefined, {
+    project,
+    read: envRead,
+  });
   const tunnel = machineCtx.tunnel === true;
   const variant = stemForConfigFile(basename(configPath)) ?? 'conductor';
 
@@ -795,6 +821,9 @@ export async function loadConductorConfig(
   // Tools load first so inbox bindings can be checked against them.
   const provisioning = provisionRuns();
   const runtimeIsolation = new Map<string, boolean>();
+  const runtimeHostCommand: NonNullable<
+    ConductorFileConfig['runtime_host_command']
+  > = new Map();
   const toolSets = [
     ...discovered.addonTools,
     ...provisionTools(config.hooks?.provision_up, provisioning, {
@@ -806,6 +835,9 @@ export async function loadConductorConfig(
       isolates: (worktreePath) =>
         runtimeIsolation.get(worktreePath) ??
         loadRunClone(worktreePath) !== undefined,
+      // shortcut: a run dispatched before a restart provisions on the host; persist the runtime per worktree once that matters.
+      hostCommand: (worktreePath, command) =>
+        runtimeHostCommand.get(worktreePath)?.(worktreePath, command),
     }),
   ];
   let agentCatalog: AgentCatalog | undefined;
@@ -821,11 +853,12 @@ export async function loadConductorConfig(
           addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
         })
       : undefined;
-  const addonEnvNames = Object.fromEntries(
-    discovered.addonTools
+  const addonEnvNames = Object.fromEntries([
+    ...discovered.addonTools
       .map((addon) => [addon.name, envOptionNames(addon.options)] as const)
       .filter(([, names]) => names.length > 0),
-  );
+    ...(envRead.size ? [['config', [...envRead].sort()] as const] : []),
+  ]);
   const inboxAddons = await loadInboxAddons(
     discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),
@@ -1080,6 +1113,7 @@ export async function loadConductorConfig(
       ? { allow_unsandboxed: true }
       : {}),
     runtime_isolation: runtimeIsolation,
+    runtime_host_command: runtimeHostCommand,
     ...(typeof config.select_agent === 'function'
       ? {
           selectAgent: config.select_agent as NonNullable<

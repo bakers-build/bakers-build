@@ -22,6 +22,8 @@ export default {
 };
 ```
 
+For secrets, see [`env()`](/configuration/env-files#values-in-config-files).
+
 herdr's preset fills the executor and the worktree. The generator also writes a `hooks` block when you answered its questions. `--server`, `--executor` and `--worktree` write an explicit choice instead of the defaults ([Runner slots](/addons/slots)).
 
 The file carries no identity and is identical for everyone. bakers derives the runner id `<machine_id>-<project>-<variant>` at runtime from the [machine file](/configuration/machine)'s `machine_id`, `project.name` and the variant (`conductor` for `project.config.js`, `review` for `project.review.config.js`); it is never written to a config, and `bakers runner ls` prints it as the last column, after the `autostart` flag. A new runner is named `<machine label> · <project>`, plus `/<variant>` for a variant other than `conductor`; rename it on its **Settings** tab. When this machine, project and variant already have a runner under an older id, the first `bakers runner start` offers to take it over ([bakers runner](/cli/runner)).

@@ -41,7 +41,7 @@ runtime: {
 
 A label may put a run on an entry that does not isolate (`system`) only when `runtime.allow_unsandboxed` is `true` on the machine. Otherwise the label is ignored, the order continues and the runner logs a warning naming the ticket and alias. The server decides who may add the label ([protected namespaces](/skills-and-workflows/decide-when-people-approve#protected-label-namespaces)); this flag is the machine's own lock.
 
-Each run appends a run note with the agent and runtime alias, the reason (`label`, `function`, `route`, `default-route`, `project`, `preset`, `fallback`) and the runner's owner. A run that a label put on a runtime that does not isolate also posts a ticket comment saying so; a host default posts none. Clone mode follows the run's runtime, so a catalog may mix isolating and host entries; the git and herdr workspaces switch between a run clone and a worktree at the same path per run, and uncommitted work in the workspace refuses the switch.
+Each run appends a run note with the agent and runtime alias, the reason (`label`, `function`, `route`, `default-route`, `project`, `preset`, `fallback`) and the runner's owner. A run that a label put on a runtime that does not isolate also posts a ticket comment saying so; a host default posts none. Clone mode follows the run's runtime, so a catalog may mix isolating and host entries; the git and herdr workspaces switch between a run clone and a worktree at the same path per run. Uncommitted work never blocks the switch. A worktree that becomes a clone keeps it. A clone that becomes a worktree copies it, with a `status.txt` of every path, to `<run Git dir>.set-aside/<time>/` in the runner cache (`~/.cache/bakers/run-git/`), and the runner logs that location; nothing prunes it. When the copy fails, the ticket is held and the run error names the workspace and its files.
 
 ## Slot keys
 
@@ -50,7 +50,7 @@ Some options belong to the slot, not to one addon. The machine's `agents` and `r
 | Slot | Block | Keys | Read by |
 |---|---|---|---|
 | agent | `agents` | `args`, `model`, `effort`, `permissions`, `sandbox`, `config`, `env_deny` | every agent harness that ships an options schema declaring the key; a harness without one gets every agent key |
-| runtime | `runtime` | `image`, `shared` | `image`: [Docker](/addons/runtime-docker). `shared`: Docker, [Bubblewrap](/addons/runtime-bwrap) and [microsandbox](/addons/runtime-microsandbox) |
+| runtime | `runtime` | `image`, `shared` | `image`: [Docker](/addons/runtime-docker). `shared`: Docker, [Bubblewrap](/addons/runtime-bwrap), [microsandbox](/addons/runtime-microsandbox) and [sbx](/addons/runtime-sbx) |
 
 ```js
 // ~/.bakers/machine.config.js

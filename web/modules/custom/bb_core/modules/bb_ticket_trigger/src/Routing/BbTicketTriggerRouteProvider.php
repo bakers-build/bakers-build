@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\bb_ticket_trigger\Routing;
 
 use Drupal\Core\Entity\EntityTypeInterface;
-use Drupal\bb_ticket_trigger\Entity\BbTicketTriggerInterface;
 use Drupal\entity\Routing\AdminHtmlRouteProvider;
 use Symfony\Component\Routing\Route;
 
@@ -22,7 +21,6 @@ final class BbTicketTriggerRouteProvider extends AdminHtmlRouteProvider {
    */
   private const DESCRIPTIONS = [
     'entity.bb_ticket_trigger.add_form' => 'Add a trigger that creates tickets from this template.',
-    'entity.bb_ticket_trigger.canonical' => 'This trigger and its details.',
     'entity.bb_ticket_trigger.edit_form' => "Change this trigger's details.",
     'entity.bb_ticket_trigger.toggle_form' => 'Pause or resume this trigger.',
     'entity.bb_ticket_trigger.delete_form' => 'Confirm the deletion of this trigger.',
@@ -47,25 +45,6 @@ final class BbTicketTriggerRouteProvider extends AdminHtmlRouteProvider {
       $collection->get($name)?->setDefault('_description', $description);
     }
     return $collection;
-  }
-
-  /**
-   * Titles the trigger's page with its summary.
-   */
-  public static function title(BbTicketTriggerInterface $bb_ticket_trigger): string {
-    return (string) $bb_ticket_trigger->label();
-  }
-
-  /**
-   * {@inheritdoc}
-   *
-   * Core's title callback would title the first entity parameter, the
-   * workspace.
-   */
-  protected function getCanonicalRoute(EntityTypeInterface $entity_type): ?Route {
-    $route = parent::getCanonicalRoute($entity_type);
-    $route?->setDefault('_title_callback', static::class . '::title');
-    return $route;
   }
 
   /**

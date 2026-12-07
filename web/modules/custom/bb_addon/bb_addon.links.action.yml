@@ -1,0 +1,8 @@
+# Addons in the ticket header's More menu, when the ticket's runner runs one;
+# the overlay route's access decides that.
+bb_addon.ticket_addons:
+  route_name: bb_addon.overlay
+  title: 'Addons'
+  appears_on:
+    - entity.bb_ticket.canonical
+  class: Drupal\bb_addon\Menu\TicketAddonsAction

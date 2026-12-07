@@ -25,7 +25,7 @@ Feature: A person restarts a ticket's runs from its page
     Given I am signed in as "north-lead"
     And a disposable "bb_work" ticket in state "working" parked after repeated failed runs
     When I visit the disposable ticket
-    Then the inspector names the stall "failing"
+    Then the page header names the stall "failing"
     When I open "Restart runs"
     And I choose "OK" in the dialog
     Then the disposable run is "cancelled"

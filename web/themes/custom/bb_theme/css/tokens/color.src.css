@@ -28,7 +28,7 @@
   --color-focus-ring: var(--focus-ring-color);
   --color-state-unassigned: #C8432F;
   --color-state-attention: var(--color-butter);
-  --color-state-running: var(--color-muted);
+  --color-state-running: #718F39;
   --color-state-lease: var(--color-crust);
   --color-state-offline: var(--color-muted);
   --color-type-feature: #718F39;

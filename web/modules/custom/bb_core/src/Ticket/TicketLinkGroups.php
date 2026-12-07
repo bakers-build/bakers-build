@@ -7,29 +7,15 @@ namespace Drupal\bb_core\Ticket;
 use Drupal\bb_core\Link\LinkKind;
 
 /**
- * Groups a ticket's origin and links into the band's link groups.
+ * A ticket's links as the inspector's one Links group.
  *
  * Reads the `options.bakers.kind` that `LinkNormalizer` stores on save; its
- * values are exactly `link-group`'s `kind` enum. Groups: Origin, Code, Test
- * results, Try it yourself, More; an empty group renders nothing. A `report`
- * row is a titled link only — it fetches no artifact. Pure: no loads, no
- * services.
+ * values are exactly `link-group`'s `kind` enum, which picks each row's icon.
+ * The rows keep the field's order, the order a human curated. No links render
+ * nothing. A `report` row is a titled link only — it fetches no artifact.
+ * Pure: no loads, no services.
  */
 final class TicketLinkGroups {
-
-  /**
-   * The four groups, in the order the band lays them out, and their kinds.
-   *
-   * ONE CONSTANT AND ONE PLACE. A kind that appears in no group would vanish
-   * from the band silently, so a new kind's arrival is a change here and
-   * nowhere else.
-   */
-  private const GROUPS = [
-    'Code' => [LinkKind::MR, LinkKind::BRANCH],
-    'Test results' => [LinkKind::CI, LinkKind::REPORT],
-    'Try it yourself' => [LinkKind::DDEV, LinkKind::DESIGN],
-    'More' => [LinkKind::DOC, LinkKind::CHAT],
-  ];
 
   /**
    * The extra props a `report` row renders when — and only when — it has them.
@@ -37,58 +23,29 @@ final class TicketLinkGroups {
   private const REPORT_PROPS = ['passed', 'failed', 'duration'];
 
   /**
-   * Builds the band's `links` slot from a ticket's raw link-field value.
+   * Builds the Links group from a ticket's raw link-field value.
    *
    * @param array<int, array<string, mixed>> $values
    *   The raw `links` field value: a list of `{uri, title, options?}` items, as
    *   `$ticket->get('links')->getValue()` returns it.
-   * @param string $origin
-   *   The ticket's origin URL, '' for none; shown as the first group.
    *
    * @return array<int, array<string, mixed>>
-   *   Zero to five `bb_theme:link-group` render arrays, in the fixed order.
-   *   A group with no rows is absent entirely.
+   *   No group, or one `bb_theme:link-group` render array labelled Links.
    */
-  public static function build(array $values, string $origin = ''): array {
-    $rows = array_map(static fn(array $value): array => self::row($value), $values);
-
-    $groups = [];
-    try {
-      // Older writers stored unchecked text; such a value renders no link.
-      $origin = OriginUrl::clean($origin);
+  public static function build(array $values): array {
+    if ($values === []) {
+      return [];
     }
-    catch (\InvalidArgumentException) {
-      $origin = '';
-    }
-    if ($origin !== '') {
-      $groups[] = [
+    return [
+      [
         '#type' => 'component',
         '#component' => 'bb_theme:link-group',
         '#props' => [
-          'label' => 'Origin',
-          'links' => [['url' => $origin, 'title' => $origin, 'kind' => LinkKind::fromUri($origin)]],
+          'label' => 'Links',
+          'links' => array_map(static fn(array $value): array => self::row($value), $values),
         ],
-      ];
-    }
-    foreach (self::GROUPS as $label => $kinds) {
-      // Filtered in FIELD order rather than collected kind by kind: within a
-      // group the order a human curated on the ticket is the order they meant,
-      // and bucketing by kind would silently sort every merge request above
-      // every branch.
-      $links = array_values(array_filter(
-        $rows,
-        static fn(array $row): bool => in_array($row['kind'], $kinds, TRUE),
-      ));
-      if ($links === []) {
-        continue;
-      }
-      $groups[] = [
-        '#type' => 'component',
-        '#component' => 'bb_theme:link-group',
-        '#props' => ['label' => $label, 'links' => $links],
-      ];
-    }
-    return $groups;
+      ],
+    ];
   }
 
   /**

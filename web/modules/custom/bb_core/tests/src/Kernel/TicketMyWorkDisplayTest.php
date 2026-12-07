@@ -306,7 +306,6 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
         'bb_theme:filters',
         'bb_theme:active-filters',
         'view_exposed',
-        'view_header',
         'view_rows',
         'view_pager',
       ] as $needle) {
@@ -318,59 +317,83 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
       }
 
       $html = $this->screen($display_id);
-      self::assertStringContainsString('data-canvas-region="filters"', $html);
+      // The facets are a row above the list, not a side column (BAKERS-466).
+      self::assertStringNotContainsString('data-canvas-region="filters"', $html);
       // my_work has no Team filter (the list is not team-scoped, and Team is
       // on the full listing) and no Assignee filter (the current-user
       // predicate fixes it). page_1 exposes both through the same picker.
-      // Both offer the Parent picker.
-      $pickers = $display_id === 'page_1' ? 11 : 9;
+      // Both offer the Parent picker, plus the "More filters" pill; a facet
+      // with no option and no chosen value offers no picker, and a list that
+      // fits one page has no pager to hold the page-size picker (BAKERS-466).
+      $pickers = $display_id === 'page_1' ? 8 : 7;
       self::assertSame(
         $pickers,
         substr_count($html, 'data-option-picker-trigger'),
         $display_id . ' offers its facets as option pickers.',
       );
-      self::assertSame(
-        1,
-        substr_count($html, 'data-component-id="bb_theme:active-filters"'),
-        $display_id . ' states its chips exactly once.',
-      );
+      // Unfiltered, the chip strip states nothing at all (BAKERS-466).
+      self::assertStringNotContainsString('aria-label="Chosen facets"', $html);
     }
   }
 
   /**
-   * Each display states its OWN unfiltered word.
+   * The page size is chosen in the pager, with the range beside it.
    *
-   * They mean different things. `All tickets` over `my_work` would be false:
-   * that list is narrowed by two filters the reader cannot see. The word lives
-   * on the outer `active-filters` node of each display's own tree, which is
-   * what makes per-display wording possible at all — the theme's
-   * `views-filters-summary.html.twig` override is one file for every display
-   * and could only ever say one thing.
+   * BAKERS-466: 20 per page, exposed as 20, 50 or 100. The "20 per page"
+   * picker is the pager's own small GET form; the exposed form keeps the size
+   * as a hidden value. A list that fits the smallest page shows no pager.
    */
-  public function testEachDisplayStatesItsOwnUnfilteredWord(): void {
-    self::assertStringContainsString(
-      'My open tickets',
-      $this->screen('my_work'),
-      'The scoped list must not claim to be all tickets.',
-    );
-    self::assertStringContainsString(
-      'All tickets',
-      $this->screen('page_1'),
-    );
+  public function testThePagerOffersThePageSize(): void {
+    $short = new Crawler($this->screen('page_1'));
+    self::assertCount(0, $short->filter('[data-component-id="bb_theme:pager"]'), 'Three open tickets fit one page of 20: no pager.');
+    self::assertCount(1, $short->filter('form input[type="hidden"][name="items_per_page"][value="20"]'), 'A filter change keeps the size.');
+
+    $project_id = $this->container->get('entity_type.manager')->getStorage('bb_project')->getQuery()->accessCheck(FALSE)->execute();
+    foreach (range(1, 18) as $number) {
+      $this->create('bb_ticket', [
+        'title' => "Filler $number",
+        'state' => 'coding',
+        'workflow' => 'bb_work',
+        'priority' => 2,
+        'project_id' => reset($project_id),
+      ]);
+    }
+    self::assertSame(18, Index::load('bb_tickets')?->indexItems());
+
+    $html = $this->screen('page_1');
+    $pager = (new Crawler($html))->filter('[data-component-id="bb_theme:pager"]');
+    self::assertCount(1, $pager, '21 open tickets outgrow a page of 20: one pager.');
+    $sizes = $pager->filter('form button[name="items_per_page"]');
+    self::assertSame(['20', '50', '100'], $sizes->each(fn (Crawler $size): string => (string) $size->attr('value')), 'The page-size picker lives in the pager.');
+    self::assertStringContainsString('20 per page', $pager->text());
+    self::assertMatchesRegularExpression('/1–\d+ of \d+ tickets/', $pager->text());
+    $page = new Crawler($html);
+    self::assertCount(0, $page->filter('select[name="items_per_page"]'), 'The exposed form no longer prints the select.');
+    self::assertCount(1, $page->filter('form input[type="hidden"][name="items_per_page"][value="20"]'), 'A filter change keeps the size.');
   }
 
   /**
-   * My work has no Assignee column; every other ticket list has one.
-   *
-   * Every row on My work is the reader's own.
+   * The filter row states the listing's total at its trailing end.
    */
-  public function testOnlyMyWorkDropsTheAssigneeColumn(): void {
-    self::assertSame(['Ticket', 'State', 'Runner', 'Updated'], $this->headers($this->screen('my_work')));
-    self::assertSame(['Ticket', 'State', 'Runner', 'Assignee', 'Updated'], $this->headers($this->screen('page_1')));
+  public function testTheFilterRowStatesTheTotal(): void {
+    $toolbar = (new Crawler($this->screen('page_1')))->filter('[role="search"][aria-label="Ticket filters"]');
+    self::assertCount(1, $toolbar);
+    self::assertMatchesRegularExpression('/\b\d+ tickets?\b/', $toolbar->text());
   }
 
   /**
-   * A My work row names its conductor in the Conductor column.
+   * Every ticket list, My work included, names the assignee above the runner.
+   *
+   * As the ticket-list design draws it (BAKERS-466).
+   */
+  public function testEveryListNamesTheAssigneeAboveTheRunner(): void {
+    foreach (['my_work', 'page_1'] as $display_id) {
+      self::assertSame(['', 'Ticket', 'State', 'Assignee · Runner', 'Updated'], $this->headers($this->screen($display_id)));
+    }
+  }
+
+  /**
+   * A My work row names its conductor below its assignee.
    */
   public function testMyWorkNamesTheConductor(): void {
     $conductor = $this->create('bb_conductor', [
@@ -387,9 +410,9 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
     $html = $this->screen('my_work');
     $row = (new Crawler($html))->filter('tr[data-table-row]');
     self::assertCount(1, $row);
-    $column = array_search('Runner', $this->headers($html), TRUE);
+    $column = array_search('Assignee · Runner', $this->headers($html), TRUE);
     self::assertIsInt($column);
-    self::assertSame('cw-framework', trim($row->children()->eq($column)->text()));
+    self::assertStringContainsString('cw-framework', $row->children()->eq($column)->text());
   }
 
   /**

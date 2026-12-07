@@ -1,0 +1,6 @@
+component: bb_theme:run-sign
+name: Default
+variant: running
+props:
+  tone: running
+  label: Run running
