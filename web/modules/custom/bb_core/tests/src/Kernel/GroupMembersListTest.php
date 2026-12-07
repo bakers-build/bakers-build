@@ -190,7 +190,7 @@ final class GroupMembersListTest extends KernelTestBase {
     self::assertStringNotContainsString('data-item-url', $html);
     $routes = $this->container->get('router.route_provider');
     foreach (['bb_core.bb_team.member', 'bb_core.bb_workspace.member'] as $route_name) {
-      self::assertCount(0, $routes->getRoutesByNames([$route_name]), $route_name . ' is gone');
+      self::assertSame([], $routes->getRoutesByNames([$route_name]), $route_name . ' is gone');
     }
   }
 
