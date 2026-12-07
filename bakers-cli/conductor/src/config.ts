@@ -31,6 +31,8 @@ import {
 } from '@bakers-build/core';
 import { readBbProjectSelection } from './cli/project-context.js';
 import {
+  INHERIT_REMOVED_MESSAGE,
+  REMOVED_INHERIT,
   SHARED_SECURITY_KEY,
   type SharedLayer,
   type SharedSecurity,
@@ -133,6 +135,32 @@ export const DEFAULT_AGENT_PROMPT =
   `that goes beyond this state's step, such as fetching or running external resources, installing software ` +
   `or touching files outside the worktree.`;
 
+const PERMISSION_LIST_KEYS = ['deny_read', 'allow_write', 'trusted_commands'];
+
+/**
+ * Fail on the removed `'$inherit'` in any permission list of a config file,
+ * wherever it sits (`permissions`, `agents`, an addon's `with`), naming the
+ * file and the key path; addon errors alone cannot name the file.
+ */
+function assertNoInherit(path: string, value: unknown, at = ''): void {
+  if (Array.isArray(value)) {
+    for (const [i, item] of value.entries())
+      assertNoInherit(path, item, `${at}[${i}]`);
+    return;
+  }
+  if (!isRecord(value)) return;
+  for (const [key, child] of Object.entries(value)) {
+    const field = at ? `${at}.${key}` : key;
+    if (
+      PERMISSION_LIST_KEYS.includes(key) &&
+      Array.isArray(child) &&
+      child.includes(REMOVED_INHERIT)
+    )
+      throw new Error(`${path}: ${field}: ${INHERIT_REMOVED_MESSAGE}`);
+    assertNoInherit(path, child, field);
+  }
+}
+
 /** A config file's top-level `permissions`, validated; the error names the file. */
 function sharedSecurityOf(
   config: { permissions?: unknown },
@@ -158,14 +186,12 @@ function warnProjectLoosening(
   if (project?.mode !== undefined && project.mode !== 'sandbox')
     grants.push(`mode '${project.mode}'`);
   for (const key of ['allow_write', 'trusted_commands'] as const) {
-    const added = project?.sandbox?.[key]?.filter((v) => v !== '$inherit');
+    const added = project?.sandbox?.[key];
     if (added?.length) grants.push(`sandbox.${key} adds ${added.join(', ')}`);
   }
-  const denyRead = project?.sandbox?.deny_read;
-  if (denyRead !== undefined && !denyRead.includes('$inherit'))
-    grants.push(
-      "sandbox.deny_read without '$inherit' drops the harness defaults",
-    );
+  // Config load does not know the per-harness defaults, and any set list drops them.
+  if (project?.sandbox?.deny_read !== undefined)
+    grants.push('sandbox.deny_read replaces the harness default list');
   for (const grant of grants)
     console.warn(
       `warning: ${path} permissions ${grant} — the committed project config loosens the agent sandbox on every machine that runs it; see bakers agents`,
@@ -715,6 +741,8 @@ export async function loadConductorConfig(
     pathToFileURL(`${process.cwd()}/`).href,
     import.meta.url,
   ];
+  assertNoInherit(configPath, config);
+  assertNoInherit(machineContextPath(), machineCtx);
   const sharedSecurity: {
     project: SharedSecurity | undefined;
     machine: SharedSecurity | undefined;

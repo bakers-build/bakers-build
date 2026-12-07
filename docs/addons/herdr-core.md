@@ -41,7 +41,7 @@ addons: [
 
 `bakers runner start` runs the runner as a detached process; it needs no herdr process host. Use `bakers runner start --foreground` to keep it attached to the current terminal.
 
-The executor calls `hc` from the runner, outside any agent sandbox. A sandboxed agent that calls `hc` from its own shell needs it among the trusted commands, for example `trusted_commands: ['$inherit', 'hc']` in a [shared `permissions` block](/provision/security/shared-settings). A trusted `hc run` starts any program outside the sandbox, so grant it only on a machine where that is acceptable.
+The executor calls `hc` from the runner, outside any agent sandbox. A sandboxed agent that calls `hc` from its own shell needs it among the trusted commands, for example `trusted_commands: ['hc']` in a [shared `permissions` block](/provision/security/shared-settings). A trusted `hc run` starts any program outside the sandbox, so grant it only on a machine where that is acceptable.
 
 To use it on your machine only, while the project keeps its own executor, set it in `~/.bakers/machine.config.js`:
 
