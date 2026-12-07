@@ -115,7 +115,7 @@ export OPENAI_API_KEY='sk-...'
 |---|---|
 | Format | One `KEY=value` per line; a leading `export `, `#` comment lines and blank lines are allowed. A value in matching `'…'` or `"…"` loses the quotes. No expansion and no escapes: `$(…)`, backticks and `$VAR` stay literal text, and the file is never run as shell. |
 | Bad line | The start stops and names the file and line number, never its text. |
-| Config files | Never in `process.env` while config files load: `process.env.X` in `machine.config.js` or `project.config.js` is `undefined`. |
+| Config files | `process.env.X` is `undefined` while `machine.config.js` or `project.config.js` load; use [`$env.NAME`](/configuration/env-files#value-references) options. |
 | Permissions | Only you may read it. A file group or others can read stops the start with `chmod 600 ~/.bakers/.bakers.env` as the fix. A missing file is no error. |
 | Shell wins | A variable exported in the shell that starts the runner overrides the file, so `( . ~/.bakers/.backer.env; bakers runner start )` keeps working. To switch, rename that file to `.bakers.env` and `chmod 600` it. |
 | Hand-out | Runs get this file's values only if their agent addon declares them; a `*_env` option declares one for its addon: shell, project file, this file. [Env files](/configuration/env-files) layer both. |
