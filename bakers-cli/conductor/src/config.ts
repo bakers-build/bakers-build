@@ -23,6 +23,7 @@ import {
   matchDelimiter,
   normalizeEntry,
   readMachineContext,
+  resolveCliVersion,
   resolveConductorSlots,
   resolveModuleEslintStyle,
   scanTopLevelProperties,
@@ -42,7 +43,7 @@ import {
 import { validateMarketplaces } from './plugins/agent-home.js';
 import type { HookListener, HookName } from './plugins/executor.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
-import { linkTools, resolveLinkWith } from './plugins/links.js';
+import { linksInbox, linkTools, resolveLinkWith } from './plugins/links.js';
 import { type LoadedInbox, loadInbox } from './plugins/message.js';
 import type {
   AgentCandidate,
@@ -862,8 +863,21 @@ async function loadEngineConfig(
       .filter(([, names]) => names.length > 0),
     ...(envRead.size ? [['config', [...envRead].sort()] as const] : []),
   ]);
+  const links = config.hooks?.links ?? {};
   const inboxAddons = await loadInboxAddons(
-    discovered.addonInbox,
+    Object.keys(links).length
+      ? [
+          ...discovered.addonInbox,
+          linksInbox(
+            links,
+            resolveCliVersion(),
+            resolveLinkWith(hookListeners),
+            {
+              isolates,
+            },
+          ),
+        ]
+      : discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),
   );
 

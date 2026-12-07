@@ -5,6 +5,7 @@
 import { type MessageInput, validateArgs } from '@bakers-build/message';
 import type { LinkDefinition } from '../types.js';
 import type { HookListener } from './executor.js';
+import type { DiscoveredInbox } from './message.js';
 import {
   type DiscoveredTools,
   envFor,
@@ -198,4 +199,49 @@ export function linkTools(
       },
     },
   ];
+}
+
+/** The links as ticket messages, one per key; the registration never carries `command`. */
+export function linksInbox(
+  links: Record<string, LinkDefinition>,
+  version: string,
+  resolve: ResolveLink,
+  options: Pick<ProvisionOptions, 'isolates'> = {},
+): DiscoveredInbox {
+  return {
+    name: 'links',
+    version,
+    inbox: {
+      contract: 2,
+      label: 'Links',
+      messages: Object.fromEntries(
+        Object.entries(links).map(([key, def]) => [
+          key,
+          { label: def.description, access: 'update', input: linkInput(def) },
+        ]),
+      ),
+      handlers: async () =>
+        Object.fromEntries(
+          Object.entries(links).map(([key, def]) => [
+            key,
+            async (req) => {
+              const { url, shared } = await runLink(
+                def,
+                key,
+                (req.payload as Record<string, unknown> | undefined) ?? {},
+                {
+                  worktreePath: req.worktreePath,
+                  signal: req.signal,
+                  resolve,
+                  ...options,
+                },
+              );
+              return {
+                markdown: `[${def.description}](${url})${shared ? '' : '\n\n_local only — no tunnel runs_'}`,
+              };
+            },
+          ]),
+        ),
+    },
+  };
 }
