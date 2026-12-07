@@ -58,9 +58,12 @@ final class AddonFormBuilderTest extends UnitTestCase {
    * Select options show the enum label, falling back to the raw value.
    */
   public function testEnumLabelsLabelSelectOptions(): void {
-    $input = ['type' => 'object', 'properties' => [
-      'user' => ['type' => 'string', 'enum' => ['a', 'b'], 'enumLabels' => ['a' => 'Alice']],
-    ]];
+    $input = [
+      'type' => 'object',
+      'properties' => [
+        'user' => ['type' => 'string', 'enum' => ['a', 'b'], 'enumLabels' => ['a' => 'Alice']],
+      ],
+    ];
     $elements = (new AddonFormBuilder())->elements($input);
     self::assertSame(['a' => 'Alice', 'b' => 'b'], $elements['user']['#options']);
   }

@@ -50,13 +50,16 @@ function jsonLiteral(value: unknown): string {
 }
 
 function createTicket(page: Page, status: 'online' | 'offline'): void {
+  // Registered before anything can fail, so the After hook always removes the runner.
+  const conductor = `e2e-links-${Date.now()}`;
+  disposable.set(page, { ticket: '', url: '', conductor });
   const output = php([
     '$etm = \\Drupal::entityTypeManager();',
     '$p = current($etm->getStorage("bb_project")->loadByProperties(["key" => "BB"]));',
     'if (!$p) { print "NO_PROJECT"; return; }',
     '$seeded = current($etm->getStorage("bb_conductor")->loadByProperties(["project_id" => $p->id()]));',
     'if (!$seeded) { print "NO_CONDUCTOR"; return; }',
-    `$c = $seeded->createDuplicate(); $c->set("conductor_id", "e2e-links-${Date.now()}")->set("status", "${status}")->save();`,
+    `$c = $seeded->createDuplicate(); $c->set("conductor_id", "${conductor}")->set("status", "${status}")->save();`,
     `$t = $etm->getStorage("bb_ticket")->create(["project_id" => $p->id(), "title" => "Link entry ${Date.now()}", "workflow" => "bb_work", "state" => "working", "conductor_id" => $c->id()]);`,
     '$t->save();',
     '$ws = $p->getGroup()?->getWorkspace();',
@@ -64,10 +67,10 @@ function createTicket(page: Page, status: 'online' | 'offline'): void {
     `$s = $etm->getStorage("bb_addon"); $a = current($s->loadByProperties(["workspace_id" => $ws->id(), "name" => "links", "version" => "${VERSION}"]));`,
     `if (!$a) { $a = $s->create(["workspace_id" => $ws->id(), "name" => "links", "version" => "${VERSION}", "contract" => 2, "definition" => ${jsonLiteral(LINKS_DEFINITION)}]); }`,
     '$a->addConductor($c)->save();',
-    'print $t->uuid() . "|" . $t->toUrl()->toString() . "|" . $c->id();',
+    'print $t->uuid() . "|" . $t->toUrl()->toString();',
   ].join(' '));
   if (!output.includes('|')) throw new Error(`The disposable link ticket did not settle: "${output}".`);
-  const [ticket, url, conductor] = output.split('\n').pop()!.split('|');
+  const [ticket, url] = output.split('\n').pop()!.split('|');
   disposable.set(page, { ticket, url, conductor });
 }
 
@@ -97,12 +100,10 @@ After({ tags: '@feature:ticket-link-entry' }, async ({ page }) => {
   if (!found) return;
   php([
     '$etm = \\Drupal::entityTypeManager();',
-    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${found.ticket}");`,
-    'if ($t) { $s = $etm->getStorage("bb_inbox_message"); $s->delete($s->loadByProperties(["ticket_id" => $t->id()])); $t->delete(); }',
-    `$c = $etm->getStorage("bb_conductor")->load(${Number(found.conductor)});`,
-    'if (!$c) { return; }',
-    'foreach ($etm->getStorage("bb_addon")->loadByProperties(["name" => "links"]) as $a) { $a->removeConductor($c)->save(); }',
-    '$c->delete();',
+    `$c = current($etm->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "${found.conductor}"]));`,
+    'if ($c) { foreach ($etm->getStorage("bb_ticket")->loadByProperties(["conductor_id" => $c->id()]) as $t) { $s = $etm->getStorage("bb_inbox_message"); $s->delete($s->loadByProperties(["ticket_id" => $t->id()])); $t->delete(); } }',
+    `foreach ($etm->getStorage("bb_addon")->loadByProperties(["name" => "links", "version" => "${VERSION}"]) as $a) { $a->delete(); }`,
+    'if ($c) { $c->delete(); }',
   ].join(' '));
 });
 

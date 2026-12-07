@@ -68,10 +68,13 @@ final class MessageContractValidatorTest extends UnitTestCase {
    * Enum labels are valid for enum members only.
    */
   public function testEnumLabelsMustBelongToTheEnum(): void {
-    $definition = static fn (array $labels): array => ['label' => 'Login', 'input' => [
-      'type' => 'object',
-      'properties' => ['user' => ['type' => 'string', 'enum' => ['a', 'b'], 'enumLabels' => $labels]],
-    ]];
+    $definition = static fn (array $labels): array => [
+      'label' => 'Login',
+      'input' => [
+        'type' => 'object',
+        'properties' => ['user' => ['type' => 'string', 'enum' => ['a', 'b'], 'enumLabels' => $labels]],
+      ],
+    ];
     self::assertSame([], $this->validator->validateDefinition($definition(['a' => 'Alice'])));
     self::assertSame(
       ['input.properties.user.enumLabels: z is not in enum'],

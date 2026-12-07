@@ -135,6 +135,7 @@ final class LinkEntryPointTest extends KernelTestBase {
     $cases = [
       ['done', '[Log in](javascript:alert(1))', 'without a link'],
       ['done', 'Logged in, somewhere.', 'without a link'],
+      ['done', '[Log in](/user/reset/1)', 'without a link'],
       ['failed', 'The ticket has no worktree on this runner.', 'no worktree'],
     ];
     foreach ($cases as [$status, $markdown, $expected]) {
@@ -166,7 +167,7 @@ final class LinkEntryPointTest extends KernelTestBase {
    * Makes the waiter answer the sent message as the runner owner, at once.
    */
   private function answerWith(string $status, string $markdown): void {
-    $answer = fn (BbInboxMessageInterface $message): array => $this->writeResult($message, $status, ['markdown' => $markdown]);
+    $answer = fn (BbInboxMessageInterface $message) => self::assertSame([], $this->writeResult($message, $status, ['markdown' => $markdown]));
     $this->container->set('bb_inbox.waiter', new class($this->container->get('entity_type.manager'), $answer) extends InboxWaiter {
 
       /**
