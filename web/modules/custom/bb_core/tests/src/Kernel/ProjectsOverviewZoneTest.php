@@ -9,7 +9,10 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\UserInterface;
+use Drupal\views\Plugin\views\cache\CachePluginBase;
 use Drupal\views\Plugin\views\filter\InOperator;
+use Drupal\views\ViewExecutable;
+use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -172,6 +175,39 @@ final class ProjectsOverviewZoneTest extends KernelTestBase {
       '/acme/' . $this->segment($type) . '/' . $this->entities[$name]->id() . '/projects',
       (string) $more->attr('href'),
     );
+  }
+
+  /**
+   * A later request served from the results cache still links to the tab.
+   */
+  #[DataProvider('owners')]
+  public function testMoreSurvivesTheResultsCache(string $type, string $name): void {
+    $display = $type === 'bb_group' ? 'group_projects' : 'team_projects';
+    $run = function () use ($display, $name): ViewExecutable {
+      $view = Views::getView('projects');
+      self::assertNotNull($view);
+      $view->setDisplay($display);
+      $view->setArguments(['acme', (string) $this->entities[$name]->id()]);
+      $view->preExecute();
+      $view->build();
+      return $view;
+    };
+    $first = $run();
+    $first->execute();
+    // Query placeholders are numbered per process, so a second request's cache
+    // key is stored the way that request finds it.
+    $cached = $run();
+    $cached->result = $first->result;
+    $cached->total_rows = $first->total_rows;
+    $cache = $cached->display_handler->getPlugin('cache');
+    self::assertInstanceOf(CachePluginBase::class, $cache);
+    $cache->cacheSet('results');
+    $cached->result = [];
+    self::assertTrue($cache->cacheGet('results'), 'Served from the results cache.');
+    $cached->execute();
+
+    self::assertCount(5, $cached->result);
+    self::assertTrue($cached->pager->hasMoreRecords(), 'More than five: a link to the tab.');
   }
 
   /**
