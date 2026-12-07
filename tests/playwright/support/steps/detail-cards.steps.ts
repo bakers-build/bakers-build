@@ -159,7 +159,11 @@ Then('the {string} zone lists {int} rows', async ({ page }, heading: string, cou
 });
 
 When('I follow {string} in the {string} zone', async ({ page }, link: string, heading: string) => {
-  await zone(page, heading).getByRole('link', { name: link, exact: true }).click();
+  const target = zone(page, heading).getByRole('link', { name: link, exact: true });
+  const path = new URL((await target.getAttribute('href')) ?? '', page.url()).pathname;
+  await target.click();
+  // The island swaps the page in place; wait for the address it lands on.
+  await page.waitForURL((url) => url.pathname === path, { timeout: 10000 });
 });
 
 /** The name of the row the last `I open the first row` step opened. */
