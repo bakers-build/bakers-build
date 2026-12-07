@@ -21,8 +21,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  *
  * Never contrib's administrator delete route (`/admin/.../consumer/.../delete`)
  * — that route is permission-gated for administrators, not key owners. A
- * service account's key is revoked through its workspace's route, as on the
- * key's page (`ApiKeyActionsSource`); each keeps its own route access.
+ * service account's key is revoked through its workspace's route; each keeps
+ * its own route access.
  */
 #[ViewsField('bb_api_key_revoke_link')]
 final class ApiKeyRevokeLink extends FieldPluginBase {

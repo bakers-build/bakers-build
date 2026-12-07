@@ -197,8 +197,8 @@ final class ServiceAccountListingTest extends KernelTestBase {
     self::assertStringNotContainsString($disabled['secret'], $rendered);
     self::assertStringContainsString('Guest', $rendered, 'the workspace role must be listed');
     self::assertStringContainsString('1 key · until ', $rendered, 'each account must summarize its keys');
-    // The name opens the Profile; an active row's menu manages it in place.
-    self::assertStringContainsString('href="/user/' . $own['user']->id() . '/profile"', $rendered, 'the active account name links to its Profile');
+    // The name opens no page; an active row's menu manages it in place.
+    self::assertStringNotContainsString('href="/user/' . $own['user']->id() . '/profile"', $rendered, 'the account name links nowhere');
     self::assertStringContainsString('Manage API keys', $rendered, 'an active account must link to its API keys page');
     self::assertStringContainsString('/user/' . $own['user']->id() . '/api-keys', $rendered);
     self::assertStringContainsString('/service-accounts/' . $own['user']->id() . '/disable', $rendered, 'an active account must offer Disable');

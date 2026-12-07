@@ -96,9 +96,9 @@ final class ApiKeyListingTest extends KernelTestBase {
   }
 
   /**
-   * The label opens the key's detail; Revoke opens its dialog over the list.
+   * The label opens no key page; Revoke opens its dialog over the list.
    */
-  public function testRowLinksToTheKeyDetailAndOffersRevoke(): void {
+  public function testRowOffersRevokeAndOpensNoKeyPage(): void {
     $this->createUser();
     $owner = $this->createUser();
     self::assertInstanceOf(User::class, $owner);
@@ -123,7 +123,8 @@ final class ApiKeyListingTest extends KernelTestBase {
 
     preg_match_all('/<a\s[^>]*href="([^"]*)"/', $row, $links);
     $delete = $list . '/' . $key->id() . '/delete';
-    self::assertSame([$list . '/' . $key->id(), $delete], $links[1], 'The label opens the detail, Revoke its confirmation.');
+    self::assertSame([$delete], $links[1], 'The one link is the Revoke confirmation.');
+    self::assertSame([], $this->container->get('router.route_provider')->getRoutesByNames(['bb_api_key.view']), 'a key has no page');
     self::assertStringContainsString('>Revoke<', $row);
     self::assertMatchesRegularExpression('#data-hx-get="' . preg_quote($delete, '#') . '\?[^"]*_wrapper_format=island_dialog#', $row, 'Revoke opens the dialog over the list');
   }

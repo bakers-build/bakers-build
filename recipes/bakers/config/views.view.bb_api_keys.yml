@@ -9,7 +9,7 @@ dependencies:
 id: bb_api_keys
 label: 'My API keys'
 module: views
-description: "Self-service pipeline API keys: list and revoke the path user's own keys; each label opens the key's page."
+description: "Self-service pipeline API keys: list and revoke the path user's own keys."
 tag: ''
 base_table: consumer_field_data
 base_field: id
@@ -22,22 +22,6 @@ display:
     display_options:
       title: 'API keys'
       fields:
-        id:
-          id: id
-          table: consumer_field_data
-          field: id
-          relationship: none
-          group_type: group
-          admin_label: ''
-          entity_type: consumer
-          entity_field: id
-          plugin_id: field
-          label: ''
-          exclude: true
-          type: number_integer
-          settings:
-            thousand_separator: ''
-            prefix_suffix: false
         label:
           id: label
           table: consumer_field_data
@@ -52,8 +36,7 @@ display:
           exclude: false
           alter:
             alter_text: false
-            make_link: true
-            path: 'user/{{ raw_arguments.owner_id }}/api-keys/{{ id }}'
+            make_link: false
             absolute: false
             word_boundary: false
             ellipsis: false
