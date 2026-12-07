@@ -1066,14 +1066,14 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The canvas main holds four zones and no handoff stream.
+   * The canvas main holds five zones and no handoff stream.
    *
-   * Description, Acceptance criteria, Runs and Documents.
+   * Description, Acceptance criteria, Runs, Documents and Comments.
    */
   public function testTheCanvasMainContainsTheTicketBody(): void {
     $main = $this->canvasSlots()['main'];
 
-    self::assertCount(4, $this->findComponents($main, 'bb_theme:zone'));
+    self::assertCount(5, $this->findComponents($main, 'bb_theme:zone'));
     self::assertCount(0, $this->findComponents($main, 'bb_theme:collapsible'));
   }
 
