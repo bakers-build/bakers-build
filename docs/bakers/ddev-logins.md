@@ -3,7 +3,8 @@
 Read when a run checks or hands over a web surface as a named persona.
 
 A persona is a test account by name (`north-lead`). The project's `login` link lists the personas
-as its `user` values and signs one in on this worktree's site, starting a stopped site first:
+as its `user` values and signs one in on this worktree's site, starting a stopped site first. The
+link gets 25 seconds; when a cold start times out, run `ddev_start` and call it again:
 
 ```text
 link('login', { user: 'north-lead', path: '/bakers/tickets' })
