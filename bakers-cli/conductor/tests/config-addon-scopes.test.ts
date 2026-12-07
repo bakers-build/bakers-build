@@ -261,7 +261,9 @@ describe('shared run permissions from the machine and project config', () => {
     writeMachine(`export default { addons: ['@bakers-build/addon-claude'] };`);
     const { warnings } = await captureWarnings(() =>
       loadConductorConfig(
-        writeProject(projectWithPermissions("{ sandbox: { deny_read: ['~/.aws'] } }")),
+        writeProject(
+          projectWithPermissions("{ sandbox: { deny_read: ['~/.aws'] } }"),
+        ),
       ),
     );
     const loosening = warnings.filter((w) => w.includes('loosens'));

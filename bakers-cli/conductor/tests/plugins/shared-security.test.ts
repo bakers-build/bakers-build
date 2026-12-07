@@ -88,24 +88,25 @@ describe('shared run permissions layers', () => {
     expect(r.sandbox.deny_read).toEqual(['~/.gnupg']);
   });
 
-  it.each(['project', 'machine', 'entry'] as const)(
-    "rejects '$inherit' on the %s layer for every list key",
-    (layer) => {
-      for (const key of ['deny_read', 'allow_write', 'trusted_commands']) {
-        const list = { [key]: ['$inherit', '~/.x'] };
-        const input =
-          layer === 'entry'
-            ? { permissions: 'sandbox', sandbox: list }
-            : {
-                permissions: 'sandbox',
-                shared_permissions: { [layer]: { sandbox: list } },
-              };
-        expect(() => resolve(input)).toThrow(
-          `sandbox.${key}: '$inherit' was removed; a set list replaces the layer below, so write the full list`,
-        );
-      }
-    },
-  );
+  it.each([
+    'project',
+    'machine',
+    'entry',
+  ] as const)("rejects '$inherit' on the %s layer for every list key", (layer) => {
+    for (const key of ['deny_read', 'allow_write', 'trusted_commands']) {
+      const list = { [key]: ['$inherit', '~/.x'] };
+      const input =
+        layer === 'entry'
+          ? { permissions: 'sandbox', sandbox: list }
+          : {
+              permissions: 'sandbox',
+              shared_permissions: { [layer]: { sandbox: list } },
+            };
+      expect(() => resolve(input)).toThrow(
+        `sandbox.${key}: '$inherit' was removed; a set list replaces the layer below, so write the full list`,
+      );
+    }
+  });
 
   it('mode: entry over machine over project over the system default', () => {
     const layers = {

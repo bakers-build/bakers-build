@@ -20,13 +20,13 @@ permissions: {
 },
 ```
 
-**One rule for every layer.** The layers, from bottom to top, are: harness default, project, machine, then the harness entry's `with`. A layer that sets a key replaces the value below it; there is no placeholder, so write the full list. Duplicates are dropped. `mode` replaces too; an entry's `permissions` replaces both shared modes. The former key `security` fails loading with `security was renamed: use permissions`.
+**One rule for every layer.** The layers, from bottom to top, are: harness default, project, machine, then the harness entry's `with`. A layer that sets a key replaces the value below it, so write the full list; duplicates are dropped. `mode` replaces too; an entry's `permissions` replaces both shared modes. The former key `security` fails loading with `security was renamed: use permissions`.
 
-- A `deny_read` list replaces the harness defaults: restate the defaults you want to keep, as Claude's `~/.ssh` and `~/.bakers` above. `bakers agents` lists them as `removed` when they are dropped.
-- No harness trusts a command by default, so `trusted_commands: ['docker']` trusts exactly `docker`.
-- Veto a project grant on your machine: a machine list replaces the project's, and `trusted_commands: []` in `machine.config.js` removes every grant.
+- A `deny_read` list drops the harness defaults; restate those you keep, such as Claude's `~/.ssh` and `~/.bakers`.
+- No harness trusts a command by default.
+- Veto a project grant: set the key in `machine.config.js`, `[]` for none.
 
-**Upgrade.** The former list placeholder for the layer below was removed. A config that still uses it fails loading; the error names the file and the key and ends in `was removed; a set list replaces the layer below, so write the full list`. Replace the placeholder with the values of the layer below that you want to keep.
+**Upgrade.** The former list placeholder for the layer below fails loading, naming the file and the key. Replace it with the values you keep.
 
 Only `mode` and those three lists can be shared; `network`, `mcp_servers`, `config` and `env_deny` stay per entry, and any other key fails loading with the file named. The shared `mode` takes `sandbox`, `system` or the [bypass mode](/provision/security/execution#modes); `custom` needs a harness entry's `config`.
 

@@ -144,7 +144,8 @@ const PERMISSION_LIST_KEYS = ['deny_read', 'allow_write', 'trusted_commands'];
  */
 function assertNoInherit(path: string, value: unknown, at = ''): void {
   if (Array.isArray(value)) {
-    value.forEach((item, i) => assertNoInherit(path, item, `${at}[${i}]`));
+    for (const [i, item] of value.entries())
+      assertNoInherit(path, item, `${at}[${i}]`);
     return;
   }
   if (!isRecord(value)) return;
