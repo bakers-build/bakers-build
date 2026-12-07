@@ -122,7 +122,7 @@ Prefer one fixed key per command. A key that runs any argument list in a site co
 
 ## Links
 
-`hooks.links` maps keys to commands that print a URL for the ticket's worktree, such as a one-time login. Agents, the ticket's *Links* form and its entry point open them; see [Links](/configuration/project/links). This repository's own links:
+`hooks.links` maps keys to commands that print a URL for the ticket's worktree, such as a one-time login. Agents, the ticket's *Links* form and its entry point open them; see [Links](/configuration/project/links). An excerpt of this repository's own links:
 
 ```js
 hooks: {

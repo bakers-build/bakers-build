@@ -18,7 +18,7 @@ link each time they open it:
 ```
 
 The entry point opens for everyone who may update the ticket; the ticket's *Addons* card offers the
-same login as the *Links* form. `anonymous` gets the plain URL from `link('preview')`. A persona that
+same login as the *Links* form. `anonymous` gets the `<ticket url>/link/preview` entry point. A persona that
 is expected to be denied still gets its entry point: the denial is what the reviewer should see. A
 persona outside the `user` values is reported as **missing**; never log in as an administrator or
 another persona instead, and create no account here.
