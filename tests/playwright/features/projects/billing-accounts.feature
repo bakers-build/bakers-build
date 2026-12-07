@@ -77,6 +77,17 @@ Feature: Managing a project's billing accounts
     And I pick "Fixed Fee" as "Type" in the billing account dialog
     Then the billing account field "Fixed fee" is empty
 
+  Scenario: A dialog save the server never answers says so in the dialog
+    Given a fresh project "Ledger failure" set up like "Time capture"
+    And I am signed in as a member of the "bakers" workspace
+    When I visit the billing route for the project "Ledger failure"
+    And I open the new billing account dialog
+    And I fill the billing account field "Name" with "Lost retainer"
+    And the next save on this page fails on the server
+    And I submit the billing account dialog
+    Then the form says "Not saved. Try again."
+    And the billing account dialog shows the fields "Name"
+
   @nojs
   Scenario: Without JavaScript the same face creates, makes default and archives
     Given a fresh project "Retainer nojs" set up like "Time capture"
