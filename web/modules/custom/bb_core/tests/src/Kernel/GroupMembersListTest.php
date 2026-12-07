@@ -137,7 +137,7 @@ final class GroupMembersListTest extends KernelTestBase {
   }
 
   /**
-   * A team member's page carries a role control; the pick IS the write.
+   * A team roster row carries a role control; the pick IS the write.
    *
    * THE `name`/`value` PAIR IS THE CONTRACT and that is what is read here. Each
    * option row is a named submit trigger of the enclosing form, so picking a
@@ -149,8 +149,8 @@ final class GroupMembersListTest extends KernelTestBase {
    * `owner` (BB-462 D3, team administration). The vocabulary is read from
    * config, so a rank the product does not have cannot appear either.
    */
-  public function testTeamMemberPageOffersRoleChangesAndExplainedRemoval(): void {
-    $item = $this->itemNaming($this->itemsOf($this->renderFace('team', $this->team, $this->rosa)), 'rosa');
+  public function testTeamRosterRowOffersRoleChangesAndExplainedRemoval(): void {
+    $item = $this->itemNaming($this->itemsOf($this->renderFace('team', $this->team)), 'rosa');
     $uid = (int) $this->rosa->id();
 
     self::assertStringContainsString('data-component-id="bb_theme:option_picker"', $item);
@@ -180,19 +180,18 @@ final class GroupMembersListTest extends KernelTestBase {
   }
 
   /**
-   * A team roster row links to the member's page and carries its controls.
-   *
-   * The name opens the member's page; the role pick and Remove act right on
-   * the row, so a lead need not open the page to manage the crew.
+   * A roster row opens no member page: there is none, the row acts.
    */
-  public function testTeamRosterRowLinksToTheMemberPageAndOffersItsControls(): void {
+  public function testRosterRowOpensNoMemberPage(): void {
     $html = $this->itemNaming($this->itemsOf($this->renderFace('team', $this->team)), 'rosa');
     $item = new Crawler($html);
-    $uid = (int) $this->rosa->id();
 
-    self::assertStringEndsWith('/team/' . $this->team->id() . '/members/' . $uid, (string) $item->filter('[data-cell="name"] a')->attr('href'));
-    self::assertStringContainsString('name="member_role_' . $uid . '"', $html, 'the role pick is on the row');
-    self::assertStringContainsString('name="remove_member_' . $uid . '"', $html, 'Remove is on the row');
+    self::assertCount(0, $item->filter('[data-cell="name"] a'), 'the name links nowhere');
+    self::assertStringNotContainsString('data-item-url', $html);
+    $routes = $this->container->get('router.route_provider');
+    foreach (['bb_core.bb_team.member', 'bb_core.bb_workspace.member'] as $route_name) {
+      self::assertCount(0, $routes->getRoutesByNames([$route_name]), $route_name . ' is gone');
+    }
   }
 
   /**
@@ -253,7 +252,7 @@ final class GroupMembersListTest extends KernelTestBase {
     self::assertInstanceOf(UserInterface::class, $reader);
     $this->setCurrentUser($reader);
 
-    $html = $this->renderFace('team', $this->team) . $this->renderFace('team', $this->team, $this->rosa);
+    $html = $this->renderFace('team', $this->team);
 
     self::assertMatchesRegularExpression('/<li\b[^>]*\bdata-list-item\b/', $html, 'the roster still renders');
     self::assertStringContainsString('rosa', $html);
@@ -290,14 +289,12 @@ final class GroupMembersListTest extends KernelTestBase {
    *   The island host, which is what hands the group over.
    * @param \Drupal\Core\Entity\ContentEntityInterface $group
    *   The group whose route is entered.
-   * @param \Drupal\user\UserInterface|null $member
-   *   The member whose page is entered, or NULL for the roster.
    *
    * @return string
    *   The markup.
    */
-  private function renderFace(string $host_id, ContentEntityInterface $group, ?UserInterface $member = NULL): string {
-    $this->enterRoute($group, $member);
+  private function renderFace(string $host_id, ContentEntityInterface $group): string {
+    $this->enterRoute($group);
     $form = $this->container->get('form_builder')->getForm(
       GroupMembersForm::class,
       ['island_id' => 'members', 'host_id' => $host_id],
@@ -354,11 +351,9 @@ final class GroupMembersListTest extends KernelTestBase {
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $group
    *   The group to put on the route.
-   * @param \Drupal\user\UserInterface|null $member
-   *   The member whose page is entered, or NULL for the roster.
    */
-  private function enterRoute(ContentEntityInterface $group, ?UserInterface $member = NULL): void {
-    $route_name = sprintf('bb_core.%s.%s', $group->getEntityTypeId(), $member === NULL ? 'members' : 'member');
+  private function enterRoute(ContentEntityInterface $group): void {
+    $route_name = sprintf('bb_core.%s.members', $group->getEntityTypeId());
     $route = $this->container->get('router.route_provider')->getRouteByName($route_name);
     $request = Request::create('/group-members-list-test');
     $current = $this->container->get('request_stack')->getCurrentRequest();
@@ -369,9 +364,6 @@ final class GroupMembersListTest extends KernelTestBase {
     $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, $route);
     $request->attributes->set('bb_workspace', $this->workspace);
     $request->attributes->set($group->getEntityTypeId(), $group);
-    if ($member !== NULL) {
-      $request->attributes->set('user', $member);
-    }
     $this->container->get('request_stack')->push($request);
   }
 

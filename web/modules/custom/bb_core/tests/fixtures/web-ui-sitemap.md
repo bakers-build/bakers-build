@@ -139,8 +139,7 @@ profiles) keep their admin pages, reachable by URL and never from the rail.
 
 ## Entity types with no nav home of their own
 
-- A member's page (`bb_core.bb_workspace.member`, `/{ws}/members/{uid}`, and
-  `bb_core.bb_team.member`, `/{ws}/team/{id}/members/{uid}`), an invitation
+- An invitation
   (`entity.bb_invite.canonical`, `/{ws}/invite/{id}`) and a billing account
   (`entity.bb_track_account.canonical`, `/{ws}/project/{id}/accounts/{id}`)
   are opened from their Members or Billing row, under the list's own gate.

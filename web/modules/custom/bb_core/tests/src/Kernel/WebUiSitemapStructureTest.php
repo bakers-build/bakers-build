@@ -798,9 +798,6 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     'bb_core.review_transition',
     // A ticket template's own Create ticket confirmation.
     'bb_core.ticket_template_instantiate_form',
-    // A member's page, opened from its Members row.
-    'bb_core.bb_workspace.member',
-    'bb_core.bb_team.member',
   ];
 
   /**
