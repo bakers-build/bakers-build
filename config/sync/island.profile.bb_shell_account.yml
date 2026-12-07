@@ -192,14 +192,6 @@ placements:
     enabled: true
     configuration: {  }
     data: {  }
-    condition_operator: and
-    conditions:
-      route_name:
-        id: route_name
-        negate: false
-        route_names:
-          - view.machines.user_list
-          - view.conductors.user_list
   shell_content_island:
     plugin_id: page_content
     slot: content
