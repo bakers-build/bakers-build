@@ -1,8 +1,8 @@
 # DDEV inside one Docker Sandbox (`sbx`) per ticket
 
-- **Status:** Rejected 2026-12-07 after a spike. A ticket's agent, worktree and DDEV stay where
-  they are: the agent behind the `runtime` slot, DDEV on the host behind the runner's provision
-  tools. Both earlier decisions this record reopened stand ([Reopened decisions](#reopened-decisions)).
+- **Status:** Accepted (cw, 2026-12-07) after a spike. A ticket's agent, worktree and DDEV move into
+  one `sbx` microVM per ticket. It supersedes both earlier decisions this record reopened
+  ([Reopened decisions](#reopened-decisions)). Building it is follow-up work; no product code changed here.
 - **Scope:** whether a ticket's whole environment (agent, worktree and DDEV) moves into one `sbx`
   microVM per ticket, so that no code of a run executes on the host. No product code changed.
 - **Checked revision:** `8041da2cde2c978e5f2f8e5bcfbd24a83b20295c`. Every `path:line` below resolves
@@ -18,9 +18,17 @@
 
 ## Decision
 
-**Rejected.** The spike's rule was: accept when a first start is under 60 s or has a named path
-there, the full setup completes, the sandbox keeps both the model credential and the registry
-token out, and cw-framework fits its `max_parallel` of 15 tickets idle and at least 5 loaded.
+**Accepted** (cw, 2026-12-07). The spike's rule was: accept when a first start is under 60 s or has a
+named path there, the full setup completes, the sandbox keeps both the model credential and the
+registry token out, and cw-framework fits its `max_parallel` of 15 tickets idle and at least 5
+loaded. Two conditions are missed, and cw accepted the approach anyway:
+
+- **Start time does not decide.** A first start of about 75–80 s plus a 2-minute setup is
+  acceptable; a few seconds more or less per ticket do not matter.
+- **Capacity is a limit, not a blocker.** On cw-framework, `max_parallel` drops to 10 until a
+  sandbox returns memory (follow-up 4).
+- **The model credential is passed in** as under `runtime-docker` without allowlist mode; the run
+  token stays out through the MCP gateway.
 
 | Condition | Result | AC |
 |---|---|---|
@@ -30,10 +38,10 @@ token out, and cw-framework fits its `max_parallel` of 15 tickets idle and at le
 | Commit return path | **Met.** `sbx create --clone` returns commits to the host, which can push them. | AC4 |
 | Preview links | **Partly.** `sbx ports` publishes router and Storybook (200 on the host); `bakers ports up` is blocked: it cannot see services inside a sandbox. | AC5 |
 | 15 idle, 5 loaded | **Not met for idle.** A sandbox keeps the memory it once used: 10 tickets (8 GB limit) or 11 (4 GB limit) after their setup, not 15. Five loaded fit. | AC6 |
-| Windows 11, macOS | Not measured ([AC7](#other-hosts)). The rejection does not depend on them. | AC7 |
+| Windows 11, macOS | Not measured ([AC7](#other-hosts)). The decision does not depend on them. | AC7 |
 
-What would reopen it: memory that a stopped or idle sandbox returns to the host, and a first start under 60 s
-with the images already in the sandbox.
+What would reopen it: a ticket that cannot run inside a sandbox at all, or a host where 10
+parallel tickets are too few and `sbx` still keeps a sandbox's memory.
 
 ## Measurements
 
@@ -89,11 +97,11 @@ loaded sandboxes (5 × 5.37 = 27 GiB) fit.
   was refused (`t7-windows.log`), and `sbx` on Windows also needs an interactive `sbx login` with a
   Docker account.
 - **macOS:** not measured; the only macOS machine available forbids assignment of work.
-- The rejection rests on the Linux figures; neither host could change it.
+- The decision rests on the Linux figures; Windows and macOS hosts need their own check (follow-up 5).
 
-## Removable code and configuration (had it been accepted)
+## Removable code and configuration
 
-With DDEV inside the sandbox, these would have had no job left:
+With DDEV inside the sandbox, these have no job left once the follow-up ships:
 
 | Item | Paths |
 |---|---|
@@ -106,18 +114,19 @@ With DDEV inside the sandbox, these would have had no job left:
 
 The tests named beside them (`bakers-cli/conductor/tests/plugins/tools.test.ts`,
 `host-commands.test.ts`, `bakers-cli/core/tests/run-clone.test.ts`, the `tests/skill-eval` setup
-fixtures) would have gone with them.
+fixtures) go with them.
 
 ## Reopened decisions
 
 - [Run isolation §6](run-isolation.md#6-runtime-sbx-evaluation), `runtime-sbx` "not adopted":
-  **stands.** This spike adds two reasons: a subscription token can only be passed in, as with
-  `runtime-docker`, not kept in the proxy as allowlist mode does; and each sandbox holds 4.5–5.4 GiB after a Drupal setup.
-- [MicroVM runtimes](microvm-runtimes.md), "DDEV stays on the host" (2026-12-03): **stands.**
-  DDEV runs inside `sbx`, but slower to a first start and with more memory per ticket than on
-  the host.
+  **superseded.** Its reasons (about 5 s per start, a Docker account and KVM per host) are accepted
+  costs now. Its allowlist argument does not carry over: `sbx` cannot keep a subscription token in
+  the proxy, so the token is passed in. Each sandbox holds 4.5–5.4 GiB after a Drupal setup.
+- [MicroVM runtimes](microvm-runtimes.md), "DDEV stays on the host" (2026-12-03): **superseded.**
+  DDEV runs inside `sbx`, slower to a first start and with more memory per ticket than on the
+  host, and no edit has to be synced back for a DDEV tool call.
 
-Neither record is superseded, so neither gets a pointer.
+Both records carry a pointer to this one.
 
 ## Follow-up drafts
 
@@ -131,5 +140,6 @@ Neither record is superseded, so neither gets a pointer.
    `sbx`, returns memory, and redo the capacity table.
 5. **`sbx` on Windows 11** — measure in `bakers-win11-wsl` once SSH access and a Docker account
    login exist there.
-6. **`sbx ports` claimer** — only if a later decision adopts the approach: claim services from
-   `sbx ports` so `bakers ports up` can tunnel them.
+6. **`sbx ports` claimer** — claim services from `sbx ports` so `bakers ports up` can tunnel them.
+7. **`runtime-sbx` with DDEV inside** — the backend itself: one sandbox per ticket, the MCP gateway
+   per run, the OAuth token passed in, `--clone` for the commit path; then remove the code above.

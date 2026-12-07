@@ -186,6 +186,8 @@ behind the same `runtime` slot.
 | Tool server | The host's `127.0.0.1` is not reachable from the sandbox. The route is its MCP gateway: one gateway server name per run, because header secrets are global per host, registered at start and removed at cleanup; the agent's `--mcp-config` points at `$MCP_GATEWAY_URL` instead of the tool server. |
 | What it gains | The run token never enters the sandbox: the gateway adds the bearer header from the host secret store. |
 
+> Superseded 2026-12-07 by [DDEV inside one sbx microVM per ticket](ddev-in-sbx.md).
+
 **Decision: not adopted now.** About 5 s extra per run start, plus a Docker account and KVM on
 every host, outweigh keeping the run token out of the run. The run token is already per run, bound
 to its worktree and revoked at finalise, and `runtime-docker`'s allowlist mode keeps the model
