@@ -43,10 +43,7 @@ function runSetupOnFreshRepo() {
   const bin = join(box, 'bin');
   const pnpmLog = join(box, 'pnpm.log');
   mkdirSync(bin);
-  writeFileSync(
-    join(bin, 'pnpm'),
-    `#!/bin/sh\necho "$*" >> "${pnpmLog}"\n`,
-  );
+  writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\necho "$*" >> "${pnpmLog}"\n`);
   chmodSync(join(bin, 'pnpm'), 0o755);
 
   const home = join(box, 'home');
