@@ -19209,7 +19209,7 @@ placed block.
 ### Step: write-component
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:story-image-node-renderer, ctx:region-properties, ctx:referenced-content-view-mode, ctx:presenter-composition, ctx:markup-derivation, ctx:local-image-assets, ctx:icon-sprite, ctx:component-contract-index, ctx:token-backed-utilities, ctx:region-properties-2, ctx:font-availability, ctx:component-styling, ctx:component-source, ctx:navigation, ctx:slot-rendering, ctx:sdc-components, ctx:region-properties-3, ctx:reference-field-semantics, ctx:layout-constraints, ctx:js-behavior, ctx:static-assets, ctx:section, ctx:pager, ctx:page, ctx:navigation-2, ctx:logo, ctx:link, ctx:js-behavior-2, ctx:icon, ctx:header, ctx:grid, ctx:form, ctx:footer, ctx:container, ctx:component-template, ctx:button]
 
-- [ ] write-component — action_menu
+- [x] write-component — action_menu
 
   Instruction: task:write-component
 
@@ -19304,9 +19304,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — trail
+- [x] write-component — trail
 
   Instruction: task:write-component
 
@@ -19403,9 +19403,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — table
+- [x] write-component — table
 
   Instruction: task:write-component
 
@@ -19933,9 +19933,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — action_menu danger
+- [x] create-variant-story — action_menu danger
 
   Instruction: task:create-variant-story
 
@@ -20011,9 +20011,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — trail done
+- [x] create-variant-story — trail done
 
   Instruction: task:create-variant-story
 
@@ -20091,9 +20091,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — table run_detail
+- [x] create-variant-story — table run_detail
 
   Instruction: task:create-variant-story
 
@@ -20602,12 +20602,12 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 ### Step: refresh-components
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:component-contract-index, ctx:sdc-components]
 
-- [ ] refresh-components — ticket-detail components
+- [x] refresh-components — ticket-detail components
 
   Instruction: task:refresh-components
 
@@ -20787,12 +20787,12 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 ### Step: write-scene
 Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-component-boundary, ctx:story-image-node-renderer, ctx:shell-scene-constraints, ctx:screen-scene-constraints, ctx:scenes-constraints, ctx:referenced-content-view-mode, ctx:presenter-composition, ctx:markup-derivation, ctx:local-image-assets, ctx:icon-sprite, ctx:entity-reference-rendering, ctx:component-contract-index, ctx:token-backed-utilities, ctx:scenes-constraints-2, ctx:font-availability, ctx:component-styling, ctx:component-source, ctx:navigation, ctx:scenes-constraints-3, ctx:theme-surfaces, ctx:media-image-styles, ctx:form-modes, ctx:field-type-constraints, ctx:drupal-views, ctx:drupal-config, ctx:block-decision, ctx:slot-rendering, ctx:layout-constraints, ctx:js-behavior, ctx:image_style, ctx:static-assets, ctx:view, ctx:taxonomy_term, ctx:node, ctx:media, ctx:field-types, ctx:block_plugin, ctx:section, ctx:pager, ctx:page, ctx:navigation-2, ctx:logo, ctx:link, ctx:js-behavior-2, ctx:icon, ctx:header, ctx:grid, ctx:form, ctx:footer, ctx:container, ctx:button]
 
-- [ ] write-scene — ticket-detail (comments)
+- [x] write-scene — ticket-detail (comments)
 
   Instruction: task:write-scene
 
@@ -24243,9 +24243,9 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-scene — ticket-detail (runs)
+- [x] write-scene — ticket-detail (runs)
 
   Instruction: task:write-scene
 
@@ -28496,9 +28496,9 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-scene — ticket-detail (activity)
+- [x] write-scene — ticket-detail (activity)
 
   Instruction: task:write-scene
 
@@ -32315,9 +32315,9 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-scene — ticket-detail (editing)
+- [x] write-scene — ticket-detail (editing)
 
   Instruction: task:write-scene
 
@@ -36259,9 +36259,9 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-scene — ticket-detail (more-menu)
+- [x] write-scene — ticket-detail (more-menu)
 
   Instruction: task:write-scene
 
@@ -40135,9 +40135,9 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-scene — ticket-detail (addons-dialog)
+- [x] write-scene — ticket-detail (addons-dialog)
 
   Instruction: task:write-scene
 
@@ -44082,9 +44082,9 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-scene — ticket-detail (in-review)
+- [x] write-scene — ticket-detail (in-review)
 
   Instruction: task:write-scene
 
@@ -48032,9 +48032,9 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-scene — ticket-detail (closed)
+- [x] write-scene — ticket-detail (closed)
 
   Instruction: task:write-scene
 
@@ -51808,9 +51808,9 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-scene — ticket-detail (run-failed)
+- [x] write-scene — ticket-detail (run-failed)
 
   Instruction: task:write-scene
 
@@ -55658,9 +55658,9 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-scene — ticket-detail (frozen)
+- [x] write-scene — ticket-detail (frozen)
 
   Instruction: task:write-scene
 
@@ -59413,9 +59413,9 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-scene — ticket-detail (frozen-run-failed)
+- [x] write-scene — ticket-detail (frozen-run-failed)
 
   Instruction: task:write-scene
 
@@ -63338,5 +63338,5 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
