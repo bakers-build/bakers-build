@@ -161,6 +161,11 @@ export interface ConductorFileConfig extends ConductorSettings {
   allow_unsandboxed?: boolean;
   /** Whether the run in a worktree isolates, by worktree path; provision tools read it. */
   runtime_isolation?: Map<string, boolean>;
+  /** The dispatched runtime's `hostCommand` per worktree, read by the provisioning tools. */
+  runtime_host_command?: Map<
+    string,
+    (worktreePath: string, command: string) => string | undefined
+  >;
   /** Replaces the shipped label/default resolution for this project. */
   selectAgent?: (candidates: ResolvedAgent[], ticket: Ticket) => ResolvedAgent;
   workspace: WorkspacePlugin;

@@ -13,7 +13,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { transferIsolatedCommit } from '../src/core/isolated-git.js';
+import {
+  refreshRunTarget,
+  transferIsolatedCommit,
+} from '../src/core/isolated-git.js';
 import {
   createRunClone,
   loadRunClone,
@@ -446,4 +449,53 @@ it('refuses a gitlink in a tree whose listing exceeds 1 MiB', () => {
   );
 
   expect(() => create()).toThrow('run clone: submodules are not supported');
+});
+
+/** A sandbox's own clone of the ticket branch, as `sbx create --clone` serves it to the host. */
+function sandboxOf(root: string, parent: string) {
+  const sandbox = join(root, 'sandbox');
+  git(root, 'clone', '-q', '-b', 'ticket', parent, sandbox);
+  const work = (path: string) => {
+    mkdirSync(join(sandbox, path, '..'), { recursive: true });
+    writeFileSync(join(sandbox, path), 'inside');
+    git(sandbox, 'add', '.');
+    commit(sandbox, `inside ${path}`);
+    return git(sandbox, 'rev-parse', 'HEAD');
+  };
+  return { sandbox, work };
+}
+
+it("takes the run's tip from its sandbox remote, so a commit made inside reaches the parent through the transfer", () => {
+  const { root, parent, create } = fixture();
+  const { sandbox, work } = sandboxOf(root, parent);
+  const record = { ...create(), sandboxRemote: sandbox };
+  saveRunClone(record);
+  const tip = work('inside.txt');
+
+  expect(transferIsolatedCommit(record)).toBe(tip);
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(tip);
+});
+
+it('refuses a sandbox commit that changes a protected path', () => {
+  const { root, parent, create } = fixture();
+  const { sandbox, work } = sandboxOf(root, parent);
+  const record = { ...create(), sandboxRemote: sandbox };
+  const before = git(parent, 'rev-parse', 'ticket');
+  work('.bakers/planted.sh');
+
+  expect(() => transferIsolatedCommit(record)).toThrow(/protected path/);
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(before);
+});
+
+it('hands the target tip and the given commits to the sandbox as well', () => {
+  const { root, parent, create } = fixture();
+  const { sandbox } = sandboxOf(root, parent);
+  const record = { ...create(), sandboxRemote: sandbox };
+  const target = git(parent, 'rev-parse', 'origin/next');
+
+  refreshRunTarget(record, ['next'], [target]);
+
+  expect(git(sandbox, 'rev-parse', 'refs/remotes/origin/next')).toBe(target);
+  expect(git(sandbox, 'rev-parse', `refs/bakers/sync/${target}`)).toBe(target);
+  expect(git(sandbox, 'merge-base', '--is-ancestor', target, target)).toBe('');
 });

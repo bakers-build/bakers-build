@@ -821,6 +821,9 @@ async function loadEngineConfig(
   // Tools load first so inbox bindings can be checked against them.
   const provisioning = provisionRuns();
   const runtimeIsolation = new Map<string, boolean>();
+  const runtimeHostCommand: NonNullable<
+    ConductorFileConfig['runtime_host_command']
+  > = new Map();
   const toolSets = [
     ...discovered.addonTools,
     ...provisionTools(config.hooks?.provision_up, provisioning, {
@@ -832,6 +835,9 @@ async function loadEngineConfig(
       isolates: (worktreePath) =>
         runtimeIsolation.get(worktreePath) ??
         loadRunClone(worktreePath) !== undefined,
+      // shortcut: a run dispatched before a restart provisions on the host; persist the runtime per worktree once that matters.
+      hostCommand: (worktreePath, command) =>
+        runtimeHostCommand.get(worktreePath)?.(worktreePath, command),
     }),
   ];
   let agentCatalog: AgentCatalog | undefined;
@@ -1107,6 +1113,7 @@ async function loadEngineConfig(
       ? { allow_unsandboxed: true }
       : {}),
     runtime_isolation: runtimeIsolation,
+    runtime_host_command: runtimeHostCommand,
     ...(typeof config.select_agent === 'function'
       ? {
           selectAgent: config.select_agent as NonNullable<

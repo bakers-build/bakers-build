@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "@bakers-build/addon-runtime-sbx options",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "allowHosts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9.*:-]+$"
+      },
+      "default": [],
+      "description": "Hosts each ticket's sandbox may reach beyond the sbx policy preset, e.g. ftp.drupal.org, packages.drupal.org, git.drupalcode.org and registry.npmjs.org for a Drupal setup."
+    },
+    "memory": {
+      "type": "string",
+      "pattern": "^[0-9]+[kmgKMG]?$",
+      "description": "Memory limit per sandbox (sbx create -m), e.g. 8g; default: sbx's."
+    },
+    "cpus": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "CPUs per sandbox (sbx create --cpus); default: sbx's."
+    },
+    "shared": {
+      "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/shared"
+    }
+  }
+}
