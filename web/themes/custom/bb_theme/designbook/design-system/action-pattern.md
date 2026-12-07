@@ -129,8 +129,8 @@ member** on a team (a person picker and a role). The operator chose the
 dialog for one place of the create action on every screen. Neither dialog
 takes the roster away: it closes in place, only the members island
 re-renders, focus returns to the `+` that opened it, and the result is
-announced and shown as a toast. Without JavaScript each dialog is its own
-page.
+confirmed by a toast (*Reporting a save* below). Without JavaScript each
+dialog is its own page.
 
 The distinction is drawn on the CONTEXT and not on the entity, so it cannot
 be claimed by whatever wants to avoid a dialog. A surface that adds from a
@@ -456,6 +456,43 @@ control. The other three fields are reversible and name nothing.
 transition is confirmed on its own, and a pick that is the write cannot
 carry that confirmation. Transitions are therefore actions that open a
 confirmation dialog, never a picker.
+
+## Reporting a save
+
+Every save in the web UI reports its outcome the same way, whatever submits
+it. A form author calls the Drupal messenger and nothing else:
+`addStatus()` for a confirmation, `setErrorByName()` (or `addError()`) for a
+refusal. No form builds a messages place of its own.
+
+| Submit kind | While it runs | Success | Refusal (validation) | Failed request (5xx, network, timeout, abort) |
+|---|---|---|---|---|
+| Full-page form (Settings, a native POST) | the browser's own load | toast | `message` bar in the page's messages place | the browser's error page |
+| Explicit Save of an in-place form (`FormSave`) | form inert, a second save dropped | toast | `message` bar at the top of the form, input kept | "Not saved. Try again." bar at the form |
+| A pick that is the write, in a list row (a member's role, Remove, Transfer) | the island waits for its answer | toast; the row re-renders | `message` bar at the top of the list, focus on the refused control | "Not saved. Try again." bar at the form |
+| Dialog (add, edit, delete, invite) | the dialog waits for its answer | dialog closes, toast, focus back to the control that opened it | `message` bar in the dialog's `message` slot, input kept, dialog stays | "Not saved. Try again." bar in the dialog, dialog stays |
+| Autosave on a detail panel (ticket Details, billing account pick) | "Saving…" at the field | "Saved" at the field, no toast | the refusal at the field | "Not saved." at the field |
+
+- **One place per outcome.** A confirmation is a `toast` (fixed bottom
+  right, hidden again after a few seconds) from the page's one messages place,
+  the `messages` island every shell profile places. An htmx answer carries it
+  there out of band. A refusal stays where the input is: the form's own error
+  place (`Messages::errors()`, rendered by island forms, `FormSave` and the
+  dialog hull), so the operator sees it beside what they typed.
+- **Autosave is its own kind, deliberately.** A field that saves on change
+  answers at the field and adds no toast; a toast for every pick would bury
+  the one that matters.
+- **Focus.** An answer that replaces what had focus names the element focus
+  belongs on with `data-island-focus` (an element id); `island/base` moves it
+  there. A row action keeps focus on its row's control, a removal moves it to
+  the next row (else the previous, else the add control), a refusal to the
+  refused control, a closed dialog to its opener.
+- **Voice.** The `toast` speaks through `role="status"`, an error bar through
+  `role="alert"`. Nothing else announces a save outcome, so each one is heard
+  once.
+- **Exceptions.** Gate and onboarding forms keep their errors inside the gate
+  card (`Messages::errors()`), since the page's place stands outside it. The
+  `/time` forms keep a full messages place of their own because no island
+  profile, and so no page messages place, covers `/time/*`.
 
 ## Which components carry this
 
