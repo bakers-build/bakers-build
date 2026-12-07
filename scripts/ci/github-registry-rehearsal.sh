@@ -34,7 +34,12 @@ for image in "${images[@]}"; do
   target="ghcr.io/$owner/$package:sha-$revision-run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
   expected=$(docker image inspect "bakers-gate/$image:local" --format '{{.Id}}')
   docker tag "bakers-gate/$image:local" "$target"
-  docker push "$target"
+  # GHCR can refuse a manifest with "unknown blob" right after its layers upload; a re-push succeeds.
+  for try in 1 2 3; do
+    docker push "$target" && break
+    [ "$try" -lt 3 ] || exit 1
+    sleep 10
+  done
   gh api "orgs/$owner/packages/container/$encoded" --jq '.visibility' | grep -qx "$expected_visibility"
   digest=$(docker image inspect "$target" --format '{{index .RepoDigests 0}}')
   if [ "$expected_visibility" = public ]; then
