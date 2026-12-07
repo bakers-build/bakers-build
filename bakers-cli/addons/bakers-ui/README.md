@@ -384,6 +384,37 @@ the rows on screen.
 > (~36 s) for the closed ones. The walk and its read budget are **deleted**, not
 > bypassed.
 
+## Terminal deviations
+
+`bakers ui` places ticket content where the web does: `src/Entity/ticket/placement.ts` mirrors
+the ticket page (`core.entity_view_display.bb_ticket.bb_ticket.full`) and the ticket lists
+(`views.view.tickets`), and `tests/Entity/ticket/placement.test.ts` fails on any difference
+that is not listed here, and on a listed one that no longer exists. One line per difference,
+`<region>:<item>`:
+
+- `tabs:runs` — the paged, selectable run table needs the full body height; the Overview's Runs zone keeps the summary and the trail.
+- `tabs:addons` — addon tabs are the TUI's extension point; the web has no slot for them.
+- `inspector:billing` — the CLI is not served the billing account; reading it would be a new public API.
+- `inspector:relations` — links, sub-tickets and referenced tickets have no place on the web inspector; they follow its groups.
+- `inspector:status` — closed, frozen, stall, time spent, created, changed and creator are the web page header's; the terminal header has no room for them.
+- `reviews:write` — writing a review is a web form; the TUI has none.
+- `code:env-vars` — the ticket read does not carry environment variables.
+- `code:deployments` — deployments are a separate view the ticket read does not carry.
+- `my_work.pager:per-page-choice` — the terminal height decides how many rows fit; a page is 20 rows.
+- `project_tickets.pager:per-page-choice` — as on My work.
+- `my_work.filters:group` — no terminal picker yet.
+- `my_work.filters:has-children` — no terminal picker yet.
+- `my_work.filters:label` — no terminal picker yet.
+- `my_work.filters:owner` — no terminal picker yet on My work; the project list has `o`.
+- `my_work.filters:priority` — no terminal picker yet.
+- `my_work.filters:template` — no terminal picker yet.
+- `my_work.filters:workflow` — no terminal picker yet.
+- `project_tickets.filters:deployment` — no terminal picker yet.
+- `project_tickets.filters:has-children` — no terminal picker yet.
+- `project_tickets.filters:label` — no terminal picker yet.
+- `project_tickets.filters:priority` — no terminal picker yet.
+- `project_tickets.filters:workflow` — no terminal picker yet.
+
 ## Home-rooted launcher — `runBbUi(opts)`
 
 This package owns the dropsh-tui invocation (BB-194 AC-4). `runBbUi` builds
