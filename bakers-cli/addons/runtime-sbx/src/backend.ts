@@ -1,0 +1,340 @@
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import type {
+  AgentRuntimeInfo,
+  BbRuntime,
+  RuntimeLaunch,
+  RuntimeRun,
+} from '@bakers-build/conductor/contract';
+import {
+  type ConductorLogger,
+  DispatchBlocked,
+  loadRunClone,
+  pushToSandbox,
+  saveRunClone,
+  shellQuote,
+} from '@bakers-build/core';
+
+export interface SbxOptions {
+  /** Hosts each sandbox may reach beyond the sbx policy preset. */
+  allowHosts?: string[];
+  /** `sbx create -m`, e.g. `8g`. */
+  memory?: string;
+  /** `sbx create --cpus`. */
+  cpus?: number;
+  /** Run clones borrow the parent's objects (`git clone --shared`). */
+  shared?: boolean;
+}
+
+export interface SbxDeps {
+  /** `opts.env` is merged over the conductor's env; `opts.input` is written to stdin. */
+  exec(
+    file: string,
+    args: string[],
+    opts?: { env?: Record<string, string>; input?: string },
+  ): Promise<{ stdout: string }>;
+  logger: ConductorLogger;
+  /** Ticket directories (mounted into their sandbox) and the host-only state files. */
+  cachePath: string;
+  /** `bootstrap.sh`: run once per sandbox as root. */
+  bootstrap: string;
+}
+
+/** What the host keeps per ticket, outside the directory its sandbox mounts. */
+interface TicketState {
+  name: string;
+  worktreePath: string;
+  /** The parent checkout `sbx create --clone` cloned; the same path inside. */
+  checkout: string;
+  remote: string;
+  mounts: string[];
+}
+
+// unverified (sbx 0.51, no sbx in the run sandbox): the gateway URL inside a `--static-mcp` sandbox, as the run-isolation probe read it.
+const GATEWAY_URL = 'http://mcp-gateway.docker.internal/mcp';
+/** Host values that mean nothing inside the sandbox. */
+const HOST_ONLY = (key: string) =>
+  key === 'PATH' || key === 'TMPDIR' || key.startsWith('XDG_');
+
+const shortHash = (text: string) =>
+  createHash('sha256').update(text).digest('hex').slice(0, 8);
+const within = (path: string, root: string) =>
+  path === root || path.startsWith(root + sep);
+
+export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
+  const sbx = (args: string[], input?: string) =>
+    deps.exec('sbx', args, input === undefined ? undefined : { input });
+  // One sbx daemon can serve several conductors: names carry this conductor's scope.
+  const prefix = `bb-${shortHash(resolve(deps.cachePath))}-`;
+  const stateFile = (name: string) => join(deps.cachePath, `${name}.json`);
+  const ticketDir = (name: string) => join(deps.cachePath, name);
+  const nameOf = (run: RuntimeRun) => {
+    if (!run.ticket) throw new Error('runtime-sbx: the run names no ticket');
+    const name = `${prefix}${run.ticket.identifier.toLowerCase()}`;
+    if (!/^[a-z0-9-]+$/.test(name) || !/^[A-Za-z0-9-]+$/.test(run.uuid))
+      throw new Error(
+        `runtime-sbx: invalid ticket ${JSON.stringify(run.ticket.identifier)} or run ${JSON.stringify(run.uuid)}`,
+      );
+    return name;
+  };
+  const homeOf = (run: RuntimeRun) =>
+    join(ticketDir(nameOf(run)), 'runs', run.uuid);
+  const readState = (name: string): TicketState | undefined => {
+    try {
+      return JSON.parse(readFileSync(stateFile(name), 'utf8'));
+    } catch {
+      return undefined;
+    }
+  };
+  const states = () =>
+    existsSync(deps.cachePath)
+      ? readdirSync(deps.cachePath)
+          .filter((f) => f.startsWith(prefix) && f.endsWith('.json'))
+          .flatMap((f) => readState(basename(f, '.json')) ?? [])
+      : [];
+  const serverOf = (uuid: string) => `${prefix}run-${uuid}`;
+  let tools: URL | undefined;
+  const ready = new Map<string, Promise<TicketState>>();
+
+  const credentialsFor = (agent: AgentRuntimeInfo) => {
+    const source = agent.secrets ?? {};
+    const credentials: Record<string, string> = {};
+    for (const k of Object.keys(agent.modelApi?.auth ?? {}))
+      if (source[k]) credentials[k] = source[k] as string;
+    if (agent.modelApi && Object.keys(credentials).length === 0)
+      // As runtime-docker outside allowlist mode: no login file can follow the run inside.
+      throw new DispatchBlocked(
+        `runtime-sbx: ${agent.modelApi.credentialHint}`,
+        () => false,
+      );
+    return credentials;
+  };
+
+  /** The ticket's sandbox: created, bootstrapped and recorded once, then reused. */
+  const ensureSandbox = async (
+    name: string,
+    launch: RuntimeLaunch,
+  ): Promise<TicketState> => {
+    const ws = launch.workspacePath;
+    const clone = loadRunClone(ws);
+    if (!clone)
+      throw new Error('runtime-sbx: the workspace provides no run clone');
+    // Everything the run home links to: the agent's transcripts (rw) and plugins (ro).
+    const mounts = [
+      ticketDir(name),
+      ...(launch.writePaths ?? []),
+      ...(launch.readPaths ?? [])
+        .filter((path) => !within(resolve(path), resolve(ws)))
+        .map((path) => `${path}:ro`),
+    ];
+    // unverified (sbx 0.51): `sbx ls` prints one sandbox name per row.
+    const listed = (await sbx(['ls'])).stdout.split(/\s+/).includes(name);
+    const known = readState(name);
+    if (known && listed) {
+      const missing = mounts.filter((m) => !known.mounts.includes(m));
+      if (missing.length)
+        throw new Error(
+          `runtime-sbx: sandbox ${name} lacks ${missing.join(', ')}; remove it with \`sbx rm ${name}\` to recreate it`,
+        );
+      return known;
+    }
+    // A half-made sandbox (a failed bootstrap) starts over.
+    if (listed) await sbx(['rm', '-f', name]);
+    if (basename(clone.parentGitDir) !== '.git')
+      throw new Error('runtime-sbx: the parent repository has no work tree');
+    const checkout = dirname(clone.parentGitDir);
+    mkdirSync(join(ticketDir(name), 'runs'), { recursive: true, mode: 0o700 });
+    deps.logger.info({ sandbox: name }, 'creating the ticket sandbox');
+    // unverified (sbx 0.51): extra workspaces mount at their host path, `:ro` read-only; the clone inside sits at the host path.
+    await sbx([
+      'create',
+      '--clone',
+      '--static-mcp',
+      '--name',
+      name,
+      ...(options.memory ? ['-m', options.memory] : []),
+      ...(options.cpus ? ['--cpus', String(options.cpus)] : []),
+      'claude',
+      checkout,
+      ...mounts,
+    ]);
+    for (const host of options.allowHosts ?? [])
+      await sbx(['policy', 'allow', 'network', '--sandbox', name, host]);
+    // unverified (sbx 0.51): `exec -u root` runs as root.
+    await sbx(['exec', '-i', '-u', 'root', name, 'sh', '-s'], deps.bootstrap);
+    await sbx([
+      'exec',
+      name,
+      'ddev',
+      'config',
+      'global',
+      '--router-bind-all-interfaces=true',
+    ]);
+    // `--clone` registers the sandbox's Git daemon as a remote of the parent.
+    const remote = (
+      await deps.exec('git', [
+        '--git-dir',
+        clone.parentGitDir,
+        'config',
+        '--get',
+        `remote.sandbox-${name}.url`,
+      ])
+    ).stdout.trim();
+    if (!remote)
+      throw new Error(`runtime-sbx: sbx registered no Git remote for ${name}`);
+    const state = { name, worktreePath: ws, checkout, remote, mounts };
+    writeFileSync(stateFile(name), JSON.stringify(state), { mode: 0o600 });
+    return state;
+  };
+
+  /** The ticket branch at the host's tip inside the sandbox, as a fresh run clone has it. */
+  const syncBranch = async (state: TicketState, ws: string) => {
+    const record = loadRunClone(ws);
+    if (!record)
+      throw new Error('runtime-sbx: the workspace provides no run clone');
+    const synced = { ...record, sandboxRemote: state.remote };
+    saveRunClone(synced);
+    // unverified (sbx 0.51): the `--clone` daemon accepts pushes; fallback: a bundle piped through `sbx exec -i`.
+    pushToSandbox(synced, [`${record.expected}:refs/bakers/sync/head`]);
+    await sbx([
+      'exec',
+      state.name,
+      'sh',
+      '-c',
+      [
+        'set -e',
+        'if git -C "$3" worktree list --porcelain | grep -qxF "worktree $1"; then',
+        '  git -C "$1" checkout -q -f -B "$2" refs/bakers/sync/head && git -C "$1" clean -ffdq',
+        'else',
+        '  rm -rf "$1" && git -C "$3" worktree add -q -f -B "$2" "$1" refs/bakers/sync/head',
+        'fi',
+      ].join('\n'),
+      'sh',
+      ws,
+      record.branch,
+      state.checkout,
+    ]);
+  };
+
+  return {
+    id: 'sbx',
+    async prepareRun(run, agent) {
+      const homePath = homeOf(run);
+      mkdirSync(homePath, { recursive: true, mode: 0o700 });
+      return { homePath, env: credentialsFor(agent) };
+    },
+    toolsUrl(hostUrl) {
+      tools = new URL(hostUrl);
+      return GATEWAY_URL;
+    },
+    async wrap(launch) {
+      if (launch.harness !== 'claude')
+        throw new Error(
+          'runtime-sbx: only the claude agent runs in an sbx sandbox',
+        );
+      const name = nameOf(launch.run);
+      const home = homeOf(launch.run);
+      if (launch.homePath !== home)
+        throw new Error('runtime-sbx: private run home was not prepared');
+      if (launch.bindPaths?.length)
+        throw new Error(
+          `runtime-sbx: the run needs ${launch.bindPaths.map((b) => b.target).join(', ')} bound from the host; a sandbox takes its credential from the env`,
+        );
+      const credentials = credentialsFor(launch);
+      if (!ready.has(name))
+        ready.set(
+          name,
+          ensureSandbox(name, launch).catch((err) => {
+            ready.delete(name);
+            throw err;
+          }),
+        );
+      const state = await ready.get(name);
+      if (!state) throw new Error(`runtime-sbx: sandbox ${name} is not ready`);
+      await syncBranch(state, launch.workspacePath);
+      const token = launch.env.BAKERS_CONDUCTOR_TOKEN;
+      if (tools && token) {
+        const server = serverOf(launch.run.uuid);
+        // Header secrets are global per host: one gateway server per run, removed at cleanup.
+        await sbx(['secret', 'set', `mcp:${server}:token`], token);
+        await sbx([
+          'mcp',
+          'add',
+          server,
+          '--url',
+          tools.href,
+          '--skip-ssrf-check',
+          '--skip-auth',
+          '--header',
+          'Authorization: Bearer ${token}',
+        ]);
+        await sbx(['mcp', 'load']);
+      }
+      const env: Record<string, string> = {};
+      for (const [k, value] of Object.entries(launch.env))
+        if (!HOST_ONLY(k)) env[k] = value;
+      Object.assign(env, credentials, { HOME: home });
+      // The gateway sets the real header; the agent's config still expands the name.
+      if (token) env.BAKERS_CONDUCTOR_TOKEN = 'sbx-gateway';
+      // unverified (sbx 0.51): `exec -e KEY` takes the value from the client's env, so values never reach argv.
+      const command = [
+        'sbx',
+        'exec',
+        '-it',
+        '-w',
+        launch.workspacePath,
+        ...Object.keys(env).flatMap((k) => ['-e', k]),
+        name,
+        'sh',
+        '-c',
+        launch.command,
+      ];
+      return {
+        command: command
+          .map((part) =>
+            /^[A-Za-z0-9_-]+$/.test(part) && part !== name
+              ? part
+              : shellQuote(part),
+          )
+          .join(' '),
+        env,
+      };
+    },
+    async cleanup(run) {
+      if (!/^[A-Za-z0-9-]+$/.test(run.uuid)) return;
+      const server = serverOf(run.uuid);
+      for (const args of [
+        ['mcp', 'rm', server],
+        ['secret', 'rm', `mcp:${server}:token`],
+      ])
+        await sbx(args).catch(() => undefined);
+      for (const { name } of states())
+        rmSync(join(ticketDir(name), 'runs', run.uuid), {
+          recursive: true,
+          force: true,
+        });
+    },
+    async removeTicket({ worktreePath }) {
+      for (const state of states()) {
+        if (state.worktreePath !== worktreePath) continue;
+        ready.delete(state.name);
+        await sbx(['rm', '-f', state.name]);
+        rmSync(ticketDir(state.name), { recursive: true, force: true });
+        rmSync(stateFile(state.name), { force: true });
+      }
+    },
+    hostCommand(worktreePath, command) {
+      const state = states().find((s) => s.worktreePath === worktreePath);
+      if (!state) return undefined;
+      return `sbx exec -w ${shellQuote(worktreePath)} -e BAKERS_WORKTREE_PATH -e BAKERS_RUNTIME_ISOLATES ${shellQuote(state.name)} sh -c ${shellQuote(command)} sh "$@"`;
+    },
+  };
+}
