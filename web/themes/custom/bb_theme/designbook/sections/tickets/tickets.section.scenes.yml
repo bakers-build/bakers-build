@@ -2201,8 +2201,7 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      direction: row
-                      align: center
+                      direction: fill
                     slots:
                       content:
                         - component: bb_theme:segmented_control
@@ -2367,26 +2366,6 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Runner
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          mono: true
-                                          bare: true
-                                          value_labels:
-                                            - srv01-bakers
-                                          options:
-                                            - value: '1'
-                                              label: srv01-bakers
-                                              selected: true
-                                            - value: '2'
-                                              label: cw-framework
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
                                           value: Type
                                           emphasis: faint
                                         value:
@@ -2411,21 +2390,24 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Recipe
+                                          value: Priority
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Recipe
-                                          picker_id: meta-recipe
+                                          label: Priority
+                                          picker_id: meta-priority
                                           bare: true
                                           value_labels:
-                                            - ddev-drupal
+                                            - Medium
                                           options:
                                             - value: '1'
-                                              label: ddev-drupal
-                                              selected: true
+                                              label: Low
+                                              selected: false
                                             - value: '2'
-                                              label: designbook
+                                              label: Medium
+                                              selected: true
+                                            - value: '3'
+                                              label: High
                                               selected: false
                                     - cells:
                                         label:
@@ -2457,27 +2439,48 @@ scenes:
                                             - value: '3'
                                               label: ui
                                               selected: false
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Priority
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
+                                          label: Runner
+                                          picker_id: meta-conductor
+                                          mono: true
                                           bare: true
                                           value_labels:
-                                            - Medium
+                                            - srv01-bakers
                                           options:
                                             - value: '1'
-                                              label: Low
-                                              selected: false
-                                            - value: '2'
-                                              label: Medium
+                                              label: srv01-bakers
                                               selected: true
-                                            - value: '3'
-                                              label: High
+                                            - value: '2'
+                                              label: cw-framework
+                                              selected: false
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Recipe
+                                          emphasis: faint
+                                        value:
+                                          kind: picker
+                                          label: Recipe
+                                          picker_id: meta-recipe
+                                          bare: true
+                                          value_labels:
+                                            - ddev-drupal
+                                          options:
+                                            - value: '1'
+                                              label: ddev-drupal
+                                              selected: true
+                                            - value: '2'
+                                              label: designbook
                                               selected: false
                               - component: bb_theme:list
                                 props:
@@ -2536,8 +2539,19 @@ scenes:
                                           value: Parent
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: BB-120
+                                          kind: picker
+                                          label: Parent
+                                          picker_id: meta-parent
+                                          bare: true
+                                          value_labels:
+                                            - BB-120
+                                          options:
+                                            - value: "1"
+                                              label: BB-120
+                                              selected: true
+                                            - value: "2"
+                                              label: BB-118
+                                              selected: false
                                     - cells:
                                         label:
                                           kind: text
@@ -2552,13 +2566,26 @@ scenes:
                                           value: Origin
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: 'GitLab #19'
+                                          kind: link
+                                          value: "GitLab #19"
+                                          url: https://gitlab.example.com/bakers/bakers/-/issues/19
+                                          external: true
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Related
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Related
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: 4 sub-tickets · 1 referenced
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:link-group
                                 props:
@@ -2595,9 +2622,20 @@ scenes:
                                       kind: doc
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Code
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Code
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: bakers/bb-142-designbook · next
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -2637,9 +2675,20 @@ scenes:
                                           value: 2 variables
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Billing
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Billing
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: Bakers Platform · project default
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -2772,8 +2821,7 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      direction: row
-                      align: center
+                      direction: fill
                     slots:
                       content:
                         - component: bb_theme:segmented_control
@@ -3055,26 +3103,6 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Runner
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          mono: true
-                                          bare: true
-                                          value_labels:
-                                            - srv01-bakers
-                                          options:
-                                            - value: '1'
-                                              label: srv01-bakers
-                                              selected: true
-                                            - value: '2'
-                                              label: cw-framework
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
                                           value: Type
                                           emphasis: faint
                                         value:
@@ -3099,21 +3127,24 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Recipe
+                                          value: Priority
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Recipe
-                                          picker_id: meta-recipe
+                                          label: Priority
+                                          picker_id: meta-priority
                                           bare: true
                                           value_labels:
-                                            - ddev-drupal
+                                            - Medium
                                           options:
                                             - value: '1'
-                                              label: ddev-drupal
-                                              selected: true
+                                              label: Low
+                                              selected: false
                                             - value: '2'
-                                              label: designbook
+                                              label: Medium
+                                              selected: true
+                                            - value: '3'
+                                              label: High
                                               selected: false
                                     - cells:
                                         label:
@@ -3145,27 +3176,48 @@ scenes:
                                             - value: '3'
                                               label: ui
                                               selected: false
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Priority
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
+                                          label: Runner
+                                          picker_id: meta-conductor
+                                          mono: true
                                           bare: true
                                           value_labels:
-                                            - Medium
+                                            - srv01-bakers
                                           options:
                                             - value: '1'
-                                              label: Low
-                                              selected: false
-                                            - value: '2'
-                                              label: Medium
+                                              label: srv01-bakers
                                               selected: true
-                                            - value: '3'
-                                              label: High
+                                            - value: '2'
+                                              label: cw-framework
+                                              selected: false
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Recipe
+                                          emphasis: faint
+                                        value:
+                                          kind: picker
+                                          label: Recipe
+                                          picker_id: meta-recipe
+                                          bare: true
+                                          value_labels:
+                                            - ddev-drupal
+                                          options:
+                                            - value: '1'
+                                              label: ddev-drupal
+                                              selected: true
+                                            - value: '2'
+                                              label: designbook
                                               selected: false
                               - component: bb_theme:list
                                 props:
@@ -3224,8 +3276,19 @@ scenes:
                                           value: Parent
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: BB-120
+                                          kind: picker
+                                          label: Parent
+                                          picker_id: meta-parent
+                                          bare: true
+                                          value_labels:
+                                            - BB-120
+                                          options:
+                                            - value: "1"
+                                              label: BB-120
+                                              selected: true
+                                            - value: "2"
+                                              label: BB-118
+                                              selected: false
                                     - cells:
                                         label:
                                           kind: text
@@ -3240,13 +3303,26 @@ scenes:
                                           value: Origin
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: 'GitLab #19'
+                                          kind: link
+                                          value: "GitLab #19"
+                                          url: https://gitlab.example.com/bakers/bakers/-/issues/19
+                                          external: true
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Related
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Related
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: 4 sub-tickets · 1 referenced
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:link-group
                                 props:
@@ -3283,9 +3359,20 @@ scenes:
                                       kind: doc
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Code
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Code
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: bakers/bb-142-designbook · next
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -3325,9 +3412,20 @@ scenes:
                                           value: 2 variables
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Billing
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Billing
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: Bakers Platform · project default
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -3460,8 +3558,7 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      direction: row
-                      align: center
+                      direction: fill
                     slots:
                       content:
                         - component: bb_theme:segmented_control
@@ -3678,26 +3775,6 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Runner
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          mono: true
-                                          bare: true
-                                          value_labels:
-                                            - srv01-bakers
-                                          options:
-                                            - value: '1'
-                                              label: srv01-bakers
-                                              selected: true
-                                            - value: '2'
-                                              label: cw-framework
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
                                           value: Type
                                           emphasis: faint
                                         value:
@@ -3722,21 +3799,24 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Recipe
+                                          value: Priority
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Recipe
-                                          picker_id: meta-recipe
+                                          label: Priority
+                                          picker_id: meta-priority
                                           bare: true
                                           value_labels:
-                                            - ddev-drupal
+                                            - Medium
                                           options:
                                             - value: '1'
-                                              label: ddev-drupal
-                                              selected: true
+                                              label: Low
+                                              selected: false
                                             - value: '2'
-                                              label: designbook
+                                              label: Medium
+                                              selected: true
+                                            - value: '3'
+                                              label: High
                                               selected: false
                                     - cells:
                                         label:
@@ -3768,27 +3848,48 @@ scenes:
                                             - value: '3'
                                               label: ui
                                               selected: false
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Priority
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
+                                          label: Runner
+                                          picker_id: meta-conductor
+                                          mono: true
                                           bare: true
                                           value_labels:
-                                            - Medium
+                                            - srv01-bakers
                                           options:
                                             - value: '1'
-                                              label: Low
-                                              selected: false
-                                            - value: '2'
-                                              label: Medium
+                                              label: srv01-bakers
                                               selected: true
-                                            - value: '3'
-                                              label: High
+                                            - value: '2'
+                                              label: cw-framework
+                                              selected: false
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Recipe
+                                          emphasis: faint
+                                        value:
+                                          kind: picker
+                                          label: Recipe
+                                          picker_id: meta-recipe
+                                          bare: true
+                                          value_labels:
+                                            - ddev-drupal
+                                          options:
+                                            - value: '1'
+                                              label: ddev-drupal
+                                              selected: true
+                                            - value: '2'
+                                              label: designbook
                                               selected: false
                               - component: bb_theme:list
                                 props:
@@ -3847,8 +3948,19 @@ scenes:
                                           value: Parent
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: BB-120
+                                          kind: picker
+                                          label: Parent
+                                          picker_id: meta-parent
+                                          bare: true
+                                          value_labels:
+                                            - BB-120
+                                          options:
+                                            - value: "1"
+                                              label: BB-120
+                                              selected: true
+                                            - value: "2"
+                                              label: BB-118
+                                              selected: false
                                     - cells:
                                         label:
                                           kind: text
@@ -3863,13 +3975,26 @@ scenes:
                                           value: Origin
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: 'GitLab #19'
+                                          kind: link
+                                          value: "GitLab #19"
+                                          url: https://gitlab.example.com/bakers/bakers/-/issues/19
+                                          external: true
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Related
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Related
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: 4 sub-tickets · 1 referenced
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:link-group
                                 props:
@@ -3906,9 +4031,20 @@ scenes:
                                       kind: doc
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Code
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Code
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: bakers/bb-142-designbook · next
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -3948,9 +4084,20 @@ scenes:
                                           value: 2 variables
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Billing
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Billing
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: Bakers Platform · project default
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -4037,8 +4184,7 @@ scenes:
                                   name: title
                                   id: ticket-title
                                   value: >-
-                                    Add designbook entity view-mode for
-                                    bb_ticket
+                                    Add designbook entity view-mode for bb_ticket
                                   required: true
                 main:
                   - component: bb_theme:zone
@@ -4053,18 +4199,12 @@ scenes:
                           props:
                             id: ticket-description
                             name: description
-                            value: >-
-                              <p>We need a full view-mode render for bb_ticket
-                              so designers can preview ticket detail layouts
-                              without hitting live Drupal data.</p><p>Scope
-                              includes the state-flow bar, comment timeline, and
-                              reference chips for labels, parent, and
-                              blockers.</p><p>The view mode must work for every
-                              ticket state and every comment kind, including
-                              long handoffs with headings, lists and code. It
-                              reuses the existing comment event and property row
-                              components and keeps the inspector on the
-                              right.</p>
+                            value: |-
+                              We need a full view-mode render for bb_ticket so designers can preview ticket detail layouts without hitting live Drupal data.
+
+                              Scope includes the state-flow bar, comment timeline, and reference chips for labels, parent, and blockers.
+
+                              The view mode must work for every ticket state and every comment kind, including long handoffs with headings, lists and code. It reuses the existing comment event and property row components and keeps the inspector on the right.
                             rows: 8
                   - component: bb_theme:zone
                     props:
@@ -4079,13 +4219,11 @@ scenes:
                           props:
                             id: ticket-acceptance
                             name: acceptance
-                            value: >-
-                              <ol><li>The full view mode renders the state flow
-                              for every ticket state.</li><li>Comments render as
-                              a timeline with author, kind and
-                              time.</li><li>Parent and blockers render as
-                              reference chips.</li><li>Sample data covers all
-                              six ticket states.</li></ol>
+                            value: |-
+                              - **AC1** The full view mode renders the state flow for every ticket state.
+                              - **AC2** Comments render as a timeline with author, kind and time.
+                              - **AC3** Parent and blockers render as reference chips.
+                              - **AC4** Sample data covers all six ticket states.
                             rows: 6
                   - component: bb_theme:zone
                     props:
@@ -4093,7 +4231,6 @@ scenes:
                       gap: sm
                       columns: 1
                       direction: row
-                      align: center
                     slots:
                       content:
                         - component: bb_theme:button
@@ -4254,27 +4391,6 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Runner
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          mono: true
-                                          bare: true
-                                          value_labels:
-                                            - srv01-bakers
-                                          options:
-                                            - value: '1'
-                                              label: srv01-bakers
-                                              selected: true
-                                            - value: '2'
-                                              label: cw-framework
-                                              selected: false
-                                          save_state: saving
-                                    - cells:
-                                        label:
-                                          kind: text
                                           value: Type
                                           emphasis: faint
                                         value:
@@ -4299,22 +4415,26 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Recipe
+                                          value: Priority
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Recipe
-                                          picker_id: meta-recipe
+                                          label: Priority
+                                          picker_id: meta-priority
                                           bare: true
                                           value_labels:
-                                            - ddev-drupal
+                                            - Medium
                                           options:
                                             - value: '1'
-                                              label: ddev-drupal
-                                              selected: true
-                                            - value: '2'
-                                              label: designbook
+                                              label: Low
                                               selected: false
+                                            - value: '2'
+                                              label: Medium
+                                              selected: true
+                                            - value: '3'
+                                              label: High
+                                              selected: false
+                                          save_state: saved
                                     - cells:
                                         label:
                                           kind: text
@@ -4347,31 +4467,52 @@ scenes:
                                               selected: false
                                           save_state: refused
                                           status: >-
-                                            Someone changed this meanwhile. The page
-                                            shows their value.
+                                            Someone changed this meanwhile. The
+                                            page shows their value.
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Priority
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
+                                          label: Runner
+                                          picker_id: meta-conductor
+                                          mono: true
                                           bare: true
                                           value_labels:
-                                            - Medium
+                                            - srv01-bakers
                                           options:
                                             - value: '1'
-                                              label: Low
-                                              selected: false
-                                            - value: '2'
-                                              label: Medium
+                                              label: srv01-bakers
                                               selected: true
-                                            - value: '3'
-                                              label: High
+                                            - value: '2'
+                                              label: cw-framework
                                               selected: false
-                                          save_state: saved
+                                          save_state: saving
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Recipe
+                                          emphasis: faint
+                                        value:
+                                          kind: picker
+                                          label: Recipe
+                                          picker_id: meta-recipe
+                                          bare: true
+                                          value_labels:
+                                            - ddev-drupal
+                                          options:
+                                            - value: '1'
+                                              label: ddev-drupal
+                                              selected: true
+                                            - value: '2'
+                                              label: designbook
+                                              selected: false
                               - component: bb_theme:list
                                 props:
                                   layout: plain
@@ -4429,8 +4570,19 @@ scenes:
                                           value: Parent
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: BB-120
+                                          kind: picker
+                                          label: Parent
+                                          picker_id: meta-parent
+                                          bare: true
+                                          value_labels:
+                                            - BB-120
+                                          options:
+                                            - value: "1"
+                                              label: BB-120
+                                              selected: true
+                                            - value: "2"
+                                              label: BB-118
+                                              selected: false
                                     - cells:
                                         label:
                                           kind: text
@@ -4445,13 +4597,26 @@ scenes:
                                           value: Origin
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: 'GitLab #19'
+                                          kind: link
+                                          value: "GitLab #19"
+                                          url: https://gitlab.example.com/bakers/bakers/-/issues/19
+                                          external: true
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Related
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Related
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: 4 sub-tickets · 1 referenced
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:link-group
                                 props:
@@ -4488,9 +4653,20 @@ scenes:
                                       kind: doc
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Code
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Code
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: bakers/bb-142-designbook · next
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -4530,9 +4706,20 @@ scenes:
                                           value: 2 variables
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Billing
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Billing
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: Bakers Platform · project default
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -4682,8 +4869,7 @@ scenes:
                               reuses the existing comment event and property row
                               components and keeps the inspector on the
                               right.</p>
-                            clamp: true
-                            clamp_lines: 5
+                            clamp: false
                             label: Description
                   - component: bb_theme:zone
                     props:
@@ -4839,26 +5025,6 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Runner
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          mono: true
-                                          bare: true
-                                          value_labels:
-                                            - srv01-bakers
-                                          options:
-                                            - value: '1'
-                                              label: srv01-bakers
-                                              selected: true
-                                            - value: '2'
-                                              label: cw-framework
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
                                           value: Type
                                           emphasis: faint
                                         value:
@@ -4883,21 +5049,24 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Recipe
+                                          value: Priority
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Recipe
-                                          picker_id: meta-recipe
+                                          label: Priority
+                                          picker_id: meta-priority
                                           bare: true
                                           value_labels:
-                                            - ddev-drupal
+                                            - Medium
                                           options:
                                             - value: '1'
-                                              label: ddev-drupal
-                                              selected: true
+                                              label: Low
+                                              selected: false
                                             - value: '2'
-                                              label: designbook
+                                              label: Medium
+                                              selected: true
+                                            - value: '3'
+                                              label: High
                                               selected: false
                                     - cells:
                                         label:
@@ -4929,27 +5098,48 @@ scenes:
                                             - value: '3'
                                               label: ui
                                               selected: false
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Priority
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
+                                          label: Runner
+                                          picker_id: meta-conductor
+                                          mono: true
                                           bare: true
                                           value_labels:
-                                            - Medium
+                                            - srv01-bakers
                                           options:
                                             - value: '1'
-                                              label: Low
-                                              selected: false
-                                            - value: '2'
-                                              label: Medium
+                                              label: srv01-bakers
                                               selected: true
-                                            - value: '3'
-                                              label: High
+                                            - value: '2'
+                                              label: cw-framework
+                                              selected: false
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Recipe
+                                          emphasis: faint
+                                        value:
+                                          kind: picker
+                                          label: Recipe
+                                          picker_id: meta-recipe
+                                          bare: true
+                                          value_labels:
+                                            - ddev-drupal
+                                          options:
+                                            - value: '1'
+                                              label: ddev-drupal
+                                              selected: true
+                                            - value: '2'
+                                              label: designbook
                                               selected: false
                               - component: bb_theme:list
                                 props:
@@ -5008,8 +5198,19 @@ scenes:
                                           value: Parent
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: BB-120
+                                          kind: picker
+                                          label: Parent
+                                          picker_id: meta-parent
+                                          bare: true
+                                          value_labels:
+                                            - BB-120
+                                          options:
+                                            - value: "1"
+                                              label: BB-120
+                                              selected: true
+                                            - value: "2"
+                                              label: BB-118
+                                              selected: false
                                     - cells:
                                         label:
                                           kind: text
@@ -5024,13 +5225,26 @@ scenes:
                                           value: Origin
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: 'GitLab #19'
+                                          kind: link
+                                          value: "GitLab #19"
+                                          url: https://gitlab.example.com/bakers/bakers/-/issues/19
+                                          external: true
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Related
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Related
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: 4 sub-tickets · 1 referenced
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:link-group
                                 props:
@@ -5067,9 +5281,20 @@ scenes:
                                       kind: doc
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Code
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Code
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: bakers/bb-142-designbook · next
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -5109,9 +5334,20 @@ scenes:
                                           value: 2 variables
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Billing
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Billing
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: Bakers Platform · project default
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -5318,8 +5554,7 @@ scenes:
                               reuses the existing comment event and property row
                               components and keeps the inspector on the
                               right.</p>
-                            clamp: true
-                            clamp_lines: 5
+                            clamp: false
                             label: Description
                   - component: bb_theme:zone
                     props:
@@ -5475,26 +5710,6 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Runner
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          mono: true
-                                          bare: true
-                                          value_labels:
-                                            - srv01-bakers
-                                          options:
-                                            - value: '1'
-                                              label: srv01-bakers
-                                              selected: true
-                                            - value: '2'
-                                              label: cw-framework
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
                                           value: Type
                                           emphasis: faint
                                         value:
@@ -5519,21 +5734,24 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Recipe
+                                          value: Priority
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Recipe
-                                          picker_id: meta-recipe
+                                          label: Priority
+                                          picker_id: meta-priority
                                           bare: true
                                           value_labels:
-                                            - ddev-drupal
+                                            - Medium
                                           options:
                                             - value: '1'
-                                              label: ddev-drupal
-                                              selected: true
+                                              label: Low
+                                              selected: false
                                             - value: '2'
-                                              label: designbook
+                                              label: Medium
+                                              selected: true
+                                            - value: '3'
+                                              label: High
                                               selected: false
                                     - cells:
                                         label:
@@ -5565,27 +5783,48 @@ scenes:
                                             - value: '3'
                                               label: ui
                                               selected: false
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Priority
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
+                                          label: Runner
+                                          picker_id: meta-conductor
+                                          mono: true
                                           bare: true
                                           value_labels:
-                                            - Medium
+                                            - srv01-bakers
                                           options:
                                             - value: '1'
-                                              label: Low
-                                              selected: false
-                                            - value: '2'
-                                              label: Medium
+                                              label: srv01-bakers
                                               selected: true
-                                            - value: '3'
-                                              label: High
+                                            - value: '2'
+                                              label: cw-framework
+                                              selected: false
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Recipe
+                                          emphasis: faint
+                                        value:
+                                          kind: picker
+                                          label: Recipe
+                                          picker_id: meta-recipe
+                                          bare: true
+                                          value_labels:
+                                            - ddev-drupal
+                                          options:
+                                            - value: '1'
+                                              label: ddev-drupal
+                                              selected: true
+                                            - value: '2'
+                                              label: designbook
                                               selected: false
                               - component: bb_theme:list
                                 props:
@@ -5644,8 +5883,19 @@ scenes:
                                           value: Parent
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: BB-120
+                                          kind: picker
+                                          label: Parent
+                                          picker_id: meta-parent
+                                          bare: true
+                                          value_labels:
+                                            - BB-120
+                                          options:
+                                            - value: "1"
+                                              label: BB-120
+                                              selected: true
+                                            - value: "2"
+                                              label: BB-118
+                                              selected: false
                                     - cells:
                                         label:
                                           kind: text
@@ -5660,13 +5910,26 @@ scenes:
                                           value: Origin
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: 'GitLab #19'
+                                          kind: link
+                                          value: "GitLab #19"
+                                          url: https://gitlab.example.com/bakers/bakers/-/issues/19
+                                          external: true
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Related
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Related
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: 4 sub-tickets · 1 referenced
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:link-group
                                 props:
@@ -5703,9 +5966,20 @@ scenes:
                                       kind: doc
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Code
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Code
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: bakers/bb-142-designbook · next
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -5745,9 +6019,20 @@ scenes:
                                           value: 2 variables
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Billing
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Billing
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: Bakers Platform · project default
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -5890,7 +6175,6 @@ scenes:
                             gap: sm
                             columns: 1
                             direction: row
-                            align: center
                           slots:
                             content:
                               - component: bb_theme:person
@@ -5905,6 +6189,7 @@ scenes:
                                   label: submitted
                                   tone: neutral
                                   outlined: true
+                                  size: lg
                               - component: bb_theme:text
                                 props:
                                   text: today, 09:55
@@ -5925,7 +6210,6 @@ scenes:
                             gap: sm
                             columns: 1
                             direction: row
-                            align: center
                           slots:
                             content:
                               - component: bb_theme:button
@@ -5967,8 +6251,7 @@ scenes:
                               reuses the existing comment event and property row
                               components and keeps the inspector on the
                               right.</p>
-                            clamp: true
-                            clamp_lines: 5
+                            clamp: false
                             label: Description
                   - component: bb_theme:zone
                     props:
@@ -6124,26 +6407,6 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Runner
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          mono: true
-                                          bare: true
-                                          value_labels:
-                                            - srv01-bakers
-                                          options:
-                                            - value: '1'
-                                              label: srv01-bakers
-                                              selected: true
-                                            - value: '2'
-                                              label: cw-framework
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
                                           value: Type
                                           emphasis: faint
                                         value:
@@ -6168,21 +6431,24 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Recipe
+                                          value: Priority
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Recipe
-                                          picker_id: meta-recipe
+                                          label: Priority
+                                          picker_id: meta-priority
                                           bare: true
                                           value_labels:
-                                            - ddev-drupal
+                                            - Medium
                                           options:
                                             - value: '1'
-                                              label: ddev-drupal
-                                              selected: true
+                                              label: Low
+                                              selected: false
                                             - value: '2'
-                                              label: designbook
+                                              label: Medium
+                                              selected: true
+                                            - value: '3'
+                                              label: High
                                               selected: false
                                     - cells:
                                         label:
@@ -6214,27 +6480,48 @@ scenes:
                                             - value: '3'
                                               label: ui
                                               selected: false
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Priority
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
+                                          label: Runner
+                                          picker_id: meta-conductor
+                                          mono: true
                                           bare: true
                                           value_labels:
-                                            - Medium
+                                            - srv01-bakers
                                           options:
                                             - value: '1'
-                                              label: Low
-                                              selected: false
-                                            - value: '2'
-                                              label: Medium
+                                              label: srv01-bakers
                                               selected: true
-                                            - value: '3'
-                                              label: High
+                                            - value: '2'
+                                              label: cw-framework
+                                              selected: false
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Recipe
+                                          emphasis: faint
+                                        value:
+                                          kind: picker
+                                          label: Recipe
+                                          picker_id: meta-recipe
+                                          bare: true
+                                          value_labels:
+                                            - ddev-drupal
+                                          options:
+                                            - value: '1'
+                                              label: ddev-drupal
+                                              selected: true
+                                            - value: '2'
+                                              label: designbook
                                               selected: false
                               - component: bb_theme:list
                                 props:
@@ -6293,8 +6580,19 @@ scenes:
                                           value: Parent
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: BB-120
+                                          kind: picker
+                                          label: Parent
+                                          picker_id: meta-parent
+                                          bare: true
+                                          value_labels:
+                                            - BB-120
+                                          options:
+                                            - value: "1"
+                                              label: BB-120
+                                              selected: true
+                                            - value: "2"
+                                              label: BB-118
+                                              selected: false
                                     - cells:
                                         label:
                                           kind: text
@@ -6309,13 +6607,26 @@ scenes:
                                           value: Origin
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: 'GitLab #19'
+                                          kind: link
+                                          value: "GitLab #19"
+                                          url: https://gitlab.example.com/bakers/bakers/-/issues/19
+                                          external: true
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Related
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Related
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: 4 sub-tickets · 1 referenced
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:link-group
                                 props:
@@ -6352,9 +6663,20 @@ scenes:
                                       kind: doc
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Code
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Code
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: bakers/bb-142-designbook · next
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -6394,9 +6716,20 @@ scenes:
                                           value: 2 variables
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Billing
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Billing
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: Bakers Platform · project default
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -6537,7 +6870,6 @@ scenes:
                             inset: none
                             gap: none
                             columns: 3
-                            rule: true
                           slots:
                             content:
                               - component: bb_theme:stat-tile
@@ -6546,29 +6878,28 @@ scenes:
                                   value: '6'
                                   unit: runs
                                   detail: 1 failed · 1 h 54 min
-                                  source: ticket
+                                  size: kpi
                               - component: bb_theme:stat-tile
                                 props:
                                   label: AI usage
                                   value: 1.6 M
                                   unit: tokens
                                   detail: over 5 days
-                                  source: ticket
+                                  size: kpi
                               - component: bb_theme:stat-tile
                                 props:
                                   label: Time
                                   value: 3 h 40 min
                                   unit: ''
                                   detail: of 4 h estimate
-                                  source: ticket
-                        - component: bb_theme:text
+                                  size: kpi
+                        - component: bb_theme:rich-text
                           props:
-                            text: >-
-                              Delivered with MR !88 · deployed to prod with
-                              BB-150
-                            as: p
-                            size: meta
-                            tone: faint
+                            body: >-
+                              <p>Delivered with <a
+                              href="https://gitlab.example.com/bakers/bakers/-/merge_requests/88">MR
+                              !88</a> · deployed to prod with <a
+                              href="/bakers/ticket/BB-150">BB-150</a></p>
                   - component: bb_theme:zone
                     props:
                       inset: none
@@ -6591,8 +6922,7 @@ scenes:
                               reuses the existing comment event and property row
                               components and keeps the inspector on the
                               right.</p>
-                            clamp: true
-                            clamp_lines: 5
+                            clamp: false
                             label: Description
                   - component: bb_theme:zone
                     props:
@@ -6660,66 +6990,44 @@ scenes:
                                           value: Assignee
                                           emphasis: faint
                                         value:
-                                          kind: picker
-                                          label: Assignee
-                                          picker_id: meta-assignee
-                                          bare: true
-                                          value_labels:
-                                            - Maya Lindqvist
-                                          values:
-                                            - '1'
-                                          value_markups:
-                                            '1':
-                                              variant: compact
-                                              size: sm
-                                              display_name: Maya Lindqvist
-                                              initials: ML
-                                              color: running
-                                          options:
-                                            - value: '1'
-                                              label: Maya Lindqvist
-                                              selected: true
-                                            - value: '2'
-                                              label: Jonas Weber
-                                              selected: false
-                                            - value: '3'
-                                              label: Aiko Tanaka
-                                              selected: false
-                                          chevron: false
+                                          kind: text
+                                          value: Maya Lindqvist
                                     - cells:
                                         label:
                                           kind: text
                                           value: Reviewers
                                           emphasis: faint
                                         value:
-                                          kind: picker
-                                          label: Reviewers
-                                          picker_id: meta-reviewers
-                                          bare: true
-                                          multiple: true
-                                          selected_chips: true
-                                          value_labels:
-                                            - Jonas Weber
-                                          values:
-                                            - '1'
-                                          value_markups:
-                                            '1':
-                                              variant: compact
-                                              size: sm
-                                              display_name: Jonas Weber
-                                              initials: JW
-                                              color: lease
-                                          selected:
-                                            - value: '1'
-                                              label: Jonas Weber
-                                          options:
-                                            - value: '1'
-                                              label: Jonas Weber
-                                              selected: true
-                                            - value: '2'
-                                              label: Aiko Tanaka
-                                              selected: false
-                                          chevron: false
+                                          kind: text
+                                          value: Jonas Weber
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Type
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Feature
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Priority
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Medium
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Labels
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: backend, designbook
                               - component: bb_theme:list
                                 props:
                                   layout: plain
@@ -6730,120 +7038,16 @@ scenes:
                                           value: Runner
                                           emphasis: faint
                                         value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          mono: true
-                                          bare: true
-                                          value_labels:
-                                            - srv01-bakers
-                                          options:
-                                            - value: '1'
-                                              label: srv01-bakers
-                                              selected: true
-                                            - value: '2'
-                                              label: cw-framework
-                                              selected: false
-                                          chevron: false
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Type
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Type
-                                          picker_id: meta-type
-                                          bare: true
-                                          clearable: true
-                                          clear_label: No type
-                                          value_labels:
-                                            - Feature
-                                          options:
-                                            - value: '1'
-                                              label: Feature
-                                              selected: true
-                                            - value: '2'
-                                              label: Bug
-                                              selected: false
-                                            - value: '3'
-                                              label: Chore
-                                              selected: false
-                                          chevron: false
+                                          kind: mono
+                                          value: srv01-bakers
                                     - cells:
                                         label:
                                           kind: text
                                           value: Recipe
                                           emphasis: faint
                                         value:
-                                          kind: picker
-                                          label: Recipe
-                                          picker_id: meta-recipe
-                                          bare: true
-                                          value_labels:
-                                            - ddev-drupal
-                                          options:
-                                            - value: '1'
-                                              label: ddev-drupal
-                                              selected: true
-                                            - value: '2'
-                                              label: designbook
-                                              selected: false
-                                          chevron: false
-                                    - cells:
-                                        label:
                                           kind: text
-                                          value: Labels
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Labels
-                                          picker_id: meta-labels
-                                          bare: true
-                                          multiple: true
-                                          selected_chips: true
-                                          value_labels:
-                                            - backend
-                                            - designbook
-                                          selected:
-                                            - value: '1'
-                                              label: backend
-                                            - value: '2'
-                                              label: designbook
-                                          options:
-                                            - value: '1'
-                                              label: backend
-                                              selected: true
-                                            - value: '2'
-                                              label: designbook
-                                              selected: true
-                                            - value: '3'
-                                              label: ui
-                                              selected: false
-                                          chevron: false
-                                    - cells:
-                                        label:
-                                          kind: text
-                                          value: Priority
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
-                                          bare: true
-                                          value_labels:
-                                            - Medium
-                                          options:
-                                            - value: '1'
-                                              label: Low
-                                              selected: false
-                                            - value: '2'
-                                              label: Medium
-                                              selected: true
-                                            - value: '3'
-                                              label: High
-                                              selected: false
-                                          chevron: false
+                                          value: ddev-drupal
                               - component: bb_theme:list
                                 props:
                                   layout: plain
@@ -6917,13 +7121,26 @@ scenes:
                                           value: Origin
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: 'GitLab #19'
+                                          kind: link
+                                          value: "GitLab #19"
+                                          url: https://gitlab.example.com/bakers/bakers/-/issues/19
+                                          external: true
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Related
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Related
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: 4 sub-tickets · 1 referenced
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:link-group
                                 props:
@@ -6960,9 +7177,20 @@ scenes:
                                       kind: doc
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Code
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Code
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: bakers/bb-142-designbook · next
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -7002,9 +7230,20 @@ scenes:
                                           value: 2 variables
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Billing
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Billing
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: Bakers Platform · project default
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -7152,8 +7391,7 @@ scenes:
                               reuses the existing comment event and property row
                               components and keeps the inspector on the
                               right.</p>
-                            clamp: true
-                            clamp_lines: 5
+                            clamp: false
                             label: Description
                   - component: bb_theme:zone
                     props:
@@ -7349,26 +7587,6 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Runner
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          mono: true
-                                          bare: true
-                                          value_labels:
-                                            - srv01-bakers
-                                          options:
-                                            - value: '1'
-                                              label: srv01-bakers
-                                              selected: true
-                                            - value: '2'
-                                              label: cw-framework
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
                                           value: Type
                                           emphasis: faint
                                         value:
@@ -7393,21 +7611,24 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Recipe
+                                          value: Priority
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Recipe
-                                          picker_id: meta-recipe
+                                          label: Priority
+                                          picker_id: meta-priority
                                           bare: true
                                           value_labels:
-                                            - ddev-drupal
+                                            - Medium
                                           options:
                                             - value: '1'
-                                              label: ddev-drupal
-                                              selected: true
+                                              label: Low
+                                              selected: false
                                             - value: '2'
-                                              label: designbook
+                                              label: Medium
+                                              selected: true
+                                            - value: '3'
+                                              label: High
                                               selected: false
                                     - cells:
                                         label:
@@ -7439,27 +7660,48 @@ scenes:
                                             - value: '3'
                                               label: ui
                                               selected: false
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Priority
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
+                                          label: Runner
+                                          picker_id: meta-conductor
+                                          mono: true
                                           bare: true
                                           value_labels:
-                                            - Medium
+                                            - srv01-bakers
                                           options:
                                             - value: '1'
-                                              label: Low
-                                              selected: false
-                                            - value: '2'
-                                              label: Medium
+                                              label: srv01-bakers
                                               selected: true
-                                            - value: '3'
-                                              label: High
+                                            - value: '2'
+                                              label: cw-framework
+                                              selected: false
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Recipe
+                                          emphasis: faint
+                                        value:
+                                          kind: picker
+                                          label: Recipe
+                                          picker_id: meta-recipe
+                                          bare: true
+                                          value_labels:
+                                            - ddev-drupal
+                                          options:
+                                            - value: '1'
+                                              label: ddev-drupal
+                                              selected: true
+                                            - value: '2'
+                                              label: designbook
                                               selected: false
                               - component: bb_theme:list
                                 props:
@@ -7518,8 +7760,19 @@ scenes:
                                           value: Parent
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: BB-120
+                                          kind: picker
+                                          label: Parent
+                                          picker_id: meta-parent
+                                          bare: true
+                                          value_labels:
+                                            - BB-120
+                                          options:
+                                            - value: "1"
+                                              label: BB-120
+                                              selected: true
+                                            - value: "2"
+                                              label: BB-118
+                                              selected: false
                                     - cells:
                                         label:
                                           kind: text
@@ -7534,13 +7787,26 @@ scenes:
                                           value: Origin
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: 'GitLab #19'
+                                          kind: link
+                                          value: "GitLab #19"
+                                          url: https://gitlab.example.com/bakers/bakers/-/issues/19
+                                          external: true
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Related
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Related
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: 4 sub-tickets · 1 referenced
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:link-group
                                 props:
@@ -7577,9 +7843,20 @@ scenes:
                                       kind: doc
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Code
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Code
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: bakers/bb-142-designbook · next
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -7619,9 +7896,20 @@ scenes:
                                           value: 2 variables
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Billing
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Billing
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: Bakers Platform · project default
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -7717,6 +8005,7 @@ scenes:
                             tone: neutral
                             icon: snowflake
                             outlined: true
+                            size: lg
                         - component: bb_theme:text
                           props:
                             text: 20 min ago
@@ -7782,8 +8071,7 @@ scenes:
                               reuses the existing comment event and property row
                               components and keeps the inspector on the
                               right.</p>
-                            clamp: true
-                            clamp_lines: 5
+                            clamp: false
                             label: Description
                   - component: bb_theme:zone
                     props:
@@ -7939,26 +8227,6 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Runner
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          mono: true
-                                          bare: true
-                                          value_labels:
-                                            - srv01-bakers
-                                          options:
-                                            - value: '1'
-                                              label: srv01-bakers
-                                              selected: true
-                                            - value: '2'
-                                              label: cw-framework
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
                                           value: Type
                                           emphasis: faint
                                         value:
@@ -7983,21 +8251,24 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Recipe
+                                          value: Priority
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Recipe
-                                          picker_id: meta-recipe
+                                          label: Priority
+                                          picker_id: meta-priority
                                           bare: true
                                           value_labels:
-                                            - ddev-drupal
+                                            - Medium
                                           options:
                                             - value: '1'
-                                              label: ddev-drupal
-                                              selected: true
+                                              label: Low
+                                              selected: false
                                             - value: '2'
-                                              label: designbook
+                                              label: Medium
+                                              selected: true
+                                            - value: '3'
+                                              label: High
                                               selected: false
                                     - cells:
                                         label:
@@ -8029,27 +8300,48 @@ scenes:
                                             - value: '3'
                                               label: ui
                                               selected: false
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Priority
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
+                                          label: Runner
+                                          picker_id: meta-conductor
+                                          mono: true
                                           bare: true
                                           value_labels:
-                                            - Medium
+                                            - srv01-bakers
                                           options:
                                             - value: '1'
-                                              label: Low
-                                              selected: false
-                                            - value: '2'
-                                              label: Medium
+                                              label: srv01-bakers
                                               selected: true
-                                            - value: '3'
-                                              label: High
+                                            - value: '2'
+                                              label: cw-framework
+                                              selected: false
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Recipe
+                                          emphasis: faint
+                                        value:
+                                          kind: picker
+                                          label: Recipe
+                                          picker_id: meta-recipe
+                                          bare: true
+                                          value_labels:
+                                            - ddev-drupal
+                                          options:
+                                            - value: '1'
+                                              label: ddev-drupal
+                                              selected: true
+                                            - value: '2'
+                                              label: designbook
                                               selected: false
                               - component: bb_theme:list
                                 props:
@@ -8108,8 +8400,19 @@ scenes:
                                           value: Parent
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: BB-120
+                                          kind: picker
+                                          label: Parent
+                                          picker_id: meta-parent
+                                          bare: true
+                                          value_labels:
+                                            - BB-120
+                                          options:
+                                            - value: "1"
+                                              label: BB-120
+                                              selected: true
+                                            - value: "2"
+                                              label: BB-118
+                                              selected: false
                                     - cells:
                                         label:
                                           kind: text
@@ -8124,13 +8427,26 @@ scenes:
                                           value: Origin
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: 'GitLab #19'
+                                          kind: link
+                                          value: "GitLab #19"
+                                          url: https://gitlab.example.com/bakers/bakers/-/issues/19
+                                          external: true
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Related
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Related
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: 4 sub-tickets · 1 referenced
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:link-group
                                 props:
@@ -8167,9 +8483,20 @@ scenes:
                                       kind: doc
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Code
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Code
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: bakers/bb-142-designbook · next
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -8209,9 +8536,20 @@ scenes:
                                           value: 2 variables
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Billing
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Billing
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: Bakers Platform · project default
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -8307,6 +8645,7 @@ scenes:
                             tone: neutral
                             icon: snowflake
                             outlined: true
+                            size: lg
                         - component: bb_theme:text
                           props:
                             text: 20 min ago
@@ -8378,8 +8717,7 @@ scenes:
                               reuses the existing comment event and property row
                               components and keeps the inspector on the
                               right.</p>
-                            clamp: true
-                            clamp_lines: 5
+                            clamp: false
                             label: Description
                   - component: bb_theme:zone
                     props:
@@ -8575,26 +8913,6 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Runner
-                                          emphasis: faint
-                                        value:
-                                          kind: picker
-                                          label: Runner
-                                          picker_id: meta-conductor
-                                          mono: true
-                                          bare: true
-                                          value_labels:
-                                            - srv01-bakers
-                                          options:
-                                            - value: '1'
-                                              label: srv01-bakers
-                                              selected: true
-                                            - value: '2'
-                                              label: cw-framework
-                                              selected: false
-                                    - cells:
-                                        label:
-                                          kind: text
                                           value: Type
                                           emphasis: faint
                                         value:
@@ -8619,21 +8937,24 @@ scenes:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Recipe
+                                          value: Priority
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Recipe
-                                          picker_id: meta-recipe
+                                          label: Priority
+                                          picker_id: meta-priority
                                           bare: true
                                           value_labels:
-                                            - ddev-drupal
+                                            - Medium
                                           options:
                                             - value: '1'
-                                              label: ddev-drupal
-                                              selected: true
+                                              label: Low
+                                              selected: false
                                             - value: '2'
-                                              label: designbook
+                                              label: Medium
+                                              selected: true
+                                            - value: '3'
+                                              label: High
                                               selected: false
                                     - cells:
                                         label:
@@ -8665,27 +8986,48 @@ scenes:
                                             - value: '3'
                                               label: ui
                                               selected: false
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  items:
                                     - cells:
                                         label:
                                           kind: text
-                                          value: Priority
+                                          value: Runner
                                           emphasis: faint
                                         value:
                                           kind: picker
-                                          label: Priority
-                                          picker_id: meta-priority
+                                          label: Runner
+                                          picker_id: meta-conductor
+                                          mono: true
                                           bare: true
                                           value_labels:
-                                            - Medium
+                                            - srv01-bakers
                                           options:
                                             - value: '1'
-                                              label: Low
-                                              selected: false
-                                            - value: '2'
-                                              label: Medium
+                                              label: srv01-bakers
                                               selected: true
-                                            - value: '3'
-                                              label: High
+                                            - value: '2'
+                                              label: cw-framework
+                                              selected: false
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Recipe
+                                          emphasis: faint
+                                        value:
+                                          kind: picker
+                                          label: Recipe
+                                          picker_id: meta-recipe
+                                          bare: true
+                                          value_labels:
+                                            - ddev-drupal
+                                          options:
+                                            - value: '1'
+                                              label: ddev-drupal
+                                              selected: true
+                                            - value: '2'
+                                              label: designbook
                                               selected: false
                               - component: bb_theme:list
                                 props:
@@ -8744,8 +9086,19 @@ scenes:
                                           value: Parent
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: BB-120
+                                          kind: picker
+                                          label: Parent
+                                          picker_id: meta-parent
+                                          bare: true
+                                          value_labels:
+                                            - BB-120
+                                          options:
+                                            - value: "1"
+                                              label: BB-120
+                                              selected: true
+                                            - value: "2"
+                                              label: BB-118
+                                              selected: false
                                     - cells:
                                         label:
                                           kind: text
@@ -8760,13 +9113,26 @@ scenes:
                                           value: Origin
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: 'GitLab #19'
+                                          kind: link
+                                          value: "GitLab #19"
+                                          url: https://gitlab.example.com/bakers/bakers/-/issues/19
+                                          external: true
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Related
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Related
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: 4 sub-tickets · 1 referenced
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:link-group
                                 props:
@@ -8803,9 +9169,20 @@ scenes:
                                       kind: doc
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Code
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Code
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: bakers/bb-142-designbook · next
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
@@ -8845,9 +9222,20 @@ scenes:
                                           value: 2 variables
                         - component: bb_theme:collapsible
                           props:
-                            open: true
+                            open: false
                           slots:
-                            label: Billing
+                            label:
+                              - component: bb_theme:text
+                                props:
+                                  text: Billing
+                                  as: span
+                                  tone: strong
+                              - component: bb_theme:text
+                                props:
+                                  text: Bakers Platform · project default
+                                  as: span
+                                  size: meta
+                                  tone: faint
                             content:
                               - component: bb_theme:list
                                 props:
