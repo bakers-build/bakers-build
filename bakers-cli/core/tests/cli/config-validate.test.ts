@@ -158,6 +158,24 @@ export default {
     expect(problems.find((p) => p.key === 'lease_seconds')?.line).toBe(6);
   });
 
+  it('checks the object a function export returns, env() values at load', () => {
+    const problems = checkConfigText(
+      'project',
+      `export default ({ env }) => ({
+  project: { name: 'demo' },
+  lease_seconds: 0,
+  server: { use: 'x', with: { token: env('TOKEN') } },
+});`,
+    );
+    expect(codes(problems)).toEqual([
+      'invalid_value lease_seconds',
+      'not_checked server.with.token',
+    ]);
+    expect(problems.find((p) => p.key === 'server.with.token')?.message).toBe(
+      'value is computed; it is checked when the runner loads the file',
+    );
+  });
+
   it('treats a spread in an object as not checked instead of missing keys', () => {
     expect(
       codes(

@@ -11,6 +11,7 @@ import {
   type BbCommandHost,
   type BbCommandPlugin,
   type CommandDescriptor,
+  hideEnvValues,
   resolveCliVersion,
   resolveConfigPath,
   resolveModuleEslintStyle,
@@ -314,7 +315,7 @@ export async function runHost(
       if (!process.exitCode) process.exitCode = 1;
       return;
     }
-    process.stderr.write(`${e.message ?? String(err)}\n`);
+    process.stderr.write(hideEnvValues(`${e.message ?? String(err)}\n`));
     if (!process.exitCode) process.exitCode = 1;
   }
 }

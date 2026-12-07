@@ -384,6 +384,17 @@ describe('offline configuration inventory', () => {
     expect(inspection.properties.has('fake')).toBe(false);
   });
 
+  it('reads the object a function export returns, with env() values computed', () => {
+    const text =
+      "export default ({ env }) => ({ project: { name: 'demo' }, server: { with: { token: env('TOKEN') } } });";
+    const inspection = core.inspectConfigSource(text);
+    expect(inspection.shape).toBe('object');
+    expect(inspection.properties.get('project.name')?.value).toBe('demo');
+    expect(
+      inspection.properties.get('server.with.token')?.staticallyDetermined,
+    ).toBe(false);
+  });
+
   it('does not treat strings, comments or computed spreads as known exported values', () => {
     const text =
       "const note = 'export default { machine_id: 7 }'; export default { machine_id: 'host', ...process.env.OVERRIDE };";
