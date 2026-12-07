@@ -136,6 +136,38 @@ final class AddonMessagePanelTest extends KernelTestBase {
   }
 
   /**
+   * A message form posts to the card it was built in, not the page below.
+   *
+   * The card arrives as a fragment over the ticket page; a form posting to the
+   * document URL would reach the ticket page, which never builds this form.
+   */
+  public function testMessageFormPostsToTheCardItWasBuiltIn(): void {
+    $this->storeAddon([
+      'name' => 'links',
+      'version' => '1.0.0',
+      'contract' => 2,
+      'label' => 'Links',
+      'messages' => [
+        'login' => [
+          'label' => 'Log in to the preview',
+          'access' => 'view',
+          'input' => ['type' => 'object', 'properties' => ['user' => ['type' => 'string', 'enum' => ['lead']]]],
+        ],
+      ],
+    ], [$this->conductor]);
+    $request = Request::create('/bakers/ticket/bb-1/addons/links', 'GET', [
+      '_wrapper_format' => 'drupal_htmx',
+      'ajax_page_state' => ['theme' => 'bb_theme'],
+    ]);
+    $request->setSession(new Session(new MockArraySessionStorage()));
+    $this->container->get('request_stack')->push($request);
+
+    $form = (new Crawler($this->renderOverlay($this->guest, 'links')))->filter('form');
+    self::assertCount(1, $form);
+    self::assertSame('/bakers/ticket/bb-1/addons/links', $form->attr('data-hx-post'));
+  }
+
+  /**
    * An `update` message is not offered to, and refused for, a view-only guest.
    *
    * Replaces the deleted AddonOverlayTest's guest-vs-Reap coverage for

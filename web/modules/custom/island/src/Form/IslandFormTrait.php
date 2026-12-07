@@ -6,6 +6,7 @@ namespace Drupal\island\Form;
 
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Htmx\Htmx;
+use Drupal\Core\Url;
 use Drupal\island\IslandHostResolver;
 use Drupal\island\IslandInterface;
 use Drupal\island\IslandPluginManagerInterface;
@@ -45,14 +46,20 @@ trait IslandFormTrait {
   /**
    * Attaches the island HTMX wiring to the form.
    *
-   * The form posts back to its own URL, negotiates fragments with the core
-   * HTMX integration and swaps the island wrapper out-of-band.
+   * The form posts back to the URL it was built on, negotiates fragments
+   * with the core HTMX integration and swaps the island wrapper out-of-band.
+   * That URL is the request path, as for IslandPluginBase::action(): a form
+   * built in a fragment (a card over a page) would otherwise post to the
+   * document below, which never builds it.
    */
   protected function attachIslandHtmx(array &$form, FormStateInterface $form_state): void {
     [$island, $host] = $this->resolveIsland($form_state);
     $wrapper_id = $island->getHtmlId($host->hostId());
+    $request = $this->getRequest();
+    $query = $request->query->all();
+    unset($query['ajax_page_state'], $query['_wrapper_format']);
     (new Htmx())
-      ->post()
+      ->post(Url::fromUri('base:' . ltrim(rawurldecode($request->getPathInfo()), '/'), ['query' => $query]))
       ->onlyMainContent()
       ->select('#' . $wrapper_id)
       ->target('#' . $wrapper_id)
