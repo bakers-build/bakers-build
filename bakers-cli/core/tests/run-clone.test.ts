@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -214,6 +215,32 @@ it("sets a previous run's uncommitted work aside when its tip cannot be transfer
   );
 });
 
+it("holds a previous run's uncommitted work that cannot be set aside until the work tree is clean", async () => {
+  const { workspace, gitDir, create, run } = fixture();
+  create();
+  mkdirSync(join(workspace, '.bakers'));
+  writeFileSync(join(workspace, '.bakers/planted'), 'x');
+  run('add', '-A');
+  run('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'planted');
+  writeFileSync(join(workspace, 'file'), 'edited');
+  writeFileSync(`${gitDir}.set-aside`, 'in the way');
+
+  let error: unknown;
+  try {
+    create();
+  } catch (err) {
+    error = err;
+  }
+
+  expect(isDispatchBlocked(error)).toBe(true);
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+  const { recheck } = error as DispatchBlocked;
+  expect(await recheck()).toBe(false);
+  run('checkout', '--', 'file');
+  rmSync(join(workspace, '.bakers'), { recursive: true });
+  expect(await recheck()).toBe(true);
+});
+
 it('does not write through a symlink the previous run planted over a tracked directory', () => {
   const { root, workspace, create } = fixture();
   create();
@@ -356,6 +383,29 @@ it("carries a linked worktree's uncommitted work into the run clone", () => {
     'D dir/tracked\n M file\n?? .ddev/config.local.yaml\n?? recipes/README.txt',
   );
   expect(readdirSync(`${gitDir}.set-aside`)).toEqual([]);
+});
+
+it('gives a linked worktree its uncommitted work back when a retry follows a failed refresh', () => {
+  const { parent, workspace, gitDir, create } = fixture();
+  git(parent, 'worktree', 'add', '-q', workspace, 'ticket');
+  dirty(workspace);
+  // The reset cannot recreate dir/tracked: a site hardened the directory.
+  chmodSync(join(workspace, 'dir'), 0o555);
+  expect(() => create()).toThrow();
+  chmodSync(join(workspace, 'dir'), 0o755);
+
+  create();
+
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+  expect(readFileSync(join(workspace, '.ddev/config.local.yaml'), 'utf8')).toBe(
+    'ddev',
+  );
+  expect(readFileSync(join(workspace, 'recipes/README.txt'), 'utf8')).toBe(
+    'scaffold',
+  );
+  expect(existsSync(join(workspace, 'dir/tracked'))).toBe(false);
+  expect(readdirSync(`${gitDir}.set-aside`)).toEqual([]);
+  expect(existsSync(`${gitDir}.pending.json`)).toBe(false);
 });
 
 it('holds a linked worktree whose uncommitted work cannot be set aside, names its files and keeps it untouched', async () => {

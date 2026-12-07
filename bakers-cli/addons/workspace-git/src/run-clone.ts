@@ -77,7 +77,18 @@ export function leaveRunClone(workspace: string): SetAside | undefined {
         stdio: ['ignore', 'pipe', 'pipe'],
       }).trim(),
   );
-  if (removeRunCloneWorkspace(workspace) !== 'removed')
-    throw new Error(`run clone: ${workspace} could not be removed`);
+  const kept = setAside
+    ? `; its uncommitted work is kept in ${setAside.dir}`
+    : '';
+  let removed: WorktreeTeardown | undefined;
+  try {
+    removed = removeRunCloneWorkspace(workspace);
+  } catch (err) {
+    throw new Error(
+      `run clone: ${workspace} could not be removed (${(err as Error).message})${kept}`,
+    );
+  }
+  if (removed !== 'removed')
+    throw new Error(`run clone: ${workspace} could not be removed${kept}`);
   return setAside;
 }

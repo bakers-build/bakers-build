@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   cpSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -350,7 +351,12 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   // its uncommitted work, so it is set aside and put back after it, and the
   // parent would keep a stale worktree entry.
   const link = join(workspace, '.git');
-  let setAside: SetAside | undefined;
+  // An earlier attempt set the work aside and removed the link, then failed:
+  // without this record a retry would no longer see a linked worktree.
+  const pending = `${gitDir}.pending.json`;
+  let setAside: SetAside | undefined = existsSync(pending)
+    ? JSON.parse(readFileSync(pending, 'utf8'))
+    : undefined;
   if (lstatSync(link, { throwIfNoEntry: false })?.isFile()) {
     const admin = readFileSync(link, 'utf8')
       .replace(/^gitdir: /, '')
@@ -366,6 +372,10 @@ export function createRunClone(options: RunCloneOptions): RunClone {
         !lstatSync(link, { throwIfNoEntry: false })?.isFile() ||
         !git(['status', '--porcelain'], workspace),
     );
+    if (setAside) {
+      mkdirSync(dirname(pending), { recursive: true });
+      writeFileSync(pending, JSON.stringify(setAside));
+    }
     rmSync(admin, { recursive: true, force: true });
     rmSync(link);
   }
@@ -489,11 +499,14 @@ export function createRunClone(options: RunCloneOptions): RunClone {
     stash = stashChanges(tree, base, gitDir);
   else if (previous) {
     tree('read-tree', 'HEAD');
+    const gitArgs = ['--git-dir', gitDir, '--work-tree', workspace];
     leftOver = setAsideChanges(
       workspace,
-      ['--git-dir', gitDir, '--work-tree', workspace],
+      gitArgs,
       gitDir,
-      () => !lstatSync(workspace, { throwIfNoEntry: false }),
+      () =>
+        !lstatSync(workspace, { throwIfNoEntry: false }) ||
+        !tryGit([...gitArgs, '-C', workspace, 'status', '--porcelain'])?.trim(),
     );
   }
   // Index first, so reset rewrites only tracked files; untracked and ignored ones stay.
@@ -508,6 +521,7 @@ export function createRunClone(options: RunCloneOptions): RunClone {
       );
     }
     rmSync(setAside.dir, { recursive: true, force: true });
+    rmSync(pending, { force: true });
   }
   const record: RunClone = {
     gitDir,
