@@ -120,7 +120,7 @@ Then('an ordinary form saves only on Save through HTMX after each replacement', 
       ${saved ? `<div id="messages-status" data-drupal-messages>${saved}</div>` : ''}
       <label>Colour<select name="colour"><option${choice === 'red' ? ' selected' : ''}>red</option><option${choice === 'blue' ? ' selected' : ''}>blue</option></select></label>
       <input name="unrelated" value="preserved"><button type="submit" name="op" value="save">Save</button>
-      <span role="alert" hidden data-form-save-status></span></form>`;
+      </form>`;
     await page.route('**/save-preferences-fixture', async route => {
         const data = new URLSearchParams(route.request().postData()!);
         submissions.push(data);

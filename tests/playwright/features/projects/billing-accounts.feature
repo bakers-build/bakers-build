@@ -40,8 +40,10 @@ Feature: Managing a project's billing accounts
     Then the billing account "Ledger retainer" no longer shows external ID "<b>evil</b>"
     When I make "Ledger retainer" the default billing account
     Then the billing account "Ledger retainer" is the default without Archive
+    And a toast confirms "Default billing account changed. Existing bookings keep their account."
     When I archive the billing account "Ledger editor"
     Then the archived billing account "Ledger editor" is still listed
+    And a toast confirms "Billing account archived. Existing bookings keep their account; its tickets use the inherited account."
 
   Scenario: An editor picks a project type and the dialog shows only its fields
     Given a fresh project "Ledger types" set up like "Time capture"

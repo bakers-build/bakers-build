@@ -30,9 +30,11 @@ Feature: A template schedules its own tickets
     Then the trigger "Monthly on day 28 at 07:15 (Europe/Berlin)" is listed as "Enabled"
     When I "Pause" the trigger "Monthly on day 28 at 07:15 (Europe/Berlin)"
     Then the trigger "Monthly on day 28 at 07:15 (Europe/Berlin)" is listed as "Paused"
+    And a toast confirms "The trigger has been paused."
     And the trigger "Monthly on day 28 at 07:15 (Europe/Berlin)" has no next run
     When I "Resume" the trigger "Monthly on day 28 at 07:15 (Europe/Berlin)"
     Then the trigger "Monthly on day 28 at 07:15 (Europe/Berlin)" is listed as "Enabled"
+    And a toast confirms "The trigger has been resumed."
 
   Scenario: A guest gets no trigger action
     Given I am logged in as the account "north-guest"

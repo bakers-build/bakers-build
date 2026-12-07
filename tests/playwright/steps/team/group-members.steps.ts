@@ -304,9 +304,8 @@ Then(
 );
 
 /**
- * FOCUS AND ANNOUNCEMENTS after a members action (spec focus table). The
- * server names the target with `data-members-focus`; these steps assert the
- * observable result, the focused element and the live region text.
+ * FOCUS after a members action (spec focus table). The server names the
+ * target with `data-island-focus`; these steps assert the focused element.
  */
 Then('the role control of the member {string} has focus', async ({ page }, value: string) => {
   await expect(page.locator(`#members-role-${uidOf(value)}`)).toBeFocused();
@@ -327,11 +326,6 @@ Then('Add member has focus', async ({ page }) => {
 
 Then('the add dialog is open', async ({ page }) => {
   await expect(page.locator(ADD_DIALOG)).toBeVisible({ timeout: 20000 });
-});
-
-// `Drupal.announce()` writes into core's one live region after a short delay.
-Then('the screen reader hears {string}', async ({ page }, text: string) => {
-  await expect(page.locator('#drupal-live-announce')).toContainText(text);
 });
 
 When('I move focus to the remove control of the member {string}', async ({ page }, value: string) => {
