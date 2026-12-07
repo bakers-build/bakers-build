@@ -61,8 +61,10 @@ hooks: {
 ```
 
 ```sh
-# .bakers/provision.sh link login; DDEV sets the site URL for drush in the web container.
-ddev exec --raw -- drush uli --name "$BAKERS_LINK_USER" ${BAKERS_LINK_PATH:+"$BAKERS_LINK_PATH"}
+# `link login` in this repository's .bakers/provision.sh, abridged: `base` prints the site's
+# primary URL from `ddev describe -j`, starting a stopped site first.
+uri="$(base)"
+ddev exec --raw -- drush uli --name "$BAKERS_LINK_USER" --uri "$uri" ${BAKERS_LINK_PATH:+"$BAKERS_LINK_PATH"}
 ```
 
 This repository protects `.bakers`, `.github`, `.ddev` and the `.git` placeholder through
