@@ -48,6 +48,17 @@ export function linkInput(def: LinkDefinition): MessageInput {
   };
 }
 
+/** Output for an error: every http(s) URL cut to its origin, as a URL can carry a token. */
+function redacted(output: string): string {
+  return output.replace(/https?:\/\/[^\s"'<>]+/gi, (found) => {
+    try {
+      return `${new URL(found).origin}/…`;
+    } catch {
+      return 'URL…';
+    }
+  });
+}
+
 function lastUrl(output: string): string | undefined {
   for (const line of output.split('\n').reverse()) {
     try {
@@ -74,8 +85,9 @@ export async function runLink(
       `link ${key}: invalid arguments: ${valid.errors.join('; ')}`,
     );
   const env = envFor(ctx.worktreePath, ctx.isolates);
-  for (const [name, value] of Object.entries(args))
-    env[`BAKERS_LINK_${name.toUpperCase()}`] = String(value);
+  // Every declared arg is set, so an absent one cannot inherit a stale value.
+  for (const name of Object.keys(def.args ?? {}))
+    env[`BAKERS_LINK_${name.toUpperCase()}`] = String(args[name] ?? '');
   const { exitCode, output } = await shell(
     def.command,
     ctx.worktreePath,
@@ -84,10 +96,11 @@ export async function runLink(
     env,
   );
   if (exitCode !== 0)
-    throw new Error(`link ${key}: exit ${exitCode}\n${output}`);
+    throw new Error(`link ${key}: exit ${exitCode}\n${redacted(output)}`);
   // shortcut: stdout and stderr arrive interleaved, so a URL on stderr counts too; split them if a command prints one there.
   const url = lastUrl(output);
-  if (!url) throw new Error(`link ${key}: no URL in the output\n${output}`);
+  if (!url)
+    throw new Error(`link ${key}: no URL in the output\n${redacted(output)}`);
   return (
     (await ctx.resolve({ url, worktreePath: ctx.worktreePath })) ?? {
       url,

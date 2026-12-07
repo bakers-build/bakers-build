@@ -80,6 +80,77 @@ describe('runLink', () => {
     ).resolves.toEqual({ url: 'https://site.test/u/lead/x', shared: false });
   });
 
+  it.each([
+    ['/a;touch $MARKER'],
+    ['/$(touch $MARKER)'],
+    ['/`touch $MARKER`'],
+  ])('keeps %s literal, never as shell text', async (template) => {
+    const c = await ctx();
+    const marker = join(c.worktreePath, 'pwned');
+    const path = template.replaceAll('$MARKER', marker);
+    const out = await runLink(
+      login('echo "https://site.test$BAKERS_LINK_PATH"'),
+      'login',
+      { user: 'lead', path },
+      c,
+    );
+    expect(out.url).toBe(`https://site.test${path}`);
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
+  });
+
+  it('sets an absent optional arg empty, not from the conductor env', async () => {
+    vi.stubEnv('BAKERS_LINK_PATH', '/stale');
+    try {
+      await expect(
+        runLink(
+          login('echo "https://site.test/[$BAKERS_LINK_PATH]"'),
+          'login',
+          { user: 'lead' },
+          await ctx(),
+        ),
+      ).resolves.toEqual({ url: 'https://site.test/[]', shared: false });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each([
+    [
+      'echo "see https://host.example/login?token=SECRET now"; exit 3',
+      /exit 3/,
+    ],
+    ['echo "ftp://x https://host.example/a?t=SECRET."', /no URL/],
+  ])('redacts URLs in the error of %j', async (command, message) => {
+    const err = await runLink(
+      login(command),
+      'login',
+      { user: 'lead' },
+      await ctx(),
+    ).catch((e: Error) => e.message);
+    expect(err).toMatch(message);
+    expect(err).toContain('https://host.example/…');
+    expect(err).not.toContain('SECRET');
+  });
+
+  it('redacts URLs in the error of a timeout', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const running = runLink(
+        login('echo "https://host.example/a?t=SECRET"; sleep 60'),
+        'login',
+        { user: 'lead' },
+        await ctx(),
+      ).catch((e: Error) => e.message);
+      await vi.advanceTimersByTimeAsync(LINK_TIMEOUT_MS);
+      const err = await running;
+      expect(err).toMatch(/killed/);
+      expect(err).toContain('https://host.example/…');
+      expect(err).not.toContain('SECRET');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('returns what resolve rewrites', async () => {
     const resolve = vi.fn(async () => ({
       url: 'https://t.example/u',
