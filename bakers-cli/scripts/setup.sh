@@ -5,7 +5,7 @@
 # worktree prerequisite. Idempotent: safe to re-run. Steps:
 #   1. prereq check (pnpm, node >= 20.19)
 #   2. install conductor dependencies
-#   3. build conductor + workspace plugins
+#   3. build every workspace package (pnpm -r, dependency order)
 #   4. repo-root node_modules resolution farm (so .bakers/project.config.js
 #      resolves its bare @bakers-build/* and @dropsh/* imports)
 #   5. ~/.local/bin/bakers PATH shim (test-workspace-aware)
@@ -61,47 +61,12 @@ fi
 echo "==> Installing conductor dependencies"
 ( cd "$CONDUCTOR_DIR" && pnpm install --config.minimumReleaseAge=0 )
 
-# --- 3. build packages (core → conductor → addons → ui → bakers) ---------------
-# `bakers-cli/bin/bakers` runs the compiled @bakers-build/conductor dist, and
-# .bakers/project.config.js resolves the workspace packages whose exports point
-# at dist/src. BB-215 reorg: the workspace is `core` (kernel) + `addons/*`
-# (mountables) + `host` (CLI) + `conductor` (run engine). Invoke tsc directly (not
-# `pnpm run build`) to stay fresh-tree-safe, same as the worktree `after_create` hook.
-#
-# ORDER MATTERS — it is the BB-224 layered dependency DAG, each step emitting
-# the .d.ts the next one consumes:
-#   1. `core`       the surface-agnostic kernel (no @bakers-build/* edge);
-#   2. `conductor`  the run engine, which OWNS the conductor-surface contract
-#                   (`@bakers-build/conductor/contract`) every conductor-surface addon
-#                   imports — so it MUST precede the addons (this is the flip
-#                   BB-224 introduced; the addons used to build before it);
-#   3. `addons/*`   with `workspace-git` forced first, because `addon-herdr`
-#                   takes `loadInstructions` from it (the one permitted
-#                   addon→addon edge);
-#   4. `ui`         imports `@bakers-build/addon-herdr`;
-#   5. `host`       the leaf sink — imports `@bakers-build/ui/preset` + every addon.
-echo "==> Building @bakers-build/core"
-( cd "$CONDUCTOR_DIR" && node_modules/.bin/tsc -p core/tsconfig.json )
-
-echo "==> Building @bakers-build/conductor (owns the conductor-surface contract)"
-( cd "$CONDUCTOR_DIR" && node_modules/.bin/tsc -p conductor/tsconfig.json )
-
-echo "==> Building addons"
-ORDERED_ADDONS="workspace-git"
-for addon_dir in "$CONDUCTOR_DIR"/addons/*/; do
-  name=$(basename "$addon_dir")
-  case " $ORDERED_ADDONS " in *" $name "*) continue ;; esac
-  ORDERED_ADDONS="$ORDERED_ADDONS $name"
-done
-for name in $ORDERED_ADDONS; do
-  [ -f "$CONDUCTOR_DIR/addons/$name/tsconfig.json" ] || continue
-  echo "    - $name"
-  ( cd "$CONDUCTOR_DIR" && node_modules/.bin/tsc -p "addons/$name/tsconfig.json" )
-done
-
-echo "==> Building @bakers-build/ui + @bakers-build/bakers"
-( cd "$CONDUCTOR_DIR" && node_modules/.bin/tsc -p ui/tsconfig.json )
-( cd "$CONDUCTOR_DIR" && node_modules/.bin/tsc -p host/tsconfig.json )
+# --- 3. build every workspace package -----------------------------------------
+# `bakers-cli/bin/bakers` runs the compiled dist, and .bakers/project.config.js
+# resolves the workspace packages whose exports point at dist/src. `pnpm -r` builds
+# in workspace-dependency order, so a new package or edge needs no change here.
+echo "==> Building every workspace package (pnpm -r, dependency order)"
+( cd "$CONDUCTOR_DIR" && pnpm -r run build )
 
 # --- 4. resolution farm -------------------------------------------------------
 # Node ESM resolves the bare imports in .bakers/project.config.js by walking UP
@@ -111,7 +76,7 @@ echo "==> Building @bakers-build/ui + @bakers-build/bakers"
 # its REAL package.json name (not a directory-derived one — @bakers-build/ui lives in
 # addons/ but is NOT @bakers-build/addon-ui).
 echo "==> Creating repo-root node_modules resolution farm"
-mkdir -p "$REPO_ROOT/node_modules/@bakers-ai" "$REPO_ROOT/node_modules/@dropsh"
+mkdir -p "$REPO_ROOT/node_modules/@bakers-build" "$REPO_ROOT/node_modules/@dropsh"
 
 link_pkg() {
   # $1 = absolute package dir holding package.json
