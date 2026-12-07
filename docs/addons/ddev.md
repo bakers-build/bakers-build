@@ -42,6 +42,29 @@ Commands in the web container go through the runner's [`provision_exec`](/config
 hooks: { provision_exec: { phpcs: 'bash .bakers/provision.sh exec phpcs' } },
 ```
 
+A test persona's one-time login is a project [link](/configuration/project/links), opened from the ticket:
+
+```js
+hooks: {
+  links: {
+    login: {
+      command: 'bash .bakers/provision.sh link login',
+      description: 'Log in as a test persona',
+      secret: true,
+      args: {
+        user: { enum: { 'north-lead': 'Northside lead', 'north-guest': 'Northside guest' } },
+        path: { pattern: '^/', optional: true },
+      },
+    },
+  },
+},
+```
+
+```sh
+# .bakers/provision.sh link login; DDEV sets the site URL for drush in the web container.
+ddev exec --raw -- drush uli --name "$BAKERS_LINK_USER" ${BAKERS_LINK_PATH:+"$BAKERS_LINK_PATH"}
+```
+
 This repository protects `.bakers`, `.github`, `.ddev` and the `.git` placeholder through
 `.ddev/docker-compose.protection.yaml`. See
 [DDEV protection](/provision/security/shared-settings#ddev-tool-protection).
