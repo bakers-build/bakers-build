@@ -84,18 +84,25 @@ final class TicketTemplateWorkspaceListTest extends KernelTestBase {
   }
 
   /**
-   * A row is one link to the template; its actions are on the detail.
+   * The name opens the template; its operations are one action menu.
+   *
+   * Create ticket opens its dialog over the list.
    */
-  public function testRowIsOneLinkToTheTemplate(): void {
+  public function testRowLinksToTheTemplateAndOffersItsOperations(): void {
     $template = $this->workspaceTemplate('a');
 
     $html = $this->renderListDisplay('bb_ticket_templates', 'workspace_list', ['space-a']);
 
-    $this->assertRowsLinkOnlyToTheirDetail($html, [$template->toUrl()->toString()]);
+    [$row] = $this->assertRowsLinkToTheirDetail($html, [$template->toUrl()->toString()]);
+    self::assertStringContainsString('data-action-menu', $row, 'The operations render as the action menu.');
+    self::assertStringContainsString('aria-label="Actions for workspace-template-a"', $row, 'Each row menu names its row.');
+    self::assertMatchesRegularExpression('#<a[^>]*data-hx-get="[^"]*_wrapper_format=island_dialog[^"]*"[^>]*role="menuitem"[^>]*>\s*Create ticket#', $row);
+    self::assertMatchesRegularExpression('#role="menuitem"[^>]*>\s*Settings#', $row, 'Edit is named after the Settings tab.');
+    self::assertStringContainsString('href="' . $template->toUrl('delete-form')->toString(), $row);
   }
 
   /**
-   * Delete moved from the row to the detail; a guest gets no action there.
+   * The detail offers Delete only to who may delete; a guest gets none.
    */
   public function testDetailOffersDeleteOnlyToWhoMayDelete(): void {
     $template = $this->workspaceTemplate('a');

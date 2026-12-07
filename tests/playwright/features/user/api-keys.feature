@@ -1,8 +1,7 @@
 # Self-service pipeline API keys. The owner creates a key through
 # the real form, the secret is shown once, the minted token carries exactly
-# the owner's permissions, and revocation, on the key's own page reached from
-# its list row, removes access immediately. Access control (owner/other/
-# anonymous) is covered for the list, the key's page and the create routes.
+# the owner's permissions, and revocation removes access immediately. Access
+# control (owner/other/anonymous) is covered for the list and create routes.
 
 Feature: Self-service API keys in the user area
 

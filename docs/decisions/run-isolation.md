@@ -2,6 +2,8 @@
 
 - **Status:** Accepted 2026-11-11. Proposed 2026-11-10 as a spike result; built as the runner
   `runtime` slot with the [`runtime-docker`](/addons/runtime-docker) backend.
+  §6 (`runtime-sbx` not adopted) superseded 2026-12-07 by
+  [DDEV inside one sbx microVM per ticket](ddev-in-sbx.md).
 - **Scope:** where an agent run starts (host, box, container per run, micro-VM), separate from the
   harness permission mode
 
@@ -185,6 +187,8 @@ behind the same `runtime` slot.
 | Requirements | A Docker account login (`sbx login`), a running daemon (`sbx daemon start`), a global policy preset per host, KVM, and Ubuntu 24.04+ or Rocky packaging (on Debian the Ubuntu `.deb` works but gets no updates). |
 | Tool server | The host's `127.0.0.1` is not reachable from the sandbox. The route is its MCP gateway: one gateway server name per run, because header secrets are global per host, registered at start and removed at cleanup; the agent's `--mcp-config` points at `$MCP_GATEWAY_URL` instead of the tool server. |
 | What it gains | The run token never enters the sandbox: the gateway adds the bearer header from the host secret store. |
+
+> Superseded 2026-12-07 by [DDEV inside one sbx microVM per ticket](ddev-in-sbx.md).
 
 **Decision: not adopted now.** About 5 s extra per run start, plus a Docker account and KVM on
 every host, outweigh keeping the run token out of the run. The run token is already per run, bound
