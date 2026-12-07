@@ -20,6 +20,7 @@ import {
   deriveConductorLiveness,
   type EnvFiles,
   envsDir,
+  hideEnvValues,
   homeBbDir,
   loadEnvFiles,
   loadReadyBbConnection,
@@ -524,7 +525,7 @@ async function cmdPoll(deps: BbCliDeps, log: LogOpts = {}): Promise<void> {
     checkoutRoot,
     frozenStateFileOf(config),
     undefined,
-    readMachineContext,
+    () => readMachineContext(undefined, { project: config.project }),
     secrets,
   );
   await conductor.start();
@@ -550,17 +551,23 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
   const block = (slot: string) => (slot === 'agent' ? 'agents' : slot);
   for (const { slot, key, value, source, readers } of config.slot_options ?? [])
     console.log(
-      `${block(slot)}.${key} = ${JSON.stringify(value)} (${source}) — read by ${readers.join(', ') || 'none'}`,
+      hideEnvValues(
+        `${block(slot)}.${key} = ${JSON.stringify(value)} (${source}) — read by ${readers.join(', ') || 'none'}`,
+      ),
     );
   for (const { slot, key, value } of config.slot_options_rejected ?? [])
     console.log(
-      `rejected: project ${block(slot)}.${key} = ${JSON.stringify(value)} (not in ${block(slot)}.allow)`,
+      hideEnvValues(
+        `rejected: project ${block(slot)}.${key} = ${JSON.stringify(value)} (not in ${block(slot)}.allow)`,
+      ),
     );
   const warning = runtimeSandboxWarning(config.runtime?.id);
   if (warning) console.warn(`warning: ${warning}`);
   for (const agent of deps.agents ?? (await selectAgents(config))) {
     const [failure] = await sandboxFailures([agent]);
-    console.log(failure ?? `${agent.alias ?? agent.id}: sandbox ok`);
+    console.log(
+      hideEnvValues(failure ?? `${agent.alias ?? agent.id}: sandbox ok`),
+    );
     if (failure) process.exitCode = 1;
   }
 }
@@ -746,7 +753,7 @@ async function cmdStartForeground(
     checkoutRoot,
     frozenStateFileOf(config),
     undefined,
-    readMachineContext,
+    () => readMachineContext(undefined, { project: config.project }),
     secrets,
   );
   // This process IS the conductor, so it may report its own pid and config
@@ -1403,7 +1410,7 @@ async function cmdStartBody(
     for (const line of await sandboxFailures(
       deps.agents ?? (await selectAgents(config)),
     )) {
-      console.warn(`warning: ${line}`);
+      console.warn(hideEnvValues(`warning: ${line}`));
     }
   } catch {}
   const remote = await resolveRemote(deps, config);

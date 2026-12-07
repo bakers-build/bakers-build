@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
+import { configExport } from '../../src/core/config-env.js';
 import {
   createLogger,
   resolveLevel,
@@ -106,6 +107,29 @@ describe('createLogger', () => {
     expect(written).toContain('BB-237');
     const record = JSON.parse(written.trim()) as { bb_version?: string };
     expect(record.bb_version).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  it('writes env() values as env(NAME) to the file and the pretty stream', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'bakers-logger-env-'));
+    await configExport(
+      ({ env }: { env: (name: string) => string }) => env('LOG_SECRET'),
+      { project: '', home, shell: { LOG_SECRET: 'log-secret-987' } },
+    );
+    const tempRoot = mkdtempSync(join(tmpdir(), 'bakers-logger-hide-'));
+    const chunks: string[] = [];
+    const destination = new PassThrough();
+    destination.on('data', (chunk) => chunks.push(String(chunk)));
+    createLogger({
+      checkoutRoot: tempRoot,
+      isTTY: true,
+      env: {},
+      prettyDestination: destination,
+    }).error({ err: 'auth log-secret-987 refused' }, 'token log-secret-987');
+    const written = readFileSync(join(tempRoot, '.bakers', 'log.txt'), 'utf8');
+    for (const out of [written, chunks.join('')]) {
+      expect(out).not.toContain('log-secret-987');
+      expect(out).toContain("token env('LOG_SECRET')");
+    }
   });
 
   it('prints bb_version through the pretty stdout side of the both sink', () => {
