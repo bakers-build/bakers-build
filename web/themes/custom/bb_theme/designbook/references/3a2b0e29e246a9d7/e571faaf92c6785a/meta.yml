@@ -1,0 +1,91 @@
+{
+ "source": {
+  "kind": "figma",
+  "identity": "https://www.figma.com/design/sr31HfHNWbCeNsxvXbt4wv",
+  "revision": null
+ },
+ "role": "reference",
+ "elements": [
+  {
+   "id": "scene-ticket-list-main",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1079:4169"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1208,
+     "height": 962
+    }
+   ]
+  },
+  {
+   "id": "component-pagination-states",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1139:3378"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1208,
+     "height": 679
+    }
+   ]
+  },
+  {
+   "id": "component-ticket-list-legend",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1104:3428"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 984,
+     "height": 62
+    }
+   ]
+  },
+  {
+   "id": "component-run-pulse",
+   "locator": {
+    "kind": "figma-node",
+    "value": "1083:3343"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 104,
+     "height": 64
+    }
+   ]
+  }
+ ],
+ "assets_dir": "assets"
+}
