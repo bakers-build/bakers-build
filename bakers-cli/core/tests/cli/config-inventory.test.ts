@@ -930,7 +930,10 @@ describe('offline configuration inventory', () => {
       JSON.stringify({
         name: '@fx/colours',
         type: 'module',
-        exports: { '.': './index.js', './options.schema.json': './options.schema.json' },
+        exports: {
+          '.': './index.js',
+          './options.schema.json': './options.schema.json',
+        },
       }),
     );
     put(join(pkg, 'index.js'), 'throw new Error("addon code ran");');
@@ -952,7 +955,10 @@ describe('offline configuration inventory', () => {
         .report.findings.filter((f) => f.key?.startsWith('addons[0]'))
         .map((f) => `${f.code} ${f.key}`);
     expect(findings()).toEqual(['env_unset addons[0].with']);
-    const envFile = put(join(home, '.bakers/envs/project/.bakers-demo.env'), 'FX_COLOUR=red\n');
+    const envFile = put(
+      join(home, '.bakers/envs/project/.bakers-demo.env'),
+      'FX_COLOUR=red\n',
+    );
     chmodSync(envFile, 0o600);
     expect(findings()).toEqual([]);
   });

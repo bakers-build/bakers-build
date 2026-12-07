@@ -31,7 +31,8 @@ export interface SchemaProblem {
     | 'invalid_value'
     | 'missing_required_key'
     | 'not_checked'
-    | 'options_not_checked';
+    | 'options_not_checked'
+    | 'env_unset';
   severity: 'error' | 'warning';
   message: string;
   line?: number;

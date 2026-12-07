@@ -251,13 +251,14 @@ describe('addon options: checked offline from the package schema', () => {
   });
 
   describe('$env value references', () => {
-    const env = (values: Record<string, string>) => (names: readonly string[]) => ({
-      values: Object.fromEntries(
-        names.filter((n) => n in values).map((n) => [n, values[n] as string]),
-      ),
-      sources: {},
-      searched: ['shell', '/p.env', '/m.env'],
-    });
+    const env =
+      (values: Record<string, string>) => (names: readonly string[]) => ({
+        values: Object.fromEntries(
+          names.filter((n) => n in values).map((n) => [n, values[n] as string]),
+        ),
+        sources: {},
+        searched: ['shell', '/p.env', '/m.env'],
+      });
     const text = `export default {
   project: { name: 'demo' },
   addons: [{ use: '@fx/colours', with: { colour: '$env.COLOUR' } }],
@@ -265,10 +266,20 @@ describe('addon options: checked offline from the package schema', () => {
 
     it('validates the resolved value', () => {
       expect(
-        codes(checkConfigText('project', text, { bases: fixture(), env: env({ COLOUR: 'red' }) })),
+        codes(
+          checkConfigText('project', text, {
+            bases: fixture(),
+            env: env({ COLOUR: 'red' }),
+          }),
+        ),
       ).toEqual([]);
       expect(
-        codes(checkConfigText('project', text, { bases: fixture(), env: env({ COLOUR: 'green' }) })),
+        codes(
+          checkConfigText('project', text, {
+            bases: fixture(),
+            env: env({ COLOUR: 'green' }),
+          }),
+        ),
       ).toEqual(['invalid_value addons[0].with.colour']);
     });
 

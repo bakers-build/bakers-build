@@ -386,7 +386,9 @@ describe('$env value references', () => {
   });
 
   it('fails on an unset name without a value', () => {
-    const options = { transport: { with: { password: '$env.P', user: '$env.U' } } };
+    const options = {
+      transport: { with: { password: '$env.P', user: '$env.U' } },
+    };
     expect(() =>
       resolveEnvRefs(options, env({ U: 'secret-user' }), 'addon frp: with'),
     ).toThrow(
@@ -416,7 +418,11 @@ describe('$env value references', () => {
     const instance = new (class {
       token = '$env.X';
     })();
-    const out = resolveEnvRefs({ fn, instance, a: '$env.X' }, env({ X: '1' }), 'w');
+    const out = resolveEnvRefs(
+      { fn, instance, a: '$env.X' },
+      env({ X: '1' }),
+      'w',
+    );
     expect(out.fn).toBe(fn);
     expect(out.instance).toBe(instance);
     expect(envRefNames({ instance })).toEqual([]);

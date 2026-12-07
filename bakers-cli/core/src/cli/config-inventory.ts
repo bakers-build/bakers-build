@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { shellQuote } from '../core/shell.js';
 import { addonEnv, loadEnvFiles } from '../core/secrets-file.js';
+import { shellQuote } from '../core/shell.js';
 import {
   findConfigProjectBbDir,
   homeBbDir,
@@ -589,7 +589,13 @@ export function inventoryConfig(
       typeof projectName === 'string' ? projectName : (options.project ?? '');
     for (const problem of checkConfigText(SCHEMA_KIND[kind], text, {
       env: (names) =>
-        addonEnv(names, envProject, loadEnvFiles(options.home), process.env, options.home),
+        addonEnv(
+          names,
+          envProject,
+          loadEnvFiles(options.home),
+          process.env,
+          options.home,
+        ),
       bases: [
         pathToFileURL(`${dirname(path)}/`).href,
         pathToFileURL(`${cwd}/`).href,

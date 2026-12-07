@@ -366,14 +366,22 @@ export const tools = {};
     return { env, calls };
   };
   beforeEach(() => {
-    fixture('package.json', '{"name":"@bakers-build/addon-frp","version":"1.0.0"}');
+    fixture(
+      'package.json',
+      '{"name":"@bakers-build/addon-frp","version":"1.0.0"}',
+    );
     fixture('frp.js', ENV_PRESET);
   });
 
   it('a conductor accumulator gets the resolved value', async () => {
     const { env } = envOf({ P: 'pw' });
     const out = await discoverAddons(
-      [{ use: './frp.js', with: { transport: { with: { password: '$env.P' } } } }],
+      [
+        {
+          use: './frp.js',
+          with: { transport: { with: { password: '$env.P' } } },
+        },
+      ],
       'conductor',
       bases,
       { env },
@@ -451,6 +459,8 @@ export const tools = {};
         bases,
         { env },
       ),
-    ).rejects.toThrow("addon './frp.js': with.password: $env.P is set in none of: shell");
+    ).rejects.toThrow(
+      "addon './frp.js': with.password: $env.P is set in none of: shell",
+    );
   });
 });

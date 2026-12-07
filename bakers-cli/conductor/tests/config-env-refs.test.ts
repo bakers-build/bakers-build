@@ -71,9 +71,9 @@ describe('$env references reach every addon path', () => {
     const cfg = await loadConductorConfig(
       config(`addons: [${BASE_ADDONS}, ${DEMO}]`),
     );
-    expect(await cfg.tools?.call('demo_echo', {}, { worktreePath: '/w' })).toEqual(
-      { text: SECRET },
-    );
+    expect(
+      await cfg.tools?.call('demo_echo', {}, { worktreePath: '/w' }),
+    ).toEqual({ text: SECRET });
     expect(cfg.addon_env).toEqual({ demo: ['DEMO_SECRET'] });
     expect(JSON.stringify(cfg.slot_options ?? {})).not.toContain(SECRET);
   });
