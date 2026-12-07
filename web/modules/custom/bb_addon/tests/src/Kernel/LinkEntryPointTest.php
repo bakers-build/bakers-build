@@ -129,6 +129,18 @@ final class LinkEntryPointTest extends KernelTestBase {
   }
 
   /**
+   * An angle-bracketed target keeps a ")" and the label may hold brackets.
+   */
+  public function testAngleBracketTargetWithParenthesisAndEscapedLabel(): void {
+    $url = 'https://preview.example.test/a(b)?x=1';
+    $this->answerWith('done', "[Log \\[in\\] now](<$url>)");
+    $response = $this->open('login', ['user' => 'north-lead']);
+
+    self::assertInstanceOf(TrustedRedirectResponse::class, $response);
+    self::assertSame($url, $response->getTargetUrl());
+  }
+
+  /**
    * A non-web link, no link or a failed answer: a notice with a retry.
    */
   public function testUnusableAnswersRenderNoticeWithRetry(): void {

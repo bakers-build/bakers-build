@@ -95,14 +95,15 @@ final class LinkEntryController implements ContainerInjectionInterface {
   }
 
   /**
-   * The answer's first Markdown link target, if it is an http(s) URL.
+   * The first Markdown link target of the answer, if it is http(s).
    */
   private static function firstWebLink(string $markdown): ?string {
-    if (!preg_match('/\[[^\]]*\]\(([^)\s]+)\)/', $markdown, $match)) {
+    if (!preg_match('/\[(?:[^\]\\\\]|\\\\.)*\]\((?:<([^>\s]+)>|([^)\s]+))\)/', $markdown, $match)) {
       return NULL;
     }
-    $scheme = strtolower((string) parse_url($match[1], PHP_URL_SCHEME));
-    return in_array($scheme, ['http', 'https'], TRUE) ? $match[1] : NULL;
+    $target = $match[1] !== '' ? $match[1] : $match[2];
+    $scheme = strtolower((string) parse_url($target, PHP_URL_SCHEME));
+    return in_array($scheme, ['http', 'https'], TRUE) ? $target : NULL;
   }
 
   /**
