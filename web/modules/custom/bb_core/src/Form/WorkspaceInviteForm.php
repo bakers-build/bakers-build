@@ -287,7 +287,7 @@ final class WorkspaceInviteForm extends WrappedDialogFormBase implements Trusted
       $form_state->setRedirectUrl($this->returnUrl());
       return;
     }
-    $form_state->setResponse(MembersDialogResponse::close());
+    $form_state->setResponse(MembersDialogResponse::close(self::TRIGGER_ID));
   }
 
   /**

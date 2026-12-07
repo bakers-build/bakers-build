@@ -46,6 +46,12 @@
     });
   });
 
+  // An answer that swaps nothing in names its focus target in HX-Trigger:
+  // {"island:focus": {"id": "…"}}.
+  document.addEventListener('island:focus', (event) => {
+    document.getElementById(event.detail?.id)?.focus();
+  });
+
   Drupal.behaviors.islandOutcome = {
     attach(context) {
       const selector = '[data-island-focus]';

@@ -208,7 +208,7 @@ final class TeamMemberAddForm extends WrappedDialogFormBase {
       $form_state->setRedirectUrl($this->returnUrl());
       return;
     }
-    $form_state->setResponse(MembersDialogResponse::close());
+    $form_state->setResponse(MembersDialogResponse::close(MemberFaceOutcome::ADD_ID));
   }
 
   /**

@@ -208,7 +208,7 @@ class BbContentEntityDeleteForm extends ContentEntityDeleteForm {
     ]));
     $this->logDeletionMessage();
     if ($this->isDialogRequest()) {
-      $form_state->setResponse(MembersDialogResponse::close());
+      $form_state->setResponse(MembersDialogResponse::close(WorkspaceInviteForm::TRIGGER_ID));
       return;
     }
     $form_state->setRedirectUrl($this->getRedirectUrl());

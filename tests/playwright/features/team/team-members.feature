@@ -145,6 +145,7 @@ Feature: Managing a team's members keeps focus and says what happened
     When the next save on this page fails on the server
     And I pick the role "lead" for the member "both-bakeries"
     Then the form says "Not saved. Try again."
-    And the member "both-bakeries" shows the role "Member"
+    When I visit the team "Design Crew" tab "Members"
+    Then the member "both-bakeries" shows the role "Member"
     When I remove the member "both-bakeries"
     Then the members list has no member "both-bakeries"

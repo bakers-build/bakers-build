@@ -25,15 +25,15 @@ Then('the screen reader hears {string}', async ({ page }, text: string) => {
 
 // One POST only: the scenario's later saves reach the server again.
 When('the next save on this page fails on the server', async ({ page }) => {
-  const fail = async (route: Route) => {
-    if (route.request().method() !== 'POST') {
-      await route.continue();
+  let failed = false;
+  await page.route('**/*', async (route: Route) => {
+    if (failed || route.request().method() !== 'POST') {
+      await route.fallback();
       return;
     }
-    await page.unroute('**/*', fail);
+    failed = true;
     await route.fulfill({ status: 500, contentType: 'text/html', body: 'Server error' });
-  };
-  await page.route('**/*', fail);
+  });
 });
 
 Then('the form says {string}', async ({ page }, text: string) => {
