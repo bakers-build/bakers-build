@@ -36,9 +36,9 @@ Feature: A template schedules its own tickets
 
   Scenario: A guest gets no trigger action
     Given I am logged in as the account "north-guest"
-    When I visit the template "Monthly Drupal update" by its address
-    And I click the tab "Triggers"
-    Then the page offers no trigger action
+    When I visit the triggers of the template "Monthly Drupal update" by their address
+    Then the page heading is "403 — Access denied"
+    And the page offers no trigger action
     And the Pause page of the seeded trigger answers 403
 
   Scenario: The schedule offers only the fields of its frequency
