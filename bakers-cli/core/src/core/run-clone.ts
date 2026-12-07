@@ -318,6 +318,18 @@ function stashChanges(
   return { paths, patch };
 }
 
+/** An untracked file or link where the tip has a directory above `path` (`foo` for `foo/bar`), else `path`. */
+function blockingFile(workspace: string, path: string): string {
+  const parts = path.split('/');
+  for (let i = 1; i < parts.length; i++) {
+    const prefix = parts.slice(0, i).join('/');
+    const stat = lstatSync(join(workspace, prefix), { throwIfNoEntry: false });
+    if (!stat) break;
+    if (!stat.isDirectory()) return prefix;
+  }
+  return path;
+}
+
 /** Put set-aside work back at its own paths; a path deleted then is deleted again. */
 function restoreChanges({ dir, paths }: SetAside, workspace: string) {
   for (const path of paths) {
@@ -429,6 +441,19 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   ]);
   const run = (...args: string[]) => git(['--git-dir', gitDir, ...args]);
   run('config', 'core.bare', 'false');
+  const cloned = run('rev-parse', `refs/heads/${branch}`);
+  const stashed =
+    base &&
+    tryGit(['--git-dir', gitDir, 'cat-file', '-e', `${base}^{commit}`]) !==
+      undefined
+      ? base
+      : undefined;
+  // Until the refresh succeeds, branch and record name the previous tip: a
+  // retry after any failure below stashes again on the same base.
+  if (stashed && previous) {
+    run('update-ref', `refs/heads/${branch}`, stashed);
+    saveRunClone({ ...previous, expected: stashed });
+  }
   // The conductor's reload signal is not the run's untracked work.
   mkdirSync(join(gitDir, 'info'), { recursive: true });
   writeFileSync(join(gitDir, 'info/exclude'), `/.bakers/${UI_REFRESH_FILE}\n`);
@@ -497,19 +522,13 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   const clean = () =>
     !lstatSync(workspace, { throwIfNoEntry: false }) ||
     !tryGit([...gitArgs, '-C', workspace, 'status', '--porcelain'])?.trim();
-  const stashed =
-    base &&
-    tryGit(['--git-dir', gitDir, 'cat-file', '-e', `${base}^{commit}`]) !==
-      undefined
-      ? base
-      : undefined;
   if (stashed) stash = stashChanges(tree, stashed, gitDir);
   else if (previous) {
-    tree('read-tree', 'HEAD');
+    tree('read-tree', cloned);
     leftOver = setAsideChanges(workspace, gitArgs, gitDir, clean);
   }
   // Index first, so reset rewrites only tracked files; untracked and ignored ones stay.
-  tree('read-tree', 'HEAD');
+  tree('read-tree', cloned);
   // Every file the reset rewrites, copied first: a reset that fails halfway
   // gets them back, and an untracked file the tip now tracks stays recoverable.
   const overwritten = stashed
@@ -518,13 +537,18 @@ export function createRunClone(options: RunCloneOptions): RunClone {
         gitArgs,
         gitDir,
         clean,
-        new Set(tree('diff', '--name-only', '--no-renames', '-z').split('\0')),
+        new Set(
+          tree('diff', '--name-only', '--no-renames', '-z')
+            .split('\0')
+            .map((path) => blockingFile(workspace, path)),
+        ),
       )
     : undefined;
   try {
-    tree('reset', '--hard', '--quiet');
+    // Moves the branch from the pinned previous tip only once the files are written.
+    tree('reset', '--hard', '--quiet', cloned);
   } catch (err) {
-    if (overwritten && previous && stashed) {
+    if (overwritten) {
       // Path by path: one the reset could not rewrite need not come back either.
       const failed = overwritten.paths.filter((path) => {
         try {
@@ -534,9 +558,6 @@ export function createRunClone(options: RunCloneOptions): RunClone {
           return true;
         }
       });
-      // The retry stashes again on the same tip: this clone's branch and record point there.
-      run('update-ref', `refs/heads/${branch}`, stashed);
-      saveRunClone({ ...previous, expected: stashed });
       if (failed.length)
         throw new Error(
           `run clone: ${workspace} could not be refreshed; its overwritten files are kept in ${overwritten.dir} (${(err as Error).message})`,

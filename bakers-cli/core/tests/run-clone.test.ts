@@ -208,6 +208,49 @@ it.skipIf(process.getuid?.() === 0)(
   },
 );
 
+it('stashes on the previous tip when a retry follows a refresh whose copy failed after the branch moved', () => {
+  const { parent, workspace, gitDir, create, run } = fixture();
+  const old = create().expected;
+  writeFileSync(join(workspace, 'file'), 'edited');
+  git(parent, 'checkout', '-q', 'ticket');
+  writeFileSync(join(parent, 'other'), 'upstream');
+  git(parent, 'add', 'other');
+  commit(parent, 'other');
+  git(parent, 'checkout', '-q', 'main');
+  writeFileSync(`${gitDir}.set-aside`, 'in the way');
+  expect(() => create()).toThrow();
+  rmSync(`${gitDir}.set-aside`);
+
+  const record = create();
+
+  expect(record.stash?.paths).toEqual(['file']);
+  expect(run('rev-parse', 'stash@{0}^1')).toBe(old);
+  expect(readFileSync(join(workspace, 'other'), 'utf8')).toBe('upstream');
+});
+
+it('sets aside an untracked file of the previous run where the moved tip now tracks a directory', () => {
+  const { parent, workspace, create, run } = fixture();
+  const old = create().expected;
+  writeFileSync(join(workspace, 'foo'), 'run-untracked');
+  writeFileSync(join(workspace, 'file'), 'edited');
+  git(parent, 'checkout', '-q', 'ticket');
+  mkdirSync(join(parent, 'foo'));
+  writeFileSync(join(parent, 'foo/bar'), 'upstream');
+  git(parent, 'add', 'foo');
+  commit(parent, 'foo/bar');
+  git(parent, 'checkout', '-q', 'main');
+
+  const record = create();
+
+  expect(readFileSync(join(workspace, 'foo/bar'), 'utf8')).toBe('upstream');
+  expect(record.setAside?.paths).toEqual(['foo']);
+  expect(readFileSync(join(record.setAside!.dir, 'files/foo'), 'utf8')).toBe(
+    'run-untracked',
+  );
+  expect(record.stash?.paths).toEqual(['file']);
+  expect(run('rev-parse', 'stash@{0}^1')).toBe(old);
+});
+
 it('sets aside an untracked file of the previous run that the moved tip now tracks', () => {
   const { parent, workspace, create } = fixture();
   create();
