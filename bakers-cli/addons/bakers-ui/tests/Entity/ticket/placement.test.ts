@@ -3,7 +3,11 @@ import {
   placementDrift,
   TICKET_PLACEMENT,
 } from '../../../src/Entity/ticket/placement.js';
-import { LIST_DISPLAYS, readmeDeviations, webPlacement } from './web-placement.js';
+import {
+  LIST_DISPLAYS,
+  readmeDeviations,
+  webPlacement,
+} from './web-placement.js';
 
 // The web decides placement in config; `bakers ui` mirrors it in
 // `placement.ts`. Any difference the README does not name fails here.
@@ -21,7 +25,14 @@ describe('ticket detail placement', () => {
       'Comments',
     ]);
     expect(web.inspector).toEqual(['Reviews', 'Properties', 'Code', 'Billing']);
-    expect(web.documents).toEqual(['Summary', 'Spec', 'Plan', 'Test plan', 'Acceptance', 'Review']);
+    expect(web.documents).toEqual([
+      'Summary',
+      'Spec',
+      'Plan',
+      'Test plan',
+      'Acceptance',
+      'Review',
+    ]);
     expect(web.properties?.slice(0, 3)).toEqual([
       'assignee_user_id',
       'reviewers',
@@ -29,11 +40,25 @@ describe('ticket detail placement', () => {
     ]);
   });
 
-  for (const region of ['tabs', 'canvas', 'documents', 'inspector', 'reviews', 'properties', 'code'])
+  for (const region of [
+    'tabs',
+    'canvas',
+    'documents',
+    'inspector',
+    'reviews',
+    'properties',
+    'code',
+  ])
     it(`places ${region} like the web, apart from named deviations`, () => {
-      const only = (placement: typeof web) => ({ [region]: placement[region] ?? [] });
-      const deviations = readmeDeviations().filter((id) => id.startsWith(`${region}:`));
-      expect(placementDrift(only(web), only(TICKET_PLACEMENT), deviations)).toEqual([]);
+      const only = (placement: typeof web) => ({
+        [region]: placement[region] ?? [],
+      });
+      const deviations = readmeDeviations().filter((id) =>
+        id.startsWith(`${region}:`),
+      );
+      expect(
+        placementDrift(only(web), only(TICKET_PLACEMENT), deviations),
+      ).toEqual([]);
     });
 });
 
@@ -46,7 +71,10 @@ describe('ticket lists', () => {
         'assignee + conductor',
         'changed',
       ]);
-      expect(web[`${display}.pager`]?.slice(0, 2)).toEqual(['full', '20 per page']);
+      expect(web[`${display}.pager`]?.slice(0, 2)).toEqual([
+        'full',
+        '20 per page',
+      ]);
     }
   });
 
@@ -54,9 +82,15 @@ describe('ticket lists', () => {
     for (const part of ['columns', 'pager', 'filters'])
       it(`${display} ${part} follow the web, apart from named deviations`, () => {
         const region = `${display}.${part}`;
-        const only = (placement: typeof web) => ({ [region]: placement[region] ?? [] });
-        const deviations = readmeDeviations().filter((id) => id.startsWith(`${region}:`));
-        expect(placementDrift(only(web), only(TICKET_PLACEMENT), deviations)).toEqual([]);
+        const only = (placement: typeof web) => ({
+          [region]: placement[region] ?? [],
+        });
+        const deviations = readmeDeviations().filter((id) =>
+          id.startsWith(`${region}:`),
+        );
+        expect(
+          placementDrift(only(web), only(TICKET_PLACEMENT), deviations),
+        ).toEqual([]);
       });
 });
 
@@ -68,9 +102,9 @@ describe('deviations', () => {
   });
 
   it('reports a deviation the code no longer has', () => {
-    expect(placementDrift({ canvas: ['A'] }, { canvas: ['A'] }, ['canvas:b'])).toEqual([
-      'stale canvas:b',
-    ]);
+    expect(
+      placementDrift({ canvas: ['A'] }, { canvas: ['A'] }, ['canvas:b']),
+    ).toEqual(['stale canvas:b']);
   });
 });
 
@@ -87,22 +121,21 @@ describe('drift detection', () => {
       canvas: swap(web.canvas ?? [], 1, 2),
       'my_work.columns': swap(web['my_work.columns'] ?? [], 0, 1),
     };
-    expect(placementDrift(changed, TICKET_PLACEMENT, readmeDeviations())).toEqual([
-      'canvas:order',
-      'my_work.columns:order',
-    ]);
+    expect(
+      placementDrift(changed, TICKET_PLACEMENT, readmeDeviations()),
+    ).toEqual(['canvas:order', 'my_work.columns:order']);
   });
 
   it('turns a new web zone into drift', () => {
     const changed = { ...web, canvas: [...(web.canvas ?? []), 'Time'] };
-    expect(placementDrift(changed, TICKET_PLACEMENT, readmeDeviations())).toEqual([
-      'canvas:time',
-    ]);
+    expect(
+      placementDrift(changed, TICKET_PLACEMENT, readmeDeviations()),
+    ).toEqual(['canvas:time']);
   });
 
   it('refuses TUI-only items between the web items', () => {
-    expect(placementDrift({ r: ['A', 'B'] }, { r: ['A', 'X', 'B'] }, ['r:x'])).toEqual([
-      'r:interleaved',
-    ]);
+    expect(
+      placementDrift({ r: ['A', 'B'] }, { r: ['A', 'X', 'B'] }, ['r:x']),
+    ).toEqual(['r:interleaved']);
   });
 });

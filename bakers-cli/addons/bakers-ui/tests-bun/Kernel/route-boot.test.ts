@@ -1400,11 +1400,11 @@ describe('BB-241 — the wheel scrolls the viewport (AC-3)', () => {
 
   it('the wheel scrolls on a list screen without moving the selection', async () => {
     const tui = await bootProjectTickets({ tickets: longTicketListDoc });
-    expect(bodyRows(tui).some((r) => r.includes('IDENTIFIER'))).toBe(true);
+    expect(bodyRows(tui).some((r) => r.includes('ASSIGNEE'))).toBe(true);
     expect(selectedRow(tui)).toContain('BB-500');
 
     await wheel(tui, 'down');
-    expect(bodyRows(tui)[0], 'the window moved').not.toContain('IDENTIFIER');
+    expect(bodyRows(tui)[0], 'the window moved').not.toContain('ASSIGNEE');
     expect(selectedRow(tui), 'the selection did not').toContain('BB-500');
 
     await quit(tui);

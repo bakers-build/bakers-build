@@ -163,10 +163,43 @@ it('the paging segment names the LOADED page; arrows are footer action-items', a
   ]);
   screen.handlePagingInputForTest('right', context);
   await vi.waitFor(() => expect(screen.rows[0]?.id).toBe('b'));
-  expect(screen.pagingSegmentsForTest()).toEqual(['page 2']);
+  // The last page knows it is the last, so the count is known there.
+  expect(screen.pagingSegmentsForTest()).toEqual(['page 2 of 2']);
   expect(screen.pagingActionItemsForTest()).toEqual([
     { id: 'page-prev', key: '←', label: 'prev' },
   ]);
+});
+
+it('Home and End jump to the first and the last page, as the web pager does', async () => {
+  const screen = new Probe();
+  const window = { offset: 0, limit: 20 };
+  screen.pages = [
+    { rows: [{ id: 'a' }], hasNext: true, page: 0, total: 45, window },
+    { rows: [{ id: 'b' }], hasNext: true, page: 1, total: 45, window },
+    { rows: [{ id: 'c' }], hasNext: false, page: 2, total: 45, window },
+  ];
+  const context = ctx();
+  screen.enter(context);
+  await vi.waitFor(() => expect(screen.rows.length).toBe(1));
+  expect(screen.pagingSegmentsForTest()).toEqual(['page 1 of 3']);
+  screen.handlePagingInputForTest('end', context);
+  await vi.waitFor(() => expect(screen.rows[0]?.id).toBe('c'));
+  expect(screen.pagingSegmentsForTest()).toEqual(['page 3 of 3']);
+  screen.handlePagingInputForTest('home', context);
+  await vi.waitFor(() => expect(screen.rows[0]?.id).toBe('a'));
+});
+
+it('End stays put while the last page is unknown', async () => {
+  const screen = new Probe();
+  screen.pages = [
+    { rows: [{ id: 'a' }], hasNext: true, page: 0, total: null, window: null },
+  ];
+  const context = ctx();
+  screen.enter(context);
+  await vi.waitFor(() => expect(screen.rows.length).toBe(1));
+  expect(screen.pagingSegmentsForTest()).toEqual(['page 1']);
+  expect(screen.handlePagingInputForTest('end', context)).toBe(true);
+  expect(screen.rows[0]?.id).toBe('a');
 });
 
 it('an emptied showRows drops the next-page arrow', async () => {

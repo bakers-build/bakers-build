@@ -225,10 +225,10 @@ describe('BB-345 — the row-wide attributes are ONE continuous bar', () => {
     // the exact frame.
     const frame = await paintChars(120, [TICKET], 0);
     expect(frame[0]).toBe(
-      'IDENTIFIER STATE         PRIO  WHO  BY   RUN          PARENT     RUNNER         TITLE',
+      'TICKET                                                                       STATE         ASSIGNEE             UPDATED',
     );
     expect(frame[1]).toBe(
-      'BB-1       todo          —     CW   —    idle         BB-175     x              TITLE-MARK',
+      'BB-1  TITLE-MARK                                                             todo          CW · x               —',
     );
   });
 });
@@ -282,13 +282,13 @@ describe('BB-345 AC 4 — the table uses the width it is given', () => {
     // marker is `cellText`'s, not the renderer's: measured on a real renderer,
     // `truncate` alone cuts `qualification` at an 8-column budget to `qualific`
     // and appends NOTHING, which reads as a typo rather than as a truncation.
-    // Asserted on the conductor column, whose 14 is a label width and not a
-    // closed vocabulary, so it is the column a long value really does outgrow.
+    // Asserted on the assignee column, whose runner label is not a closed
+    // vocabulary, so it is the column a long value really does outgrow.
     for (const width of [80, 120, 160]) {
       const frame = await paintChars(width, [
         { ...TICKET, conductor: 'a-really-long-conductor-name-way-over-14' },
       ]);
-      expect(frame[1]).toContain('a-really-long…');
+      expect(frame[1]).toContain('CW · a-really-long-…');
     }
   });
 
@@ -427,11 +427,11 @@ describe('BB-345 AC 4 — the table uses the width it is given', () => {
     const long = await paintChars(120, [
       { ...TICKET, conductor: 'a-really-long-one' },
     ]);
-    expect(columnOf(short[0] ?? '', 'TITLE')).toBe(
-      columnOf(long[0] ?? '', 'TITLE'),
+    expect(columnOf(short[0] ?? '', 'UPDATED')).toBe(
+      columnOf(long[0] ?? '', 'UPDATED'),
     );
     // And the header's own columns sit over the data row's, at both widths.
-    expect(columnOf(short[0] ?? '', 'TITLE')).toBeGreaterThan(0);
+    expect(columnOf(short[0] ?? '', 'UPDATED')).toBeGreaterThan(0);
   });
 });
 

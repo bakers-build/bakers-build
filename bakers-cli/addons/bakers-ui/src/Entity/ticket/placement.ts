@@ -82,7 +82,9 @@ export const TICKET_LIST_FILTERS = {
   },
 } as const;
 
-const listPlacement = (display: keyof typeof TICKET_LIST_FILTERS): Placement => ({
+const listPlacement = (
+  display: keyof typeof TICKET_LIST_FILTERS,
+): Placement => ({
   [`${display}.columns`]: TICKET_LIST_COLUMNS.map((column) =>
     [column.key, ...column.merges].join(' + '),
   ),
@@ -131,7 +133,10 @@ export function placementDrift(
     const shared = ours.filter((item) => theirs.includes(item));
     for (const item of [...theirs, ...ours])
       if (!shared.includes(item)) named.push(`${region}:${slug(item)}`);
-    if (shared.join('\n') !== theirs.filter((item) => ours.includes(item)).join('\n'))
+    if (
+      shared.join('\n') !==
+      theirs.filter((item) => ours.includes(item)).join('\n')
+    )
       always.push(`${region}:order`);
     if (ours.slice(0, shared.length).some((item) => !shared.includes(item)))
       always.push(`${region}:interleaved`);
@@ -139,6 +144,8 @@ export function placementDrift(
   return [
     ...named.filter((id) => !deviations.includes(id)),
     ...always,
-    ...deviations.filter((id) => !named.includes(id)).map((id) => `stale ${id}`),
+    ...deviations
+      .filter((id) => !named.includes(id))
+      .map((id) => `stale ${id}`),
   ];
 }

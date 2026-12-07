@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import type { Placement } from '../../../src/Entity/ticket/placement.js';
 
-const repo = join(dirname(fileURLToPath(import.meta.url)), ...Array(6).fill('..'));
+const repo = join(
+  dirname(fileURLToPath(import.meta.url)),
+  ...Array(6).fill('..'),
+);
 const read = (path: string): string => readFileSync(join(repo, path), 'utf8');
 const yaml = (path: string): any => parse(read(path));
 
@@ -19,7 +22,8 @@ const components = (slot: any): any[] =>
   (slot?.sources ?? []).filter((s: any) => s.source_id === 'component');
 
 const token = (slot: any): string | undefined =>
-  (slot?.sources ?? []).find((s: any) => s.source_id === 'token')?.source?.value;
+  (slot?.sources ?? []).find((s: any) => s.source_id === 'token')?.source
+    ?.value;
 
 const slotsOf = (source: any): any => source.source.component.slots;
 
@@ -47,9 +51,12 @@ const ticketPage = (display: any): Placement => {
   const reviews = rows.find((row) => inspectorRow(row) === 'Reviews');
   const code = rows.find((row) => inspectorRow(row) === 'Code');
   const codeHasDeployments = slotsOf(code).content.sources.some(
-    (s: any) => s.source?.plugin_id === 'views_block:ticket_relations-deployments',
+    (s: any) =>
+      s.source?.plugin_id === 'views_block:ticket_relations-deployments',
   );
-  const groups = read('web/modules/custom/bb_core/src/Ticket/TicketInspectorRows.php');
+  const groups = read(
+    'web/modules/custom/bb_core/src/Ticket/TicketInspectorRows.php',
+  );
   const codeFields = /'code' => \[([^\]]*)\]/.exec(groups)?.[1] ?? '';
   return {
     tabs: [],
@@ -80,14 +87,19 @@ const option = (view: any, display: string, name: string): any =>
   view.display.default.display_options[name];
 
 const listDisplay = (view: any, display: string): Placement => {
-  const columns = option(view, display, 'style').options.columns as Record<string, string>;
+  const columns = option(view, display, 'style').options.columns as Record<
+    string,
+    string
+  >;
   const cells = new Map<string, string[]>();
   for (const [field, target] of Object.entries(columns))
     cells.set(target, [...(cells.get(target) ?? []), field]);
   const pager = option(view, display, 'pager');
   const filters = option(view, display, 'filters') as Record<string, any>;
   return {
-    [`${display}.columns`]: [...cells.values()].map((merged) => merged.join(' + ')),
+    [`${display}.columns`]: [...cells.values()].map((merged) =>
+      merged.join(' + '),
+    ),
     [`${display}.pager`]: [
       pager.type,
       `${pager.options.items_per_page} per page`,
@@ -104,11 +116,18 @@ const listDisplay = (view: any, display: string): Placement => {
 export function webPlacement(): Placement {
   const view = yaml('config/sync/views.view.tickets.yml');
   return {
-    ...ticketPage(yaml('config/sync/core.entity_view_display.bb_ticket.bb_ticket.full.yml')),
-    properties: properties(
-      yaml('config/sync/core.entity_form_display.bb_ticket.bb_ticket.property.yml'),
+    ...ticketPage(
+      yaml('config/sync/core.entity_view_display.bb_ticket.bb_ticket.full.yml'),
     ),
-    ...Object.assign({}, ...LIST_DISPLAYS.map((display) => listDisplay(view, display))),
+    properties: properties(
+      yaml(
+        'config/sync/core.entity_form_display.bb_ticket.bb_ticket.property.yml',
+      ),
+    ),
+    ...Object.assign(
+      {},
+      ...LIST_DISPLAYS.map((display) => listDisplay(view, display)),
+    ),
   };
 }
 
@@ -120,5 +139,7 @@ export function readmeDeviations(): string[] {
   const rest = readme.slice(start + 1);
   const end = rest.slice(3).search(/\n## /);
   const section = end < 0 ? rest : rest.slice(0, end + 3);
-  return [...section.matchAll(/^- `([^`]+)` — \S/gm)].map((m) => m[1] as string);
+  return [...section.matchAll(/^- `([^`]+)` — \S/gm)].map(
+    (m) => m[1] as string,
+  );
 }
