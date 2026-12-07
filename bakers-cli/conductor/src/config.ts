@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   type AddonEntry,
+  type AddonEnv,
   addonEnv,
   addonOptionKeys,
   assertSchemaVersion,
@@ -11,6 +12,7 @@ import {
   discoverAddons,
   discoverScoped,
   envOptionNames,
+  envRefNames,
   findDefaultExportObject,
   loadAddonPreset,
   loadEnvFiles,
@@ -21,6 +23,7 @@ import {
   normalizeEntry,
   readMachineContext,
   resolveConductorSlots,
+  resolveEnvRefs,
   resolveModuleEslintStyle,
   scanTopLevelProperties,
   scopeAddons,
@@ -413,6 +416,7 @@ function isPluginDescriptor(
 async function loadNamedPlugin(
   entry: Record<string, unknown> & { use: string },
   configPath: string,
+  project: string,
 ): Promise<unknown> {
   const bases = [
     pathToFileURL(configPath).href,
@@ -447,21 +451,39 @@ async function loadNamedPlugin(
       );
     }
   }
-  return (factory as (options?: unknown) => unknown)(entry.with);
+  const names = envRefNames(entry.with);
+  const options = names.length
+    ? resolveEnvRefs(
+        entry.with,
+        addonEnv(names, project, loadEnvFiles()),
+        `${configPath}: ${entry.use} with`,
+      )
+    : entry.with;
+  return (factory as (options?: unknown) => unknown)(options);
+}
+
+/** A slot descriptor's `$env` names under its addon name, as `bakers agents` lists them. */
+function slotEnvRefs(value: unknown): Array<[string, string[]]> {
+  if (!isPluginDescriptor(value)) return [];
+  const names = envRefNames(value.with);
+  const name = value.use.replace(/^@[^/]+\//, '').replace(/^addon-/, '');
+  return names.length ? [[name, names]] : [];
 }
 
 /**
  * Resolve a slot value: a descriptor is constructed via `loadNamedPlugin`, an
  * already-constructed plugin passes straight through (backward-compat). Either
  * way the kind-guard runs, so a wrong-target descriptor still errors.
+ * `project` picks the project env file for `$env` option values.
  */
 export async function resolveSlot<T>(
   value: unknown,
   kind: string,
   configPath: string,
+  project = '',
 ): Promise<T> {
   const resolved = isPluginDescriptor(value)
-    ? await loadNamedPlugin(value, configPath)
+    ? await loadNamedPlugin(value, configPath, project)
     : value;
   return requirePlugin<T>(resolved, kind);
 }
@@ -538,6 +560,9 @@ async function loadRuntimeCatalog(
   bases: string[],
   /** An entry's `with` with the runtime slot keys it reads. */
   slotWith: (use: string, own: unknown) => unknown,
+  /** Resolves `$env` option values; each entry's names land in `envRefs`. */
+  env: (names: readonly string[]) => AddonEnv,
+  envRefs: Array<{ name: string; names: string[] }>,
 ): Promise<SlotCatalog<RuntimePlugin>> {
   const entries: Record<string, RuntimePlugin> = { system: hostRuntime };
   if (preset) entries[preset.id] = preset;
@@ -547,7 +572,7 @@ async function loadRuntimeCatalog(
         "runtime catalog: alias 'system' is reserved for the built-in host runtime",
       );
     const options = slotWith(entry.use, entry.with);
-    const found = narrowConductorContributions(
+    const discovered = narrowConductorContributions(
       await discoverAddons(
         [
           {
@@ -557,9 +582,11 @@ async function loadRuntimeCatalog(
         ],
         'conductor',
         bases,
-        { only: ['runtimes'] },
+        { only: ['runtimes'], env },
       ),
-    ).runtimes.at(-1);
+    );
+    envRefs.push(...discovered.envRefs);
+    const found = discovered.runtimes.at(-1);
     if (found?.kind !== 'runtime')
       throw new Error(
         `runtime.catalog[${index}] '${entry.use}' contributes no runtime`,
@@ -730,6 +757,10 @@ export async function loadConductorConfig(
     project: configPath,
   });
   const agentGlobals = { [SHARED_SECURITY_KEY]: sharedSecurity };
+  // Env files are read only when an option holds a `$env` reference.
+  const envOf = (names: readonly string[]) =>
+    addonEnv(names, project, loadEnvFiles());
+  const envRefs = [] as ConductorContributions['envRefs'];
   const { addons: effectiveAddons } = await scopeAddons([
     {
       scope: 'machine',
@@ -765,8 +796,9 @@ export async function loadConductorConfig(
     }),
   );
   const discovered = narrowConductorContributions(
-    await discoverScoped(slotted, 'conductor', { agentGlobals }),
+    await discoverScoped(slotted, 'conductor', { agentGlobals, env: envOf }),
   );
+  envRefs.push(...discovered.envRefs);
   const wired = resolveConductorSlots(discovered);
   // The schema has checked the shape; the list is the project's alone.
   const projectRuntime = config.runtime as
@@ -779,6 +811,8 @@ export async function loadConductorConfig(
     projectRuntime,
     machineBases,
     (use, own) => slotKeyOptions.with('runtime', use, machineBases, own),
+    envOf,
+    envRefs,
   ).catch((error: Error) => {
     throw new Error(`${configPath}: ${error.message}`);
   });
@@ -821,11 +855,6 @@ export async function loadConductorConfig(
           addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
         })
       : undefined;
-  const addonEnvNames = Object.fromEntries(
-    discovered.addonTools
-      .map((addon) => [addon.name, envOptionNames(addon.options)] as const)
-      .filter(([, names]) => names.length > 0),
-  );
   const inboxAddons = await loadInboxAddons(
     discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),
@@ -834,7 +863,12 @@ export async function loadConductorConfig(
   // No server here is fine: composeConductorConfig takes the connection's or the default.
   const remote =
     config.server !== undefined
-      ? await resolveSlot<RemotePlugin>(config.server, 'server', configPath)
+      ? await resolveSlot<RemotePlugin>(
+          config.server,
+          'server',
+          configPath,
+          project,
+        )
       : wired.remote;
   const slotSources: Partial<SlotSources> = {
     ...(remote
@@ -861,12 +895,14 @@ export async function loadConductorConfig(
           machineCtx.executor,
           'executor',
           machineContextPath(),
+          project,
         )
       : config.executor !== undefined
         ? await resolveSlot<ExecutorPlugin>(
             config.executor,
             'executor',
             configPath,
+            project,
           )
         : wired.executor;
   if (!executor) {
@@ -880,6 +916,7 @@ export async function loadConductorConfig(
           config.worktree,
           'worktree',
           configPath,
+          project,
         )
       : wired.workspace;
   if (!workspace) {
@@ -927,7 +964,7 @@ export async function loadConductorConfig(
       machineBases,
       entry.with,
     );
-    const contribution = narrowConductorContributions(
+    const harnessFound = narrowConductorContributions(
       await discoverAddons(
         [
           {
@@ -937,9 +974,11 @@ export async function loadConductorConfig(
         ],
         'conductor',
         machineBases,
-        { only: ['agents'], agentGlobals },
+        { only: ['agents'], agentGlobals, env: envOf },
       ),
-    ).agents;
+    );
+    envRefs.push(...harnessFound.envRefs);
+    const contribution = harnessFound.agents;
     const alias =
       typeof entry.alias === 'string' ? entry.alias.trim() : undefined;
     if (!alias && contribution.length > 1)
@@ -1047,12 +1086,32 @@ export async function loadConductorConfig(
       "select_agent in the project config is deprecated; the machine config's select replaces it.",
     );
   const slotReport = slotKeyOptions.report();
+  // Per addon, its `*_env` tool option names and its `$env` names; never a value.
+  const addonEnvNames = () => {
+    const byAddon = new Map<string, Set<string>>();
+    const add = (name: string, names: readonly string[]) => {
+      for (const n of names)
+        byAddon.set(name, (byAddon.get(name) ?? new Set()).add(n));
+    };
+    for (const addon of discovered.addonTools)
+      add(addon.name, envOptionNames(addon.options));
+    for (const { name, names } of envRefs) add(name, names);
+    for (const value of [
+      config.server,
+      machineCtx.executor ?? config.executor,
+      config.worktree,
+    ])
+      for (const [name, names] of slotEnvRefs(value)) add(name, names);
+    return Object.fromEntries(
+      [...byAddon].map(([name, names]) => [name, [...names].sort()]),
+    );
+  };
   return {
     ...(remote ? { remote } : {}),
     slot_sources: slotSources,
     slot_packages: slotPackages,
     slot_options: slotReport.values,
-    addon_env: addonEnvNames,
+    addon_env: addonEnvNames(),
     ...(slotReport.rejected.length > 0
       ? { slot_options_rejected: slotReport.rejected }
       : {}),
@@ -1154,6 +1213,7 @@ export async function composeConductorConfig(
             connection.server,
             'server',
             connection.config_path,
+            engine.project,
           ),
           'connection' as const,
         ]
