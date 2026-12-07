@@ -126,9 +126,11 @@ describe('env() in a config function reaches every addon path', () => {
     expect(
       (await readMachineContext(undefined, { project: 'demo' })).label,
     ).toBe(SECRET);
+    vi.stubEnv('BAKERS_PROJECT', 'other');
     await expect(readMachineContext()).rejects.toThrow(
-      `env('DEMO_SECRET') is set in none of: shell, ${join(home, '.bakers.env')}`,
+      `env('DEMO_SECRET') is set in none of: shell, ${join(home, 'envs/project/.bakers-other.env')}, ${join(home, '.bakers.env')}`,
     );
+    vi.stubEnv('BAKERS_PROJECT', 'demo');
     const cfg = await loadConductorConfig(config(`addons: [${BASE_ADDONS}]`));
     expect(cfg.addon_env).toEqual({ config: ['DEMO_SECRET'] });
   });

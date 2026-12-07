@@ -143,10 +143,7 @@ export async function readMachineContext(
     return {};
   }
   try {
-    raw = await configExport(raw, {
-      project: envOpts.project ?? '',
-      ...(envOpts.read ? { read: envOpts.read } : {}),
-    });
+    raw = await configExport(raw, envOpts);
     if (!raw || typeof raw !== 'object') return {};
     assertSchemaVersion(resolved, raw as Record<string, unknown>);
     assertValidConfig('machine', raw, resolved);

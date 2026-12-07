@@ -136,14 +136,20 @@ describe('bakers conductor check / start sandbox report', () => {
     ]);
   });
 
-  it('check prints a slot value env() returned as env(NAME)', async () => {
+  it('check prints a slot value and a sandbox cause env() returned as env(NAME)', async () => {
     await configExport(
       ({ env }: { env: (name: string) => string }) => env('CHECK_IMAGE'),
       { project: '', home, shell: { CHECK_IMAGE: 'registry.secret/img' } },
     );
     await run(
       ['check'],
-      [agent('claude', { ok: true })],
+      [
+        agent('claude', {
+          ok: false,
+          cause: 'cannot pull registry.secret/img',
+          fix: 'log in',
+        }),
+      ],
       undefined,
       undefined,
       {

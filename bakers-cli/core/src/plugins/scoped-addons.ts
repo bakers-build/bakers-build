@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findConfigProjectBbDir, homeBbDir } from '../cli/bakers-dir.js';
 import { inspectConfigSource } from '../cli/config-source.js';
-import { configExport } from '../core/config-env.js';
+import { configExport, hideInError } from '../core/config-env.js';
 import type { ConductorLogger } from '../core/logger.js';
 import {
   AddonUnresolvedError,
@@ -251,24 +251,27 @@ export function projectConductorConfigPath(
   return existsSync(path) ? path : undefined;
 }
 
-/** A config file's `addons[]`, or `[]` when the file is absent or broken. */
+/** A config file's `addons[]`, or `[]` when the file is absent or broken; an unresolvable `env()` name throws. */
 export async function readConfigAddons(path: string): Promise<AddonEntry[]> {
   if (!existsSync(path)) return [];
+  let raw: unknown;
   try {
     // Cache-bust so a re-read within one process sees an edited file.
-    const mod = await import(`${pathToFileURL(path).href}?t=${Date.now()}`);
-    // A function config gets env(); a project config's own name picks its env file.
-    const name = inspectConfigSource(readFileSync(path, 'utf8')).properties.get(
-      'project.name',
-    )?.value;
-    const exported = await configExport(mod.default, {
-      project: typeof name === 'string' ? name : '',
-    });
-    const addons = (exported as { addons?: unknown } | undefined)?.addons;
-    return Array.isArray(addons) ? (addons as AddonEntry[]) : [];
+    raw = (await import(`${pathToFileURL(path).href}?t=${Date.now()}`)).default;
   } catch {
     return [];
   }
+  // A project config's own name picks its env file; a machine config takes the default.
+  const name = inspectConfigSource(readFileSync(path, 'utf8')).properties.get(
+    'project.name',
+  )?.value;
+  const exported = await configExport(raw, {
+    ...(typeof name === 'string' ? { project: name } : {}),
+  }).catch((error: unknown) => {
+    throw hideInError(error);
+  });
+  const addons = (exported as { addons?: unknown } | undefined)?.addons;
+  return Array.isArray(addons) ? (addons as AddonEntry[]) : [];
 }
 
 /**

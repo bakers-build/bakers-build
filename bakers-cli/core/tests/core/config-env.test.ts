@@ -90,3 +90,33 @@ describe('hideEnvValues', () => {
     expect(hideEnvValues('on and on')).toBe('on and on');
   });
 });
+
+describe('hideEnvValues with overlapping values', () => {
+  it('hides the longer value whole when a shorter one is its prefix', async () => {
+    await configExport(
+      ({ env }: { env: (name: string) => string }) => [
+        env('CE_SHORTER'),
+        env('CE_LONGER'),
+      ],
+      {
+        project: '',
+        shell: { CE_SHORTER: 'pref', CE_LONGER: 'pref-rest-of-secret' },
+      },
+    );
+    expect(hideEnvValues('x pref-rest-of-secret y')).toBe(
+      "x env('CE_LONGER') y",
+    );
+  });
+});
+
+describe('configExport without a project', () => {
+  it('reads the project file of BAKERS_PROJECT', async () => {
+    const h = home();
+    put(project(h), 'CE_PROJ=from-project\n');
+    const out = await configExport(
+      ({ env }: { env: (name: string) => string }) => env('CE_PROJ'),
+      { home: h, shell: { BAKERS_PROJECT: 'demo' } },
+    );
+    expect(out).toBe('from-project');
+  });
+});

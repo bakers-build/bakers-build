@@ -565,7 +565,9 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
   if (warning) console.warn(`warning: ${warning}`);
   for (const agent of deps.agents ?? (await selectAgents(config))) {
     const [failure] = await sandboxFailures([agent]);
-    console.log(failure ?? `${agent.alias ?? agent.id}: sandbox ok`);
+    console.log(
+      hideEnvValues(failure ?? `${agent.alias ?? agent.id}: sandbox ok`),
+    );
     if (failure) process.exitCode = 1;
   }
 }
@@ -1408,7 +1410,7 @@ async function cmdStartBody(
     for (const line of await sandboxFailures(
       deps.agents ?? (await selectAgents(config)),
     )) {
-      console.warn(`warning: ${line}`);
+      console.warn(hideEnvValues(`warning: ${line}`));
     }
   } catch {}
   const remote = await resolveRemote(deps, config);

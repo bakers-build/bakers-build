@@ -308,6 +308,25 @@ describe('readEffectiveAddon', () => {
     }
   });
 
+  it('fails loudly on an env() name a machine config cannot resolve', async () => {
+    const spec = addon('unset.js', REMOTE);
+    const home = join(machineDir, 'unset-home');
+    mkdirSync(join(home, '.bakers'), { recursive: true });
+    writeFileSync(
+      join(home, '.bakers', 'machine.config.js'),
+      `export default ({ env }) => ({ addons: [{ use: ${JSON.stringify(spec)}, with: { a: env('SCOPED_UNSET') } }] });`,
+    );
+    vi.stubEnv('BAKERS_HOME', join(home, '.bakers'));
+    vi.stubEnv('SCOPED_UNSET', '');
+    try {
+      await expect(
+        readEffectiveAddon(spec, { cwd: projectDir, home }),
+      ).rejects.toThrow("env('SCOPED_UNSET') is set in none of");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('returns undefined when no scope lists the addon', async () => {
     const found = await readEffectiveAddon('@nope/x', {
       cwd: projectDir,
