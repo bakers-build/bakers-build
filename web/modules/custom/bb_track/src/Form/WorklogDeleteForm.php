@@ -80,7 +80,8 @@ final class WorklogDeleteForm extends ConfirmFormBase {
     $form = parent::buildForm($form, $form_state);
     $form['#attributes']['data-hx-boost'] = 'false';
     $form['#attributes']['autocomplete'] = 'off';
-    // Its own place: no island profile, so no page messages place, covers /time/*.
+    // Its own place: no island profile covers /time/*, so the page has no
+    // messages place.
     $form['messages'] = [
       '#type' => 'status_messages',
       '#weight' => -1000,

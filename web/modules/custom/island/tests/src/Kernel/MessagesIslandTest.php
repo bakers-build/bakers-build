@@ -15,7 +15,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 /**
- * Where a save's messages render: the page's place, a form's errors, htmx answers.
+ * Where a save's messages render: page, form errors and htmx answers.
  */
 #[Group('island')]
 final class MessagesIslandTest extends KernelTestBase {
@@ -59,8 +59,10 @@ final class MessagesIslandTest extends KernelTestBase {
     $messenger = $this->container->get('messenger');
     $messenger->addError('Name is required.');
     $messenger->addStatus('Saved.');
+    $island = $this->container->get('plugin.manager.island')->createInstance('messages');
+    $this->assertInstanceOf(IslandInterface::class, $island);
     $build = [
-      'page' => $this->container->get('plugin.manager.island')->createInstance('messages')->build(),
+      'page' => $island->build(),
       'form' => ['#type' => 'container', '#attributes' => ['id' => 'form'], 'errors' => Messages::errors()],
     ];
     $html = (string) $this->container->get('renderer')->renderRoot($build);

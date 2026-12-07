@@ -236,21 +236,19 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
   }
 
   /**
-   * The account lists show status messages ahead of the page content.
+   * Both shells place the one messages place ahead of the page content.
    *
-   * The machine and conductor lists render no messages of their own, so a
-   * redirect to one (a deleted machine or conductor) would drop its "Deleted"
-   * message. Account forms render their own, so only these lists get it.
+   * On every page they cover, so no form needs its own (the action pattern's
+   * Reporting a save).
    */
-  public function testAccountListsShowStatusMessagesBeforeTheContent(): void {
-    $placements = Yaml::parseFile(dirname(__DIR__, 7) . '/config/sync/island.profile.bb_shell_account.yml')['placements'];
-    $by_plugin = array_column(array_filter($placements, static fn(array $placement): bool => $placement['slot'] === 'content'), NULL, 'plugin_id');
-    self::assertArrayHasKey('messages', $by_plugin);
-    self::assertLessThan($by_plugin['page_content']['weight'], $by_plugin['messages']['weight']);
-    $route = $by_plugin['messages']['conditions']['route_name'] ?? [];
-    self::assertSame('route_name', $route['id'] ?? NULL);
-    self::assertFalse($route['negate'] ?? TRUE);
-    self::assertEqualsCanonicalizing(['view.machines.user_list', 'view.conductors.user_list'], $route['route_names'] ?? []);
+  public function testShellsShowMessagesBeforeTheContent(): void {
+    foreach (['bb_shell', 'bb_shell_account'] as $profile) {
+      $placements = Yaml::parseFile(dirname(__DIR__, 7) . "/config/sync/island.profile.$profile.yml")['placements'];
+      $by_plugin = array_column(array_filter($placements, static fn(array $placement): bool => $placement['slot'] === 'content'), NULL, 'plugin_id');
+      self::assertArrayHasKey('messages', $by_plugin, $profile);
+      self::assertLessThan($by_plugin['page_content']['weight'], $by_plugin['messages']['weight'], $profile);
+      self::assertSame([], $by_plugin['messages']['conditions'] ?? [], "$profile places it on every page");
+    }
   }
 
   /**

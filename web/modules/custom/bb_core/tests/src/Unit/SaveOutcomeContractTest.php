@@ -50,7 +50,7 @@ final class SaveOutcomeContractTest extends UnitTestCase {
   /**
    * No list or display places a messages block of its own.
    */
-  public function testNoConfigPlacesAMessagesBlock(): void {
+  public function testNoConfigPlacesMessagesBlock(): void {
     $hits = [];
     foreach (array_merge(glob($this->repository() . '/config/sync/*.yml') ?: [], glob($this->repository() . '/recipes/*/config/*.yml') ?: []) as $file) {
       if (str_contains((string) file_get_contents($file), 'system_messages_block')) {

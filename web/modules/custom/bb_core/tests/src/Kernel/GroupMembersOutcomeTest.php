@@ -167,7 +167,7 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
   }
 
   /**
-   * A refused change focuses the refused control and is a form error, no status.
+   * A refused change focuses the refused control and is only a form error.
    */
   public function testRefusedChangeFocusesTheControlAndAnnouncesTheErrorAssertively(): void {
     self::assertInstanceOf(EntityOwnerInterface::class, $this->workspace);
