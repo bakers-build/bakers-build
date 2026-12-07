@@ -15,6 +15,7 @@ import {
 import {
   type FrpDeps,
   type FrpReconcileConfig,
+  frpAccess,
   previewPassword,
   reconcileFrp,
 } from './reconcile.js';
@@ -100,6 +101,7 @@ export default async function createTransport(
     adminUser: cfg.adminUser,
     adminPassword: cfg.adminPassword,
     publicKeys: cfg.publicKeys,
+    user: cfg.user,
   };
 
   return {
@@ -107,6 +109,7 @@ export default async function createTransport(
     identity: reconcileCfg.identity,
     zone: cfg.zone,
     validateData,
+    access: frpAccess(cfg, nodeFrpDeps.randomSecret),
     reconcile: (records, { checkpoint }) =>
       reconcileFrp(records, reconcileCfg, nodeFrpDeps, { checkpoint }),
   };

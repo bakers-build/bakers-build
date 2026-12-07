@@ -6,7 +6,10 @@
 // treated as success by itself.
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type { TunnelDesiredRecord } from '@bakers-build/addon-ports/transport';
+import type {
+  TunnelAccess,
+  TunnelDesiredRecord,
+} from '@bakers-build/addon-ports/transport';
 import { upsertRecord } from '@bakers-build/addon-ports/transport';
 import { directOrigin, type FrpProxy, toFrpProxy } from './frp.js';
 
@@ -42,6 +45,32 @@ export function previewPassword(): string {
   return randomBytes(16).toString('base64url');
 }
 
+/**
+ * A route's credentials at `ports up`: none for a public key, the configured
+ * ones when `password` is set, else the stored auto ones for the same user,
+ * else a fresh password.
+ */
+export function frpAccess(
+  cfg: {
+    readonly user: string;
+    readonly password?: string | undefined;
+    readonly publicKeys: readonly string[];
+  },
+  randomSecret: () => string,
+): (
+  key: string,
+  existing: TunnelAccess | undefined,
+) => TunnelAccess | undefined {
+  return (key, existing) => {
+    if (cfg.publicKeys.includes(key)) return undefined;
+    if (cfg.password !== undefined)
+      return { user: cfg.user, password: cfg.password, fixed: true };
+    if (existing && !existing.fixed && existing.user === cfg.user)
+      return existing;
+    return { user: cfg.user, password: randomSecret() };
+  };
+}
+
 const DIRECT_PROBE_TIMEOUT_MS = 1500;
 
 export interface FrpReconcileConfig {
@@ -52,6 +81,8 @@ export interface FrpReconcileConfig {
   readonly adminPassword: string;
   /** Service keys shared without credentials. */
   readonly publicKeys?: readonly string[];
+  /** User of credentials minted for a route that has none; default `preview`. */
+  readonly user?: string;
   /** Bounded status-poll deadline/interval — never an unbounded wait. */
   readonly pollTimeoutMs?: number;
   readonly pollIntervalMs?: number;
@@ -200,7 +231,10 @@ export async function reconcileFrp(
           ...r,
           access: publicKeys.has(r.key)
             ? undefined
-            : (r.access ?? { user: 'preview', password: deps.randomSecret() }),
+            : (r.access ?? {
+                user: cfg.user ?? 'preview',
+                password: deps.randomSecret(),
+              }),
         },
   );
   let ok = true;

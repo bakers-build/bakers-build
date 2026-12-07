@@ -18,6 +18,10 @@ export interface FrpSettings {
   readonly adminPassword: string;
   /** Service keys shared without credentials; every other route is protected. */
   readonly publicKeys: readonly string[];
+  /** Basic Auth user of every protected route. */
+  readonly user: string;
+  /** One password for every protected route; absent: a random one per route. */
+  readonly password?: string | undefined;
 }
 
 export class FrpConfigError extends Error {
@@ -74,6 +78,20 @@ export function validateSettings(settings: unknown): FrpSettings {
       "the @bakers-build/addon-ports entry's with.transport.with for 'frp' requires 'public' to be a list of service keys",
     );
   }
+  const user = obj.user ?? 'preview';
+  if (typeof user !== 'string' || user === '') {
+    throw new FrpConfigError(
+      "the @bakers-build/addon-ports entry's with.transport.with for 'frp' requires 'user' to be a non-empty string",
+    );
+  }
+  if (
+    obj.password !== undefined &&
+    (typeof obj.password !== 'string' || obj.password === '')
+  ) {
+    throw new FrpConfigError(
+      "the @bakers-build/addon-ports entry's with.transport.with for 'frp' requires 'password' to be a non-empty string",
+    );
+  }
   return {
     zone: obj.zone,
     clientConfigPath: obj.client_config_path,
@@ -81,6 +99,8 @@ export function validateSettings(settings: unknown): FrpSettings {
     adminUser: obj.admin_user,
     adminPassword: obj.admin_password,
     publicKeys,
+    user,
+    password: obj.password,
   };
 }
 

@@ -280,7 +280,11 @@ describe('bringUp / takeDown / reap orchestration', () => {
       ...fakeTransport({ grantAccess: true }),
       access: (key: string, existing: unknown) => {
         seen.push([key, existing]);
-        return { user: 'team', password: 'shared-secret', fixed: true as const };
+        return {
+          user: 'team',
+          password: 'shared-secret',
+          fixed: true as const,
+        };
       },
     };
     const ctx = ctxFor('/wt/pynq-42', 'pynq-42', transport);

@@ -13,6 +13,7 @@ export {
   type PortsTransportFactory,
 } from './transport.js';
 export {
+  type TunnelAccess,
   type TunnelDesiredRecord,
   upsertRecord,
 } from './tunnel-state.js';

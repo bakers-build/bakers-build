@@ -11,6 +11,7 @@ import {
 import type { FrpDeps, FrpReconcileConfig } from '../src/reconcile.js';
 import {
   computeGeneration,
+  frpAccess,
   previewPassword,
   reconcileFrp,
 } from '../src/reconcile.js';
@@ -920,6 +921,49 @@ describe('reconcileFrp preview protection', () => {
   });
 });
 
+describe('frpAccess', () => {
+  let minted = 0;
+  const mint = () => `secret-${++minted}`;
+  const auto = { user: 'preview', publicKeys: ['docs'] };
+
+  it('gives every route the configured user and password, marked fixed', () => {
+    const access = frpAccess(
+      { ...auto, user: 'team', password: 'shared' },
+      mint,
+    );
+    expect(access('web', { user: 'preview', password: 'old' })).toEqual({
+      user: 'team',
+      password: 'shared',
+      fixed: true,
+    });
+  });
+
+  it('keeps a stored auto password for the same user', () => {
+    const stored = { user: 'preview', password: 'kept' };
+    expect(frpAccess(auto, mint)('web', stored)).toBe(stored);
+  });
+
+  it.each([
+    ['none is stored', undefined],
+    [
+      'the stored one was fixed',
+      { user: 'preview', password: 'shared', fixed: true as const },
+    ],
+    ['the user changed', { user: 'team', password: 'kept' }],
+  ])('mints a new password when %s', (_label, existing) => {
+    expect(frpAccess(auto, mint)('web', existing)).toEqual({
+      user: 'preview',
+      password: expect.stringMatching(/^secret-/),
+    });
+  });
+
+  it('gives a public route no credentials, also with a fixed password', () => {
+    expect(
+      frpAccess({ ...auto, password: 'shared' }, mint)('docs', undefined),
+    ).toBeUndefined();
+  });
+});
+
 describe('validateSettings', () => {
   const valid = {
     zone: 'preview.example',
@@ -939,6 +983,27 @@ describe('validateSettings', () => {
     expect(validateSettings(valid).publicKeys).toEqual([]);
     expect(validateSettings({ ...valid, public: ['docs'] }).publicKeys).toEqual(
       ['docs'],
+    );
+  });
+
+  it('reads user and password, user preview and no password by default', () => {
+    expect(validateSettings(valid)).toMatchObject({
+      user: 'preview',
+      password: undefined,
+    });
+    expect(
+      validateSettings({ ...valid, user: 'team', password: 'shared' }),
+    ).toMatchObject({ user: 'team', password: 'shared' });
+  });
+
+  it.each([
+    ['user', ''],
+    ['user', 42],
+    ['password', ''],
+    ['password', 42],
+  ])('rejects %s given as %j', (key, value) => {
+    expect(() => validateSettings({ ...valid, [key]: value })).toThrow(
+      new RegExp(key),
     );
   });
 

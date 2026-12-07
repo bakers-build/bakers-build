@@ -45,6 +45,17 @@
         "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
       },
       "description": "Service keys shared without credentials; still noindex."
+    },
+    "user": {
+      "type": "string",
+      "minLength": 1,
+      "default": "preview",
+      "description": "Basic Auth user of every protected route."
+    },
+    "password": {
+      "type": "string",
+      "minLength": 1,
+      "description": "One Basic Auth password for every protected route, e.g. env('FRP_PASSWORD'); absent: a random one per route."
     }
   }
 }
