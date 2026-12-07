@@ -140,8 +140,8 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     When I visit the ticket "BB-142"
     Then no tab row is present
 
-  # The body ends with Documents: the agents' handoffs are no block of their own.
-  Scenario: The body ends with Documents and shows no handoff stream
+  # The body ends with Comments, a plain zone: no collapsible handoff stream.
+  Scenario: The body ends with Comments and shows no handoff stream
     When I visit the ticket "BB-142"
     Then the runs overview counts 1 earlier run and links the 2 newest
     And no handoff stream is shown
