@@ -132,7 +132,7 @@ props:
           kind: stack
           lines:
             - - kind: link
-                value: Claim work only from an online conductor
+                value: Claim work only from an online runner
                 url: '#'
             - - kind: text
                 value: BB-131 · created 1 week ago by admin
