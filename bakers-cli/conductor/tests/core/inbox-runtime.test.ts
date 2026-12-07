@@ -348,6 +348,7 @@ describe('links inbox', () => {
       args: { user: { enum: { lead: 'Lead' } } },
     },
     broken: { command: 'exit 3', description: 'Broken' },
+    odd: { command: 'echo https://t.test/a', description: 'Log [in] \\ now' },
   };
   const make = async (resolve: Parameters<typeof linksInbox>[2]) => {
     const rt = new InboxRuntime(
@@ -381,7 +382,7 @@ describe('links inbox', () => {
       status: 'done',
       result: {
         markdown:
-          '[One-time login](https://site.test/uli?token=SECRET)\n\n_local only — no tunnel runs_',
+          '[One-time login](<https://site.test/uli?token=SECRET>)\n\n_local only — no tunnel runs_',
       },
     });
   });
@@ -394,7 +395,20 @@ describe('links inbox', () => {
     const outcome = await rt.handle(
       message('m-1', 'links.login', { payload: { user: 'lead' } }),
     );
-    expect(outcome.result.markdown).toBe('[One-time login](https://t.test/x)');
+    expect(outcome.result.markdown).toBe(
+      '[One-time login](<https://t.test/x>)',
+    );
+  });
+
+  it('escapes the label and wraps the URL so brackets and parentheses survive', async () => {
+    const rt = await make(async () => ({
+      url: 'https://t.test/a(b)?x=1',
+      shared: true,
+    }));
+    const outcome = await rt.handle(message('m-1', 'links.odd', {}));
+    expect(outcome.result.markdown).toBe(
+      '[Log \\[in\\] \\\\ now](<https://t.test/a(b)?x=1>)',
+    );
   });
 
   it('fails the message when the link fails', async () => {

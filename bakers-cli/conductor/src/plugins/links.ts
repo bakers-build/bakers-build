@@ -237,7 +237,7 @@ export function linksInbox(
                 },
               );
               return {
-                markdown: `[${def.description}](${url})${shared ? '' : '\n\n_local only — no tunnel runs_'}`,
+                markdown: `[${def.description.replace(/[\\[\]]/g, (c) => `\\${c}`)}](<${url.replace(/[<>]/g, encodeURIComponent)}>)${shared ? '' : '\n\n_local only — no tunnel runs_'}`,
               };
             },
           ]),
