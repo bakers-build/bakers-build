@@ -1,0 +1,22 @@
+decided_at: '2026-12-06T23:49:29.509Z'
+fingerprint: 1a20e9fa2446f9d6884146900d1c8659e0cbbb3719047b4eee6b36b9eb3846d9
+note: 'cw, review session 2026-12-07: suitable, screenshots approved'
+scope:
+  states:
+    - default
+  subjects:
+    - scene-ticket-detail-sidebar
+    - scene-ticket-detail-header
+    - scene-ticket-detail-description
+    - scene-ticket-detail-acceptance
+    - scene-ticket-detail-runs
+    - scene-ticket-detail-documents
+    - scene-ticket-detail-inspector-properties
+    - scene-ticket-detail-inspector-links
+    - scene-ticket-detail-inspector-relations
+    - scene-ticket-detail-inspector-related
+    - scene-ticket-detail-inspector-code
+    - scene-ticket-detail-inspector-billing
+  views:
+    - desktop
+status: approved

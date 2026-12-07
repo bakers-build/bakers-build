@@ -185,6 +185,8 @@ placements:
                 source: {  }
               - source_id: bb_comment_breadcrumb
                 source: {  }
+              - source_id: bb_ticket_breadcrumb
+                source: {  }
           tabs:
             sources:
               - source_id: block
@@ -193,6 +195,8 @@ placements:
           actions:
             sources:
               - source_id: bb_create_action
+                source: {  }
+              - source_id: bb_ticket_interventions
                 source: {  }
               - source_id: island_placement
                 source:

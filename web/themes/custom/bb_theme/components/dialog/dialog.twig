@@ -31,9 +31,10 @@
 
    Runtime modality is STILL not here, and that half is unchanged: `open` renders
    the element in the normal flow of the top layer's absence, and the real top
-   layer, the focus trap and ::backdrop exist only after showModal(), so there is
-   deliberately no scrim — a painted one would claim a modality this markup does
-   not have.
+   layer, the focus trap and ::backdrop exist only after showModal(). The scrim
+   that keeps a click from reaching the page behind belongs to `shell`'s overlay
+   region, which paints it while it holds an open dialog; keyboard focus can
+   still leave the dialog.
 
    Esc AND THE CLOSE BUTTON ARE WIRED, though, and this docblock claimed the
    opposite for longer than it was true — it said they "belong to the ticket that

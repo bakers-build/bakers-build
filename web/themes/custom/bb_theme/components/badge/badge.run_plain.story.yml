@@ -1,0 +1,8 @@
+component: bb_theme:badge
+name: Run state (plain)
+props:
+  label: Run running
+  tone: running
+  dot: true
+  plain: true
+  suffix: 12 min

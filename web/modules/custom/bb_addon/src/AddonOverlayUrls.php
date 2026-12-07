@@ -21,6 +21,19 @@ final class AddonOverlayUrls {
   }
 
   /**
+   * Opens the card in the overlay, as the header's other menu items do.
+   *
+   * @return array<string, string>
+   *   The `data-hx-*` attributes.
+   */
+  public static function dialogAttributes(BbTicketInterface $ticket): array {
+    $url = self::overlay($ticket)->setOption('query', ['_wrapper_format' => 'island_dialog']);
+    $attributes = (new Htmx())->get($url)->target('#bakers-overlay')->select('dialog')->swap('innerHTML')
+      ->getAttributes()->toArray();
+    return array_map('strval', $attributes);
+  }
+
+  /**
    * Swaps the whole card in place on a tab switch.
    *
    * A tab switch re-fetches tabs and panel together, so the active tab and

@@ -26,11 +26,15 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Changes a ticket's fields, labels and freeze in one save.
+ *
+ * One small handler per input keeps each method simple; their sum is high.
+ *
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 #[Tool(
   id: 'bakers_ticket_update',
   label: new TranslatableMarkup('Update a ticket'),
-  description: new TranslatableMarkup('Changes an open ticket’s title, description (Markdown, replaced whole), conductor, assignee (a user UUID, empty to clear), labels (added or removed by name, every other one kept), frozen flag, priority (1 High, 2 Medium, 3 Low, 0 to clear; any other value saves nothing), time estimate (seconds, 0 to clear; a negative value saves nothing), origin (the source issue’s absolute http or https URL, empty to clear; any other value saves nothing), reviewers (added or removed by user UUID), links (upserted by exact URI or removed), environments and referenced tickets (both add-only, existing ones kept), blockers (added or removed by ticket identifier or UUID; an added blocker must be a readable, open ticket of the same project that creates no cycle, else nothing is saved); fields left out keep their values. A closed ticket accepts only time estimate and origin; any other input refuses the whole call. Setting a conductor dispatches a run on the ticket’s current state and fills an empty assignee with the conductor’s owner, also after the assignee is cleared; changing the assignee keeps the conductor. Returns the saved values.'),
+  description: new TranslatableMarkup('Changes an open ticket’s title, description (Markdown, replaced whole), conductor, assignee (a user UUID, empty to clear), labels (added or removed by name, every other one kept), frozen flag, priority (1 High, 2 Medium, 3 Low, 0 to clear; any other value saves nothing), time estimate (seconds, 0 to clear; a negative value saves nothing), origin (the source issue’s absolute http or https URL, empty to clear; any other value saves nothing), reviewers (added or removed by user UUID), links (upserted by exact URI or removed), environments and referenced tickets (added or removed, every other one kept), blockers (added or removed by ticket identifier or UUID; an added blocker must be a readable, open ticket of the same project that creates no cycle, else nothing is saved), base branch (a git branch name, empty to clear) and parent (a readable ticket of the same project that creates no cycle, empty to clear); fields left out keep their values. The base branch is the stored base branch, else the parent’s branch, else the project’s default branch, else main; base branch and parent are refused while a run is claimed or running, in review, or when the ticket is closed. A closed ticket accepts only time estimate and origin; any other input refuses the whole call. Setting a conductor dispatches a run on the ticket’s current state and fills an empty assignee with the conductor’s owner, also after the assignee is cleared; changing the assignee keeps the conductor. Returns the saved values.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   permission: 'view bb_ticket',
@@ -122,9 +126,31 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         constraints: ['NotBlank' => []],
       ),
     ),
+    'environments_remove' => new ListInputDefinition(
+      label: new TranslatableMarkup('Environments to remove'),
+      description: new TranslatableMarkup('Names or UUIDs of environments to remove; ones the ticket lacks are ignored. Every other environment is kept.'),
+      required: FALSE,
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: new TranslatableMarkup('Environment'),
+        description: new TranslatableMarkup('One environment name or UUID.'),
+        constraints: ['NotBlank' => []],
+      ),
+    ),
     'referenced_tickets_add' => new ListInputDefinition(
       label: new TranslatableMarkup('Referenced tickets to add'),
       description: new TranslatableMarkup('Identifiers or UUIDs of readable tickets, e.g. a deployment’s batch. Existing references are kept.'),
+      required: FALSE,
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: new TranslatableMarkup('Ticket'),
+        description: new TranslatableMarkup('One ticket identifier or UUID.'),
+        constraints: ['NotBlank' => []],
+      ),
+    ),
+    'referenced_tickets_remove' => new ListInputDefinition(
+      label: new TranslatableMarkup('Referenced tickets to remove'),
+      description: new TranslatableMarkup('Identifiers or UUIDs of referenced tickets to remove; tickets not referenced are ignored. Every other reference is kept.'),
       required: FALSE,
       item_definition: new InputDefinition(
         data_type: 'string',
@@ -210,6 +236,18 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         description: new TranslatableMarkup('One ticket identifier or UUID.'),
         constraints: ['NotBlank' => []],
       ),
+    ),
+    'base_branch' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Base branch'),
+      description: new TranslatableMarkup('Branch the work is based on and merges into, e.g. develop; a valid git branch name, else nothing is saved. Empty clears it, so the base branch is the parent’s branch, else the project’s default branch, else main. Refused while a run is claimed or running, in review, or when closed.'),
+      required: FALSE,
+    ),
+    'parent' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Parent'),
+      description: new TranslatableMarkup('Identifier or UUID of a readable ticket of the same project that creates no cycle, else nothing is saved; empty clears it. Without a base_branch of its own, the ticket’s base branch follows the parent’s branch. Refused while a run is claimed or running, in review, or when closed.'),
+      required: FALSE,
     ),
   ],
   output_definitions: [
@@ -389,6 +427,33 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         ],
       ),
     ),
+    'base_branch' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Base branch'),
+      description: new TranslatableMarkup('The branch the ticket’s work is based on.'),
+    ),
+    'parent' => new MapOutputDefinition(
+      label: new TranslatableMarkup('Parent'),
+      description: new TranslatableMarkup('The readable parent ticket, null when none.'),
+      nullable: TRUE,
+      property_definitions: [
+        'identifier' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Identifier'),
+          description: new TranslatableMarkup('The ticket identifier, e.g. BAKERS-15.'),
+        ),
+        'title' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Title'),
+          description: new TranslatableMarkup('The ticket title.'),
+        ),
+        'state' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('State'),
+          description: new TranslatableMarkup('The ticket’s workflow state id.'),
+        ),
+      ],
+    ),
   ],
 )]
 final class TicketUpdate extends ToolBase {
@@ -424,13 +489,17 @@ final class TicketUpdate extends ToolBase {
     'time_estimate' => 'time_estimate',
     'origin' => 'origin',
     'environments_add' => 'environments',
+    'environments_remove' => 'environments',
     'referenced_tickets_add' => 'referenced_tickets',
+    'referenced_tickets_remove' => 'referenced_tickets',
     'reviewers_add' => 'reviewers',
     'reviewers_remove' => 'reviewers',
     'links_add' => 'links',
     'links_remove' => 'links',
     'blocked_by_add' => 'blocked_by',
     'blocked_by_remove' => 'blocked_by',
+    'base_branch' => 'base_branch_override',
+    'parent' => 'parent_id',
   ];
 
   /**
@@ -443,11 +512,13 @@ final class TicketUpdate extends ToolBase {
       static fn ($value) => $value !== NULL,
     );
     if (!$given) {
-      throw new \InvalidArgumentException('Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments to add, referenced tickets to add or blockers to add or remove.');
+      throw new \InvalidArgumentException('Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments or referenced tickets to add or remove, blockers to add or remove, a base branch or a parent.');
     }
     $this->assertDisjointLists($given);
     $this->assertChangeableWhenClosed($values['ticket'], $given);
     $ticket = $this->writableTicket($values['ticket'], array_values(array_intersect_key(self::FIELDS, $given)));
+    $this->assertDisjointEnvironments($ticket, $given);
+    $this->assertBranchMovable($ticket, $given);
     if (isset($given['description'])) {
       TicketWriteBudget::check($given['description']);
     }
@@ -463,10 +534,14 @@ final class TicketUpdate extends ToolBase {
       'labels_add' => $this->addLabels(...),
       'labels_remove' => $this->removeLabels(...),
       'environments_add' => $this->addEnvironments(...),
+      'environments_remove' => $this->removeEnvironments(...),
       'referenced_tickets_add' => $this->addReferencedTickets(...),
+      'referenced_tickets_remove' => $this->removeReferencedTickets(...),
       'blocked_by_add' => $this->addBlockers(...),
       'blocked_by_remove' => $this->removeBlockers(...),
       'origin' => $this->setOrigin(...),
+      'base_branch' => $this->setBaseBranch(...),
+      'parent' => $this->setParent(...),
     ];
     try {
       foreach ($given as $input => $value) {
@@ -515,6 +590,8 @@ final class TicketUpdate extends ToolBase {
       'environments' => array_map(static fn ($env) => (string) $env->label(), $saved->get('environments')->referencedEntities()),
       'referenced_tickets' => array_map(static fn (BbTicketInterface $ref) => $ref->getIdentifier(), $saved->getReferencedTickets()),
       'blocked_by' => $this->blockers($saved),
+      'base_branch' => $saved->get('base_branch')->value,
+      'parent' => $this->parentRow($saved),
     ]);
   }
 
@@ -532,6 +609,38 @@ final class TicketUpdate extends ToolBase {
     if ($this->readableTicket($identifier)->isClosed()
       && array_diff_key($given, array_flip(['time_estimate', 'origin'])) !== []) {
       throw new \InvalidArgumentException(sprintf('Ticket %s is closed and can no longer be changed.', $identifier));
+    }
+  }
+
+  /**
+   * Refuses to move the base branch while work depends on it.
+   *
+   * An active run's worktree and a reviewed MR are cut from the current base.
+   * shortcut: only this tool is guarded, not the ticket form's parent widget;
+   * guard the field itself once the form must enforce it too.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket being changed.
+   * @param array<string, mixed> $given
+   *   The supplied update inputs.
+   *
+   * @throws \InvalidArgumentException
+   */
+  private function assertBranchMovable(BbTicketInterface $ticket, array $given): void {
+    $reason = match (TRUE) {
+      !isset($given['base_branch']) && !isset($given['parent']) => NULL,
+      $ticket->isClosed() => 'is closed',
+      $ticket->get('state')->value === 'review' => 'is in review',
+      // The run states BbWriteScope treats as active.
+      (bool) $this->entities()->getStorage('bb_run')->getQuery()->accessCheck(FALSE)
+        ->condition('ticket_id', $ticket->id())
+        ->condition('state', ['claimed', 'running'], 'IN')
+        ->count()
+        ->execute() => 'has an active run',
+      default => NULL,
+    };
+    if ($reason !== NULL) {
+      throw new \InvalidArgumentException(sprintf('Ticket %s %s; its base branch and parent cannot change now.', $ticket->getIdentifier(), $reason));
     }
   }
 
@@ -556,6 +665,23 @@ final class TicketUpdate extends ToolBase {
     if (array_intersect($this->ticketIds($given['blocked_by_add'] ?? []), $this->ticketIds($given['blocked_by_remove'] ?? []))) {
       throw new \InvalidArgumentException('A blocker is both added and removed.');
     }
+    if (array_intersect($this->ticketIds($given['referenced_tickets_add'] ?? []), $this->ticketIds($given['referenced_tickets_remove'] ?? []))) {
+      throw new \InvalidArgumentException('A referenced ticket is both added and removed.');
+    }
+  }
+
+  /**
+   * Refuses one environment in both lists, also when named two ways.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket whose project the names resolve in.
+   * @param array<string, mixed> $given
+   *   The supplied update inputs.
+   */
+  private function assertDisjointEnvironments(BbTicketInterface $ticket, array $given): void {
+    if (array_intersect($this->environmentIds($ticket, $given['environments_add'] ?? []), $this->environmentIds($ticket, $given['environments_remove'] ?? []))) {
+      throw new \InvalidArgumentException('An environment is both added and removed.');
+    }
   }
 
   /**
@@ -565,6 +691,22 @@ final class TicketUpdate extends ToolBase {
    */
   private function setOrigin(BbTicketInterface $ticket, string $url): void {
     $ticket->set('origin', $this->origin($url));
+  }
+
+  /**
+   * Sets the base branch override, or clears it on empty.
+   */
+  private function setBaseBranch(BbTicketInterface $ticket, string $branch): void {
+    $ticket->set('base_branch_override', $this->baseBranchOverride($branch));
+  }
+
+  /**
+   * Sets a readable parent; its constraints check project and cycles.
+   *
+   * @throws \InvalidArgumentException
+   */
+  private function setParent(BbTicketInterface $ticket, string $parent): void {
+    $ticket->set('parent_id', $parent === '' ? NULL : $this->readableTicket($parent)->id());
   }
 
   /**
@@ -701,24 +843,71 @@ final class TicketUpdate extends ToolBase {
    * @throws \InvalidArgumentException
    */
   private function addEnvironments(BbTicketInterface $ticket, array $values): void {
-    $storage = $this->entities()->getStorage('bb_environment');
     $present = array_column($ticket->get('environments')->getValue(), 'target_id');
     foreach (array_unique($values) as $value) {
-      $ids = $storage->getQuery()
-        ->accessCheck(TRUE)
-        ->condition('project_id', $ticket->get('project_id')->target_id)
-        ->condition(Uuid::isValid($value) ? 'uuid' : 'name', $value)
-        ->range(0, 1)
-        ->execute();
-      if (!$ids) {
+      $id = $this->environmentIds($ticket, [$value])[0] ?? NULL;
+      if ($id === NULL) {
         throw new \InvalidArgumentException(sprintf('Environment %s is not one of the project’s environments.', $value));
       }
-      $id = reset($ids);
       if (!in_array($id, $present)) {
         $ticket->get('environments')->appendItem($id);
         $present[] = $id;
       }
     }
+  }
+
+  /**
+   * Drops the named environments, keeping every other one in its order.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket being changed.
+   * @param array<string> $values
+   *   Environment names or UUIDs; unknown ones are ignored.
+   */
+  private function removeEnvironments(BbTicketInterface $ticket, array $values): void {
+    $ids = $this->environmentIds($ticket, $values);
+    $ticket->get('environments')->filter(static fn ($item) => !in_array((string) $item->target_id, $ids, TRUE));
+  }
+
+  /**
+   * The ids of the ticket's project environments with these names or UUIDs.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket whose project the names resolve in.
+   * @param array<string> $values
+   *   Environment names or UUIDs.
+   *
+   * @return array<string>
+   *   Environment ids as strings, in input order; unknown values match none.
+   */
+  private function environmentIds(BbTicketInterface $ticket, array $values): array {
+    $storage = $this->entities()->getStorage('bb_environment');
+    $ids = [];
+    foreach ($values as $value) {
+      $found = $storage->getQuery()
+        ->accessCheck(TRUE)
+        ->condition('project_id', $ticket->get('project_id')->target_id)
+        ->condition(Uuid::isValid($value) ? 'uuid' : 'name', $value)
+        ->range(0, 1)
+        ->execute();
+      if ($found) {
+        $ids[] = (string) reset($found);
+      }
+    }
+    return $ids;
+  }
+
+  /**
+   * Drops the named referenced tickets, keeping every other one in its order.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket being changed.
+   * @param array<string> $values
+   *   Ticket identifiers or UUIDs; unknown or unreadable ones are ignored.
+   */
+  private function removeReferencedTickets(BbTicketInterface $ticket, array $values): void {
+    $ids = $this->ticketIds($values);
+    $ticket->get('referenced_tickets')->filter(static fn ($item) => !in_array((string) $item->target_id, $ids, TRUE));
   }
 
   /**

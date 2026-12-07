@@ -1,0 +1,21 @@
+fingerprint: cf0df231486cbba468f736def1893454670037bc506d675d9f9146451ca8be8e
+note: Round-2b re-capture at c6be4d491 (scene without Type row); awaiting human screenshot approval.
+scope:
+  states:
+    - default
+  subjects:
+    - scene-ticket-detail-sidebar
+    - scene-ticket-detail-header
+    - scene-ticket-detail-description
+    - scene-ticket-detail-acceptance
+    - scene-ticket-detail-runs
+    - scene-ticket-detail-documents
+    - scene-ticket-detail-inspector-properties
+    - scene-ticket-detail-inspector-links
+    - scene-ticket-detail-inspector-relations
+    - scene-ticket-detail-inspector-related
+    - scene-ticket-detail-inspector-code
+    - scene-ticket-detail-inspector-billing
+  views:
+    - desktop
+status: pending

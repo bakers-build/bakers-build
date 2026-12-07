@@ -1,0 +1,11 @@
+uuid: a06dac85-c42a-4800-8c4b-429c9efdd742
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_comment.acceptance
+label: 'Acceptance criteria'
+description: 'The comment as the acceptance criteria zone of the ticket detail.'
+targetEntityType: bb_comment
+cache: true
