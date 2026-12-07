@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -389,7 +390,7 @@ it('switches a host worktree back to a run clone for an isolated run, keeping th
   expect(herdr.open.filter((w) => w.label === BRANCH)).toHaveLength(1);
 });
 
-it('refuses to leave a run clone with uncommitted work and keeps it', async () => {
+it("sets a run clone's uncommitted work aside when it leaves", async () => {
   const herdr = fakeHerdr();
   const workspace = new HerdrWorkspace({
     root,
@@ -397,16 +398,20 @@ it('refuses to leave a run clone with uncommitted work and keeps it', async () =
     execHerdr: herdr.exec,
   });
   const { path } = await workspace.ensure('BB-1', BRANCH, 'origin/next');
+  const { gitDir } = loadRunClone(path)!;
+  mkdirSync(join(path, '.ddev'));
+  writeFileSync(join(path, '.ddev/config.local.yaml'), 'ddev');
   writeFileSync(join(path, 'draft.txt'), 'wip');
 
-  await expect(
-    workspace.ensure('BB-1', BRANCH, 'origin/next', { clone: false }),
-  ).rejects.toThrow(`run clone: ${path} has uncommitted work`);
+  await workspace.ensure('BB-1', BRANCH, 'origin/next', { clone: false });
 
-  expect(readFileSync(join(path, 'draft.txt'), 'utf8')).toBe('wip');
-  expect(loadRunClone(path)).toBeDefined();
-  expect(verbs(herdr.calls)).not.toContainEqual(['worktree', 'create']);
-  expect(herdr.open.filter((w) => w.label === BRANCH)).toHaveLength(1);
+  expect(loadRunClone(path)).toBeUndefined();
+  const [stamp] = readdirSync(`${gitDir}.set-aside`);
+  const files = join(`${gitDir}.set-aside`, stamp!, 'files');
+  expect(readFileSync(join(files, 'draft.txt'), 'utf8')).toBe('wip');
+  expect(readFileSync(join(files, '.ddev/config.local.yaml'), 'utf8')).toBe(
+    'ddev',
+  );
 });
 
 it('refuses to leave a focused run clone no parent workspace can take focus from', async () => {
@@ -428,20 +433,21 @@ it('refuses to leave a focused run clone no parent workspace can take focus from
   expect(herdr.open.filter((w) => w.label === BRANCH)).toHaveLength(1);
 });
 
-it('refuses to turn a worktree with uncommitted work into a run clone and keeps it', async () => {
+it("carries a worktree's uncommitted work into the run clone", async () => {
   const herdr = fakeHerdr();
   const workspace = new HerdrWorkspace({ root, execHerdr: herdr.exec });
   const { path } = await workspace.ensure('BB-1', BRANCH, 'origin/next');
+  mkdirSync(join(path, '.ddev'));
+  writeFileSync(join(path, '.ddev/config.local.yaml'), 'ddev');
   writeFileSync(join(path, 'draft.txt'), 'wip');
 
-  await expect(
-    workspace.ensure('BB-1', BRANCH, 'origin/next', { clone: true }),
-  ).rejects.toThrow(
-    `run clone: ${path} is a linked worktree with uncommitted work`,
-  );
+  await workspace.ensure('BB-1', BRANCH, 'origin/next', { clone: true });
 
+  expect(loadRunClone(path)).toBeDefined();
   expect(readFileSync(join(path, 'draft.txt'), 'utf8')).toBe('wip');
-  expect(loadRunClone(path)).toBeUndefined();
+  expect(readFileSync(join(path, '.ddev/config.local.yaml'), 'utf8')).toBe(
+    'ddev',
+  );
 });
 
 it('tears down whichever mode the last switch left', async () => {
