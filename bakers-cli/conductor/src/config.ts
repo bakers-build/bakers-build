@@ -42,7 +42,7 @@ import {
 import { validateMarketplaces } from './plugins/agent-home.js';
 import type { HookListener, HookName } from './plugins/executor.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
-import { linkTools } from './plugins/links.js';
+import { linkTools, resolveLinkWith } from './plugins/links.js';
 import { type LoadedInbox, loadInbox } from './plugins/message.js';
 import type {
   AgentCandidate,
@@ -371,7 +371,11 @@ function validateHookListeners(value: unknown): HookListener[] {
   for (const [index, listener] of value.entries()) {
     if (!isRecord(listener))
       throw new Error(`hooks[${index}] must be a listener object`);
-    for (const slot of [...HOOK_SLOTS, 'before_conductor_start']) {
+    for (const slot of [
+      ...HOOK_SLOTS,
+      'before_conductor_start',
+      'resolve_link',
+    ]) {
       if (listener[slot] !== undefined && typeof listener[slot] !== 'function')
         throw new Error(`hooks[${index}].${slot} must be a function`);
     }
@@ -835,8 +839,7 @@ async function loadEngineConfig(
         : {}),
       isolates,
     }),
-    // The resolve_link preset hook slot replaces this stub.
-    ...linkTools(config.hooks?.links ?? {}, async () => undefined, {
+    ...linkTools(config.hooks?.links ?? {}, resolveLinkWith(hookListeners), {
       isolates,
     }),
   ];

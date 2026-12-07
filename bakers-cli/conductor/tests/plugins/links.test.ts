@@ -7,6 +7,7 @@ import {
   LINK_TIMEOUT_MS,
   linkInput,
   linkTools,
+  resolveLinkWith,
   runLink,
 } from '../../src/plugins/links.js';
 import { loadTools } from '../../src/plugins/tools.js';
@@ -227,5 +228,46 @@ describe('linkTools', () => {
     await expect(
       tools.call('link', { key: 'nope' }, { worktreePath: c.worktreePath }),
     ).rejects.toThrow(/invalid arguments/);
+  });
+});
+
+describe('resolveLinkWith', () => {
+  const ctx = { url: 'https://site.ddev.site/x', worktreePath: '/w' };
+
+  it('asks listeners in order, skips a failing one and returns the first result', async () => {
+    const warn = vi.fn();
+    const later = vi.fn();
+    const resolve = resolveLinkWith(
+      [
+        { id: 'none' },
+        { id: 'local', resolve_link: async () => undefined },
+        {
+          id: 'broken',
+          resolve_link: async () => {
+            throw new Error('down at https://site.ddev.site/secret');
+          },
+        },
+        {
+          resolve_link: async ({ url }) => ({
+            url: url.replace('site.ddev.site', 't.example'),
+            shared: true,
+          }),
+        },
+        { resolve_link: later },
+      ],
+      warn,
+    );
+    expect(await resolve(ctx)).toEqual({
+      url: 'https://t.example/x',
+      shared: true,
+    });
+    expect(later).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toMatch(/broken/);
+    expect(warn.mock.calls[0]?.[0]).not.toMatch(/secret/);
+  });
+
+  it('keeps the link local without a result', async () => {
+    expect(await resolveLinkWith([])(ctx)).toBeUndefined();
   });
 });

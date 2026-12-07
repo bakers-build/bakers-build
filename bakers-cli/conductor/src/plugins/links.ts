@@ -4,6 +4,7 @@
 
 import { type MessageInput, validateArgs } from '@bakers-build/message';
 import type { LinkDefinition } from '../types.js';
+import type { HookListener } from './executor.js';
 import {
   type DiscoveredTools,
   envFor,
@@ -45,6 +46,26 @@ export function linkInput(def: LinkDefinition): MessageInput {
         },
       ]),
     ),
+  };
+}
+
+/** The addons' `resolve_link` listeners in addon order: the first result wins, a failing one is logged and skipped. */
+export function resolveLinkWith(
+  listeners: readonly HookListener[],
+  warn: (message: string) => void = console.warn,
+): ResolveLink {
+  return async (ctx) => {
+    for (const listener of listeners) {
+      try {
+        const shared = await listener.resolve_link?.(ctx);
+        if (shared) return shared;
+      } catch (err) {
+        warn(
+          `resolve_link listener ${listener.id ?? '(unnamed)'} failed: ${redacted(err instanceof Error ? err.message : String(err))}`,
+        );
+      }
+    }
+    return undefined;
   };
 }
 

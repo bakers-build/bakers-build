@@ -1,3 +1,4 @@
+import type { ResolveLink } from './links.js';
 import type { Ticket } from './remote.js';
 
 export interface SpawnedSession {
@@ -83,6 +84,8 @@ export type HookListener = { [K in HookName]?: HookListenerFn } & {
     machine: MachineRegistrationData,
     conductor: Readonly<ConductorStartContext>,
   ) => void | Promise<void>;
+  /** Rewrites a link's local URL to a shared one; the first result wins. */
+  resolve_link?: ResolveLink;
   /** Names the listener in conductor logs. */
   id?: string;
 };
