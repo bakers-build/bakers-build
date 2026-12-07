@@ -41,6 +41,14 @@ export async function configExport(
   return await (raw as (ctx: { env: typeof env }) => unknown)({ env });
 }
 
+/** `error` with values hidden in its message and stack, for rethrowing. */
+export function hideInError(error: unknown): unknown {
+  if (!(error instanceof Error)) return error;
+  error.message = hideEnvValues(error.message);
+  if (error.stack) error.stack = hideEnvValues(error.stack);
+  return error;
+}
+
 /** `text` with each value `env()` returned, raw or JSON-escaped, replaced by `env('NAME')`. */
 export function hideEnvValues(text: string): string {
   let out = text;

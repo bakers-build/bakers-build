@@ -8,10 +8,12 @@ import {
   assertSchemaVersion,
   assertValidConfig,
   type BbConnectionConfig,
+  configExport,
   discoverAddons,
   discoverScoped,
   envOptionNames,
   findDefaultExportObject,
+  hideInError,
   loadAddonPreset,
   loadEnvFiles,
   loadRunClone,
@@ -658,12 +660,26 @@ function identityOf(
 export async function loadConductorConfig(
   configFile: string,
 ): Promise<ConductorEngineConfig> {
+  // An error may quote a value env() returned; show env('NAME') instead.
+  return loadEngineConfig(configFile).catch((error: unknown) => {
+    throw hideInError(error);
+  });
+}
+
+async function loadEngineConfig(
+  configFile: string,
+): Promise<ConductorEngineConfig> {
   const configPath = resolve(configFile);
   const bakers = readBbProjectSelection(configPath);
   const module = (await import(pathToFileURL(configPath).href)) as {
     default?: unknown;
   };
-  const raw = module.default;
+  // Names read through env() in the machine or this config, for addon_env.
+  const envRead = new Set<string>();
+  const raw = await configExport(module.default, {
+    project: bakers.project,
+    read: envRead,
+  });
   if (!isRecord(raw)) {
     throw new Error(`${configPath}: default export must be an object`);
   }
@@ -684,7 +700,10 @@ export async function loadConductorConfig(
       throw new Error(`${configPath}: ${(error as Error).message}`);
     }
   })();
-  const machineCtx = await readMachineContext();
+  const machineCtx = await readMachineContext(undefined, {
+    project,
+    read: envRead,
+  });
   const tunnel = machineCtx.tunnel === true;
   const variant = stemForConfigFile(basename(configPath)) ?? 'conductor';
 
@@ -821,11 +840,12 @@ export async function loadConductorConfig(
           addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
         })
       : undefined;
-  const addonEnvNames = Object.fromEntries(
-    discovered.addonTools
+  const addonEnvNames = Object.fromEntries([
+    ...discovered.addonTools
       .map((addon) => [addon.name, envOptionNames(addon.options)] as const)
       .filter(([, names]) => names.length > 0),
-  );
+    ...(envRead.size ? [['config', [...envRead].sort()] as const] : []),
+  ]);
   const inboxAddons = await loadInboxAddons(
     discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),

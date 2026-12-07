@@ -2,6 +2,7 @@ import { loadConductorConfig } from '@bakers-build/conductor';
 import {
   addonEnvSources,
   type BbCommandPlugin,
+  hideEnvValues,
   layeredEnv,
   loadEnvFiles,
   resolveConfigPath,
@@ -43,7 +44,9 @@ const agentsCommand: BbCommandPlugin = {
           },
           addonEnvSources(config.addon_env ?? {}, config.project, files),
         );
-        process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+        process.stdout.write(
+          hideEnvValues(`${JSON.stringify(report, null, 2)}\n`),
+        );
       });
   },
 };

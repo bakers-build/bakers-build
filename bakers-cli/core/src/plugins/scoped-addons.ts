@@ -7,10 +7,12 @@
 // addon exports its own `mergeWith`. Machine entries come first, so the
 // broadest scope keeps its position (the `bakers ui` tab order).
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findConfigProjectBbDir, homeBbDir } from '../cli/bakers-dir.js';
+import { inspectConfigSource } from '../cli/config-source.js';
+import { configExport } from '../core/config-env.js';
 import type { ConductorLogger } from '../core/logger.js';
 import {
   AddonUnresolvedError,
@@ -255,7 +257,14 @@ export async function readConfigAddons(path: string): Promise<AddonEntry[]> {
   try {
     // Cache-bust so a re-read within one process sees an edited file.
     const mod = await import(`${pathToFileURL(path).href}?t=${Date.now()}`);
-    const addons = (mod.default as { addons?: unknown } | undefined)?.addons;
+    // A function config gets env(); a project config's own name picks its env file.
+    const name = inspectConfigSource(readFileSync(path, 'utf8')).properties.get(
+      'project.name',
+    )?.value;
+    const exported = await configExport(mod.default, {
+      project: typeof name === 'string' ? name : '',
+    });
+    const addons = (exported as { addons?: unknown } | undefined)?.addons;
     return Array.isArray(addons) ? (addons as AddonEntry[]) : [];
   } catch {
     return [];

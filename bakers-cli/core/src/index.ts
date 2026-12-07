@@ -151,6 +151,7 @@ export {
   type RootGitExec,
   stopMarkerOf,
 } from './core/checkout-root.js';
+export { configExport, hideEnvValues, hideInError } from './core/config-env.js';
 export {
   DispatchBlocked,
   isDispatchBlocked,
@@ -227,7 +228,6 @@ export {
   type Secrets,
   secretsFilePath,
 } from './core/secrets-file.js';
-export { configExport, hideEnvValues } from './core/config-env.js';
 export { shellQuote } from './core/shell.js';
 export { DEFAULT_SLUG_MAX_LENGTH, slugify } from './core/slug.js';
 export { bumpUiRefresh, UI_REFRESH_FILE } from './core/ui-refresh.js';
