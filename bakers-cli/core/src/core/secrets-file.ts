@@ -214,3 +214,57 @@ export function addonEnvSources(
     }),
   );
 }
+
+// An option value that is exactly `$env.NAME` names a variable; `$$env.` escapes a literal.
+const ENV_REF = /^\$env\.([A-Za-z_][A-Za-z0-9_]*)$/;
+const ESCAPED_REF = /^\$\$env\./;
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null &&
+  typeof value === 'object' &&
+  [Object.prototype, null].includes(Object.getPrototypeOf(value));
+
+/** Rebuilds only the arrays and plain objects that hold a changed string. */
+function mapStrings(
+  value: unknown,
+  path: string,
+  map: (text: string, path: string) => string,
+): unknown {
+  if (typeof value === 'string') return map(value, path);
+  if (Array.isArray(value)) {
+    const out = value.map((v, i) => mapStrings(v, `${path}[${i}]`, map));
+    return out.some((v, i) => v !== value[i]) ? out : value;
+  }
+  if (!isPlainObject(value)) return value;
+  const entries = Object.entries(value);
+  const out = entries.map(([k, v]) => [k, mapStrings(v, `${path}.${k}`, map)]);
+  return out.some(([, v], i) => v !== entries[i]?.[1])
+    ? Object.fromEntries(out)
+    : value;
+}
+
+/** The sorted, unique names of `$env.NAME` values at any depth of an addon's options. */
+export function envRefNames(options: unknown): string[] {
+  const names = new Set<string>();
+  mapStrings(options, '', (text) => {
+    const name = ENV_REF.exec(text)?.[1];
+    if (name) names.add(name);
+    return text;
+  });
+  return [...names].sort();
+}
+
+/** `options` with each `$env.NAME` replaced by its value and `$$env.` unescaped; errors name paths, never values. */
+export function resolveEnvRefs<T>(options: T, env: AddonEnv, where: string): T {
+  return mapStrings(options, where, (text, path) => {
+    if (ESCAPED_REF.test(text)) return text.slice(1);
+    const name = ENV_REF.exec(text)?.[1];
+    if (!name) return text;
+    const value = env.values[name];
+    if (value === undefined)
+      throw new Error(
+        `${path}: $env.${name} is set in none of: ${env.searched.join(', ')}`,
+      );
+    return value;
+  }) as T;
+}
