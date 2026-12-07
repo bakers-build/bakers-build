@@ -2,6 +2,8 @@
 
 - **Status:** Accepted 2026-11-11. Proposed 2026-11-10 as a spike result; built as the runner
   `runtime` slot with the [`runtime-docker`](/addons/runtime-docker) backend.
+  §6 (`runtime-sbx` not adopted) superseded 2026-12-07 by
+  [DDEV inside one sbx microVM per ticket](ddev-in-sbx.md).
 - **Scope:** where an agent run starts (host, box, container per run, micro-VM), separate from the
   harness permission mode
 

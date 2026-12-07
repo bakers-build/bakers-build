@@ -2,13 +2,13 @@
 
 - **Status:** Accepted (cw, 2026-12-07) after a spike. A ticket's agent, worktree and DDEV move into
   one `sbx` microVM per ticket. It supersedes both earlier decisions this record reopened
-  ([Reopened decisions](#reopened-decisions)). Building it is follow-up work; no product code changed here.
+  ([Reopened decisions](#reopened-decisions)). Building it is follow-up work.
 - **Scope:** whether a ticket's whole environment (agent, worktree and DDEV) moves into one `sbx`
   microVM per ticket, so that no code of a run executes on the host. No product code changed.
 - **Checked revision:** `8041da2cde2c978e5f2f8e5bcfbd24a83b20295c`. Every `path:line` below resolves
   at that SHA.
 - **Where measured:** cw-framework (Debian 13 x86_64, KVM, 16 CPUs, 62097 MiB ≈ 60.6 GiB RAM,
-  1432 GB free disk), `sbx version v0.51.0 7d55286de0c7`, DDEV v1.25.6, 2026-12-07 01:03–07:19 CET.
+  1432 GB free disk; the logs' `host=claude-worker` is the run's hostname there), `sbx version v0.51.0 7d55286de0c7`, DDEV v1.25.6, 2026-12-07 01:03–07:19 CET.
   The host carried 14 other runs and a 12 GiB Windows guest meanwhile, so wall times are upper
   bounds.
 - **Evidence:** probe logs in the spike worktree's gitignored `assets-ai/BAKERS-476/`, named in the
@@ -21,7 +21,7 @@
 **Accepted** (cw, 2026-12-07). The spike's rule was: accept when a first start is under 60 s or has a
 named path there, the full setup completes, the sandbox keeps both the model credential and the
 registry token out, and cw-framework fits its `max_parallel` of 15 tickets idle and at least 5
-loaded. Two conditions are missed, and cw accepted the approach anyway:
+loaded. Three conditions are missed, and cw accepted the approach anyway:
 
 - **Start time does not decide.** A first start of about 75–80 s plus a 2-minute setup is
   acceptable; a few seconds more or less per ticket do not matter.
@@ -34,8 +34,8 @@ loaded. Two conditions are missed, and cw accepted the approach anyway:
 |---|---|---|
 | First start under 60 s | **Missed.** 73.7–81.6 s with the web image pulled from a LAN registry; the mirror setting makes no difference. Pulling the 4.46 GB image alone took 24 s in a separate sandbox. A kept sandbox restarts in 17 s (2026-12-06), 23 s with Storybook, but every ticket pays the cold start once. | AC1 |
 | Full setup completes | **Met.** `recipe-test` install and Storybook answer in 8 GB and in 4 GB. | AC2 |
-| Credentials stay out | **Met at `runtime-docker` parity; registry token blocked.** The run token stays on the host and the tool server answers through the MCP gateway. The agent ran inside with the subscription OAuth token passed in as an environment variable, as `runtime-docker` does outside allowlist mode (cw, 2026-12-07): `claude -p` read BAKERS-476 through the gateway in 10 s. `sbx` cannot keep that token host-side: it injects Anthropic credentials only as an API key. Registry-token injection is blocked (private CA). | AC3 |
-| Commit return path | **Met.** `sbx create --clone` returns commits to the host, which can push them. | AC4 |
+| Credentials stay out | **Not met:** model credential passed in (accepted, `runtime-docker` parity); registry token blocked. The run token stays on the host and the tool server answers through the MCP gateway. The agent ran inside with the subscription OAuth token passed in as an environment variable, as `runtime-docker` does outside allowlist mode (cw, 2026-12-07): `claude -p` read BAKERS-476 through the gateway in 10 s. `sbx` cannot keep that token host-side: it injects Anthropic credentials only as an API key. Registry-token injection is blocked (private CA). | AC3 |
+| Commit return path | **Met.** `sbx create --clone` returns commits to the host, which can push them; it can replace the run clone's host `.git` stub as the commit return path, and pushes stay on the host. | AC4 |
 | Preview links | **Partly.** `sbx ports` publishes router and Storybook (200 on the host); `bakers ports up` is blocked: it cannot see services inside a sandbox. | AC5 |
 | 15 idle, 5 loaded | **Not met for idle.** A sandbox keeps the memory it once used: 10 tickets (8 GB limit) or 11 (4 GB limit) after their setup, not 15. Five loaded fit. | AC6 |
 | Windows 11, macOS | Not measured ([AC7](#other-hosts)). The decision does not depend on them. | AC7 |
