@@ -32,7 +32,6 @@ final class StateChangingRouteCsrfTest extends UnitTestCase {
     'bb_core.workspace.insights',
     'bb_core.review_transition',
     'bb_core.bb_workspace.members',
-    'entity.bb_track_account.canonical',
     'bb_core.run_log_download',
     'bb_core.run_log_download_api',
     'bb_track.workspace.insights_billing',

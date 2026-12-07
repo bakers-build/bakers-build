@@ -728,9 +728,6 @@ config:
     # The activity row view mode; its display ships in `recipes/bakers/config/`.
     bb_activity:
       - core.entity_view_mode.bb_activity.full
-    # The billing account's detail; its display ships in `recipes/bakers/config/`.
-    bb_track:
-      - core.entity_view_mode.bb_track_account.full
     # The addon's listing row; its display ships in `recipes/bakers/config/`.
     bb_addon:
       - core.entity_view_mode.bb_addon.list_item

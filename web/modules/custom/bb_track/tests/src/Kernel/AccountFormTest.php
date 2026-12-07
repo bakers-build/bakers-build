@@ -11,6 +11,7 @@ use Drupal\Core\Form\FormState;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\Element;
+use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_track\Entity\Account;
 use Drupal\bb_track\Form\AccountEditForm;
@@ -70,9 +71,11 @@ final class AccountFormTest extends WorkTimeTestBase {
     self::assertSame('Default', $items[0]['cells']['default']['label']);
     self::assertSame('Linked', $items[1]['cells']['name']['value']);
     self::assertStringStartsWith('Linked to ', $items[1]['cells']['tickets']['value']);
-    // The name opens the account's detail.
-    self::assertSame('link', $items[1]['cells']['name']['kind']);
-    self::assertSame($linked->toUrl()->toString(), $items[1]['cells']['name']['url']);
+    // An account has no page: the name opens nothing, Edit returns to the list.
+    self::assertArrayNotHasKey('url', $items[1]['cells']['name']);
+    self::assertFalse($this->container->get('entity_type.manager')->getDefinition('bb_track_account')->hasLinkTemplate('canonical'));
+    $list = Url::fromRoute('bb_track.account', ['bb_project' => $this->project->uuid()])->toString();
+    self::assertStringEndsWith('?destination=' . $list, $controls[(int) $linked->id()]['edit']['#props']['href']);
   }
 
   /**
@@ -332,7 +335,6 @@ final class AccountFormTest extends WorkTimeTestBase {
       'bb_track.account' => [],
       'bb_track.account_add' => [],
       'bb_track.account_edit' => ['bb_track_account' => $this->accountId],
-      'entity.bb_track_account.canonical' => ['bb_track_account' => $this->accountId],
     ];
     foreach ($routes as $route => $extra) {
       self::assertTrue($access_manager->checkNamedRoute($route, $parameters + $extra, $this->employee), $route);

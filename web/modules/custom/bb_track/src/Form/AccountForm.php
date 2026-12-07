@@ -8,7 +8,6 @@ use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Security\TrustedCallbackInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_track\Entity\Account;
@@ -18,13 +17,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * The project's billing face: its accounts as rows, one of them the default.
  *
- * Each row's name links to its account's detail (AccountActionsForm
- * there too). Make default and Archive are this form's submits, rendered
- * into their row; Edit opens AccountEditForm, and so does the page header's
- * New (the `bb_track.create.account` local action). Tickets are linked on
- * the ticket, so a row only names them. The default and ticket links
- * exclude each other: the default offers no Archive, a linked account no
- * Make default.
+ * Make default and Archive are this form's submits, rendered into their
+ * row; Edit opens AccountEditForm, and so does the page header's New (the
+ * `bb_track.create.account` local action). Tickets are linked on the ticket,
+ * so a row only names them. The default and ticket links exclude each other:
+ * the default offers no Archive, a linked account no Make default.
  *
  * @SuppressWarnings("PHPMD.UnusedFormalParameter")
  */
@@ -76,15 +73,17 @@ final class AccountForm extends FormBase implements TrustedCallbackInterface {
         <=> [(int) !$b->get('is_default')->value, $b->label()];
     });
 
-    // A row's Edit returns to this list, not to the account's detail.
-    $list = Url::fromRoute('bb_track.account', ['bb_project' => $bb_project->uuid()]);
     $items = [];
     $form['controls'] = ['#tree' => FALSE];
     foreach ($active as $id => $billing_account) {
       $default = (bool) $billing_account->get('is_default')->value;
       $tickets = WorkAssignments::linkedTickets($billing_account);
       $cells = [
-        'name' => $this->nameCell($billing_account),
+        'name' => [
+          'kind' => 'text',
+          'value' => (string) $billing_account->label(),
+          'emphasis' => 'strong',
+        ],
         'type' => [
           'kind' => 'text',
           'value' => (string) $billing_account->get('external_id')->value,
@@ -98,7 +97,7 @@ final class AccountForm extends FormBase implements TrustedCallbackInterface {
         'edit' => ['kind' => 'rendered'],
       ];
       $controls = [
-        'edit' => AccountEditForm::trigger($bb_project, $billing_account, (string) $this->t('Edit'), 'ghost', FALSE, $list),
+        'edit' => AccountEditForm::trigger($bb_project, $billing_account, (string) $this->t('Edit'), 'ghost', FALSE),
       ];
       if ($default) {
         $cells['default'] = [
@@ -123,7 +122,7 @@ final class AccountForm extends FormBase implements TrustedCallbackInterface {
     foreach ($archived as $billing_account) {
       $archived_items[] = [
         'cells' => [
-          'name' => $this->nameCell($billing_account),
+          'name' => ['kind' => 'text', 'value' => (string) $billing_account->label()],
           'type' => [
             'kind' => 'text',
             'value' => (string) $billing_account->get('external_id')->value,
@@ -142,20 +141,6 @@ final class AccountForm extends FormBase implements TrustedCallbackInterface {
       'archived_label' => (string) $this->t('Archived accounts (@count)', ['@count' => count($archived_items)]),
     ];
     return $form;
-  }
-
-  /**
-   * The row's name: a link to the account's detail.
-   *
-   * @return array<string, mixed>
-   *   A `link` cell.
-   */
-  private function nameCell(Account $billing_account): array {
-    return [
-      'kind' => 'link',
-      'value' => (string) $billing_account->label(),
-      'url' => $billing_account->toUrl()->toString(),
-    ];
   }
 
   /**
