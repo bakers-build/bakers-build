@@ -530,7 +530,15 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
       ->setState(OgMembershipInterface::STATE_ACTIVE)
       ->save();
 
+    // Started, as on a site: the answer's form token would otherwise start it
+    // and load over the queued confirmation.
+    $this->container->get('request_stack')->getCurrentRequest()->getSession()->start();
     $this->submitTransfer((int) $target->id());
+    self::assertSame(
+      [$target->getDisplayName() . ' now owns ' . $this->workspace->label() . '.'],
+      array_map('strval', $this->container->get('messenger')->messagesByType('status')),
+      'the transfer is confirmed in the page\'s messages place',
+    );
 
     $reloaded = $this->container->get('entity_type.manager')
       ->getStorage('bb_workspace')
