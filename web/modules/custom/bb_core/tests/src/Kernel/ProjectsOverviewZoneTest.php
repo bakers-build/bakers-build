@@ -1,0 +1,308 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\bb_core\Kernel;
+
+use Drupal\Component\Serialization\Yaml;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Routing\RouteObjectInterface;
+use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\UserInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\HttpFoundation\ParameterBag;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+
+/**
+ * The Projects zone on the group and team Overview, and their Projects tab.
+ *
+ * Renders the shipped `full` displays with the shipped projects view: the
+ * zone comes first in `main`, shows the five newest readable projects as
+ * Projects-list rows, links to the tab only when there are more, and vanishes
+ * when nothing is readable.
+ */
+#[Group('bb_core')]
+#[RunTestsInSeparateProcesses]
+final class ProjectsOverviewZoneTest extends KernelTestBase {
+
+  use OgScopeFixtureTrait;
+  use ProjectsViewTestTrait;
+  use ShippedDisplayTrait;
+
+  /**
+   * {@inheritdoc}
+   *
+   * @var array<string>
+   */
+  protected static $modules = [
+    'file', 'image',
+    'system', 'user', 'options', 'entity', 'state_machine',
+    'field', 'og', 'island', 'link', 'text', 'filter', 'markdown_easy', 'views',
+    'block', 'path_alias',
+    'better_exposed_filters', 'ui_patterns', 'ui_patterns_views',
+    'ui_patterns_field', 'ui_patterns_field_formatters',
+    'display_builder', 'display_builder_views', 'display_builder_entity_view',
+    'bb_core',
+  ];
+
+  /**
+   * Fixture entities by name.
+   *
+   * @var array<string, \Drupal\Core\Entity\ContentEntityInterface>
+   */
+  private array $entities = [];
+
+  /**
+   * The workspace lead who reads every team project.
+   */
+  private UserInterface $reader;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    foreach ([
+      'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
+      'bb_project', 'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_run',
+    ] as $type) {
+      $this->installEntitySchema($type);
+    }
+    $this->installEntitySchema('path_alias');
+    $this->installConfig(['system', 'user', 'views']);
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $this->config('system.theme')->set('default', 'bb_theme')->save();
+    $this->installOgScopeFixture();
+    // User 1 bypasses every access check; consume that uid.
+    $this->account('root');
+    $stranger = $this->account('stranger');
+
+    $workspace = $this->create('workspace', 'bb_workspace', ['name' => 'Acme', 'slug' => 'acme']);
+    $group = $this->create('group', 'bb_group', ['name' => 'Platform', 'workspace_id' => $workspace->id()]);
+    $other_group = $this->create('other_group', 'bb_group', ['name' => 'Other', 'workspace_id' => $workspace->id()]);
+    $this->create('empty_group', 'bb_group', ['name' => 'Empty', 'workspace_id' => $workspace->id()]);
+    $team = $this->create('team', 'bb_team', ['name' => 'Crew', 'workspace_id' => $workspace->id()]);
+    $other_team = $this->create('other_team', 'bb_team', ['name' => 'Other crew', 'workspace_id' => $workspace->id()]);
+    $this->create('empty_team', 'bb_team', ['name' => 'Empty crew', 'workspace_id' => $workspace->id()]);
+
+    // Six readable projects, Project 1 the oldest.
+    foreach (range(1, 6) as $n) {
+      $this->create("p$n", 'bb_project', [
+        'name' => "Project $n",
+        'key' => "PR$n",
+        'group_id' => $group->id(),
+        'teams' => [$team->id()],
+        'created' => 1700000000 + $n * 100,
+      ]);
+    }
+    // Newest of all, but private to someone else: never listed.
+    $this->create('secret', 'bb_project', [
+      'name' => 'Secret project',
+      'key' => 'SECRET',
+      'group_id' => $group->id(),
+      'owner_user_id' => $stranger->id(),
+      'created' => 1700009000,
+    ]);
+    $this->create('foreign', 'bb_project', [
+      'name' => 'Foreign project',
+      'key' => 'FOREIGN',
+      'group_id' => $other_group->id(),
+      'teams' => [$other_team->id()],
+      'created' => 1700008000,
+    ]);
+
+    $this->reader = $this->account('reader');
+    $this->addMembership($workspace, $this->reader, ['lead']);
+
+    $this->installShippedView('views.view.projects');
+    foreach (['bb_group', 'bb_team'] as $type) {
+      $this->installFullDisplay($type);
+    }
+    $this->container->get('router.builder')->rebuild();
+    $this->container->get('account_switcher')->switchTo($this->reader);
+  }
+
+  /**
+   * The two entity types that carry the zone and the tab.
+   *
+   * @return array<string, array{string, string}>
+   *   The entity type and its fixture name, by label.
+   */
+  public static function owners(): array {
+    return [
+      'group' => ['bb_group', 'group'],
+      'team' => ['bb_team', 'team'],
+    ];
+  }
+
+  /**
+   * The zone comes first in main, above Activities, with the five newest.
+   */
+  #[DataProvider('owners')]
+  public function testZoneListsTheFiveNewestAboveActivities(string $type, string $name): void {
+    $html = $this->renderFull($type, $name);
+    $page = new Crawler($html);
+
+    $headings = $page->filter('h2[data-zone-heading]')->each(static fn (Crawler $h): string => trim($h->text()));
+    self::assertSame('Projects', $headings[0] ?? NULL, 'Projects is the first zone.');
+    self::assertContains('Activities', $headings);
+
+    $zone = $page->filter('section')->reduce(static fn (Crawler $s): bool => trim($s->filter('h2')->text('')) === 'Projects');
+    self::assertCount(1, $zone);
+    // Each row links its name to the project; the first row is the newest.
+    $links = [];
+    foreach ($zone->filter('[data-list-item] a') as $a) {
+      $links[trim($a->textContent)] ??= $a->getAttribute('href');
+    }
+    $names = array_values(array_filter(array_keys($links), static fn (string $text): bool => str_starts_with($text, 'Project ')));
+    self::assertSame(['Project 6', 'Project 5', 'Project 4', 'Project 3', 'Project 2'], $names);
+    self::assertSame($this->entities['p6']->toUrl()->toString(), $links['Project 6']);
+    self::assertStringNotContainsString('Secret project', $html);
+    self::assertStringNotContainsString('Foreign project', $html);
+
+    $more = $zone->filter('a')->reduce(static fn (Crawler $a): bool => trim($a->text()) === 'All projects');
+    self::assertCount(1, $more, 'More than five: a link to the tab.');
+    self::assertStringEndsWith(
+      "/acme/{$this->segment($type)}/{$this->entities[$name]->id()}/projects",
+      (string) $more->attr('href'),
+    );
+  }
+
+  /**
+   * Five or fewer readable projects: every row, no link.
+   */
+  #[DataProvider('owners')]
+  public function testNoLinkWhenAllFit(string $type, string $name): void {
+    $this->entities['p1']->delete();
+
+    $zone = (new Crawler($this->renderFull($type, $name)))->filter('section')
+      ->reduce(static fn (Crawler $s): bool => trim($s->filter('h2')->text('')) === 'Projects');
+
+    self::assertCount(5, $zone->filter('[data-list-item]'));
+    self::assertStringNotContainsString('All projects', $zone->html());
+  }
+
+  /**
+   * Nothing readable: no zone at all, Activities comes first.
+   */
+  #[DataProvider('owners')]
+  public function testNoZoneWithoutReadableProjects(string $type): void {
+    $html = $this->renderFull($type, $type === 'bb_group' ? 'empty_group' : 'empty_team');
+
+    $headings = (new Crawler($html))->filter('h2[data-zone-heading]')->each(static fn (Crawler $h): string => trim($h->text()));
+    self::assertNotContains('Projects', $headings);
+    self::assertSame('Activities', $headings[0] ?? NULL);
+  }
+
+  /**
+   * The tab lists every readable project of its group or team, nothing else.
+   */
+  #[DataProvider('owners')]
+  public function testTabListsAllReadableProjects(string $type, string $name): void {
+    $display = $type === 'bb_group' ? 'group_projects_page' : 'team_projects_page';
+    $route = $this->container->get('router.route_provider')->getRouteByName("view.projects.$display");
+    self::assertSame("/_workspace/{bb_workspace}/{$this->segment($type)}/{{$type}}/projects", $route->getPath());
+
+    $ids = $this->viewResultIds('projects', ['acme', (string) $this->entities[$name]->id()], $display);
+    $expected = array_map(fn (int $n): string => (string) $this->entities["p$n"]->id(), range(1, 6));
+    self::assertEqualsCanonicalizing($expected, $ids);
+  }
+
+  /**
+   * An unknown group or team is not found.
+   */
+  #[DataProvider('owners')]
+  public function testTabRefusesAnUnknownOwner(string $type): void {
+    $display = $type === 'bb_group' ? 'group_projects_page' : 'team_projects_page';
+    $view = $this->container->get('entity_type.manager')->getStorage('view')->load('projects')->getExecutable();
+    $view->setDisplay($display);
+    $view->setArguments(['acme', '999']);
+    $view->preExecute();
+    $view->execute();
+
+    self::assertTrue((bool) ($view->build_info['fail'] ?? FALSE));
+    self::assertSame([], $view->result);
+  }
+
+  /**
+   * The URL segment of the entity type.
+   */
+  private function segment(string $type): string {
+    return $type === 'bb_group' ? 'group' : 'team';
+  }
+
+  /**
+   * Renders a fixture entity's `full` display on its canonical route.
+   */
+  private function renderFull(string $type, string $name): string {
+    $entity = $this->entities[$name];
+    $workspace = $this->entities['workspace'];
+    $request = Request::create("/acme/{$this->segment($type)}/{$entity->id()}");
+    $route = $this->container->get('router.route_provider')->getRouteByName("entity.$type.canonical");
+    $request->attributes->set(RouteObjectInterface::ROUTE_NAME, "entity.$type.canonical");
+    $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, $route);
+    $request->attributes->set('bb_workspace', $workspace);
+    $request->attributes->set($type, $entity);
+    $request->attributes->set('_raw_variables', new ParameterBag(['bb_workspace' => 'acme', $type => (string) $entity->id()]));
+    $request->setSession(new Session(new MockArraySessionStorage()));
+    $this->container->get('request_stack')->push($request);
+
+    $build = $this->container->get('entity_type.manager')->getViewBuilder($type)->view($entity, 'full');
+    return (string) $this->container->get('renderer')->renderInIsolation($build);
+  }
+
+  /**
+   * Writes the shipped `full` view mode and display of one entity type.
+   */
+  private function installFullDisplay(string $type): void {
+    $module = $this->container->get('extension.list.module')->getPath('bb_core');
+    $recipe = dirname(DRUPAL_ROOT) . '/recipes/bakers/config';
+    $target = $this->container->get('config.storage');
+    foreach ([
+      "core.entity_view_mode.$type.full" => $module . '/config/optional',
+      "core.entity_view_display.$type.$type.full" => $recipe,
+    ] as $config => $directory) {
+      $data = Yaml::decode((string) file_get_contents("$directory/$config.yml"));
+      $data = $this->withoutUnknownSources($data);
+      $data['uuid'] = $this->container->get('uuid')->generate();
+      $target->write($config, $data);
+    }
+  }
+
+  /**
+   * Creates and saves a fixture entity.
+   *
+   * @param string $name
+   *   The fixture name.
+   * @param string $entity_type_id
+   *   The entity type.
+   * @param array<string, mixed> $values
+   *   The field values.
+   */
+  private function create(string $name, string $entity_type_id, array $values): ContentEntityInterface {
+    $entity = $this->container->get('entity_type.manager')->getStorage($entity_type_id)->create($values);
+    self::assertInstanceOf(ContentEntityInterface::class, $entity);
+    $entity->save();
+    return $this->entities[$name] = $entity;
+  }
+
+  /**
+   * Creates an active account with its own role.
+   */
+  private function account(string $name): UserInterface {
+    $role_id = 'r_' . $name;
+    $this->container->get('entity_type.manager')->getStorage('user_role')
+      ->create(['id' => $role_id, 'label' => $role_id])->save();
+    $user = $this->container->get('entity_type.manager')->getStorage('user')
+      ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);
+    self::assertInstanceOf(UserInterface::class, $user);
+    $user->save();
+    return $user;
+  }
+
+}
