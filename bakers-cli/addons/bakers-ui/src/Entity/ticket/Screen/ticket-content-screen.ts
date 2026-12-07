@@ -20,7 +20,6 @@ import type { TicketDetailDocument, UiViewMode } from '../../../types.js';
 import {
   ADDONS_KEY,
   hasAddonsMessages,
-  type SidebarTabId,
   TicketContent,
   type TicketContentProps,
 } from '../Component/ticket-content/index.js';
@@ -28,7 +27,6 @@ import {
   initialExpandedKeys,
   resolveSelectedKey,
   retainExpandedKeys,
-  type TicketContentTab,
   ticketContentModel,
   ticketContentRowId,
 } from '../Component/ticket-content/model.js';
@@ -65,11 +63,10 @@ const DEFAULT_COLUMNS = 80;
 
 /**
  * Owns ticket content load, selection, chrome and paint for the three ticket
- * document routes. Route subclasses supply the tab, includes and pipe output.
+ * document route. The route subclass supplies its includes and pipe output.
  */
 export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocument> {
   abstract readonly id: ScreenId;
-  abstract readonly tab: TicketContentTab;
   readonly frameId = 'ticket';
   protected abstract readonly includes: readonly string[];
   private selectedKey: string | undefined;
@@ -80,8 +77,7 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
   private releaseStore: (() => void) | undefined;
   private expanded = new Set<string>();
   protected viewMode: UiViewMode = 'full';
-  /** Visit-local: the sidebar pane and Planning document tab last chosen. */
-  private sidebarTab: SidebarTabId | undefined;
+  /** Visit-local: the Documents tab last chosen. */
   private documentKey: string | undefined;
   /** Overview only (BB-661); a stale load after navigating away is dropped. */
   private addonsPreview: TicketAddons | undefined;
@@ -127,11 +123,9 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
     return {
       id: 'ticket-content',
       model,
-      tab: this.tab,
       ...(selectedKey === undefined ? {} : { selectedKey }),
       expandedKeys: this.expanded,
       terminalColumns: context.terminalColumns ?? DEFAULT_COLUMNS,
-      ...(this.sidebarTab === undefined ? {} : { sidebarTab: this.sidebarTab }),
       ...(this.documentKey === undefined
         ? {}
         : { documentKey: this.documentKey }),
@@ -139,10 +133,6 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
         ? {}
         : { addonsPreview: this.addonsPreview }),
       onOpenAddons: () => this.openAddons(context),
-      onSidebarTab: (tab) =>
-        live(() => {
-          this.sidebarTab = tab;
-        }),
       onDocumentTab: (key) =>
         live(() => {
           this.documentKey = key;
@@ -184,7 +174,6 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
 
   override enter(context: ScreenContext): void {
     this.releaseStore?.();
-    this.sidebarTab = undefined;
     this.documentKey = undefined;
     super.enter(context);
     if (context.contexts?.has(ticketDetailInputContext)) {
@@ -211,7 +200,6 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
   /** The inline card's data (BB-661); Overview only, loaded once per visit. */
   private loadAddonsPreview(context: ScreenContext): void {
     this.addonsPreview = undefined;
-    if (this.tab !== 'overview') return;
     const client = context.services?.client;
     const ticketId = context.params?.ticketId;
     if (!client || !ticketId) return;
@@ -264,16 +252,12 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
    * The model's selectable keys, plus the inline addons card's row (BB-661
    * D1) when the Overview preview has a message worth reaching: a Tab/arrow
    * visit stops there and Enter opens the full send/poll screen, the same
-   * keyboard reach the Details/Related sidebar card already has via its
-   * own (Technical details) row.
+   * keyboard reach the Details sidebar card already has via its
+   * own row.
    */
   private selectableKeys(context: ScreenContext): readonly string[] {
     const keys = this.syncModel(context).selectableKeys;
-    if (
-      this.tab === 'overview' &&
-      this.addonsPreview &&
-      hasAddonsMessages(this.addonsPreview)
-    ) {
+    if (this.addonsPreview && hasAddonsMessages(this.addonsPreview)) {
       return [...keys, ADDONS_KEY];
     }
     return keys;
@@ -521,7 +505,6 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
     this.releaseStore = undefined;
     super.reset();
     this.modelMemo = undefined;
-    this.sidebarTab = undefined;
     this.documentKey = undefined;
     this.addonsPreview = undefined;
     this.addonsPreviewGeneration += 1;
@@ -562,7 +545,7 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
     this.initializedKey = identity;
     this.selectedKey = resolveSelectedKey(model.selectableKeys, undefined);
     this.status = '';
-    this.expanded = initialExpandedKeys(this.tab, model);
+    this.expanded = initialExpandedKeys(model);
   }
 
   private syncModel(context: ScreenContext) {
@@ -587,7 +570,7 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
       memo.now === now
     )
       return memo.model;
-    const model = ticketContentModel(document, this.tab, this.labels, now);
+    const model = ticketContentModel(document, this.labels, now);
     this.modelMemo = { document, labels: this.labels, now, model };
     return model;
   }

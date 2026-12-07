@@ -754,55 +754,58 @@ const _caretRowIsSelected = (tui: BootedTui, nth: number): boolean => {
   return hasActiveSelection(tui.captureSpans().lines[index]);
 };
 
-/** Boot the comment-bearing ticket with a TTY, then Tab to the Comments tab. */
+/**
+ * Boot the comment-bearing ticket with a TTY and select its newest comment.
+ *
+ * The Overview's entries run Description, Acceptance criteria, Runs, the Spec
+ * document, then the Comments cards: four steps down reach the newest card.
+ */
 async function bootCommentsTab(): Promise<Tty> {
   const tui = await bootTty({
     screen: 'ticket',
     ticketId: TICKET_WITH_COMMENTS,
     view: 'full',
   });
-  // A ticket route boots on Overview; History is two tabs away (Planning, then History).
-  await tui.press('\t');
-  await tui.press('\t');
+  for (let step = 0; step < 4; step += 1) await tui.press('j');
   return tui;
 }
+
+/**
+ * How often `text` is on screen. The newest comment is a `spec`, so its body
+ * shows once in the open Documents tab whatever its card does.
+ */
+const seen = (tui: BootedTui, text: string): number =>
+  frameOf(tui).split(text).length - 1;
 
 const typeRowIndex = (tui: BootedTui, type: string): number =>
   rowsOf(tui).findIndex((row) => row.includes(type));
 
-describe('BB-240 — comments newest first, newest expanded', () => {
-  it('the Comments tab opens with the newest comment expanded and the older one collapsed', async () => {
+describe('BB-240 — comments newest first, collapsed', () => {
+  it('the Comments zone lists the newest comment first, every card collapsed', async () => {
     const tui = await bootCommentsTab();
 
-    expect(frameOf(tui), 'the History tab is active').toContain('[History]');
-    expect(frameOf(tui)).toContain('spec');
-    expect(frameOf(tui)).toContain('qualification');
-    expect(frameOf(tui)).toContain('NEWEST-BODY-DETAIL');
+    const rows = rowsOf(tui);
+    const newest = rows.findIndex((row) => row.includes('│ spec'));
+    const oldest = rows.findIndex((row) => row.includes('│ qualification'));
+    expect(newest, 'the newest card is drawn').toBeGreaterThan(-1);
+    expect(newest, 'above the older one').toBeLessThan(oldest);
+    expect(seen(tui, 'NEWEST-BODY-DETAIL'), 'only the Spec document').toBe(1);
     expect(frameOf(tui)).not.toContain('OLDEST-BODY-DETAIL');
 
     await quit(tui);
   });
 
-  it('selection starts on the newest comment', async () => {
-    const tui = await bootCommentsTab();
-
-    expect(frameOf(tui)).toContain('NEWEST-BODY-DETAIL');
-    await tui.press('\r');
-    expect(frameOf(tui), 'Enter acts on the newest entry').not.toContain(
-      'NEWEST-BODY-DETAIL',
-    );
-
-    await quit(tui);
-  });
-
-  it('Enter collapses the default-expanded newest comment and Enter again re-expands it', async () => {
+  it('Enter expands the selected newest comment and Enter again collapses it', async () => {
     const tui = await bootCommentsTab();
 
     await tui.press('\r');
-    expect(frameOf(tui)).not.toContain('NEWEST-BODY-DETAIL');
+    expect(
+      seen(tui, 'NEWEST-BODY-DETAIL'),
+      'Enter acts on the newest card',
+    ).toBe(2);
 
     await tui.press('\r');
-    expect(frameOf(tui)).toContain('NEWEST-BODY-DETAIL');
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
 
     await quit(tui);
   });
@@ -813,7 +816,11 @@ describe('BB-240 — comments newest first, newest expanded', () => {
     await tui.press('j');
     await tui.press('\r');
 
-    expect(frameOf(tui)).toContain('NEWEST-BODY-DETAIL');
+    expect(seen(tui, 'NEWEST-BODY-DETAIL'), 'the newest card stays shut').toBe(
+      1,
+    );
+    // The opened card's body runs below the window; the kernel shows its header.
+    await scrollToEnd(tui);
     expect(frameOf(tui)).toContain('OLDEST-BODY-DETAIL');
 
     await quit(tui);
@@ -1355,8 +1362,8 @@ describe('BB-241 — the wheel scrolls the viewport (AC-3)', () => {
     // BB-375 — bodyRows is content inside the fixed viewport frame.
     expect(
       before.slice(0, 2).join('\n'),
-      'the Overview tab starts on its first section, the links',
-    ).toContain(' links');
+      'the Overview tab starts on its first entry, the Description',
+    ).toContain('* Description');
     expect(
       before.join('\n'),
       'and the expanded body overflows the window',
@@ -1488,15 +1495,16 @@ describe('BB-241 — a left click selects the row it landed on (AC-4)', () => {
 
   it('a click on a comment header selects that comment; a click on its body is inert', async () => {
     const tui = await bootCommentsTab();
-    const oldest = typeRowIndex(tui, 'qualification');
+    const oldest = typeRowIndex(tui, '│ qualification');
     expect(oldest).toBeGreaterThan(-1);
     await click(tui, oldest + 1);
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
+    await scrollToEnd(tui);
     expect(frameOf(tui)).toContain('OLDEST-BODY-DETAIL');
-    expect(frameOf(tui)).toContain('NEWEST-BODY-DETAIL');
 
     const before = styledFrame(tui);
     const body = rowsOf(tui).findIndex((row) =>
-      row.includes('NEWEST-BODY-DETAIL'),
+      row.includes('OLDEST-BODY-DETAIL'),
     );
     expect(body).toBeGreaterThan(-1);
     await click(tui, body + 1);
@@ -1533,11 +1541,12 @@ describe('BB-241 — a click on the selected row activates it (AC-5, R2)', () =>
 
   it('one click fires the action exactly once', async () => {
     const tui = await bootCommentsTab();
-    expect(frameOf(tui)).toContain('NEWEST-BODY-DETAIL');
-    const newest = typeRowIndex(tui, 'spec');
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
+    const newest = typeRowIndex(tui, '│ spec');
     expect(newest).toBeGreaterThan(-1);
     await click(tui, newest + 1);
-    expect(frameOf(tui)).not.toContain('NEWEST-BODY-DETAIL');
+    // Twice would toggle the card shut again: one card body more, exactly.
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(2);
 
     await quit(tui);
   });
@@ -1772,19 +1781,20 @@ describe('BB-241 — keyboard navigation is unchanged on every list screen (AC-8
     await quit(tui);
   });
 
-  it('Comments tab: the arrow keys move the selection and Enter toggles', async () => {
+  it('Comments zone: the arrow keys move the selection and Enter toggles', async () => {
     const tui = await bootCommentsTab();
-    expect(frameOf(tui)).toContain('NEWEST-BODY-DETAIL');
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
     expect(frameOf(tui)).not.toContain('OLDEST-BODY-DETAIL');
 
     await tui.press('\x1b[B');
     await tui.press('\r');
-    expect(frameOf(tui)).toContain('OLDEST-BODY-DETAIL');
-    expect(frameOf(tui)).toContain('NEWEST-BODY-DETAIL');
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
 
     await tui.press('\x1b[A');
     await tui.press('\r');
-    expect(frameOf(tui)).not.toContain('NEWEST-BODY-DETAIL');
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(2);
+    // Both cards are open now; the older one's body runs below the window.
+    await scrollToEnd(tui);
     expect(frameOf(tui)).toContain('OLDEST-BODY-DETAIL');
 
     await quit(tui);
@@ -1857,16 +1867,12 @@ const COL_TOP_PROJECTS = 18;
 /** Root bar: My work 2–10 · Projects 13–22 · Conductors 25–36. */
 const COL_ROOT_MY_WORK = 6;
 const COL_ROOT_CONDUCTORS = 30;
-// BB-346 — the ticket bar's own columns. ` Comments ` is unchanged at 14..23
-// (the old detail bar started one column further right and joined with one space
-// instead of two, which cancelled exactly); ` Runs ` moved from 35..40 to 37..42.
-// BB-516 removed Relationships, shrinking the bar to 44 columns; ` Runs ` is
-// now at 39..44.
-const COL_DETAIL_PLANNING = 18;
-const COL_DETAIL_HISTORY = 30;
-const COL_DETAIL_RUNS = 39;
-/** The ticket bar is 41 columns wide (` Runs ` ends at column 41), so this is its last one. */
-const COL_DETAIL_RUNS_LAST = 41;
+// The ticket bar's own columns: `[Overview]` at 2..11, the join at 12..13,
+// ` Runs ` at 14..19 — Planning and History went into the Overview page.
+const COL_DETAIL_OVERVIEW = 6;
+const COL_DETAIL_RUNS = 16;
+/** The ticket bar ends with ` Runs ` at column 19, so this is its last one. */
+const COL_DETAIL_RUNS_LAST = 19;
 /**
  * Past the last label on EITHER bar — the bar's own empty space. The root bar
  * is ~47 columns wide and the ticket bar is 41 after BB-516 removed the
@@ -1964,12 +1970,12 @@ describe('BB-241 — the ticket bar is clickable (AC-12)', () => {
       '[Overview]',
     );
 
-    await click(tui, TICKET_BAR_ROW, COL_DETAIL_HISTORY);
-    expect(frameOf(tui)).toContain('[History]');
-    expect(frameOf(tui)).toContain('NEWEST-PREVIEW');
-
     await click(tui, TICKET_BAR_ROW, COL_DETAIL_RUNS);
     expect(frameOf(tui)).toContain('[Runs]');
+
+    await click(tui, TICKET_BAR_ROW, COL_DETAIL_OVERVIEW);
+    expect(frameOf(tui)).toContain('[Overview]');
+    expect(frameOf(tui)).toContain('NEWEST-PREVIEW');
 
     await quit(tui);
   });
@@ -1980,13 +1986,17 @@ describe('BB-241 — the ticket bar is clickable (AC-12)', () => {
       ticketId: TICKET_WITH_COMMENTS,
       view: 'full',
     });
-    await click(clicked, TICKET_BAR_ROW, COL_DETAIL_HISTORY);
+    await click(clicked, TICKET_BAR_ROW, COL_DETAIL_RUNS);
     const byClick = styledFrame(clicked);
     await quit(clicked);
 
-    // `\t` from Overview lands on Comments too, and also resets offset and the
-    // comment selection — the frame is the whole of that state.
-    const keyed = await bootCommentsTab();
+    // `\t` from Overview lands on Runs too — the frame is the whole of that state.
+    const keyed = await bootTty({
+      screen: 'ticket',
+      ticketId: TICKET_WITH_COMMENTS,
+      view: 'full',
+    });
+    await keyed.press('\t');
     expect(styledFrame(keyed), 'the click and `Tab` converge').toBe(byClick);
 
     await quit(keyed);
@@ -2035,7 +2045,7 @@ describe('BB-241 — the ticket bar is clickable (AC-12)', () => {
     const before = styledFrame(tui);
     const painted = tui.paints();
 
-    await click(tui, TICKET_BAR_ROW, COL_DETAIL_PLANNING);
+    await click(tui, TICKET_BAR_ROW, COL_DETAIL_RUNS);
 
     expect(styledFrame(tui)).toBe(before);
     expect(tui.paints()).toBe(painted);
@@ -2254,8 +2264,8 @@ describe('the ticket detail screen’s bar row reaches ITS OWN tabs only (AC-14)
       '[Runs]',
     );
 
-    await click(tui, TICKET_BAR_ROW, COL_DETAIL_PLANNING);
-    expect(frameOf(tui), 'the bar switched section').toContain('[Planning]');
+    await click(tui, TICKET_BAR_ROW, COL_DETAIL_OVERVIEW);
+    expect(frameOf(tui), 'the bar switched section').toContain('[Overview]');
     // BB-346: the chrome DOES draw a bar row here now, and it carries the
     // `ticket` level's sections — so what must hold is that no chrome row carries
     // another LEVEL's tab, which is why this is asserted bar-scoped on a label
@@ -2429,60 +2439,33 @@ describe('a truncated tab bar publishes no span the user cannot see (AC-11)', ()
   //
   // AC-11's invariant is unchanged and holds for the same structural reason it
   // holds for the other two levels: a column that is not rendered is not part of
-  // any node, so it cannot be hit. What changed is the arithmetic, and it is
-  // MEASURED rather than restated — the ticket bar is 41 columns (' Overview '(10)
-  // '   ' ' Planning '(10) '   ' '[History]'(9) '   ' ' Runs '(6) — note the
-  // first ` ` is the bar's own leading blank, 1+10+3+10+3+9+3+5=44, minus
-  // the leading space shared with the Overview label gives the 41-char string),
-  // with ` Runs ` at terminal columns 36..41.
-  it('the ticket bar: the column past the terminal edge is inert, the one before it is not', async () => {
-    // Width 40 cuts the trailing space of ` Runs `; column 41 is off-screen.
-    const tui = await bootTty(
-      { screen: 'ticket', ticketId: TICKET, view: 'full' },
-      {},
-      40,
-    );
-    expect(
-      rowsOf(tui)[TICKET_BAR_ROW - 1],
-      'the bar is cut, and says nothing about it',
-    ).not.toContain('…');
-
-    await click(tui, TICKET_BAR_ROW, 41);
-    expect(frameOf(tui), 'the cut column is inert').toContain('[Overview]');
-
-    await click(tui, TICKET_BAR_ROW, 40);
-    expect(
-      frameOf(tui),
-      'the last DRAWN column still opens the tab under it',
-    ).toContain('[Run'); // bar is cut at col 40, so only `[Run` of `[Runs]` is visible
-
-    await quit(tui);
-  });
-
-  it('the ticket bar: at the width floor the cut columns are still inert', async () => {
-    // Width 35 cuts the bar before Runs; columns 36+ are off screen.
+  // any node, so it cannot be hit. The ticket bar is 19 columns since Planning
+  // and History joined the Overview page, so no supported width cuts it: what
+  // is left to pin is that the columns past it stay inert.
+  it('the ticket bar: at the width floor the columns past it are inert', async () => {
+    // Width 35: column 36 is off screen, column 25 is past ` Runs `.
     const tui = await bootTty(
       { screen: 'ticket', ticketId: TICKET, view: 'full' },
       {},
       35,
     );
     await click(tui, TICKET_BAR_ROW, 36);
-    await click(tui, TICKET_BAR_ROW, COL_DETAIL_RUNS_LAST);
+    await click(tui, TICKET_BAR_ROW, COL_DETAIL_RUNS_LAST + 6);
     expect(frameOf(tui)).toContain('[Overview]');
 
     await quit(tui);
   });
 
   it('the ticket bar: a VISIBLE tab on a narrow terminal still works', async () => {
-    // The cut must not make the whole bar inert — only the columns past it. At
-    // width 40, ` Planning ` (terminal columns 14..23) is fully rendered.
+    // A narrow terminal must not make the bar inert. At width 40, ` Runs `
+    // (terminal columns 14..19) is fully rendered; its last column still works.
     const tui = await bootTty(
       { screen: 'ticket', ticketId: TICKET, view: 'full' },
       {},
       40,
     );
-    await click(tui, TICKET_BAR_ROW, COL_DETAIL_PLANNING);
-    expect(frameOf(tui)).toContain('[Planning]');
+    await click(tui, TICKET_BAR_ROW, COL_DETAIL_RUNS_LAST);
+    expect(frameOf(tui)).toContain('[Runs]');
 
     await quit(tui);
   });

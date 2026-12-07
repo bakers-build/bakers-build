@@ -1,10 +1,7 @@
 import { BoxRenderable, h, type RGBA, type VNode } from '@opentui/core';
 import { Card } from '../../../../Component/card/index.js';
 import { Divider } from '../../../../Component/divider/index.js';
-import {
-  KeyValue,
-  type KeyValueItem,
-} from '../../../../Component/key-value/index.js';
+import { KeyValue } from '../../../../Component/key-value/index.js';
 import {
   HeadlineMarkdown,
   MarkdownLines,
@@ -31,39 +28,27 @@ import {
 } from '../../../../lib/vnode.js';
 import type { TicketAddons } from '../../Data/addons.js';
 import {
-  documentTabLabel,
+  DETAILS_KEY,
   type TicketContentEntry,
   type TicketContentModel,
-  type TicketContentTab,
   type TicketProperty,
   type TicketSidebar,
+  type TicketZone,
   ticketContentRowId,
 } from './model.js';
-
-// Links are NOT here: they render at the top of the left column (see
-// linksSection), above the documents, so they are visible without scrolling.
-export const SIDEBAR_TABS = [
-  { id: 'details', label: 'Details' },
-  { id: 'related', label: 'Related' },
-] as const;
-export type SidebarTabId = (typeof SIDEBAR_TABS)[number]['id'];
 
 export interface TicketContentProps {
   /** The owner every node id derives from. */
   readonly id: string;
   readonly model: TicketContentModel;
-  readonly tab: TicketContentTab;
   readonly selectedKey?: string;
   readonly expandedKeys: ReadonlySet<string>;
   readonly select: (key: string) => void;
   readonly toggle: (key: string) => void;
   readonly activateProperty?: (item: TicketProperty) => void;
-  /** Terminal width — the Overview's side-by-side breakpoint reads it. */
+  /** Terminal width — the side-by-side breakpoint reads it. */
   readonly terminalColumns: number;
-  /** The visit's sidebar pane; absent means Details. */
-  readonly sidebarTab?: SidebarTabId;
-  readonly onSidebarTab: (tab: SidebarTabId) => void;
-  /** The Planning document tab last chosen in this visit. */
+  /** The Documents tab last chosen in this visit. */
   readonly documentKey?: string;
   readonly onDocumentTab: (key: string) => void;
   /**
@@ -81,8 +66,6 @@ const isCells = (line: SectionLine): line is SectionCells =>
 const isStyled = (line: SectionLine): line is StyledLine =>
   typeof line !== 'string' && 'runs' in line;
 
-const TECHNICAL_KEY = 'section:Technical details';
-const LINKS_KEY = 'section:Links';
 const WIDE_OVERVIEW_COLUMNS = 100;
 
 const column = (
@@ -91,39 +74,6 @@ const column = (
   ...children: VNode[]
 ): VNode =>
   h(BoxRenderable, { id, flexDirection: 'column', ...props }, ...children);
-
-const kvItems = (lines: readonly SectionLine[]): KeyValueItem[] => {
-  const items: KeyValueItem[] = [];
-  for (const line of lines) {
-    const text = lineText(line).trim();
-    if (text === '') continue;
-    const index = text.indexOf(':');
-    if (index < 0) {
-      items.push({ key: '', value: text });
-      continue;
-    }
-    items.push({
-      key: text.slice(0, index).trim(),
-      value: text.slice(index + 1).trim(),
-    });
-  }
-  return items;
-};
-
-const linkItems = (lines: readonly SectionLine[]): KeyValueItem[] => {
-  const items: KeyValueItem[] = [];
-  for (const line of lines) {
-    const text = lineText(line).trim();
-    if (text === '') continue;
-    const match = /^(.*?)\s+(https?:\/\/\S+)$/.exec(text);
-    if (match?.[1] !== undefined && match[2] !== undefined) {
-      items.push({ key: match[1], value: match[2] });
-      continue;
-    }
-    items.push({ key: '', value: text });
-  }
-  return items;
-};
 
 /** Plain and cell rows as wrapped paragraphs, styled runs as Markdown. */
 const lines = (
@@ -183,31 +133,17 @@ const visibleLines = (
 ): readonly SectionLine[] =>
   expandedKeys.has(entry.key) ? entry.expanded : entry.collapsed;
 
+// Documents and zone bodies paint emphasised; comment bodies do not.
 const sectionBody = (
   id: string,
   entry: TicketContentEntry,
   expandedKeys: ReadonlySet<string>,
-): VNode => {
-  if (entry.key === TECHNICAL_KEY)
-    return KeyValue({
-      id,
-      items: kvItems(entry.expanded),
-      keyColor: FOREGROUND,
-      valueColor: FOREGROUND_HIGHLIGHT,
-    });
-  if (entry.key === LINKS_KEY)
-    return KeyValue({
-      id,
-      items: linkItems(visibleLines(entry, expandedKeys)),
-      keyColor: FOREGROUND,
-      valueColor: FOREGROUND_HIGHLIGHT,
-    });
-  return lines(
+): VNode =>
+  lines(
     id,
     visibleLines(entry, expandedKeys),
-    entry.key.startsWith('section:'),
+    !entry.key.startsWith('comment:'),
   );
-};
 
 /** A body that activates its entry while collapsed, and nothing once open. */
 const entryBody = (
@@ -320,37 +256,31 @@ const headlineContent = (
   );
 };
 
-// Nerd Font glyphs (nf-fa-link, nf-fa-file_text); without that font the terminal shows a box.
-const LINKS_ICON = '\uf0c1';
-const SUMMARY_ICON = '\uf15c';
-
-const overviewDocuments = (
+const zoneEntries = (
   id: string,
-  documents: readonly TicketContentEntry[],
+  entries: readonly TicketContentEntry[],
   props: TicketContentProps,
-): VNode =>
-  column(
-    id,
-    { width: '100%', flexGrow: 1, flexShrink: 1, marginTop: 1 },
-    ...documents.map((entry) =>
-      HeadlineMarkdown({
-        id: `${id}-${entry.key}`,
-        headline: documentTabLabel(entry.title),
-        ...(entry.title === 'Latest summary' ? { marker: SUMMARY_ICON } : {}),
-        headlineId: ticketContentRowId(entry.key),
-        onMouseDown: () => activate(entry, props.select, props.toggle),
-        paddingBottom: 1,
-        paddingLeft: 1,
-        children: [
-          entryBody(`${id}-${entry.key}-entry`, entry, props, {
-            flexShrink: 0,
-          }),
-        ],
-      }),
-    ),
+): VNode[] =>
+  entries.map((entry) =>
+    HeadlineMarkdown({
+      id: `${id}-${entry.key}`,
+      headline:
+        entry.metadata === undefined
+          ? entry.title
+          : `${entry.title} · ${entry.metadata}`,
+      headlineId: ticketContentRowId(entry.key),
+      onMouseDown: () => activate(entry, props.select, props.toggle),
+      paddingBottom: 1,
+      paddingLeft: 1,
+      children: [
+        entryBody(`${id}-${entry.key}-entry`, entry, props, {
+          flexShrink: 0,
+        }),
+      ],
+    }),
   );
 
-/** The Planning pane's active document: the selection, the visit's tab, or Description. */
+/** The Documents zone's active tab: the selection, the visit's tab, or the first. */
 export const activeDocumentKey = (
   documents: readonly TicketContentEntry[],
   selectedKey: string | undefined,
@@ -360,10 +290,7 @@ export const activeDocumentKey = (
     key !== undefined && documents.some((entry) => entry.key === key);
   if (isDocument(selectedKey)) return selectedKey;
   if (isDocument(documentKey)) return documentKey;
-  return (
-    documents.find((entry) => entry.key === 'section:Description')?.key ??
-    documents[0]?.key
-  );
+  return documents[0]?.key;
 };
 
 const documentPane = (
@@ -381,10 +308,7 @@ const documentPane = (
   if (active === undefined) return column(id, {});
   return headlineContent(
     id,
-    documents.map((entry) => ({
-      id: entry.key,
-      label: documentTabLabel(entry.title),
-    })),
+    documents.map((entry) => ({ id: entry.key, label: entry.title })),
     active.key,
     props.selectedKey === active.key,
     (key) => {
@@ -470,63 +394,75 @@ const properties = (
     valueColor: FOREGROUND_HIGHLIGHT,
   });
 
+/** Rows whose value is a URL print it whole, as a terminal hyperlink. */
+const linkLines = (id: string, items: readonly TicketProperty[]): VNode[] =>
+  items.map((item, index) =>
+    paragraphNode({
+      id: `${id}-${index}`,
+      runs: linkRuns(item.href ?? item.value),
+      fg: FOREGROUND_HIGHLIGHT,
+      // Char wrap keeps `* ` on the URL's row; word wrap would orphan it.
+      wrapMode: 'char' as const,
+    }),
+  );
+
+/** One Details card: the web inspector's groups in order, then the TUI's own. */
 const sidebarCard = (
   id: string,
   sidebar: TicketSidebar,
   props: TicketContentProps,
-): VNode => {
-  const tab = props.sidebarTab ?? 'details';
-  const pane = tab === 'related' ? sidebar.related : sidebar.details;
-  return Card({
+): VNode =>
+  Card({
     id,
     width: '100%',
     paddingY: 1,
     borderColor:
-      props.selectedKey === TECHNICAL_KEY ? FOREGROUND_HIGHLIGHT : BORDER,
+      props.selectedKey === DETAILS_KEY ? FOREGROUND_HIGHLIGHT : BORDER,
     children: [
-      // The row carries the Technical entry's id, which the kernel scrolls to;
-      // the inner strip selects the entry and the tab labels pick a pane, each
-      // consuming its own press.
+      // The row carries the card's selectable id, which the kernel scrolls to.
       h(
         BoxRenderable,
         {
-          id: ticketContentRowId(TECHNICAL_KEY),
+          id: ticketContentRowId(DETAILS_KEY),
           flexDirection: 'row',
           width: '100%',
           flexShrink: 0,
+          onMouseDown: pressHandler(() => props.select(DETAILS_KEY)),
         },
-        h(
-          BoxRenderable,
-          {
-            id: `${id}-tabs`,
-            flexDirection: 'row',
-            width: '100%',
-            flexShrink: 0,
-            gap: 1,
-            onMouseDown: pressHandler(() => props.select(TECHNICAL_KEY)),
-          },
-          ...SIDEBAR_TABS.map((item) =>
-            tabLabel(
-              `${id}-tab-${item.id}`,
-              item.label,
-              tab === item.id,
-              tab === item.id ? FOREGROUND_HIGHLIGHT : FOREGROUND,
-              () => {
-                props.onSidebarTab(item.id);
-                props.select(TECHNICAL_KEY);
-              },
-            ),
+        paragraphNode({
+          id: `${id}-title`,
+          runs: [plainRun('Details', BOLD)],
+          fg: FOREGROUND_HIGHLIGHT,
+        }),
+      ),
+      ...sidebar.groups.map((group) => {
+        const groupId = `${id}-${group.title.toLowerCase()}`;
+        const links = group.title === 'Relations';
+        return column(
+          groupId,
+          { width: '100%', flexShrink: 0, marginTop: 1 },
+          paragraphNode({
+            id: `${groupId}-title`,
+            runs: [plainRun(group.title, DIM)],
+            fg: FOREGROUND,
+          }),
+          properties(
+            `${groupId}-properties`,
+            links
+              ? group.items.filter((item) => item.href === undefined)
+              : group.items,
+            props.activateProperty,
           ),
-        ),
-      ),
-      column(
-        `${id}-pane`,
-        { width: '100%', flexShrink: 0, marginTop: 1, gap: 1 },
-        properties(`${id}-properties-${tab}`, pane, props.activateProperty),
-      ),
+          ...(links
+            ? linkLines(
+                `${groupId}-links`,
+                group.items.filter((item) => item.href !== undefined),
+              )
+            : []),
+        );
+      }),
     ],
   });
-};
 
 /**
  * The row id a Tab/arrow-key visit lands on for the inline messages card —
@@ -595,40 +531,56 @@ const addonsCard = (
   });
 };
 
-const linksSection = (
-  id: string,
-  links: readonly TicketProperty[],
-): VNode | null => {
-  // No served URL and no links: no section at all, never "links : none".
-  if (links.length === 0) return null;
-  // AC-7: one `* <full URL>` row per link, an OSC 8 link the terminal opens
-  // and copies (AC-2). A fixed list per draw, so the ids survive a resize (AC-8).
-  const rows = links.map((item, index) =>
-    paragraphNode({
-      id: `${id}-items-${index}`,
-      runs:
-        item.href === undefined
-          ? [plainRun(`${item.key}: ${item.value}`)]
-          : linkRuns(item.href),
-      fg: FOREGROUND_HIGHLIGHT,
-      // Char wrap keeps `* ` on the URL's row; word wrap would orphan it.
-      ...(item.href === undefined ? {} : { wrapMode: 'char' as const }),
-    }),
-  );
-  return HeadlineMarkdown({
+/**
+ * ONE tree for both widths: side by side at 100 columns and wider, stacked
+ * below. Only layout props differ between the two, so a resize across the
+ * breakpoint patches them instead of rebuilding nodes that keep their row ids.
+ */
+const zoneHeading = (id: string, title: string): VNode =>
+  paragraphNode({
     id,
-    headline: 'links',
-    marker: LINKS_ICON,
-    // The documents' marginTop spaces them; HeadlineMarkdown's default would add a row.
-    paddingBottom: 0,
-    children: [
-      h(
-        BoxRenderable,
-        { id: `${id}-items`, flexDirection: 'column', width: '100%' },
-        ...rows,
-      ),
-    ],
+    runs: [plainRun(title, BOLD)],
+    fg: FOREGROUND_HIGHLIGHT,
+    width: '100%',
+    flexShrink: 0,
   });
+
+/** One canvas zone: its entries, the Documents tabs, or the Comments cards. */
+const zone = (
+  id: string,
+  item: TicketZone,
+  props: TicketContentProps,
+): VNode[] => {
+  if (item.title === 'Documents')
+    return item.entries.length === 0
+      ? []
+      : [
+          zoneHeading(`${id}-heading`, 'Documents'),
+          column(
+            `${id}-pane`,
+            { width: '100%', flexShrink: 0, paddingBottom: 1 },
+            documentPane(`${id}-tabs`, item.entries, props),
+          ),
+        ];
+  if (item.title === 'Comments')
+    return [
+      zoneHeading(`${id}-heading`, 'Comments'),
+      item.entries.length === 0
+        ? paragraphNode({
+            id: `${id}-empty`,
+            runs: [plainRun('No comments.')],
+            fg: FOREGROUND,
+            width: '100%',
+          })
+        : column(
+            `${id}-cards`,
+            { width: '100%', flexShrink: 0, gap: 1, marginTop: 1 },
+            ...item.entries.map((entry) =>
+              entryCard(entry, props.selectedKey === entry.key, props),
+            ),
+          ),
+    ];
+  return zoneEntries(id, item.entries, props);
 };
 
 /**
@@ -636,15 +588,10 @@ const linksSection = (
  * below. Only layout props differ between the two, so a resize across the
  * breakpoint patches them instead of rebuilding nodes that keep their row ids.
  */
-const overview = (id: string, props: TicketContentProps): VNode => {
+export function TicketContent(props: TicketContentProps): VNode {
+  const id = `${props.id}-overview`;
   const { model } = props;
   const wide = props.terminalColumns >= WIDE_OVERVIEW_COLUMNS;
-  const main = model.entries.filter((entry) => entry.key !== TECHNICAL_KEY);
-  const links = linksSection(`${id}-links`, model.sidebar?.links ?? []);
-  const sidebar =
-    model.sidebar === undefined
-      ? null
-      : sidebarCard(`${id}-sidebar`, model.sidebar, props);
   const addons = props.addonsPreview
     ? addonsCard(
         `${id}-addons`,
@@ -653,13 +600,11 @@ const overview = (id: string, props: TicketContentProps): VNode => {
         props.selectedKey === ADDONS_KEY,
       )
     : null;
-  const side = sidebar === null && addons === null ? null : [sidebar, addons];
-  const sideBySide = wide && side !== null;
   return h(
     BoxRenderable,
     {
       id,
-      flexDirection: sideBySide ? 'row' : 'column',
+      flexDirection: wide ? 'row' : 'column',
       width: '100%',
       flexGrow: 1,
       flexShrink: 1,
@@ -668,50 +613,26 @@ const overview = (id: string, props: TicketContentProps): VNode => {
     column(
       `${id}-main`,
       {
-        width: sideBySide ? 'auto' : '100%',
+        width: wide ? 'auto' : '100%',
         flexGrow: 1,
         // Side by side it yields WIDTH to the sidebar; stacked, nothing may
-        // squeeze its height below the documents it holds.
-        flexShrink: sideBySide ? 1 : 0,
+        // squeeze its height below the zones it holds.
+        flexShrink: wide ? 1 : 0,
+        marginTop: 1,
       },
-      // Links first: directly under the header at both widths. The documents'
-      // marginTop alone spaces them, one row as between two documents.
-      ...(links === null ? [] : [links]),
-      overviewDocuments(`${id}-documents`, main, props),
+      ...model.zones.flatMap((item) =>
+        zone(
+          `${id}-zone-${item.title.toLowerCase().replace(/\W+/g, '-')}`,
+          item,
+          props,
+        ),
+      ),
     ),
-    ...(side === null
-      ? []
-      : [
-          column(
-            `${id}-side`,
-            { width: sideBySide ? '30%' : '100%', flexShrink: 0, gap: 1 },
-            ...side.filter((node): node is VNode => node !== null),
-          ),
-        ]),
-  );
-};
-
-export function TicketContent(props: TicketContentProps): VNode {
-  const { id, model, tab } = props;
-  if (tab === 'comments' && model.entries.length === 0)
-    return column(
-      id,
-      { width: '100%', flexGrow: 1, flexShrink: 1 },
-      paragraphNode({
-        id: `${id}-empty`,
-        runs: [plainRun('No comments.')],
-        fg: FOREGROUND,
-        width: '100%',
-      }),
-    );
-  if (tab === 'overview') return overview(`${id}-overview`, props);
-  if (tab === 'planning')
-    return documentPane(`${id}-planning`, model.entries, props);
-  return column(
-    `${id}-history`,
-    { width: '100%', flexGrow: 1, flexShrink: 1, gap: 1 },
-    ...model.entries.map((entry) =>
-      entryCard(entry, props.selectedKey === entry.key, props),
+    column(
+      `${id}-side`,
+      { width: wide ? '30%' : '100%', flexShrink: 0, gap: 1 },
+      sidebarCard(`${id}-sidebar`, model.sidebar, props),
+      ...(addons === null ? [] : [addons]),
     ),
   );
 }

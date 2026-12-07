@@ -4,7 +4,6 @@ import { createSessionStore } from '../../src/Data/session-store.js';
 import { ProjectsScreen } from '../../src/Entity/project/Screen/projects-screen.js';
 import { RunsScreen } from '../../src/Entity/run/Screen/runs.js';
 import type { TicketContentProps } from '../../src/Entity/ticket/Component/ticket-content/index.js';
-import { TicketCommentsScreen } from '../../src/Entity/ticket/Screen/ticket-comments.js';
 import {
   TicketDetailScreen,
   ticketDetailInputContext,
@@ -26,12 +25,11 @@ import { type FakeClient, fakeClient } from '../test-support.js';
  * same question one indirection closer to the source: it is the value the chrome
  * reads to draw the bar, so these cases cannot disagree with what is on screen.
  */
-const openSection = (
-  screen: TicketDetailScreen | TicketCommentsScreen,
-): string | undefined => routes.tabLocation(screen.id, {})?.tab;
+const openSection = (screen: TicketDetailScreen): string | undefined =>
+  routes.tabLocation(screen.id, {})?.tab;
 
 const contentOf = (
-  screen: TicketCommentsScreen,
+  screen: TicketDetailScreen,
   context: ScreenContext,
 ): TicketContentProps => screen.contentProps(context);
 
@@ -260,21 +258,23 @@ describe('BB-285 — reload keeps the ticket-detail view state (review defect)',
       { client },
       { project: PROJECT, params: { ticketId: 't1' } },
     );
-    const screen = new TicketCommentsScreen();
+    const screen = new TicketDetailScreen();
     screen.enter(context);
     await vi.waitFor(() => expect(screen.busy).toBe(false));
     screen.present(context); // the kernel's draw right after the load
 
-    // The state the review reproduced: Comments tab, second entry selected
-    // AND expanded.
-    // BB-346 — the kernel owns Tab; the screen switches through the seam.
-    expect(screen.handleInput('j', context)).toBe(true);
+    // The state the review reproduced: a comment selected AND expanded.
+    const keys = contentOf(screen, context).model.selectableKeys;
+    const index = keys.findIndex((key) =>
+      expandedBody(contentOf(screen, context), key).includes('oldest body'),
+    );
+    expect(screen.select(index, context)).toBe(true);
     expect(screen.handleInput(' ', context)).toBe(true);
     const before = screen.present(context);
     const beforeContent = contentOf(screen, context);
     const selectedKey = beforeContent.selectedKey;
-    expect(openSection(screen)).toBe('comments');
-    expect(before.selectedIndex).toBe(1);
+    expect(openSection(screen)).toBe('overview');
+    expect(before.selectedIndex).toBe(index);
     expect(selectedKey).toBeDefined();
     expect(beforeContent.expandedKeys.has(selectedKey ?? '')).toBe(true);
     expect(expandedBody(beforeContent, selectedKey ?? '')).toContain(
@@ -287,8 +287,8 @@ describe('BB-285 — reload keeps the ticket-detail view state (review defect)',
 
     const after = screen.present(context);
     const afterContent = contentOf(screen, context);
-    expect(openSection(screen)).toBe('comments');
-    expect(after.selectedIndex).toBe(1);
+    expect(openSection(screen)).toBe('overview');
+    expect(after.selectedIndex).toBe(index);
     expect(afterContent.selectedKey).toBe(selectedKey);
     expect(afterContent.expandedKeys.has(selectedKey ?? '')).toBe(true);
     expect(expandedBody(afterContent, selectedKey ?? '')).toContain(
@@ -297,11 +297,11 @@ describe('BB-285 — reload keeps the ticket-detail view state (review defect)',
   });
 
   it('keeps the tab when the edit-return delivers a fresh document of the same ticket', () => {
-    const screen = new TicketCommentsScreen();
+    const screen = new TicketDetailScreen();
     const context = prefetchContext(detailDocument('t1'));
     screen.enter(context);
     screen.select(1, context);
-    expect(openSection(screen)).toBe('comments');
+    expect(openSection(screen)).toBe('overview');
 
     // The assignment edit returns a RE-PARSED document of the same ticket.
     screen.receiveResult(
@@ -315,20 +315,20 @@ describe('BB-285 — reload keeps the ticket-detail view state (review defect)',
     // expansion with it. Reading the route location calls no loader, so
     // without this line the case stays green against the defect it guards.
     screen.present(context);
-    expect(openSection(screen)).toBe('comments');
+    expect(openSection(screen)).toBe('overview');
   });
 
   it('still re-initializes when the document is a different ticket', () => {
-    const screen = new TicketCommentsScreen();
+    const screen = new TicketDetailScreen();
     const context = prefetchContext(detailDocument('t1'));
     screen.enter(context);
     screen.select(1, context);
-    expect(openSection(screen)).toBe('comments');
+    expect(openSection(screen)).toBe('overview');
 
     const other = prefetchContext(detailDocument('t2'));
     screen.enter(other);
     const view = screen.present(other);
-    expect(openSection(screen)).toBe('comments');
+    expect(openSection(screen)).toBe('overview');
     expect(view.selectedIndex).toBe(0);
   });
 });

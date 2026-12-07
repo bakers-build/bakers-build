@@ -34,12 +34,7 @@ import {
   longTicketDocument,
 } from './long-ticket.js';
 
-export const BENCH_ROUTES = [
-  'ticket.detail',
-  'ticket.planning',
-  'ticket.comments',
-  'ticket.react-markdown',
-] as const;
+export const BENCH_ROUTES = ['ticket.detail', 'ticket.react-markdown'] as const;
 export type BenchRoute = (typeof BENCH_ROUTES)[number];
 
 export const BENCH_SIZES = [
@@ -205,8 +200,6 @@ const TICKET = { ticketId: LONG_TICKET_ID, view: 'full' };
 const routeParams = (route: BenchRoute): Record<string, string> => {
   switch (route) {
     case 'ticket.detail':
-    case 'ticket.planning':
-    case 'ticket.comments':
     case 'ticket.react-markdown':
       return { ...TICKET };
   }
@@ -241,8 +234,6 @@ interface Marker {
 
 const MARKERS: Record<BenchRoute, Marker> = {
   'ticket.detail': { text: DESCRIPTION_FIRST },
-  'ticket.planning': { text: SPEC_MARKER },
-  'ticket.comments': { text: 'planner-3' },
   'ticket.react-markdown': { text: 'Ticket description' },
 };
 
@@ -315,8 +306,6 @@ const TOGGLE: InputAction = { name: 'expand', dispatch: key(ENTER) };
 const WHEEL: InputAction = { name: 'wheel', dispatch: wheel };
 const ACTIONS: Record<BenchRoute, readonly InputAction[]> = {
   'ticket.detail': [SELECT, TOGGLE, WHEEL],
-  'ticket.planning': [SELECT, TOGGLE],
-  'ticket.comments': [SELECT, TOGGLE, WHEEL],
   'ticket.react-markdown': [
     WHEEL,
     { name: 'page', dispatch: key(PAGE_DOWN, PAGE_UP) },

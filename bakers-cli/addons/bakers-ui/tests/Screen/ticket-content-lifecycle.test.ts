@@ -2,9 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createSessionStore } from '../../src/Data/session-store.js';
 import type { TicketContentProps } from '../../src/Entity/ticket/Component/ticket-content/index.js';
 import { saveTicket } from '../../src/Entity/ticket/Data/store.js';
-import { TicketCommentsScreen } from '../../src/Entity/ticket/Screen/ticket-comments.js';
 import { TicketDetailScreen } from '../../src/Entity/ticket/Screen/ticket-detail.js';
-import { TicketPlanningScreen } from '../../src/Entity/ticket/Screen/ticket-planning.js';
 import { buildRoutes } from '../../src/Routing/routes.js';
 import { AsyncScreen } from '../../src/Screen/async-screen.js';
 import type { ScreenContext } from '../../src/Screen/screen.js';
@@ -77,7 +75,7 @@ const clipboard = (context: ScreenContext): string[] =>
     .mock.calls.map(([text]) => text);
 
 const headerText = (
-  screen: TicketDetailScreen | TicketCommentsScreen,
+  screen: TicketDetailScreen,
   context: ScreenContext,
 ): string => {
   const header = screen.present(context).header;
@@ -85,7 +83,7 @@ const headerText = (
 };
 
 const contentProps = (
-  screen: TicketDetailScreen | TicketCommentsScreen,
+  screen: TicketDetailScreen,
   context: ScreenContext,
 ): TicketContentProps => {
   // The body the kernel mounts IS the content tree built from these props.
@@ -101,10 +99,8 @@ const flush = async () => {
 };
 
 describe('production ticket screens are native async screens', () => {
-  it('exports Overview, Planning and History as AsyncScreen instances', () => {
+  it('exports the ticket page as an AsyncScreen instance', () => {
     expect(new TicketDetailScreen()).toBeInstanceOf(AsyncScreen);
-    expect(new TicketPlanningScreen()).toBeInstanceOf(AsyncScreen);
-    expect(new TicketCommentsScreen()).toBeInstanceOf(AsyncScreen);
   });
 
   it('keeps showcase screens off the default route table', () => {
@@ -112,8 +108,9 @@ describe('production ticket screens are native async screens', () => {
     expect(routes.ids()).not.toContain('ticket.react');
     expect(routes.ids()).not.toContain('ticket.react-markdown');
     expect(routes.get('ticket.detail')?.screen).toBeInstanceOf(AsyncScreen);
-    expect(routes.get('ticket.planning')?.screen).toBeInstanceOf(AsyncScreen);
-    expect(routes.get('ticket.comments')?.screen).toBeInstanceOf(AsyncScreen);
+    // The web page has no Planning or History tab, so neither does the TUI.
+    expect(routes.ids()).not.toContain('ticket.planning');
+    expect(routes.ids()).not.toContain('ticket.comments');
   });
 });
 
@@ -174,7 +171,7 @@ describe('deferred loads keep the visible ticket', () => {
 
   it('drops a load that finishes after leave', async () => {
     const client = deferredClient();
-    const screen = new TicketCommentsScreen();
+    const screen = new TicketDetailScreen();
     const context = contextFor('alpha', { services: { client } });
     screen.enter(context);
     expect(screen.busy).toBe(true);
@@ -278,15 +275,16 @@ describe('selection survives a document that drops its entry', () => {
 
   it('clamps the selection to a remaining comment and keeps it usable', async () => {
     const client = deferredClient();
-    const screen = new TicketCommentsScreen();
+    const screen = new TicketDetailScreen();
     const context = contextFor('alpha', { services: { client } });
     screen.enter(context);
     await client.resolve('alpha', withComments(['c1', 'c2', 'c3']));
     await vi.waitFor(() => expect(screen.state).toBe('ready'));
     const keys = screen.contentProps(context).model.selectableKeys;
-    expect(screen.select(keys.length - 1, context)).toBe(true);
+    const last = keys.findLastIndex((key) => key.startsWith('comment:'));
+    expect(screen.select(last, context)).toBe(true);
     const removed = screen.contentProps(context).selectedKey;
-    expect(removed).toBe(keys.at(-1));
+    expect(removed).toBe(keys[last]);
 
     screen.receiveResult(
       {

@@ -230,18 +230,14 @@ describe('production ticket content', () => {
       expect(frame).toContain(IDENTIFIER);
       expect(frame).toContain(TITLE);
       expect(frame).toContain('[Overview]');
-      expect(frame).toContain(' Summary');
+      expect(frame).toContain('* Description');
       expect(frame).toContain('PgUp/PgDn');
       expect(frame).not.toContain('Example document');
       expect(frame).not.toContain('Click to count');
       expect(frame).not.toContain('Native screen experiment');
       await tui.press('\t');
-      expect(tui.frame()).toContain('[Planning]');
-      expect(tui.frame()).toContain('PgUp/PgDn');
+      expect(tui.frame()).toContain('[Runs]');
       expect(tui.frame()).toContain(IDENTIFIER);
-      await tui.press('\t');
-      expect(tui.frame()).toContain('[History]');
-      expect(tui.frame()).toContain('PgUp/PgDn');
       await tui.press('q');
       await tui.running;
     } finally {
@@ -263,7 +259,6 @@ describe('production ticket content', () => {
   it('pages a long expanded description to its end and keeps header identity', async () => {
     const tui = await boot(80, 24);
     try {
-      await tui.press('j');
       expect(tui.frame()).toContain('* Description');
       expect(tui.frame()).not.toContain(DESCRIPTION_END);
       expect(tui.frame()).toContain('[Overview]');
@@ -296,7 +291,7 @@ describe('production ticket content', () => {
       expect(tui.frame()).toContain(IDENTIFIER);
       expect(tui.frame()).toContain('[Overview]');
       await page(tui, PAGE_UP, 80);
-      expect(tui.frame()).toContain(' Summary');
+      expect(tui.frame()).toContain('* Description');
       expect(tui.frame()).toContain(IDENTIFIER);
       expect(tui.frame()).toContain('[Overview]');
       await quit(tui);
@@ -307,17 +302,15 @@ describe('production ticket content', () => {
     // 5s default and flake under CI load; give this paging walk real headroom.
   }, 20_000);
 
-  it('scrolls an offscreen History comment header into view when it is selected', async () => {
+  it('scrolls an offscreen comment header into view when it is selected', async () => {
     const tui = await boot(80, 24);
     try {
-      await tui.press('\t');
-      await tui.press('\t');
-      expect(tui.frame()).toContain('[History]');
-      expect(tui.frame()).toContain('COMMENT-AUTHOR-00');
       expect(tui.frame()).not.toContain(LAST_AUTHOR);
+      // The oldest comment is the last entry before the Details card.
       await tui.press('G');
+      await tui.press('k');
       expect(tui.frame()).toContain(LAST_AUTHOR);
-      expect(tui.frame()).toContain('[History]');
+      expect(tui.frame()).toContain('[Overview]');
       expect(tui.frame()).toContain(IDENTIFIER);
       await quit(tui);
     } finally {
@@ -326,27 +319,34 @@ describe('production ticket content', () => {
   });
 
   it('collapses an open Summary exactly once from the keyboard', async () => {
-    const tui = await boot(80, 24);
+    const tui = await boot(80, 40);
     try {
-      expect(tui.frame()).toContain('summary line 0');
+      // Description → Acceptance criteria → Runs → the Summary document.
+      for (let step = 0; step < 3; step += 1) await tui.press('j');
+      // Selecting scrolls the tab row to the bottom edge; page its body in.
+      await page(tui, PAGE_DOWN, 1);
+      expect(tui.frame()).toContain('SUMMARY-TAIL-MARKER');
       await tui.press('\r');
-      expect(tui.frame()).not.toContain('summary line 0');
+      expect(tui.frame()).not.toContain('SUMMARY-TAIL-MARKER');
       await tui.press('\r');
-      expect(tui.frame()).toContain('summary line 0');
+      expect(tui.frame()).toContain('SUMMARY-TAIL-MARKER');
       await quit(tui);
     } finally {
       await tui.stop();
     }
   });
 
-  it('collapses an open Summary exactly once per header click', async () => {
-    const tui = await boot(80, 24);
+  it('collapses an open Summary exactly once per tab click', async () => {
+    const tui = await boot(80, 40);
     try {
-      expect(tui.frame()).toContain('summary line 0');
-      expect(await clickText(tui, ' Summary')).toBe(true);
-      expect(tui.frame()).not.toContain('summary line 0');
-      expect(await clickText(tui, ' Summary')).toBe(true);
-      expect(tui.frame()).toContain('summary line 0');
+      for (let step = 0; step < 3; step += 1) await tui.press('j');
+      // Selecting scrolls the tab row to the bottom edge; page its body in.
+      await page(tui, PAGE_DOWN, 1);
+      expect(tui.frame()).toContain('SUMMARY-TAIL-MARKER');
+      expect(await clickText(tui, 'Summary')).toBe(true);
+      expect(tui.frame()).not.toContain('SUMMARY-TAIL-MARKER');
+      expect(await clickText(tui, 'Summary')).toBe(true);
+      expect(tui.frame()).toContain('SUMMARY-TAIL-MARKER');
       await quit(tui);
     } finally {
       await tui.stop();
@@ -356,7 +356,7 @@ describe('production ticket content', () => {
   it('lets the assignment modal consume keys and returns to a single content binding', async () => {
     const tui = await boot(80, 24);
     try {
-      expect(tui.frame()).toContain(' Summary');
+      expect(tui.frame()).toContain('* Description');
       expect(tui.frame()).not.toContain(DESCRIPTION_END);
       await tui.press('e');
       expect(tui.frame()).toContain('Edit ticket');
@@ -368,11 +368,10 @@ describe('production ticket content', () => {
       await tui.press('\x1b');
       expect(tui.frame()).not.toContain('Edit ticket');
       expect(tui.frame()).toContain('[Overview]');
-      expect(tui.frame()).toContain(' Summary');
       expect(tui.frame()).not.toContain(DESCRIPTION_END);
-      expect(tui.frame()).toContain('summary line 0');
-      expect(await clickText(tui, ' Summary')).toBe(true);
-      expect(tui.frame()).not.toContain('summary line 0');
+      expect(tui.frame()).toContain('description line 10');
+      expect(await clickText(tui, '* Description')).toBe(true);
+      expect(tui.frame()).not.toContain('description line 10');
       await quit(tui);
     } finally {
       await tui.stop();
@@ -600,11 +599,11 @@ describe('resize while scrolled', () => {
   );
 });
 
-// AC-1/AC-6/AC-8: the links sit at the top at both widths, and the section
-// node survives a resize across the 100-column breakpoint.
-describe('links at the top across the breakpoint', () => {
+// The links live in the Details card's Relations group; the group and its
+// rows survive a resize across the 100-column breakpoint.
+describe('Relations links across the breakpoint', () => {
   it(
-    'shows the PR without scrolling at 120 → 80 → 120 and keeps the node',
+    'shows the PR beside the documents at 160 and keeps the nodes through 80',
     async () => {
       const document = ticketDocument({
         identifier: 'BAKERS-332',
@@ -615,25 +614,19 @@ describe('links at the top across the breakpoint', () => {
         },
         links: [{ title: 'PR', uri: 'https://github.com/o/r/pull/229' }],
       });
-      const tui = await bootDocument(document, 120, 40);
-      const links = 'ticket-content-overview-links';
-      const prRow = `${links}-items-1`;
+      const tui = await bootDocument(document, 160, 60);
+      const links = 'ticket-content-overview-sidebar-relations';
+      const prRow = `${links}-links-1`;
       try {
         expect(tui.frame()).toContain('* https://github.com/o/r/pull/229');
-        expect(tui.frame()).toContain(
-          '* https://example.test/bakers/ticket/bakers-332',
-        );
         const node = tui.renderer.root.findDescendantById(links);
         expect(node, 'links section is mounted').toBeDefined();
         const prNode = tui.renderer.root.findDescendantById(prRow);
         expect(prNode, 'PR row is mounted').toBeDefined();
-        for (const columns of [80, 120]) {
-          tui.resize(columns, 40);
+        for (const columns of [80, 160]) {
+          tui.resize(columns, 60);
           await settle();
           await tui.renderOnce();
-          expect(tui.frame(), `PR URL at ${columns} columns`).toContain(
-            '* https://github.com/o/r/pull/229',
-          );
           expect(
             tui.renderer.root.findDescendantById(links) === node,
             `same links node at ${columns} columns`,
@@ -674,12 +667,9 @@ describe('empty and missing ticket bodies', () => {
     }
   });
 
-  it('shows No comments. when History has none', async () => {
+  it('shows No comments. when the ticket has none', async () => {
     const tui = await bootDocument(ticketDocument({ description: 'body' }));
     try {
-      await tui.press('\t');
-      await tui.press('\t');
-      expect(tui.frame()).toContain('[History]');
       expect(tui.frame()).toContain('No comments.');
       await quit(tui);
     } finally {
@@ -701,30 +691,9 @@ describe('empty and missing ticket bodies', () => {
         },
       },
     ]);
-    const tui = await bootDocument(document);
+    const tui = await bootDocument(document, 80, 40);
     try {
-      await tui.press('\t');
-      await tui.press('\t');
-      expect(tui.frame()).toContain('[History]');
       expect(tui.frame()).toContain('No comment content.');
-      await quit(tui);
-    } finally {
-      await tui.stop();
-    }
-  });
-
-  it('shows named empty Planning documents when spec and plan are missing', async () => {
-    const tui = await bootDocument(
-      ticketDocument({ description: 'body' }),
-      80,
-      40,
-    );
-    try {
-      await tui.press('\t');
-      expect(tui.frame()).toContain('[Planning]');
-      expect(tui.frame()).toContain('No spec comment.');
-      expect(tui.frame()).not.toContain('No plan comment.');
-      expect(tui.frame()).not.toContain('No test comment.');
       await quit(tui);
     } finally {
       await tui.stop();
@@ -811,30 +780,30 @@ describe('native edit save and cancel keep expansion', () => {
       },
     });
     try {
-      expect(tui.frame()).toContain(' Summary');
+      expect(tui.frame()).toContain('description line 10');
       await tui.press('e');
       expect(tui.frame()).toContain('Edit ticket');
       await tui.press('\x1b');
       expect(tui.frame()).not.toContain('Edit ticket');
-      expect(tui.frame()).toContain(' Summary');
+      expect(tui.frame()).toContain('description line 10');
       expect(tui.frame()).toContain('[Overview]');
       await tui.press('e');
       await tui.press('\x13');
       expect(tui.frame()).not.toContain('[ Save ]');
-      expect(tui.frame()).toContain(' Summary');
+      expect(tui.frame()).toContain('description line 10');
       const tabRow = tui
         .rows()
         .findIndex((line) => line.includes('[Overview]'));
-      const planningCol = (tui.rows()[tabRow] ?? '').indexOf('Planning');
+      const runsCol = (tui.rows()[tabRow] ?? '').indexOf('Runs');
       expect(tabRow).toBeGreaterThan(-1);
-      expect(planningCol).toBeGreaterThan(-1);
-      await tui.mockMouse.click(planningCol + 1, tabRow);
+      expect(runsCol).toBeGreaterThan(-1);
+      await tui.mockMouse.click(runsCol + 1, tabRow);
       await settle();
       await tui.renderOnce();
-      expect(tui.frame()).toContain('[Planning]');
+      expect(tui.frame()).toContain('[Runs]');
       await tui.press('\x1b[Z');
       expect(tui.frame()).toContain('[Overview]');
-      expect(tui.frame()).toContain(' Summary');
+      expect(tui.frame()).toContain('description line 10');
     } finally {
       await shutdown(tui);
     }
@@ -847,21 +816,11 @@ describe('built-in tabs, contributed tab, reload and exit', () => {
     register('test/extra', (api) => api.add(ExtraTabScreen));
     const tui = await boot(140, 24);
     try {
-      const tabs = [
-        '[Overview]',
-        '[Planning]',
-        '[History]',
-        '[Runs]',
-        '[Extra]',
-      ];
+      const tabs = ['[Overview]', '[Runs]', '[Extra]'];
       for (const label of tabs) {
         expect(tui.frame()).toContain(label.replace('[', '').replace(']', ''));
       }
       expect(tui.frame()).toContain('[Overview]');
-      await tui.press('\t');
-      expect(tui.frame()).toContain('[Planning]');
-      await tui.press('\t');
-      expect(tui.frame()).toContain('[History]');
       await tui.press('\t');
       expect(tui.frame()).toContain('[Runs]');
       await tui.press('\t');
@@ -1039,8 +998,8 @@ describe('visit-local layout and refresh', () => {
       // Side by side the sidebar takes the right 30%; stacked it starts at
       // the left edge of the body.
       const column = () => {
-        const row = tui.rows()[rowOf(tui, '[Details]')] ?? '';
-        return row.indexOf('[Details]');
+        const row = tui.rows()[rowOf(tui, 'Details')] ?? '';
+        return row.indexOf('Details');
       };
       expect(column()).toBeGreaterThan(60);
       for (const columns of [99, 100, 99]) {
@@ -1052,28 +1011,6 @@ describe('visit-local layout and refresh', () => {
         // One tree for both widths: the same renderable, re-laid out.
         expect(sidebar() === before).toBe(true);
       }
-      await quit(tui);
-    } finally {
-      await tui.stop();
-    }
-  });
-
-  it('keeps the chosen sidebar pane through a resize and resets it on re-entry', async () => {
-    const tui = await boot(120, 40);
-    try {
-      expect(tui.frame()).toContain('[Details]');
-      expect(await clickText(tui, ' Related ')).toBe(true);
-      expect(tui.frame()).toContain('[Related]');
-      tui.resize(140, 40);
-      await settle();
-      await tui.renderOnce();
-      expect(tui.frame()).toContain('[Related]');
-      await tui.press('\t');
-      expect(tui.frame()).toContain('[Planning]');
-      await tui.press('\x1b[Z');
-      expect(tui.frame()).toContain('[Overview]');
-      expect(tui.frame()).toContain('[Details]');
-      expect(tui.frame()).not.toContain('[Related]');
       await quit(tui);
     } finally {
       await tui.stop();

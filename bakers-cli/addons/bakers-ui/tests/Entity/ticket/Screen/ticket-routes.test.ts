@@ -66,8 +66,6 @@ const setup = () => {
 describe('ticket routes', () => {
   it.each([
     'overview',
-    'planning',
-    'comments',
     'runs',
   ])('%s remains a tab destination while its request is pending', (tab) => {
     const session = routes.createSession({});
@@ -99,8 +97,6 @@ describe('ticket routes', () => {
     const router = setup();
     router.navigate('ticket.detail', { ticketId: 'T1' }, false, { document });
     for (const [tab, routeId] of [
-      ['planning', 'ticket.planning'],
-      ['comments', 'ticket.comments'],
       ['runs', 'ticket.runs'],
       ['overview', 'ticket.detail'],
     ]) {
@@ -135,10 +131,8 @@ describe('ticket routes', () => {
   it.each([
     [
       'overview',
-      'labels,ticket_type,recipe,parent_id,blocked_by,conductor_id,assignee_user_id,comments,owner_user_id,sub_tickets,referenced_tickets,reviewers,pending_reviews',
+      'labels,ticket_type,recipe,parent_id,blocked_by,conductor_id,assignee_user_id,comments,runs,owner_user_id,sub_tickets,referenced_tickets,reviewers,pending_reviews',
     ],
-    ['planning', 'comments,labels'],
-    ['comments', 'comments'],
     ['runs', 'runs'],
   ])('%s reads only its own includes', async (tab, includes) => {
     const queries: string[] = [];
@@ -183,7 +177,7 @@ describe('ticket routes', () => {
 });
 
 describe('ticket route state', () => {
-  it('retains comments selection and expansion across sibling routes, but resets for a different ticket', async () => {
+  it('retains the ticket page selection and expansion across sibling routes, but resets for a different ticket', async () => {
     const session = routes.createSession({});
     const runtime = {
       services: {
@@ -202,21 +196,20 @@ describe('ticket route state', () => {
       runtime,
       session.navigation(),
     );
-    router.navigate('ticket.comments', { ticketId: 'T1' });
+    router.navigate('ticket.detail', { ticketId: 'T1' });
     await tick();
     activeScreen(router).handleInput('down', router.context());
     activeScreen(router).handleInput(' ', router.context());
     const before = activeScreen(router).present(router.context());
     expect(before.selectedIndex).toBe(1);
-    expect(before.rowIds).toHaveLength(2);
-    router.navigateTab('ticket', 'overview');
+    router.navigateTab('ticket', 'runs');
     await tick();
-    router.navigateTab('ticket', 'comments');
+    router.navigateTab('ticket', 'overview');
     await tick();
     const after = activeScreen(router).present(router.context());
     expect(after.selectedIndex).toBe(before.selectedIndex);
     expect(after.rowIds).toEqual(before.rowIds);
-    router.navigate('ticket.comments', { ticketId: 'T2' });
+    router.navigate('ticket.detail', { ticketId: 'T2' });
     await tick();
     const next = activeScreen(router);
     expect(next.present(router.context()).selectedIndex).toBe(0);
@@ -227,8 +220,6 @@ describe('ticket route state', () => {
 
   it.each([
     'overview',
-    'planning',
-    'comments',
     'runs',
   ])('%s retains editing and ticket-copy behavior', (tab) => {
     const session = routes.createSession({});
@@ -274,21 +265,27 @@ function tabRoute(tab: string): string {
   return tab === 'overview' ? 'ticket.detail' : `ticket.${tab}`;
 }
 
-it('overview pipe retains state and labels while rendering only its own sections', () => {
+it('overview pipe prints the state, the canvas zones in order, then the Details groups', () => {
   const router = setup();
   router.navigate('ticket.detail', { ticketId: 'T1' }, false, { document });
   const lines = router.active?.renderNonInteractive?.(router.context()) ?? [];
-  expect(lines.slice(0, 6)).toEqual([
-    'State',
-    'coding',
-    '',
-    'Labels',
-    'No labels.',
-    '',
-  ]);
-  expect(lines).toContain('Description body');
-  expect(lines).not.toContain('Comments');
-  expect(lines).not.toContain('Runs');
+  expect(lines.slice(0, 3)).toEqual(['State', 'coding', '']);
+  const at = (text: string) => lines.findIndex((line) => line.startsWith(text));
+  const order = [
+    'Description body',
+    'Acceptance criteria',
+    'Runs',
+    'Second body',
+    'First body',
+    'Reviews',
+    'Properties',
+    'labels: none',
+    'Code',
+    'Relations',
+    'Status',
+  ].map(at);
+  expect(order.every((index) => index >= 0)).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
 });
 
 function activeScreen(router: Router) {

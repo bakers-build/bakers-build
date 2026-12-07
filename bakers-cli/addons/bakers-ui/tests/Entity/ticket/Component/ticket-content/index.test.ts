@@ -40,21 +40,22 @@ interface LinkRowProps {
 }
 
 const row = (index: number): LinkRowProps | undefined => {
-  const model = ticketContentModel(doc, 'overview', undefined, 0);
+  const model = ticketContentModel(doc, undefined, 0);
   const tree = TicketContent({
     id: 'ticket-content',
     model,
-    tab: 'overview',
-    expandedKeys: initialExpandedKeys('overview', model),
+    expandedKeys: initialExpandedKeys(model),
     select: noop,
     toggle: noop,
     activateProperty: noop,
     terminalColumns: 80,
-    onSidebarTab: noop,
     onDocumentTab: noop,
   });
-  return nodeById(tree, `ticket-content-overview-links-items-${index}`)
-    ?.props as LinkRowProps | undefined;
+  // The links sit in the Details card's Relations group.
+  return nodeById(
+    tree,
+    `ticket-content-overview-sidebar-relations-links-${index}`,
+  )?.props as LinkRowProps | undefined;
 };
 
 const textOf = (props: LinkRowProps | undefined): string =>
@@ -90,8 +91,10 @@ it('writes a non-web link out without an OSC 8 target', () => {
   expect(chunks.some((c) => c.link)).toBe(false);
 });
 
-it('keeps a non-web origin as one plain `origin: value` row', () => {
-  const props = row(3);
-  expect(textOf(props)).toBe('origin: legacy-tracker#16');
-  expect(row(4)).toBeUndefined();
+it('keeps a non-web origin out of the link rows: it is a property', () => {
+  expect(row(3)).toBeUndefined();
+  const origin = ticketContentModel(doc, undefined, 0)
+    .sidebar.groups.find((group) => group.title === 'Properties')
+    ?.items.find((item) => item.key === 'origin');
+  expect(origin).toEqual({ key: 'origin', value: 'legacy-tracker#16' });
 });

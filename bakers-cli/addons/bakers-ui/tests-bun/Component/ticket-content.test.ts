@@ -10,7 +10,6 @@ import {
 } from '../../src/Entity/ticket/Component/ticket-content/index.js';
 import {
   initialExpandedKeys,
-  type TicketContentTab,
   ticketContentModel,
 } from '../../src/Entity/ticket/Component/ticket-content/model.js';
 import type { AssignmentLabels } from '../../src/Entity/ticket/Component/ticket-detail/index.js';
@@ -98,36 +97,31 @@ const noop = () => {
 
 /** The content tree with the screen-owned inputs these cases do not vary. */
 const content = (
-  props: Omit<
-    TicketContentProps,
-    'id' | 'terminalColumns' | 'onSidebarTab' | 'onDocumentTab'
-  >,
+  props: Omit<TicketContentProps, 'id' | 'terminalColumns' | 'onDocumentTab'>,
   terminalColumns = 80,
 ): VNode =>
   TicketContent({
     id: 'ticket-content',
     terminalColumns,
-    onSidebarTab: noop,
     onDocumentTab: noop,
     ...props,
   });
 
-const paintTab = (
-  tab: TicketContentTab,
+/** The ticket page; `expandedKeys` defaults to a fresh visit's. */
+const paintPage = (
   doc: TicketDetailDocument,
-  expandedKeys: ReadonlySet<string>,
+  expandedKeys?: ReadonlySet<string>,
   width = 80,
   height = 32,
   selectedKey?: string,
 ) => {
-  const model = ticketContentModel(doc, tab, labels, NOW);
+  const model = ticketContentModel(doc, labels, NOW);
   return paint(
     () =>
       content(
         {
-          tab: tab,
-          model: model,
-          expandedKeys: expandedKeys,
+          model,
+          expandedKeys: expandedKeys ?? initialExpandedKeys(model),
           select: noop,
           toggle: noop,
           ...(selectedKey === undefined ? {} : { selectedKey }),
@@ -145,8 +139,12 @@ const runOf = (spans: Span[][], text: string): Span | undefined =>
   allSpans(spans).find((span) => span.text === text) ??
   allSpans(spans).find((span) => span.text.includes(text));
 
+/** A painted row without the Card's side borders. */
+const bare = (row: string | undefined): string =>
+  (row ?? '').replace(/[│]/g, '').trim();
+
 describe('TicketContent', () => {
-  it('shows the summary extract while collapsed and the description body while expanded', async () => {
+  it('shows the description extract while collapsed and the Summary document while expanded', async () => {
     const summaryBody = Array.from(
       { length: 8 },
       (_line, index) => `status line ${index}`,
@@ -167,36 +165,23 @@ describe('TicketContent', () => {
         }),
       ],
     );
-    const collapsed = await paintTab(
-      'overview',
-      doc,
-      new Set(['section:Latest summary']),
+    const painted = await paintPage(doc, new Set(['document:summary']), 80, 60);
+    expect(painted.frame).toContain('* Description');
+    expect(painted.frame).toContain('Documents');
+    expect(painted.frame).toContain('Summary');
+    expect(painted.frame).not.toContain('[Description]');
+    // The canvas order: Description above the Documents zone.
+    expect(painted.frame.indexOf('* Description')).toBeLessThan(
+      painted.frame.indexOf('Documents'),
     );
-    expect(collapsed.frame).toContain('* Description');
-    expect(collapsed.frame).toContain(' Summary');
-    expect(collapsed.frame).not.toContain('[Description]');
-    expect(collapsed.frame.indexOf(' Summary')).toBeLessThan(
-      collapsed.frame.indexOf('* Description'),
-    );
-    expect(collapsed.frame).toContain('status line 7');
-    expect(collapsed.frame).toContain('Visible description paragraph.');
-    expect(collapsed.frame).not.toContain('DESCRIPTION-TAIL');
-
-    const summaryKey = 'section:Latest summary';
-    const expanded = await paintTab(
-      'overview',
-      doc,
-      new Set([summaryKey, 'section:Description']),
-      80,
-      32,
-      summaryKey,
-    );
-    expect(expanded.frame).toContain('status line 7');
+    expect(painted.frame).toContain('status line 7');
+    expect(painted.frame).toContain('Visible description paragraph.');
+    expect(painted.frame).not.toContain('DESCRIPTION-TAIL');
   });
 
   it('paints the addons card empty state and an empty answer like the web card', async () => {
     const doc = document();
-    const model = ticketContentModel(doc, 'overview', labels, NOW);
+    const model = ticketContentModel(doc, labels, NOW);
     const message = {
       key: 'tunnel',
       label: 'Share tunnels',
@@ -217,15 +202,14 @@ describe('TicketContent', () => {
       paint(
         () =>
           content({
-            tab: 'overview',
             model,
-            expandedKeys: initialExpandedKeys('overview', model),
+            expandedKeys: initialExpandedKeys(model),
             select: noop,
             toggle: noop,
             addonsPreview: preview,
           }),
         80,
-        48,
+        80,
       );
     const empty = await paintWith({
       conductor: { status: 'online' },
@@ -249,15 +233,17 @@ describe('TicketContent', () => {
     expect(blank.frame).not.toContain('You have not sent a message');
   });
 
-  it('paints every Technical details property without collapsing', async () => {
-    const doc = document();
-    const model = ticketContentModel(doc, 'overview', labels, NOW);
-    const painted = await paintTab(
-      'overview',
-      doc,
-      initialExpandedKeys('overview', model),
-    );
-    expect(painted.frame).toContain('[Details]');
+  it('paints every Details group and property without collapsing', async () => {
+    const painted = await paintPage(document(), undefined, 80, 80);
+    for (const group of [
+      'Details',
+      'Reviews',
+      'Properties',
+      'Code',
+      'Relations',
+      'Status',
+    ])
+      expect(painted.frame, group).toContain(group);
     expect(painted.frame).toContain('feat/a_b_c');
     expect(painted.frame).toContain('runner-1');
     expect(painted.frame).toContain('4h');
@@ -269,9 +255,8 @@ describe('TicketContent', () => {
     expect(painted.frame).not.toMatch(/… \+\d+ more lines/);
   });
 
-  it('shows a done ticket sidebar with exactly Details and Related, no Stats', async () => {
-    const painted = await paintTab(
-      'overview',
+  it('shows a done ticket one Details card, no sidebar tabs and no Stats', async () => {
+    const painted = await paintPage(
       document({
         state: 'done',
         metrics: [
@@ -281,107 +266,68 @@ describe('TicketContent', () => {
       }),
       new Set(['section:Description']),
       80,
-      40,
+      80,
     );
-    expect(painted.frame).toMatch(/\[Details\] +Related/);
+    expect(painted.frame).toContain('Details');
+    expect(painted.frame).not.toContain('[Details]');
+    expect(painted.frame).not.toContain('Related');
     expect(painted.frame).not.toContain('Stats');
     expect(painted.frame).not.toMatch(/score\s+:\s+4/);
     expect(painted.frame).not.toContain('ac_pass_rate');
   });
 
-  it('paints Technical details as KeyValue properties, on the right when wide', async () => {
+  it('paints the Details card below the main area when narrow, on the right when wide', async () => {
     const doc = document();
-    const model = ticketContentModel(doc, 'overview', labels, NOW);
-    const expanded = new Set([
-      'section:Description',
-      'section:Technical details',
-    ]);
-    // 26 rows: Details gained the reviewers row, which pushed conductor below 24.
-    const stacked = await paintTab('overview', doc, expanded, 80, 26);
-    const stackedDescription = stacked.rows.find(
-      (row) =>
-        row.includes('Description') && !row.includes('Short description'),
+    const stacked = await paintPage(doc, undefined, 80, 80);
+    const stackedDescription = stacked.rows.findIndex((row) =>
+      row.includes('* Description'),
     );
-    expect(stackedDescription).not.toContain('Technical details');
+    const stackedDetails = stacked.rows.findIndex((row) =>
+      row.includes('Details'),
+    );
+    expect(stackedDetails).toBeGreaterThan(stackedDescription);
     expect(stacked.frame).toContain('runner-1');
     expect(stacked.frame).toMatch(/╭/);
-    expect(stacked.frame).not.toContain('Latest summary');
 
-    const wide = await paintTab(
-      'overview',
-      doc,
-      initialExpandedKeys('overview', model),
-      120,
-      24,
+    const wide = await paintPage(doc, undefined, 120, 60);
+    const descriptionRow = wide.rows.find((row) =>
+      row.includes('* Description'),
     );
-    const descriptionCol = wide.rows
-      .find(
-        (row) =>
-          row.includes('Description') && !row.includes('Short description'),
-      )
-      ?.indexOf('Description');
+    const descriptionCol = descriptionRow?.indexOf('* Description');
     const detailsCol = wide.rows
-      .find((row) => row.includes('[Details]'))
-      ?.indexOf('[Details]');
+      .find((row) => row.includes('Details'))
+      ?.indexOf('Details');
     expect(descriptionCol, 'Description headline is painted').toBeDefined();
-    expect(detailsCol, 'Details tab sits in the right column').toBeDefined();
+    expect(detailsCol, 'Details sits in the right column').toBeDefined();
     expect(
       detailsCol,
       'the Card sits to the right of Description',
     ).toBeGreaterThan(descriptionCol ?? 0);
     expect(wide.frame).toMatch(/╭/);
-    // Links render full-width in the LEFT column now, not the narrow sidebar:
-    // the headline sits at the left edge, the URL itself is painted, and the
-    // sidebar carries no Links tab.
-    const linksCol = wide.rows
-      .find((row) => row.includes(' links'))
-      ?.indexOf(' links');
-    expect(
-      linksCol,
-      'links headline is painted in the left column',
-    ).toBeDefined();
-    expect(linksCol).toBeLessThan(detailsCol ?? Number.POSITIVE_INFINITY);
     expect(wide.frame).not.toContain('[Links]');
-    expect(wide.frame).toContain('[Details]');
-    expect(wide.frame).toContain('Related');
+    expect(wide.frame).not.toContain(' links');
     expect(wide.frame).toContain('feat/a_b_c');
-    // AC-7: the full URL, one `* <url>` row.
+    // AC-7: the full URL, one `* <url>` row, now under Relations.
     expect(wide.frame).toContain('* https://example.test/result');
+    expect(wide.frame.indexOf('* https://example.test/result')).toBeGreaterThan(
+      wide.frame.indexOf('Relations'),
+    );
     expect(wide.frame).toContain('runner-1');
     expect(wide.frame).not.toMatch(/… \+\d+ more lines/);
   });
 
-  const paintLinks = (doc: TicketDetailDocument, width: number) => {
-    const model = ticketContentModel(doc, 'overview', labels, NOW);
-    return paint(
-      () =>
-        content(
-          {
-            tab: 'overview',
-            model,
-            expandedKeys: initialExpandedKeys('overview', model),
-            select: noop,
-            toggle: noop,
-          },
-          width,
-        ),
-      width,
-      32,
-    );
-  };
+  /** The `* <url>` rows of the Relations group (zone headlines also start `* `). */
+  const linkRows = (rows: readonly string[]): string[] =>
+    rows
+      .slice(rows.findIndex((row) => row.includes('Relations')))
+      .map(bare)
+      .filter((row) => row.startsWith('* '));
 
-  const rowIndex = (rows: readonly string[], text: string): number =>
-    rows.findIndex((row) => row.includes(text));
-
-  /** The `* <url>` that starts a row, ignoring a wide sidebar beside it. */
-  const linkAt = (rows: readonly string[], at: number): string =>
-    /^\* \S+/.exec(rows[at]?.trim() ?? '')?.[0] ?? '';
-
-  // AC-1/AC-5/AC-7: the links sit above the first document at both widths,
-  // once, each as one `* <full URL>` row: ticket, PR, other links, origin.
+  // AC-1/AC-5/AC-7: the links sit in the Relations group at both widths,
+  // once, as `* <full URL>` rows: ticket, PR, then the other links.
   for (const width of [80, 120]) {
-    it(`paints the ticket URL and the PR above the documents at ${width} columns`, async () => {
-      const painted = await paintLinks(
+    it(`paints the ticket URL, the PR and the other links under Relations at ${width} columns`, async () => {
+      const painted = await paintPage(
         document({
           identifier: 'BAKERS-332',
           url: 'https://b.test/bakers/ticket/bakers-332',
@@ -391,83 +337,83 @@ describe('TicketContent', () => {
             { title: 'PR', uri: 'https://github.com/o/r/pull/229' },
           ],
         }),
+        undefined,
         width,
+        80,
       );
-      const description = painted.rows.findIndex(
-        (row) =>
-          row.includes('Description') && !row.includes('Short description'),
+      const relations = painted.rows.findIndex((row) =>
+        row.includes('Relations'),
       );
-      expect(description).toBeGreaterThan(0);
-      const head = rowIndex(painted.rows, ' links');
-      expect(head).toBeGreaterThanOrEqual(0);
-      expect(
-        [1, 2, 3, 4].map((offset) => linkAt(painted.rows, head + offset)),
-      ).toEqual([
-        '* https://b.test/bakers/ticket/bakers-332',
-        '* https://github.com/o/r/pull/229',
-        '* https://example.test/result',
-        '* https://tracker.test/16',
+      expect(relations).toBeGreaterThan(0);
+      expect(linkRows(painted.rows).map((row) => row.slice(0, 20))).toEqual([
+        '* https://b.test/bak',
+        '* https://github.com',
+        '* https://example.te',
       ]);
-      // One blank row to the first document, as between two documents.
-      expect(linkAt(painted.rows, head + 5)).toBe('');
-      expect(description).toBe(head + 6);
-      // No key, no label, no underline.
+      // No key, no label, no underline on the link rows.
       expect(painted.frame).not.toContain('PR #229');
       expect(painted.frame).not.toContain('Result:');
-      for (const row of painted.spans.slice(head + 1, head + 5))
-        for (const span of row)
-          expect(span.attributes & UNDERLINE, span.text).toBe(0);
-      expect(painted.frame.split(' links').length - 1).toBe(1);
+      for (const [index, row] of painted.spans.entries())
+        if (index >= relations && bare(painted.rows[index]).startsWith('* '))
+          for (const span of row)
+            expect(span.attributes & UNDERLINE, span.text).toBe(0);
+      // The origin is a property, not a link row.
+      // Wrapped where the sidebar is narrow, so only its start is matched.
+      expect(painted.frame).toMatch(/origin\s+:\s+https:\/\/tracker\./);
     });
   }
 
   it('writes a long URL out in full, wrapped, at 60 columns', async () => {
     const url = `https://example.test/${'segment/'.repeat(12)}end`;
     expect(url.length).toBeGreaterThan(100);
-    const painted = await paintLinks(
+    const painted = await paintPage(
       document({ links: [{ title: 'Docs', uri: url }] }),
+      undefined,
       60,
+      80,
     );
-    const at = rowIndex(painted.rows, '* https://example.test/');
+    const at = painted.rows.findIndex((row) =>
+      bare(row).startsWith('* https://example.test/'),
+    );
     expect(at).toBeGreaterThanOrEqual(0);
     const wrapped = painted.rows
       .slice(at, at + 4)
-      .map((row) => row.trim())
+      .map(bare)
       .join('');
     expect(wrapped).toContain(`* ${url}`);
     expect(painted.frame).not.toContain('Docs');
   });
 
-  it('gives a non-web origin one line', async () => {
-    const painted = await paintLinks(
+  it('gives a non-web origin one property line', async () => {
+    const painted = await paintPage(
       document({ origin: 'legacy-tracker#16', links: [] }),
+      undefined,
+      80,
       80,
     );
-    const at = rowIndex(painted.rows, 'origin');
-    expect(painted.rows[at]?.trim()).toBe('origin: legacy-tracker#16');
-    expect(painted.rows[at + 1]?.trim() ?? '').toBe('');
+    const at = painted.rows.findIndex((row) => /origin\s+:/.test(row));
+    expect(bare(painted.rows[at])).toMatch(/^origin\s+:\s+legacy-tracker#16$/);
+    expect(linkRows(painted.rows)).toEqual([]);
   });
 
-  // AC-3: only the ticket row, no `none` placeholder.
+  // AC-3: only the ticket row, no `none` placeholder for links.
   it('paints only the ticket row for a linkless ticket', async () => {
-    const painted = await paintLinks(
+    const painted = await paintPage(
       document({
         identifier: 'BAKERS-1',
         url: 'https://b.test/bakers/ticket/bakers-1',
         links: [],
       }),
+      undefined,
+      80,
       80,
     );
-    const links = rowIndex(painted.rows, ' links');
-    expect(links).toBeGreaterThanOrEqual(0);
-    expect(linkAt(painted.rows, links + 1)).toBe(
+    expect(linkRows(painted.rows)).toEqual([
       '* https://b.test/bakers/ticket/bakers-1',
-    );
-    expect(linkAt(painted.rows, links + 2)).toBe('');
-    expect(painted.rows[links + 1]).not.toContain('none');
+    ]);
   });
 
-  it('keeps feat/a_b_c literal in technical details and comment metadata', async () => {
+  it('keeps feat/a_b_c literal in the Code group and comment metadata', async () => {
     const doc = document({}, [
       comment({
         id: 'c-1',
@@ -476,44 +422,22 @@ describe('TicketContent', () => {
         body: 'Looks good.',
       }),
     ]);
-    const overview = await paintTab(
-      'overview',
-      doc,
-      new Set(['section:Technical details']),
-    );
-    expect(overview.frame).toContain('feat/a_b_c');
-    expect(overview.frame).not.toContain('feat/a c');
-    const branch = runOf(overview.spans, 'feat/a_b_c');
-    expect(branch, 'branch is painted').toBeDefined();
-    expect((branch?.attributes ?? 0) & ITALIC_BIT).toBe(0);
-
-    const comments = ticketContentModel(doc, 'comments', labels, NOW);
-    const history = await paint(
-      () =>
-        content({
-          tab: 'comments',
-          model: comments,
-          expandedKeys: initialExpandedKeys('comments', comments),
-          select: noop,
-          toggle: noop,
-        }),
-      80,
-    );
-    expect(history.frame).toContain('feat/a_b_c');
-    expect(history.frame).toContain('Looks good.');
-    const author = runOf(history.spans, 'feat/a_b_c');
-    expect((author?.attributes ?? 0) & ITALIC_BIT).toBe(0);
+    const painted = await paintPage(doc, new Set(['comment:c-1']), 80, 100);
+    expect(painted.frame).toContain('feat/a_b_c');
+    expect(painted.frame).not.toContain('feat/a c');
+    expect(painted.frame).toContain('Looks good.');
+    for (const span of allSpans(painted.spans).filter((s) =>
+      s.text.includes('feat/a_b_c'),
+    ))
+      expect(span.attributes & ITALIC_BIT, span.text).toBe(0);
+    expect(runOf(painted.spans, 'feat/a_b_c')).toBeDefined();
   });
 
   it('paints existing emphasis runs without demo copy', async () => {
     const doc = document({
       description: { value: 'The change is **shipped** today.' },
     });
-    const painted = await paintTab(
-      'overview',
-      doc,
-      new Set(['section:Description']),
-    );
+    const painted = await paintPage(doc, new Set(['section:Description']));
     expect(painted.frame).toContain('shipped');
     expect(painted.frame).not.toContain('**');
     expect(runOf(painted.spans, 'shipped')?.attributes).toBe(BOLD_BIT);
@@ -539,8 +463,7 @@ describe('TicketContent', () => {
       '',
       '## Outcome',
     ].join('\n');
-    const content = await paintTab(
-      'overview',
+    const content = await paintPage(
       document({ description: { value: body } }),
       new Set(['section:Description']),
     );
@@ -566,71 +489,32 @@ describe('TicketContent', () => {
   });
 
   it('shows the empty description, comments and comment-body copy', async () => {
-    const emptyDescription = await paintTab(
-      'overview',
+    const emptyDescription = await paintPage(
       document({ description: { value: '' } }),
       new Set(['section:Description']),
     );
     expect(emptyDescription.frame).toContain('No description.');
 
-    const emptyComments = ticketContentModel(
-      document(),
-      'comments',
-      labels,
-      NOW,
-    );
-    const comments = await paint(
-      () =>
-        content({
-          tab: 'comments',
-          model: emptyComments,
-          expandedKeys: new Set(),
-          select: noop,
-          toggle: noop,
-        }),
-      80,
-    );
+    const comments = await paintPage(document(), undefined, 80, 60);
+    expect(comments.frame).toContain('Comments');
     expect(comments.frame).toContain('No comments.');
 
-    const blank = document({}, [
-      comment({ id: 'blank', type: 'note', body: '   \n' }),
-    ]);
-    const blankModel = ticketContentModel(blank, 'comments', labels, NOW);
-    const blankBody = await paint(
-      () =>
-        content({
-          tab: 'comments',
-          model: blankModel,
-          expandedKeys: new Set(blankModel.selectableKeys),
-          select: noop,
-          toggle: noop,
-        }),
+    const blank = await paintPage(
+      document({}, [comment({ id: 'blank', type: 'note', body: '   \n' })]),
+      new Set(['comment:blank']),
       80,
+      60,
     );
-    expect(blankBody.frame).toContain('No comment content.');
+    expect(blank.frame).toContain('No comment content.');
   });
 
-  it('shows named empty states for missing planning documents', async () => {
-    const model = ticketContentModel(document(), 'planning', labels, NOW);
-    const painted = await paint(
-      () =>
-        content({
-          tab: 'planning',
-          model: model,
-          expandedKeys: new Set(model.selectableKeys),
-          select: noop,
-          toggle: noop,
-        }),
-      80,
-      40,
-    );
-    expect(painted.frame).toContain('[Spec]');
-    expect(painted.frame).toContain('Plan');
-    expect(painted.frame).toContain('Test');
-    expect(painted.frame).toContain('No spec comment.');
+  it('omits the Documents zone when the ticket has no document', async () => {
+    const painted = await paintPage(document(), undefined, 80, 60);
+    expect(painted.frame).not.toContain('Documents');
+    expect(painted.frame).not.toContain('No spec comment.');
   });
 
-  it('paints Overview headlines plus a Technical details Card, and Planning as document tabs', async () => {
+  it('paints zone headlines, Documents as tabs and one Details Card', async () => {
     const source = await Bun.file(
       new URL(
         '../../src/Entity/ticket/Component/ticket-content/index.ts',
@@ -645,45 +529,37 @@ describe('TicketContent', () => {
     expect(source).toContain('Card(');
     expect(source).not.toContain('Badge');
 
-    const overview = await paintTab(
-      'overview',
+    const overview = await paintPage(
       document(),
       new Set(['section:Description']),
     );
     expect(overview.frame).not.toContain('Latest summary');
     expect(overview.frame).toContain('* Description');
     expect(overview.frame).not.toContain('[Description]');
-    expect(overview.frame).toContain('[Details]');
     expect(overview.frame).not.toContain('Stats');
     expect(overview.frame).toContain('Short description body.');
 
-    const planning = ticketContentModel(document(), 'planning', labels, NOW);
-    const planned = await paint(
-      () =>
-        content({
-          tab: 'planning',
-          model: planning,
-          expandedKeys: new Set(planning.selectableKeys),
-          select: noop,
-          toggle: noop,
-        }),
+    const planned = await paintPage(
+      document({}, [
+        comment({ id: 's', type: 'spec', body: 'SPEC-BODY', internalId: 2 }),
+        comment({ id: 'p', type: 'plan', body: 'PLAN-BODY', internalId: 1 }),
+      ]),
+      new Set(['document:spec']),
       80,
-      40,
+      60,
     );
     expect(planned.frame).toContain('[Spec]');
-    expect(planned.frame).toContain('Plan');
-    expect(planned.frame).toContain('Test');
-    expect(planned.frame).toContain('No spec comment.');
+    expect(planned.frame).toContain(' Plan ');
+    expect(planned.frame).toContain('SPEC-BODY');
   });
 
   it('wraps to the parent width rather than the terminal', async () => {
     const token = 'W'.repeat(48);
     const doc = document({ description: { value: token } });
-    const model = ticketContentModel(doc, 'overview', labels, NOW);
-    const expanded = initialExpandedKeys('overview', model);
+    const model = ticketContentModel(doc, labels, NOW);
+    const expanded = initialExpandedKeys(model);
     const tree = () =>
       content({
-        tab: 'overview',
         model,
         expandedKeys: expanded,
         select: noop,

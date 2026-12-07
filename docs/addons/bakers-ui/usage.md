@@ -19,7 +19,7 @@ Open the `bakers ui` cockpit, find a ticket, read it, edit it, and keep the scre
    |---|---|
    | Root | My work, Projects, Members (workspace leads only), Machines |
    | Project | Overview, Tickets, Runs, Runners |
-   | Ticket | Overview, Planning, History, Runs, then addon tabs such as Artifacts; Ports is an Overview message card |
+   | Ticket | Overview, Runs, then addon tabs such as Artifacts; Ports is an Overview message card |
    | Machine | Overview, Runners |
    | Runner | Overview, Held work, Assigned, Log |
 
@@ -37,7 +37,7 @@ Open the `bakers ui` cockpit, find a ticket, read it, edit it, and keep the scre
 
    **Find a ticket by its origin issue**, the issue it was created from. `#19` uses the repository of your projects when exactly one has one (quote it in the shell); `shop#19` names the repository by its last path segment or a unique prefix of it; an issue URL works in any spelling (`http` or `https`, with or without `/-/`, a trailing slash). Issue `19` never matches issue `190`. One ticket opens; several are listed with their `ticket:<uuid>`; an unknown or ambiguous repository prints a message naming the known ones, and two repositories sharing a last path segment need the issue URL. On every ticket list (Tickets, My work, a runner's Assigned, a member's Tickets), `/` reads the same forms besides identifiers, a bare ticket number (`123`) and title words, and so does the search box of the web ticket list.
 
-4. **Read a ticket.** Overview leads with the latest `summary`, then the description. Planning holds the latest `spec`, `plan` and `test`. History lists every comment, rendered as Markdown. Runs lists the runs; `Enter` opens one, and `x` there cancels it. `Enter` or `Space` expands the selected entry.
+4. **Read a ticket.** Overview is the web ticket page: description, acceptance criteria, runs, the documents (summary, spec, plan, test plan, acceptance, review) as tabs and every comment, with a Details card beside them. Runs lists the runs; `Enter` opens one, and `x` there cancels it. `Enter` or `Space` expands the selected entry.
 
 5. **Act on the detail, not the list.** A list only opens: `Enter` (or a click) on a row opens its own detail, and the actions live there. On a ticket press `e`: assignee, runner, estimate and spent, parent and labels. `Ctrl+S` saves. `y` and `Y` copy its identifier and link. `x` cancels the ticket, and on a run detail the run; `r` restarts the ticket's active run. On **Machines**, `Enter` opens a machine; `r` on its Overview restarts the runs of a machine you own, and `r` on a runner's Overview those of a runner whose machine you own. Cancel and restart ask first in a confirmation dialog with the buttons **Confirm** and **Close**; `Esc` writes nothing. A runner's Overview also offers `s` start and `x` stop for a runner of this machine.
 

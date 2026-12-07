@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { formatActionLadder } from '../../src/Component/footer-actions/index.js';
 import type { TicketContentProps } from '../../src/Entity/ticket/Component/ticket-content/index.js';
 import { ticketContentRowId } from '../../src/Entity/ticket/Component/ticket-content/model.js';
-import type { TicketCommentsScreen } from '../../src/Entity/ticket/Screen/ticket-comments.js';
 import {
   TicketDetailScreen,
   ticketDetailInputContext,
@@ -33,7 +32,7 @@ import { fakeClient } from '../test-support.js';
  * case that passes here cannot disagree with the bar on screen.
  */
 const openSection = (
-  screen: TicketDetailScreen | TicketRunsScreen | TicketCommentsScreen,
+  screen: TicketDetailScreen | TicketRunsScreen,
 ): string | undefined => routes.tabLocation(screen.id, {})?.tab;
 
 const contentOf = (
@@ -411,7 +410,7 @@ describe('TicketDetailScreen publishes the ticket tab level', () => {
     router.navigate('ticket.detail', { ticketId: 'ticket-1' }, false, {
       document,
     });
-    for (const tab of ['planning', 'comments', 'runs', 'overview']) {
+    for (const tab of ['runs', 'overview']) {
       expect(router.navigateTab('ticket', tab)).toBe(true);
       expect(router.active?.id).toBe(
         tab === 'overview' ? 'ticket.detail' : `ticket.${tab}`,
@@ -522,7 +521,7 @@ describe('contributed screens join the ticket routes', () => {
       harness()
         .registry.tabs('ticket')
         .map((tab) => tab.id),
-    ).toEqual(['overview', 'planning', 'comments', 'runs', 'example']);
+    ).toEqual(['overview', 'runs', 'example']);
   });
 
   it('opens the same registered instance without growing tab history', () => {
@@ -562,12 +561,12 @@ describe('contributed screens join the ticket routes', () => {
     ]);
   });
 
-  it('leaves the four built-in destinations when no addon is registered', () => {
+  it('leaves the two built-in destinations when no addon is registered', () => {
     expect(
       buildRoutes()
         .tabs('ticket')
         .map((tab) => tab.id),
-    ).toEqual(['overview', 'planning', 'comments', 'runs']);
+    ).toEqual(['overview', 'runs']);
     expect(buildRoutes().routeForTab('ticket', 'example')).toBeUndefined();
   });
 });
