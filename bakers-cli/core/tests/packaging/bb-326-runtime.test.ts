@@ -101,7 +101,9 @@ describe('BB-326 runtime packaging', () => {
     // 41 since `@bakers-build/addon-runtime-microsandbox` (the microVM
     // runtime); it sets no `engines`.
     // 42 since `@bakers-build/addon-daemon`; it sets no `engines`.
-    expect(dirs).toHaveLength(42);
+    // 43 since `@bakers-build/addon-runtime-sbx` (one sbx microVM per
+    // ticket); it sets no `engines`.
+    expect(dirs).toHaveLength(43);
     for (const dir of dirs) {
       const engines = manifestOf(dir).engines?.node;
       if (engines !== undefined)

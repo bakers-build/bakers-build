@@ -832,6 +832,12 @@ async function loadEngineConfig(
   const isolates = (worktreePath: string) =>
     runtimeIsolation.get(worktreePath) ??
     loadRunClone(worktreePath) !== undefined;
+  const runtimeHostCommand: NonNullable<
+    ConductorFileConfig['runtime_host_command']
+  > = new Map();
+  // shortcut: a run dispatched before a restart provisions on the host; persist the runtime per worktree once that matters.
+  const hostCommand = (worktreePath: string, command: string) =>
+    runtimeHostCommand.get(worktreePath)?.(worktreePath, command);
   const toolSets = [
     ...discovered.addonTools,
     ...provisionTools(config.hooks?.provision_up, provisioning, {
@@ -839,9 +845,11 @@ async function loadEngineConfig(
         ? { exec: config.hooks.provision_exec }
         : {}),
       isolates,
+      hostCommand,
     }),
     ...linkTools(config.hooks?.links ?? {}, resolveLinkWith(hookListeners), {
       isolates,
+      hostCommand,
     }),
   ];
   let agentCatalog: AgentCatalog | undefined;
@@ -874,6 +882,7 @@ async function loadEngineConfig(
             resolveLinkWith(hookListeners),
             {
               isolates,
+              hostCommand,
             },
           ),
         ]
@@ -1130,6 +1139,7 @@ async function loadEngineConfig(
       ? { allow_unsandboxed: true }
       : {}),
     runtime_isolation: runtimeIsolation,
+    runtime_host_command: runtimeHostCommand,
     ...(typeof config.select_agent === 'function'
       ? {
           selectAgent: config.select_agent as NonNullable<

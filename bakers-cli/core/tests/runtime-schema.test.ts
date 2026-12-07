@@ -154,6 +154,20 @@ describe('slot keys', () => {
       false,
     );
   });
+
+  it('gives runtime-sbx its host allowlist and sandbox size', () => {
+    const validate = runtimeValidator('runtime-sbx');
+    expect(
+      validate({
+        allowHosts: ['ftp.drupal.org', 'registry.npmjs.org'],
+        memory: '8g',
+        cpus: 4,
+        shared: true,
+      }),
+    ).toBe(true);
+    expect(validate({ allowHosts: ['https://x'] })).toBe(false);
+    expect(validate({ image: 'php:8.3' })).toBe(false);
+  });
 });
 
 describe('hooks.provision_exec', () => {
@@ -239,6 +253,7 @@ it.each([
   'runtime-docker',
   'runtime-bwrap',
   'runtime-microsandbox',
+  'runtime-sbx',
 ])('%s no longer takes a read_only list', (addon) => {
   const validate = runtimeValidator(addon);
   expect(validate({ read_only: ['.ddev'] })).toBe(false);

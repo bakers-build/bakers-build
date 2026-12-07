@@ -99,6 +99,26 @@ describe('runLink', () => {
     await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
   });
 
+  it('passes the args through a runtime wrapper that forwards only "$@"', async () => {
+    const c = await ctx();
+    const marker = join(c.worktreePath, 'pwned');
+    const path = `/a;touch ${marker}`;
+    // Like runtime-sbx: a fresh environment, the command quoted, "$@" forwarded.
+    const hostCommand = vi.fn(
+      (_: string, command: string) =>
+        `env -i PATH="$PATH" sh -c '${command.replaceAll("'", "'\\''")}' sh "$@"`,
+    );
+    const out = await runLink(
+      login('echo "https://site.test/u/$BAKERS_LINK_USER$BAKERS_LINK_PATH"'),
+      'login',
+      { user: 'lead', path },
+      { ...c, hostCommand },
+    );
+    expect(hostCommand).toHaveBeenCalledOnce();
+    expect(out.url).toBe(`https://site.test/u/lead${path}`);
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
+  });
+
   it('sets an absent optional arg empty, not from the conductor env', async () => {
     vi.stubEnv('BAKERS_LINK_PATH', '/stale');
     try {

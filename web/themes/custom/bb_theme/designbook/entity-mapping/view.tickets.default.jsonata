@@ -4,6 +4,7 @@
     {
       "component": "bb_theme:table",
       "props": {
+        "row_height": "lg",
         "columns": $fields.table_columns,
         "rows": $fields.table_rows
       }

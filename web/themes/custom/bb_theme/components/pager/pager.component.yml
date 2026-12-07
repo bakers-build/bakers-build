@@ -1,0 +1,80 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Pager
+status: stable
+group: Navigation
+description: >-
+  The full pager of a listing, quiet: the range on the left (slot `range`), page
+  numbers without border in the middle with the current page softly filled
+  (surface-2, semibold, 32 px square, radius 8), previous and next as arrows
+  only (30 % opacity and inert when absent), gaps as "…", and the page size on
+  the right (slot `per_page`, 20/50/100). First, last and the neighbours of the
+  current page stay visible; the caller resolves which items show. A `<nav>`
+  landmark with `aria-label`; the current page carries `aria-current="page"`.
+provider: bb_theme
+props:
+  type: object
+  additionalProperties: false
+  required:
+    - items
+  properties:
+    label:
+      type: string
+      title: Landmark label
+      default: Pagination
+    items:
+      type: array
+      title: Items
+      description: Page links and gaps in render order.
+      items:
+        type: object
+        properties:
+          label:
+            type: string
+            title: Page number
+          url:
+            type: string
+            title: Page URL
+          current:
+            type: boolean
+            title: Current page
+          gap:
+            type: boolean
+            title: Gap
+            description: Renders "…" instead of a link.
+    previous_url:
+      type: string
+      title: Previous page URL
+      description: Empty or absent, the previous arrow is disabled.
+    next_url:
+      type: string
+      title: Next page URL
+      description: Empty or absent, the next arrow is disabled.
+slots:
+  range:
+    title: Range
+    description: The range, e.g. a collection-position "1–20 of 248".
+    required: false
+  per_page:
+    title: Per page
+    description: The page-size choice (20, 50 or 100 per page).
+    required: false
+variants:
+  first_page:
+    title: First page
+    description: Page 1 of 13, previous disabled, gap before the last page.
+  middle_page:
+    title: Middle page
+    description: Page 7 of 13, gaps on both sides.
+  last_page:
+    title: Last page
+    description: Page 13 of 13, next disabled.
+  few_pages:
+    title: Few pages
+    description: Page 2 of 4, every number shown.
+  per_page_open:
+    title: Page size open
+    description: 'Page 1 with the page-size menu open: 20, 50 or 100 per page.'
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true

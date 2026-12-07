@@ -1,0 +1,6 @@
+component: bb_theme:state-chip
+name: Review
+variant: review
+props:
+  state: review
+  label: Review

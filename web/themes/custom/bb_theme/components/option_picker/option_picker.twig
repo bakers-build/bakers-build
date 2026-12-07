@@ -138,6 +138,10 @@
   ~ (has_value ? 'Currently ' ~ all_values ~ '.' : 'Nothing is set.')
 ) %}
 {% set is_facet = variant == 'facet' %}
+{#- ROW (BAKERS-466): a menu row inside another picker's panel — "Group … Any ›" —
+    whose own panel covers that panel, with a back control, so a stack of filters
+    drills in instead of opening a popover on a popover. -#}
+{% set is_row = variant == 'row' %}
 {#- `save_state` draws the last write as a mark (save-status) before the `status` text;
     a refusal is invalid exactly as `invalid` is. -#}
 {% set refused = invalid or save_state == 'refused' %}
@@ -169,10 +173,13 @@
 {% set pill_classes = ['inline-flex',
   'items-center', 'gap-1.5', 'h-control', 'px-2.5', 'rounded-full', 'text-left',
   'whitespace-nowrap', 'cursor-pointer', 'border', 'focus:border-primary', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'] %}
+{#- A filter pill that narrows the list reads as set at a glance (BAKERS-466). #}
 {% set pill_weight = prominent
   ? ['bg-primary/10', 'border-primary/45', 'text-primary',
      'text-label', 'hover:bg-primary/15']
-  : ['bg-app', 'border-control-border', 'text-text', 'text-meta', 'hover:bg-surface-3'] %}
+  : (chevron|default(false) and has_value
+    ? ['bg-surface-2', 'border-text-light', 'text-text', 'text-meta', 'hover:bg-surface-3']
+    : ['bg-app', 'border-control-border', 'text-text', 'text-meta', 'hover:bg-surface-3']) %}
 {#- C19's bound on the displayed value, written as two LITERAL class strings rather than one
     interpolated arbitrary value: Tailwind generates a utility only when the candidate appears
     verbatim in the source it scans, so `max-w-[{{ … }}]` would compile to nothing at all and the
@@ -199,7 +206,7 @@
 {% endif %}
 {#- A compact facet sits in a toolbar row: own width, label for assistive technology only. #}
 {% set is_compact = is_facet and compact %}
-<div{{ (attributes ?: create_attribute()).addClass(['relative', use_chips ? 'inline-flex flex-wrap items-center gap-1.5' : (is_facet and not is_compact ? 'block w-full' : (is_inline ? 'inline-block max-w-full' : 'inline-block'))]) }}
+<div{{ (attributes ?: create_attribute()).addClass([is_row ? 'block w-full' : 'relative', use_chips ? 'inline-flex flex-wrap items-center gap-1.5' : (is_facet and not is_compact ? 'block w-full' : (is_inline ? 'inline-block max-w-full' : 'inline-block'))]) }}
   data-option-picker
   data-option-picker-label="{{ field_name }}"
   {%- if use_chips %} data-option-picker-selected-chips{% endif %}
@@ -207,7 +214,7 @@
       never writes a hidden input (see above), and `name` alone cannot say so
       — `table.twig`'s `kind == 'picker'` cell sets both `variant: 'inline'`
       AND `name` on the same instance. #}
-  data-option-picker-variant="{{ is_inline ? 'inline' : (is_facet ? 'facet' : 'field') }}"
+  data-option-picker-variant="{{ is_inline ? 'inline' : (is_facet ? 'facet' : (is_row ? 'row' : 'field')) }}"
   {%- if search_url %} data-option-picker-remote{% endif %}
   {%- if name %} data-option-picker-name="{{ name }}"{% endif %}
   {#- AUTOSAVE: a pick that leaves the checked options different from what the server
@@ -267,6 +274,7 @@
   @resize.window="reposition()"
   @scroll.window.capture="reposition()">
   {% if is_facet %}<label for="{{ picker_id }}" class="{{ is_compact ? 'sr-only' : 'block pb-1.5 text-label text-text-light' }}">{{ field_name }}</label>{% endif %}
+  {% if is_row %}{% set trigger_classes = ['flex', 'items-center', 'gap-2', 'w-full', 'h-8', 'px-2', 'rounded-xs', 'text-body', 'text-text', 'text-left', 'cursor-pointer', 'hover:bg-surface-3', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'] %}{% endif %}
   {% set trigger_classes = is_facet ? ['flex', 'items-center', 'gap-inline', 'w-full', 'min-h-control', 'px-inline', 'py-inline', 'rounded-xs', 'border', 'border-control-border', 'bg-app', 'text-body', 'text-text', 'text-left', 'cursor-pointer', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'] : trigger_classes %}
   {#- Selected chips are additive: the chips come first and the trigger is a round plus that adds one. #}
   {% set trigger_classes = use_chips and is_inline
@@ -304,6 +312,11 @@
     {%- if has_status %} aria-describedby="{{ picker_id }}__status"{% endif %}
     {%- if refused %} aria-invalid="true"{% endif %}
     title="{{ trigger_title }}">
+    {%- if is_row %}
+    <span data-picker-part="field" class="shrink-0">{{ field_name }}</span>
+    <span data-picker-part="value" class="ml-auto min-w-0 truncate max-w-40 text-text-light">{{ has_value ? first_value ~ (value_count > 1 ? ' +' ~ (value_count - 1) : '') : 'Any' }}</span>
+    <span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-right', size: 'sm' }, with_context = false) }}</span>
+    {%- else %}
     {#- On the round add button the plus is the only mark. #}
     {%- if icon and not is_facet and not use_chips and not is_bare %}<span data-picker-part="icon" class="shrink-0 {{ prominent ? 'text-primary' : 'text-text-light' }}">{{ include('bb_theme:icon', { name: icon, size: 'sm' }, with_context = false) }}</span>{% endif %}
     {#- The field name. On a pill it is always rendered — beside the value when one is set (C17), and
@@ -323,7 +336,8 @@
     <span data-picker-part="value" class="min-w-0 truncate text-text-light {{ value_bound }}">{{ is_facet ? 'Any' : (field_name is not empty ? field_name : '—') }}</span>
     {%- endif %}
     {% if is_facet %}<span class="flex flex-1 justify-end">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
-    {% if use_chips %}<span data-picker-part="add" class="shrink-0" aria-hidden="true">{{ include('bb_theme:icon', { name: 'plus', size: 'sm' }, with_context = false) }}</span>{% elseif is_inline %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
+    {% if use_chips %}<span data-picker-part="add" class="shrink-0" aria-hidden="true">{{ include('bb_theme:icon', { name: 'plus', size: 'sm' }, with_context = false) }}</span>{% elseif is_inline or (chevron|default(false) and not is_facet) %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
+    {%- endif %}
   </button>
   {%- if has_status %}
   {#- Saving and Saved float beside the field and take no room, so the row never
@@ -337,15 +351,23 @@
   {%- endif %}
   {#- Variant alignment is the no-JS default; the behavior fits open menus to the viewport. #}
   <div id="{{ panel }}"
-    data-picker-part="panel" class="absolute top-full mt-1.5 {{ is_inline ? 'right-0' : 'left-0' }} z-30 w-max min-w-66 max-w-90 max-h-70 overflow-y-auto bg-surface-2 border border-border rounded-sm p-1.5 shadow-shadow-2"
+    data-picker-part="panel" class="{{ is_row ? 'absolute inset-0 z-10 overflow-y-auto bg-surface-2 rounded-sm p-1.5' : 'absolute top-full mt-1.5 ' ~ (is_inline ? 'right-0' : 'left-0') ~ ' z-30 w-max min-w-66 max-w-90 max-h-70 overflow-y-auto bg-surface-2 border border-border rounded-sm p-1.5 shadow-shadow-2' }}"
     data-option-picker-panel
     x-ref="panel"
     :hidden="!open"
     {#- The delegated panel click the behaviour used to register: one listener
         on the panel, resolving the clicked row with `closest()`. #}
-    @click="$event.target.closest('[role=\'option\']') && pick($event.target.closest('[role=\'option\']'))"
-    @keydown="keydown($event)"
+    {#- A row's panel sits inside its parent's: its clicks and keys stop here,
+        so the parent never takes the row's options for its own. #}
+    @click{{ is_row ? '.stop' : '' }}="$event.target.closest('[role=\'option\']') && pick($event.target.closest('[role=\'option\']'))"
+    @keydown{{ is_row ? '.stop' : '' }}="keydown($event)"
     {%- if not open %} hidden{% endif %}>
+    {%- if is_row %}
+    <button type="button" data-picker-part="back" class="flex items-center gap-1 w-full h-8 px-1 mb-1 rounded-xs text-body font-semibold text-text text-left cursor-pointer hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" @click="dismiss()">
+      <span class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-right', size: 'sm', attributes: create_attribute({ class: ['rotate-180'] }) }, with_context = false) }}</span>
+      {{ field_name }}<span class="sr-only">, back</span>
+    </button>
+    {%- endif %}
     {%- if searchable %}
     <div data-picker-part="search" class="mb-1.5">
       {{ include('bb_theme:form_input', {

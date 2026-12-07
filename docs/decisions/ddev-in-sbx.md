@@ -143,3 +143,5 @@ Both records carry a pointer to this one.
 6. **`sbx ports` claimer** — claim services from `sbx ports` so `bakers ports up` can tunnel them.
 7. **`runtime-sbx` with DDEV inside** — the backend itself: one sandbox per ticket, the MCP gateway
    per run, the OAuth token passed in, `--clone` for the commit path; then remove the code above.
+   Built as the [sbx runtime](/addons/runtime-sbx) beside the other runtimes; the removal waits until
+   it has run in practice.

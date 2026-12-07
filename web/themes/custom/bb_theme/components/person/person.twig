@@ -39,7 +39,10 @@
    `profile` IS THE SUBJECT OF A WHOLE PAGE — the account overview on
    `/user/{user}`: a large mark centred above the name in the display role,
    `subtitle` beneath it, and no mail. `subtitle` is one secondary line (the
-   developer title); `full` renders it too, `compact` has no room for it. #}
+   developer title); `full` renders it too, `compact` has no room for it.
+
+   `placeholder` (BAKERS-466) swaps the mark for a dashed empty circle of the
+   same size and greys the name: an unassigned ticket's "Unassigned". #}
 {% set compact = variant == 'compact' %}
 {% set profile = variant == 'profile' %}
 {# Avatars have their own fills, so a person never reads as a state. #}
@@ -56,13 +59,15 @@
 {% set root_classes = profile ? ['flex', 'flex-col', 'items-center', 'text-center', stack_gap, 'min-w-0'] : ['inline-flex', 'items-center', stack_gap, 'min-w-0'] %}
 {% set identity %}
 <span{{ (attributes ?: create_attribute()).addClass(root_classes) }}>
-  {%- if picture %}
+  {%- if placeholder %}
+    <span data-person-mark class="{{ (mark_classes|filter(c => not (c starts with 'bg-') and c != 'text-state-ink')|merge(['border', 'border-dashed', 'border-control-border']))|join(' ') }}" aria-hidden="true"></span>
+  {%- elseif picture %}
     <img data-person-mark class="{{ (image_fit == 'contain' ? mark_classes|filter(c => not (c starts with 'bg-'))|merge(['object-contain', 'object-center', 'bg-surface-2', 'border', 'border-border-2']) : mark_classes|merge(['object-cover']))|join(' ') }}" src="{{ picture }}" alt="" />
   {%- else %}
     <span data-person-mark class="{{ mark_classes|join(' ') }}">{{ initials }}</span>
   {%- endif %}
   {%- if compact %}
-    {%- if display_name %}<span class="truncate text-body-strong text-text" title="{{ display_name }}" data-collapse-hidden>{{ display_name }}</span>{% endif %}
+    {%- if display_name %}<span class="truncate text-body-strong {{ placeholder ? 'text-text-light' : 'text-text' }}" title="{{ display_name }}" data-collapse-hidden>{{ display_name }}</span>{% endif %}
   {%- elseif profile %}
     <span class="flex flex-col items-center gap-inline-xs min-w-0">
       <span class="text-page-title font-display text-text">{{ display_name|default(initials) }}</span>
@@ -70,7 +75,7 @@
     </span>
   {%- else %}
     <span class="flex flex-col min-w-0 leading-tight">
-      <span class="truncate text-body-strong text-text" title="{{ display_name|default(initials) }}">{{ display_name|default(initials) }}</span>
+      <span class="truncate text-body-strong {{ placeholder ? 'text-text-light' : 'text-text' }}" title="{{ display_name|default(initials) }}">{{ display_name|default(initials) }}</span>
       {%- if subtitle and subtitle_datetime %}{{ include('bb_theme:time', { label: subtitle, datetime: subtitle_datetime, title: subtitle_title|default(''), attributes: create_attribute({ class: ['truncate', 'text-meta', 'text-text-light'] }) }, with_context = false) }}
       {%- elseif subtitle %}<span class="truncate text-meta text-text-light" title="{{ subtitle }}">{{ subtitle }}</span>{% endif %}
       {%- if mail %}<span class="truncate text-meta text-text-faint" title="{{ mail }}">{{ mail }}</span>{% endif %}

@@ -1,0 +1,6 @@
+component: bb_theme:state-chip
+name: Done
+variant: done
+props:
+  state: done
+  label: Done

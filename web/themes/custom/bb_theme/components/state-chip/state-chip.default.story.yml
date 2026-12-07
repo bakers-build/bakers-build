@@ -1,0 +1,6 @@
+component: bb_theme:state-chip
+name: Default
+variant: working
+props:
+  state: working
+  label: Working

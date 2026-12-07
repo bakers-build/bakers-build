@@ -11,7 +11,7 @@ Feature: A facet pick made while the previous one is still loading is kept
     And I click "Working" and then "Review" in the "State" facet without waiting
     Then the address carries "state[]=working"
     And the address carries "state[]=review"
-    And the active filters read "State is either of Working, Review"
+    And the "State" filter states "Working, Review"
 
 
   Scenario: A facet pick reports no error while its answer loads

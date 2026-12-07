@@ -13,6 +13,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\entity\QueryAccess\QueryAccessHandlerInterface;
 use Drupal\facets_exposed_filters\Plugin\views\filter\FacetsFilter;
 use Drupal\bb_core\EventSubscriber\WorkspaceReadScopeSubscriber;
+use Drupal\bb_core\Plugin\facets\ChosenFacetLabels;
 use Drupal\bb_core\Plugin\facets\processor\TicketParentLabelProcessor;
 use Drupal\bb_core\Plugin\views\filter\BbClosedRows;
 use Drupal\bb_core\Plugin\views\filter\BbHasChildren;
@@ -94,6 +95,33 @@ final class JsonapiViewsFilterMenuHooks {
     }
     if ($filter instanceof FacetsFilter && isset($filter->options['facet']['processor_configs']['bb_ticket_parent_label'])) {
       $this->nameChosenParents($info, $filter);
+      return;
+    }
+    if ($filter instanceof FacetsFilter) {
+      $this->nameChosenValues($info, $filter);
+    }
+  }
+
+  /**
+   * Names every chosen value a facet has no result for, so its chip stays.
+   *
+   * Contrib states a chip only from the facet's results; a chosen value with
+   * none had no chip, so a filter that emptied the list could not be removed
+   * from the strip (BAKERS-466).
+   *
+   * @param array<string, mixed> $info
+   *   The summary info to alter.
+   * @param \Drupal\facets_exposed_filters\Plugin\views\filter\FacetsFilter $filter
+   *   The facet.
+   */
+  private function nameChosenValues(array &$info, FacetsFilter $filter): void {
+    $info['value'] = is_array($info['value'] ?? NULL) ? $info['value'] : [];
+    $named = array_map(strval(...), array_column($info['value'], 'raw'));
+    $chosen = array_filter(array_map(strval(...), (array) $filter->value), static fn (string $value): bool => $value !== '');
+    $missing = array_values(array_diff($chosen, $named));
+    $labels = ChosenFacetLabels::forValues($filter, $missing);
+    foreach ($missing as $key) {
+      $info['value'][] = ['id' => $key, 'raw' => $key, 'value' => $labels[$key] ?? $key];
     }
   }
 

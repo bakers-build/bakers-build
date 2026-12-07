@@ -26,6 +26,7 @@ export interface LinkContext {
   signal: AbortSignal;
   resolve: ResolveLink;
   isolates?: ProvisionOptions['isolates'];
+  hostCommand?: ProvisionOptions['hostCommand'];
 }
 
 /** The link's args as a message input: enum values with their labels, else free text. */
@@ -108,14 +109,23 @@ export async function runLink(
     );
   const env = envFor(ctx.worktreePath, ctx.isolates);
   // Every declared arg is set, so an absent one cannot inherit a stale value.
-  for (const name of Object.keys(def.args ?? {}))
-    env[`BAKERS_LINK_${name.toUpperCase()}`] = String(args[name] ?? '');
+  const vars = Object.keys(def.args ?? {}).map(
+    (name) =>
+      [`BAKERS_LINK_${name.toUpperCase()}`, String(args[name] ?? '')] as const,
+  );
+  for (const [name, value] of vars) env[name] = value;
+  // A runtime wrapper forwards only "$@", so there the args travel as positional parameters, never shell text.
+  const wrapped = ctx.hostCommand?.(
+    ctx.worktreePath,
+    `${vars.map(([name], i) => `export ${name}="$${i + 1}"; `).join('')}${def.command}`,
+  );
   const { exitCode, output } = await shell(
-    def.command,
+    wrapped ?? def.command,
     ctx.worktreePath,
     ctx.signal,
     LINK_TIMEOUT_MS,
     env,
+    wrapped ? vars.map(([, value]) => value) : [],
   );
   if (exitCode !== 0)
     throw new Error(`link ${key}: exit ${exitCode}\n${redacted(output)}`);
@@ -135,7 +145,7 @@ export async function runLink(
 export function linkTools(
   links: Record<string, LinkDefinition>,
   resolve: ResolveLink,
-  options: Pick<ProvisionOptions, 'isolates'> = {},
+  options: Pick<ProvisionOptions, 'isolates' | 'hostCommand'> = {},
 ): DiscoveredTools[] {
   const keys = Object.keys(links);
   if (keys.length === 0) return [];
@@ -206,7 +216,7 @@ export function linksInbox(
   links: Record<string, LinkDefinition>,
   version: string,
   resolve: ResolveLink,
-  options: Pick<ProvisionOptions, 'isolates'> = {},
+  options: Pick<ProvisionOptions, 'isolates' | 'hostCommand'> = {},
 ): DiscoveredInbox {
   return {
     name: 'links',
