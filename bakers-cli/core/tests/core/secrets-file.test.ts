@@ -7,14 +7,12 @@ import {
   addonEnvSources,
   envLayerPaths,
   envOptionNames,
-  envRefNames,
   envsDir,
   layeredEnv,
   loadEnvFiles,
   loadSecretsFile,
   parseSecretsFile,
   pickSecrets,
-  resolveEnvRefs,
   secretsFilePath,
 } from '../../src/index.js';
 
@@ -359,91 +357,5 @@ describe('addonEnvSources', () => {
       other: { BB_S: 'shell' },
     });
     expect(JSON.stringify(report)).not.toContain('sk-');
-  });
-});
-
-describe('$env value references', () => {
-  const env = (values: Record<string, string>) => () => ({
-    values,
-    sources: Object.fromEntries(Object.keys(values).map((n) => [n, 'shell'])),
-    searched: ['shell', '/p.env', '/m.env'],
-  });
-
-  it('resolves $env.NAME at any depth', () => {
-    const options = { a: '$env.X', b: { c: ['$env.Y'] } };
-    expect(envRefNames(options)).toEqual(['X', 'Y']);
-    expect(resolveEnvRefs(options, env({ X: '1', Y: '2' }), 'w')).toEqual({
-      a: '1',
-      b: { c: ['2'] },
-    });
-  });
-
-  it('unescapes $$env.', () => {
-    expect(envRefNames({ a: '$$env.X' })).toEqual([]);
-    expect(resolveEnvRefs({ a: '$$env.X' }, env({}), 'w')).toEqual({
-      a: '$env.X',
-    });
-  });
-
-  it('fails on an unset name without a value', () => {
-    const options = {
-      transport: { with: { password: '$env.P', user: '$env.U' } },
-    };
-    expect(() =>
-      resolveEnvRefs(options, env({ U: 'secret-user' }), 'addon frp: with'),
-    ).toThrow(
-      'addon frp: with.transport.with.password: $env.P is set in none of: shell, /p.env, /m.env',
-    );
-    try {
-      resolveEnvRefs(options, env({ U: 'secret-user' }), 'addon frp: with');
-    } catch (err) {
-      expect((err as Error).message).not.toContain('secret-user');
-    }
-  });
-
-  it('names an array index in the path', () => {
-    expect(() =>
-      resolveEnvRefs({ hosts: ['a', '$env.H'] }, env({}), 'w'),
-    ).toThrow('w.hosts[1]: $env.H is set in none of');
-  });
-
-  it('keeps literals', () => {
-    const options = { a: 'a $env.X', b: '$env.a-b', c: '$env.', d: 3 };
-    expect(envRefNames(options)).toEqual([]);
-    expect(resolveEnvRefs(options, env({ X: '1' }), 'w')).toEqual(options);
-  });
-
-  it('keeps functions and class instances by reference', () => {
-    const fn = () => 1;
-    const instance = new (class {
-      token = '$env.X';
-    })();
-    const out = resolveEnvRefs(
-      { fn, instance, a: '$env.X' },
-      env({ X: '1' }),
-      'w',
-    );
-    expect(out.fn).toBe(fn);
-    expect(out.instance).toBe(instance);
-    expect(envRefNames({ instance })).toEqual([]);
-  });
-
-  it('asks env for the referenced names only, and not at all without a ref', () => {
-    const calls: string[][] = [];
-    const tracked = (names: readonly string[]) => {
-      calls.push([...names]);
-      return env({ X: '1' })();
-    };
-    expect(resolveEnvRefs({ a: '$$env.X' }, tracked, 'w')).toEqual({
-      a: '$env.X',
-    });
-    expect(calls).toEqual([]);
-    resolveEnvRefs({ a: '$env.X', b: '$$env.Y' }, tracked, 'w');
-    expect(calls).toEqual([['X']]);
-  });
-
-  it('returns the input unchanged when there is no ref', () => {
-    const options = { a: { b: ['c'] } };
-    expect(resolveEnvRefs(options, env({}), 'w')).toBe(options);
   });
 });

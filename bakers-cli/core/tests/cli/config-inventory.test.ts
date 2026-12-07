@@ -1,5 +1,4 @@
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -921,45 +920,5 @@ describe('offline configuration inventory', () => {
       );
       expect(findings).toEqual([]);
     });
-  });
-
-  it('checks a $env option against the schema with the project env file', () => {
-    const pkg = join(project, 'node_modules/@fx/colours');
-    put(
-      join(pkg, 'package.json'),
-      JSON.stringify({
-        name: '@fx/colours',
-        type: 'module',
-        exports: {
-          '.': './index.js',
-          './options.schema.json': './options.schema.json',
-        },
-      }),
-    );
-    put(join(pkg, 'index.js'), 'throw new Error("addon code ran");');
-    put(
-      join(pkg, 'options.schema.json'),
-      JSON.stringify({
-        $id: 'https://bakers.build/schema/fx-colours-inv/options.schema.json',
-        type: 'object',
-        properties: { colour: { enum: ['red', 'blue'] } },
-      }),
-    );
-    put(
-      join(project, '.bakers/project.config.js'),
-      `export default { project: { name: 'demo' }, addons: [{ use: '@fx/colours', with: { colour: '$env.FX_COLOUR' } }] };`,
-    );
-    const findings = () =>
-      core
-        .inventoryConfig({ scope: 'project', home, cwd: project })
-        .report.findings.filter((f) => f.key?.startsWith('addons[0]'))
-        .map((f) => `${f.code} ${f.key}`);
-    expect(findings()).toEqual(['env_unset addons[0].with']);
-    const envFile = put(
-      join(home, '.bakers/envs/project/.bakers-demo.env'),
-      'FX_COLOUR=red\n',
-    );
-    chmodSync(envFile, 0o600);
-    expect(findings()).toEqual([]);
   });
 });

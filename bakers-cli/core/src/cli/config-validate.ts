@@ -13,7 +13,6 @@ import {
 } from 'acorn';
 import type { ErrorObject, ValidateFunction } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import { type AddonEnv, resolveEnvRefs } from '../core/secrets-file.js';
 import { resolveModuleEslintStyle } from './resolve-module.js';
 
 /** The three configuration file kinds, one schema each. */
@@ -27,8 +26,7 @@ export interface SchemaProblem {
     | 'invalid_value'
     | 'missing_required_key'
     | 'not_checked'
-    | 'options_not_checked'
-    | 'env_unset';
+    | 'options_not_checked';
   severity: 'error' | 'warning';
   message: string;
   line?: number;
@@ -476,8 +474,6 @@ export function addonOptionProblems(
   kind: ConfigKind,
   parsed: Pick<StaticConfig, 'value' | 'computed'>,
   bases: string[],
-  /** Resolves `$env.NAME` values so the schema sees what the addon gets. */
-  env?: (names: readonly string[]) => AddonEnv,
 ): SchemaProblem[] {
   const entries: { key: string; spec: unknown; options: unknown }[] = [];
   const list = (key: string, specKey: string) => {
@@ -525,22 +521,7 @@ export function addonOptionProblems(
       });
       continue;
     }
-    let resolved = options;
-    if (env) {
-      try {
-        resolved = resolveEnvRefs(options, env, withKey);
-      } catch (error) {
-        // An unset name or an unreadable env file; messages never hold a value.
-        problems.push({
-          key: withKey,
-          code: 'env_unset',
-          severity: 'warning',
-          message: (error as Error).message,
-        });
-        continue;
-      }
-    }
-    validate(withoutUndefined(resolved));
+    validate(withoutUndefined(options));
     for (const problem of problemsOf(validate.errors ?? []))
       problems.push({
         ...problem,
@@ -554,18 +535,13 @@ export function addonOptionProblems(
 export function checkConfigText(
   kind: ConfigKind,
   text: string,
-  opts: {
-    bases?: string[];
-    env?: (names: readonly string[]) => AddonEnv;
-  } = {},
+  opts: { bases?: string[] } = {},
 ): SchemaProblem[] {
   const parsed = staticConfig(text);
   if (!parsed) return [];
   return [
     ...validateConfig(kind, parsed.value, parsed),
-    ...(opts.bases
-      ? addonOptionProblems(kind, parsed, opts.bases, opts.env)
-      : []),
+    ...(opts.bases ? addonOptionProblems(kind, parsed, opts.bases) : []),
   ].map((problem) => {
     let key = problem.key;
     let location = parsed.locations.get(key);

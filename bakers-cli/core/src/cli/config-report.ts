@@ -20,7 +20,6 @@ export type ConfigFindingCode =
   | 'unknown_value'
   | 'not_checked'
   | 'options_not_checked'
-  | 'env_unset'
   | 'unknown_key'
   | 'invalid_value'
   | 'version_marker_disagreement'

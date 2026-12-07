@@ -48,8 +48,6 @@ export interface ConductorContributions {
   addonInbox: DiscoveredInbox[];
   /** Addon `tools` exports with their package name and version. */
   addonTools: DiscoveredTools[];
-  /** Per addon, the names of its `$env.NAME` option values. */
-  envRefs: Array<{ name: string; names: string[] }>;
 }
 
 /**
@@ -124,7 +122,6 @@ export function narrowConductorContributions(
     | 'runtimes'
     | 'addonInbox'
     | 'addonTools'
-    | 'envRefs'
   >,
 ): ConductorContributions {
   return discovered as unknown as ConductorContributions;
