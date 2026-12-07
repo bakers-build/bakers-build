@@ -57,6 +57,7 @@ final class WorklogWeekRowForm extends FormBase {
   public function buildForm(array $form, FormStateInterface $form_state): array {
     $form['#attributes']['data-hx-boost'] = 'false';
     $form['#attributes']['autocomplete'] = 'off';
+    // Its own place: no island profile, so no page messages place, covers /time/*.
     $form['messages'] = ['#type' => 'status_messages', '#weight' => -1000];
     $form['project'] = WorklogFormLayout::picker((string) $this->t('Project'), 'project', $this->targets->projects(), []) + [
       // A pick shows that project's tickets.

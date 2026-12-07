@@ -98,7 +98,6 @@ final class BillingSheetActionForm extends ConfirmFormBase {
     $form = parent::buildForm($form, $form_state);
     $form['#attributes']['data-hx-boost'] = 'false';
     $form['#attributes']['autocomplete'] = 'off';
-    $form['messages'] = ['#type' => 'status_messages', '#weight' => -1000];
     if ($action === 'bill') {
       $form['reference'] = [
         '#type' => 'textfield',

@@ -111,6 +111,7 @@ final class WorklogForm extends FormBase {
     // permalink, and a boosted submit would swap the add form empty.
     $form['#attributes']['data-hx-boost'] = 'false';
     $form['#attributes']['autocomplete'] = 'off';
+    // Its own place: no island profile, so no page messages place, covers /time/*.
     $form['messages'] = [
       '#type' => 'status_messages',
       '#weight' => -1000,

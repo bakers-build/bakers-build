@@ -60,7 +60,6 @@ final class BbWebhookForm extends BbContentEntityFormBase {
       // redirect: the save would land nowhere and show no message.
       $form['#attributes']['data-hx-boost'] = 'false';
       $form['#action'] = HtmxTransport::currentUrl($this->getRequest())->toString();
-      $form['messages'] = ['#type' => 'status_messages', '#weight' => -1000];
     }
     $this->attachDialogHtmx($form);
     return $form;

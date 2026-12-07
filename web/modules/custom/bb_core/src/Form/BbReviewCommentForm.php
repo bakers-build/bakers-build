@@ -61,7 +61,6 @@ final class BbReviewCommentForm extends BbContentEntityFormBase {
     if ($state !== '' && $state !== 'draft' && isset($form['body'])) {
       $form['body']['#disabled'] = TRUE;
     }
-    $form['messages'] = ['#type' => 'status_messages', '#weight' => -1000];
     return $form;
   }
 
