@@ -200,11 +200,11 @@ describe('shared run permissions from the machine and project config', () => {
   it('every harness gets both layers, with sources and warnings', async () => {
     writeMachine(`export default {
       addons: ['@bakers-build/addon-claude', '@bakers-build/addon-codex'],
-      permissions: { mode: 'sandbox', sandbox: { allow_write: ['$inherit', '/srv/cache'] } },
+      permissions: { mode: 'sandbox', sandbox: { allow_write: ['/srv/cache'] } },
     };`);
     const project = writeProject(
       projectWithPermissions(
-        "{ sandbox: { trusted_commands: ['$inherit', 'make'], deny_read: ['$inherit', '~/.aws'] } }",
+        "{ sandbox: { trusted_commands: ['make'], deny_read: ['~/.aws'] } }",
       ),
     );
     const { warnings, result } = await captureWarnings(() =>
@@ -225,10 +225,12 @@ describe('shared run permissions from the machine and project config', () => {
       { value: 'make', source: 'project' },
     ]);
     const loosening = warnings.filter((w) => w.includes('loosens'));
-    expect(loosening).toHaveLength(1);
-    expect(loosening[0]).toContain('trusted_commands');
-    expect(loosening[0]).toContain('make');
+    expect(loosening).toHaveLength(2);
+    expect(loosening[0]).toContain('trusted_commands adds make');
     expect(loosening[0]).toContain(project);
+    expect(loosening[1]).toContain(
+      'sandbox.deny_read replaces the harness default list',
+    );
     const skipped = warnings.filter((w) => w.includes('not applied'));
     expect(skipped).toEqual([
       expect.stringContaining('codex: project permissions.sandbox.deny_read'),
@@ -250,21 +252,52 @@ describe('shared run permissions from the machine and project config', () => {
     expect(loosening).toHaveLength(3);
     expect(loosening.join('\n')).toMatch(/mode 'yolo'/);
     expect(loosening.join('\n')).toMatch(/allow_write/);
-    expect(loosening.join('\n')).toMatch(/deny_read.*without '\$inherit'/);
+    expect(loosening.join('\n')).toMatch(
+      /sandbox\.deny_read replaces the harness default list/,
+    );
   });
 
-  it('a project that only adds read denials is not a loosening', async () => {
+  it('a project deny_read warns that it replaces the harness defaults', async () => {
     writeMachine(`export default { addons: ['@bakers-build/addon-claude'] };`);
     const { warnings } = await captureWarnings(() =>
       loadConductorConfig(
-        writeProject(
-          projectWithPermissions(
-            "{ sandbox: { deny_read: ['$inherit', '~/.aws'] } }",
-          ),
-        ),
+        writeProject(projectWithPermissions("{ sandbox: { deny_read: ['~/.aws'] } }")),
       ),
     );
-    expect(warnings.filter((w) => w.includes('loosens'))).toEqual([]);
+    const loosening = warnings.filter((w) => w.includes('loosens'));
+    expect(loosening).toHaveLength(1);
+    expect(loosening[0]).toContain(
+      'sandbox.deny_read replaces the harness default list',
+    );
+  });
+
+  it("'$inherit' fails loading and names the file and the key", async () => {
+    writeMachine(`export default { addons: ['@bakers-build/addon-claude'] };`);
+    const project = writeProject(
+      projectWithPermissions("{ sandbox: { trusted_commands: ['$inherit'] } }"),
+    );
+    await expect(loadConductorConfig(project)).rejects.toThrow(
+      `${project}: permissions.sandbox.trusted_commands: '$inherit' was removed`,
+    );
+    const viaEntry = writeMachine(`export default {
+      addons: [{ use: '@bakers-build/addon-claude', with: {
+        permissions: 'sandbox', sandbox: { deny_read: ['$inherit'] },
+      } }],
+    };`);
+    await expect(
+      loadConductorConfig(writeProject(projectConfig())),
+    ).rejects.toThrow(
+      `${viaEntry}: addons[0].with.sandbox.deny_read: '$inherit' was removed`,
+    );
+    const viaAgents = writeMachine(`export default {
+      addons: ['@bakers-build/addon-claude'],
+      agents: { sandbox: { allow_write: ['$inherit'] } },
+    };`);
+    await expect(
+      loadConductorConfig(writeProject(projectConfig())),
+    ).rejects.toThrow(
+      `${viaAgents}: agents.sandbox.allow_write: '$inherit' was removed`,
+    );
   });
 
   it('a malformed shared block fails loading and names its file', async () => {
@@ -372,7 +405,7 @@ export const runtimes = (acc) => [...acc, {
   ) => {
     const machine = writeMachine(`export default {
       permissions: { mode: 'sandbox', sandbox: {
-        deny_read: ['$inherit', '/srv/private'],
+        deny_read: ['/srv/private'],
         allow_write: ['/srv/cache'], trusted_commands: ['git'],
       } },
       addons: [${entry}, ${isolates === undefined ? '' : "'./runtime-probe.js'"}],
@@ -413,7 +446,7 @@ export const runtimes = (acc) => [...acc, {
     withRuntime(
       true,
       `{ use: '@bakers-build/addon-claude', with: {
-      permissions: 'sandbox', sandbox: { deny_read: ['$inherit', '/srv/agent-private'] },
+      permissions: 'sandbox', sandbox: { deny_read: ['/srv/agent-private'] },
     } }`,
     );
     const cfg = await loadConductorConfig(writeProject(projectConfig()));
