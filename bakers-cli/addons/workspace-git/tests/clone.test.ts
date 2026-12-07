@@ -313,25 +313,29 @@ it('holds a run clone whose uncommitted work cannot be set aside, names its file
   expect(await recheck()).toBe(true);
 });
 
-it('names where the uncommitted work went when the run clone cannot be removed', async () => {
-  const workspace = new GitWorkspace({ root });
-  const cloned = await workspace.ensure('GL-9', 'feat/gl-9', undefined, {
-    clone: true,
-  });
-  const { gitDir } = loadRunClone(cloned.path)!;
-  dirty(cloned.path);
-  chmodSync(dirname(cloned.path), 0o555);
+// Root ignores the read-only parent that makes the removal fail.
+it.skipIf(process.getuid?.() === 0)(
+  'names where the uncommitted work went when the run clone cannot be removed',
+  async () => {
+    const workspace = new GitWorkspace({ root });
+    const cloned = await workspace.ensure('GL-9', 'feat/gl-9', undefined, {
+      clone: true,
+    });
+    const { gitDir } = loadRunClone(cloned.path)!;
+    dirty(cloned.path);
+    chmodSync(dirname(cloned.path), 0o555);
 
-  const failure = await workspace
-    .ensure('GL-9', 'feat/gl-9', undefined, { clone: false })
-    .catch((err: unknown) => err)
-    .finally(() => chmodSync(dirname(cloned.path), 0o755));
+    const failure = await workspace
+      .ensure('GL-9', 'feat/gl-9', undefined, { clone: false })
+      .catch((err: unknown) => err)
+      .finally(() => chmodSync(dirname(cloned.path), 0o755));
 
-  const [stamp] = readdirSync(`${gitDir}.set-aside`);
-  expect((failure as Error).message).toContain(
-    join(`${gitDir}.set-aside`, stamp!),
-  );
-});
+    const [stamp] = readdirSync(`${gitDir}.set-aside`);
+    expect((failure as Error).message).toContain(
+      join(`${gitDir}.set-aside`, stamp!),
+    );
+  },
+);
 
 it('clones only under an isolating runtime', async () => {
   const config = (isolates: boolean) =>

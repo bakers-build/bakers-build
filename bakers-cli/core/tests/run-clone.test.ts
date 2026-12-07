@@ -385,28 +385,32 @@ it("carries a linked worktree's uncommitted work into the run clone", () => {
   expect(readdirSync(`${gitDir}.set-aside`)).toEqual([]);
 });
 
-it('gives a linked worktree its uncommitted work back when a retry follows a failed refresh', () => {
-  const { parent, workspace, gitDir, create } = fixture();
-  git(parent, 'worktree', 'add', '-q', workspace, 'ticket');
-  dirty(workspace);
-  // The reset cannot recreate dir/tracked: a site hardened the directory.
-  chmodSync(join(workspace, 'dir'), 0o555);
-  expect(() => create()).toThrow();
-  chmodSync(join(workspace, 'dir'), 0o755);
+// Root ignores the read-only directory that makes the first refresh fail.
+it.skipIf(process.getuid?.() === 0)(
+  'gives a linked worktree its uncommitted work back when a retry follows a failed refresh',
+  () => {
+    const { parent, workspace, gitDir, create } = fixture();
+    git(parent, 'worktree', 'add', '-q', workspace, 'ticket');
+    dirty(workspace);
+    // The reset cannot recreate dir/tracked: a site hardened the directory.
+    chmodSync(join(workspace, 'dir'), 0o555);
+    expect(() => create()).toThrow();
+    chmodSync(join(workspace, 'dir'), 0o755);
 
-  create();
+    create();
 
-  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
-  expect(readFileSync(join(workspace, '.ddev/config.local.yaml'), 'utf8')).toBe(
-    'ddev',
-  );
-  expect(readFileSync(join(workspace, 'recipes/README.txt'), 'utf8')).toBe(
-    'scaffold',
-  );
-  expect(existsSync(join(workspace, 'dir/tracked'))).toBe(false);
-  expect(readdirSync(`${gitDir}.set-aside`)).toEqual([]);
-  expect(existsSync(`${gitDir}.pending.json`)).toBe(false);
-});
+    expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+    expect(
+      readFileSync(join(workspace, '.ddev/config.local.yaml'), 'utf8'),
+    ).toBe('ddev');
+    expect(readFileSync(join(workspace, 'recipes/README.txt'), 'utf8')).toBe(
+      'scaffold',
+    );
+    expect(existsSync(join(workspace, 'dir/tracked'))).toBe(false);
+    expect(readdirSync(`${gitDir}.set-aside`)).toEqual([]);
+    expect(existsSync(`${gitDir}.pending.json`)).toBe(false);
+  },
+);
 
 it('holds a linked worktree whose uncommitted work cannot be set aside, names its files and keeps it untouched', async () => {
   const { parent, workspace, gitDir, create } = fixture();
