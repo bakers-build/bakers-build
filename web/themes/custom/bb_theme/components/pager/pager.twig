@@ -2,14 +2,14 @@
    resolves which page items show; a missing previous/next URL renders an inert
    arrow at 30% opacity rather than dropping it, so the numbers never shift. #}
 {% set arrow = ['inline-flex', 'h-7', 'w-8', 'items-center', 'justify-center', 'rounded-lg', 'text-text'] %}
-<nav{{ attributes.addClass(['flex', 'flex-wrap', 'items-center', 'justify-between', 'gap-4', 'py-3', 'text-body', 'text-text-light']).setAttribute('aria-label', label|default('Pagination')) }}>
+<nav{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-wrap', 'items-center', 'justify-between', 'gap-4', 'py-3', 'text-body', 'text-text-light']).setAttribute('aria-label', label|default('Pagination')) }}>
   <div class="min-w-0">{% if range %}{{ range }}{% endif %}</div>
   <ul class="m-0 flex list-none items-center gap-1 p-0">
     <li>
       {% if previous_url %}
-        <a href="{{ previous_url }}" rel="prev" class="{{ (arrow|merge(['hover:bg-surface-2']))|join(' ') }}" aria-label="Previous page">{{ include('bb_theme:icon', { name: 'arrow-left', size: 'md' }, with_context = false) }}</a>
+        <a href="{{ previous_url }}" rel="prev" class="{{ (arrow|merge(['hover:bg-surface-2']))|join(' ') }}" aria-label="Previous page">{{ include('bb_theme:icon', { name: 'chevron-right', size: 'md', attributes: create_attribute({ class: ['rotate-180'] }) }, with_context = false) }}</a>
       {% else %}
-        <span class="{{ (arrow|merge(['opacity-30']))|join(' ') }}" aria-disabled="true">{{ include('bb_theme:icon', { name: 'arrow-left', size: 'md' }, with_context = false) }}<span class="sr-only">Previous page</span></span>
+        <span class="{{ (arrow|merge(['opacity-30']))|join(' ') }}" aria-disabled="true">{{ include('bb_theme:icon', { name: 'chevron-right', size: 'md', attributes: create_attribute({ class: ['rotate-180'] }) }, with_context = false) }}<span class="sr-only">Previous page</span></span>
       {% endif %}
     </li>
     {% for item in items %}
@@ -25,9 +25,9 @@
     {% endfor %}
     <li>
       {% if next_url %}
-        <a href="{{ next_url }}" rel="next" class="{{ (arrow|merge(['hover:bg-surface-2']))|join(' ') }}" aria-label="Next page">{{ include('bb_theme:icon', { name: 'arrow-right', size: 'md' }, with_context = false) }}</a>
+        <a href="{{ next_url }}" rel="next" class="{{ (arrow|merge(['hover:bg-surface-2']))|join(' ') }}" aria-label="Next page">{{ include('bb_theme:icon', { name: 'chevron-right', size: 'md' }, with_context = false) }}</a>
       {% else %}
-        <span class="{{ (arrow|merge(['opacity-30']))|join(' ') }}" aria-disabled="true">{{ include('bb_theme:icon', { name: 'arrow-right', size: 'md' }, with_context = false) }}<span class="sr-only">Next page</span></span>
+        <span class="{{ (arrow|merge(['opacity-30']))|join(' ') }}" aria-disabled="true">{{ include('bb_theme:icon', { name: 'chevron-right', size: 'md' }, with_context = false) }}<span class="sr-only">Next page</span></span>
       {% endif %}
     </li>
   </ul>

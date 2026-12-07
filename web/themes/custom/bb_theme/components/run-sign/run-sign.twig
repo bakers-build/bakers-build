@@ -3,7 +3,7 @@
    static), `attention` is a static red dot. The caller omits the component when
    there is nothing to sign. #}
 {% set kind = tone == 'attention' or variant == 'attention' ? 'attention' : 'running' %}
-<span{{ attributes.addClass(['relative', 'inline-flex', 'size-10', 'shrink-0', 'items-center', 'justify-center']).setAttribute('role', 'img').setAttribute('aria-label', label).setAttribute('title', label).setAttribute('data-run-sign', kind) }}>
+<span{{ (attributes ?: create_attribute()).addClass(['relative', 'inline-flex', 'size-10', 'shrink-0', 'items-center', 'justify-center']).setAttribute('role', 'img').setAttribute('aria-label', label).setAttribute('title', label).setAttribute('data-run-sign', kind) }}>
   {% if kind == 'attention' %}
     <span class="block size-2.5 rounded-full bg-state-unassigned"></span>
   {% else %}

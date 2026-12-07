@@ -3,20 +3,20 @@ name: Middle page
 variant: middle_page
 props:
   items:
-    - label: '1'
-      url: '?page=0'
+    - label: "1"
+      url: ?page=0
     - gap: true
-    - label: '6'
-      url: '?page=5'
-    - label: '7'
+    - label: "6"
+      url: ?page=5
+    - label: "7"
       current: true
-    - label: '8'
-      url: '?page=7'
+    - label: "8"
+      url: ?page=7
     - gap: true
-    - label: '13'
-      url: '?page=12'
-  previous_url: '?page=5'
-  next_url: '?page=7'
+    - label: "13"
+      url: ?page=12
+  previous_url: ?page=5
+  next_url: ?page=7
 slots:
   range:
     - type: component
@@ -30,31 +30,26 @@ slots:
     - type: component
       component: bb_theme:option_picker
       props:
-        variant: field
-        label: 20 per page
-        value_labels:
-          - 20 per page
-        aria_label: Items per page. Currently 20.
-        open: false
-        multiple: false
+        variant: inline
         name: items_per_page
-        id: edit-items-per-page
-        values:
-          - '20'
+        label: Items per page
+        value_label: 20 per page
+        aria_label: Tickets per page. Currently 20.
+        id: pager-size
+        open: false
       slots:
         options:
           - type: component
             component: bb_theme:option_list
             props:
               name: items_per_page
-              multiple: false
+              input_type: radio
+              auto_apply: true
               options:
-                - value: '20'
+                - value: "20"
                   label: 20 per page
                   selected: true
-                - value: '50'
+                - value: "50"
                   label: 50 per page
-                  selected: false
-                - value: '100'
+                - value: "100"
                   label: 100 per page
-                  selected: false

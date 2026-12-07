@@ -191,7 +191,7 @@
       mono: c.mono|default(false),
       mine: c.mine|default(false),
       outlined: c.outlined|default(false),
-    }, with_context = false) }}
+    }|merge(c.outlined|default(false) ? { size: 'lg' } : {}), with_context = false) }}
     {%- if c.url is defined and c.url is not empty %}</a>{% endif -%}
   {%- elseif c.kind == 'person' -%}
     {#- THE VARIANT IS DERIVED FROM `mail`, and that is the cell's field list

@@ -2,7 +2,7 @@
    state name. The ring's arc length is the only per-state difference. #}
 {% set ring_state = state ?: variant %}
 {% set arcs = { plan: '9.42 37.7', working: '18.85 37.7', review: '28.27 37.7' } %}
-<span{{ attributes.addClass(['inline-flex', 'items-center', 'gap-1.5', 'rounded-full', 'bg-surface-2', 'py-1', 'pl-2', 'pr-3', 'text-body-strong', 'text-text', 'whitespace-nowrap']).setAttribute('data-state', ring_state) }}>
+<span{{ (attributes ?: create_attribute()).addClass(['inline-flex', 'items-center', 'gap-1.5', 'rounded-full', 'bg-surface-2', 'py-1', 'pl-2', 'pr-3', 'text-body-strong', 'text-text', 'whitespace-nowrap']).setAttribute('data-state', ring_state) }}>
   <svg class="size-4 shrink-0 text-text-light" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
     {% if ring_state == 'qualification' %}
       <circle cx="8" cy="8" r="6" stroke-dasharray="2 2"/>
