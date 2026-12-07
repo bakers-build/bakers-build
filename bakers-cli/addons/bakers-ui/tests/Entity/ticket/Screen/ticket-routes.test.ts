@@ -38,7 +38,7 @@ const document: TicketDetailDocument = {
       id: 'C1',
       type: 'bb_comment--bb_comment',
       attributes: {
-        bb_comment_type: 'comment',
+        bb_comment_type: 'plan',
         body: { value: 'First body' },
         created: '2026-01-01',
       },
@@ -47,7 +47,7 @@ const document: TicketDetailDocument = {
       id: 'C2',
       type: 'bb_comment--bb_comment',
       attributes: {
-        bb_comment_type: 'comment',
+        bb_comment_type: 'spec',
         body: { value: 'Second body' },
         created: '2026-01-02',
       },

@@ -37,7 +37,6 @@ const TITLE = 'Ordinary ticket content';
 const DESCRIPTION_START = 'DESCRIPTION-START-MARKER';
 const DESCRIPTION_END = 'DESCRIPTION-END-MARKER';
 const COMMENT_COUNT = 16;
-const LAST_AUTHOR = `COMMENT-AUTHOR-${String(COMMENT_COUNT - 1).padStart(2, '0')}`;
 const PAGE_DOWN = '\x1b[6~';
 const PAGE_UP = '\x1b[5~';
 const USER = 'user-pat';
@@ -261,6 +260,8 @@ describe('production ticket content', () => {
     try {
       expect(tui.frame()).toContain('* Description');
       expect(tui.frame()).not.toContain(DESCRIPTION_END);
+      // The description starts collapsed and selected; Enter opens it.
+      await tui.press('\r');
       expect(tui.frame()).toContain('[Overview]');
       for (
         let step = 0;
@@ -302,14 +303,14 @@ describe('production ticket content', () => {
     // 5s default and flake under CI load; give this paging walk real headroom.
   }, 20_000);
 
-  it('scrolls an offscreen comment header into view when it is selected', async () => {
+  it('scrolls an offscreen entry into view when it is selected', async () => {
     const tui = await boot(80, 24);
     try {
-      expect(tui.frame()).not.toContain(LAST_AUTHOR);
-      // The oldest comment is the last entry before the Details card.
-      await tui.press('G');
-      await tui.press('k');
-      expect(tui.frame()).toContain(LAST_AUTHOR);
+      // The open 500-line description pushes the next zone below the window.
+      await tui.press('\r');
+      expect(tui.frame()).not.toContain('Acceptance criteria');
+      await tui.press('j');
+      expect(tui.frame()).toContain('Acceptance criteria');
       expect(tui.frame()).toContain('[Overview]');
       expect(tui.frame()).toContain(IDENTIFIER);
       await quit(tui);
@@ -323,8 +324,13 @@ describe('production ticket content', () => {
     try {
       // Description → Acceptance criteria → Runs → the Summary document.
       for (let step = 0; step < 3; step += 1) await tui.press('j');
-      // Selecting scrolls the tab row to the bottom edge; page its body in.
-      await page(tui, PAGE_DOWN, 1);
+      // Page its body in only if selecting left it below the window.
+      for (
+        let step = 0;
+        step < 5 && !tui.frame().includes('SUMMARY-TAIL-MARKER');
+        step += 1
+      )
+        await page(tui, PAGE_DOWN, 1);
       expect(tui.frame()).toContain('SUMMARY-TAIL-MARKER');
       await tui.press('\r');
       expect(tui.frame()).not.toContain('SUMMARY-TAIL-MARKER');
@@ -340,8 +346,13 @@ describe('production ticket content', () => {
     const tui = await boot(80, 40);
     try {
       for (let step = 0; step < 3; step += 1) await tui.press('j');
-      // Selecting scrolls the tab row to the bottom edge; page its body in.
-      await page(tui, PAGE_DOWN, 1);
+      // Page its body in only if selecting left it below the window.
+      for (
+        let step = 0;
+        step < 5 && !tui.frame().includes('SUMMARY-TAIL-MARKER');
+        step += 1
+      )
+        await page(tui, PAGE_DOWN, 1);
       expect(tui.frame()).toContain('SUMMARY-TAIL-MARKER');
       expect(await clickText(tui, 'Summary')).toBe(true);
       expect(tui.frame()).not.toContain('SUMMARY-TAIL-MARKER');
@@ -358,6 +369,7 @@ describe('production ticket content', () => {
     try {
       expect(tui.frame()).toContain('* Description');
       expect(tui.frame()).not.toContain(DESCRIPTION_END);
+      await tui.press('\r');
       await tui.press('e');
       expect(tui.frame()).toContain('Edit ticket');
       await page(tui, PAGE_DOWN, 20);
@@ -570,6 +582,7 @@ describe('resize while scrolled', () => {
         expect(tui.frame()).toContain('BB-518');
         expect(tui.frame()).toContain('[Overview]');
         expect(tui.frame()).toContain('description source line 1');
+        await tui.press('\r');
         await reveal(PAGE_DOWN, 'DESCRIPTION-MIDDLE');
         expect(tui.frame()).toContain('BB-518');
         expect(tui.frame()).toContain('[Overview]');
@@ -667,24 +680,25 @@ describe('empty and missing ticket bodies', () => {
     }
   });
 
-  it('shows No comments. when the ticket has none', async () => {
+  it('shows no Comments zone', async () => {
     const tui = await bootDocument(ticketDocument({ description: 'body' }));
     try {
-      expect(tui.frame()).toContain('No comments.');
+      expect(tui.frame()).not.toContain('Comments');
+      expect(tui.frame()).not.toContain('No comments.');
       await quit(tui);
     } finally {
       await tui.stop();
     }
   });
 
-  it('shows No comment content. for a blank comment body', async () => {
+  it('shows No content. for a blank document body', async () => {
     const document = ticketDocument({ description: 'body' }, [
       {
         type: 'bb_comment--bb_comment',
-        id: 'blank-comment',
+        id: 'blank-plan',
         attributes: {
           drupal_internal__id: 1,
-          bb_comment_type: 'comment',
+          bb_comment_type: 'plan',
           author_name: 'pat',
           created: '2026-08-20T12:00:00Z',
           body: { value: '  \n' },
@@ -693,7 +707,7 @@ describe('empty and missing ticket bodies', () => {
     ]);
     const tui = await bootDocument(document, 80, 40);
     try {
-      expect(tui.frame()).toContain('No comment content.');
+      expect(tui.frame()).toContain('No content.');
       await quit(tui);
     } finally {
       await tui.stop();
@@ -727,7 +741,8 @@ describe('noninteractive ticket output', () => {
     if (view === 'full') {
       expect(text).toContain(DESCRIPTION_FIRST);
       expect(text).toContain(DESCRIPTION_FINAL);
-      expect(text).toContain(commentFirst(0));
+      // Plain comments have no place on the page (`canvas:comments`).
+      expect(text).not.toContain(commentFirst(0));
     } else {
       expect(text).not.toContain(DESCRIPTION_FINAL);
     }
@@ -780,6 +795,7 @@ describe('native edit save and cancel keep expansion', () => {
       },
     });
     try {
+      await tui.press('\r');
       expect(tui.frame()).toContain('description line 10');
       await tui.press('e');
       expect(tui.frame()).toContain('Edit ticket');

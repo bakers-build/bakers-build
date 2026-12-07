@@ -1,7 +1,7 @@
 import { pipeReport } from '../pipe-report.js';
 // Whole-ticket pipe fixtures exercise the kernel composer. The ticket page
 // prints as the web places it: State, the canvas zones in order (Description,
-// Acceptance criteria, Runs, Documents, Comments), then the Details groups;
+// Acceptance criteria, Runs, Documents), then the Details groups;
 // the Runs tab adds its own block. Body rows are unchanged by that move.
 // Compact views and individual addon reports remain single-screen checks.
 
@@ -419,19 +419,6 @@ const RICH = [
   '#4600 — review — — just now',
   '#4599 — coding — — just now',
   '',
-  'Acceptance · — · just now',
-  'Second comment body',
-  '',
-  'acceptance · — · just now',
-  'Second comment body',
-  '',
-  'qualification · cw · just now',
-  'First comment line A',
-  'First comment line B',
-  '',
-  'comment · — · —',
-  'No comment content.',
-  '',
   'Reviews',
   'reviews: none',
   '',
@@ -660,8 +647,8 @@ const LADDER_RAW = [
  *
  * The facts worth reading off it: the Summary document is `summary-newer`
  * (`drupal_internal__id` 22 beat 21 on an identical `created`) and NOT
- * `handoff-newest`, the newest comment by fourteen hours; the Comments zone
- * lists the handoff but no summary, as the web's does; and `blocked by` names
+ * `handoff-newest`, the newest comment by fourteen hours; the handoff has no
+ * document tab, so it does not print; and `blocked by` names
  * one identity per blocker, the raw uuid where the include is missing.
  */
 const FILLED = [
@@ -680,9 +667,6 @@ const FILLED = [
   'Summary · cw · just now',
   'NEWER summary body.',
   'A second line of it.',
-  '',
-  'handoff · cw · just now',
-  'A handoff newer than both summaries.',
   '',
   'Reviews',
   'reviews: none',
@@ -969,15 +953,6 @@ const TYPED_SPEC_PLAN = [
   '',
   'Plan · cw · just now',
   'NEWER PLAN body.',
-  '',
-  'plan · cw · just now',
-  'NEWER PLAN body.',
-  '',
-  'spec · cw · just now',
-  'NEWER SPEC body.',
-  '',
-  'spec · cw · just now',
-  'OLDER SPEC',
   '',
   'Reviews',
   'reviews: none',

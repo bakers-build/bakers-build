@@ -92,24 +92,20 @@ describe('TicketDetailScreen interaction ownership', () => {
     expect(after.selectedKey).toBe(after.model.selectableKeys[0]);
   });
 
-  it('opens Overview with the description already expanded, and re-seeds per ticket', () => {
+  it('opens Overview with the description collapsed, and re-seeds per ticket', () => {
     const screen = new TicketDetailScreen();
     const ctx = context();
     screen.enter(ctx);
 
-    expect(expandedKeysOf(screen, ctx)).toEqual(['section:Description']);
-
-    // Collapse, then expand again: the seed is a starting point, not a lock.
-    screen.activate(0, ctx);
     expect(expandedKeysOf(screen, ctx)).toEqual([]);
+
+    // Enter opens the description in full.
     screen.activate(0, ctx);
     expect(expandedKeysOf(screen, ctx)).toEqual(['section:Description']);
 
     // A different ticket re-seeds: the controller keys its initialisation on
-    // the document id, so a collapse the operator made on one ticket does not
-    // travel to the next one they open.
-    screen.activate(0, ctx);
-    expect(expandedKeysOf(screen, ctx)).toEqual([]);
+    // the document id, so an expansion the operator made on one ticket does
+    // not travel to the next one they open.
     const other: TicketDetailDocument = {
       data: {
         type: 'bb_ticket--bb_ticket',
@@ -129,7 +125,7 @@ describe('TicketDetailScreen interaction ownership', () => {
       }),
     };
     screen.enter(otherCtx);
-    expect(expandedKeysOf(screen, otherCtx)).toEqual(['section:Description']);
+    expect(expandedKeysOf(screen, otherCtx)).toEqual([]);
   });
 
   // BB-346 R1 — the Tab key belongs to the kernel now. A screen that still

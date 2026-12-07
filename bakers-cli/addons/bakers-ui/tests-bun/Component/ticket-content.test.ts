@@ -413,7 +413,7 @@ describe('TicketContent', () => {
     ]);
   });
 
-  it('keeps feat/a_b_c literal in the Code group and comment metadata', async () => {
+  it('keeps feat/a_b_c literal in the Code group and document metadata', async () => {
     const doc = document({}, [
       comment({
         id: 'c-1',
@@ -422,7 +422,7 @@ describe('TicketContent', () => {
         body: 'Looks good.',
       }),
     ]);
-    const painted = await paintPage(doc, new Set(['comment:c-1']), 80, 100);
+    const painted = await paintPage(doc, new Set(['document:review']), 80, 100);
     expect(painted.frame).toContain('feat/a_b_c');
     expect(painted.frame).not.toContain('feat/a c');
     expect(painted.frame).toContain('Looks good.');
@@ -488,24 +488,29 @@ describe('TicketContent', () => {
     }
   });
 
-  it('shows the empty description, comments and comment-body copy', async () => {
+  it('shows the empty description and blank-document copy, and no Comments zone', async () => {
     const emptyDescription = await paintPage(
       document({ description: { value: '' } }),
       new Set(['section:Description']),
     );
     expect(emptyDescription.frame).toContain('No description.');
 
-    const comments = await paintPage(document(), undefined, 80, 60);
-    expect(comments.frame).toContain('Comments');
-    expect(comments.frame).toContain('No comments.');
-
-    const blank = await paintPage(
-      document({}, [comment({ id: 'blank', type: 'note', body: '   \n' })]),
-      new Set(['comment:blank']),
+    const page = await paintPage(
+      document({}, [comment({ id: 'n', type: 'note', body: 'A NOTE' })]),
+      undefined,
       80,
       60,
     );
-    expect(blank.frame).toContain('No comment content.');
+    expect(page.frame).not.toContain('Comments');
+    expect(page.frame).not.toContain('A NOTE');
+
+    const blank = await paintPage(
+      document({}, [comment({ id: 'blank', type: 'plan', body: '   \n' })]),
+      new Set(['document:plan']),
+      80,
+      60,
+    );
+    expect(blank.frame).toContain('No content.');
   });
 
   it('omits the Documents zone when the ticket has no document', async () => {
@@ -557,7 +562,7 @@ describe('TicketContent', () => {
     const token = 'W'.repeat(48);
     const doc = document({ description: { value: token } });
     const model = ticketContentModel(doc, labels, NOW);
-    const expanded = initialExpandedKeys(model);
+    const expanded = new Set(['section:Description']);
     const tree = () =>
       content({
         model,

@@ -254,7 +254,7 @@ describe('deferred loads keep the visible ticket', () => {
 });
 
 describe('selection survives a document that drops its entry', () => {
-  const withComments = (ids: readonly string[]): TicketDetailDocument => ({
+  const withDocuments = (ids: readonly string[]): TicketDetailDocument => ({
     data: {
       type: 'bb_ticket--bb_ticket',
       id: 'alpha',
@@ -264,7 +264,7 @@ describe('selection survives a document that drops its entry', () => {
       type: 'bb_comment--bb_comment',
       id,
       attributes: {
-        bb_comment_type: 'comment',
+        bb_comment_type: id,
         author_name: id,
         created: `2026-07-0${index + 1}T10:00:00Z`,
         drupal_internal__id: index + 1,
@@ -273,15 +273,15 @@ describe('selection survives a document that drops its entry', () => {
     })),
   });
 
-  it('clamps the selection to a remaining comment and keeps it usable', async () => {
+  it('clamps the selection to a remaining document and keeps it usable', async () => {
     const client = deferredClient();
     const screen = new TicketDetailScreen();
     const context = contextFor('alpha', { services: { client } });
     screen.enter(context);
-    await client.resolve('alpha', withComments(['c1', 'c2', 'c3']));
+    await client.resolve('alpha', withDocuments(['summary', 'plan', 'test']));
     await vi.waitFor(() => expect(screen.state).toBe('ready'));
     const keys = screen.contentProps(context).model.selectableKeys;
-    const last = keys.findLastIndex((key) => key.startsWith('comment:'));
+    const last = keys.findLastIndex((key) => key.startsWith('document:'));
     expect(screen.select(last, context)).toBe(true);
     const removed = screen.contentProps(context).selectedKey;
     expect(removed).toBe(keys[last]);
@@ -289,8 +289,10 @@ describe('selection survives a document that drops its entry', () => {
     screen.receiveResult(
       {
         type: 'ticket-assignment-updated',
-        document: withComments(
-          ['c1', 'c2', 'c3'].filter((id) => `comment:${id}` !== removed),
+        document: withDocuments(
+          ['summary', 'plan', 'test'].filter(
+            (id) => `document:${id}` !== removed,
+          ),
         ),
       },
       context,

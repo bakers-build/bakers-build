@@ -14,7 +14,6 @@ export const TICKET_CANVAS = [
   'Acceptance criteria',
   'Runs',
   'Documents',
-  'Comments',
 ] as const;
 export type CanvasZone = (typeof TICKET_CANVAS)[number];
 
@@ -24,7 +23,6 @@ export const TICKET_DOCUMENTS = [
   { type: 'spec', label: 'Spec' },
   { type: 'plan', label: 'Plan' },
   { type: 'test', label: 'Test plan' },
-  { type: 'acceptance', label: 'Acceptance' },
   { type: 'review', label: 'Review' },
 ] as const;
 

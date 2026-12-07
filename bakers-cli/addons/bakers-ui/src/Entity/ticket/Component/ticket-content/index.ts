@@ -133,17 +133,12 @@ const visibleLines = (
 ): readonly SectionLine[] =>
   expandedKeys.has(entry.key) ? entry.expanded : entry.collapsed;
 
-// Documents and zone bodies paint emphasised; comment bodies do not.
+// Documents and zone bodies paint emphasised.
 const sectionBody = (
   id: string,
   entry: TicketContentEntry,
   expandedKeys: ReadonlySet<string>,
-): VNode =>
-  lines(
-    id,
-    visibleLines(entry, expandedKeys),
-    !entry.key.startsWith('comment:'),
-  );
+): VNode => lines(id, visibleLines(entry, expandedKeys), true);
 
 /** A body that activates its entry while collapsed, and nothing once open. */
 const entryBody = (
@@ -320,58 +315,6 @@ const documentPane = (
   );
 };
 
-const entryCard = (
-  entry: TicketContentEntry,
-  selected: boolean,
-  props: TicketContentProps,
-): VNode => {
-  const id = ticketContentRowId(entry.key);
-  return Card({
-    id,
-    width: '100%',
-    borderColor: selected ? FOREGROUND_HIGHLIGHT : BORDER,
-    children: [
-      h(
-        BoxRenderable,
-        {
-          id: `${id}-header`,
-          flexDirection: 'column',
-          width: '100%',
-          flexShrink: 0,
-          paddingBottom: 1,
-          onMouseDown: pressHandler(() =>
-            activate(entry, props.select, props.toggle),
-          ),
-        },
-        paragraphNode({
-          id: `${id}-title-text`,
-          runs: [plainRun(entry.title, BOLD)],
-          fg: FOREGROUND,
-        }),
-        ...(entry.metadata !== undefined
-          ? [
-              paragraphNode({
-                id: `${id}-metadata`,
-                runs: [plainRun(entry.metadata, DIM)],
-                fg: FOREGROUND,
-              }),
-            ]
-          : []),
-      ),
-      h(
-        BoxRenderable,
-        {
-          id: `${id}-body`,
-          flexDirection: 'column',
-          width: '100%',
-          onMouseDown: pressHandler(INERT),
-        },
-        sectionBody(`${id}-body-content`, entry, props.expandedKeys),
-      ),
-    ],
-  });
-};
-
 const properties = (
   id: string,
   items: readonly TicketProperty[],
@@ -545,7 +488,7 @@ const zoneHeading = (id: string, title: string): VNode =>
     flexShrink: 0,
   });
 
-/** One canvas zone: its entries, the Documents tabs, or the Comments cards. */
+/** One canvas zone: its entries, or the Documents tabs. */
 const zone = (
   id: string,
   item: TicketZone,
@@ -562,24 +505,6 @@ const zone = (
             documentPane(`${id}-tabs`, item.entries, props),
           ),
         ];
-  if (item.title === 'Comments')
-    return [
-      zoneHeading(`${id}-heading`, 'Comments'),
-      item.entries.length === 0
-        ? paragraphNode({
-            id: `${id}-empty`,
-            runs: [plainRun('No comments.')],
-            fg: FOREGROUND,
-            width: '100%',
-          })
-        : column(
-            `${id}-cards`,
-            { width: '100%', flexShrink: 0, gap: 1, marginTop: 1 },
-            ...item.entries.map((entry) =>
-              entryCard(entry, props.selectedKey === entry.key, props),
-            ),
-          ),
-    ];
   return zoneEntries(id, item.entries, props);
 };
 

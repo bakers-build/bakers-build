@@ -202,7 +202,7 @@ describe('BB-285 — reload keeps the ticket-detail view state (review defect)',
         type: 'bb_comment--bb_comment',
         id: `${id}-c2`,
         attributes: {
-          bb_comment_type: 'note',
+          bb_comment_type: 'spec',
           author_name: 'ana',
           created: '2026-08-02T00:00:00+00:00',
           drupal_internal__id: 2,
@@ -213,7 +213,7 @@ describe('BB-285 — reload keeps the ticket-detail view state (review defect)',
         type: 'bb_comment--bb_comment',
         id: `${id}-c1`,
         attributes: {
-          bb_comment_type: 'note',
+          bb_comment_type: 'plan',
           author_name: 'bob',
           created: '2026-08-01T00:00:00+00:00',
           drupal_internal__id: 1,
@@ -263,7 +263,7 @@ describe('BB-285 — reload keeps the ticket-detail view state (review defect)',
     await vi.waitFor(() => expect(screen.busy).toBe(false));
     screen.present(context); // the kernel's draw right after the load
 
-    // The state the review reproduced: a comment selected AND expanded.
+    // The state the review reproduced: a document selected AND expanded.
     const keys = contentOf(screen, context).model.selectableKeys;
     const index = keys.findIndex((key) =>
       expandedBody(contentOf(screen, context), key).includes('oldest body'),

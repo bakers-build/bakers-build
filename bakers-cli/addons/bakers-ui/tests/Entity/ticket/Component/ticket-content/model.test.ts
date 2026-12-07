@@ -114,13 +114,12 @@ const value = (
 ): string | undefined => items.find((item) => item.key === key)?.value;
 
 describe('the main area follows the web canvas', () => {
-  it('places Description, Acceptance criteria, Runs, Documents, Comments in that order', () => {
+  it('places Description, Acceptance criteria, Runs, Documents in that order, with no Comments zone', () => {
     expect(model(document()).zones.map((item) => item.title)).toEqual([
       'Description',
       'Acceptance criteria',
       'Runs',
       'Documents',
-      'Comments',
     ]);
   });
 
@@ -134,11 +133,43 @@ describe('the main area follows the web canvas', () => {
       'section:Acceptance criteria',
       'section:Runs',
       'document:spec',
-      // A created tie falls back to the resource id, newest first.
-      'comment:s',
-      'comment:n',
       DETAILS_KEY,
     ]);
+  });
+
+  it('renders each comment type at most once, as its newest comment', () => {
+    const doc = document({}, [
+      comment({
+        id: 'a1',
+        type: 'acceptance',
+        created: '2026-07-01T00:00:00Z',
+        body: 'acc old',
+      }),
+      comment({
+        id: 'a2',
+        type: 'acceptance',
+        created: '2026-07-02T00:00:00Z',
+        body: 'acc new',
+      }),
+      comment({
+        id: 'p1',
+        type: 'plan',
+        created: '2026-07-01T00:00:00Z',
+        body: 'plan old',
+      }),
+      comment({
+        id: 'p2',
+        type: 'plan',
+        created: '2026-07-02T00:00:00Z',
+        body: 'plan new',
+      }),
+      comment({ id: 'n', type: 'note', created: TIED, body: 'a note' }),
+    ]);
+    const bodies = model(doc).entries.flatMap((entry) => texts(entry.expanded));
+    expect(bodies.filter((line) => line === 'acc new')).toHaveLength(1);
+    expect(bodies.filter((line) => line === 'plan new')).toHaveLength(1);
+    expect(bodies).not.toContain('acc old');
+    expect(bodies).not.toContain('plan old');
   });
 
   it('keeps the full description expanded and a short extract collapsed', () => {
@@ -270,7 +301,17 @@ describe('the Documents zone follows the web document tabs', () => {
     );
   });
 
-  it('opens the description and the first document on a fresh visit', () => {
+  it('has no Acceptance tab: the Acceptance criteria zone shows it', () => {
+    const doc = document({}, [
+      comment({ id: 'a', type: 'acceptance', created: TIED, body: 'AC-1' }),
+      comment({ id: 'p', type: 'plan', created: TIED, body: 'plan' }),
+    ]);
+    expect(zone(doc, 'Documents').map((entry) => entry.title)).toEqual([
+      'Plan',
+    ]);
+  });
+
+  it('opens only the first document on a fresh visit; the description stays collapsed', () => {
     const doc = document({}, [
       comment({
         id: 's',
@@ -280,76 +321,7 @@ describe('the Documents zone follows the web document tabs', () => {
       }),
       comment({ id: 'p', type: 'plan', created: TIED, body: 'plan' }),
     ]);
-    expect([...initialExpandedKeys(model(doc))]).toEqual([
-      'section:Description',
-      'document:summary',
-    ]);
-  });
-});
-
-describe('the Comments zone', () => {
-  it('lists every comment but the summaries, newest first, ties by internal id', () => {
-    const doc = document({}, [
-      comment({
-        id: 'a',
-        type: 'note',
-        created: '2026-07-20T10:00:00Z',
-        internalId: 1,
-        body: 'A',
-      }),
-      comment({
-        id: 'b',
-        type: 'note',
-        created: TIED,
-        internalId: 2,
-        body: 'B',
-      }),
-      comment({
-        id: 'c',
-        type: 'spec',
-        created: TIED,
-        internalId: 3,
-        body: 'C',
-      }),
-      comment({
-        id: 's',
-        type: 'summary',
-        created: TIED,
-        internalId: 4,
-        body: 'S',
-      }),
-    ]);
-    expect(zone(doc, 'Comments').map((entry) => entry.key)).toEqual([
-      'comment:c',
-      'comment:b',
-      'comment:a',
-    ]);
-  });
-
-  it('keeps type as title and author · age as metadata', () => {
-    const created = '2026-07-18T20:00:00Z';
-    const [entry] = zone(
-      document({}, [
-        comment({
-          id: 'c',
-          type: 'review',
-          author: 'ann',
-          created,
-          body: 'ok',
-        }),
-      ]),
-      'Comments',
-    );
-    expect(entry?.title).toBe('review');
-    expect(entry?.metadata).toBe(`ann · ${relativeCreated(created, NOW)}`);
-  });
-
-  it('names a blank comment body', () => {
-    const [entry] = zone(
-      document({}, [comment({ id: 'c', created: TIED, body: '   \n' })]),
-      'Comments',
-    );
-    expect(texts(entry?.expanded)).toEqual(['No comment content.']);
+    expect([...initialExpandedKeys(model(doc))]).toEqual(['document:summary']);
   });
 });
 
@@ -502,32 +474,30 @@ describe('the sidebar follows the web inspector', () => {
 });
 
 describe('ticket content identity', () => {
-  const at = (id: string, day: number, internalId: number) =>
-    comment({ id, created: `2026-01-0${day}T00:00:00Z`, internalId, body: id });
+  const at = (type: string) =>
+    comment({ id: type, type, created: TIED, body: type });
 
   it('keeps the selected and expanded keys across an insertion', () => {
-    const after = model(
-      document({}, [at('new', 3, 3), at('sel', 2, 2), at('old', 1, 1)]),
-    );
-    expect(resolveSelectedKey(after.selectableKeys, 'comment:sel')).toBe(
-      'comment:sel',
+    const after = model(document({}, [at('summary'), at('plan'), at('test')]));
+    expect(resolveSelectedKey(after.selectableKeys, 'document:plan')).toBe(
+      'document:plan',
     );
     expect([
-      ...retainExpandedKeys(after.selectableKeys, new Set(['comment:sel'])),
-    ]).toEqual(['comment:sel']);
+      ...retainExpandedKeys(after.selectableKeys, new Set(['document:plan'])),
+    ]).toEqual(['document:plan']);
   });
 
   it('drops removed keys and selects the first remaining key', () => {
-    const after = model(document({}, [at('new', 3, 3), at('old', 1, 1)]));
-    expect(resolveSelectedKey(after.selectableKeys, 'comment:sel')).toBe(
+    const after = model(document({}, [at('summary'), at('test')]));
+    expect(resolveSelectedKey(after.selectableKeys, 'document:plan')).toBe(
       'section:Description',
     );
     expect([
       ...retainExpandedKeys(
         after.selectableKeys,
-        new Set(['comment:sel', 'comment:old']),
+        new Set(['document:plan', 'document:test']),
       ),
-    ]).toEqual(['comment:old']);
+    ]).toEqual(['document:test']);
   });
 
   it('encodes row ids injectively under a ticket-content prefix', () => {

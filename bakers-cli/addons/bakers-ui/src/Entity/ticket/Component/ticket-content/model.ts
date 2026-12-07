@@ -378,25 +378,6 @@ const documentEntries = (
     ];
   });
 
-/** The Comments zone: every comment except the handoff summaries. */
-const commentEntries = (
-  items: readonly CommentItem[],
-  nowSeconds: number,
-): TicketContentEntry[] =>
-  items
-    .filter((item) => item.type !== 'summary')
-    .map((item) => {
-      const blank = isBlankBody(item.bodyLines);
-      return contentEntry(
-        `comment:${item.id}`,
-        item.type,
-        true,
-        blank ? ['No comment content.'] : [],
-        blank ? ['No comment content.'] : item.bodyLines,
-        authored(item, nowSeconds),
-      );
-    });
-
 export function ticketContentModel(
   document: TicketDetailDocument,
   labels: AssignmentLabels | undefined,
@@ -430,7 +411,6 @@ export function ticketContentModel(
     ],
     Runs: () => [runsEntry(document, nowSeconds)],
     Documents: () => documentEntries(items, nowSeconds),
-    Comments: () => commentEntries(items, nowSeconds),
   };
   const zones = TICKET_CANVAS.map((title) => ({
     title,
@@ -467,15 +447,12 @@ export function retainExpandedKeys(
 }
 
 /**
- * What a fresh visit shows open: the description, and the first document
- * (the newest summary when there is one), which says where the work stands.
+ * What a fresh visit shows open: the first document (the newest summary when
+ * there is one), which says where the work stands. The description stays
+ * collapsed to its extract.
  */
 export function initialExpandedKeys(model: TicketContentModel): Set<string> {
   const firstDocument = model.zones.find((zone) => zone.title === 'Documents')
     ?.entries[0]?.key;
-  return new Set(
-    [sectionKey('Description'), firstDocument].filter(
-      (key): key is string => key !== undefined,
-    ),
-  );
+  return new Set(firstDocument === undefined ? [] : [firstDocument]);
 }

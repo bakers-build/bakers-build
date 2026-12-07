@@ -158,19 +158,21 @@ project's Overview, following the TTY.
 and declared once in `src/Entity/ticket/placement.ts`. The main column holds the
 web canvas zones in order:
 
-1. **Description** — starts expanded; collapsed it shows a short summary: leading
-   blank lines and ATX headings are skipped, then at most **5 parsed lines** and
-   `… +N more lines`.
+1. **Description** — starts collapsed to a short summary: leading blank lines and
+   ATX headings are skipped, then at most **5 parsed lines** and `… +N more lines`;
+   `Enter` opens it in full.
 2. **Acceptance criteria** — the newest comment typed `acceptance`, or
    *"No acceptance criteria."*.
 3. **Runs** — one summary line (`N runs · newest <state> (<phase>), <age>`); expanded,
    the run trail. The **Runs** tab keeps the paged, selectable run table.
 4. **Documents** — one tab per document kind the ticket has, in the web's order:
-   **Summary**, **Spec**, **Plan**, **Test plan**, **Acceptance**, **Review**. Each
-   tab is the newest comment of exactly that `bb_comment_type`; a kind the ticket
-   lacks has no tab. The first tab starts expanded.
-5. **Comments** — every comment except `summary`, newest first, as collapsible
-   cards titled with the comment type, author and age.
+   **Summary**, **Spec**, **Plan**, **Test plan**, **Review**. Each tab is the newest
+   comment of exactly that `bb_comment_type`; a kind the ticket lacks has no tab. The
+   first tab starts expanded. The newest acceptance is the zone above, so it has no
+   tab here.
+
+Each comment type appears at most once, as its newest comment. The web's Comments
+zone with every further comment has no place here.
 
 "Newest" is one total order everywhere: `created` DESC → `drupal_internal__id` DESC
 → resource id DESC, never the include's arrival order.
@@ -367,6 +369,8 @@ that is not listed here, and on a listed one that no longer exists. One line per
 `<region>:<item>`:
 
 - `tabs:runs` — the paged, selectable run table needs the full body height; the Overview's Runs zone keeps the summary and the trail.
+- `canvas:comments` — the page shows only the newest comment per type; the full comment history stays on the web.
+- `documents:acceptance` — the Acceptance criteria zone already shows the newest acceptance; a tab would repeat it.
 - `tabs:addons` — addon tabs are the TUI's extension point; the web has no slot for them.
 - `inspector:billing` — the CLI is not served the billing account; reading it would be a new public API.
 - `inspector:relations` — links, sub-tickets and referenced tickets have no place on the web inspector; they follow its groups.

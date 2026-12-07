@@ -76,9 +76,9 @@ const ticketDoc = {
 const TICKET_WITH_COMMENTS = 'ffffffff-0000-0000-0000-000000000003';
 
 // Ascending `created`, exactly the order the control plane sends
-// (`CommentsItemList`: `created ASC, id ASC`). The TUI must invert it. Each body
-// has TWO lines: line 1 is the collapsed header's preview, line 2 is visible
-// only while the entry is expanded — so a caret and a body are separable.
+// (`CommentsItemList`: `created ASC, id ASC`). The TUI must invert it. The spec
+// body runs past the five-line extract, so its last line shows only while the
+// document is open.
 const ticketWithCommentsDoc = {
   data: {
     id: TICKET_WITH_COMMENTS,
@@ -112,7 +112,17 @@ const ticketWithCommentsDoc = {
         author_name: 'cw',
         created: '2026-07-21T10:00:00+00:00',
         drupal_internal__id: 1138,
-        body: { value: 'NEWEST-PREVIEW\nNEWEST-BODY-DETAIL' },
+        body: {
+          value: [
+            'NEWEST-PREVIEW',
+            'spec line 1',
+            'spec line 2',
+            'spec line 3',
+            'spec line 4',
+            'spec line 5',
+            'NEWEST-BODY-DETAIL',
+          ].join('\n'),
+        },,
       },
     },
   ],
@@ -722,87 +732,56 @@ describe('a deep-linked screen is not a dead end (Decision 7)', () => {
   });
 });
 
-// BB-240 — the Comments tab lists comments newest-first and opens with the
-// newest one expanded. Driven through the REAL kernel: `runTicketTui` over the
-// OpenTUI test renderer, real keystrokes through `mockInput`, and the CURRENT
-// SCREEN read back out of the render buffer — the same layer a human sees.
+// The ticket page shows each comment type once, as its newest comment: the
+// spec is the Documents zone's Spec tab, the older qualification has no place.
+// Driven through the REAL kernel: `runTicketTui` over the OpenTUI test
+// renderer, real keystrokes through `mockInput`, and the CURRENT SCREEN read
+// back out of the render buffer — the same layer a human sees.
 
 /**
- * The frame indexes of the comment header rows — the only rows with a caret.
+ * Boot the comment-bearing ticket with a TTY and select its Spec document.
  *
- * BB-326 splits the old `caretRows` in two, because the highlight is no
- * longer IN the row: `styleVisibleLines`' `ANSI.inverse` is an attribute on the
- * cells now, and `captureSpans().lines` is indexed by frame row. So the text
- * assertions keep reading rows, and the selection assertions read the same
- * index out of the span capture ({@link caretRowIsSelected}).
+ * The Overview's entries run Description, Acceptance criteria, Runs, then the
+ * Spec document: three steps down reach it.
  */
-const caretRowIndexes = (tui: BootedTui): number[] =>
-  rowsOf(tui).flatMap((row, index) =>
-    row.includes('▾') || row.includes('▸') ? [index] : [],
-  );
-
-/** The comment header rows of the current frame — the only rows with a caret. */
-const _caretRows = (tui: BootedTui): string[] => {
-  const rows = rowsOf(tui);
-  return caretRowIndexes(tui).map((index) => rows[index] ?? '');
-};
-
-/** Is the nth comment header the highlighted one? (R2 — the SELECTION.) */
-const _caretRowIsSelected = (tui: BootedTui, nth: number): boolean => {
-  const index = caretRowIndexes(tui)[nth];
-  if (index === undefined) return false;
-  return hasActiveSelection(tui.captureSpans().lines[index]);
-};
-
-/**
- * Boot the comment-bearing ticket with a TTY and select its newest comment.
- *
- * The Overview's entries run Description, Acceptance criteria, Runs, the Spec
- * document, then the Comments cards: four steps down reach the newest card.
- */
-async function bootCommentsTab(): Promise<Tty> {
+async function bootSpecDocument(): Promise<Tty> {
   const tui = await bootTty({
     screen: 'ticket',
     ticketId: TICKET_WITH_COMMENTS,
     view: 'full',
   });
-  for (let step = 0; step < 4; step += 1) await tui.press('j');
+  for (let step = 0; step < 3; step += 1) await tui.press('j');
   return tui;
 }
 
-/**
- * How often `text` is on screen. The newest comment is a `spec`, so its body
- * shows once in the open Documents tab whatever its card does.
- */
+/** How often `text` is on screen. */
 const seen = (tui: BootedTui, text: string): number =>
   frameOf(tui).split(text).length - 1;
 
-const typeRowIndex = (tui: BootedTui, type: string): number =>
-  rowsOf(tui).findIndex((row) => row.includes(type));
+const rowIndexOf = (tui: BootedTui, text: string): number =>
+  rowsOf(tui).findIndex((row) => row.includes(text));
 
-describe('BB-240 — comments newest first, collapsed', () => {
-  it('the Comments zone lists the newest comment first, every card collapsed', async () => {
-    const tui = await bootCommentsTab();
+describe('each comment type once, as its newest comment', () => {
+  it('shows the newest spec as an open document and the qualification nowhere', async () => {
+    const tui = await bootSpecDocument();
 
-    const rows = rowsOf(tui);
-    const newest = rows.findIndex((row) => row.includes('│ spec'));
-    const oldest = rows.findIndex((row) => row.includes('│ qualification'));
-    expect(newest, 'the newest card is drawn').toBeGreaterThan(-1);
-    expect(newest, 'above the older one').toBeLessThan(oldest);
-    expect(seen(tui, 'NEWEST-BODY-DETAIL'), 'only the Spec document').toBe(1);
+    expect(
+      seen(tui, 'NEWEST-BODY-DETAIL'),
+      'the Spec document starts open',
+    ).toBe(1);
+    await scrollToEnd(tui);
+    expect(frameOf(tui)).not.toContain('OLDEST-PREVIEW');
     expect(frameOf(tui)).not.toContain('OLDEST-BODY-DETAIL');
 
     await quit(tui);
   });
 
-  it('Enter expands the selected newest comment and Enter again collapses it', async () => {
-    const tui = await bootCommentsTab();
+  it('Enter collapses the selected document and Enter again opens it', async () => {
+    const tui = await bootSpecDocument();
 
     await tui.press('\r');
-    expect(
-      seen(tui, 'NEWEST-BODY-DETAIL'),
-      'Enter acts on the newest card',
-    ).toBe(2);
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(0);
+    expect(seen(tui, 'NEWEST-PREVIEW'), 'the extract stays').toBe(1);
 
     await tui.press('\r');
     expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
@@ -810,35 +789,15 @@ describe('BB-240 — comments newest first, collapsed', () => {
     await quit(tui);
   });
 
-  it('Enter on an older comment expands it independently of the newest', async () => {
-    const tui = await bootCommentsTab();
-
-    await tui.press('j');
-    await tui.press('\r');
-
-    expect(seen(tui, 'NEWEST-BODY-DETAIL'), 'the newest card stays shut').toBe(
-      1,
-    );
-    // The opened card's body runs below the window; the kernel shows its header.
-    await scrollToEnd(tui);
-    expect(frameOf(tui)).toContain('OLDEST-BODY-DETAIL');
-
-    await quit(tui);
-  });
-
-  it('the non-TTY render lists comments newest first', async () => {
-    // AC-8 — `detailLines` through its real caller (`tui-kernel.ts:147`), i.e.
-    // what `bakers ui BB-240 | cat` prints.
+  it('the non-TTY render prints the newest spec once and no qualification', async () => {
+    // What `bakers ui BB-240 | cat` prints.
     const { text } = await bootNonTty({
       screen: 'ticket',
       ticketId: TICKET_WITH_COMMENTS,
       view: 'full',
     });
-    const newest = text.indexOf('NEWEST-PREVIEW');
-    const oldest = text.indexOf('OLDEST-PREVIEW');
-    expect(newest, 'the newest comment is printed').toBeGreaterThan(-1);
-    expect(oldest, 'the oldest comment is printed').toBeGreaterThan(-1);
-    expect(newest).toBeLessThan(oldest);
+    expect(text.split('NEWEST-BODY-DETAIL').length - 1).toBe(1);
+    expect(text).not.toContain('OLDEST-PREVIEW');
   });
 });
 
@@ -1493,19 +1452,12 @@ describe('BB-241 — a left click selects the row it landed on (AC-4)', () => {
     await quit(tui);
   });
 
-  it('a click on a comment header selects that comment; a click on its body is inert', async () => {
-    const tui = await bootCommentsTab();
-    const oldest = typeRowIndex(tui, '│ qualification');
-    expect(oldest).toBeGreaterThan(-1);
-    await click(tui, oldest + 1);
+  it('a click on an open document body is inert', async () => {
+    const tui = await bootSpecDocument();
     expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
-    await scrollToEnd(tui);
-    expect(frameOf(tui)).toContain('OLDEST-BODY-DETAIL');
 
     const before = styledFrame(tui);
-    const body = rowsOf(tui).findIndex((row) =>
-      row.includes('OLDEST-BODY-DETAIL'),
-    );
+    const body = rowIndexOf(tui, 'NEWEST-BODY-DETAIL');
     expect(body).toBeGreaterThan(-1);
     await click(tui, body + 1);
     expect(styledFrame(tui), 'a body row selects nothing').toBe(before);
@@ -1540,13 +1492,14 @@ describe('BB-241 — a click on the selected row activates it (AC-5, R2)', () =>
   });
 
   it('one click fires the action exactly once', async () => {
-    const tui = await bootCommentsTab();
+    const tui = await bootSpecDocument();
     expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
-    const newest = typeRowIndex(tui, '│ spec');
-    expect(newest).toBeGreaterThan(-1);
-    await click(tui, newest + 1);
-    // Twice would toggle the card shut again: one card body more, exactly.
-    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(2);
+    const tab = rowIndexOf(tui, '[Spec]');
+    expect(tab).toBeGreaterThan(-1);
+    const col = (rowsOf(tui)[tab] ?? '').indexOf('[Spec]') + 2;
+    await click(tui, tab + 1, col);
+    // A click on the open tab collapses it; twice would open it again.
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(0);
 
     await quit(tui);
   });
@@ -1781,21 +1734,19 @@ describe('BB-241 — keyboard navigation is unchanged on every list screen (AC-8
     await quit(tui);
   });
 
-  it('Comments zone: the arrow keys move the selection and Enter toggles', async () => {
-    const tui = await bootCommentsTab();
-    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
-    expect(frameOf(tui)).not.toContain('OLDEST-BODY-DETAIL');
-
-    await tui.press('\x1b[B');
-    await tui.press('\r');
+  it('Overview: the arrow keys move the selection and Enter toggles', async () => {
+    const tui = await bootSpecDocument();
     expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
 
+    // Up to Runs, which has nothing to expand: the document stays open.
     await tui.press('\x1b[A');
     await tui.press('\r');
-    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(2);
-    // Both cards are open now; the older one's body runs below the window.
-    await scrollToEnd(tui);
-    expect(frameOf(tui)).toContain('OLDEST-BODY-DETAIL');
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
+
+    // Back down to the Spec document: Enter collapses it.
+    await tui.press('\x1b[B');
+    await tui.press('\r');
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(0);
 
     await quit(tui);
   });
