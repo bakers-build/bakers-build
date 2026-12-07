@@ -25,6 +25,7 @@ ends the run as a technical problem.
 | review | publishes the verdict; `Not OK` that coding can fix transitions to `working`; `OK` merges, except with a planned risky change: then it stops with one question that names the confirming person and asks them to confirm the verdict |
 
 The **acceptance** is one question for a non-technical reader: only what changed and how to try it
-at exactly one URL, the tunnel link from [preview links](../bb-workflow/references/preview-links.md)
-or, if nothing runs, the merge request. An explicit acceptance in a comment newer than the question
-passes `result`; work requested changes and ask again.
+at exactly one URL, the entry point or tunnel link from
+[preview links](../bb-workflow/references/preview-links.md) or, if nothing runs, the merge request.
+An explicit acceptance in a comment newer than the question passes `result`; work requested
+changes and ask again.
