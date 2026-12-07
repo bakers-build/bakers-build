@@ -538,9 +538,6 @@ config:
       # The conductor detail's Overview body (BB-619); its display ships in
       # `recipes/bakers/config/`, so it needs no entry here.
       - core.entity_view_mode.bb_conductor.full
-      # The pending invitation's detail; its display ships in
-      # `recipes/bakers/config/`.
-      - core.entity_view_mode.bb_invite.full
       # The machine detail's Overview body (BB-619); its display ships in
       # `recipes/bakers/config/`, so it needs no entry here.
       - core.entity_view_mode.bb_machine.full

@@ -305,23 +305,22 @@ final class WorkspaceInvite {
   }
 
   /**
-   * List items for pending invitations; an invitation's detail reads them too.
+   * List items for pending invitations.
    *
    * @param array<int, \Drupal\bb_core\Entity\BbInvite> $invites
    *   The invitations.
    * @param bool $may_write
-   *   Whether the acting account may revoke them from the row.
+   *   Whether the acting account may revoke them.
    *
    * @return array{items: array<int, array<string, mixed>>, controls: array<int, array<string, array<string, mixed>>>}
    *   The same shape MemberItemBuilder::items() returns.
-   *
-   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  public function inviteItems(array $invites, bool $may_write = FALSE): array {
+  public function inviteItems(array $invites, bool $may_write): array {
     $items = [];
     $controls = [];
     foreach (array_values($invites) as $index => $invite) {
       $mail = $invite->getEmail();
+      $expired = $this->isExpired($invite);
       $cells = [
         // No account yet: a neutral mark keeps the row aligned with members.
         'mark' => [
@@ -336,7 +335,7 @@ final class WorkspaceInvite {
         'role' => ['kind' => 'badge', 'label' => $this->roleLabel($invite), 'tone' => 'neutral'],
         'team' => ['kind' => 'text', 'value' => $this->teamLabel($invite)],
         // A row of the roster: its status, where a member's says Joined.
-        'joined' => ['kind' => 'badge', 'suffix' => $this->date->date($invite->getCreatedTime())] + ($this->isExpired($invite)
+        'joined' => ['kind' => 'badge', 'suffix' => $this->date->date($invite->getCreatedTime())] + ($expired
           ? ['label' => (string) $this->t('Expired'), 'tone' => 'critical']
           : ['label' => (string) $this->t('Invited'), 'tone' => 'neutral']),
       ];

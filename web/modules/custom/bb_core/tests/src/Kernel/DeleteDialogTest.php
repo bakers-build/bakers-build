@@ -12,7 +12,6 @@ use Drupal\Core\Template\Attribute;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\views\Entity\View;
 use Drupal\bb_core\Entity\BbInvite;
-use Drupal\bb_core\Plugin\UiPatterns\Source\BbInviteActionsSource;
 use Drupal\bb_core\Form\BbContentEntityFormBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -355,7 +354,7 @@ final class DeleteDialogTest extends KernelTestBase {
   }
 
   /**
-   * The invitation detail's Revoke opens the overlay.
+   * An invitation row.s Revoke opens the overlay.
    */
   public function testInviteRevokeOpensTheOverlay(): void {
     $invite = $this->createEntity('bb_invite', [
@@ -365,7 +364,7 @@ final class DeleteDialogTest extends KernelTestBase {
     self::assertInstanceOf(BbInvite::class, $invite);
     $this->openScreenUnder();
 
-    $remove = BbInviteActionsSource::revokeButton($invite);
+    $remove = $this->container->get('bb_core.workspace_invite')->inviteItems([$invite], TRUE)['controls'][0]['remove'];
 
     self::assertSame($invite->toUrl('delete-form')->toString(), $remove['#props']['href']);
     $this->assertOpensOverlay($invite->toUrl('delete-form')->toString(), $remove['#props']['attributes']->toArray());
@@ -389,21 +388,6 @@ final class DeleteDialogTest extends KernelTestBase {
     self::assertSame('closest [data-dialog]', $response->headers->get('HX-Retarget'));
     self::assertSame('delete', $response->headers->get('HX-Reswap'));
     self::assertStringContainsString('bakers.members.changed', (string) $response->headers->get('HX-Trigger'));
-  }
-
-  /**
-   * A revoke confirmed in the dialog over its own page goes on to Members.
-   */
-  public function testInviteRevokeInDialogReturnsToMembers(): void {
-    $invite = $this->createEntity('bb_invite', [
-      'email' => 'invitee@example.com',
-      'workspace_id' => $this->fixture('a', 'bb_workspace')->id(),
-    ]);
-
-    $response = $this->confirmInDialog($invite, $invite->toUrl()->toString());
-
-    self::assertNull($this->reload($invite), 'the invitation is revoked');
-    self::assertStringContainsString('/settings/members', (string) $response->headers->get('HX-Location'), 'back to the roster');
   }
 
   /**

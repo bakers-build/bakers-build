@@ -139,10 +139,9 @@ profiles) keep their admin pages, reachable by URL and never from the rail.
 
 ## Entity types with no nav home of their own
 
-- An invitation
-  (`entity.bb_invite.canonical`, `/{ws}/invite/{id}`) and a billing account
-  (`entity.bb_track_account.canonical`, `/{ws}/project/{id}/accounts/{id}`)
-  are opened from their Members or Billing row, under the list's own gate.
+- A billing account (`entity.bb_track_account.canonical`,
+  `/{ws}/project/{id}/accounts/{id}`) is opened from its Billing row, under
+  the list's own gate.
 - A ticket trigger (`entity.bb_ticket_trigger.canonical`,
   `/{ws}/ticket-template/{id}/trigger/{id}`) is opened from its Triggers row,
   under the entity's own view access.
