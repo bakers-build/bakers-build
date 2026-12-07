@@ -9,6 +9,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\UserInterface;
+use Drupal\views\Plugin\views\filter\InOperator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -156,9 +157,9 @@ final class ProjectsOverviewZoneTest extends KernelTestBase {
     self::assertCount(1, $zone);
     // Each row links its name to the project; the first row is the newest.
     $links = [];
-    foreach ($zone->filter('[data-list-item] a') as $a) {
-      $links[trim($a->textContent)] ??= $a->getAttribute('href');
-    }
+    $zone->filter('[data-list-item] a')->each(static function (Crawler $a) use (&$links): void {
+      $links[trim($a->text())] ??= $a->attr('href');
+    });
     $names = array_values(array_filter(array_keys($links), static fn (string $text): bool => str_starts_with($text, 'Project ')));
     self::assertSame(['Project 6', 'Project 5', 'Project 4', 'Project 3', 'Project 2'], $names);
     self::assertSame($this->entities['p6']->toUrl()->toString(), $links['Project 6']);
@@ -168,7 +169,7 @@ final class ProjectsOverviewZoneTest extends KernelTestBase {
     $more = $zone->filter('a')->reduce(static fn (Crawler $a): bool => trim($a->text()) === 'All projects');
     self::assertCount(1, $more, 'More than five: a link to the tab.');
     self::assertStringEndsWith(
-      "/acme/{$this->segment($type)}/{$this->entities[$name]->id()}/projects",
+      '/acme/' . $this->segment($type) . '/' . $this->entities[$name]->id() . '/projects',
       (string) $more->attr('href'),
     );
   }
@@ -206,7 +207,7 @@ final class ProjectsOverviewZoneTest extends KernelTestBase {
   public function testTabListsAllReadableProjects(string $type, string $name): void {
     $display = $type === 'bb_group' ? 'group_projects_page' : 'team_projects_page';
     $route = $this->container->get('router.route_provider')->getRouteByName("view.projects.$display");
-    self::assertSame("/_workspace/{bb_workspace}/{$this->segment($type)}/{{$type}}/projects", $route->getPath());
+    self::assertSame('/_workspace/{bb_workspace}/' . $this->segment($type) . "/{{$type}}/projects", $route->getPath());
 
     $ids = $this->viewResultIds('projects', ['acme', (string) $this->entities[$name]->id()], $display);
     $expected = array_map(fn (int $n): string => (string) $this->entities["p$n"]->id(), range(1, 6));
@@ -230,6 +231,92 @@ final class ProjectsOverviewZoneTest extends KernelTestBase {
   }
 
   /**
+   * The Projects list narrows by group and by team, OR within, AND across.
+   */
+  public function testListFiltersByGroupAndTeam(): void {
+    $id = fn (string $name): string => (string) $this->entities[$name]->id();
+    $six = array_map(fn (int $n): string => $id("p$n"), range(1, 6));
+
+    self::assertEqualsCanonicalizing($six, $this->listed(['group' => [$id('group')]]));
+    self::assertEqualsCanonicalizing([$id('foreign')], $this->listed(['team' => [$id('other_team')]]));
+    self::assertEqualsCanonicalizing(
+      [...$six, $id('foreign')],
+      $this->listed(['team' => [$id('team'), $id('other_team')]]),
+    );
+    self::assertSame([], $this->listed(['group' => [$id('group')], 'team' => [$id('other_team')]]));
+  }
+
+  /**
+   * A project in two chosen teams is listed once.
+   */
+  public function testTeamFilterListsEachProjectOnce(): void {
+    $outside = $this->create('outside', 'bb_project', [
+      'name' => 'Outside',
+      'key' => 'OUT',
+      'group_id' => $this->entities['other_group']->id(),
+      'teams' => [$this->entities['empty_team']->id()],
+    ]);
+    $both = [(string) $this->entities['team']->id(), (string) $this->entities['other_team']->id()];
+    $this->entities['p1']->set('teams', $both)->save();
+
+    $ids = $this->listed(['team' => $both]);
+
+    self::assertSame(array_unique($ids), $ids);
+    self::assertCount(7, $ids);
+    self::assertNotContains((string) $outside->id(), $ids, 'The filter applies.');
+  }
+
+  /**
+   * The options are this workspace's groups and teams by name; others refused.
+   */
+  public function testFilterOptionsStayInTheWorkspace(): void {
+    $beta = $this->create('beta', 'bb_workspace', ['name' => 'Beta', 'slug' => 'beta']);
+    $beta_group = $this->create('beta_group', 'bb_group', ['name' => 'Beta group', 'workspace_id' => $beta->id()]);
+    $this->create('beta_team', 'bb_team', ['name' => 'Beta crew', 'workspace_id' => $beta->id()]);
+
+    $view = $this->container->get('entity_type.manager')->getStorage('view')->load('projects')->getExecutable();
+    $view->setDisplay('workspace_list');
+    $view->setArguments(['acme']);
+    $view->initHandlers();
+    foreach ([
+      'group_id' => ['Empty', 'Other', 'Platform'],
+      'teams_target_id' => ['Crew', 'Empty crew', 'Other crew'],
+    ] as $filter => $names) {
+      self::assertInstanceOf(InOperator::class, $view->filter[$filter]);
+      self::assertSame($names, array_values(array_map('strval', $view->filter[$filter]->getValueOptions())));
+    }
+
+    self::assertSame(
+      [],
+      $this->listed(['group' => [(string) $beta_group->id()]]),
+      'Another workspace\'s group lists nothing.',
+    );
+  }
+
+  /**
+   * The workspace Projects list rows for some exposed input.
+   *
+   * @param array<string, array<int, string>> $input
+   *   The exposed filter input.
+   *
+   * @return array<int, string>
+   *   The listed project ids.
+   */
+  private function listed(array $input = []): array {
+    // Multi-value input arrives as the query string, as on a real request.
+    $request = Request::create('/acme/projects', 'GET', $input);
+    $request->setSession(new Session(new MockArraySessionStorage()));
+    $stack = $this->container->get('request_stack');
+    $stack->push($request);
+    try {
+      return $this->viewResultIds('projects', ['acme'], 'workspace_list');
+    }
+    finally {
+      $stack->pop();
+    }
+  }
+
+  /**
    * The URL segment of the entity type.
    */
   private function segment(string $type): string {
@@ -242,13 +329,14 @@ final class ProjectsOverviewZoneTest extends KernelTestBase {
   private function renderFull(string $type, string $name): string {
     $entity = $this->entities[$name];
     $workspace = $this->entities['workspace'];
-    $request = Request::create("/acme/{$this->segment($type)}/{$entity->id()}");
+    $request = Request::create('/acme/' . $this->segment($type) . '/' . $entity->id());
     $route = $this->container->get('router.route_provider')->getRouteByName("entity.$type.canonical");
     $request->attributes->set(RouteObjectInterface::ROUTE_NAME, "entity.$type.canonical");
     $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, $route);
     $request->attributes->set('bb_workspace', $workspace);
     $request->attributes->set($type, $entity);
-    $request->attributes->set('_raw_variables', new ParameterBag(['bb_workspace' => 'acme', $type => (string) $entity->id()]));
+    $raw = ['bb_workspace' => 'acme', $type => (string) $entity->id()];
+    $request->attributes->set('_raw_variables', new ParameterBag($raw));
     $request->setSession(new Session(new MockArraySessionStorage()));
     $this->container->get('request_stack')->push($request);
 

@@ -106,10 +106,10 @@ final class TeamActivityFeedTest extends KernelTestBase {
   }
 
   /**
-   * The detail page: activities beside the Identity and Projects cards.
+   * The detail page: activities beside the Identity card.
    *
-   * Projects is the computed inverse of `bb_project.teams`, so the fixture
-   * project assigned to this team is listed by name.
+   * The team's projects are a views block in `main` this test does not
+   * install (ProjectsOverviewZoneTest covers it); the inspector lists none.
    */
   public function testFullViewModeRendersTheFeedAndCards(): void {
     $html = $this->renderFull();
@@ -117,11 +117,10 @@ final class TeamActivityFeedTest extends KernelTestBase {
     self::assertStringContainsString('data-component-id="bb_theme:canvas"', $html);
     self::assertStringContainsString('Activities', $html);
     self::assertStringContainsString('Identity', $html);
-    self::assertStringContainsString('Projects', $html);
-    self::assertStringContainsString(
+    self::assertStringNotContainsString(
       'bakers.build Platform',
       $html,
-      'The projects relation is bound: the fixture project name reaches the markup.',
+      'The inspector no longer lists the team\'s projects.',
     );
     self::assertStringNotContainsString('data-component-id="bb_theme:option_picker"', $html, 'No hardcoded picker remains.');
   }

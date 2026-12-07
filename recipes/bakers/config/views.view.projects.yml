@@ -405,7 +405,7 @@ display:
         options:
           query_comment: ''
           disable_sql_rewrite: false
-          distinct: false
+          distinct: true
           replica: false
           query_tags: {  }
       relationships:
@@ -522,6 +522,19 @@ display:
                 collapsible_label: 'Sort options'
                 is_secondary: false
                 no_reset: false
+            filter:
+              group_id:
+                plugin_id: bb_option_picker
+                clear_label: 'Any group'
+                icon: ''
+                variant: field
+                searchable: false
+              teams_target_id:
+                plugin_id: bb_option_picker
+                clear_label: 'Any team'
+                icon: ''
+                variant: field
+                searchable: false
       empty:
         bb_empty:
           id: bb_empty
@@ -613,6 +626,88 @@ display:
           fields:
             name: name
             key: key
+        group_id:
+          id: group_id
+          table: bb_project
+          field: group_id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_project
+          entity_field: group_id
+          plugin_id: bb_workspace_entity
+          operator: in
+          value: {  }
+          group: 1
+          exposed: true
+          expose:
+            operator_id: group_id_op
+            label: Group
+            description: ''
+            use_operator: false
+            operator: group_id_op
+            operator_limit_selection: false
+            operator_list: {  }
+            identifier: group
+            required: false
+            remember: false
+            multiple: true
+            remember_roles:
+              authenticated: authenticated
+            reduce: false
+          is_grouped: false
+          group_info:
+            label: ''
+            description: ''
+            identifier: ''
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {  }
+            group_items: {  }
+        teams_target_id:
+          id: teams_target_id
+          table: bb_project__teams
+          field: teams_target_id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_project
+          entity_field: teams
+          plugin_id: bb_workspace_entity
+          operator: in
+          value: {  }
+          group: 1
+          exposed: true
+          expose:
+            operator_id: teams_target_id_op
+            label: Team
+            description: ''
+            use_operator: false
+            operator: teams_target_id_op
+            operator_limit_selection: false
+            operator_list: {  }
+            identifier: team
+            required: false
+            remember: false
+            multiple: true
+            remember_roles:
+              authenticated: authenticated
+            reduce: false
+          is_grouped: false
+          group_info:
+            label: ''
+            description: ''
+            identifier: ''
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {  }
+            group_items: {  }
       filter_groups:
         operator: AND
         groups:

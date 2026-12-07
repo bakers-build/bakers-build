@@ -150,21 +150,21 @@ final class TeamOverviewTabTest extends KernelTestBase {
   }
 
   /**
-   * The detail page: the Identity and Projects cards.
+   * The detail page: the inspector carries Identity only.
    *
-   * Projects is the computed inverse of `bb_project.teams`, so the fixture
-   * project assigned to this team is listed by name.
+   * The team's projects moved to the Projects zone in `main`, a views block
+   * this test does not install (ProjectsOverviewZoneTest covers it), so no
+   * inspector list names the fixture project any more.
    */
   public function testFullViewModeRendersTheCards(): void {
     $html = $this->renderFull();
 
     self::assertStringContainsString('data-component-id="bb_theme:canvas"', $html);
     self::assertStringContainsString('Identity', $html);
-    self::assertStringContainsString('Projects', $html);
-    self::assertStringContainsString(
+    self::assertStringNotContainsString(
       'bakers.build Platform',
       $html,
-      'The projects relation is bound: the fixture project name reaches the markup.',
+      'The inspector no longer lists the team\'s projects.',
     );
     self::assertStringNotContainsString('data-component-id="bb_theme:option_picker"', $html, 'No hardcoded picker remains.');
   }

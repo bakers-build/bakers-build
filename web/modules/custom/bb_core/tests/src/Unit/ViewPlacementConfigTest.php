@@ -46,6 +46,8 @@ final class ViewPlacementConfigTest extends UnitTestCase {
       'project activities' => ['bb_project.bb_project.full', 'activities', 'project', 'bb_activity', 'compact'],
       'team activities' => ['bb_team.bb_team.full', 'activities', 'team', 'bb_activity', 'full'],
       'group activities' => ['bb_group.bb_group.full', 'activities', 'group', 'bb_activity', 'full'],
+      'group projects' => ['bb_group.bb_group.full', 'projects', 'group_projects', 'bb_project', 'list_item'],
+      'team projects' => ['bb_team.bb_team.full', 'projects', 'team_projects', 'bb_project', 'list_item'],
       'run activity' => ['bb_run.bb_run.full', 'activities', 'run_latest', 'bb_activity', 'full'],
       'project needs attention' => [
         'bb_project.bb_project.full', 'project_overview', 'attention', 'bb_ticket', 'attention_item',

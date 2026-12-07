@@ -94,9 +94,9 @@ views.filter.bb_ticket_state:
   type: views.filter.in_operator
   label: 'bakers.build ticket state filter'
 
-views.filter.bb_workspace_project:
+views.filter.bb_workspace_entity:
   type: views.filter.in_operator
-  label: 'bakers.build project of the workspace filter'
+  label: 'bakers.build entity of the workspace filter'
 
 views.area.bb_contextual_empty:
   type: views.area.text_custom
