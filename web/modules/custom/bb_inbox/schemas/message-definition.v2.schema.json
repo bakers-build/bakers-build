@@ -27,6 +27,10 @@
               "description": { "type": "string" },
               "default": {},
               "enum": { "type": "array" },
+              "enumLabels": {
+                "type": "object",
+                "additionalProperties": { "type": "string" }
+              },
               "minimum": { "type": "number" },
               "maximum": { "type": "number" },
               "minLength": { "type": "integer" },
