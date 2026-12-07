@@ -50,7 +50,7 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     Then a pending "links.login" message exists
     When the conductor answers "links.login" with the link "https://e2e-demo.trycloudflare.com/login"
     Then the addons card shows the link "https://e2e-demo.trycloudflare.com/login"
-    When I am logged in as the account "north-contributor"
+    When I am logged in as the account "north-guest"
     And I visit the disposable addons ticket
     And I open the ticket's Addons
     Then I do not see the link "https://e2e-demo.trycloudflare.com/login"
