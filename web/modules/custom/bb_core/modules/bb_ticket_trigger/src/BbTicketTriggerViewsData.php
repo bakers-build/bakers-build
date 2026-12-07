@@ -33,7 +33,7 @@ final class BbTicketTriggerViewsData extends EntityViewsData {
     ];
     $data['bb_ticket_trigger']['summary'] = [
       'title' => new TranslatableMarkup('Trigger summary'),
-      'help' => new TranslatableMarkup("One line describing the configuration, linking to the trigger's page."),
+      'help' => new TranslatableMarkup('One line describing the configuration.'),
       'field' => ['id' => 'bb_ticket_trigger_type', 'part' => 'summary'],
     ];
     $data['bb_ticket_trigger']['next_run_local'] = [

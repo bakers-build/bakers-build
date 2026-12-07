@@ -139,12 +139,6 @@ profiles) keep their admin pages, reachable by URL and never from the rail.
 
 ## Entity types with no nav home of their own
 
-- A billing account (`entity.bb_track_account.canonical`,
-  `/{ws}/project/{id}/accounts/{id}`) is opened from its Billing row, under
-  the list's own gate.
-- A ticket trigger (`entity.bb_ticket_trigger.canonical`,
-  `/{ws}/ticket-template/{id}/trigger/{id}`) is opened from its Triggers row,
-  under the entity's own view access.
 - A term and an environment have no page: their Catalog or project row opens
   the edit form (`entity.bb_term.edit_form`, `entity.bb_environment.edit_form`)
   in the dialog, under the entity's own update access.
