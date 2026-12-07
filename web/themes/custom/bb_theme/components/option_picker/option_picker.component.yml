@@ -114,6 +114,16 @@ props:
         value and a chevron, a plus without a ring beside chips. For a rail
         whose label column already says the value is a property. Ignored outside
         the inline variant.
+    chevron:
+      type: boolean
+      title: Trailing chevron
+      description: >-
+        A field pill ends in a chevron instead of starting with an icon: the
+        filter row of a listing (BAKERS-466), where every pill reads
+        "State ⌄". Ignored by the facet variant, which has its own, and by the
+        inline variant, which always has one. Such a pill with a value is drawn
+        filled, so a narrowed list reads as narrowed at a glance.
+      default: false
     mono:
       type: boolean
       title: Monospaced value
@@ -278,6 +288,14 @@ variants:
       the pick is the write. It carries a persistent edit affordance at rest — a
       control border and a trailing chevron — so a property reads as editable
       without hovering. Only reversible fields may use it.
+  row:
+    title: Row
+    description: >-
+      A menu row inside another picker's panel — the field name, its value (or
+      "Any") and a chevron — whose own panel covers that panel and leads with a
+      back control naming the field. For a stack of filters behind one pill
+      ("More filters", BAKERS-466): the list drills in instead of opening a
+      popover on a popover.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

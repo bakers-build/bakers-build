@@ -381,7 +381,12 @@ DELETED_ALLOWLIST=''
 # 77, BAKERS-451: `trail`, an ordered row of steps with a chevron between
 # them. The ticket's Runs overview shows "+3 earlier", then its newest runs,
 # where `list` could only stack every run. Navigation (single word). 76 + 1 = 77.
-TARGET_COMPONENT_COUNT=77
+# 80, BAKERS-466: the ticket list. `run-sign`, the dot before a row that says a
+# run is going or needs action; `state-chip`, a state with its progress ring,
+# which no badge variant draws; both Data Display (kebab-case). `pager`, the
+# list's range, pages and page size, which core's pager markup cannot carry;
+# Navigation (single word). 77 + 3 = 80.
+TARGET_COMPONENT_COUNT=80
 
 # The three containers and the props that make them containers (D2).
 CONTAINER_COMPONENTS='table list form'

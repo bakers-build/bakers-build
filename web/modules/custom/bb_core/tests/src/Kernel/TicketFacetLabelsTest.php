@@ -37,8 +37,8 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
  * `2`.
  *
  * THE TWO SURFACES ARE ASSERTED AGAINST EACH OTHER, not against two hand-typed
- * expectations. The option row and the chip come from one resolver, and the
- * test that proves it is the one comparing them: a chip and a row that
+ * expectations. The option row and the pill come from one resolver, and the
+ * test that proves it is the one comparing them: a pill and a row that
  * disagree about what a value is called is a defect no per-surface assertion
  * can see.
  */
@@ -74,11 +74,6 @@ final class TicketFacetLabelsTest extends KernelTestBase {
    * rather than the same display reached with facet defaults, so the scoped
    * `my_work` display took `/{workspace}/tickets` — the nav home — and the full
    * find-a-ticket table this file renders is `/{workspace}/tickets/all`.
-   *
-   * IT IS NOT COSMETIC HERE. `views-filters-summary.html.twig` builds a chip's
-   * removal address from `path('<current>')`, so the address a chip carries is
-   * the address the REQUEST was made at. A request pushed at the old path would
-   * produce chips pointing at the scoped list, which is a different screen.
    */
   private const PATH = '/tickets/all';
 
@@ -95,10 +90,10 @@ final class TicketFacetLabelsTest extends KernelTestBase {
     'system', 'user', 'field', 'options', 'text', 'filter', 'link', 'entity',
     'og', 'state_machine', 'views', 'search_api', 'search_api_db',
     'better_exposed_filters', 'facets', 'facets_exposed_filters',
-    // `views_filters_summary` states the chosen facets above the rows
-    // (BB-413, 2026-09-04) and the view names it in
-    // `dependencies.module`, so the optional config installer refuses the
-    // view without it — the symptom is "The tickets view is not installed".
+    // The view still carries its `views_filters_summary` header area and
+    // names the module in `dependencies.module`, so the optional config
+    // installer refuses the view without it — the symptom is "The tickets
+    // view is not installed".
     'views_filters_summary',
     'ui_patterns',
     // `display_builder_views` ships the SCHEMA for the page display's
@@ -164,10 +159,9 @@ final class TicketFacetLabelsTest extends KernelTestBase {
     // Without the theme the component id does not resolve at all — and it has
     // to be the DEFAULT theme, not merely installed. Measured on 2026-09-04:
     // with `core` active the exposed form does not render its `option_picker`
-    // components, `FilterPluginBase::acceptExposedInput()` never runs, the
-    // facets filter's `value` stays `[]`, and `views_filters_summary` — which
-    // reads exactly that property — states no chip at all while the query is
-    // still narrowed from the raw request.
+    // components, `FilterPluginBase::acceptExposedInput()` never runs and the
+    // facets filter's `value` stays `[]` while the query is still narrowed
+    // from the raw request.
     $this->container->get('theme_installer')->install(['bb_theme']);
     $this->config('system.theme')->set('default', 'bb_theme')->save();
     // The canvas the page display composes. A Kernel test does not run
@@ -359,24 +353,12 @@ final class TicketFacetLabelsTest extends KernelTestBase {
   /**
    * The screen one query string renders, the way a request renders it.
    *
-   * THE CHIPS ARE READ OFF THIS since 2026-09-04, and they come from contrib:
-   * `views_filters_summary` states the chosen facets and
-   * `bb_theme/templates/views-filters-summary.html.twig` renders them as
-   * `bb_theme:active-filters`. There is no bakers PHP in that path any more,
-   * so the only honest place to read a chip is the rendered screen.
-   *
    * IT RENDERS THE WHOLE DISPLAY FROM A REQUEST, and every part of that is a
-   * measured requirement of the module rather than tidiness. Our presenter
-   * read `$view->exposed_data ?: $view->getExposedInput()`;
-   * `ViewsFiltersSummary::hasValidFilterValue()` reads `$filter->value`, which
-   * only the exposed FORM populates. Measured with `setExposedInput()` plus
-   * `execute()` and then `renderArea('header')`: `value=[]`,
-   * `hasValidFilterValue: false`, and the summary rendered as the empty string
-   * — while the query was still narrowed, because
-   * `FacetsFilter::getActiveFacetValues()` reads the raw request. So the rows
-   * were right and the chips were absent, which is exactly the class of defect
-   * this file exists to catch. `buildRenderable()` against a pushed request
-   * drives both halves the way `ViewPageController` does.
+   * measured requirement rather than tidiness: a filter's `$filter->value` is
+   * populated only by the exposed FORM, while
+   * `FacetsFilter::getActiveFacetValues()` reads the raw request.
+   * `buildRenderable()` against a pushed request drives both halves the way
+   * `ViewPageController` does.
    *
    * @param string $query
    *   The query string, without a leading `?`.
@@ -389,7 +371,7 @@ final class TicketFacetLabelsTest extends KernelTestBase {
     // The exposed form is a real form and `FormBuilder` reads the session for
     // its token; carrying the harness's session over is what makes this the
     // same kind of request a browser sends. The route match comes with it,
-    // because a chip's removal address is built from `path('<current>')`.
+    // because the forms' addresses are built from `path('<current>')`.
     $current = $this->container->get('request_stack')->getCurrentRequest();
     if ($current !== NULL && $current->hasSession()) {
       $request->setSession($current->getSession());
@@ -414,29 +396,27 @@ final class TicketFacetLabelsTest extends KernelTestBase {
   }
 
   /**
-   * The chip sentence a rendered screen states.
+   * What the filter pills state, off a rendered screen.
+   *
+   * Since BAKERS-466 the chosen values read on the pills themselves
+   * (`State · Working`); the list shows no chip strip any more.
    *
    * @param string $html
    *   The rendered screen.
    *
    * @return string
-   *   The strip's text, whitespace-collapsed, or '' when there is no strip.
+   *   Every picker trigger's text and aria-label, whitespace-collapsed.
    */
-  private function chipText(string $html): string {
-    $start = strpos($html, 'data-component-id="bb_theme:active-filters"');
-    if ($start === FALSE) {
-      return '';
+  private function pillText(string $html): string {
+    $document = new \DOMDocument();
+    @$document->loadHTML('<?xml encoding="UTF-8">' . $html);
+    $text = [];
+    foreach ((new \DOMXPath($document))->query('//button[@data-option-picker-trigger]') ?: [] as $button) {
+      if ($button instanceof \DOMElement) {
+        $text[] = $button->textContent . ' ' . $button->getAttribute('aria-label');
+      }
     }
-    $end = strpos($html, 'data-active-filters="chips"', $start);
-    self::assertNotFalse($end, 'The strip has no chips container.');
-    $end = strpos($html, '</div>', $end);
-    self::assertNotFalse($end);
-
-    return trim((string) preg_replace(
-      '/\s+/',
-      ' ',
-      strip_tags(substr($html, $start, $end - $start)),
-    ));
+    return trim((string) preg_replace('/\s+/', ' ', implode(' ', $text)));
   }
 
   /**
@@ -525,140 +505,43 @@ final class TicketFacetLabelsTest extends KernelTestBase {
   }
 
   /**
-   * An id nothing resolves states NO CHIP, which is a behaviour change.
+   * A value nothing resolves stays named and removable on its pill.
    *
-   * IT USED TO READ `Labels includes any of —`, and both halves of that
-   * sentence are gone with `views_filters_summary`, so this test states what
-   * the module actually does rather than what its predecessor did.
-   *
-   *   - The em-dash was ours. `TicketFilterSet::displayValue()` turned facets'
-   *     `getNestedSummaryValue() === FALSE` into the same faint em-dash the
-   *     table uses for an absent value. `facets_exposed_filters`'
-   *     `hook_views_filters_summary_info_alter()` DROPS such a value instead
-   *     (`if ($facetSummaryItem !== FALSE)`), so the facet's value list comes
-   *     back empty, `ViewsFiltersSummary::hasValidDefinitionValue()` rejects
-   *     the definition and the facet contributes no entry at all.
-   *   - `includes any of` was the `summary_operator` on the Labels widget, and
-   *     nothing in the module's theme hook can reach a filter's widget
-   *     configuration — see `views-filters-summary.html.twig`.
-   *
-   * SO A DANGLING REFERENCE STATES NO CHIP: the query is still narrowed by it —
-   * `FacetsFilter` reads the raw request — and no chip names it. The row-level
-   * compensation is `BbOptionPickerWidget::withChosenRows()`, which keeps a
-   * chosen value REMOVABLE in the panel even when its facet has no result, so
-   * the filter is not stuck.
-   *
-   * AND SINCE 2026-09-04 THE STRIP READS `All tickets` OVER IT, which is a
-   * FALSE STATEMENT and a decision rather than an oversight. BB-413 made the
-   * unfiltered statement reachable again: `active-filters` declares a `chips`
-   * slot, the view's `display_builder` tree wraps `view_header` in a node that
-   * fills it, and the component states `empty_label` when that slot renders
-   * nothing. The slot rendering nothing means "the module named no facet", and
-   * the module names no facet in TWO cases — no filter has a value, and every
-   * value present is one its build processors cannot name. The component cannot
-   * tell them apart, and nothing reachable from a component or from Views
-   * config can: distinguishing them needs the raw request, which is a hook or a
-   * presenter of ours, and the decision of 2026-09-04 that took the module
-   * refused both.
-   *
-   * THE TRADE, STATED. Before: silence above every unfiltered list, which the
-   * human had asked twice to be `All tickets`, and silence above a
-   * dangling-reference list. After: the statement above every unfiltered list,
-   * and a wrong statement above a dangling-reference list. The unfiltered case
-   * is what a reader meets on every visit to the screen; the dangling one needs
-   * a hand-edited address or a deleted term and renders an empty table, which
-   * reads as broken on its own. So the common case is served and the degenerate
-   * one is wrong, on the record, here.
-   *
-   * The chip-level claim is unchanged and still the one that matters most: the
-   * raw id must never reach the reader.
+   * The query is still narrowed by a dangling reference (`FacetsFilter` reads
+   * the raw request); `BbOptionPickerWidget::withChosenRows()` keeps the value
+   * as a row named by what was submitted, so the filter is never stuck.
    */
-  public function testAnIdNothingResolvesStatesTheUnfilteredWordAndNoChip(): void {
-    $html = $this->screenFor('label[]=999999');
-    $text = $this->chipText($html);
-
-    self::assertStringNotContainsString(
-      '999999',
-      $text,
-      'A dangling reference must never read as a raw id.',
-    );
-    self::assertStringNotContainsString(
-      'data-facet',
-      $html,
-      'The module drops a value the facet cannot name, so no chip states it.',
-    );
+  public function testAnIdNothingResolvesStaysNamedAndRemovable(): void {
     self::assertStringContainsString(
-      'All tickets',
-      $text,
-      'The strip cannot tell "nothing chosen" from "nothing nameable", and says the former.',
+      'Currently 999999.',
+      $this->pillText($this->screenFor('label[]=999999')),
+      'The pill states the value it filters by, so it can be cleared.',
     );
   }
 
   /**
-   * The Labels facet reads `includes any of`, and the CALLER supplies it.
+   * A chosen value no ticket carries reads by its label, not its raw value.
    *
-   * AC 6, LOST ON 2026-09-04 AND RESTORED ON 2026-09-05 BY A DIFFERENT ROUTE.
-   * `Labels` used to read this word from a `summary_operator` on its BEF
-   * widget, and that path is genuinely dead: a `views_filters_summary` summary
-   * entry carries exactly `id`, `label` and `groups`
-   * (`buildFilterSummaryGroupedItem()` builds a fresh array from those three,
-   * so even a key added by `hook_views_filters_summary_info_alter()` is
-   * discarded), and the theme hook declares only `summary`, `options` and
-   * `exposed_form_id`. There is no path from a filter's widget configuration to
-   * the template, and the decision that took the module refused a hook of ours.
-   *
-   * WHAT THERE IS A PATH FOR IS THE FACET'S OWN IDENTIFIER. `active-filters`
-   * has always accepted a per-facet `operator` override — the prop predates the
-   * module — and the entry's `id` is the exposed identifier the checkboxes
-   * submit. So `views-filters-summary.html.twig` maps the identifier to the
-   * word, which is the caller stating its own vocabulary rather than the view
-   * carrying it, and is the same kind of decision as `empty_label`.
-   *
-   * IT IS ASSERTED ON THE SENTENCE, not on the map: `Labels includes any of
-   * <name>` is what a reader sees, and a map that was right while the template
-   * printed the derived operator anyway would pass any assertion made on the
-   * map alone.
+   * No ticket is in qualification, so the facet returns no result to label it;
+   * the facet's own build processors label the row instead (BAKERS-466).
    */
-  public function testTheLabelsChipReadsItsOwnOperator(): void {
-    $html = $this->screenFor('label[]=' . $this->label->id());
-
-    self::assertStringContainsString(
-      'Labels includes any of',
-      $this->chipText($html),
-      'A facet whose values are a SET reads `includes any of`, not the derived `is`.',
-    );
+  public function testChosenValueWithoutResultsReadsByItsLabel(): void {
+    $html = $this->screenFor('state[]=qualification');
+    self::assertStringContainsString('Currently Qualification.', $this->pillText($html));
+    // Its chip stays too, so the filter that emptied the list can be removed.
+    self::assertStringContainsString('aria-label="Remove the State filter"', $html);
+    self::assertMatchesRegularExpression('/State.{0,200}Qualification/s', (string) preg_replace('/<[^>]+>/', ' ', $html));
   }
 
   /**
-   * The chip and the option row cannot disagree about a value's name.
+   * The pill and the option row cannot disagree about a value's name.
    *
    * Both are asserted against each other rather than against two typed
-   * expectations, because one resolver behind two callers is the property under
-   * test — and a second copy of the mapping would pass a per-surface assertion
-   * while contradicting itself on screen. Since 2026-09-04 the two callers are
-   * in two different codebases: the panel row is
-   * `BbOptionPickerWidget::exposedFormAlter()` reading the facet's
-   * `getDisplayValue()`, and the chip is `views_filters_summary` reading what
-   * `facets_exposed_filters` resolved with the SAME build processors. That
-   * makes this the assertion that matters most on this file.
-   *
-   * IT READS EVERY FACET OFF ONE RENDER, and that is a measured requirement
-   * rather than economy. `ViewsFiltersSummary::hasValidFilterValue()` reads
-   * `$filter->value`, which only the exposed FORM populates — and in this
-   * harness only the FIRST `renderExposedForm()` of a PHP process does so: a
-   * second screen comes back with `value=[]` and no strip at all, while
-   * `exposed_data` is correctly `{"state":{"working":"working"}}` and the
-   * option rows are right. Measured on 2026-09-04, first iteration green and
-   * second iteration empty. One render sidesteps it, and it is the stronger
-   * claim anyway: all seven facets are asserted to agree with their own rows at
-   * the same time, on the same document a reader would be looking at.
-   *
-   * THE SEVEN VALUES ARE ONE TICKET'S, which is what keeps every facet's result
-   * set non-empty: `min_count: 1` means a facet offers only what still yields a
-   * hit, so a combination matching nothing would empty six facets and prove
-   * nothing about their labels.
+   * expectations: one resolver behind two surfaces is the property under test.
+   * The seven values are one ticket's, so with `min_count: 1` every facet keeps
+   * a non-empty result set and offers its row.
    */
-  public function testEveryChipReadsWhatItsOptionRowReads(): void {
+  public function testEveryPillReadsWhatItsOptionRowReads(): void {
     $chosen = [
       'state' => 'working',
       'workflow' => 'bb_work',
@@ -674,8 +557,8 @@ final class TicketFacetLabelsTest extends KernelTestBase {
       $query[] = rawurlencode($identifier) . '[]=' . rawurlencode($value);
     }
     $html = $this->screenFor(implode('&', $query));
-    $chips = $this->chipText($html);
-    self::assertNotSame('', $chips, 'No chip strip rendered at all.');
+    $chips = $this->pillText($html);
+    self::assertNotSame('', $chips, 'No filter pill rendered at all.');
 
     foreach ($chosen as $identifier => $value) {
       $row = $this->rowLabelIn($html, $identifier, $value);
@@ -684,7 +567,7 @@ final class TicketFacetLabelsTest extends KernelTestBase {
       self::assertStringContainsString(
         $row,
         $chips,
-        sprintf('The %s chip does not read what its own option row reads.', $identifier),
+        sprintf('The %s pill does not read what its own option row reads.', $identifier),
       );
     }
   }

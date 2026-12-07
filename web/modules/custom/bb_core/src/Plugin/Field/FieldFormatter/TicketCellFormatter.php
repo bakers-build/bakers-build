@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\Field\FieldFormatter;
 
-use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Run\RunSummary;
 use Drupal\bb_core\Run\TicketRunSummary;
@@ -18,7 +17,7 @@ use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * The ticket column: title and stall above identifier, creator and runs.
+ * The ticket column: title above identifier, creator and runs.
  *
  * One `stack` cell of bb_theme:table, so the facts sit on the two lines the
  * ticket list shows; each part is a cell the other ticket formatters use too.
@@ -26,7 +25,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[FieldFormatter(
   id: 'bb_ticket_cell',
   label: new TranslatableMarkup('Table cell: ticket'),
-  description: new TranslatableMarkup("The ticket's title, stall reason, identifier, creator and runs summary on two lines, in a bb_theme:table cell."),
+  description: new TranslatableMarkup("The ticket's title, identifier, creator and runs summary on two lines, in a bb_theme:table cell."),
   field_types: ['string'],
 )]
 final class TicketCellFormatter extends FormatterBase {
@@ -84,12 +83,10 @@ final class TicketCellFormatter extends FormatterBase {
     $url = $ticket->toUrl()->toString();
     $cache = CacheableMetadata::createFromObject($ticket);
 
+    // The stall reason is not a badge here: frozen and blocked are chips in
+    // the state column, a runner problem stands in the runner line
+    // (BAKERS-466).
     $headline = [['kind' => 'link', 'value' => (string) $items->value, 'url' => $url]];
-    $reason = (string) $ticket->get('stall_reason')->value;
-    if ($reason !== '') {
-      $headline[] = ['kind' => 'badge'] + TicketStallReason::badge($reason, $ticket->getFrozenAt());
-      $cache = $cache->merge(TicketStallReason::cacheability($ticket)->addCacheContexts(['user']));
-    }
 
     $meta = [['kind' => 'link', 'value' => $ticket->getIdentifier(), 'url' => $url, 'mono' => TRUE]];
     $owner = $ticket->get('owner_user_id')->entity;

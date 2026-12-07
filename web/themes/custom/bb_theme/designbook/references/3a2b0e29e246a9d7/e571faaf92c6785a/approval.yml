@@ -1,0 +1,14 @@
+decided_at: '2026-12-07T06:08:52.845Z'
+fingerprint: f2efd485e758517f515306fe9e9beb6a51f77b47c2cc51725349dad0a9d057a7
+note: Approved by cw in session 2026-12-07; suitable for the ticket-list design-screen intake
+scope:
+  states:
+    - default
+  subjects:
+    - scene-ticket-list-main
+    - component-pagination-states
+    - component-ticket-list-legend
+    - component-run-pulse
+  views:
+    - desktop
+status: approved

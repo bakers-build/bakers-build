@@ -150,7 +150,8 @@
       badge (label required, text first) cannot be. #}
   {%- set emphasis_map = {
     'faint': 'text-text-faint',
-    'strong': 'font-semibold text-text'
+    'strong': 'font-semibold text-text',
+    'critical': 'text-state-unassigned'
   } -%}
   {%- if c.kind == 'mono' -%}
     {#- A machine name: an id, a branch, a key. The FACE is the information — it
@@ -188,7 +189,8 @@
       suffix_title: c.suffix_title|default(''),
       mono: c.mono|default(false),
       mine: c.mine|default(false),
-    }, with_context = false) }}
+      outlined: c.outlined|default(false),
+    }|merge(c.outlined|default(false) ? { size: 'lg' } : {}), with_context = false) }}
     {%- if c.url is defined and c.url is not empty %}</a>{% endif -%}
   {%- elseif c.kind == 'person' -%}
     {#- THE VARIANT IS DERIVED FROM `mail`, and that is the cell's field list
@@ -215,7 +217,14 @@
       mail: c.mail|default(''),
       picture: c.picture|default(''),
       image_fit: c.image_fit|default('cover'),
+      placeholder: c.placeholder|default(false),
     }, with_context = false) }}
+  {%- elseif c.kind == 'run_sign' -%}
+    {#- The ticket list's run sign (BAKERS-466); the caller omits the cell when
+        there is nothing to sign. #}
+    {{ include('bb_theme:run-sign', { tone: c.tone|default('running'), label: c.label|default('') }, with_context = false) }}
+  {%- elseif c.kind == 'state_chip' -%}
+    {{ include('bb_theme:state-chip', { state: c.state|default('working'), label: c.label|default('') }, with_context = false) }}
   {%- elseif c.kind == 'status' -%}
     {#- Working vs not: a filled disc while the row is in coding, an empty
         dashed ring otherwise. The rail carries occupancy and review; this
@@ -497,7 +506,8 @@
     asked for. `wait` and `critical` additionally tint the whole row: a listing
     that needs a person is the one state the deleted row components made loud, and the tint
     is what a `wait` badge's `-ink` colour is legible against — the raw hue
-    measures 2.76:1 there against the 4.5:1 the contrast criterion asks for. #}
+    measures 2.76:1 there against the 4.5:1 the contrast criterion asks for.
+    A listing row (`lg`) draws no rail: its run sign says the same (BAKERS-466). #}
 {% set accent_map = {
   'running': 'bg-state-running',
   'attention': 'bg-state-attention-mark',
@@ -509,7 +519,19 @@
 {#- Row height: the default padded row, or a fixed dense (`md`) row whose
     content is centred without vertical padding, so the row is exactly that
     height. #}
-{% set row_height_map = { 'default': 'h-row py-stack', 'md': 'h-row-md py-0' } %}
+{#- `lg` is the listing row of the ticket list (BAKERS-466): a two-line row
+    padded to about 76px, 32px at the table's outer edges, its title line at the
+    section-title size and its meta lines at body size, so no text in it is
+    below 13px. #}
+{% set row_height_map = { 'default': 'h-row py-stack', 'md': 'h-row-md py-0', 'lg': 'h-row py-4 [&_[data-table-stack]>span~span]:text-body [&_[data-table-stack]>span:first-child>a]:text-section-title' } %}
+{% set listing = row_height == 'lg' %}
+{#- A listing that leads with a narrow status column (the run sign) keeps it at
+    44 px (the sign's own 40 px box, 4 px in) and starts the next column 8 px
+    after it, as the ticket-list design draws it (BAKERS-466). Keyed by `loop.index`. #}
+{% set lead_fit = listing and (columns|first).fit|default(false) %}
+{% set lead_pad = lead_fit ? { 1: 'w-11 pl-1 pr-0', 2: 'pl-2 pr-stack' } : {} %}
+{#- On a phone a listing keeps its sign and ticket; the columns after them are hidden and the title wraps. -#}
+{% set phone_hide = listing ? 'max-md:hidden' : '' %}
 {% set row_height_class = row_height_map[row_height|default('default')]|default('h-row py-stack') %}
 {#- LIVE SUMS: a timesheet's totals follow what the reader types, before the
     save, and after a refused save already on render. Each input names its
@@ -554,7 +576,7 @@
     {% set sort_aria = { 'asc': 'ascending', 'desc': 'descending', 'none': 'none' } %}
     <tr>
       {% for column in columns %}
-        <th class="text-left text-label text-text-light bg-app px-stack py-stack border-b border-border-2 whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }}"
+        <th class="text-left {{ listing ? 'text-body' : 'text-label' }} text-text-light {{ listing ? 'border-border' : 'bg-app border-border-2' }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }}"
           {%- if column.sort %} aria-sort="{{ sort_aria[column.sort]|default('none') }}"{% endif %}>
           {%- if column.sort %}
             <a data-table-sort class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
@@ -586,8 +608,8 @@
           {#- A row-header column names its row for assistive technology and
               stays at the left edge while the table scrolls sideways. #}
           {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
-          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} has-data-table-stack:py-inline px-stack align-middle whitespace-nowrap border-b border-border-2 {{ loop.first ? 'relative pl-stack' : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header : stack_value }} {{ stack_cell }}">
-            {%- if loop.first %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
+          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle whitespace-nowrap border-b border-border-2 {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? (listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header) : stack_value }} {{ stack_cell }}">
+            {%- if loop.first and not listing %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
             {%- if column.row_header and row.depth is defined -%}
               {#- A TREE ROW: indented one step per level, its disclosure a plain
                   link that toggles the row (no script), and a slot of the same

@@ -10,6 +10,7 @@ use Drupal\Core\Field\FormatterBase;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbRun;
 use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
 
 /**
@@ -54,13 +55,43 @@ final class TicketStateCellFormatter extends FormatterBase {
       if ($label === '') {
         continue;
       }
-      $elements[$delta] = $this->cellElement([
-        'kind' => 'badge',
-        'label' => $label,
-        'tone' => $run ? (BbRun::STATE_MARKS[$item->getId()][1] ?? 'neutral') : 'neutral',
-      ]);
+      if ($run) {
+        $elements[$delta] = $this->cellElement([
+          'kind' => 'badge',
+          'label' => $label,
+          'tone' => BbRun::STATE_MARKS[$item->getId()][1] ?? 'neutral',
+        ]);
+        continue;
+      }
+      $ticket = $items->getEntity();
+      $phase = $ticket instanceof BbTicketInterface ? $ticket->getBbPhase() : NULL;
+      $line = [['kind' => 'state_chip', 'state' => self::chipState($item->getId(), $phase), 'label' => $label]];
+      if ($ticket instanceof BbTicketInterface) {
+        if ($ticket->isFrozen()) {
+          $line[] = [
+            'kind' => 'badge',
+            'label' => (string) $this->t('Frozen'),
+            'icon' => 'snowflake',
+            'outlined' => TRUE,
+          ];
+        }
+        if ($ticket->hasOpenBlockers()) {
+          $line[] = ['kind' => 'badge', 'label' => (string) $this->t('Blocked'), 'outlined' => TRUE];
+        }
+      }
+      $elements[$delta] = $this->cellElement(['kind' => 'stack', 'lines' => [$line]]);
     }
     return $elements;
+  }
+
+  /**
+   * The chip's ring for a state; custom workflow states use their phase.
+   */
+  private static function chipState(string $state, ?string $phase): string {
+    if (in_array($state, ['qualification', 'plan', 'working', 'review', 'done', 'cancelled'], TRUE)) {
+      return $state;
+    }
+    return ['running' => 'working', 'review' => 'review', 'done' => 'done', 'cancelled' => 'cancelled'][$phase ?? ''] ?? 'plan';
   }
 
 }
