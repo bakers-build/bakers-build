@@ -101,7 +101,8 @@
 </div>
 {% elseif layout == 'toolbar' %}
 {#- The board filter bar: no surface, one centred row of at least 36 px that
-    wraps only when narrow. The controls group leads with the search (240 px);
+    wraps only when narrow. The controls group leads with the search (240 px;
+    a leading segmented control keeps its own width, BAKERS-466);
     `actions` is a second group the row pushes to the right end
     (justify-between, no outer margin). `pinned` (the search) takes those
     240 px ahead of the controls, which then fill the row; with
@@ -111,7 +112,7 @@
     panel's, which is `display: contents` from `lg` up, so one DOM serves both
     and the fields exist once. "Show results" submits the enclosing form. -#}
 {% set controls_classes = ['flex', 'flex-wrap', 'items-center', 'gap-inline', 'min-w-0']
-  |merge(has_pinned ? [sheet ? 'lg:flex-1' : 'grow'] : ['*:first:w-60', '*:first:shrink-0'])
+  |merge(has_pinned ? [sheet ? 'lg:flex-1' : 'grow'] : ['*:first:not-[[role=group]]:w-60', '*:first:shrink-0'])
   |merge(sheet ? ['max-lg:flex-col', 'max-lg:items-stretch'] : []) %}
 {% set actions_classes = ['flex', 'flex-wrap', 'items-center', 'gap-inline']|merge(sheet ? ['max-lg:pt-stack'] : []) %}
 <div{{ (attributes ?: create_attribute()).addClass([

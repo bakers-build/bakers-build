@@ -180,7 +180,8 @@ final class TicketsViewTableTest extends KernelTestBase {
 
     self::assertStringContainsString('data-component-id="bb_theme:table"', $html);
     self::assertStringNotContainsString('data-list-item', $html);
-    self::assertSame(['Ticket', 'State', 'Runner', 'Assignee', 'Updated'], $this->headers($html));
+    // The unlabelled first column is the run sign (BAKERS-466).
+    self::assertSame(['', 'Ticket', 'State', 'Assignee · Runner', 'Updated'], $this->headers($html));
   }
 
   /**
@@ -209,11 +210,16 @@ final class TicketsViewTableTest extends KernelTestBase {
     self::assertStringContainsString('by ' . $this->reader->getDisplayName(), (new Crawler($cell))->text(), 'The creator is named as "by <name>".');
     self::assertStringNotContainsString('High', $cell, 'Priority is not shown.');
 
-    self::assertStringContainsString('Working', $this->cellOf($html, $ticket, 'State'));
-    self::assertStringContainsString('cw-framework', $this->cellOf($html, $ticket, 'Runner'));
-    self::assertStringContainsString('data-component-id="bb_theme:person"', $this->cellOf($html, $ticket, 'Assignee'), 'The assignee is a person mark.');
+    $state = $this->cellOf($html, $ticket, 'State');
+    self::assertStringContainsString('Working', $state);
+    self::assertStringContainsString('data-component-id="bb_theme:state-chip"', $state, 'The state is a chip.');
+    $people = $this->cellOf($html, $ticket, 'Assignee · Runner');
+    self::assertStringContainsString('data-component-id="bb_theme:person"', $people, 'The assignee is a person mark.');
+    self::assertStringContainsString('cw-framework', $people, 'The runner is the second line of the same cell.');
+    self::assertLessThan(strpos($people, 'cw-framework'), strpos($people, 'bb_theme:person'), 'The person comes before the runner.');
+    self::assertStringContainsString('data-component-id="bb_theme:run-sign"', $this->rowOf($html, $ticket)->children()->eq(0)->outerHtml(), 'A ticket with a runner shows the run sign.');
     self::assertMatchesRegularExpression('/just now|\d+ \w+ ago/', $this->cellOf($html, $ticket, 'Updated'));
-    $this->assertRail($this->itemOf($html, $ticket), 'bg-state-running');
+    $this->assertRunSign($this->itemOf($html, $ticket), 'running');
   }
 
   /**
@@ -223,9 +229,9 @@ final class TicketsViewTableTest extends KernelTestBase {
     $ticket = $this->ticket(['state' => 'working']);
     $html = $this->renderList($this->executed());
 
-    self::assertSame('—', trim((new Crawler($this->cellOf($html, $ticket, 'Runner')))->text()));
+    self::assertStringNotContainsString('<span data-table-stack', $this->cellOf($html, $ticket, 'Assignee · Runner'), 'No runner adds no second line.');
     self::assertStringNotContainsString('by', (new Crawler($this->cellOf($html, $ticket, 'Ticket')))->text(), 'No creator is no "by".');
-    self::assertStringContainsString('Unassigned', $this->cellOf($html, $ticket, 'Assignee'), 'An unclaimed ticket is named, not dashed.');
+    self::assertStringContainsString('Unassigned', $this->cellOf($html, $ticket, 'Assignee · Runner'), 'An unclaimed ticket is named, not dashed.');
   }
 
   /**
@@ -252,9 +258,9 @@ final class TicketsViewTableTest extends KernelTestBase {
   }
 
   /**
-   * The rail is occupancy, except review which stays amber.
+   * The run sign is occupancy, except review which asks for action.
    */
-  public function testTheRenderedRailFollowsOccupancyAndReview(): void {
+  public function testTheRunSignFollowsOccupancyAndReview(): void {
     $conductor = $this->createEntity('bb_conductor', [
       'label' => 'rail-conductor',
       'project_id' => $this->fixture('a', 'bb_project')->id(),
@@ -278,12 +284,12 @@ final class TicketsViewTableTest extends KernelTestBase {
     $plan_idle = $this->ticket(['state' => 'plan']);
     $html = $this->renderList($this->executed());
 
-    $this->assertRail($this->itemOf($html, $working_idle), 'bg-transparent');
-    $this->assertRail($this->itemOf($html, $working_held), 'bg-state-running');
-    $this->assertRail($this->itemOf($html, $plan_held), 'bg-state-running');
-    $this->assertRail($this->itemOf($html, $review_held), 'bg-state-attention-mark');
-    $this->assertRail($this->itemOf($html, $review_idle), 'bg-state-attention-mark');
-    $this->assertRail($this->itemOf($html, $plan_idle), 'bg-transparent');
+    $this->assertRunSign($this->itemOf($html, $working_idle), NULL);
+    $this->assertRunSign($this->itemOf($html, $working_held), 'running');
+    $this->assertRunSign($this->itemOf($html, $plan_held), 'running');
+    $this->assertRunSign($this->itemOf($html, $review_held), 'attention');
+    $this->assertRunSign($this->itemOf($html, $review_idle), 'attention');
+    $this->assertRunSign($this->itemOf($html, $plan_idle), NULL);
     self::assertStringNotContainsString('data-row-url', $html);
   }
 
@@ -624,13 +630,15 @@ final class TicketsViewTableTest extends KernelTestBase {
   }
 
   /**
-   * The leading rail of an item carries this accent class.
+   * An item carries this run sign, or none; a listing row draws no rail.
    */
-  private function assertRail(string $item, string $accent): void {
-    self::assertMatchesRegularExpression(
-      '/w-1 rounded-xs ' . preg_quote($accent, '/') . '/',
-      $item,
-    );
+  private function assertRunSign(string $item, ?string $kind): void {
+    self::assertStringNotContainsString('w-1 rounded-xs', $item, 'A listing row draws no rail (BAKERS-466).');
+    if ($kind === NULL) {
+      self::assertStringNotContainsString('data-run-sign', $item);
+      return;
+    }
+    self::assertStringContainsString('data-run-sign="' . $kind . '"', $item);
   }
 
 }

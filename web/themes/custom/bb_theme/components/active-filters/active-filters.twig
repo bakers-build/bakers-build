@@ -143,6 +143,8 @@
     line. Chips and the meta stay at every width. When that statement is all
     there is, the wrapper hides too, so no empty padded box keeps the space. -#}
 {%- set bb_empty = bb_slot is empty and bb_facets is empty -%}
+{#- `hide_empty`: unfiltered, no strip at all (BAKERS-466). -#}
+{%- if not (bb_empty and hide_empty|default(false) and not meta) -%}
 <div{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-row', 'flex-wrap', 'items-center', 'gap-inline', 'px-stack']|merge(bb_inline ? ['pb-group'] : ['justify-between'])|merge(bb_empty and not meta ? ['max-lg:hidden'] : [])) }}
   {%- if label %} aria-label="{{ label }}"{% endif %}>
   <div data-active-filters="chips" class="flex flex-row flex-wrap items-center gap-x-inline gap-y-inline">
@@ -158,4 +160,5 @@
     <span data-active-filters="meta">{% block meta %}{{ meta }}{% endblock %}</span>
   {%- endif %}
 </div>
+{%- endif -%}
 {%- endif -%}

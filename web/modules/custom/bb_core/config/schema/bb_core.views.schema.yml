@@ -53,6 +53,9 @@ better_exposed_filters.filter.bb_option_picker:
     heading:
       type: label
       label: 'Heading'
+    variant:
+      type: string
+      label: 'Trigger: facet or field (pill)'
 
 # The label processor for the `state` facet. Facets types processor settings
 # as `plugin.plugin_configuration.facets_processor.<processor id>` (keyed by

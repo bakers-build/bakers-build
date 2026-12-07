@@ -205,21 +205,27 @@ final class TicketCellFormattersTest extends KernelTestBase {
     $label = (string) $item->getLabel();
 
     self::assertSame('Working', $label, 'The workflow definition is the source of the label.');
-    self::assertStringContainsString('data-badge-label', $html);
+    self::assertStringContainsString('data-component-id="bb_theme:state-chip"', $html, 'A ticket state is a chip (BAKERS-466).');
     self::assertStringContainsString($label, $html);
     self::assertStringNotContainsString('>working<', $html);
+    self::assertStringNotContainsString('Frozen', $html);
+
+    $ticket->setFrozen(TRUE)->save();
+    self::assertStringContainsString('Frozen', $this->cell($ticket, 'state', 'bb_ticket_state_cell'), 'A frozen ticket flags it beside the chip.');
   }
 
   /**
-   * A run's state badge carries its status role; a ticket's stays neutral.
+   * A run's state badge carries its status role; a ticket's is a neutral chip.
    */
   public function testRunStateBadgeCarriesTheRunStatusRole(): void {
     $ticket = $this->ticket(['state' => 'working']);
-    $tone = fn (ContentEntityInterface $entity): ?string => $this->flatten(
+    $cell = fn (ContentEntityInterface $entity): array => $this->flatten(
       $entity->get('state')->view(['type' => 'bb_ticket_state_cell', 'label' => 'hidden']),
-    )[0]['#context']['cell']['tone'] ?? NULL;
+    )[0]['#context']['cell'] ?? [];
+    $tone = fn (ContentEntityInterface $entity): ?string => $cell($entity)['tone'] ?? NULL;
 
-    self::assertSame('neutral', $tone($ticket));
+    self::assertSame('state_chip', $cell($ticket)['lines'][0][0]['kind'] ?? NULL);
+    self::assertNull($tone($ticket), 'The chip carries no tone; the row rail does.');
     foreach (['failed' => 'critical', 'claimed' => 'attention', 'running' => 'running'] as $state => $expected) {
       $run = $this->create('bb_run', ['ticket_id' => $ticket->id(), 'state' => $state, 'state_at_start' => 'working']);
       self::assertSame($expected, $tone($run), $state);

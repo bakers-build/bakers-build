@@ -451,7 +451,7 @@ scenes:
                   - component: bb_theme:filters
                     props:
                       layout: bar
-                      label: Search tickets
+                      label: Search and sort
                     slots:
                       controls:
                         - component: bb_theme:zone
@@ -509,8 +509,6 @@ scenes:
                     props:
                       layout: toolbar
                       label: Ticket filters
-                      sheet: true
-                      sheet_id: ticket-filters
                       active_count: 0
                     slots:
                       controls:
@@ -530,9 +528,9 @@ scenes:
                         - component: bb_theme:option_picker
                           props:
                             variant: field
+                            chevron: true
                             name: state
                             label: State
-                            icon: board
                             aria_label: Filter by state. Currently Working, Review, Plan.
                             id: filter-state
                             open: false
@@ -583,13 +581,13 @@ scenes:
                           props:
                             name: assignee
                             label: Assignee
-                            icon: user
                             aria_label: Filter by assignee. Currently any.
                             id: filter-assignee
                             multiple: true
                             searchable: true
                             open: false
                             variant: field
+                            chevron: true
                           slots:
                             options:
                               - component: bb_theme:option_list
@@ -619,6 +617,7 @@ scenes:
                         - component: bb_theme:option_picker
                           props:
                             variant: field
+                            chevron: true
                             name: priority
                             label: Priority
                             aria_label: Filter by priority. Currently any.
@@ -648,9 +647,9 @@ scenes:
                         - component: bb_theme:option_picker
                           props:
                             variant: field
+                            chevron: true
                             name: label
                             label: Labels
-                            icon: tag
                             aria_label: Filter by labels. Currently any.
                             id: filter-label
                             open: false
@@ -678,21 +677,20 @@ scenes:
                           props:
                             name: more
                             label: More filters
-                            icon: settings
                             aria_label: >-
                               More filters: group, project, template, parent,
                               workflow, created by.
                             id: filter-more
                             open: false
                             variant: field
+                            chevron: true
                           slots:
                             options:
                               - component: bb_theme:option_picker
                                 props:
-                                  variant: facet
+                                  variant: row
                                   name: group
                                   label: Group
-                                  icon: settings
                                   aria_label: Filter by group. Currently any.
                                   id: filter-group
                                   open: false
@@ -712,10 +710,9 @@ scenes:
                                       clear_label: Any group
                               - component: bb_theme:option_picker
                                 props:
-                                  variant: facet
+                                  variant: row
                                   name: project
                                   label: Project
-                                  icon: dashboard
                                   aria_label: Filter by project. Currently any.
                                   id: filter-project
                                   open: false
@@ -738,7 +735,7 @@ scenes:
                                       clear_label: Any project
                               - component: bb_theme:option_picker
                                 props:
-                                  variant: facet
+                                  variant: row
                                   name: template
                                   label: Template
                                   aria_label: Filter by template. Currently any.
@@ -757,7 +754,7 @@ scenes:
                                       clear_label: Any template
                               - component: bb_theme:option_picker
                                 props:
-                                  variant: facet
+                                  variant: row
                                   name: parent
                                   label: Parent
                                   aria_label: Filter by parent. Currently any.
@@ -792,10 +789,9 @@ scenes:
                                       clear_label: Any parent
                               - component: bb_theme:option_picker
                                 props:
-                                  variant: facet
+                                  variant: row
                                   name: workflow
                                   label: Workflow
-                                  icon: run
                                   aria_label: Filter by workflow. Currently any.
                                   id: filter-workflow
                                   open: false
@@ -812,10 +808,9 @@ scenes:
                                       clear_label: Any workflow
                               - component: bb_theme:option_picker
                                 props:
-                                  variant: facet
+                                  variant: row
                                   name: owner
                                   label: Created by
-                                  icon: user
                                   aria_label: Filter by created by. Currently any.
                                   id: filter-owner
                                   open: false
@@ -849,6 +844,16 @@ scenes:
                             as: span
                             size: meta
                             tone: light
+                  - component: bb_theme:active-filters
+                    props:
+                      label: Chosen facets
+                      facets:
+                        - field: State
+                          values:
+                            - Working
+                            - Review
+                            - Plan
+                          remove_url: '?'
                   - entity: view.tickets
                     view_mode: default
                     record: 1

@@ -199,20 +199,26 @@ final class TicketsViewConfigTest extends KernelTestBase {
   /**
    * The list is core's table with the reference's columns.
    *
-   * Every list but My work also names the assignee.
+   * Every list but My work also names the assignee, with the runner in the
+   * same column.
    */
   public function testTheListIsTheTableOfTheReference(): void {
     foreach (['default' => TRUE, 'my_work' => FALSE] as $display_id => $assignee) {
       $display = View::load('tickets')->getDisplay($display_id)['display_options'];
       self::assertSame('table', $display['style']['type'], $display_id);
       self::assertSame('fields', $display['row']['type'], $display_id);
+      // The runner shares the assignee's column (BAKERS-466): one cell, the
+      // person first and the runner below it.
       $columns = $assignee
-        ? ['title', 'state', 'conductor', 'assignee', 'changed']
+        ? ['title', 'state', 'assignee', 'changed']
         : ['title', 'state', 'conductor', 'changed'];
       self::assertSame($columns, array_values(array_unique($display['style']['options']['columns'])), $display_id);
+      if ($assignee) {
+        self::assertSame('assignee', $display['style']['options']['columns']['conductor'] ?? NULL);
+      }
       self::assertSame(
         $assignee
-          ? ['Ticket', 'State', 'Runner', 'Assignee', 'Updated']
+          ? ['Ticket', 'State', 'Assignee · Runner', 'Updated']
           : ['Ticket', 'State', 'Runner', 'Updated'],
         array_map(fn (string $key): string => $display['fields'][$key]['label'], $columns),
         $display_id,
@@ -222,10 +228,13 @@ final class TicketsViewConfigTest extends KernelTestBase {
 
   /**
    * The ticket column is one field: its facts are one cell, not merged fields.
+   *
+   * The one merged column is the runner under the assignee (BAKERS-466).
    */
   public function testTheTicketColumnIsOneField(): void {
     $columns = $this->display()['style']['options']['columns'];
-    self::assertSame(array_keys($columns), array_values($columns));
+    $merged = array_filter($columns, static fn (string $column, string $field): bool => $column !== $field, ARRAY_FILTER_USE_BOTH);
+    self::assertSame(['conductor' => 'assignee'], $merged);
     self::assertArrayNotHasKey('priority', $columns);
   }
 

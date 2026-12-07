@@ -163,7 +163,8 @@ props:
         every table has had; `md` is the dense data-table row (36px) of a
         timesheet such as My time. Cozy density adds 6px to each. Absent means
         `default`, so no existing table changes. `lg` is the 76 px listing row
-        of the ticket list (BAKERS-466), with 32 px content margin.
+        of the ticket list (BAKERS-466), with 32 px content margin; below `md`
+        it shows only its first two columns and lets the row header wrap.
     rows:
       type: array
       title: Rows
@@ -874,7 +875,6 @@ props:
                   description: >-
                     A `person` cell: the dashed empty avatar of an unassigned
                     ticket.
-  required: []
   additionalProperties: false
 thirdPartySettings:
   sdcStorybook:
