@@ -28,11 +28,7 @@ import type {
   Resource,
 } from '../../src/types.js';
 import { type BootedTui, bootTui, settle } from '../tui-harness.js';
-import {
-  DESCRIPTION_FIRST,
-  LONG_TICKET_ID,
-  longTicketDocument,
-} from './long-ticket.js';
+import { LONG_TICKET_ID, longTicketDocument } from './long-ticket.js';
 
 export const BENCH_ROUTES = ['ticket.detail', 'ticket.react-markdown'] as const;
 export type BenchRoute = (typeof BENCH_ROUTES)[number];
@@ -233,7 +229,8 @@ interface Marker {
 }
 
 const MARKERS: Record<BenchRoute, Marker> = {
-  'ticket.detail': { text: DESCRIPTION_FIRST },
+  // The description opens collapsed, and its extract skips the heading.
+  'ticket.detail': { text: 'description source line 1' },
   'ticket.react-markdown': { text: 'Ticket description' },
 };
 

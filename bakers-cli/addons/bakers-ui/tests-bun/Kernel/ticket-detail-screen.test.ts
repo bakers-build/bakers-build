@@ -356,8 +356,8 @@ const DOWN = '\x1b[B';
 const UP = '\x1b[A';
 const NATIVE_CARET = /[▸▾]/;
 
-describe('Overview — open Description, header identity, no carets', () => {
-  it('opens with Description expanded; header shows state on the meta line', async () => {
+describe('Overview — collapsed Description, header identity, no carets', () => {
+  it('opens with Description collapsed; header shows state on the meta line', async () => {
     const tui = await boot(TICKET_ROUTE);
     const chrome = drawnRows(tui).join('\n');
     const body = bodyRows(tui).join('\n');
@@ -369,7 +369,10 @@ describe('Overview — open Description, header identity, no carets', () => {
     expect(body).not.toContain('No summary comment.');
     expect(body).toContain('Description');
     expect(body).toContain('SUMMARY-FIRST-LINE');
-    expect(body, 'Description starts expanded').toContain('TAIL-ONLY-LINE');
+    expect(body, 'Description starts collapsed').not.toContain(
+      'TAIL-ONLY-LINE',
+    );
+    expect(body).toMatch(/… \+\d+ more lines/);
     expect(body, 'section headers have no carets').not.toMatch(NATIVE_CARET);
     expect(body).not.toContain('Latest spec');
     expect(body).not.toContain('Latest plan');
@@ -396,7 +399,6 @@ describe('Overview — open Description, header identity, no carets', () => {
 
   it('Enter on Description expands then collapses again', async () => {
     const tui = await boot(TICKET_ROUTE);
-    await tui.press('\r');
     expect(bodyRows(tui).join('\n')).not.toContain('TAIL-ONLY-LINE');
     await tui.press('\r');
     const expanded = bodyRows(tui).join('\n');
@@ -412,9 +414,9 @@ describe('Overview — open Description, header identity, no carets', () => {
   it('Space does the same thing Enter does', async () => {
     const tui = await boot(TICKET_ROUTE);
     await tui.press(' ');
-    expect(bodyRows(tui).join('\n')).not.toContain('TAIL-ONLY-LINE');
-    await tui.press(' ');
     expect(bodyRows(tui).join('\n')).toContain('TAIL-ONLY-LINE');
+    await tui.press(' ');
+    expect(bodyRows(tui).join('\n')).not.toContain('TAIL-ONLY-LINE');
     await quit(tui);
   });
 
@@ -426,11 +428,11 @@ describe('Overview — open Description, header identity, no carets', () => {
     expect(header, 'the Description header row is rendered').toBeGreaterThan(
       -1,
     );
-    expect(bodyRows(tui).join('\n')).toContain('TAIL-ONLY-LINE');
-    await click(tui, ticketBodyRow(tui, header));
     expect(bodyRows(tui).join('\n')).not.toContain('TAIL-ONLY-LINE');
     await click(tui, ticketBodyRow(tui, header));
     expect(bodyRows(tui).join('\n')).toContain('TAIL-ONLY-LINE');
+    await click(tui, ticketBodyRow(tui, header));
+    expect(bodyRows(tui).join('\n')).not.toContain('TAIL-ONLY-LINE');
     await quit(tui);
   });
 
@@ -477,8 +479,9 @@ describe('Overview — open Description, header identity, no carets', () => {
     await quit(tui);
   });
 
-  it('a click on the Description body does not collapse it', async () => {
+  it('a click on the open Description body does not collapse it', async () => {
     const tui = await boot(TICKET_ROUTE);
+    await tui.press('\r');
     const before = bodyRows(tui);
     expect(before.join('\n')).toContain('TAIL-ONLY-LINE');
     const copy = before.findIndex((line) => line.includes('TAIL-ONLY-LINE'));
@@ -491,7 +494,6 @@ describe('Overview — open Description, header identity, no carets', () => {
 
   it('the Details card lists empty properties as none', async () => {
     const tui = await boot(TICKET_ROUTE);
-    await tui.press('\r');
     const body = bodyRows(tui).join('\n');
     expect(body).toMatch(/parent\s+:\s+BB-200/);
     expect(body).toMatch(/assignee\s+:\s+none/);
@@ -670,6 +672,7 @@ describe('BB-255 AC-8 — the header box shows the ticket’s labels', () => {
 describe('BB-255 D9 — ↑↓ scroll unless the tab has MORE THAN ONE entry', () => {
   it('on Overview the arrows move the selection between entries', async () => {
     const tui = await boot(TICKET_ROUTE);
+    await tui.press('\r');
     const top = bodyRows(tui);
     expect(top.join('\n')).toContain('TAIL-ONLY-LINE');
     expect(
@@ -717,6 +720,7 @@ describe('BB-255 D9 — ↑↓ scroll unless the tab has MORE THAN ONE entry', (
 
   it('from entry 0 ↓ then ↑ returns the selection to the open Description', async () => {
     const tui = await boot(TICKET_ROUTE);
+    await tui.press('\r');
     await tui.press(DOWN);
     await tui.press(UP);
     expect(
