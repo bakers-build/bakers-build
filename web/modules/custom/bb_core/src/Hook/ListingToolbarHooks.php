@@ -96,7 +96,8 @@ final class ListingToolbarHooks {
    * The pills (`bb_option_picker` widgets set to `field`) and the closed-rows
    * switch stay in the row; every other filter moves into one "More filters"
    * pill, whose panel lists them in their labelled facet form. The elements
-   * stay inside the exposed form, so they still submit with it.
+   * stay inside the exposed form, so they still submit with it. A view with no
+   * pill keeps its own exposed-form layout untouched.
    *
    * @param \Drupal\views\ViewExecutable $view
    *   The view being rendered.
@@ -104,6 +105,10 @@ final class ListingToolbarHooks {
    *   The exposed form render array.
    */
   private function groupMoreFilters(ViewExecutable $view, array &$exposed): void {
+    $has_pill = array_filter($exposed['#info'] ?? [], fn ($info) => ($exposed[$info['value'] ?? '']['#props']['variant'] ?? '') === 'field');
+    if ($has_pill === []) {
+      return;
+    }
     $more = $plain = $chosen = [];
     $labels = [];
     foreach ($exposed['#info'] ?? [] as $info) {
