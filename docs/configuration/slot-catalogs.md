@@ -50,7 +50,7 @@ Some options belong to the slot, not to one addon. The machine's `agents` and `r
 | Slot | Block | Keys | Read by |
 |---|---|---|---|
 | agent | `agents` | `args`, `model`, `effort`, `permissions`, `sandbox`, `config`, `env_deny` | every agent harness that ships an options schema declaring the key; a harness without one gets every agent key |
-| runtime | `runtime` | `image`, `shared` | `image`: [Docker](/addons/runtime-docker). `shared`: Docker, [Bubblewrap](/addons/runtime-bwrap) and [microsandbox](/addons/runtime-microsandbox) |
+| runtime | `runtime` | `image`, `shared` | `image`: [Docker](/addons/runtime-docker). `shared`: Docker, [Bubblewrap](/addons/runtime-bwrap), [microsandbox](/addons/runtime-microsandbox) and [sbx](/addons/runtime-sbx) |
 
 ```js
 // ~/.bakers/machine.config.js

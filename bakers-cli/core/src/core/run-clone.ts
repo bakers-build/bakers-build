@@ -34,6 +34,12 @@ export interface RunClone {
   target?: string;
   shared: boolean;
   protectedPaths?: string[];
+  /**
+   * The Git remote of the run's sandbox (`sbx create --clone`), where the run
+   * commits instead of {@link gitDir}: its tip is fetched from there first, and
+   * hand-offs are pushed there too.
+   */
+  sandboxRemote?: string;
   /** Set when forge_update_branch changed protected paths the run cannot see: push refuses until a fresh clone. */
   restartPending?: string;
 }

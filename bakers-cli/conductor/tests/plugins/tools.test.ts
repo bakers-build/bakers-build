@@ -556,4 +556,43 @@ describe('provision_exec', () => {
       (await registry.call('provision_up', {}, { worktreePath: other })).text,
     ).toBe('exit 0\n0\n');
   });
+
+  it("runs a worktree's commands through its runtime's host command, arguments kept", async () => {
+    const dir = await realpath(
+      await mkdtemp(join(tmpdir(), 'bb-provision-inside-')),
+    );
+    const other = await realpath(await mkdtemp(join(tmpdir(), 'bb-other-')));
+    // Stands in for `sbx exec … sh -c <command> sh "$@"`: marks the command as run inside.
+    const registry = await loadTools(
+      provisionTools('echo up', undefined, {
+        exec: {
+          fixed: 'echo fixed',
+          show: { command: 'printf "<%s>"', args: true },
+        },
+        hostCommand: (worktreePath, command) =>
+          worktreePath === dir
+            ? `echo inside; sh -c '${command.replaceAll("'", `'\\''`)}' sh "$@"`
+            : undefined,
+      }),
+    );
+    const inside = { worktreePath: dir };
+    expect((await registry.call('provision_up', {}, inside)).text).toBe(
+      'exit 0\ninside\nup\n',
+    );
+    expect(
+      (await registry.call('provision_exec', { key: 'fixed' }, inside)).text,
+    ).toBe('exit 0\ninside\nfixed\n');
+    expect(
+      (
+        await registry.call(
+          'provision_exec',
+          { key: 'show', args: ['a b', ';id'] },
+          inside,
+        )
+      ).text,
+    ).toBe('exit 0\ninside\n<-->:<a b>:<;id>'.replaceAll(':', ''));
+    expect(
+      (await registry.call('provision_up', {}, { worktreePath: other })).text,
+    ).toBe('exit 0\nup\n');
+  });
 });

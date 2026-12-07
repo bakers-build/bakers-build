@@ -10,6 +10,8 @@ import type { AgentRuntimeInfo, RunBind } from './agent.js';
 export interface RuntimeRun {
   uuid: string;
   id: number;
+  /** The run's ticket and its worktree; set at `prepareRun` and `wrap`. */
+  ticket?: { uuid: string; identifier: string; worktreePath: string };
 }
 
 /** The finished launch the conductor would hand to `executor.startRun`. */
@@ -49,6 +51,18 @@ export interface BbRuntime {
   toolsUrl?(hostUrl: string): string;
   /** Extra addresses the tool server also listens on; absent = 127.0.0.1 only. */
   toolServerHosts?(): Promise<string[]>;
+  /**
+   * Remove what the runtime keeps per ticket; called once the ticket's worktree
+   * is torn down (`removed` or `already_absent`), for every runtime entry.
+   */
+  removeTicket?(ticket: { uuid: string; worktreePath: string }): Promise<void>;
+  /**
+   * A provisioning command (`provision_up`, `provision_exec`) of the worktree,
+   * rewritten to run where the run's environment lives. The result runs in
+   * `sh -c` on the host with the same positional parameters, so it forwards
+   * `"$@"`. `undefined`: on the host unchanged.
+   */
+  hostCommand?(worktreePath: string, command: string): string | undefined;
 }
 
 export interface RuntimePlugin {

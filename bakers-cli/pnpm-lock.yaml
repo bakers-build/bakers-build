@@ -665,6 +665,18 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
+  addons/runtime-sbx:
+    devDependencies:
+      '@bakers-build/conductor':
+        specifier: workspace:^
+        version: link:../../conductor
+      '@bakers-build/core':
+        specifier: workspace:^
+        version: link:../../core
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
   addons/tailscale:
     devDependencies:
       '@bakers-build/conductor':
@@ -893,6 +905,9 @@ importers:
       '@bakers-build/addon-runtime-microsandbox':
         specifier: workspace:^
         version: link:../addons/runtime-microsandbox
+      '@bakers-build/addon-runtime-sbx':
+        specifier: workspace:^
+        version: link:../addons/runtime-sbx
       '@bakers-build/addon-tailscale':
         specifier: workspace:^
         version: link:../addons/tailscale
