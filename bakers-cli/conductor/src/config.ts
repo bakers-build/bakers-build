@@ -171,7 +171,9 @@ function warnProjectLoosening(
     );
   for (const grant of grants)
     console.warn(
-      `warning: ${path} permissions ${grant} — the committed project config loosens the agent sandbox on every machine that runs it; see bakers agents`,
+      hideEnvValues(
+        `warning: ${path} permissions ${grant} — the committed project config loosens the agent sandbox on every machine that runs it; see bakers agents`,
+      ),
     );
 }
 

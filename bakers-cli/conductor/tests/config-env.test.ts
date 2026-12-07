@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hideEnvValues, readMachineContext } from '@bakers-build/core';
+import { readMachineContext } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConductorConfig } from '../src/config.js';
 
@@ -174,20 +174,20 @@ describe('env() in a config function reaches every addon path', () => {
     }
   });
 
-  it('an allowed project slot value from env() is hidden where slot_options is printed', async () => {
-    writeFileSync(
-      join(home, 'machine.config.js'),
-      `export default { ${MACHINE}, runtime: { allow: ['image'] } };`,
-    );
-    const cfg = await loadConductorConfig(
-      config(
-        `addons: [${BASE_ADDONS}], runtime: { image: env('DEMO_SECRET') }`,
-      ),
-    );
-    const printed = JSON.stringify(cfg.slot_options);
-    expect(printed).toContain(SECRET);
-    expect(hideEnvValues(printed)).not.toContain(SECRET);
-    expect(hideEnvValues(printed)).toContain("env('DEMO_SECRET')");
+  it('a project sandbox grant built with env() warns with env(NAME)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await loadConductorConfig(
+        config(
+          `addons: [${BASE_ADDONS}], permissions: { sandbox: { trusted_commands: ['$inherit', 'curl -H ' + env('DEMO_SECRET')] } }`,
+        ),
+      );
+      const lines = warn.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(lines).toContain("adds curl -H env('DEMO_SECRET')");
+      expect(lines).not.toContain(SECRET);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('a skipped inbox addon whose error quotes a value logs env(NAME)', async () => {
