@@ -42,6 +42,7 @@ import {
 import { validateMarketplaces } from './plugins/agent-home.js';
 import type { HookListener, HookName } from './plugins/executor.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
+import { linkTools } from './plugins/links.js';
 import { type LoadedInbox, loadInbox } from './plugins/message.js';
 import type {
   AgentCandidate,
@@ -821,17 +822,22 @@ async function loadEngineConfig(
   // Tools load first so inbox bindings can be checked against them.
   const provisioning = provisionRuns();
   const runtimeIsolation = new Map<string, boolean>();
+  // A run dispatched before a restart is not in the map; an isolating
+  // run always has a run clone, a host run never.
+  const isolates = (worktreePath: string) =>
+    runtimeIsolation.get(worktreePath) ??
+    loadRunClone(worktreePath) !== undefined;
   const toolSets = [
     ...discovered.addonTools,
     ...provisionTools(config.hooks?.provision_up, provisioning, {
       ...(config.hooks?.provision_exec
         ? { exec: config.hooks.provision_exec }
         : {}),
-      // A run dispatched before a restart is not in the map; an isolating
-      // run always has a run clone, a host run never.
-      isolates: (worktreePath) =>
-        runtimeIsolation.get(worktreePath) ??
-        loadRunClone(worktreePath) !== undefined,
+      isolates,
+    }),
+    // The resolve_link preset hook slot replaces this stub.
+    ...linkTools(config.hooks?.links ?? {}, async () => undefined, {
+      isolates,
     }),
   ];
   let agentCatalog: AgentCatalog | undefined;

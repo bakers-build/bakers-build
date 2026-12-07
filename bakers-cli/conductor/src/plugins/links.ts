@@ -1,0 +1,167 @@
+// Project links (`hooks.links`): a command on the host prints a URL for this
+// worktree, such as a one-time login. The caller picks the key and the args,
+// never the command; args reach it as env variables, never as shell text.
+
+import { type MessageInput, validateArgs } from '@bakers-build/message';
+import type { LinkDefinition } from '../types.js';
+import {
+  type DiscoveredTools,
+  envFor,
+  type ProvisionOptions,
+  shell,
+} from './tools.js';
+
+export const LINK_TIMEOUT_MS = 25_000;
+
+/** Rewrites a local URL to a shared one (a tunnel); undefined keeps it local. */
+export type ResolveLink = (ctx: {
+  url: string;
+  worktreePath: string;
+}) => Promise<{ url: string; shared: true } | undefined>;
+
+export interface LinkContext {
+  worktreePath: string;
+  signal: AbortSignal;
+  resolve: ResolveLink;
+  isolates?: ProvisionOptions['isolates'];
+}
+
+/** The link's args as a message input: enum values with their labels, else free text. */
+export function linkInput(def: LinkDefinition): MessageInput {
+  const args = Object.entries(def.args ?? {});
+  return {
+    type: 'object',
+    required: args.filter(([, arg]) => !arg.optional).map(([name]) => name),
+    properties: Object.fromEntries(
+      args.map(([name, arg]) => [
+        name,
+        {
+          type: 'string',
+          ...(arg.description ? { description: arg.description } : {}),
+          ...(arg.enum
+            ? { enum: Object.keys(arg.enum), enumLabels: arg.enum }
+            : { maxLength: 2048 }),
+          ...(arg.pattern ? { pattern: arg.pattern } : {}),
+        },
+      ]),
+    ),
+  };
+}
+
+function lastUrl(output: string): string | undefined {
+  for (const line of output.split('\n').reverse()) {
+    try {
+      const { protocol } = new URL(line.trim());
+      // The line as printed: normalizing could alter a token in the URL.
+      if (protocol === 'http:' || protocol === 'https:') return line.trim();
+    } catch {
+      // Not a URL line.
+    }
+  }
+  return undefined;
+}
+
+/** Validates the args, runs the link's command and returns its URL, shared when `resolve` rewrites it. */
+export async function runLink(
+  def: LinkDefinition,
+  key: string,
+  args: Record<string, unknown>,
+  ctx: LinkContext,
+): Promise<{ url: string; shared: boolean }> {
+  const valid = validateArgs(linkInput(def), args);
+  if (!valid.ok)
+    throw new Error(
+      `link ${key}: invalid arguments: ${valid.errors.join('; ')}`,
+    );
+  const env = envFor(ctx.worktreePath, ctx.isolates);
+  for (const [name, value] of Object.entries(args))
+    env[`BAKERS_LINK_${name.toUpperCase()}`] = String(value);
+  const { exitCode, output } = await shell(
+    def.command,
+    ctx.worktreePath,
+    ctx.signal,
+    LINK_TIMEOUT_MS,
+    env,
+  );
+  if (exitCode !== 0)
+    throw new Error(`link ${key}: exit ${exitCode}\n${output}`);
+  // shortcut: stdout and stderr arrive interleaved, so a URL on stderr counts too; split them if a command prints one there.
+  const url = lastUrl(output);
+  if (!url) throw new Error(`link ${key}: no URL in the output\n${output}`);
+  return (
+    (await ctx.resolve({ url, worktreePath: ctx.worktreePath })) ?? {
+      url,
+      shared: false,
+    }
+  );
+}
+
+/** The core `link(key, args?)` tool, offered only when the project has links. */
+export function linkTools(
+  links: Record<string, LinkDefinition>,
+  resolve: ResolveLink,
+  options: Pick<ProvisionOptions, 'isolates'> = {},
+): DiscoveredTools[] {
+  const keys = Object.keys(links);
+  if (keys.length === 0) return [];
+  const listed = Object.entries(links)
+    .map(([key, def]) => {
+      const args = Object.entries(def.args ?? {}).map(
+        ([name, arg]) =>
+          `${name}${arg.optional ? '?' : ''}${
+            arg.enum
+              ? ` (${Object.entries(arg.enum)
+                  .map(([value, label]) => `${value} (${label})`)
+                  .join(', ')})`
+              : arg.pattern
+                ? ` (text matching ${arg.pattern})`
+                : ' (text)'
+          }${arg.description ? `: ${arg.description}` : ''}`,
+      );
+      return `\n- ${key}: ${def.description}${def.secret ? ' [secret]' : ''}${
+        args.length ? `; args: ${args.join('; ')}` : ''
+      }`;
+    })
+    .join('');
+  return [
+    {
+      name: 'conductor',
+      version: '1',
+      tools: {
+        contract: 1,
+        tools: {
+          link: {
+            description: `Get a URL from one of the project's configured links (${keys.join(', ')}) for this worktree; the command may start the environment first and gets up to 25 seconds. Returns the URL, marked local only when no tunnel runs. A [secret] URL grants access: use it, never copy it into comments, outtakes or ticket links.${listed}`,
+            input: {
+              type: 'object',
+              required: ['key'],
+              properties: {
+                key: { type: 'string', enum: keys },
+                args: { type: 'object' },
+              },
+            },
+          },
+        },
+        handlers: async () => ({
+          link: async (req) => {
+            const key = String(req.args.key);
+            const { url, shared } = await runLink(
+              links[key] as LinkDefinition,
+              key,
+              (req.args.args as Record<string, unknown> | undefined) ?? {},
+              {
+                worktreePath: req.worktreePath,
+                signal: req.signal,
+                resolve,
+                ...options,
+              },
+            );
+            return {
+              text: shared ? url : `${url} (local only — no tunnel runs)`,
+            };
+          },
+        }),
+      },
+    },
+  ];
+}
