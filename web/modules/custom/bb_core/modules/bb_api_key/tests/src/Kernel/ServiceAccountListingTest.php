@@ -124,6 +124,10 @@ final class ServiceAccountListingTest extends KernelTestBase {
     $data = Yaml::decode((string) file_get_contents(DRUPAL_ROOT . '/../config/sync/views.view.bb_service_accounts.yml'));
     unset($data['display']['settings']['display_options']['display_extenders']);
     $this->container->get('entity_type.manager')->getStorage('view')->create($data)->save();
+    // Its row menu links to the shipped API keys page.
+    $keys = Yaml::decode((string) file_get_contents(DRUPAL_ROOT . '/../config/sync/views.view.bb_api_keys.yml'));
+    unset($keys['display']['page']['display_options']['display_extenders']);
+    $this->container->get('entity_type.manager')->getStorage('view')->create($keys)->save();
     $this->container->get('router.builder')->rebuild();
   }
 
@@ -193,12 +197,13 @@ final class ServiceAccountListingTest extends KernelTestBase {
     self::assertStringNotContainsString($disabled['secret'], $rendered);
     self::assertStringContainsString('Guest', $rendered, 'the workspace role must be listed');
     self::assertStringContainsString('1 key · until ', $rendered, 'each account must summarize its keys');
-    // A row is one link, the account name to its Profile; no row control.
-    preg_match_all('/<a\s[^>]*href="([^"]*)"/', $rendered, $links);
-    self::assertSame(['/user/' . $own['user']->id() . '/profile'], array_map('html_entity_decode', $links[1]), 'Only the active account links, to its Profile.');
-    self::assertStringNotContainsString('Manage API keys', $rendered);
-    self::assertStringNotContainsString('/disable', $rendered);
-    self::assertStringNotContainsString('data-action-menu', $rendered);
+    // The name opens no page; an active row's menu manages it in place.
+    self::assertStringNotContainsString('href="/user/' . $own['user']->id() . '/profile"', $rendered, 'the account name links nowhere');
+    self::assertStringContainsString('Manage API keys', $rendered, 'an active account must link to its API keys page');
+    self::assertStringContainsString('/user/' . $own['user']->id() . '/api-keys', $rendered);
+    self::assertStringContainsString('/service-accounts/' . $own['user']->id() . '/disable', $rendered, 'an active account must offer Disable');
+    self::assertStringNotContainsString('/service-accounts/' . $disabled['user']->id() . '/disable', $rendered, 'a disabled account offers no actions');
+    self::assertSame(1, substr_count($rendered, 'data-action-menu'), 'one menu, on the active row');
     self::assertStringContainsString('>Disabled<', $rendered, 'the status badge stays');
   }
 

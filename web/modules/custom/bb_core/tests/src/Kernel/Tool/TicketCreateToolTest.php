@@ -250,6 +250,35 @@ final class TicketCreateToolTest extends BakersToolTestBase {
   }
 
   /**
+   * A given base branch is stored and read back; an invalid one creates none.
+   */
+  public function testBaseBranchIsStoredAndReadBack(): void {
+    $parent = $this->outputs($this->runTool('bakers_ticket_create', [
+      'title' => 'Epic',
+      'workflow' => 'bb_work',
+      'project' => $this->project->uuid(),
+    ]));
+    $created = $this->outputs($this->runTool('bakers_ticket_create', [
+      'title' => 'Follow-up',
+      'workflow' => 'bb_work',
+      'project' => $this->project->uuid(),
+      'parent' => $parent['identifier'],
+      'base_branch' => 'develop',
+    ]));
+    self::assertSame('develop', $created['base_branch']);
+    self::assertSame($parent['identifier'], $created['parent']['identifier']);
+    self::assertSame('develop', $this->outputs($this->runTool('bakers_ticket_read', ['ticket' => $created['id']]))['base_branch']);
+    $before = $this->ticketCount();
+    $this->assertFailure($this->runTool('bakers_ticket_create', [
+      'title' => 'Never',
+      'workflow' => 'bb_work',
+      'project' => $this->project->uuid(),
+      'base_branch' => 'bad..branch',
+    ]), 'base_branch_override');
+    self::assertSame($before, $this->ticketCount());
+  }
+
+  /**
    * The project also resolves by its key.
    */
   public function testProjectByKey(): void {

@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * A Catalog row is one link, opening its edit form in the dialog.
+ * A Catalog row opens its edit form in the dialog and carries its operations.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -57,13 +57,15 @@ final class CatalogRowLinkTest extends KernelTestBase {
   }
 
   /**
-   * A term row opens the term's edit form.
+   * A term row opens the term's edit form and carries its operations.
    */
-  public function testTermRowOpensTheEditForm(): void {
+  public function testTermRowOpensTheEditFormAndOffersItsOperations(): void {
     $html = $this->renderListDisplay('bb_terms', 'labels', ['space-a']);
 
-    $this->assertRowsLinkOnlyToTheirDetail($html, ['/space-a/term/' . $this->term->id() . '/edit']);
+    [$row] = $this->assertRowsLinkToTheirDetail($html, ['/space-a/term/' . $this->term->id() . '/edit']);
     self::assertStringContainsString('_wrapper_format=island_dialog', $this->rowLink($html), 'The row opens the edit form in the dialog.');
+    self::assertStringContainsString('data-action-menu', $row, 'The row carries its operations.');
+    self::assertStringContainsString('href="/space-a/term/' . $this->term->id() . '/delete', $row, 'Delete');
   }
 
   /**

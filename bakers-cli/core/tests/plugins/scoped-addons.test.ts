@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type AddonEntry,
   type AddonScopeInput,
@@ -277,6 +277,54 @@ describe('readEffectiveAddon', () => {
     });
     expect(found?.scope).toBe('machine');
     expect(withOf(found!.entry)).toEqual({ a: 1 });
+  });
+
+  it("reads a function project config with env() from the project's env file", async () => {
+    const spec = addon('fn.js', REMOTE);
+    const envHome = mkdtempSync(join(tmpdir(), 'bakers-scoped-env-'));
+    mkdirSync(join(envHome, 'envs', 'project'), { recursive: true });
+    writeFileSync(
+      join(envHome, 'envs', 'project', '.bakers-demo.env'),
+      'SCOPED_X=scoped-value\n',
+      { mode: 0o600 },
+    );
+    vi.stubEnv('BAKERS_HOME', envHome);
+    vi.stubEnv('SCOPED_X', '');
+    mkdirSync(join(projectDir, '.bakers'));
+    const projectPath = join(projectDir, '.bakers', 'project.config.js');
+    writeFileSync(
+      projectPath,
+      `export default ({ env }) => ({ project: { name: 'demo' }, addons: [{ use: ${JSON.stringify(spec)}, with: { a: env('SCOPED_X') } }] });`,
+    );
+    try {
+      const found = await readEffectiveAddon(spec, {
+        cwd: projectDir,
+        home: join(machineDir, 'empty'),
+        projectPath,
+      });
+      expect(withOf(found!.entry)).toEqual({ a: 'scoped-value' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('fails loudly on an env() name a machine config cannot resolve', async () => {
+    const spec = addon('unset.js', REMOTE);
+    const home = join(machineDir, 'unset-home');
+    mkdirSync(join(home, '.bakers'), { recursive: true });
+    writeFileSync(
+      join(home, '.bakers', 'machine.config.js'),
+      `export default ({ env }) => ({ addons: [{ use: ${JSON.stringify(spec)}, with: { a: env('SCOPED_UNSET') } }] });`,
+    );
+    vi.stubEnv('BAKERS_HOME', join(home, '.bakers'));
+    vi.stubEnv('SCOPED_UNSET', '');
+    try {
+      await expect(
+        readEffectiveAddon(spec, { cwd: projectDir, home }),
+      ).rejects.toThrow("env('SCOPED_UNSET') is set in none of");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('returns undefined when no scope lists the addon', async () => {

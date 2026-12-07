@@ -1,6 +1,6 @@
 # Machine
 
-`machine.config.js` is the private file that identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists this account's machines at `/user/{user}/machines`; a row opens View (UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment). The heartbeat creates a machine; **Delete** on Settings opens `/user/{user}/machine/{id}/delete`. The Overview lists its runners. **Restart runs** (owner only) lists the covered tickets, all checked; **OK** cancels their runs and each gets one fresh run. `bakers ui`: `r` on a machine or runner Overview.
+`machine.config.js` is the private file that identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists this account's machines at `/user/{user}/machines`; a row opens View (UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment). The heartbeat creates a machine; **Delete** on Settings opens `/user/{user}/machine/{id}/delete`. The Overview lists its runners. **Restart runs** (owner only; machine or runner row) lists the covered tickets; **OK** restarts each with one fresh run. `bakers ui`: `r` on a machine or runner Overview.
 
 ## Location
 
@@ -118,7 +118,7 @@ export OPENAI_API_KEY='sk-...'
 | Config files | Never in `process.env` while config files load: `process.env.X` in `machine.config.js` or `project.config.js` is `undefined`. |
 | Permissions | Only you may read it. A file group or others can read stops the start with `chmod 600 ~/.bakers/.bakers.env` as the fix. A missing file is no error. |
 | Shell wins | A variable exported in the shell that starts the runner overrides the file, so `( . ~/.bakers/.backer.env; bakers runner start )` keeps working. To switch, rename that file to `.bakers.env` and `chmod 600` it. |
-| Hand-out | Runs get this file's values only if their agent addon declares them; a `*_env` option declares one for its addon: shell, project file, this file. [Env files](/configuration/env-files) layer both. |
+| Hand-out | Runs get this file's values only if their agent addon declares them; a `*_env` option declares one for its addon. [Env files](/configuration/env-files) layer both; see [`env()`](/configuration/env-files#values-in-config-files). |
 | Redaction | Logs and `bakers agents` name variables and their source file, never values. |
 | Change | A running runner [restarts itself](/cli/runner#restart-on-change) on every write, once its runs end, and logs `secrets file changed; restarting runner`. A file that fails to load restarts and stops nothing, also before a config or upgrade restart: the runner logs the error with its fix and keeps its last good values. |
 

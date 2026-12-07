@@ -15,6 +15,7 @@ import type {
   RuntimePlugin,
   SandboxPreflight,
 } from '@bakers-build/conductor/contract';
+import { configExport } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type BbCliDeps,
@@ -133,6 +134,43 @@ describe('bakers conductor check / start sandbox report', () => {
       LINE.replace('claude:', 'claude-fast:'),
       'claude-deep: sandbox ok',
     ]);
+  });
+
+  it('check prints a slot value and a sandbox cause env() returned as env(NAME)', async () => {
+    await configExport(
+      ({ env }: { env: (name: string) => string }) => env('CHECK_IMAGE'),
+      { project: '', home, shell: { CHECK_IMAGE: 'registry.secret/img' } },
+    );
+    await run(
+      ['check'],
+      [
+        agent('claude', {
+          ok: false,
+          cause: 'cannot pull registry.secret/img',
+          fix: 'log in',
+        }),
+      ],
+      undefined,
+      undefined,
+      {
+        slot_options: [
+          {
+            slot: 'runtime',
+            key: 'image',
+            value: 'registry.secret/img',
+            source: 'project',
+            readers: [],
+          },
+        ],
+        slot_options_rejected: [
+          { slot: 'runtime', key: 'image', value: 'registry.secret/img' },
+        ],
+      },
+    );
+    expect(out).toContain(
+      `runtime.image = "env('CHECK_IMAGE')" (project) — read by none`,
+    );
+    expect(out.join('\n')).not.toContain('registry.secret/img');
   });
 
   it('check prints each slot key with its source and readers, and rejected project values', async () => {

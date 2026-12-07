@@ -3,6 +3,7 @@ import pino from 'pino';
 import pretty from 'pino-pretty';
 import { resolveCliVersion } from '../cli/version-check.js';
 import { configHomeOf } from './checkout-root.js';
+import { hideEnvValues } from './config-env.js';
 
 export type LogSink =
   | { kind: 'stdout' }
@@ -82,6 +83,8 @@ export function createLogger(opts: {
   const loggerOptions = {
     level,
     base: { bb_version: resolveCliVersion() },
+    // Every line, to every stream, shows env('NAME') for a value env() returned.
+    hooks: { streamWrite: hideEnvValues },
   };
   const prettyOptions = opts.prettyDestination
     ? { colorize: true, sync: true, destination: opts.prettyDestination }
