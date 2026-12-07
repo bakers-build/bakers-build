@@ -9,8 +9,20 @@
         "columns": 1
       },
       "slots": {
-        "heading": "About",
-        "content": { "component": "bb_theme:rich-text", "props": { "label": "Description", "body": $fields.description } }
+        "heading": "Description",
+        "content": { "component": "bb_theme:rich-text", "props": { "clamp": true, "clamp_lines": 5, "body": $fields.description } }
+      }
+    },
+    $boolean($fields.ticket_comments) ? {
+      "component": "bb_theme:zone",
+      "props": {
+        "inset": "none",
+        "gap": "sm",
+        "columns": 1
+      },
+      "slots": {
+        "heading": "Acceptance criteria",
+        "content": [$map($fields.ticket_comments, function($id) { { "entity": "view.ticket_comments", "view_mode": "acceptance", "record": $lookup({"1":0,"4":2,"9":1}, $string($id)) } })]
       }
     },
     $boolean($fields.ticket_runs) ? {
@@ -21,19 +33,38 @@
         "columns": 1
       },
       "slots": {
-        "heading": "Run history",
-        "actions": { "component": "bb_theme:badge", "props": { "tone": $fields.run_summary_tone, "icon": "run", "suffix": $fields.run_summary_suffix, "label": $fields.run_summary } },
-        "content": [$map($fields.ticket_runs, function($id) { { "entity": "view.ticket_runs", "view_mode": "default", "record": $lookup({"1":0,"9":1}, $string($id)) } })]
+        "heading": "Runs",
+        "actions": { "component": "bb_theme:badge", "props": { "tone": $fields.run_summary_tone, "icon": "run", "label": $fields.run_summary } },
+        "content": {
+          "component": "bb_theme:trail",
+          "props": {
+            "label": "Newest runs",
+            "items": [
+              {"title": "+3 earlier", "meta": "since 2 weeks ago · 20 min · 310k tokens", "url": "#runs"},
+              {"title": "Working · failed", "tone": "critical", "meta": "11:05 · 34 min · 420k tokens", "url": "#run-41"},
+              {"title": "Working · running", "tone": "running", "meta": "started 15:50 on srv01-bakers", "url": "#run-42"}
+            ]
+          }
+        }
       }
     },
     $boolean($fields.ticket_comments) ? {
-      "component": "bb_theme:collapsible",
+      "component": "bb_theme:zone",
       "props": {
-        "open": false
+        "inset": "none",
+        "gap": "sm",
+        "columns": 1
       },
       "slots": {
-        "label": "Handoffs — what the agents wrote",
-        "content": [$map($fields.ticket_comments, function($id) { { "entity": "view.ticket_comments", "view_mode": "handoffs", "record": $lookup({"1":0,"4":2,"9":1}, $string($id)) } })]
+        "heading": "Documents",
+        "actions": {
+          "component": "bb_theme:segmented_control",
+          "props": {
+            "label": "Document",
+            "items": [{"label":"Summary","url":"?document=summary","active":true},{"label":"Spec","url":"?document=spec","active":false},{"label":"Plan","url":"?document=plan","active":false},{"label":"Test plan","url":"?document=test","active":false},{"label":"Acceptance","url":"?document=acceptance","active":false},{"label":"Review","url":"?document=review","active":false}]
+          }
+        },
+        "content": [$map($fields.ticket_comments, function($id) { { "entity": "view.ticket_comments", "view_mode": "documents", "record": $lookup({"1":0,"4":2,"9":1}, $string($id)) } })]
       }
     }
   ]

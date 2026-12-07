@@ -1,7 +1,7 @@
 @theme static {
-  --text-page-title: var(--text-24);
+  --text-page-title: var(--text-28);
   --text-page-title--font-weight: var(--font-weight-bold);
-  --text-page-title--line-height: var(--leading-30);
+  --text-page-title--line-height: var(--leading-36);
   --text-page-title--letter-spacing: var(--tracking-tight);
   --text-section-title: var(--text-16);
   --text-section-title--font-weight: var(--font-weight-bold);

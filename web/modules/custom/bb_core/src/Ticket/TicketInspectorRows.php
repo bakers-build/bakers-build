@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Ticket;
 
-use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -34,7 +33,7 @@ final class TicketInspectorRows extends InspectorRows {
     'owner_user_id' => 'Created by',
     'runs' => 'Runs',
     'time_estimate' => 'Estimate',
-    'time_spent' => 'Spent',
+    'time_logged' => 'Spent',
     'branch_name' => 'Branch',
     'base_branch' => 'Base branch',
     'environments' => 'Environments',
@@ -91,7 +90,7 @@ final class TicketInspectorRows extends InspectorRows {
     }
     $value = match ($field) {
       'priority' => $this->text($entity->getPriority() === NULL ? '' : 'P' . $entity->getPriority()),
-      'time_estimate', 'time_spent' => $this->duration($entity, $field),
+      'time_estimate', 'time_logged' => $this->duration($entity, $field),
       'origin' => $this->text((string) $entity->get('origin')->value),
       'branch_name', 'base_branch' => $this->mono((string) $entity->get($field)->value),
       'stall_reason' => $this->stall($entity),
@@ -104,7 +103,7 @@ final class TicketInspectorRows extends InspectorRows {
    * The read-only blocks of the rail and the fields each one shows.
    */
   public const array GROUPS = [
-    'effort' => ['time_spent'],
+    'effort' => ['time_logged'],
     'code' => ['branch_name', 'base_branch', 'environments', 'env_vars'],
     // Parent and Blocked by are editable properties, in the Properties block;
     // sub-tickets and deployments come from the ticket_relations view.
@@ -112,51 +111,64 @@ final class TicketInspectorRows extends InspectorRows {
   ];
 
   /**
-   * The rail's first block: the Properties heading over its main rows.
+   * The editable blocks of the rail: three headless groups, then Relations.
    *
-   * The inspector draws the divider between its blocks; inside a block the
-   * rows carry no line of their own.
+   * Each group is its own plain list, so the gap between two lists separates
+   * them. Stall and creator are the page header's, the runs the Runs zone's;
+   * sub-tickets are the Related block's.
+   */
+  public const array PROPERTY_BLOCKS = [
+    'properties' => [
+      ['assignee_user_id', 'reviewers'],
+      ['conductor_id', 'ticket_type', 'recipe', 'labels', 'priority'],
+      ['time_estimate', 'time_logged'],
+    ],
+    // Collapsed, below the Links group.
+    'relations' => [
+      ['parent_id', 'blocked_by', 'origin'],
+    ],
+  ];
+
+  /**
+   * The rail's editable block.
    *
    * @param array<string, array<string, mixed>> $rows
    *   The `list` items keyed by field, as build() returns them; editable
    *   fields may already carry picker cells.
    * @param string $heading
-   *   The zone heading.
+   *   Unused: the block has no heading.
    *
    * @return array<string, mixed>
-   *   The `zone` render array, carrying the runs summary's cacheability.
+   *   A `zone` keyed `properties` and a collapsed `collapsible` keyed
+   *   `relations`, each when it has a row, holding one `list` per group.
    */
   public function propertiesBlock(array $rows, string $heading = 'Properties'): array {
-    $fields = [
-      'stall_reason',
-      'assignee_user_id',
-      'reviewers',
-      'conductor_id',
-      'priority',
-      'time_estimate',
-      'ticket_type',
-      'recipe',
-      'labels',
-      'parent_id',
-      'blocked_by',
-      'origin',
-      'owner_user_id',
-      'runs',
-    ];
-    $items = [];
-    foreach ($fields as $field) {
-      if (!isset($rows[$field])) {
+    $blocks = [];
+    foreach (self::PROPERTY_BLOCKS as $block => $groups) {
+      $lists = [];
+      foreach ($groups as $fields) {
+        // In the group's own order, not in build()'s.
+        $items = array_values(array_filter(array_map(static fn (string $field): ?array => $rows[$field] ?? NULL, $fields)));
+        if ($items !== []) {
+          $lists[] = $this->list($items);
+        }
+      }
+      if ($lists === []) {
         continue;
       }
-      if (in_array($field, ['stall_reason', 'runs'], TRUE) && $this->isEmpty($rows[$field])) {
-        continue;
-      }
-      $items[$field] = $rows[$field];
+      $blocks[$block] = $block === 'relations' ? [
+        '#type' => 'component',
+        '#component' => 'bb_theme:collapsible',
+        '#props' => ['open' => FALSE],
+        '#slots' => ['label' => ['#plain_text' => 'Relations'], 'content' => $lists],
+      ] : [
+        '#type' => 'component',
+        '#component' => 'bb_theme:zone',
+        '#props' => ['inset' => 'none', 'gap' => 'md', 'columns' => 1],
+        '#slots' => ['content' => $lists],
+      ];
     }
-    unset($items['runs']['#cache']);
-    $block = parent::propertiesBlock($items, $heading);
-    CacheableMetadata::createFromRenderArray($rows['runs'] ?? [])->applyTo($block);
-    return $block;
+    return $blocks;
   }
 
   /**
@@ -183,38 +195,28 @@ final class TicketInspectorRows extends InspectorRows {
       '#component' => 'bb_theme:collapsible',
       '#props' => ['open' => $group === 'effort'],
       '#slots' => [
-        'label' => $this->groupLabel($group, $rows),
+        'label' => $this->groupLabel($group),
         'content' => $list,
       ],
     ];
   }
 
   /**
-   * A block's label: Effort, Code with its base branch, or Relations.
+   * A block's label, plain text like every other collapsible's: Billing's too.
    *
    * @param string $group
    *   A key of self::GROUPS.
-   * @param array<string, array<string, mixed>> $rows
-   *   The `list` items keyed by field, as build() returns them.
    *
    * @return array<string, mixed>
-   *   The `text` render array.
+   *   A plain-text render array.
    */
-  public function groupLabel(string $group, array $rows): array {
-    $base = (string) ($rows['base_branch']['cells']['value']['value'] ?? '');
+  public function groupLabel(string $group): array {
     return [
-      '#type' => 'component',
-      '#component' => 'bb_theme:text',
-      '#props' => [
-        'text' => match ($group) {
-          'effort' => 'Effort',
-          'code' => $base === '' || $base === '—' ? 'Code' : 'Code · ' . $base,
-          default => 'Relations',
-        },
-        'as' => 'span',
-        'size' => 'meta',
-        'tone' => 'faint',
-      ],
+      '#plain_text' => match ($group) {
+        'effort' => 'Effort',
+        'code' => 'Code',
+        default => 'Related',
+      },
     ];
   }
 

@@ -47,10 +47,12 @@ props:
         - default
         - light
         - faint
+        - strong
       title: Tone
       description: >-
-        Text colour role: the default text colour, the lighter secondary one, or
-        the faint tertiary one. Ignored when `href` is set.
+        Text colour role: the default text colour, the lighter secondary one,
+        the faint tertiary one, or `strong`, the text colour at medium weight
+        for a name inside a faint line. Ignored when `href` is set.
       default: default
     align:
       type: string

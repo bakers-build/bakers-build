@@ -67,6 +67,12 @@ props:
       description: >-
         Use display for a peer section matching the page title; defaults to
         section.
+    rule:
+      type: boolean
+      title: Rule
+      description: >-
+        A divider above the zone, with the group space below it: one block of a
+        panel after another, as the inspector separates its own blocks.
     inset:
       type: string
       enum:

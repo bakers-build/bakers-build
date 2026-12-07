@@ -2,7 +2,7 @@
 
    `facet`  — a labeled, full-width filter; selection and submission use the same handlers.
    `field`  — the PROPERTY PILL of an add or edit surface: a small rounded outline
-              chip of icon + text, sitting in the `property_row` beneath the text
+              chip of icon + text, sitting in `form`'s pills row beneath the text
               lines. It carries hidden inputs and writes when the form does.
               `prominent` makes ONE pill of a row visually heavier, for a property
               that is not a peer of the others — on the create dialog that is
@@ -138,6 +138,10 @@
   ~ (has_value ? 'Currently ' ~ all_values ~ '.' : 'Nothing is set.')
 ) %}
 {% set is_facet = variant == 'facet' %}
+{#- `save_state` draws the last write as a mark (save-status) before the `status` text;
+    a refusal is invalid exactly as `invalid` is. -#}
+{% set refused = invalid or save_state == 'refused' %}
+{% set has_status = autosave or save_state %}
 {% set use_chips = selected_chips|default(false) %}
 {% set chip_items = selected|default([]) %}
 {#- SERVER SEARCH. With `search_url` the search box stops filtering what was rendered and asks the
@@ -185,6 +189,14 @@
      'text-text', 'text-left', 'cursor-pointer', 'hover:bg-surface-3',
      'focus:border-primary', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring']
   : pill_classes|merge(pill_weight) %}
+{#- BARE: the inline trigger as text plus chevron, no border, background or icon. -#}
+{% set is_bare = is_inline and bare|default(false) %}
+{% set markups = is_bare ? value_markups|default({}) : {} %}
+{% if is_bare %}
+  {% set trigger_classes = ['inline-flex', 'items-center', 'align-middle', 'max-w-full', 'gap-1', 'h-6',
+     'rounded-xs', 'text-body', 'font-medium', 'text-text', 'text-left', 'cursor-pointer', 'hover:bg-surface-3',
+     'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'] %}
+{% endif %}
 {#- A compact facet sits in a toolbar row: own width, label for assistive technology only. #}
 {% set is_compact = is_facet and compact %}
 <div{{ (attributes ?: create_attribute()).addClass(['relative', use_chips ? 'inline-flex flex-wrap items-center gap-1.5' : (is_facet and not is_compact ? 'block w-full' : (is_inline ? 'inline-block max-w-full' : 'inline-block'))]) }}
@@ -202,8 +214,9 @@
       rendered submits the enclosing form, and the answer replaces the form. So the
       rendered selection is never updated here: an unchanged pick or a dismissal writes
       nothing, a pick after a failed request submits again, and htmx drops a submit
-      while one is in flight. The pick clears the previous status; a request that
-      fails or is aborted says "Not saved." at this field. A multi-select panel that
+      while one is in flight. The pick marks this picker pending, and the form's
+      autosave behaviour (bb_core/form_save) says "Saving…" at this field, then
+      "Not saved." if the request fails; the answer says the rest. A multi-select panel that
       was open stays open across the answer: the pick leaves a note on the form's
       parent, which the swap keeps, and the new picker reopens with its search text
       and the toggled row focused. Removing a chip leaves the panel closed. #}
@@ -237,27 +250,12 @@
       else if (host) {
         delete host.dataset.optionPickerReopen;
       }
-      this.report('', false);
-      this.$root.setAttribute('data-option-picker-submitted', '');
+      this.$root.setAttribute('data-autosave-pending', '{{ picker_id }}__status');
       this.$root.closest('form')?.requestSubmit();
-    },
-    report(text, invalid) {
-      const status = this.$root.querySelector('[data-picker-part=status]');
-      status.textContent = text;
-      status.setAttribute('role', invalid ? 'alert' : 'status');
-      status.toggleAttribute('data-invalid', invalid);
-      invalid ? this.$refs.trigger.setAttribute('aria-invalid', 'true') : this.$refs.trigger.removeAttribute('aria-invalid');
-    },
-    failed(event) {
-      if (event.detail?.elt === this.$root.closest('form') && this.$root.hasAttribute('data-option-picker-submitted')) this.report('Not saved.', true);
     },
   })"
   x-init="restore()"
   @bakers-picker-picked="save()"
-  @htmx:response-error.window="failed($event)"
-  @htmx:send-error.window="failed($event)"
-  @htmx:timeout.window="failed($event)"
-  @htmx:send-abort.window="failed($event)"
   {%- else %}
   x-data="optionPicker()"
   {%- endif %}
@@ -270,6 +268,28 @@
   @scroll.window.capture="reposition()">
   {% if is_facet %}<label for="{{ picker_id }}" class="{{ is_compact ? 'sr-only' : 'block pb-1.5 text-label text-text-light' }}">{{ field_name }}</label>{% endif %}
   {% set trigger_classes = is_facet ? ['flex', 'items-center', 'gap-inline', 'w-full', 'min-h-control', 'px-inline', 'py-inline', 'rounded-xs', 'border', 'border-control-border', 'bg-app', 'text-body', 'text-text', 'text-left', 'cursor-pointer', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'] : trigger_classes %}
+  {#- Selected chips are additive: the chips come first and the trigger is a round plus that adds one. #}
+  {% set trigger_classes = use_chips and is_inline
+    ? ['inline-flex', 'items-center', 'justify-center', 'align-middle', 'size-6', is_bare ? 'rounded-xs' : 'rounded-full', is_bare ? 'border-0' : 'border', 'border-control-border', is_bare ? 'bg-transparent' : 'bg-app', 'text-text-light', 'cursor-pointer', 'hover:bg-surface-3', 'hover:text-text', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring']
+    : trigger_classes %}
+  {%- if use_chips %}
+  {#- `contents`: the chips flow in the picker's own row, one gap between every chip and the plus. #}
+  <span data-option-picker-chips class="contents" {%- if chip_items is empty %} hidden{% endif %}>
+    {%- for item in chip_items %}
+    {%- set markup = markups[item.value]|default(null) %}
+    {%- if markup.display_name is defined %}{% set markup = include('bb_theme:person', markup, with_context = false) %}{% endif %}
+    <span data-option-picker-chip data-value="{{ item.value }}" class="inline-flex items-center gap-inline-xs h-6 max-w-40 {{ markup ? 'min-w-0' : 'px-1.5 rounded-full border border-control-border bg-app text-meta' }}">
+      <span class="min-w-0 truncate" title="{{ item.label }}">{{ markup ?: item.label }}</span>
+      <button type="button"
+        data-option-picker-chip-remove
+        class="shrink-0 text-text-faint hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        aria-label="Remove {{ item.label }} from {{ field_name|default('selection') }}">
+        {{ include('bb_theme:icon', { name: 'x-circle', size: 'sm' }, with_context = false) }}
+      </button>
+    </span>
+    {%- endfor %}
+  </span>
+  {%- endif %}
   <button type="button"{{ create_attribute().addClass(trigger_classes|merge(['max-md:min-h-touch', 'max-md:min-w-touch', 'items-center'])) }}
     id="{{ picker_id }}"
     data-option-picker-trigger
@@ -281,10 +301,11 @@
     aria-expanded="{{ open ? 'true' : 'false' }}"
     aria-controls="{{ panel }}"
     aria-label="{{ trigger_aria }}"
-    {%- if autosave %} aria-describedby="{{ picker_id }}__status"{% endif %}
-    {%- if invalid %} aria-invalid="true"{% endif %}
+    {%- if has_status %} aria-describedby="{{ picker_id }}__status"{% endif %}
+    {%- if refused %} aria-invalid="true"{% endif %}
     title="{{ trigger_title }}">
-    {%- if icon and not is_facet %}<span data-picker-part="icon" class="shrink-0 {{ prominent ? 'text-primary' : 'text-text-light' }}">{{ include('bb_theme:icon', { name: icon, size: 'sm' }, with_context = false) }}</span>{% endif %}
+    {#- On the round add button the plus is the only mark. #}
+    {%- if icon and not is_facet and not use_chips and not is_bare %}<span data-picker-part="icon" class="shrink-0 {{ prominent ? 'text-primary' : 'text-text-light' }}">{{ include('bb_theme:icon', { name: icon, size: 'sm' }, with_context = false) }}</span>{% endif %}
     {#- The field name. On a pill it is always rendered — beside the value when one is set (C17), and
         alone when none is. On the inline variant it is left out, because that control sits in a
         labelled row and the same word twice on one line reads as two fields. #}
@@ -293,31 +314,26 @@
     {%- if has_value and not use_chips %}<span data-picker-part="separator" class="shrink-0 text-text-faint" aria-hidden="true">·</span>{% endif %}
     {%- endif %}
     {%- if has_value and not use_chips %}
-    <span data-picker-part="value" class="min-w-0 truncate {{ value_bound }}">{{ first_value }}</span>
+    {#- A person-props entry (a story cannot pass rendered markup) renders as `bb_theme:person`, as the live compact view mode does. #}
+    {%- set value_markup = markups[values|default([])|first]|default(null) %}
+    {%- if value_markup.display_name is defined %}{% set value_markup = include('bb_theme:person', value_markup, with_context = false) %}{% endif %}
+    <span data-picker-part="value" class="min-w-0 truncate {{ mono ? 'font-mono' : '' }} {{ value_bound }}">{{ value_markup|default(first_value) }}</span>
     {%- if value_count > 1 %}<span data-picker-part="more" class="shrink-0 text-text-light">+{{ value_count - 1 }}</span>{% endif %}
-    {%- elseif not has_value and (is_inline or is_facet or field_name is empty) %}
+    {%- elseif not has_value and not use_chips and (is_inline or is_facet or field_name is empty) %}
     <span data-picker-part="value" class="min-w-0 truncate text-text-light {{ value_bound }}">{{ is_facet ? 'Any' : (field_name is not empty ? field_name : '—') }}</span>
     {%- endif %}
     {% if is_facet %}<span class="flex flex-1 justify-end">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
-    {% if is_inline %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
+    {% if use_chips %}<span data-picker-part="add" class="shrink-0" aria-hidden="true">{{ include('bb_theme:icon', { name: 'plus', size: 'sm' }, with_context = false) }}</span>{% elseif is_inline %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
   </button>
-  {%- if use_chips %}
-  <span data-option-picker-chips class="inline-flex flex-wrap items-center gap-inline-xs" {%- if chip_items is empty %} hidden{% endif %}>
-    {%- for item in chip_items %}
-    <span data-option-picker-chip data-value="{{ item.value }}" class="inline-flex items-center gap-inline-xs h-6 max-w-40 px-1.5 rounded-full border border-control-border bg-app text-meta">
-      <span class="min-w-0 truncate" title="{{ item.label }}">{{ item.label }}</span>
-      <button type="button"
-        data-option-picker-chip-remove
-        class="shrink-0 text-text-faint hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-        aria-label="Remove {{ item.label }} from {{ field_name|default('selection') }}">
-        {{ include('bb_theme:icon', { name: 'x-circle', size: 'sm' }, with_context = false) }}
-      </button>
-    </span>
-    {%- endfor %}
+  {%- if has_status %}
+  {#- Saving and Saved float beside the field and take no room, so the row never
+      jumps; a refusal stays in the flow, its reason has to be read.
+      The last write, drawn by save-status at this field; the form's autosave behaviour
+      fills the same place with "Saving…" while a pick is in flight. -#}
+  {% set shown_state = save_state ?: (status ? (refused ? 'refused' : 'saved') : '') %}
+  <span id="{{ picker_id }}__status" data-picker-part="status" class="empty:hidden relative inline-flex align-middle {{ use_chips ? '' : '*:ml-inline' }} *:data-[state=saving]:absolute *:data-[state=saved]:absolute *:left-0 *:top-1/2 *:-translate-y-1/2 *:data-[state=refused]:translate-y-0 *:whitespace-nowrap">
+    {%- if shown_state %}{{ include('bb_theme:save-status', { state: shown_state }|merge(status ? { label: status } : {}), with_context = false) }}{% endif -%}
   </span>
-  {%- endif %}
-  {%- if autosave %}
-  <span id="{{ picker_id }}__status" data-picker-part="status" role="{{ invalid ? 'alert' : 'status' }}"{% if invalid %} data-invalid{% endif %} class="empty:hidden {{ use_chips ? '' : 'ml-inline' }} text-meta text-text-light data-invalid:text-state-attention-ink">{{ status }}</span>
   {%- endif %}
   {#- Variant alignment is the no-JS default; the behavior fits open menus to the viewport. #}
   <div id="{{ panel }}"

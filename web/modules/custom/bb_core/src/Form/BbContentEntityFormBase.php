@@ -198,7 +198,7 @@ class BbContentEntityFormBase extends ContentEntityForm {
    * Where an in-place save lands: its tab, the opening screen or its edit form.
    */
   private function landInPlace(FormStateInterface $form_state): void {
-    if ($this->getOperation() === 'settings') {
+    if ($this->getOperation() === 'settings' && !$this->isDialogRequest()) {
       $form_state->setRedirectUrl($this->settingsUrl());
       return;
     }

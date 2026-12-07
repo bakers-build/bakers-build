@@ -43,7 +43,7 @@ description: >-
   `initials`, `color`, `mail?`), `picker` (`label`, `value_labels`, `options`,
   `picker_id`, `multiple?`, `open?`, `icon?`, `clearable?`, `clear_label?`,
   `creatable?`, `create_label?`, `name?`, `searchable?`, `selected_chips?`,
-  `selected?`, `autosave?`, `status?`, `invalid?`), `masked` (`value?`,
+  `selected?`, `autosave?`, `status?`, `invalid?`, `save_state?`), `masked` (`value?`,
   `revealed?`), `action` (`label`, `icon?`, `icon_only?`, `variant?`, `href?`,
   `hx?` {`get?`, `target?`, `select?`, `swap?`}) and `rendered` (`markup`) — and
   their field list is declared once, in `table.component.yml`, beside the

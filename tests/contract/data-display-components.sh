@@ -372,7 +372,16 @@ DELETED_ALLOWLIST=''
 # Settings now offers Transfer beside Delete, so a danger zone renders its own
 # first action and takes further `danger_action` items in its `actions` slot.
 # Layout (single word). 74 + 1 = 75.
-TARGET_COMPONENT_COUNT=75
+# 76, BAKERS-451: `save-status`, the 14px mark of a field's last write - a
+# spinner while saving, a check once saved, an error mark when refused.
+# `option_picker` draws it in its status region from a typed `save_state`, so a
+# `picker` cell of `list`/`table` shows its autosave answer through it. Text
+# alone ("Saved") was the only form before; no component drew the states.
+# Data Display (kebab-case). 75 + 1 = 76.
+# 77, BAKERS-451: `trail`, an ordered row of steps with a chevron between
+# them. The ticket's Runs overview shows "+3 earlier", then its newest runs,
+# where `list` could only stack every run. Navigation (single word). 76 + 1 = 77.
+TARGET_COMPONENT_COUNT=77
 
 # The three containers and the props that make them containers (D2).
 CONTAINER_COMPONENTS='table list form'

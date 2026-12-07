@@ -1,0 +1,31 @@
+{
+  "role": "actual",
+  "source": {
+    "kind": "storybook",
+    "identity": "http://localhost:6006/iframe.html?id=bb-theme-data-display-save-status--refused&viewMode=story",
+    "revision": null
+  },
+  "elements": [
+    {
+      "id": "save-status-refused",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(5)"
+      },
+      "states": [
+        {
+          "name": "default",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 106,
+          "height": 1600
+        }
+      ]
+    }
+  ],
+  "assets_dir": "assets"
+}

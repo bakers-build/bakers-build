@@ -1,0 +1,31 @@
+{
+ "role": "actual",
+ "source": {
+  "kind": "storybook",
+  "identity": "http://localhost:6006/iframe.html?id=bb-theme-layout-page-header--ticket-run-stuck&viewMode=story",
+  "revision": "c570cc047"
+ },
+ "elements": [
+  {
+   "id": "ticket-header-run-stuck",
+   "locator": {
+    "kind": "css",
+    "value": "body > div:nth-of-type(5)"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1456,
+     "height": 1600
+    }
+   ]
+  }
+ ],
+ "assets_dir": "assets"
+}

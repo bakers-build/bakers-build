@@ -5,10 +5,12 @@
    include this component with a passthrough `attributes` that already carries
    the real input's type without producing a duplicate type attribute.
    `compact` is the 32 px field of a one-row toolbar (the Board filter bar).
-   `size: sm` is the control height, for an input inside a dense table row. #}
+   `size: sm` is the control height, for an input inside a dense table row;
+   `xs` is the 24 px line of a property row, level with its pickers. #}
+{% set height = { sm: 'h-control', xs: 'h-6' }[size|default('default')]|default('h-[38px]') %}
 <input{{ (attributes ?: create_attribute()).addClass([
-    'input', 'w-full', compact|default(false) ? 'h-8' : (size|default('default') == 'sm' ? 'h-control' : 'h-[38px]'), 'max-md:min-h-touch', 'px-[11px]', 'bg-app', 'border', 'border-control-border',
-    'rounded-sm', 'text-text', 'text-body', 'focus:border-primary',
+    'input', 'w-full', compact|default(false) ? 'h-8' : height, 'max-md:min-h-touch', size == 'xs' ? 'px-1.5' : 'px-[11px]', 'bg-app', 'border', 'border-control-border',
+    size == 'xs' ? 'rounded-xs' : 'rounded-sm', 'text-text', 'text-body', 'focus:border-primary',
     'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring',
   ]) }}
   {%- if type %} type="{{ type }}"{% endif %}

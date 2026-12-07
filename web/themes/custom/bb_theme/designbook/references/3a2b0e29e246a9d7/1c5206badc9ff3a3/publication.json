@@ -1,0 +1,858 @@
+{
+  "id": "3a2b0e29e246a9d7",
+  "revision": "1c5206badc9ff3a3",
+  "files": {
+    "desktop--component-property-fields--default.png": "42e055f8a5d0ae49d4f88bf2285232e1825a4609da5f88112fa2621d7e6f3825",
+    "desktop--component-property-row--default.png": "f15a57a1ae197a8257256822df12fac567c6e88c898d7842011e212706eab576",
+    "desktop--component-save-status--default.png": "8b39f3bbb08337858d5860273a6c53e06707996d3e2fbaea5865a0b221a5850f",
+    "desktop--component-ticket-header-blocked--default.png": "cf137b2b7679a3ac833c3bd9cb7d2c4170ad2da84849ffd63db214a5c5f6402f",
+    "desktop--component-ticket-header-cancelled--default.png": "a62bc12f52278a11a79852e7cd8a4785d9f02874bc769163d6524fd92d24f122",
+    "desktop--component-ticket-header-done--default.png": "b41e30faffb755fa1bfcf476f6b6e841a350c321016da07a0d69f8c145a57c45",
+    "desktop--component-ticket-header-frozen--default.png": "857007faab260747e5cea5bda4f876c173b27ce903979f1b1f4d3e279138f818",
+    "desktop--component-ticket-header-multiple-reviewers--default.png": "4dd4b60288b70998bb57cd48c2e9b61af8c582133cae42b2803dc9a61055423b",
+    "desktop--component-ticket-header-run-active--default.png": "e6aaba248b2b33519837c59424a8013c0fb3f27461db75ea42e2b339dddd10ce",
+    "desktop--component-ticket-header-run-failed--default.png": "3c5f7decb69a54218fa7f9b0a76908abd47567bc24afe6feebca7a7e0d2c1e27",
+    "desktop--component-ticket-header-run-stuck--default.png": "404f4326ce785de88da1dac699966dbd9aa776c4bfd1f92864fc3fc9780333a5",
+    "desktop--component-ticket-header-runner-offline--default.png": "a0f330dab29499134f68e390364944ea6f24bf8d04d61965aad0f48b1434d5ed",
+    "desktop--component-ticket-header-unassigned--default.png": "ef527c9636beec9e2fe46eeec6fcc905b1c560ebce740fe3a6dfd0e96b4f1870",
+    "desktop--scene-ticket-detail-activity--default.png": "573d283793d7fd1882160c6323628a86ac1876cab02c9f70f8f96a8fec9a1e9b",
+    "desktop--scene-ticket-detail-addons-dialog--default.png": "bd6d5ca261e20097c1558404aad2785a856945e0192357d5cf804da32a94d282",
+    "desktop--scene-ticket-detail-closed--default.png": "c363f2cd9604d40da0756d820734b890cc73d9d971e1ba5a3cf789c1875ce562",
+    "desktop--scene-ticket-detail-comments--default.png": "b094379232bb0630066ffae014c1454ee57a0df56181427bfdfad3db63c1d7d5",
+    "desktop--scene-ticket-detail-editing--default.png": "371207322fa1d6ace8c90677eeeff6faefd3ef17ffa517666a18722708188f1c",
+    "desktop--scene-ticket-detail-frozen--default.png": "f35d5692ce1e1dbe2a19fc1f192965e8396901b74ecf79a9e901c9af39e840a6",
+    "desktop--scene-ticket-detail-frozen-run-failed--default.png": "32453cd70afb046b351a8b83f3dda0ca6055856e6ca1da047f362dc413b43c19",
+    "desktop--scene-ticket-detail-in-review--default.png": "4b30bd6aa4205a239d1051c2d9ddd7e2afcf289526c2ed5b57ffd74f5ccaea53",
+    "desktop--scene-ticket-detail-more-menu--default.png": "bcd275ba80c21a9be98f5dc6589389c3eb8b41cc1bdc38aa02b866f1a6e63a1d",
+    "desktop--scene-ticket-detail-overview--default.png": "12089a34aa6edb5faf065fd1d284bc07195a222b4f1bb806e36f9f9a25779ab1",
+    "desktop--scene-ticket-detail-run-failed--default.png": "fa7eee68b637cb5dfd17c0739a221b0700d7eb3de26ff328a6a228da554edf78",
+    "desktop--scene-ticket-detail-runs--default.png": "58fc38ca1d81a2c48fd025ae39baf59d1f69a13c114fd105e345c9cabba48477",
+    "extract--default.json": "326587361c36303e4c9b57c6075207712b49c148a630181b1bf04023745fc00c",
+    "meta.yml": "e028f6dcdf199b24b068838c5b20df3285177877768be4da7c890a4981114843"
+  },
+  "contract": {
+    "referenceSchema": {
+      "type": "object",
+      "title": "Captured observation metadata",
+      "additionalProperties": false,
+      "description": "One source-neutral snapshot shared by reference and actual Storybook capture. Publication identity is supplied by the CLI binding manifest.",
+      "required": [
+        "source",
+        "role",
+        "elements",
+        "assets_dir"
+      ],
+      "properties": {
+        "source": {
+          "$ref": "#/definitions/ObservationSource"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "reference",
+            "actual"
+          ]
+        },
+        "elements": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Selected subjects with their observed state and view coverage.",
+          "items": {
+            "$ref": "#/definitions/ObservationElement"
+          }
+        },
+        "prelude_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the prelude module that prepared every pass of this revision. Absent when the capture used no prelude. Fixing it here means a later prelude edit cannot silently redefine what was observed.\n"
+        },
+        "assets_dir": {
+          "type": "string",
+          "const": "assets",
+          "description": "Revision-relative asset directory."
+        }
+      }
+    },
+    "definitions": {
+      "ObservationSource": {
+        "type": "object",
+        "title": "Source provenance",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "identity",
+          "revision"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Opaque source kind declared by its integration skill."
+          },
+          "identity": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Stable source identity supplied by the skill; may be a URL or file identity."
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Observed source version",
+            "or null when unavailable.": null
+          }
+        }
+      },
+      "ReferenceFolder": {
+        "type": "string",
+        "description": "Path to a scene's verification material — contains one source dump per declared state (`extract--<state>.json`), `meta.yml`, and one screenshot per view/element/state cell, named `<view>--<element>--<state>.png`. The leading segment is the view id the metadata declares; a view carries a breakpoint only where that mapping is established, and the file name stays on the view.\n",
+        "examples": [
+          "$DESIGNBOOK_DATA/references/hero",
+          "/tmp/refs/article"
+        ]
+      },
+      "SourceDump": {
+        "type": "object",
+        "title": "Stored source extract",
+        "description": "One browser dump for one state of a capture revision (`extract--<state>.json`): one page load, in one session, at that state. Agents consume it through `reference save` stdout, `reference inspect` and `reference query`, never by opening the file. Walker-specific extra keys on the dump object are allowed.\n",
+        "additionalProperties": true,
+        "required": [
+          "source_kind",
+          "source_ref",
+          "nodes"
+        ],
+        "properties": {
+          "source_kind": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Walker identity such as url-dom."
+          },
+          "source_ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Observed source identity, typically the URL."
+          },
+          "captured_at": {
+            "type": "string",
+            "description": "Capture timestamp."
+          },
+          "adapter_version": {
+            "type": "string",
+            "description": "Walker version string."
+          },
+          "nodes": {
+            "type": "array",
+            "description": "Observed nodes with native locators, boxes and styles. Extra walker keys are allowed.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "One captured node. Keys include id, kind, locator, box and style."
+            }
+          }
+        }
+      },
+      "ElementId": {
+        "type": "string",
+        "description": "Stable label for the comparison subject, used in filenames and scores. Name the rendered surface, not the capture area: entity stories use `entity-<entity_type>-<bundle>-<view_mode>` (for example `entity-paragraph-signage-full`, where `full` is the view mode), scene regions use names such as `scene-header` or `scene-footer`, and components use `component-<name>`. Use `selector: \"\"` to capture the isolated story root; do not encode that capture mode as `id: full`. A trailing `full` in an entity id is valid when it is the entity view mode.\n"
+      },
+      "ObservationLocator": {
+        "type": "object",
+        "title": "Native source locator",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "value"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Integration-defined locator kind such as css or figma-node."
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact native identity; a Figma node is not a CSS selector."
+          }
+        }
+      },
+      "BreakpointId": {
+        "type": "string",
+        "description": "Viewport breakpoint identifier from `design-tokens.yml` (sm, md, lg, xl, ...). Determines the viewport width for capture/verify operations.\n",
+        "examples": [
+          "sm",
+          "md",
+          "lg",
+          "xl"
+        ]
+      },
+      "ReferenceStructure": {
+        "type": "object",
+        "title": "Observed source structure",
+        "additionalProperties": false,
+        "required": [
+          "roots",
+          "nodes"
+        ],
+        "description": "Observed hierarchy with native locators. Target component structure belongs in the plan.",
+        "properties": {
+          "roots": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Ordered observed root node IDs.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Reachable observed nodes; IDs and ordered children preserve source relationships.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "kind",
+                "locator",
+                "children"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Unique local observed node ID."
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Observed native or normalized node category."
+                },
+                "locator": {
+                  "$ref": "#/definitions/ObservationLocator"
+                },
+                "children": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "description": "Ordered child node IDs, empty for leaves.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ReferenceMaterial": {
+        "type": "object",
+        "title": "Observed properties",
+        "description": "Measured source values keyed by their native or normalized property names. Contains observed facts, not planned implementation decisions.",
+        "additionalProperties": true
+      },
+      "ReferenceDependencies": {
+        "type": "object",
+        "title": "Exact observation dependencies",
+        "additionalProperties": false,
+        "required": [
+          "parent_ids",
+          "asset_ids",
+          "font_families"
+        ],
+        "properties": {
+          "parent_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "Exact observed ancestor layout IDs.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "asset_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "Exact images[].url identities required by this sample.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "font_families": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "Exact fonts[].family identities required by this sample.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "ReferenceSample": {
+        "type": "object",
+        "title": "Observed subject condition",
+        "additionalProperties": false,
+        "required": [
+          "view",
+          "state",
+          "structure",
+          "observations",
+          "dependencies",
+          "unavailable"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact selected view identity."
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact observed state identity."
+          },
+          "breakpoint": {
+            "$ref": "#/definitions/BreakpointId"
+          },
+          "structure": {
+            "$ref": "#/definitions/ReferenceStructure"
+          },
+          "observations": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Measured facts only; raw unmapped properties remain available for targeted inspection.",
+            "properties": {
+              "layout": {
+                "$ref": "#/definitions/ReferenceMaterial"
+              },
+              "typography": {
+                "type": "array",
+                "description": "Observed text treatments.",
+                "items": {
+                  "$ref": "#/definitions/ReferenceMaterial"
+                }
+              },
+              "content": {
+                "type": "array",
+                "description": "Observed content in reading order.",
+                "items": {
+                  "$ref": "#/definitions/ReferenceMaterial"
+                }
+              },
+              "interactions": {
+                "type": "array",
+                "description": "Observed interaction evidence; absent states are recorded as unavailable.",
+                "items": {
+                  "$ref": "#/definitions/ReferenceMaterial"
+                }
+              },
+              "properties": {
+                "$ref": "#/definitions/ReferenceMaterial"
+              }
+            }
+          },
+          "dependencies": {
+            "$ref": "#/definitions/ReferenceDependencies"
+          },
+          "unavailable": {
+            "type": "array",
+            "description": "Explicit observation gaps; a required gap blocks publication.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "property",
+                "reason",
+                "required"
+              ],
+              "properties": {
+                "property": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Missing observation identity."
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Why the selected source cannot supply it."
+                },
+                "required": {
+                  "type": "boolean",
+                  "description": "Whether the agreed capture scope requires this information."
+                }
+              }
+            }
+          }
+        }
+      },
+      "ReferenceSubject": {
+        "type": "object",
+        "title": "Exact observed subject",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "locator",
+          "samples"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/definitions/ElementId"
+          },
+          "locator": {
+            "$ref": "#/definitions/ObservationLocator"
+          },
+          "samples": {
+            "type": "array",
+            "minItems": 1,
+            "description": "One sample for each selected view and state; duplicate cells are invalid.",
+            "items": {
+              "$ref": "#/definitions/ReferenceSample"
+            }
+          }
+        }
+      },
+      "ReferenceParentSample": {
+        "type": "object",
+        "title": "Observed ancestor condition",
+        "additionalProperties": false,
+        "required": [
+          "view",
+          "state",
+          "layout",
+          "asset_ids",
+          "font_families"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact selected view identity."
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact observed state identity."
+          },
+          "layout": {
+            "$ref": "#/definitions/ReferenceMaterial"
+          },
+          "asset_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "Exact images[].url dependencies.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "font_families": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "Exact fonts[].family dependencies.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "ReferenceParent": {
+        "type": "object",
+        "title": "Observed ancestor layout",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "samples"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact observed dependency identity."
+          },
+          "parent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact ancestor dependency identity when needed."
+          },
+          "samples": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Observed ancestor layout for the selected view and state.",
+            "items": {
+              "$ref": "#/definitions/ReferenceParentSample"
+            }
+          }
+        }
+      },
+      "ObservationCapture": {
+        "type": "object",
+        "title": "Captured visual evidence",
+        "additionalProperties": false,
+        "required": [
+          "subject",
+          "view",
+          "state",
+          "path",
+          "width",
+          "height"
+        ],
+        "properties": {
+          "subject": {
+            "$ref": "#/definitions/ElementId"
+          },
+          "view": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact selected view identity."
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact observed state identity."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Screenshot path relative to the CLI-owned revision directory."
+          },
+          "width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Actual image width in pixels."
+          },
+          "height": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Actual image height in pixels."
+          }
+        }
+      },
+      "DesignReference": {
+        "type": "object",
+        "title": "Shared captured observations",
+        "additionalProperties": false,
+        "description": "Source and actual observations only. The design plan separately owns target structure, styling and implementation decisions.",
+        "required": [
+          "subjects",
+          "parents",
+          "images",
+          "fonts",
+          "captures"
+        ],
+        "properties": {
+          "subjects": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Selected subjects, each with observations for its declared views and states.",
+            "items": {
+              "$ref": "#/definitions/ReferenceSubject"
+            }
+          },
+          "parents": {
+            "type": "array",
+            "description": "Observed ancestor layout dependencies; empty when none.",
+            "items": {
+              "$ref": "#/definitions/ReferenceParent"
+            }
+          },
+          "captures": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Exact screenshot associations for selected subject, view and state cells.",
+            "items": {
+              "$ref": "#/definitions/ObservationCapture"
+            }
+          },
+          "fonts": {
+            "type": "array",
+            "description": "Web fonts the reference renders text with. Each family that is not a Google/system font must be downloaded — see `files[]`. Metadata alone (family/weights) is insufficient: a self-hosted family with no `files[]` leaves downstream CSS with an unresolvable family and a silent serif fallback. This is the concrete failure mode `files[]` exists to prevent.\n",
+            "items": {
+              "type": "object",
+              "required": [
+                "family",
+                "source"
+              ],
+              "properties": {
+                "family": {
+                  "type": "string",
+                  "description": "Exact font-family name as used in @font-face / CSS (e.g. \"Reef\", \"Inter\")."
+                },
+                "source": {
+                  "type": "string",
+                  "description": "Where the font is served from. `self-hosted` and `adobe`/`other` families MUST be downloaded into `files[]`; `google` also needs local binaries for offline execution; `system` needs no download.\n",
+                  "enum": [
+                    "self-hosted",
+                    "google",
+                    "adobe",
+                    "system",
+                    "other"
+                  ]
+                },
+                "weights": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "Distinct numeric weights observed (e.g. [400, 700])."
+                },
+                "styles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Distinct styles observed (e.g. [normal, italic])."
+                },
+                "files": {
+                  "type": "array",
+                  "description": "Downloaded font binaries for this family. Required when `source` is not `system`; frozen packages require offline binaries. Empty only when the font could not be downloaded.\n",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "local_path"
+                    ],
+                    "properties": {
+                      "weight": {
+                        "type": "number",
+                        "description": "Weight this file provides."
+                      },
+                      "style": {
+                        "type": "string",
+                        "description": "Style this file provides (normal, italic).",
+                        "examples": [
+                          "normal",
+                          "italic"
+                        ]
+                      },
+                      "format": {
+                        "type": "string",
+                        "description": "Font format.",
+                        "examples": [
+                          "woff2",
+                          "woff",
+                          "ttf"
+                        ]
+                      },
+                      "src_url": {
+                        "type": "string",
+                        "description": "Resolved absolute URL the binary was downloaded from."
+                      },
+                      "local_path": {
+                        "type": "string",
+                        "description": "Path (relative to the reference folder, typically under `{assets_dir}/fonts/`) where the binary was written.\n",
+                        "examples": [
+                          "assets/fonts/Reef-Regular.woff2"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "images": {
+            "type": "array",
+            "description": "Static images and brand assets detected in the design reference (logos, icons, illustrations).",
+            "items": {
+              "type": "object",
+              "required": [
+                "url",
+                "role"
+              ],
+              "properties": {
+                "reference_path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Downloaded asset path relative to the reference folder. Required by offline packages that reference this image's exact url identity; distinct from its public local_path URL.",
+                  "examples": [
+                    "assets/logo.svg"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Source URL or path of the image."
+                },
+                "role": {
+                  "type": "string",
+                  "description": "Visual role of the image.",
+                  "enum": [
+                    "logo",
+                    "icon",
+                    "hero",
+                    "background",
+                    "illustration",
+                    "avatar",
+                    "other"
+                  ]
+                },
+                "alt": {
+                  "type": "string",
+                  "description": "Alt text or accessible label if present."
+                },
+                "location": {
+                  "type": "string",
+                  "description": "Where the image appears: header, footer, main, sidebar."
+                },
+                "width": {
+                  "type": "string",
+                  "description": "Rendered width (px or CSS value)."
+                },
+                "height": {
+                  "type": "string",
+                  "description": "Rendered height (px or CSS value)."
+                },
+                "local_path": {
+                  "type": "string",
+                  "description": "Path (relative to the Storybook `public/` or configured static dir) where the asset has been downloaded. Empty if the asset could not be downloaded or is decorative-only. Scenes and components MUST reference this path (e.g. `<img src=\"/logo.svg\">`) instead of text placeholders when it is set.\n",
+                  "examples": [
+                    "/logo.svg",
+                    "/assets/partner-bmbf.svg"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "CaptureFile": {
+        "title": "Captured binary artifact",
+        "description": "Declared direct screenshot or asset file; plan done records its exact file integrity."
+      },
+      "ObservationView": {
+        "type": "object",
+        "title": "Selected source view",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "width",
+          "height"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Stable selected viewport or frame identity."
+          },
+          "width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Capture width in pixels."
+          },
+          "height": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Capture height in pixels."
+          },
+          "breakpoint": {
+            "$ref": "#/definitions/BreakpointId",
+            "description": "Explicit responsive mapping when established during intake."
+          }
+        }
+      },
+      "ObservationElement": {
+        "type": "object",
+        "title": "Observed subject coverage",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "locator",
+          "states",
+          "views"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/definitions/ElementId"
+          },
+          "locator": {
+            "$ref": "#/definitions/ObservationLocator"
+          },
+          "states": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Explicit observed states; source-specific replay details belong in the source workflow. Each state has its own dump `extract--<name>.json`, so a state name identifies one page load in one session across the whole revision and cannot carry different observers on different subjects.\n",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "session"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Exact state identity."
+                },
+                "session": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Who observed this state. `anonymous` is the reserved name for a capture taken without a stored session; any other name must be a key of `sessions:` in designbook.config.yml, which resolves it to a Playwright storage state. Required so a published revision states its observer instead of defaulting to anonymous in silence.\n",
+                  "examples": [
+                    "anonymous",
+                    "member",
+                    "admin"
+                  ]
+                }
+              }
+            }
+          },
+          "views": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Selected views; no implicit frame-to-breakpoint mapping.",
+            "items": {
+              "$ref": "#/definitions/ObservationView"
+            }
+          }
+        }
+      },
+      "Reference": {
+        "type": "object",
+        "title": "Captured observation metadata",
+        "additionalProperties": false,
+        "description": "One source-neutral snapshot shared by reference and actual Storybook capture. Publication identity is supplied by the CLI binding manifest.",
+        "required": [
+          "source",
+          "role",
+          "elements",
+          "assets_dir"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/definitions/ObservationSource"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "reference",
+              "actual"
+            ]
+          },
+          "elements": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Selected subjects with their observed state and view coverage.",
+            "items": {
+              "$ref": "#/definitions/ObservationElement"
+            }
+          },
+          "prelude_digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "SHA-256 of the prelude module that prepared every pass of this revision. Absent when the capture used no prelude. Fixing it here means a later prelude edit cannot silently redefine what was observed.\n"
+          },
+          "assets_dir": {
+            "type": "string",
+            "const": "assets",
+            "description": "Revision-relative asset directory."
+          }
+        }
+      }
+    }
+  }
+}

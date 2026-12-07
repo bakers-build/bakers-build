@@ -10,14 +10,14 @@ use Drupal\bb_core\Ticket\TicketLinkGroups;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * The band's four link groups, grouped off `LinkKind` (BB-414 D5).
+ * The inspector's one Links group, its rows classified by `LinkKind`.
  *
  * THE GROUPING NEEDS NO NEW FIELD AND NO AGENT CONVENTION.
  * `LinkKind::fromUri()` already runs in `BbTicket::preSave()` through
  * `LinkNormalizer::normalize()`
  * and writes `options.bakers.kind`, and its values are exactly
- * `link-group`'s `kind` enum (F8). So the map from kind to group is one
- * constant on one class, and everything else is already stored.
+ * `link-group`'s `kind` enum (F8), which picks each row's icon and, for a
+ * report, its counts.
  *
  * THIS IS A PURE MAPPER, which is why it is a unit test and not a kernel one.
  * It takes the raw `links` field value — the list of `{uri, title, options}`
@@ -30,39 +30,21 @@ use PHPUnit\Framework\Attributes\Group;
 final class TicketLinkGroupsTest extends UnitTestCase {
 
   /**
-   * The four group labels, in the order the band lays them out.
+   * Every kind lands in the one Links group, in the field's order.
    *
-   * @var array<string>
+   * Asserted as the whole list: a mapper that dropped a kind, or sorted the
+   * rows a human curated on the ticket, fails it.
    */
-  private const LABELS = ['Code', 'Test results', 'Try it yourself', 'More'];
-
-  /**
-   * All kinds land in four groups, in the fixed order.
-   */
-  public function testTheFourGroupsInTheirFixedOrder(): void {
+  public function testEveryKindLandsInTheOneLinksGroupInFieldOrder(): void {
     $groups = TicketLinkGroups::build($this->oneLinkPerKind());
 
-    self::assertSame(self::LABELS, $this->labels($groups));
-  }
-
-  /**
-   * Every kind lands in the group the design assigns it.
-   *
-   * Asserted as the whole partition rather than one kind at a time: a mapper
-   * that dropped a kind, or put one in two groups, passes every single-kind
-   * check and fails this one.
-   */
-  public function testEachKindLandsInItsOwnGroup(): void {
-    $groups = TicketLinkGroups::build($this->oneLinkPerKind());
-
+    self::assertSame(['Links'], $this->labels($groups));
     self::assertSame(
       [
-        'Code' => [LinkKind::MR, LinkKind::BRANCH],
-        'Test results' => [LinkKind::CI, LinkKind::REPORT],
-        'Try it yourself' => [LinkKind::DDEV, LinkKind::DESIGN],
-        'More' => [LinkKind::DOC, LinkKind::CHAT],
+        LinkKind::DOC, LinkKind::MR, LinkKind::DDEV, LinkKind::CI,
+        LinkKind::DESIGN, LinkKind::BRANCH, LinkKind::REPORT, LinkKind::CHAT,
       ],
-      $this->kindsByLabel($groups),
+      array_column($groups[0]['#props']['links'], 'kind'),
     );
   }
 
@@ -78,20 +60,6 @@ final class TicketLinkGroupsTest extends UnitTestCase {
   }
 
   /**
-   * A group with no rows renders NOTHING — not an empty group with a label.
-   *
-   * "A group with a promising label and no rows is worse than an absent one",
-   * as the component itself puts it.
-   */
-  public function testAnyGroupWithNoRowsIsAbsentEntirely(): void {
-    $groups = TicketLinkGroups::build([
-      $this->link('https://gitlab.example.com/g/g/-/merge_requests/88', 'MR !88'),
-    ]);
-
-    self::assertSame(['Code'], $this->labels($groups));
-  }
-
-  /**
    * No links at all is no groups at all.
    */
   public function testNoLinksProduceNoGroups(): void {
@@ -99,30 +67,9 @@ final class TicketLinkGroupsTest extends UnitTestCase {
   }
 
   /**
-   * The origin is its own first group: one row, the URL as its title.
+   * A row keeps the field's order.
    */
-  public function testOriginGroupComesFirst(): void {
-    $origin = 'https://github.com/a/b/issues/7';
-    $alone = TicketLinkGroups::build([], $origin);
-    self::assertSame(['Origin'], $this->labels($alone));
-    self::assertSame([['url' => $origin, 'title' => $origin, 'kind' => LinkKind::fromUri($origin)]], $alone[0]['#props']['links']);
-    $groups = TicketLinkGroups::build([$this->link('https://gitlab.example.com/a/b/-/merge_requests/8', 'MR')], $origin);
-    self::assertSame(['Origin', 'Code'], $this->labels($groups));
-  }
-
-  /**
-   * An empty origin, or a stored one that is no http(s) URL, renders no group.
-   */
-  public function testNoOriginGroupForEmptyOrUnsafeOrigin(): void {
-    foreach (['', 'javascript:alert(1)', '#19'] as $origin) {
-      self::assertSame([], TicketLinkGroups::build([], $origin), $origin);
-    }
-  }
-
-  /**
-   * A row keeps the field's order inside its group.
-   */
-  public function testRowsKeepTheFieldOrderWithinOneGroup(): void {
+  public function testRowsKeepTheFieldOrder(): void {
     $groups = TicketLinkGroups::build([
       $this->link('https://gitlab.example.com/g/g/-/tree/feat/x', 'branch first'),
       $this->link('https://gitlab.example.com/g/g/-/merge_requests/88', 'mr second'),
@@ -139,7 +86,7 @@ final class TicketLinkGroupsTest extends UnitTestCase {
    *
    * The stored kind is authoritative when it is one of the known kinds; a
    * value from before normalisation existed, or one an import wrote by hand,
-   * is not allowed to invent a new group or to vanish from the band.
+   * is not allowed to vanish from the group.
    */
   public function testAnUnknownStoredKindFallsBackToTheUri(): void {
     $groups = TicketLinkGroups::build([
@@ -150,7 +97,7 @@ final class TicketLinkGroupsTest extends UnitTestCase {
       ),
     ]);
 
-    self::assertSame(['Code'], $this->labels($groups));
+    self::assertSame(['Links'], $this->labels($groups));
     self::assertSame(LinkKind::MR, $groups[0]['#props']['links'][0]['kind']);
   }
 
@@ -162,7 +109,7 @@ final class TicketLinkGroupsTest extends UnitTestCase {
       ['uri' => 'https://gitlab.example.com/g/g/-/pipelines/48213', 'title' => 'Pipeline'],
     ]);
 
-    self::assertSame(['Test results'], $this->labels($groups));
+    self::assertSame(['Links'], $this->labels($groups));
     self::assertSame(LinkKind::CI, $groups[0]['#props']['links'][0]['kind']);
   }
 
@@ -183,7 +130,7 @@ final class TicketLinkGroupsTest extends UnitTestCase {
       ),
     ]);
 
-    self::assertSame(['Try it yourself'], $this->labels($groups));
+    self::assertSame(['Links'], $this->labels($groups));
     self::assertSame(LinkKind::DESIGN, $groups[0]['#props']['links'][0]['kind']);
   }
 
@@ -284,7 +231,7 @@ final class TicketLinkGroupsTest extends UnitTestCase {
   }
 
   /**
-   * One link of every kind, in an order that is not the group order.
+   * One link of every kind, in an order no kind sort would produce.
    *
    * @return array<array<string, mixed>>
    *   A raw `links` field value.
@@ -324,7 +271,7 @@ final class TicketLinkGroupsTest extends UnitTestCase {
   }
 
   /**
-   * The group labels of a built band, in order.
+   * The group labels, in order.
    *
    * @param array<array<mixed>> $groups
    *   The built link groups.
@@ -337,23 +284,6 @@ final class TicketLinkGroupsTest extends UnitTestCase {
       static fn(array $group): string => (string) $group['#props']['label'],
       $groups,
     );
-  }
-
-  /**
-   * The kinds each group holds, keyed by group label.
-   *
-   * @param array<array<mixed>> $groups
-   *   The built link groups.
-   *
-   * @return array<string, array<string>>
-   *   Kinds per label.
-   */
-  private function kindsByLabel(array $groups): array {
-    $map = [];
-    foreach ($groups as $group) {
-      $map[(string) $group['#props']['label']] = array_column($group['#props']['links'], 'kind');
-    }
-    return $map;
   }
 
 }
