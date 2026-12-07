@@ -63,7 +63,7 @@ Choose [agent permissions](/provision/security/execution) for allowed actions an
 
 Localhost previews are local by default. A public tunnel can expose the application to anyone with the URL while it runs; review authentication, sample data and secrets before sharing. Machine `tunnel: true` permits a single ad hoc preview; [Ports](/addons/ports) has separately configured transport policy. Stop tunnels when their purpose ends.
 
-A project [link](/configuration/project/links) such as a one-time login grants access to that preview. Hand a person its ticket entry point, which creates a fresh URL for each open by someone who may update the ticket; the URL itself stays out of comments and evidence. Its *Links* answers are visible only to the sender, the runner's owner and site administrators. List only test accounts as login choices, never an administrator.
+A project [link](/configuration/project/links) such as a one-time login grants access to that preview. Hand a person its ticket entry point, which creates a fresh URL for each open by someone who may update the ticket; the URL itself stays out of comments and evidence. Its *Links* answers are visible only to the sender, the runner's owner and site administrators. A URL an agent's own `link` call returns is part of its run transcript, which the server keeps only when the workspace stores agent run logs ([run-log storage](/self-hosting/server#run-log-storage)). List only test accounts as login choices, never an administrator.
 
 Isolate each worktree's service names, ports and data. Cleanup that deletes a worktree's database, without a snapshot, loses its data; export anything needed first. Native processes and Compose services also need scoped cleanup.
 
