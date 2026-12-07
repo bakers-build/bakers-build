@@ -108,3 +108,14 @@ function bb_core_update_11006(): void {
     }
   }
 }
+
+/**
+ * Installs the ticket base branch override.
+ */
+function bb_core_update_11007(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getFieldStorageDefinition('base_branch_override', 'bb_ticket') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_ticket')['base_branch_override'];
+    $manager->installFieldStorageDefinition('base_branch_override', 'bb_ticket', 'bb_core', $definition);
+  }
+}

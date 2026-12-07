@@ -12,10 +12,11 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 /**
  * Computes the branch a ticket's work is based on.
  *
- * Resolution order: the direct parent's branch_name (a single hop, so
- * multilevel hierarchies use the direct parent); else the project's
- * repository's non-empty default_branch; else 'main'. Always non-empty.
- * Read-only: parent_id and project.repository remain the source of truth.
+ * Resolution order: the ticket's base_branch_override; else the direct
+ * parent's branch_name (a single hop, so multilevel hierarchies use the
+ * direct parent); else the project's repository's non-empty default_branch;
+ * else 'main'. Always non-empty. Read-only: base_branch_override, parent_id
+ * and project.repository remain the source of truth.
  */
 final class BaseBranchItemList extends FieldItemList {
 
@@ -39,10 +40,15 @@ final class BaseBranchItemList extends FieldItemList {
    *   The ticket whose base branch is computed.
    *
    * @return string
-   *   The direct parent's branch_name, else the repository's default_branch,
-   *   else 'main'.
+   *   The override, else the direct parent's branch_name, else the
+   *   repository's default_branch, else 'main'.
    */
   private function resolve(BbTicketInterface $ticket): string {
+    // 0. An explicit override.
+    $override = (string) $ticket->get('base_branch_override')->value;
+    if ($override !== '') {
+      return $override;
+    }
     // 1. Direct parent's branch.
     if (!$ticket->get('parent_id')->isEmpty()) {
       $parent = $ticket->get('parent_id')->entity;
