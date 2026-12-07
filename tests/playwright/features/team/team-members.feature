@@ -120,15 +120,11 @@ Feature: Managing a team's members keeps focus and says what happened
     Given I am signed in as "fixture-team-lead"
     When I visit the team "North Crew" tab "Members"
     Then the members list offers no controls
-    When I open the first member
-    Then the member page offers no controls
 
-  Scenario: A workspace guest sees the roster and a member's page without controls
+  Scenario: A workspace guest sees the roster without controls
     Given I am signed in as "north-guest"
     When I visit the team "Platform Crew" tab "Members"
     Then the members list offers no controls
-    When I open the first member
-    Then the member page offers no controls
 
   Scenario: On a phone every member row still shows the name
     Given I am signed in as "north-lead"

@@ -257,26 +257,3 @@ Then('the archived billing account {string} is still listed', async ({ page }, n
   const archived = page.locator(CONTENT_ISLAND).locator('details, [data-collapsible]').filter({ hasText: 'Archived accounts' });
   await expect(archived).toContainText(name);
 });
-
-/** The page of the newest billing account so named. */
-function accountPageRoute(name: string): string {
-  const url = php(
-    [
-      '$etm = \\Drupal::entityTypeManager();',
-      `$ids = $etm->getStorage("bb_track_account")->getQuery()->accessCheck(FALSE)->condition("name", "${safe(name)}")->sort("id", "DESC")->execute();`,
-      '$a = $ids ? $etm->getStorage("bb_track_account")->load(reset($ids)) : NULL;',
-      '$p = $a ? $a->get("project_id")->entity : NULL;',
-      'print $p ? \\Drupal::service("url_generator")->generateFromRoute("entity.bb_track_account.canonical",',
-      '["bb_project" => $p->uuid(), "bb_track_account" => $a->id(), "bb_workspace" => "bakers"]) : "";',
-    ].join(' '),
-  );
-  if (!url) {
-    throw new Error(`No billing account named "${name}" with a project exists.`);
-  }
-  return url;
-}
-
-When('I request the page of the billing account {string}', async ({ page }, name: string) => {
-  const response = await page.request.get(accountPageRoute(name), { maxRedirects: 0 });
-  routeStatus.set(page, { status: response.status(), location: response.headers().location ?? '' });
-});

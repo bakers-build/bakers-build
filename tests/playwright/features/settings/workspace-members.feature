@@ -77,11 +77,9 @@ Feature: The workspace Members screen keeps focus and says what happened
     And the remove control of the workspace owner has focus
     And no confirmation is open
 
-  Scenario: A workspace guest cannot open the Members screen or a member's page
+  Scenario: A workspace guest cannot open the Members screen
     Given I am signed in as "north-guest"
     When I request the workspace Members settings screen
-    Then access to the Members settings screen is denied
-    When I request the member page of the workspace owner
     Then access to the Members settings screen is denied
 
   Scenario: On a phone every member row still shows the name

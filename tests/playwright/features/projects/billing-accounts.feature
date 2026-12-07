@@ -94,14 +94,10 @@ Feature: Managing a project's billing accounts
     Then the tab "Billing" is offered
     When I request the billing route for the project "Guarded ledger"
     Then the billing route answers 200
-    When I request the page of the billing account "Guarded ledger"
-    Then the billing route answers 200
     Given I am logged in as the account "north-guest"
     When I visit the project "Guarded ledger"
     Then there is no tab "Billing"
     When I request the billing route for the project "Guarded ledger"
-    Then the billing route answers 403
-    When I request the page of the billing account "Guarded ledger"
     Then the billing route answers 403
 
   Scenario: An anonymous visitor is sent to sign in

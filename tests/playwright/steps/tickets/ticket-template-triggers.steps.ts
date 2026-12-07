@@ -222,24 +222,21 @@ Then('I am sent to sign in', async ({ page }) => {
   await expect(page).toHaveURL(/\/user\/login/);
 });
 
-/** The seeded trigger's page. */
-function seededTriggerUrl(): string {
+/** The seeded trigger's Pause page. */
+function seededTriggerToggleUrl(): string {
   return php(
-    `print \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket_trigger", "${SEEDED_TRIGGER_UUID}")->toUrl()->toString();`,
-  ).trim();
+    `print \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket_trigger", "${SEEDED_TRIGGER_UUID}")->toUrl("edit-form")->toString();`,
+  ).trim().replace(/\/edit$/, '/toggle');
 }
-
-When('I visit the seeded trigger by its address', async ({ page }) => {
-  await page.goto(seededTriggerUrl());
-});
 
 Then('the page offers no trigger action', async ({ page }) => {
   for (const action of ['Edit', 'Pause', 'Resume', 'Delete']) {
     await expect(page.getByRole('link', { name: action, exact: true })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: action, exact: true })).toHaveCount(0);
   }
 });
 
 Then('the Pause page of the seeded trigger answers {int}', async ({ page }, status: number) => {
-  const response = await page.goto(`${seededTriggerUrl()}/toggle`);
+  const response = await page.goto(seededTriggerToggleUrl());
   expect(response?.status()).toBe(status);
 });

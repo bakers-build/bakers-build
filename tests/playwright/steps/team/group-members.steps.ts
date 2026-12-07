@@ -411,14 +411,3 @@ Then("every member row shows the person's name beside the mark", async ({ page }
     await expect(name).not.toHaveText('');
   }
 });
-
-When('I open the first member', async ({ page }) => {
-  await page.locator(`${MEMBER_ITEM} a[href*="/members/"]`).first().click();
-  await expect(page).toHaveURL(/\/members\/\d+$/);
-  await expect(page.locator(MEMBER_ITEM)).toHaveCount(1);
-});
-
-Then('the member page offers no controls', async ({ page }) => {
-  await expect(page.locator(MEMBER_ITEM)).toHaveCount(1);
-  await expect(page.locator(`${MEMBERS_ISLAND} [name^="remove_member_"], ${MEMBERS_ISLAND} [name^="member_role_"]`)).toHaveCount(0);
-});

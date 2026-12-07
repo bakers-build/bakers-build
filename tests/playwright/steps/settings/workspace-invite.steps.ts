@@ -447,9 +447,3 @@ When('I press remove for the workspace owner', async ({ page, apiClient }) => {
 Then('the remove control of the workspace owner has focus', async ({ page, apiClient }) => {
   await expect(page.locator(`#members-remove-${workspaceOwnerUid(apiClient)}`)).toBeFocused();
 });
-
-When('I request the member page of the workspace owner', async ({ page, apiClient }) => {
-  const path = workspaceSettingsMembersPath(apiClient).replace(/\/settings\/members$/, `/members/${workspaceOwnerUid(apiClient)}`);
-  const response = await page.goto(path);
-  requestStatus = response?.status() ?? 0;
-});

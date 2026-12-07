@@ -36,7 +36,8 @@ Feature: A template schedules its own tickets
 
   Scenario: A guest gets no trigger action
     Given I am logged in as the account "north-guest"
-    When I visit the seeded trigger by its address
+    When I visit the template "Monthly Drupal update" by its address
+    And I click the tab "Triggers"
     Then the page offers no trigger action
     And the Pause page of the seeded trigger answers 403
 
