@@ -205,21 +205,27 @@ final class TicketCellFormattersTest extends KernelTestBase {
     $label = (string) $item->getLabel();
 
     self::assertSame('Working', $label, 'The workflow definition is the source of the label.');
-    self::assertStringContainsString('data-badge-label', $html);
+    self::assertStringContainsString('data-component-id="bb_theme:state-chip"', $html, 'A ticket state is a chip (BAKERS-466).');
     self::assertStringContainsString($label, $html);
     self::assertStringNotContainsString('>working<', $html);
+    self::assertStringNotContainsString('Frozen', $html);
+
+    $ticket->setFrozen(TRUE)->save();
+    self::assertStringContainsString('Frozen', $this->cell($ticket, 'state', 'bb_ticket_state_cell'), 'A frozen ticket flags it beside the chip.');
   }
 
   /**
-   * A run's state badge carries its status role; a ticket's stays neutral.
+   * A run's state badge carries its status role; a ticket's is a neutral chip.
    */
   public function testRunStateBadgeCarriesTheRunStatusRole(): void {
     $ticket = $this->ticket(['state' => 'working']);
-    $tone = fn (ContentEntityInterface $entity): ?string => $this->flatten(
+    $cell = fn (ContentEntityInterface $entity): array => $this->flatten(
       $entity->get('state')->view(['type' => 'bb_ticket_state_cell', 'label' => 'hidden']),
-    )[0]['#context']['cell']['tone'] ?? NULL;
+    )[0]['#context']['cell'] ?? [];
+    $tone = fn (ContentEntityInterface $entity): ?string => $cell($entity)['tone'] ?? NULL;
 
-    self::assertSame('neutral', $tone($ticket));
+    self::assertSame('state_chip', $cell($ticket)['lines'][0][0]['kind'] ?? NULL);
+    self::assertNull($tone($ticket), 'The chip carries no tone; the row rail does.');
     foreach (['failed' => 'critical', 'claimed' => 'attention', 'running' => 'running'] as $state => $expected) {
       $run = $this->create('bb_run', ['ticket_id' => $ticket->id(), 'state' => $state, 'state_at_start' => 'working']);
       self::assertSame($expected, $tone($run), $state);
@@ -300,46 +306,16 @@ final class TicketCellFormattersTest extends KernelTestBase {
   }
 
   /**
-   * A conductor's hold on a ticket is a lease, in the machine face.
-   */
-  public function testTheConductorRendersAsTheLeaseBadgeWithLock(): void {
-    $ticket = $this->ticket(['conductor_id' => $this->conductor()->id()]);
-    $html = $this->cell($ticket, 'conductor_id', 'bb_ticket_conductor_cell');
-
-    self::assertStringContainsString('cw-framework', $html);
-    self::assertStringContainsString('state-lease-tint', $html);
-    self::assertStringContainsString('font-mono', $html);
-    self::assertStringContainsString('#lock', $html);
-  }
-
-  /**
-   * The lease is `mine` by the ASSIGNEE, and is set rather than defaulted away.
+   * On a ticket the runner is a faint line under the assignee (BAKERS-466).
    *
-   * The component declares `mine` for a lease belonging to the reader rather
-   * than to somebody else, and the deleted presenter never populated it — so
-   * the delivered screen never made the distinction. The reader's own stake in
-   * a ticket is being assigned it; the conductor's owner is a different
-   * question and would answer it about the machine rather than about the
-   * reader.
+   * Not the lease badge: the ticket list names the runner in grey text, and a
+   * ticket with nobody to run it says "No runner" there.
    */
-  public function testTheLeaseIsMineWhenTheReaderIsTheTicketsAssignee(): void {
-    $other = $this->createUser([], 'Somebody Else');
-    self::assertInstanceOf(AccountInterface::class, $other);
-    $conductor = $this->conductor();
-
-    $mine = $this->cell(
-      $this->ticket(['conductor_id' => $conductor->id(), 'assignee_user_id' => $this->reader->id()]),
-      'conductor_id',
-      'bb_ticket_conductor_cell',
-    );
-    $theirs = $this->cell(
-      $this->ticket(['conductor_id' => $conductor->id(), 'assignee_user_id' => $other->id()]),
-      'conductor_id',
-      'bb_ticket_conductor_cell',
-    );
-
-    self::assertStringContainsString('outline-state-lease', $mine);
-    self::assertStringNotContainsString('outline-state-lease', $theirs);
+  public function testTheRunnerLineIsFaintUnderTheAssignee(): void {
+    $html = $this->cell($this->ticket(['conductor_id' => $this->conductor()->id()]), 'conductor_id', 'bb_ticket_conductor_cell');
+    self::assertStringContainsString('cw-framework', $html);
+    self::assertStringNotContainsString('state-lease-tint', $html);
+    self::assertStringNotContainsString('#lock', $html);
   }
 
   /**

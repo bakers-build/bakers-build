@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Plugin\better_exposed_filters\filter;
 
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\bb_core\Plugin\facets\ChosenFacetLabels;
 use Drupal\bb_core\Workflow\TypeWorkflows;
 use Drupal\better_exposed_filters\Attribute\FiltersWidget;
 use Drupal\better_exposed_filters\Plugin\BetterExposedFiltersWidgetBase;
@@ -106,6 +107,7 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
       'open_states' => FALSE,
       'keyed' => FALSE,
       'heading' => '',
+      'variant' => 'facet',
     ];
   }
 
@@ -132,6 +134,15 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
       '#title' => $this->t('Trigger icon'),
       '#default_value' => $this->configuration['icon'],
       '#description' => $this->t('Sprite name drawn before the label on the trigger. Leave empty for none.'),
+    ];
+    $form['variant'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Trigger'),
+      '#options' => [
+        'facet' => $this->t('Facet: labelled, full width (a filter column or "More filters")'),
+        'field' => $this->t('Pill: one chip in the filter row'),
+      ],
+      '#default_value' => $this->configuration['variant'],
     ];
     $form['searchable'] = [
       '#type' => 'checkbox',
@@ -185,6 +196,7 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
     $this->configuration['icon'] = (string) $this->configuration['icon'];
     $this->configuration['keyed'] = (bool) $this->configuration['keyed'];
     $this->configuration['heading'] = (string) $this->configuration['heading'];
+    $this->configuration['variant'] = $this->configuration['variant'] === 'field' ? 'field' : 'facet';
   }
 
   /**
@@ -217,16 +229,12 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
     $multiple = !empty($element['#multiple']) || ($element['#type'] ?? '') === 'checkboxes';
     $values = $this->pickedValues($element, $form_state, $key);
     $options = $this->withChosenRows($options, $values);
-    if ($this->handler instanceof FacetsFilter && empty($this->handler->value)) {
-      // A facet without results never sets its value, so the filter summary
-      // would skip it; what it then states is the facet's own decision.
-      $this->handler->value = $values;
+    // Nothing to offer and nothing chosen: no picker (BAKERS-466).
+    if ($options === []) {
+      $form[$key]['#access'] = FALSE;
+      return;
     }
-    if ($counts !== NULL) {
-      // A chosen value the facet did not count yields no ticket here, and
-      // every row of a counting facet shows a number.
-      $counts += array_fill_keys($values, '0');
-    }
+    $counts = $this->keepChosen($values, $counts);
 
     $form[$key] = [
       '#type' => 'component',
@@ -236,7 +244,10 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
       '#input' => TRUE,
       '#default_value' => $element['#default_value'] ?? ($multiple ? [] : self::ANY),
       '#props' => [
-        'variant' => 'facet',
+        // Normalised to facet or field on save (submitConfigurationForm()).
+        'variant' => (string) $this->configuration['variant'],
+        // A filter-row pill reads "State ⌄", as the listing design draws it.
+        'chevron' => $this->configuration['variant'] === 'field',
         'label' => $this->exposedLabel($element, $key),
         'id' => 'filter-' . $key,
         'open' => FALSE,
@@ -535,8 +546,9 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
    *
    * With `min_count: 1`, contrib drops a chosen value when the facet's result
    * set is empty; an unrendered checkbox is not submitted, so the next pick
-   * would silently widen the query. The row reads by its raw value because no
-   * result exists to label it.
+   * would silently widen the query. No result exists to label the row, so the
+   * facet's own build processors label it, as they label a result; a value
+   * they drop keeps its raw value (BAKERS-466).
    *
    * @param array<array-key, string> $options
    *   The option set the filter offers, keyed by submitted value.
@@ -547,12 +559,34 @@ final class BbOptionPickerWidget extends BetterExposedFiltersWidgetBase {
    *   The option set, with the missing chosen rows appended.
    */
   private function withChosenRows(array $options, array $values): array {
-    foreach ($values as $value) {
-      if (!isset($options[$value])) {
-        $options[$value] = $value;
-      }
+    $missing = array_diff($values, array_keys($options));
+    $labels = $this->handler instanceof FacetsFilter ? ChosenFacetLabels::forValues($this->handler, $missing) : [];
+    foreach ($missing as $value) {
+      $options[$value] = $labels[$value] ?? $value;
     }
     return $options;
+  }
+
+  /**
+   * Keeps the chosen values on the facet and in its counts.
+   *
+   * @param array<int, string> $values
+   *   The chosen values.
+   * @param array<string, string>|null $counts
+   *   Row counts keyed by value, or NULL for a facet without numbers.
+   *
+   * @return array<string, string>|null
+   *   The counts, with a 0 for every chosen value the facet did not count.
+   */
+  private function keepChosen(array $values, ?array $counts): ?array {
+    if ($this->handler instanceof FacetsFilter && empty($this->handler->value)) {
+      // A facet without results never sets its value, so the filter summary
+      // would skip it; what it then states is the facet's own decision.
+      $this->handler->value = $values;
+    }
+    // A chosen value the facet did not count yields no ticket here, and
+    // every row of a counting facet shows a number.
+    return $counts === NULL ? NULL : $counts + array_fill_keys($values, '0');
   }
 
 }

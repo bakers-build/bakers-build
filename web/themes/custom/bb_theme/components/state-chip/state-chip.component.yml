@@ -1,0 +1,57 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: State chip
+status: stable
+group: Data Display
+description: >-
+  The neutral state chip of a ticket: a 16 px progress ring and the state name,
+  on surface-2 with a full radius. The ring alone tells the states apart, with
+  no per-state colour: qualification a dashed ring, plan a quarter, working a
+  half, review three quarters, done a full ring with a check, cancelled a muted
+  circle with an X. The chip shows only the state; frozen and blocked are
+  separate outlined badges next to it.
+provider: bb_theme
+props:
+  type: object
+  additionalProperties: false
+  required:
+    - state
+    - label
+  properties:
+    state:
+      type: string
+      enum:
+        - qualification
+        - plan
+        - working
+        - review
+        - done
+        - cancelled
+      title: State
+      description: Workflow state id (`bb_work`), selects the ring.
+    label:
+      type: string
+      title: Label
+      description: The state name shown in the chip, e.g. "Working".
+variants:
+  qualification:
+    title: Qualification
+    description: The qualification ring.
+  plan:
+    title: Plan
+    description: The plan ring.
+  working:
+    title: Working
+    description: The working ring.
+  review:
+    title: Review
+    description: The review ring.
+  done:
+    title: Done
+    description: The done ring.
+  cancelled:
+    title: Cancelled
+    description: The cancelled ring.
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true

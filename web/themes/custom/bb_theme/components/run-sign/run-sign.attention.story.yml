@@ -1,0 +1,6 @@
+component: bb_theme:run-sign
+name: Action needed
+variant: attention
+props:
+  tone: attention
+  label: 'Action needed: stalled 8 h'

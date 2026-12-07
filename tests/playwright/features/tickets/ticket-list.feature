@@ -19,7 +19,7 @@ Feature: The ticket list is the nav home
 
   A FACET VALUE IS PICKED TWO WAYS, AND BOTH PATHS ARE COVERED. The keyboard
   path — focus the row's real `<input>` and press Space — drives BEF
-  auto-submit, the boost, the pushed URL and the re-rendered chips without
+  auto-submit, the boost, the pushed URL and the re-rendered pills without
   depending on where anything paints. The pointer path additionally depends on
   the paint order, and that is what R8 was: `.canvas__filters` is
   `position: sticky`, and a sticky element creates a stacking context whatever
@@ -69,15 +69,8 @@ Feature: The ticket list is the nav home
     And I reload the ticket list
     Then the document did not survive
 
-  # THE UNFILTERED STATEMENT IS BACK, AND SO IS THE ASSERTION. For one day this
-  # read `no active filters are stated`, because `views_filters_summary`'s
-  # `buildFilterSummary()` returns `[]` when no filter has a value, so
-  # `@exposed_filter_summary` interpolates to the empty string and the theme
-  # hook the theme overrides is never invoked — `empty_label` was unreachable
-  # from inside it. `active-filters` now carries a `chips` SLOT, and the
-  # display's `display_builder` tree wraps `view_header` in an outer node that
-  # fills it: a slot that renders no text is the signal the module cannot send,
-  # so the outer node states `All tickets`. No hook of ours was added.
+  # BAKERS-466: each filter pill states its own value, and the chip strip
+  # above the rows repeats it as a removable chip; unfiltered, it names none.
   #
   # AND THIS SCENARIO NOW VISITS THE FULL TABLE. `/{workspace}/tickets` became
   # the SCOPED `my_work` display on 2026-09-04 — the human's decision that a
@@ -93,8 +86,8 @@ Feature: The ticket list is the nav home
     When I visit the full ticket list of the "bakers" workspace
     Then the ticket listing is rendered inside the bakers.build shell
     And the ticket listing lists at least 1 ticket
-    And the active filters read "All tickets"
-    And the facets sit in the filters aside, not above the ticket listing
+    And the chip strip names no filter
+    And the facets sit in the filter row above the ticket listing
     And the "Workflow" facet offers "Plan/Work/Review"
     And the "Priority" facet offers "High, Medium, Low"
     And the page carries exactly one main heading and one workspace description
@@ -106,8 +99,7 @@ Feature: The ticket list is the nav home
     When I choose "Working" in the "State" facet
     Then the document survived
     And the address carries "state[]=working"
-    And the active filters read "State is Working"
-    And exactly one active-filters strip sits above the ticket listing
+    And the "State" filter states "Working"
 
     # PICK TWO, and this is the one that matters: it lands on the fragment the
     # first pick swapped in. A declaration lost in that swap still survives
@@ -115,7 +107,7 @@ Feature: The ticket list is the nav home
     When I choose "Review" in the "State" facet
     Then the document survived
     And the address carries "state[]=review"
-    And the active filters read "State is either of Working, Review"
+    And the "State" filter states "Working, Review"
 
     # PICK THREE, in a DIFFERENT facet — two facets in turn, which is what the
     # criterion asks. `Medium` submits `2`, so this row's label and value differ
@@ -133,8 +125,8 @@ Feature: The ticket list is the nav home
     When I choose "Medium" in the "Priority" facet
     Then the document survived
     And the address carries "priority[]=2"
-    And the active filters read "Priority is Medium"
-    And the active filters read "State is either of Working, Review"
+    And the "Priority" filter states "Medium"
+    And the "State" filter states "Working, Review"
 
   # R8, and the honest regression gate for it. The scenario above picks by focus
   # and Space, which is a genuine user path but says nothing about the paint
@@ -153,12 +145,12 @@ Feature: The ticket list is the nav home
     And I click "Working" in the "State" facet with a pointer
     Then the document survived
     And the address carries "state[]=working"
-    And the active filters read "State is Working"
+    And the "State" filter states "Working"
 
     When I click "Review" in the "State" facet with a pointer
     Then the document survived
     And the address carries "state[]=review"
-    And the active filters read "State is either of Working, Review"
+    And the "State" filter states "Working, Review"
 
   # THE ANY ROW IS A LINK, not a submitted empty value, and the address it
   # builds used to rewrite every scalar the same form submits (sort, search,
@@ -216,7 +208,7 @@ Feature: The ticket list is the nav home
     And I type "Design" in the "Team" facet search
     And I click "Design Crew" in the "Team" facet with a pointer
     Then the address carries "team[]="
-    And the active filters read "Team is Design Crew"
+    And the "Team" filter states "Design Crew"
 
   # A single-select facet is a radio. `pick()` used to assign
   # `input.checked` before the label's default action, which swallows the
@@ -229,52 +221,16 @@ Feature: The ticket list is the nav home
     When I visit the full ticket list of the "bakers" workspace
     And I click "Bread" in the "Group" facet with a pointer
     Then the address carries "group="
-    And the active filters read "Group is Bread"
+    And the "Group" filter states "Bread"
 
-  # THE HUMAN'S INSTRUCTION OF 2026-09-02: the summary must be clickable away
-  # again. `active-filters` used to argue the opposite in its own documentation
-  # — "a chip here is a statement", "a little × that removed nothing would be a
-  # worse lie than no × at all" — and it deferred the wiring to the ticket that
-  # gave this screen a real query. This is that ticket, and the component's
-  # prose is corrected rather than left standing.
-  #
-  # ONLY A BROWSER CAN SEE THIS. The dismiss affordance is an anchor, so the
-  # content island boosts it: following it must SWAP the fragment and push the
-  # shorter URL rather than reload the page, and the addresses asserted below
-  # after each removal are what prove each href keeps the other facets.
-  #
-  # THE AFFORDANCE IS STILL A LINK, WHICH IS NOT WHAT THE MODULE SHIPS, and the
-  # difference is worth stating because it was nearly lost on 2026-09-04.
-  # `views_filters_summary` builds its own dismiss link as
-  # `Url::fromUserInput('/')` and removes CLIENT-SIDE: its JavaScript unchecks
-  # the matching exposed control and calls `location.reload()`, which is a full
-  # page load, per VALUE rather than per facet, and sweeps `form_build_id` and
-  # `form_id` into the address through `new FormData(form)`. Taking that
-  # mechanism would have turned every assertion in this scenario over: `the
-  # document survived` would have had to become its opposite. So the addresses
-  # are built in `bb_theme/templates/views-filters-summary.html.twig` from the
-  # set the module states, the `×` stays an anchor, and this scenario keeps
-  # every claim it had.
-  #
-  # WHAT DID CHANGE IS THE GLYPH, AND IT IS NOW THE COMPONENT'S OWN. The
-  # module's area returns its summary as a plain-string `#markup`, so
-  # `Renderer::ensureMarkupIsSafe()` runs the whole strip through
-  # `Xss::filterAdmin()`, whose tag list has no `svg` and no `use`: the sprite
-  # icon `active-filters` used to draw inside the anchor was DELETED and the
-  # anchor arrived empty, with no box and nothing to click. A `::after` rule in
-  # `css/app.src.css` put a `×` back; the component emits a text `×` now, so
-  # that rule is deleted and the anchor measures 9.27x14 in a browser. The same
-  # filter strips what it reads as a URL scheme out of attribute values, which
-  # is why the accessible name no longer carries a colon: it reads
-  # `Remove the State filter`, which the removal step clicks by that name.
-  #
-  # IT REMOVES TWICE, for the reason every navigating scenario here does: the
-  # second removal lands on the fragment the first one swapped in, which is
-  # where a lost boost declaration shows up.
-  #
-  # THE FIRST REMOVAL LEAVES THE OTHER FILTER STANDING, asserted explicitly.
-  # A chip that removed everything would satisfy "the address does not carry
-  # state[]=working" perfectly well.
+  # A chosen value is removed through its own picker: the State facet's clear
+  # row, then the Priority value unticked. Both are boosted GETs, so the
+  # document survives, and the first removal must leave the other filter
+  # standing.
+  # A chip is the quick way out of a filter, above all one behind "More
+  # filters". The first removal leaves the other filter standing, asserted
+  # explicitly: a chip that removed everything would satisfy "the address does
+  # not carry state[]=working" just as well.
   Scenario: A chip is removed with a pointer, keeping the document
     Given I am signed in as a member of the "bakers" workspace
     When I visit the full ticket list of the "bakers" workspace
@@ -292,12 +248,26 @@ Feature: The ticket list is the nav home
     When I remove the "Priority" chip
     Then the document survived
     And the address does not carry "priority[]=2"
-    # Removing the LAST chip lands back on the unfiltered statement rather than
-    # on nothing. It read `no active filters are stated` for one day, while
-    # `empty_label` was unreachable through `views_filters_summary`; the outer
-    # `active-filters` node in the display's own `display_builder` tree states
-    # it again, from a slot that rendered no text.
-    And the active filters read "All tickets"
+    And the chip strip names no filter
+
+  Scenario: A filter is removed through its picker, keeping the document
+    Given I am signed in as a member of the "bakers" workspace
+    When I visit the full ticket list of the "bakers" workspace
+    And I choose "Working" in the "State" facet
+    And I choose "Medium" in the "Priority" facet
+    Then the "State" filter states "Working"
+    And the "Priority" filter states "Medium"
+
+    When I click "Any state" in the "State" facet with a pointer
+    Then the document survived
+    And the address does not carry "state[]=working"
+    And the address carries "priority[]=2"
+    And the "Priority" filter states "Medium"
+
+    When I click "Medium" in the "Priority" facet with a pointer
+    Then the document survived
+    And the address does not carry "priority[]=2"
+    And the chip strip names no filter
 
   # AC 5. Nothing remembers the filter set: the pushed URL IS the request that
   # produced what is on screen, so reload and share need no mechanism of their
@@ -309,10 +279,10 @@ Feature: The ticket list is the nav home
     When I visit the full ticket list of the "bakers" workspace
     And I choose "Working" in the "State" facet
     And I reload the ticket list
-    Then the active filters read "State is Working"
+    Then the "State" filter states "Working"
     And the "State" facet shows "Working" as chosen
     When I open the current address in a fresh tab
-    Then the active filters read "State is Working"
+    Then the "State" filter states "Working"
     And the "State" facet shows "Working" as chosen
 
   # Back to the list must give live facets: a restored htmx snapshot carries
@@ -324,24 +294,7 @@ Feature: The ticket list is the nav home
     And I go back
     And I click "Working" in the "State" facet with a pointer
     Then the address carries "state[]=working"
-    And the active filters read "State is Working"
-
-  # AC 7, and exactly AC 7. The `filters` aside composes `collapsible`, which is
-  # a native `<details>` over a real `<summary>`: no behaviour, no CSS class, no
-  # `Drupal.attachBehaviors`. The two facet steps this scenario used to carry
-  # are gone and must not come back: `option_picker`'s panel is a
-  # JS-toggled `<div hidden>` rather than a native disclosure, so a facet cannot
-  # be OPENED with JavaScript off (spec D8, corrected 2026-09-02). What does
-  # hold without JavaScript is the value path, and that is a Kernel test's
-  # business — `BbOptionPickerWidgetTest::testThePickedValueReachesTheFormWithoutJavascript`
-  # drives the real form builder with a JS-less browser's query.
-  Scenario: The filter panel collapses without JavaScript
-    Given I am signed in as a member of the "bakers" workspace
-    And JavaScript is disabled
-    When I visit the ticket list of the "bakers" workspace
-    Then the filter panel is open
-    When I click the "Filters" heading
-    Then the filter panel is collapsed
+    And the "State" filter states "Working"
 
   # AC 8, asserted from the side the defect fails on: what the other
   # workspace's member CANNOT see. A scenario asserting that the right member
@@ -398,10 +351,12 @@ Feature: The ticket list is the nav home
     Given I am signed in as a member of the "bakers" workspace
     When I visit the ticket list of the "bakers" workspace
     Then the ticket list screen is rendered
-    And the active filters read "My open tickets"
+    And the chip strip names no filter
     And the ticket listing lists exactly my open tickets
     And the rail marks "My work" as current
-    And the filters read "Closed, Group, Project, Template, State, Parent, Workflow, Created by, Priority, Labels" in order
+    # The row's pills first, then the "More filters" entries; a filter with
+    # no option and no chosen value is not offered (Template, BAKERS-466).
+    And the filters read "Closed, State, Priority, Labels, Group, Project, Parent, Workflow, Created by" in order
 
     # The current-user predicate already fixes the assignee, so an assignee
     # key left in an old link must neither narrow nor widen the rows.
@@ -418,7 +373,7 @@ Feature: The ticket list is the nav home
     When I visit the full ticket list of the "bakers" workspace
     Then the ticket list screen is rendered
     And the ticket listing lists more than my open tickets
-    And the active filters read "All tickets"
+    And the chip strip names no filter
     And the rail does not mark "My work" as current
 
   # BB-492 AC1/AC2/AC5. `my_work` used to answer the same rows in every
@@ -645,7 +600,7 @@ Feature: The ticket list is the nav home
     When I type the key of "Brood parent" in the "Parent" facet search
     And I click "Brood parent" in the "Parent" facet with a pointer
     Then the address carries the key of "Brood parent" as "parent"
-    And the active filters read the key and title of "Brood parent" as "Parent"
+    And the "Parent" filter states the key and title of "Brood parent"
     And the ticket listing lists exactly the tickets "Brood child 1, Brood child 2"
 
     # A second pick replaces the first: the facet is single-select.
@@ -655,25 +610,25 @@ Feature: The ticket list is the nav home
     And the address does not carry the key of "Brood parent"
     And the ticket listing lists exactly the tickets "Brood grandchild"
 
-    When I remove the "Parent" chip
+    When I click "Any parent" in the "Parent" facet with a pointer
     Then the document survived
     And the address does not carry "parent="
-    And the active filters read "My open tickets"
+    And the chip strip names no filter
 
   Scenario: Open a parent-filtered list by its address
     Given I am signed in as a member of the "bakers" workspace
     And the ticket family "Brood" is assigned to me
     When I visit the tickets tab of project "bakers.build Platform"
     And I open this list for the parent "Brood parent"
-    Then the active filters read the key and title of "Brood parent" as "Parent"
+    Then the "Parent" filter states the key and title of "Brood parent"
     And the "Parent" facet shows "Brood parent" as chosen
     And the ticket listing lists exactly the tickets "Brood child 1, Brood child 2"
 
     When I visit the tickets tab of team "Design Crew"
     And I open this list for the parent "Brood parent"
-    Then the active filters read the key and title of "Brood parent" as "Parent"
+    Then the "Parent" filter states the key and title of "Brood parent"
     And the ticket listing lists exactly the tickets "Brood child 1, Brood child 2"
-    When I remove the "Parent" chip
+    When I click "Any parent" in the "Parent" facet with a pointer
     Then the address does not carry "parent="
 
   # BAKERS-56 AC-7: the compact search-and-sort row hides the visible labels,
@@ -687,23 +642,23 @@ Feature: The ticket list is the nav home
     When I visit the tickets tab of team "Design Crew"
     Then the search is named "Search" and the sort "Sort by"
 
-  # The ticket list is a table. Every row on My work is the reader's own, so it
-  # has no Assignee column; All tickets, a project's and a team's tab still show whose each ticket is.
+  # The ticket list is a table. Every list, My work included, shows the
+  # assignee above the runner in one column (BAKERS-466).
   Scenario: The ticket table's columns
     Given I am signed in as a member of the "bakers" workspace
     And the ticket "Conductor column fixture" held by the conductor "srv01-bakers" is assigned to me
     When I visit the ticket list of the "bakers" workspace
-    Then the ticket table has the columns "Ticket, State, Runner, Updated"
+    Then the ticket table has the columns "Ticket, State, Assignee · Runner, Updated"
     When I search the ticket list for "Conductor column fixture"
-    Then the ticket "Conductor column fixture" shows "srv01-bakers" in its "Runner" column
+    Then the ticket "Conductor column fixture" shows "srv01-bakers" in its "Assignee · Runner" column
     When I visit the tickets tab of project "bakers.build Platform"
-    Then the ticket table has the columns "Ticket, State, Runner, Assignee, Updated"
+    Then the ticket table has the columns "Ticket, State, Assignee · Runner, Updated"
     When I search the ticket list for "Conductor column fixture"
     Then the ticket "Conductor column fixture" shows its assignee
     When I visit the full ticket list of the "bakers" workspace
-    Then the ticket table has the columns "Ticket, State, Runner, Assignee, Updated"
+    Then the ticket table has the columns "Ticket, State, Assignee · Runner, Updated"
     When I visit the tickets tab of team "Design Crew"
-    Then the ticket table has the columns "Ticket, State, Runner, Assignee, Updated"
+    Then the ticket table has the columns "Ticket, State, Assignee · Runner, Updated"
 
   Scenario: Has sub-tickets
     Given I am signed in as a member of the "bakers" workspace
@@ -713,55 +668,35 @@ Feature: The ticket list is the nav home
     And I switch on "Has sub-tickets"
     Then the address carries "has_children=1"
     And the ticket listing lists exactly the tickets "Brood parent, Brood child 1"
-    # The checkbox states itself; a chip would read "Has sub-tickets is 1".
-    And no active filter names "Has sub-tickets"
 
     # It combines with the parent filter: of Brood parent's two children,
     # only Brood child 1 has a sub-ticket of its own.
     When I open this list for the parent "Brood parent"
     Then the ticket listing lists exactly the tickets "Brood child 1"
 
-  # THE PHONE FILTER SHEET. Below `lg` the facets aside shows only its
-  # dialog, opened by one "Filters · N" button whose N is the number of facets
-  # with a chosen value — the same set the chips show — and the chips stay
-  # outside the sheet. Inside the sheet a tick does not auto-submit (BEF's
-  # breakpoint is `lg`), so the sheet stays open until "Show results".
-  Scenario: The filters sit behind one button on a phone
+  # THE PHONE FILTER ROW (BAKERS-466). A phone shows the same filter row as
+  # the desktop, wrapped, and a pick applies on its own: no "Filters" button,
+  # no sheet and no "Show results".
+  Scenario: A phone keeps the filter row and its pills state the chosen values
     Given I am signed in as a member of the "bakers" workspace
     And the viewport is 390 pixels wide
     When I visit "/bakers/tickets?state[]=working&priority[]=2"
-    Then the filters button reads "Filters · 2"
-    And the facets are hidden behind the filters button
-    And the active filters read "State is Working"
-    And the active filters read "Priority is Medium"
+    Then there is no filters button
+    And the "State" filter states "Working"
+    And the "Priority" filter states "Medium"
 
-  Scenario: The filter sheet keeps a tick until Show results
+  Scenario: A pick on a phone applies at once
     Given I am signed in as a member of the "bakers" workspace
     And the viewport is 390 pixels wide
     When I visit the full ticket list of the "bakers" workspace
-    Then the filters button reads "Filters"
-    When I open the filter sheet
-    Then the filter sheet holds the "State" facet
-    When I tick "Working" in the "State" facet
-    Then the filter sheet is open
-    And the address does not carry "state[]=working"
-    When I click button "Show results"
+    Then there is no filters button
+    When I choose "Working" in the "State" facet
     Then the address carries "state[]=working"
-    And the filter sheet is closed
-    And the active filters read "State is Working"
-    And the filters button reads "Filters · 1"
+    And the "State" filter states "Working"
 
-  Scenario: The filter count follows the chips
-    Given I am signed in as a member of the "bakers" workspace
-    And the viewport is 390 pixels wide
-    When I visit "/bakers/tickets?state[]=working&priority[]=2"
-    And I remove the "State" chip
-    Then the address does not carry "state[]=working"
-    And the filters button reads "Filters · 1"
-
-  Scenario: Desktop keeps the filters aside
+  Scenario: Desktop shows the filter row above the list
     Given I am signed in as a member of the "bakers" workspace
     And the viewport is 1440 pixels wide
     When I visit the full ticket list of the "bakers" workspace
     Then there is no filters button
-    And the facets sit in the filters aside, not above the ticket listing
+    And the facets sit in the filter row above the ticket listing

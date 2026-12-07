@@ -54,10 +54,28 @@ export function safe(value: string): string {
   return value.replace(/["'\\$]/g, '');
 }
 
-/** The facet's accessible name keeps its field name when its value changes. */
+/**
+ * The facet's accessible name keeps its field name when its value changes.
+ * Hidden triggers count: a facet in the closed "More filters" panel is still
+ * the list's facet (BAKERS-466).
+ */
 export function facetTrigger(target: Page, facet: string) {
   const escaped = facet.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return target.getByRole('combobox', { name: new RegExp(`^Change ${escaped}\\.`, 'i') }).first();
+  return target.getByRole('combobox', { name: new RegExp(`^Change ${escaped}\\.`, 'i'), includeHidden: true }).first();
+}
+
+/** Opens the "More filters" panel when the facet sits inside it, then the facet. */
+export async function openFacet(target: Page, facet: string): Promise<Locator> {
+  const trigger = facetTrigger(target, facet);
+  await expect(trigger, `No facet is called "${facet}"`).toBeAttached();
+  const more = target.locator('#filter-more');
+  if (!(await trigger.isVisible()) && (await more.count()) > 0 && (await more.getAttribute('aria-expanded')) !== 'true') {
+    await more.click();
+  }
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
+    await trigger.click();
+  }
+  return trigger;
 }
 
 /**
@@ -67,11 +85,7 @@ export function facetTrigger(target: Page, facet: string) {
  */
 export async function facetRow(page: Page, facet: string, label: string) {
   const target = active(page);
-  const trigger = facetTrigger(target, facet);
-  await expect(trigger, `No facet is called "${facet}"`).toBeAttached();
-  if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
-    await trigger.click();
-  }
+  const trigger = await openFacet(target, facet);
   const panelId = await trigger.getAttribute('aria-controls');
   const row = target
     .locator(`#${panelId} li[data-value]`)

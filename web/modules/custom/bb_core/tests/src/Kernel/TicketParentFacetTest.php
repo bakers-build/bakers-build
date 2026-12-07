@@ -25,7 +25,7 @@ use Symfony\Component\Yaml\Yaml;
  *
  * One exposed input per test: contrib keeps each processed facet in a static
  * for the rest of the process, so a second, different input in the same test
- * would read the first one's options and chip. A test that executes twice
+ * would read the first one's options. A test that executes twice
  * repeats the same input.
  */
 #[Group('bb_core')]
@@ -86,7 +86,7 @@ final class TicketParentFacetTest extends KernelTestBase {
       ->installOptionalConfig(NULL, ['module' => 'bb_core']);
     $this->installShippedView('views.view.tickets');
     $this->container->get('router.builder')->rebuild();
-    // The option picker and the chips are bb_theme components, and the page
+    // The option picker is a bb_theme component, and the page
     // display composes its canvas through the shipped display extender.
     $this->container->get('theme_installer')->install(['bb_theme']);
     $this->config('system.theme')->set('default', 'bb_theme')->save();
@@ -179,31 +179,25 @@ final class TicketParentFacetTest extends KernelTestBase {
   }
 
   /**
-   * The chip names the parent by key and title and removes the filter.
+   * The parent picker names the chosen parent by key and title.
+   *
+   * Also when no listed ticket has a parent: no ticket is in review, so the
+   * facet has no results; the picker keeps the chosen row, named by key.
    */
-  public function testChipShowsKeyAndTitleAndRemoves(): void {
+  #[DataProvider('chosenParentQueries')]
+  public function testThePickerNamesTheChosenParent(string $more, string $title): void {
     $key = $this->key('Parent ticket');
-    $html = $this->screen('parent=' . $key);
-
-    self::assertStringContainsString('Parent is ' . $key . ' · Parent ticket', $this->chipText($html));
-    $href = $this->removeHref($html, 'Parent');
-    self::assertStringNotContainsString('parent', $href, 'Removing the chip keeps the parent filter.');
-    self::assertSame('/' . self::SLUG . '/tickets/all', $href);
+    self::assertStringContainsString($key . $title, $this->parentPill($this->screen('parent=' . $key . $more)));
   }
 
   /**
-   * The chip names the parent even when no listed ticket has a parent.
+   * The rest of the query beside the parent: nothing, or an empty facet.
    *
-   * No ticket is in review, so the parent facet has no results at all and
-   * contrib states no chip for it; the chosen parent is still named and
-   * removable, as the picker keeps its row.
+   * @return array<string, array{string, string}>
+   *   The query suffix and what follows the key on the pill.
    */
-  public function testChipSurvivesAnEmptyFacet(): void {
-    $key = $this->key('Parent ticket');
-    $html = $this->screen('parent=' . $key . '&state[]=review');
-
-    self::assertStringContainsString('Parent is ' . $key . ' · Parent ticket', $this->chipText($html));
-    self::assertSame('/' . self::SLUG . '/tickets/all?state[]=review', $this->removeHref($html, 'Parent'));
+  public static function chosenParentQueries(): array {
+    return ['alone' => ['', ' · Parent ticket'], 'facet without results' => ['&state[]=review', '']];
   }
 
   /**
@@ -215,11 +209,10 @@ final class TicketParentFacetTest extends KernelTestBase {
     self::assertSame([], $this->rows(['parent' => $key]));
 
     $html = $this->screen('parent=' . $key);
-    $chips = $this->chipText($html);
-    self::assertStringContainsString('Parent is ' . $key, $chips);
-    self::assertStringNotContainsString('Parent is ' . $key . ' ·', $chips);
+    $pill = $this->parentPill($html);
+    self::assertStringContainsString($key, $pill);
+    self::assertStringNotContainsString($key . ' ·', $pill, 'Named by key only.');
     self::assertStringNotContainsString('Foreign parent', $html, 'The screen discloses a title the reader may not read.');
-    self::assertStringNotContainsString('parent', $this->removeHref($html, 'Parent'));
   }
 
   /**
@@ -369,27 +362,14 @@ final class TicketParentFacetTest extends KernelTestBase {
   }
 
   /**
-   * The chip strip's text, whitespace-collapsed.
+   * The parent picker trigger's text and accessible name.
    */
-  private function chipText(string $html): string {
-    $start = strpos($html, 'data-active-filters="chips"');
-    self::assertNotFalse($start, 'The screen has no chips container.');
-    $end = strpos($html, '</div>', $start);
-    self::assertNotFalse($end);
-    return trim((string) preg_replace('/\s+/', ' ', strip_tags(substr($html, $start, $end - $start))));
-  }
-
-  /**
-   * The address one chip's remove control links to.
-   */
-  private function removeHref(string $html, string $field): string {
+  private function parentPill(string $html): string {
     $document = new \DOMDocument();
-    @$document->loadHTML($html);
-    $links = (new \DOMXPath($document))->query(sprintf('//a[@aria-label="Remove the %s filter"]', $field));
-    self::assertInstanceOf(\DOMNodeList::class, $links);
-    $link = $links->item(0);
-    self::assertInstanceOf(\DOMElement::class, $link, "The $field chip has no remove control.");
-    return $link->getAttribute('href');
+    @$document->loadHTML('<?xml encoding="UTF-8">' . $html);
+    $button = ((new \DOMXPath($document))->query('//button[@id="filter-parent"]') ?: NULL)?->item(0);
+    self::assertInstanceOf(\DOMElement::class, $button, 'The screen has no parent picker.');
+    return trim((string) preg_replace('/\s+/', ' ', $button->textContent . ' ' . $button->getAttribute('aria-label')));
   }
 
 }

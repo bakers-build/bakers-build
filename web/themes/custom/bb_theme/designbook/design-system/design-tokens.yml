@@ -712,9 +712,9 @@ semantic:
     label:
       $value:
         fontFamily: '{primitive.style.fontFamily.sans}'
-        fontSize: '{primitive.style.fontSize.12}'
+        fontSize: '{primitive.style.fontSize.14}'
         fontWeight: '{primitive.style.fontWeight.regular}'
-        lineHeight: '{primitive.style.lineHeight.16}'
+        lineHeight: '{primitive.style.lineHeight.20}'
       $type: typography
       $description: >-
         Field and property label; regular, so a label is never heavier than its
@@ -732,9 +732,9 @@ semantic:
     meta:
       $value:
         fontFamily: '{primitive.style.fontFamily.sans}'
-        fontSize: '{primitive.style.fontSize.12}'
+        fontSize: '{primitive.style.fontSize.14}'
         fontWeight: '{primitive.style.fontWeight.regular}'
-        lineHeight: '{primitive.style.lineHeight.16}'
+        lineHeight: '{primitive.style.lineHeight.20}'
       $type: typography
       $description: Secondary information such as times and counts.
       $extensions:
@@ -748,9 +748,9 @@ semantic:
     data:
       $value:
         fontFamily: '{primitive.style.fontFamily.mono}'
-        fontSize: '{primitive.style.fontSize.12}'
+        fontSize: '{primitive.style.fontSize.14}'
         fontWeight: '{primitive.style.fontWeight.medium}'
-        lineHeight: '{primitive.style.lineHeight.16}'
+        lineHeight: '{primitive.style.lineHeight.20}'
       $type: typography
       $description: 'Machine values: keys, branches, IDs.'
       $extensions:
@@ -763,9 +763,9 @@ semantic:
     eyebrow:
       $value:
         fontFamily: '{primitive.style.fontFamily.sans}'
-        fontSize: '{primitive.style.fontSize.11}'
+        fontSize: '{primitive.style.fontSize.14}'
         fontWeight: '{primitive.style.fontWeight.semibold}'
-        lineHeight: '{primitive.style.lineHeight.14}'
+        lineHeight: '{primitive.style.lineHeight.20}'
         letterSpacing: '{primitive.style.letterSpacing.wide}'
       $type: typography
       $description: Uppercase group label above content.
@@ -778,9 +778,9 @@ semantic:
     badge:
       $value:
         fontFamily: '{primitive.style.fontFamily.sans}'
-        fontSize: '{primitive.style.fontSize.11}'
+        fontSize: '{primitive.style.fontSize.14}'
         fontWeight: '{primitive.style.fontWeight.semibold}'
-        lineHeight: '{primitive.style.lineHeight.14}'
+        lineHeight: '{primitive.style.lineHeight.20}'
       $type: typography
       $description: Badge and pill text.
       $extensions:
