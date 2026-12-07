@@ -13,7 +13,8 @@ const rejectedStatuses = new WeakMap<Page, number>();
 const authenticatedCookies = new WeakMap<Page, Awaited<ReturnType<BrowserContext['cookies']>>>();
 const fields: Record<string, string> = { Assignee: 'assignee_user_id', Reviewers: 'reviewers', Runner: 'conductor_id', Priority: 'priority', Type: 'ticket_type', Recipe: 'recipe', Labels: 'labels', Parent: 'parent_id', 'Blocked by': 'blocked_by' };
 const propertyForm = (page: Page) => page.locator('form[data-form-save][action$="/property"]');
-const savedMessage = (page: Page) => propertyForm(page).locator('#messages-status');
+// Confirmations land in the page's one messages place, not in the form.
+const savedMessage = (page: Page) => page.locator('#messages-status');
 const saveButton = (page: Page) => propertyForm(page).getByRole('button', { name: 'Save', exact: true });
 const picker = (page: Page, label: string) => propertyForm(page).locator(`[data-option-picker-name="${fields[label]}"]`);
 // Parent, Blocked by and Origin sit in the Relations disclosure, collapsed by default.
@@ -538,7 +539,8 @@ function refusedAtField(html: string, field: string): boolean {
     const status = fieldMarkup.slice(fieldMarkup.indexOf('data-picker-part="status"'));
     return fieldMarkup.includes('aria-invalid="true"')
         && status.includes('data-state="refused"') && status.includes('role="alert"')
-        && !html.includes('id="messages-error"');
+        // A full page keeps the failure bar inert in a <template>; that is no message.
+        && !html.replace(/<template[\s\S]*?<\/template>/g, '').includes('id="messages-error"');
 }
 
 /** Resolves committed recipe data without creating hidden test fixtures. */

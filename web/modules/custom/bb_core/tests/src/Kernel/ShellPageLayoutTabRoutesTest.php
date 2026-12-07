@@ -184,7 +184,8 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
     $content = $this->emittedPlacement('shell_content_island');
     self::assertSame('page_content', $content['plugin_id']);
     self::assertSame('content', $content['slot']);
-    self::assertSame(2, $content['weight']);
+    // After the header (1) and the page's messages place (2).
+    self::assertSame(3, $content['weight']);
     self::assertSame(['shell_page_header'], $content['configuration']['also_placements']);
     self::assertArrayNotHasKey('prefix_blocks', $content['configuration']);
     self::assertSame('shell_main', $content['configuration']['content_source_id']);
