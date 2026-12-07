@@ -163,10 +163,12 @@ When("I open the ticket's Addons", async ({ page }) => {
 
 When('I open the {string} tab of the addons card', async ({ page }, name: string) => {
   await card(page).getByRole('link', { name, exact: true }).click();
+  // The card is swapped whole; the new panel marks its tab as the current one.
+  await expect(card(page).getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
-Then('the addons card has no form to send {string}', async ({ page }, name: string) => {
-  await expect(card(page).getByRole('combobox', { name: 'user', exact: true })).toHaveCount(0);
+Then('the addons card has no {string} field and no {string} button', async ({ page }, field: string, name: string) => {
+  await expect(card(page).getByRole('combobox', { name: field, exact: true })).toHaveCount(0);
   await expect(card(page).getByRole('button', { name, exact: true })).toHaveCount(0);
 });
 
@@ -176,9 +178,9 @@ Then('the addons card offers the {string} choices {string} and {string}', async 
   await expect(select.getByRole('option', { name: b, exact: true })).toHaveCount(1);
 });
 
-When('I send the addons card form as {string}', async ({ page }, option: string) => {
-  await card(page).getByRole('combobox', { name: 'user', exact: true }).selectOption({ label: option });
-  await card(page).getByRole('button', { name: 'Log in to the preview', exact: true }).click();
+When('I choose {string} as the {string} and press {string} in the addons card', async ({ page }, option: string, field: string, button: string) => {
+  await card(page).getByRole('combobox', { name: field, exact: true }).selectOption({ label: option });
+  await card(page).getByRole('button', { name: button, exact: true }).click();
 });
 
 Then('I do not see the addons card', async ({ page }) => {
@@ -207,8 +209,8 @@ Then('a pending {string} message exists', async ({ page }, messageId: string) =>
   await expect.poll(() => pendingExists(page, messageId)).toBe('YES');
 });
 
-When('the conductor answers {string} with the link {string}', async ({ page }, messageId: string, url: string) => {
-  answer(page, messageId, `[Log in to the preview](${url})`);
+When('the conductor answers {string} with the link {string} labelled {string}', async ({ page }, messageId: string, url: string, label: string) => {
+  answer(page, messageId, `[${label}](${url})`);
 });
 
 When('the conductor answers it with the shared URL {string}', async ({ page }, url: string) => {
