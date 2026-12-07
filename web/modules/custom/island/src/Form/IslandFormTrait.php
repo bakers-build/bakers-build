@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\island\Form;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\island\IslandHostResolver;
@@ -63,7 +64,7 @@ trait IslandFormTrait {
       ->swap('outerHTML')
       ->applyTo($form);
     // applyTo() overwrites #cache; the form names its page, so it varies by it.
-    $form['#cache']['contexts'] = ['url.path', 'url.query_args'];
+    $form['#cache']['contexts'] = Cache::mergeContexts($form['#cache']['contexts'] ?? [], ['url.path', 'url.query_args']);
     $form['#attached']['library'][] = 'island/base';
   }
 
