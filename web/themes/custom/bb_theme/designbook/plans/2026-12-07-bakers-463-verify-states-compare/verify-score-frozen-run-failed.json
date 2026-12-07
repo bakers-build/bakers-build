@@ -1,0 +1,39 @@
+{
+  "score": 34,
+  "passed": false,
+  "issue_count": 24,
+  "checks": [
+    {
+      "id": null,
+      "passed": false
+    },
+    {
+      "id": null,
+      "passed": false
+    },
+    {
+      "id": null,
+      "passed": false
+    },
+    {
+      "id": null,
+      "passed": false
+    },
+    {
+      "id": null,
+      "passed": false
+    },
+    {
+      "id": null,
+      "passed": false
+    },
+    {
+      "id": null,
+      "passed": false
+    },
+    {
+      "id": null,
+      "passed": false
+    }
+  ]
+}
