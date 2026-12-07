@@ -104,6 +104,15 @@ describe('$env references reach every addon path', () => {
     expect(cfg.addon_env).toEqual({ './fixture.js': ['DEMO_SECRET'] });
   });
 
+  it('a runner slot descriptor unescapes an escape-only $$env. value', async () => {
+    const cfg = await loadConductorConfig(
+      config(
+        `addons: [${BASE_ADDONS}], server: { use: './fixture.js', export: 'mkRemote', with: { id: '$$env.KEEP' } }`,
+      ),
+    );
+    expect(cfg.remote?.id).toBe('$env.KEEP');
+  });
+
   it('the server addon in addons[] gets $env resolved', async () => {
     preset(
       `export const servers = (acc, opts) => [...acc, { kind: 'server', id: opts?.nested?.greeting, requiredModules: [] }];`,

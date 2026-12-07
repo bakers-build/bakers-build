@@ -13,11 +13,7 @@ import {
 } from 'acorn';
 import type { ErrorObject, ValidateFunction } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import {
-  type AddonEnv,
-  envRefNames,
-  resolveEnvRefs,
-} from '../core/secrets-file.js';
+import { type AddonEnv, resolveEnvRefs } from '../core/secrets-file.js';
 import { resolveModuleEslintStyle } from './resolve-module.js';
 
 /** The three configuration file kinds, one schema each. */
@@ -530,10 +526,9 @@ export function addonOptionProblems(
       continue;
     }
     let resolved = options;
-    const names = env ? envRefNames(options) : [];
-    if (env && names.length) {
+    if (env) {
       try {
-        resolved = resolveEnvRefs(options, env(names), withKey);
+        resolved = resolveEnvRefs(options, env, withKey);
       } catch (error) {
         // An unset name or an unreadable env file; messages never hold a value.
         problems.push({

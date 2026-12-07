@@ -440,14 +440,32 @@ export const tools = {};
     expect(calls).toEqual([]);
   });
 
-  it('a ref without a resolver fails naming the addon', async () => {
-    await expect(
-      discoverAddons(
-        [{ use: './frp.js', with: { password: '$env.P' } }],
-        'conductor',
-        bases,
-      ),
-    ).rejects.toThrow("addon './frp.js': $env references need a resolver");
+  it('without a resolver the options pass through unchanged', async () => {
+    const out = await discoverAddons(
+      [{ use: './frp.js', with: { password: '$env.P', lit: '$$env.Q' } }],
+      'connection',
+      bases,
+    );
+    expect(out.envRefs).toEqual([]);
+    const conductor = await discoverAddons(
+      [{ use: './frp.js', with: { password: '$env.P' } }],
+      'conductor',
+      bases,
+    );
+    expect(conductor.addonTools[0]?.options).toEqual({ password: '$env.P' });
+  });
+
+  it('an escape-only entry is unescaped without calling env', async () => {
+    const { env, calls } = envOf({});
+    const out = await discoverAddons(
+      [{ use: './frp.js', with: { lit: '$$env.KEEP' } }],
+      'conductor',
+      bases,
+      { env },
+    );
+    expect(out.addonTools[0]?.options).toEqual({ lit: '$env.KEEP' });
+    expect(calls).toEqual([]);
+    expect(out.envRefs).toEqual([]);
   });
 
   it('an unset name fails naming the path', async () => {

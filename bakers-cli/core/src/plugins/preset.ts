@@ -129,6 +129,7 @@ export interface DiscoveredContributions {
     name: string;
     version: string;
     inbox: unknown;
+    // Holds resolved $env values: never log or report it.
     options?: unknown;
   }>;
   /**
@@ -140,6 +141,7 @@ export interface DiscoveredContributions {
     name: string;
     version: string;
     tools: unknown;
+    // Holds resolved $env values: never log or report it.
     options?: unknown;
   }>;
   /** Per addon, the names of its `$env.NAME` option values; never a value. */

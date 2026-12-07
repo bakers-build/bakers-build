@@ -254,16 +254,25 @@ export function envRefNames(options: unknown): string[] {
   return [...names].sort();
 }
 
-/** `options` with each `$env.NAME` replaced by its value and `$$env.` unescaped; errors name paths, never values. */
-export function resolveEnvRefs<T>(options: T, env: AddonEnv, where: string): T {
+/**
+ * `options` with each `$env.NAME` replaced by its value and `$$env.` unescaped; errors name paths, never values.
+ * `env` runs only when a ref exists, so a config without refs reads no env file.
+ */
+export function resolveEnvRefs<T>(
+  options: T,
+  env: (names: readonly string[]) => AddonEnv,
+  where: string,
+): T {
+  const names = envRefNames(options);
+  const found = names.length ? env(names) : undefined;
   return mapStrings(options, where, (text, path) => {
     if (ESCAPED_REF.test(text)) return text.slice(1);
     const name = ENV_REF.exec(text)?.[1];
-    if (!name) return text;
-    const value = env.values[name];
+    if (!name || !found) return text;
+    const value = found.values[name];
     if (value === undefined)
       throw new Error(
-        `${path}: $env.${name} is set in none of: ${env.searched.join(', ')}`,
+        `${path}: $env.${name} is set in none of: ${found.searched.join(', ')}`,
       );
     return value;
   }) as T;

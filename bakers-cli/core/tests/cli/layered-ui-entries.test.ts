@@ -164,3 +164,18 @@ describe('machineUiConfigPath without an explicit home', () => {
     );
   });
 });
+
+it('keeps an addon entry with a $env option instead of failing', async () => {
+  write(
+    'tab.js',
+    `export const uiEntries = (acc) => [...acc, './rendered.js'];`,
+  );
+  const path = write(
+    'conf.js',
+    `export default { addons: [{ use: './tab.js', with: { t: '$env.X' } }] };`,
+  );
+  const { machine: layer } = await readUiEntryLayers({
+    machine: { path, bases: [pathToFileURL(`${tmp}/`).href] },
+  });
+  expect(layer.entries).toEqual(['./rendered.js']);
+});

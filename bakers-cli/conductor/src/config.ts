@@ -451,14 +451,11 @@ async function loadNamedPlugin(
       );
     }
   }
-  const names = envRefNames(entry.with);
-  const options = names.length
-    ? resolveEnvRefs(
-        entry.with,
-        addonEnv(names, project, loadEnvFiles()),
-        `${configPath}: ${entry.use} with`,
-      )
-    : entry.with;
+  const options = resolveEnvRefs(
+    entry.with,
+    (names) => addonEnv(names, project, loadEnvFiles()),
+    `${configPath}: ${entry.use} with`,
+  );
   return (factory as (options?: unknown) => unknown)(options);
 }
 

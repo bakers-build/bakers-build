@@ -402,17 +402,13 @@ export async function discoverAddons(
       ) {
         await walk(preset.addons, listBases);
       }
-      const refs = envRefNames(withOpts);
+      // Without a resolver (the connection surface) options pass through as written.
       let resolved = withOpts;
-      if (refs.length) {
-        if (!opts.env)
-          throw new Error(`addon '${spec}': $env references need a resolver`);
-        resolved = resolveEnvRefs(
-          withOpts,
-          opts.env(refs),
-          `addon '${spec}': with`,
-        );
-        acc.envRefs.push({ name: addonPackage(key).name, names: refs });
+      if (opts.env) {
+        resolved = resolveEnvRefs(withOpts, opts.env, `addon '${spec}': with`);
+        const refs = envRefNames(withOpts);
+        if (refs.length)
+          acc.envRefs.push({ name: addonPackage(key).name, names: refs });
       }
       const presetOpts = mergeGlobals(opts.globals, resolved);
       await applyPreset(

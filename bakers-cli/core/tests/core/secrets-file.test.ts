@@ -363,7 +363,7 @@ describe('addonEnvSources', () => {
 });
 
 describe('$env value references', () => {
-  const env = (values: Record<string, string>) => ({
+  const env = (values: Record<string, string>) => () => ({
     values,
     sources: Object.fromEntries(Object.keys(values).map((n) => [n, 'shell'])),
     searched: ['shell', '/p.env', '/m.env'],
@@ -426,6 +426,20 @@ describe('$env value references', () => {
     expect(out.fn).toBe(fn);
     expect(out.instance).toBe(instance);
     expect(envRefNames({ instance })).toEqual([]);
+  });
+
+  it('asks env for the referenced names only, and not at all without a ref', () => {
+    const calls: string[][] = [];
+    const tracked = (names: readonly string[]) => {
+      calls.push([...names]);
+      return env({ X: '1' })();
+    };
+    expect(resolveEnvRefs({ a: '$$env.X' }, tracked, 'w')).toEqual({
+      a: '$env.X',
+    });
+    expect(calls).toEqual([]);
+    resolveEnvRefs({ a: '$env.X', b: '$$env.Y' }, tracked, 'w');
+    expect(calls).toEqual([['X']]);
   });
 
   it('returns the input unchanged when there is no ref', () => {
