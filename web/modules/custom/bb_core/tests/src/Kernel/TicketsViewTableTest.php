@@ -229,20 +229,21 @@ final class TicketsViewTableTest extends KernelTestBase {
     $ticket = $this->ticket(['state' => 'working']);
     $html = $this->renderList($this->executed());
 
-    self::assertStringNotContainsString('<span data-table-stack', $this->cellOf($html, $ticket, 'Assignee · Runner'), 'No runner adds no second line.');
+    self::assertStringContainsString('No runner', (new Crawler($this->cellOf($html, $ticket, 'Assignee · Runner')))->text(), 'An open ticket without a runner says so under its assignee.');
+    self::assertStringNotContainsString('runner', (new Crawler($this->cellOf($html, $ticket, 'Ticket')))->text(), 'The ticket cell carries no runner badge.');
     self::assertStringNotContainsString('by', (new Crawler($this->cellOf($html, $ticket, 'Ticket')))->text(), 'No creator is no "by".');
     self::assertStringContainsString('Unassigned', $this->cellOf($html, $ticket, 'Assignee · Runner'), 'An unclaimed ticket is named, not dashed.');
   }
 
   /**
-   * A frozen ticket names why it is standing still in its ticket cell.
+   * A frozen ticket shows its chip beside the state, not in its ticket cell.
    */
   public function testFrozenTicketNamesItsStallReason(): void {
     $ticket = $this->ticket(['state' => 'working']);
     $ticket->setFrozen(TRUE)->save();
-    $text = (new Crawler($this->cellOf($this->renderList($this->executed()), $ticket, 'Ticket')))->text();
-    self::assertStringContainsString('frozen', $text);
-    self::assertMatchesRegularExpression('/just now|.+ ago/', $text);
+    $html = $this->renderList($this->executed());
+    self::assertStringContainsString('Frozen', (new Crawler($this->cellOf($html, $ticket, 'State')))->text());
+    self::assertStringNotContainsString('frozen', mb_strtolower((new Crawler($this->cellOf($html, $ticket, 'Ticket')))->text()));
   }
 
   /**
@@ -389,6 +390,7 @@ final class TicketsViewTableTest extends KernelTestBase {
     $html = $this->renderList($this->executed());
     foreach ($tickets as $state => $ticket) {
       self::assertStringNotContainsString('data-component-id="bb_theme:badge"', $this->cellOf($html, $ticket, 'Ticket'), $state);
+      self::assertStringNotContainsString('No runner', $this->cellOf($html, $ticket, 'Assignee · Runner'), $state);
     }
   }
 
