@@ -1,3 +1,4 @@
+import type { VNode } from '@opentui/core';
 import { expect, it } from 'vitest';
 import { TicketContent } from '../../../../../src/Entity/ticket/Component/ticket-content/index.js';
 import {
@@ -6,12 +7,7 @@ import {
 } from '../../../../../src/Entity/ticket/Component/ticket-content/model.js';
 import { FOREGROUND, FOREGROUND_ACTIVE } from '../../../../../src/lib/vnode.js';
 import type { TicketDetailDocument } from '../../../../../src/types.js';
-import type { VNode } from '@opentui/core';
-import {
-  childrenOf,
-  nodeById,
-  renderTree,
-} from '../../../../render-tree.js';
+import { childrenOf, nodeById, renderTree } from '../../../../render-tree.js';
 
 const noop = () => {
   // Screen-owned callbacks; these cases inspect the tree only.
@@ -193,7 +189,9 @@ it('draws the Documents heading like the other zone headlines', () => {
     const props = nodeById(tree, id)?.props as
       | {
           fg?: unknown;
-          content?: { chunks: readonly { text: string; attributes?: number }[] };
+          content?: {
+            chunks: readonly { text: string; attributes?: number }[];
+          };
         }
       | undefined;
     return {
@@ -203,7 +201,9 @@ it('draws the Documents heading like the other zone headlines', () => {
     };
   };
   const description = look(`${ticketContentRowId('section:Description')}-text`);
-  const documents = look('ticket-content-overview-zone-documents-headline-text');
+  const documents = look(
+    'ticket-content-overview-zone-documents-headline-text',
+  );
   expect(description.text).toBe('* Description');
   expect(documents.text).toBe('* Documents');
   expect(documents.fg).toBe(description.fg);

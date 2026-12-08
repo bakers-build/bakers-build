@@ -180,7 +180,10 @@ describe('the main area follows the web canvas', () => {
     ]);
     const bodies = model(doc).entries.flatMap((entry) => texts(entry.expanded));
     for (const body of ['acc new', 'plan new', 'coding new', 'ACs', 'a note'])
-      expect(bodies.filter((line) => line === body), body).toHaveLength(1);
+      expect(
+        bodies.filter((line) => line === body),
+        body,
+      ).toHaveLength(1);
     for (const body of ['acc old', 'plan old', 'coding old'])
       expect(bodies).not.toContain(body);
   });

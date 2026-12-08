@@ -8,9 +8,7 @@ import {
   TicketContent,
   type TicketContentProps,
 } from '../../src/Entity/ticket/Component/ticket-content/index.js';
-import {
-  ticketContentModel,
-} from '../../src/Entity/ticket/Component/ticket-content/model.js';
+import { ticketContentModel } from '../../src/Entity/ticket/Component/ticket-content/model.js';
 import type { AssignmentLabels } from '../../src/Entity/ticket/Component/ticket-detail/index.js';
 import type { TicketAddons } from '../../src/Entity/ticket/Data/addons.js';
 import { UNDERLINE } from '../../src/lib/vnode.js';
