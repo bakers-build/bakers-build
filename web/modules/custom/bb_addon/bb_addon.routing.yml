@@ -66,6 +66,8 @@ bb_addon.overlay:
 # link through the inbox and the clicker is redirected to it.
 bb_addon.link_entry:
   path: '/_workspace/{bb_workspace}/ticket/{bb_ticket}/link/{key}'
+  # GET only: a hand-built, clicked link cannot carry a CSRF token.
+  methods: ['GET']
   defaults:
     _controller: '\Drupal\bb_addon\Controller\LinkEntryController::open'
     _title: 'Open link'
