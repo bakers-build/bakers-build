@@ -9,8 +9,6 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
-use Drupal\views\Entity\View;
-use Symfony\Component\Yaml\Yaml;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\ParameterBag;
@@ -53,6 +51,7 @@ final class TeamTabLocalTasksTest extends KernelTestBase {
   use UserCreationTrait;
   use TicketNavigationViewsTrait;
   use RunsNavigationViewsTrait;
+  use ProjectsNavigationViewsTrait;
 
   /**
    * {@inheritdoc}
@@ -285,37 +284,6 @@ final class TeamTabLocalTasksTest extends KernelTestBase {
       'bb_team' => (string) $team->id(),
     ]));
     $this->container->get('request_stack')->push($request);
-  }
-
-  /**
-   * Registers the Projects tab route from the shipped page display's path.
-   */
-  private function installProjectsTabRoute(): void {
-    $shipped = Yaml::parseFile(dirname(DRUPAL_ROOT) . '/recipes/bakers/config/views.view.projects.yml');
-    View::create([
-      'id' => 'projects',
-      'label' => 'Projects tab route',
-      'base_table' => 'users_field_data',
-      'base_field' => 'uid',
-      'display' => [
-        'default' => [
-          'id' => 'default',
-          'display_title' => 'Default',
-          'display_plugin' => 'default',
-          'position' => 0,
-          'display_options' => ['access' => ['type' => 'none']],
-        ],
-        'team_projects_page' => [
-          'id' => 'team_projects_page',
-          'display_title' => 'Team projects',
-          'display_plugin' => 'page',
-          'position' => 1,
-          'display_options' => [
-            'path' => $shipped['display']['team_projects_page']['display_options']['path'],
-          ],
-        ],
-      ],
-    ])->save();
   }
 
 }
