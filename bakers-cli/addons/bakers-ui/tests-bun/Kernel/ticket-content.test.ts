@@ -311,9 +311,9 @@ describe('production ticket content', () => {
     try {
       // The open 500-line description pushes the next zone below the window.
       await tui.press('\r');
-      expect(tui.frame()).not.toContain('No runs for this ticket.');
+      expect(tui.frame()).not.toContain('* Runs');
       await tui.press('j');
-      expect(tui.frame()).toContain('No runs for this ticket.');
+      expect(tui.frame()).toContain('* Runs');
       expect(tui.frame()).toContain('[Overview]');
       expect(tui.frame()).toContain(IDENTIFIER);
       await quit(tui);
