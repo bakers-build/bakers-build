@@ -147,6 +147,16 @@ props:
         instead of above it, and the entry drops its vertical padding, so a
         clamped two-line body is the whole entry's height. The summary band's
         latest summary sets it; feeds keep the stacked entry.
+    url:
+      type: string
+      title: Entry URL
+      description: >-
+        Where the entry leads, such as the comment page. The whole entry
+        becomes the link; links inside the body stay their own targets.
+    url_label:
+      type: string
+      title: Entry link name
+      description: The accessible name of the entry link, e.g. "Open spec comment".
     compact:
       type: boolean
       default: false

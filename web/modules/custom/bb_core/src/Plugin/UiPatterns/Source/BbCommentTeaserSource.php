@@ -9,7 +9,6 @@ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbCommentInterface;
-use Drupal\bb_core\Form\BbContentEntityFormBase;
 use Drupal\bb_core\Routing\BbCommentRouteProvider;
 use Drupal\bb_core\Time\BbDate;
 use Drupal\ui_patterns\Attribute\Source;
@@ -25,7 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Source(
   id: 'bb_comment_teaser',
   label: new TranslatableMarkup('[bakers.build] Comment teaser'),
-  description: new TranslatableMarkup('Compact comment event and its canonical link.'),
+  description: new TranslatableMarkup('Compact comment event that leads to the comment page.'),
   prop_types: ['slot'],
   context_definitions: [
     'entity' => new EntityContextDefinition('entity:bb_comment', label: new TranslatableMarkup('Comment'), required: TRUE),
@@ -73,34 +72,21 @@ final class BbCommentTeaserSource extends SourcePluginBase implements ContainerF
       'datetime' => $time['#props']['datetime'],
       'timestamp_title' => $time['#props']['title'],
     ];
-    $links = [
-      [
-        'url' => $comment->toUrl()->toString(),
-        'title' => BbCommentRouteProvider::title($comment),
-        'target' => '_self',
-      ],
+    // The entry itself leads to the comment page.
+    $props += [
+      'url' => $comment->toUrl()->toString(),
+      'url_label' => BbCommentRouteProvider::title($comment),
     ];
-    $delete = $comment->access('delete', NULL, TRUE);
     $build = [
       'event' => [
         '#type' => 'component',
         '#component' => 'bb_theme:event',
         '#props' => $props,
       ],
-      'canonical' => [
-        '#type' => 'component',
-        '#component' => 'bb_theme:link-group',
-        '#props' => [
-          'label' => (string) $this->t('Comment'),
-          'links' => $links,
-        ],
-      ],
-    ] + ($delete->isAllowed() ? BbContentEntityFormBase::deleteAction($comment) : []);
+    ];
     CacheableMetadata::createFromRenderArray($build)
       ->addCacheableDependency($comment)
-      ->addCacheableDependency($delete)
-      // The Delete dialog closes back to the screen it was opened over.
-      ->addCacheContexts(['user', 'url.path', 'url.query_args'])
+      ->addCacheContexts(['user'])
       ->merge(CacheableMetadata::createFromRenderArray($time))
       ->applyTo($build);
     return $build;

@@ -666,12 +666,12 @@ function ticketTabs(page: Page): Locator {
 
 /** The tab whose label is `label`, with or without a count after it. */
 function ticketTab(page: Page, label: string): Locator {
-  return ticketTabs(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s+\\d+)?\\s*$`) });
+  return ticketTabs(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s*\\d+)?\\s*$`) });
 }
 
 Then('the ticket tabs are {string}', async ({ page }, labels: string) => {
   const texts = await ticketTabs(page).allInnerTexts();
-  expect(texts.map((text) => text.replace(/\s+\d+\s*$/, '').trim())).toEqual(labels.split(',').map((l) => l.trim()));
+  expect(texts.map((text) => text.replace(/\s*\d+\s*$/, '').trim())).toEqual(labels.split(',').map((l) => l.trim()));
 });
 
 When('I follow the ticket tab {string}', async ({ page }, label: string) => {
@@ -735,27 +735,27 @@ const picked = new WeakMap<Page, string>();
 
 Then('the filter offers {string}', async ({ page }, labels: string) => {
   const texts = await filterLinks(page).allInnerTexts();
-  expect(texts.map((text) => text.replace(/\s+\d+\s*$/, '').trim())).toEqual(labels.split(',').map((l) => l.trim()));
+  expect(texts.map((text) => text.replace(/\s*\d+\s*$/, '').trim())).toEqual(labels.split(',').map((l) => l.trim()));
 });
 
 Then("the filter's {string} count equals the listed {word}", async ({ page }, label: string, kind: string) => {
-  const link = filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s+\\d+)?\\s*$`) });
+  const link = filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s*\\d+)?\\s*$`) });
   await expect(listed(page, kind)).toHaveCount(await countOf(link));
 });
 
 When('I pick the filter position after {string}', async ({ page }, label: string) => {
   const links = filterLinks(page);
   const texts = await links.allInnerTexts();
-  const index = texts.findIndex((text) => text.replace(/\s+\d+\s*$/, '').trim() === label);
+  const index = texts.findIndex((text) => text.replace(/\s*\d+\s*$/, '').trim() === label);
   expect(index, `The filter offers no "${label}" position, or nothing after it`).toBeLessThan(texts.length - 1);
-  picked.set(page, texts[index + 1].replace(/\s+\d+\s*$/, '').trim());
+  picked.set(page, texts[index + 1].replace(/\s*\d+\s*$/, '').trim());
   await links.nth(index + 1).click();
   await page.waitForLoadState('load');
 });
 
 When('I pick the filter position {string}', async ({ page }, label: string) => {
   picked.set(page, label);
-  await filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s+\\d+)?\\s*$`) }).click();
+  await filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s*\\d+)?\\s*$`) }).click();
   await page.waitForLoadState('load');
 });
 
@@ -765,7 +765,7 @@ function pickedLink(page: Page): Locator {
     // A deep link names its position in the address; the current link is it.
     return filterLinks(page).and(page.locator('[aria-current="page"]'));
   }
-  return filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s+\\d+)?\\s*$`) });
+  return filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s*\\d+)?\\s*$`) });
 }
 
 Then('the picked position is current', async ({ page }) => {
@@ -843,4 +843,29 @@ Then('the page header offers no Edit', async ({ page }) => {
   await expect(page.locator(PAGE_HEADER_ISLAND)).toBeVisible();
   await expect(page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
   await expect(page.locator(PAGE_HEADER_ISLAND).getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+});
+
+Then('the ticket tab {string} shows its count apart from the label', async ({ page }, label: string) => {
+  await expect(ticketTab(page, label).locator('span').filter({ hasText: /^\d+$/ })).toHaveCount(1);
+});
+
+Then('the filter shows each count apart from its label', async ({ page }) => {
+  const links = filterLinks(page);
+  const total = await links.count();
+  expect(total).toBeGreaterThan(0);
+  await expect(links.locator('span').filter({ hasText: /^\d+$/ })).toHaveCount(total);
+});
+
+Then('every listed comment leads to its comment and offers no Delete', async ({ page }) => {
+  const rows = listed(page, 'comments');
+  await expect(rows.first()).toBeVisible();
+  await expect(page.locator(TAB_MAIN).getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  await expect(page.locator(TAB_MAIN).getByRole('link', { name: 'Delete' })).toHaveCount(0);
+  const count = await rows.count();
+  await expect(rows.locator('a[aria-label^="Open "][href*="/comment/"]')).toHaveCount(count);
+});
+
+When('I open the first listed comment', async ({ page }) => {
+  await listed(page, 'comments').first().locator('a[aria-label^="Open "]').click();
+  await page.waitForURL(/\/comment\//);
 });

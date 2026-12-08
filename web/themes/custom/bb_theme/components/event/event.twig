@@ -54,7 +54,7 @@
 {% else %}
 {% set typed = tag is not empty %}
 {% set root_classes = ['event', 'group', 'relative', 'flex', 'gap-[10px]', 'pl-[14px]', lead_inline|default(false) ? 'py-0' : 'py-[10px]', "before:content-['']", 'before:absolute', 'before:left-0', 'before:top-0', 'before:bottom-0', 'before:w-[2px]', 'before:rounded-[2px]', rail_map[tag]|default('before:bg-border')] %}
-<article{{ (attributes ?: create_attribute()).addClass(root_classes).setAttribute('data-tag', tag|default('')) }}>
+<article{{ (attributes ?: create_attribute()).addClass(root_classes).addClass(url|default('') ? ['hover:bg-surface-2', '[&_.rich-text_a]:relative', '[&_.rich-text_a]:z-10', '[&_button]:relative', '[&_button]:z-10'] : []).setAttribute('data-tag', tag|default('')) }}>
   {{ include('bb_theme:person', { variant: 'compact', initials: author_initials, color: author_color|default(role == 'agent' ? 'running' : 'lease'), size: 'md' }, with_context = false) }}
   {#- lead_inline: from lg up the lead is a column left of the body, so two
       clamped lines are the entry's whole height (the summary band). #}
@@ -93,5 +93,7 @@
       {{ include('bb_theme:rich-text', { body: body, label: body_label, clamp: clamp|default(false), clamp_lines: clamp_lines|default(5) }, with_context = false) }}
     {% endif %}
   </div>
+  {#- The whole entry is the link; the body's own links sit above it. -#}
+  {% if url|default('') %}<a class="absolute inset-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ url }}"{% if url_label|default('') %} aria-label="{{ url_label }}"{% endif %}></a>{% endif %}
 </article>
 {% endif %}

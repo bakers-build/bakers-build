@@ -120,12 +120,12 @@ final class TicketDetailTabsTest extends KernelTestBase {
 
     [$ids, $items] = $this->tab('ticket_comments', 'comments', 'kind', []);
     self::assertSame([$spec_newer->id(), $plan->id(), $spec->id()], $ids, 'All lists every published comment, newest first.');
-    self::assertSame(['All 3', 'Plan 1', 'Spec 2'], array_column($items, 'label'));
+    self::assertSame(['All 3', 'Plan 1', 'Spec 2'], self::counted($items));
     self::assertTrue($items[0]['active']);
 
     [$ids, $items] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'spec']);
     self::assertSame([$spec_newer->id(), $spec->id()], $ids);
-    self::assertSame(['All 3', 'Plan 1', 'Spec 2'], array_column($items, 'label'), 'Counts do not shrink with the picked kind.');
+    self::assertSame(['All 3', 'Plan 1', 'Spec 2'], self::counted($items), 'Counts do not shrink with the picked kind.');
     self::assertSame([FALSE, FALSE, TRUE], array_column($items, 'active'));
 
     [$ids] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'spec', 'order' => 'oldest']);
@@ -143,7 +143,7 @@ final class TicketDetailTabsTest extends KernelTestBase {
 
     [$ids, $items] = $this->tab('ticket_runs', 'runs', 'status', ['status' => 'failed']);
     self::assertSame([$failed->id()], $ids);
-    self::assertSame(['All 4', 'Running 2', 'Failed 1', 'Done 1'], array_column($items, 'label'));
+    self::assertSame(['All 4', 'Running 2', 'Failed 1', 'Done 1'], self::counted($items));
   }
 
   /**
@@ -201,6 +201,19 @@ final class TicketDetailTabsTest extends KernelTestBase {
     $items = $view->exposed_widgets[$identifier]['#slots']['content']['#props']['items'];
     $this->container->get('request_stack')->pop();
     return [$ids, $items];
+  }
+
+  /**
+   * Each position as "label count".
+   *
+   * @param array<mixed> $items
+   *   The segmented control items.
+   *
+   * @return list<string>
+   *   The labels with their counts.
+   */
+  private static function counted(array $items): array {
+    return array_values(array_map(static fn (array $item): string => $item['label'] . ' ' . $item['count'], $items));
   }
 
   /**

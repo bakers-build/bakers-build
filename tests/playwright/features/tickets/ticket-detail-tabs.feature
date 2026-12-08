@@ -10,6 +10,7 @@ Feature: The ticket page carries Overview, Comments, Runs and Activity as tabs
     When I visit the ticket "BB-142"
     Then the ticket tabs are "Overview, Comments, Runs, Activity"
     And the tab "Overview" is current
+    And the ticket tab "Comments" shows its count apart from the label
 
   Scenario Outline: Each tab has its own address and is marked current
     Given I am logged in as the account "north-lead"
@@ -32,9 +33,17 @@ Feature: The ticket page carries Overview, Comments, Runs and Activity as tabs
     Given I am logged in as the account "north-lead"
     And I visit the ticket "BB-142" tab "comments"
     Then the filter's "All" count equals the listed comments
+    And the filter shows each count apart from its label
     When I pick the filter position after "All"
     Then the picked position is current
     And the picked position's count equals the listed comments
+
+  Scenario: A comment is one link to its page, without Delete
+    Given I am logged in as the account "north-lead"
+    And I visit the ticket "BB-142" tab "comments"
+    Then every listed comment leads to its comment and offers no Delete
+    When I open the first listed comment
+    Then the page shows "Comment"
 
   Scenario: Oldest first lists the comments in the reverse order
     Given I am logged in as the account "north-lead"

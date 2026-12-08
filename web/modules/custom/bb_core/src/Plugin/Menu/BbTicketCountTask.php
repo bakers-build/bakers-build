@@ -10,10 +10,9 @@ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
-use Symfony\Component\HttpFoundation\Request;
 
 /**
- * A ticket tab whose title carries how many rows the reader may view.
+ * A ticket tab that shows how many rows the reader may view beside its title.
  *
  * The definition names what to count under `bb_count`: an `entity_type` with
  * a `ticket_id` field and optional equality `conditions`, the same ones its
@@ -26,7 +25,6 @@ final class BbTicketCountTask extends LocalTaskDefault implements ContainerFacto
     $plugin_id,
     $plugin_definition,
     protected EntityTypeManagerInterface $entityTypeManager,
-    protected RouteMatchInterface $routeMatch,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
@@ -40,21 +38,25 @@ final class BbTicketCountTask extends LocalTaskDefault implements ContainerFacto
       $plugin_id,
       $plugin_definition,
       $container->get('entity_type.manager'),
-      $container->get('current_route_match'),
     );
   }
 
   /**
    * {@inheritdoc}
+   *
+   * The count rides along as the `bb_count` link option; the tab template
+   * sets it apart from the title.
    */
-  public function getTitle(?Request $request = NULL): string {
-    $title = parent::getTitle($request);
-    $ticket = $this->routeMatch->getParameter('bb_ticket');
-    if (!$ticket instanceof BbTicketInterface) {
-      return $title;
+  public function getOptions(RouteMatchInterface $route_match): array {
+    $options = parent::getOptions($route_match);
+    $ticket = $route_match->getParameter('bb_ticket');
+    if ($ticket instanceof BbTicketInterface) {
+      $count = $this->count((int) $ticket->id());
+      if ($count > 0) {
+        $options['bb_count'] = $count;
+      }
     }
-    $count = $this->count((int) $ticket->id());
-    return $count > 0 ? $title . ' ' . $count : $title;
+    return $options;
   }
 
   /**

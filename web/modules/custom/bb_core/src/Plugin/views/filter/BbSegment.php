@@ -225,23 +225,24 @@ final class BbSegment extends FilterPluginBase {
    * @param array<string, int>|null $tally
    *   Rows per field value, or NULL before the view ran.
    *
-   * @return list<array{label: string, url: string, active: bool}>
+   * @return list<array{label: string, url: string, active: bool, count?: int}>
    *   The segmented control items.
    */
   private function items(?array $tally): array {
     $active = $this->active();
-    $count = static fn (array $values): string => $tally === NULL
-      ? ''
-      : ' ' . array_sum(array_intersect_key($tally, array_flip($values)));
     $positions = ['all' => ['label' => (string) $this->t('All'), 'values' => array_keys($tally ?? [])]]
       + $this->positions($tally ?? []);
     $items = [];
     foreach ($positions as $key => $position) {
-      $items[] = [
-        'label' => $position['label'] . $count($position['values']),
+      $item = [
+        'label' => $position['label'],
         'url' => $this->url([$this->identifier() => $key === 'all' ? NULL : $key]),
         'active' => (string) $key === $active,
       ];
+      if ($tally !== NULL) {
+        $item['count'] = (int) array_sum(array_intersect_key($tally, array_flip($position['values'])));
+      }
+      $items[] = $item;
     }
     return $items;
   }

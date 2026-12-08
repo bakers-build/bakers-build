@@ -202,11 +202,12 @@ final class CommentCanonicalTest extends KernelTestBase {
   }
 
   /**
-   * Teaser canonical link stays in this tab so the shell can swap the page.
+   * The teaser entry links to the comment in this tab, with no Delete.
    */
   public function testTeaserCanonicalLinkStaysOnThisPage(): void {
     $html = $this->renderMode('teaser');
-    self::assertStringContainsString('Open summary comment', $html);
+    self::assertStringContainsString('aria-label="Open summary comment"', $html);
+    self::assertStringNotContainsString('Delete', $html);
     self::assertStringContainsString($this->comment->toUrl()->toString(), $html);
     self::assertStringNotContainsString('target="_blank"', $html);
     self::assertStringNotContainsString('opens in a new tab', $html);
