@@ -1,8 +1,10 @@
 @feature:ticket-addons
 Feature: A reviewer shares a ticket's preview through the ticket's Addons card
   A runner runs addons whose messages a person sends from the ticket's
-  Addons card, opened from Addons in the ticket header's More menu; a ticket
-  whose runner runs no addon offers no Addons. Ports offers one message, Share tunnels, that
+  Addons card. The card sits directly below the Reviews block, where a
+  reviewer starts; Addons in the ticket header's More menu opens a second copy
+  in a dialog. A ticket whose runner runs no addon shows no card and offers no
+  Addons. Ports offers one message, Share tunnels, that
   shares every service of the worktree and answers with a Markdown list. The
   conductor is simulated: it answers the inbox message the click left, the
   way a real conductor does in its next tick. Every scenario works on its own
@@ -15,27 +17,42 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     Then the ticket page does not offer "Addons"
     And I do not see the addons card
 
+  Scenario: A listed reviewer finds Share tunnels below Reviews
+    Given a disposable addons ticket whose conductor runs the ports addon
+    And "north-guest" reviews the disposable addons ticket
+    And I am logged in as the account "north-guest"
+    When I visit the disposable addons ticket
+    Then the addons card sits directly below the Reviews block
+    And the addons card offers "Share tunnels"
+
   Scenario: A guest reviewer shares the worktree's services
     Given a disposable addons ticket whose conductor runs the ports addon
     And I am logged in as the account "north-guest"
     When I visit the disposable addons ticket
-    And I open the ticket's Addons
     Then the addons card offers "Share tunnels"
     When I click "Share tunnels" in the addons card
     Then a pending "ports.tunnel" message exists
     When the conductor answers it with the shared URL "https://e2e-demo.trycloudflare.com"
     Then the addons card shows the link "https://e2e-demo.trycloudflare.com"
 
+  Scenario: A lead shares the services from the Addons dialog
+    Given a disposable addons ticket whose conductor runs the ports addon
+    And I am logged in as the account "north-lead"
+    When I visit the disposable addons ticket
+    And I open the ticket's Addons
+    And I click "Share tunnels" in the addons card
+    Then a pending "ports.tunnel" message exists
+    When the conductor answers it with the shared URL "https://dialog.trycloudflare.com"
+    Then the addons card shows the link "https://dialog.trycloudflare.com"
+
   Scenario: Another requester's newer answer never replaces my own
     Given a disposable addons ticket whose conductor runs the ports addon
     And I am logged in as the account "north-guest"
     When I visit the disposable addons ticket
-    And I open the ticket's Addons
     And I click "Share tunnels" in the addons card
     And the conductor answers it with the shared URL "https://reviewer.trycloudflare.com"
     And I am logged in as the account "north-lead"
     When I visit the disposable addons ticket
-    And I open the ticket's Addons
     Then I do not see the link "https://reviewer.trycloudflare.com"
     And the addons card shows "You have not sent a message to this addon."
 
@@ -43,7 +60,6 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     Given a disposable addons ticket whose conductor runs the links addon
     And I am logged in as the account "north-lead"
     When I visit the disposable addons ticket
-    And I open the ticket's Addons
     And I open the "Links" tab of the addons card
     Then the addons card offers the "user" choices "Lead in team North" and "Guest in team North"
     When I choose "Lead in team North" as the "user" and press "Log in to the preview" in the addons card
@@ -52,7 +68,6 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     Then the addons card shows the link "https://e2e-demo.trycloudflare.com/login"
     When I am logged in as the account "north-guest"
     And I visit the disposable addons ticket
-    And I open the ticket's Addons
     And I open the "Links" tab of the addons card
     Then I do not see the link "https://e2e-demo.trycloudflare.com/login"
     And the addons card shows "You have not sent a message to this addon."
@@ -61,7 +76,6 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     Given a disposable addons ticket whose conductor runs the links addon
     And I am logged in as the account "north-guest"
     When I visit the disposable addons ticket
-    And I open the ticket's Addons
     And I open the "Links" tab of the addons card
     Then the addons card shows "You have not sent a message to this addon."
     And the addons card has no "user" field and no "Log in to the preview" button

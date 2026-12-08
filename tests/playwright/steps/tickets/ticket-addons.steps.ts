@@ -1,4 +1,5 @@
-// The ticket's inline Addons card (BB-661): a reviewer sends the Ports
+// The ticket's Addons card, inline below Reviews and again in the More menu's
+// Addons dialog: a reviewer sends the Ports
 // addon's single `tunnel` message, a simulated conductor answers the inbox
 // message, and the card shows the Markdown result — only to the requester who
 // sent it. The conductor and its addon are drush fixtures on a disposable
@@ -138,10 +139,42 @@ Given('a disposable addons ticket whose conductor runs the links addon', async (
   await createTicket(page, LINKS_DEFINITION);
 });
 
-const card = (page: Page) => page.locator('[data-addons-card]');
+/** Pages whose steps act on the dialog copy of the card, not the inline one. */
+const inDialog = new WeakSet<Page>();
+
+// The two copies carry their own ids, so a locator never matches both.
+const card = (page: Page) => page.locator(inDialog.has(page) ? '#bakers-addons-card-dialog' : '#bakers-addons-card');
+
+/** The shared conductor can run other addons (the overview probe), whose tab
+ * may come first; every assertion here is about Ports. */
+async function showPorts(page: Page): Promise<void> {
+  const ports = card(page).getByRole('link', { name: 'Ports', exact: true });
+  if ((await ports.count()) > 0) {
+    await ports.click();
+    await expect(card(page).getByRole('link', { name: 'Share tunnels', exact: true })).toBeVisible();
+  }
+}
+
+Given('{string} reviews the disposable addons ticket', async ({ page }, account: string) => {
+  const { ticket } = subject(page);
+  const out = php([
+    `$u = current(\\Drupal::entityTypeManager()->getStorage("user")->loadByProperties(["name" => "${safe(account)}"]));`,
+    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${ticket}");`,
+    'if (!$u || !$t) { print "NONE"; return; } $t->set("reviewers", [$u->id()])->save(); print "OK";',
+  ].join(' '));
+  if (!out.endsWith('OK')) throw new Error(`${account} could not become the reviewer: "${out}".`);
+});
 
 When('I visit the disposable addons ticket', async ({ page }) => {
+  inDialog.delete(page);
   await page.goto(subject(page).url);
+  if ((await card(page).count()) > 0) await showPorts(page);
+});
+
+Then('the addons card sits directly below the Reviews block', async ({ page }) => {
+  // Inspector rows are siblings; the row before the card is the Reviews zone.
+  const above = card(page).locator('xpath=preceding-sibling::*[1]');
+  await expect(above.locator('[data-zone-heading]').first()).toHaveText('Reviews');
 });
 
 When("I open the ticket's Addons", async ({ page }) => {
@@ -149,16 +182,10 @@ When("I open the ticket's Addons", async ({ page }) => {
   const menu = page.locator('[data-page-header] [data-action-menu]');
   await menu.locator('summary').click();
   await menu.getByRole('menuitem', { name: 'Addons', exact: true }).click();
-  await expect(card(page)).toBeVisible();
+  inDialog.add(page);
   // With JavaScript the card opens in the overlay, as the menu's other items.
-  await expect(page.locator('#bakers-overlay dialog [data-addons-card]')).toBeVisible();
-  // The shared conductor can run other addons (the overview probe), whose tab
-  // may come first; every assertion here is about Ports.
-  const ports = card(page).getByRole('link', { name: 'Ports', exact: true });
-  if ((await ports.count()) > 0) {
-    await ports.click();
-    await expect(card(page).getByRole('link', { name: 'Share tunnels', exact: true })).toBeVisible();
-  }
+  await expect(page.locator('#bakers-overlay dialog #bakers-addons-card-dialog')).toBeVisible();
+  await showPorts(page);
 });
 
 When('I open the {string} tab of the addons card', async ({ page }, name: string) => {
