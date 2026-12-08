@@ -64,7 +64,6 @@ final class AccountForm extends FormBase implements TrustedCallbackInterface {
     $form_state->set('project', $bb_project);
     $form['#attributes']['data-hx-boost'] = 'false';
     $form['#cache']['max-age'] = 0;
-    $form['messages'] = ['#type' => 'status_messages'];
     $accounts = $this->assignments->accounts((int) $bb_project->id());
     $active = array_filter($accounts, static fn (Account $account) => (bool) $account->get('active')->value);
     $archived = array_diff_key($accounts, $active);

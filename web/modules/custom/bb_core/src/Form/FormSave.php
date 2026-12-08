@@ -7,14 +7,17 @@ namespace Drupal\bb_core\Form;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
+use Drupal\island\Plugin\Island\Messages;
 
 /**
  * Saves a form in place over htmx, explicitly or on every change.
  *
  * The POST swaps this form only; a second save while one is in flight is
- * dropped, not queued. An autosaving form answers at the changed field:
- * form-save.js shows "Saving…" there while the request is in flight and
- * "Not saved." when it fails; the answer draws "Saved" or the refusal.
+ * dropped, not queued. Its errors render in the form, its confirmation in the
+ * page's messages place, a failed request at the form (island/base). An
+ * autosaving form answers at the changed field instead: form-save.js shows
+ * "Saving…" there while the request is in flight and "Not saved." when it
+ * fails; the answer draws "Saved" or the refusal.
  */
 final class FormSave {
 
@@ -45,16 +48,7 @@ final class FormSave {
     // The form's own request settings, not its links': a sub-ticket link in
     // the form navigates like any other link instead of swapping the form.
     $form['#attributes']['data-hx-disinherit'] = '*';
-    // Filled by form-save.js only when the request itself fails; a completed
-    // save or a validation error reports through the messages below.
-    $form['save_status'] = [
-      '#type' => 'html_tag',
-      '#tag' => 'span',
-      '#attributes' => ['role' => 'alert', 'hidden' => 'hidden', 'data-form-save-status' => ''],
-      '#value' => '',
-      '#weight' => -1001,
-    ];
-    $form['messages'] = ['#type' => 'status_messages', '#weight' => -1000];
+    $form['messages'] = Messages::errors();
     if (!$autosave) {
       return $form;
     }
