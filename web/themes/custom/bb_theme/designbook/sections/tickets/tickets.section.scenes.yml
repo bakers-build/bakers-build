@@ -2201,8 +2201,17 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      direction: fill
+                      direction: row
                     slots:
+                      actions:
+                        - component: bb_theme:action_menu
+                          props:
+                            label: Newest first
+                            items:
+                              - label: Newest first
+                                url: '?sort=newest'
+                              - label: Oldest first
+                                url: '?sort=oldest'
                       content:
                         - component: bb_theme:segmented_control
                           props:
@@ -2217,14 +2226,6 @@ scenes:
                               - label: Agents 2
                                 url: '?filter=agents'
                                 active: false
-                        - component: bb_theme:action_menu
-                          props:
-                            label: Newest first
-                            items:
-                              - label: Newest first
-                                url: '?sort=newest'
-                              - label: Oldest first
-                                url: '?sort=oldest'
                   - component: bb_theme:zone
                     props:
                       inset: none
@@ -2821,8 +2822,17 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      direction: fill
+                      direction: row
                     slots:
+                      actions:
+                        - component: bb_theme:action_menu
+                          props:
+                            label: Newest first
+                            items:
+                              - label: Newest first
+                                url: '?sort=newest'
+                              - label: Oldest first
+                                url: '?sort=oldest'
                       content:
                         - component: bb_theme:segmented_control
                           props:
@@ -2840,14 +2850,6 @@ scenes:
                               - label: Done 1
                                 url: '?filter=done'
                                 active: false
-                        - component: bb_theme:action_menu
-                          props:
-                            label: Newest first
-                            items:
-                              - label: Newest first
-                                url: '?sort=newest'
-                              - label: Oldest first
-                                url: '?sort=oldest'
                   - component: bb_theme:table
                     props:
                       row_height: lg
@@ -2866,7 +2868,7 @@ scenes:
                           label: Tokens
                           num: true
                         - key: action
-                          label: Action
+                          label: ''
                           fit: true
                       rows:
                         - url: '#run'
@@ -3558,8 +3560,17 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      direction: fill
+                      direction: row
                     slots:
+                      actions:
+                        - component: bb_theme:action_menu
+                          props:
+                            label: Newest first
+                            items:
+                              - label: Newest first
+                                url: '?sort=newest'
+                              - label: Oldest first
+                                url: '?sort=oldest'
                       content:
                         - component: bb_theme:segmented_control
                           props:
@@ -3577,14 +3588,6 @@ scenes:
                               - label: Fields 3
                                 url: '?filter=fields'
                                 active: false
-                        - component: bb_theme:action_menu
-                          props:
-                            label: Newest first
-                            items:
-                              - label: Newest first
-                                url: '?sort=newest'
-                              - label: Oldest first
-                                url: '?sort=oldest'
                   - component: bb_theme:zone
                     props:
                       inset: none
@@ -6990,16 +6993,20 @@ scenes:
                                           value: Assignee
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: Maya Lindqvist
+                                          kind: person
+                                          display_name: Maya Lindqvist
+                                          initials: ML
+                                          color: running
                                     - cells:
                                         label:
                                           kind: text
                                           value: Reviewers
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: Jonas Weber
+                                          kind: person
+                                          display_name: Jonas Weber
+                                          initials: JW
+                                          color: lease
                               - component: bb_theme:list
                                 props:
                                   layout: plain
