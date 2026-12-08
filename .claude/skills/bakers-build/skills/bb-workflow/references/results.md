@@ -10,7 +10,7 @@ Typed comments use [ticket writes](ticket-writes.md); [outtake](outtake.md) rend
 | deliverables | label, url_or_command, cwd/access |
 | manual_review | human checks, pending/completed, attributed observation |
 
-Qualification names WORKFLOW.md personas, including denied/anonymous; ask if unclear.
+Qualification names [test accounts](preview-links.md), `expect` denials, anonymous; ask if unclear.
 Missing stays missing, never substituted/admin; no web surface: no login needed.
 Mode names executor. Authored tests stay not_run; agent walks leave human review pending.
 Reuse keeps original fields/scope/reason. Failed/blocked/unrun/missing checks block ACs;
