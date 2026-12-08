@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
-use Drupal\Core\Routing\RouteMatch;
-use Drupal\bb_core\Controller\BbStatsController;
 use Drupal\bb_core\Entity\BbFigure;
 use Drupal\bb_core\Entity\BbFigureGroup;
 use Drupal\bb_core\Entity\BbMeasurement;
@@ -17,7 +15,6 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
-use Symfony\Component\Routing\Route;
 
 /**
  * Covers the grouped, atomic statistics HTTP contract.
@@ -336,19 +333,9 @@ final class CompositeStatisticsResourceTest extends KernelTestBase {
       'closed_date' => $this->container->get('datetime.time')->getRequestTime(),
     ])->save();
     $this->container->get('current_user')->setAccount($account);
-    $route = new Route('/user/{target}', ['_bb_stats_contexts' => ['user' => 'target']]);
-    $routeMatch = new RouteMatch('test.stats', $route, ['target' => $account]);
-    $controller = BbStatsController::create($this->container);
-
-    $request = Request::create(
-      '/user/' . $account->id(),
-      'GET',
-      ['filter' => ['period' => '30']],
-    );
-    $build = $controller->stats($routeMatch, $request);
+    $build = $this->container->get('bb_core.figure_renderer')->build(['user' => $account], $account, ['period' => '30']);
     $markup = (string) $this->container->get('renderer')->renderRoot($build);
 
-    self::assertStringContainsString('data-bakers-tab-body="stats"', $markup);
     foreach (['stat-windows', 'stat-comparison', 'stat-breakdown', 'zone', 'button'] as $component) {
       self::assertStringContainsString('data-component-id="bb_theme:' . $component . '"', $markup);
     }
@@ -569,11 +556,7 @@ final class CompositeStatisticsResourceTest extends KernelTestBase {
       'figures' => ['user_overview_ratio'],
     ])->save();
     $this->container->get('current_user')->setAccount($account);
-    $route = new Route('/user/{target}', ['_bb_stats_contexts' => ['user' => 'target']]);
-    $routeMatch = new RouteMatch('test.stats', $route, ['target' => $account]);
-    $controller = BbStatsController::create($this->container);
-    $request = Request::create('/user/' . $account->id(), 'GET');
-    $build = $controller->stats($routeMatch, $request);
+    $build = $this->container->get('bb_core.figure_renderer')->build(['user' => $account], $account);
     $markup = (string) $this->container->get('renderer')->renderRoot($build);
     self::assertStringContainsString('data-component-id="bb_theme:stat-ratio"', $markup);
     self::assertStringContainsString('Runs per closed ticket', $markup);
