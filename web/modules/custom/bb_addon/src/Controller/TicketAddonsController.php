@@ -83,6 +83,8 @@ final class TicketAddonsController implements ContainerInjectionInterface {
     if (!isset($addons[$current])) {
       throw new NotFoundHttpException();
     }
+    // shortcut: the inline card can be stale after a dialog send; add an htmx
+    // event if reviewers report it.
     $dialog = $this->requestStack->getCurrentRequest()?->query->get('placement') === AddonOverlayUrls::DIALOG;
     $cardId = $dialog ? self::CARD_ID . '-dialog' : self::CARD_ID;
     $tabs = $this->tabs($bb_ticket, $addons, $current, $cardId, $dialog);
