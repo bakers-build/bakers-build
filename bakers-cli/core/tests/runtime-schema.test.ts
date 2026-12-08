@@ -266,8 +266,14 @@ describe('test_accounts', () => {
         'c',
       ),
     ).not.toThrow();
+    expect(() =>
+      assertValidConfig(
+        'project',
+        { ...project, test_accounts: { Lead: ok } },
+        'c',
+      ),
+    ).toThrow(/test_accounts must be match \^\[a-z\]/);
     for (const bad of [
-      { Lead: ok },
       { lead: { authenticate: 'login' } },
       { lead: { label: 'Lead' } },
       { lead: { ...ok, expect: 'allowed' } },

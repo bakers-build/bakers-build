@@ -64,6 +64,17 @@ describe('testAccountErrors', () => {
     ).toMatch(/login.*user.*enum/);
   });
 
+  it('refuses a link with two test_account args', () => {
+    expect(
+      testAccountErrors(
+        withLogin({
+          ...login,
+          args: { user: { test_account: true }, other: { test_account: true } },
+        }),
+      ).join(),
+    ).toMatch(/lead.*login.*more than one test_account/);
+  });
+
   it('refuses test_account without test_accounts', () => {
     for (const test_accounts of [undefined, {}])
       expect(

@@ -13,9 +13,9 @@ import {
 } from 'acorn';
 import type { ErrorObject, ValidateFunction } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import { defaultExportObject } from './config-source.js';
 import type { ProjectConfig } from '../config-types.generated.js';
 import { testAccountErrors } from '../test-accounts.js';
+import { defaultExportObject } from './config-source.js';
 import { resolveModuleEslintStyle } from './resolve-module.js';
 
 /** The three configuration file kinds, one schema each. */

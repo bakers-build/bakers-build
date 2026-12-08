@@ -30,6 +30,10 @@ export function testAccountErrors(
       errors.push(
         `test_accounts.${name}: link "${account.authenticate}" has no test_account arg`,
       );
+    if (arg.length > 1)
+      errors.push(
+        `test_accounts.${name}: link "${account.authenticate}" has more than one test_account arg (${arg.join(', ')})`,
+      );
     for (const [other, def] of Object.entries(args))
       if (!def.test_account && !def.optional)
         errors.push(
