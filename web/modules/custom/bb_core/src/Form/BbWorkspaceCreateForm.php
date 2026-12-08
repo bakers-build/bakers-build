@@ -18,6 +18,7 @@ use Drupal\bb_core\Plugin\Validation\Constraint\BbWorkspaceSlugConstraint;
 use Drupal\bb_core\Workspace\WorkspaceProvisioner;
 use Drupal\bb_core\Workspace\WorkspaceSlugDeriver;
 use Drupal\bb_core\Workspace\WorkspaceSlugTakenException;
+use Drupal\island\Plugin\Island\Messages;
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -140,7 +141,7 @@ final class BbWorkspaceCreateForm extends ContentEntityForm {
     // INSIDE THE FORM: the page's messages block stands outside the gate, so
     // an error is printed here, beside the fields. The page's one h1 is the
     // gate's own title, set by the presenter.
-    $form['messages'] = ['#type' => 'status_messages', '#weight' => -20];
+    $form['messages'] = ['#weight' => -20] + Messages::errors();
 
     return $form;
   }

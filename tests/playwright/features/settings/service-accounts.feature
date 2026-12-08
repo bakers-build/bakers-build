@@ -33,7 +33,8 @@ Feature: Workspace service accounts settings tab
     When I issue a second API key for that service account
     Then the service account lists two keys
     When I revoke the first key of that service account
-    Then the service account lists exactly one key
+    Then a toast confirms "API key revoked."
+    And the service account lists exactly one key
 
   Scenario: The issued key files a ticket authored by the service account
     Given I am signed in as the workspace administrator
@@ -53,7 +54,8 @@ Feature: Workspace service accounts settings tab
     Given I am signed in as the workspace administrator
     And I have created a service account named "retiring-bot" through the Service Accounts screen
     When I disable that service account
-    Then the service account is listed as disabled
+    Then a toast confirms "Service account disabled."
+    And the service account is listed as disabled
     And the service account offers no Manage API keys or Disable action
 
   Scenario: The workspace administrator sets a service account's position and background

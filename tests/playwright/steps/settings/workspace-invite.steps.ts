@@ -361,7 +361,7 @@ Then('the revoke confirmation Cancel has focus', async ({ page }) => {
 });
 
 Then('the screen reader hears the revoke of the first invited address', async ({ page }) => {
-  await expect(page.locator('#drupal-live-announce')).toContainText(`Revoked the invitation for ${invitedAddress}.`);
+  await expect(page.locator('#messages-status')).toHaveText(`Revoked the invitation for ${invitedAddress}.`);
 });
 
 Then('the first invited address is no longer listed as a pending invitation', async ({ page }) => {

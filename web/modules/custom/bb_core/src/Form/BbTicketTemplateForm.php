@@ -150,9 +150,6 @@ final class BbTicketTemplateForm extends BbContentEntityFormBase {
       // Opened by a boosted link, core's action keeps `ajax_page_state`; a
       // page re-rendered after an error would then arrive without assets.
       $form['#action'] = HtmxTransport::currentUrl($this->getRequest())->toString();
-      // The shell places no messages region, so the Settings tab's save
-      // confirmation and errors lead the form, as other Settings screens do.
-      $form['messages'] = ['#type' => 'status_messages', '#weight' => -1000, '#picker_region' => 'lines'];
     }
     $this->attachDialogHtmx($form);
     $this->attachTargetStateRefresh($form);

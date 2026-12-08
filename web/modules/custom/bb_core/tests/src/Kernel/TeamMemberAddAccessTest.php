@@ -15,7 +15,6 @@ use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Form\GroupMembersForm;
 use Drupal\bb_core\Form\TeamMemberAddForm;
-use Drupal\bb_core\Form\WorkspaceInviteForm;
 use Drupal\island\IslandViewAccessInterface;
 use Drupal\og\Entity\OgMembership;
 use Drupal\og\Entity\OgRole;
@@ -361,7 +360,7 @@ final class TeamMemberAddAccessTest extends KernelTestBase {
     self::assertStringContainsString('bakers.members.changed', (string) $response->headers->get('HX-Trigger'));
     self::assertSame(
       ['Added candidate as Lead.'],
-      array_map('strval', $this->container->get('messenger')->messagesByType(WorkspaceInviteForm::RESULT_MESSAGE_TYPE)),
+      array_map('strval', $this->container->get('messenger')->messagesByType('status')),
     );
   }
 
@@ -484,7 +483,7 @@ final class TeamMemberAddAccessTest extends KernelTestBase {
     }
     self::assertSame(
       ['Added 2 members as Lead.'],
-      array_map('strval', $this->container->get('messenger')->messagesByType(WorkspaceInviteForm::RESULT_MESSAGE_TYPE)),
+      array_map('strval', $this->container->get('messenger')->messagesByType('status')),
     );
   }
 

@@ -175,10 +175,6 @@ final class WorklogPeriod extends FilterPluginBase {
     $selection = $this->selection();
     $this->sanitizeInput($form_state);
     $form['#attributes']['data-hx-boost'] = 'false';
-    $form['messages'] = [
-      '#type' => 'status_messages',
-      '#weight' => -1000,
-    ];
     if (!$selection->valid) {
       $this->messenger()->addError($this->t('Choose Day or Week, a calendar date, and filters offered on this page.'));
     }

@@ -126,6 +126,7 @@ final class AddonMessageForm extends IslandFormBase {
     if ($ticket !== NULL) {
       $values = $this->builder->values($addon->message($key)['input'] ?? NULL, $form_state->getValues());
       $this->sender->send($ticket, $addon, $key, $values, $this->currentUser());
+      $this->messenger()->addStatus($this->t('Message sent.'));
     }
     return IslandResponse::make()->rebuildSelf();
   }
