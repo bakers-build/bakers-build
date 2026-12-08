@@ -12,7 +12,9 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * Which document kinds a ticket has, and which one the reader opened.
  *
  * A kind exists when the ticket has a published comment of that type the
- * reader may view. The Documents block offers only those kinds.
+ * reader may view; its document is the newest such comment. The one place
+ * that decides it: the ticket's computed `documents` field, the Documents
+ * block and `bakers ui` (through that field) all read it here.
  */
 final class TicketDocuments {
 
@@ -27,9 +29,9 @@ final class TicketDocuments {
   public const array CACHE_CONTEXTS = ['user', 'url.query_args:' . self::PARAMETER];
 
   /**
-   * Request memo of the kinds per ticket id.
+   * Request memo of the documents per ticket id.
    *
-   * @var array<int|string, string[]>
+   * @var array<int|string, array<string, int>>
    */
   private array $memo = [];
 
@@ -41,21 +43,47 @@ final class TicketDocuments {
   /**
    * The document kinds in display order, with their labels.
    *
-   * The keys match the Documents view's type filter.
-   *
    * @return array<string, \Drupal\Core\StringTranslation\TranslatableMarkup>
    *   Label per comment type.
    */
   public static function labels(): array {
-    // The newest handoff summary first: it states where the ticket stands.
+    // The newest handoff summary first: it states where the ticket stands;
+    // then the acceptance index it is measured against.
     return [
       'summary' => new TranslatableMarkup('Summary'),
+      'acceptance' => new TranslatableMarkup('Acceptance'),
       'spec' => new TranslatableMarkup('Spec'),
       'plan' => new TranslatableMarkup('Plan'),
       'test' => new TranslatableMarkup('Test plan'),
-      'acceptance' => new TranslatableMarkup('Acceptance'),
-      'review' => new TranslatableMarkup('Review'),
     ];
+  }
+
+  /**
+   * The newest readable comment id per kind the ticket has, in display order.
+   *
+   * @return array<string, int>
+   *   Comment id per comment type.
+   */
+  public function newest(int|string $ticket_id): array {
+    if (!isset($this->memo[$ticket_id])) {
+      $storage = $this->entityTypeManager->getStorage('bb_comment');
+      $this->memo[$ticket_id] = [];
+      foreach (array_keys(self::labels()) as $kind) {
+        $ids = $storage->getQuery()
+          ->accessCheck(TRUE)
+          ->condition('ticket_id', $ticket_id)
+          ->condition('status', 1)
+          ->condition('type', $kind)
+          ->sort('created', 'DESC')
+          ->sort('id', 'DESC')
+          ->range(0, 1)
+          ->execute();
+        if ($ids !== []) {
+          $this->memo[$ticket_id][$kind] = (int) reset($ids);
+        }
+      }
+    }
+    return $this->memo[$ticket_id];
   }
 
   /**
@@ -65,18 +93,7 @@ final class TicketDocuments {
    *   Comment types.
    */
   public function kinds(int|string $ticket_id): array {
-    if (!isset($this->memo[$ticket_id])) {
-      $groups = $this->entityTypeManager->getStorage('bb_comment')->getAggregateQuery()
-        ->accessCheck(TRUE)
-        ->condition('ticket_id', $ticket_id)
-        ->condition('status', 1)
-        ->condition('type', array_keys(self::labels()), 'IN')
-        ->groupBy('type')
-        ->execute();
-      $present = array_column($groups, 'type');
-      $this->memo[$ticket_id] = array_values(array_filter(array_keys(self::labels()), static fn (string $kind): bool => in_array($kind, $present, TRUE)));
-    }
-    return $this->memo[$ticket_id];
+    return array_keys($this->newest($ticket_id));
   }
 
   /**

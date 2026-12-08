@@ -25,9 +25,7 @@ import {
   AddonActionFormScreen,
   TicketAddonsScreen,
 } from '../Entity/ticket/Screen/ticket-addons.js';
-import { TicketCommentsScreen } from '../Entity/ticket/Screen/ticket-comments.js';
 import { TicketDetailScreen } from '../Entity/ticket/Screen/ticket-detail.js';
-import { TicketPlanningScreen } from '../Entity/ticket/Screen/ticket-planning.js';
 import { TicketRunsScreen } from '../Entity/ticket/Screen/ticket-runs.js';
 import { TicketsScreen } from '../Entity/ticket/Screen/tickets.js';
 import { WorkspaceMemberTicketsScreen } from '../Entity/ticket/Screen/user-tickets.js';
@@ -95,8 +93,6 @@ const BUILT_IN: readonly ScreenClass[] = [
   RunsScreen,
   ProjectConductorsScreen,
   TicketDetailScreen,
-  TicketPlanningScreen,
-  TicketCommentsScreen,
   TicketRunsScreen,
   TicketAddonsScreen,
   AddonActionFormScreen,

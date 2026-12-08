@@ -4,7 +4,8 @@
    on an outside click, on Escape and once an item is chosen, so it never stays
    open over the dialog an item opens.
    An item's optional `attributes` land on its link, e.g. an htmx dialog
-   trigger; the plain href keeps working without JavaScript. #}
+   trigger; the plain href keeps working without JavaScript. A `danger` item
+   (last in the list) follows one separator and takes the critical ink colour. #}
 <details{{ attributes.addClass(['relative', 'inline-block']) }}
   data-action-menu
   x-data
@@ -19,7 +20,11 @@
   </summary>
   <ul class="absolute right-0 top-full z-10 min-w-40 m-0 list-none p-inline-xs rounded-sm bg-surface-2 border border-border text-body" role="menu">
     {% for item in items|default([]) %}
-      <li class="list-none" role="none">
+      {% set danger = item.tone|default('default') == 'danger' %}
+      {% if danger and not loop.first and items[loop.index0 - 1].tone|default('default') != 'danger' %}
+      <li class="list-none my-inline-xs border-t border-border" role="separator"></li>
+      {% endif %}
+      <li class="{{ danger ? 'list-none [&>a]:text-state-unassigned-ink [&>a:hover]:text-state-unassigned-ink' : 'list-none' }}" role="none">
         {{- include('bb_theme:menu_item', { label: item.label, url: item.url, attributes: item.attributes ? create_attribute(item.attributes) : null }, with_context = false) -}}
       </li>
     {% endfor %}

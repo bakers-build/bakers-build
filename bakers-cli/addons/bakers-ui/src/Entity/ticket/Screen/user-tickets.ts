@@ -18,7 +18,10 @@ import {
 import { TicketSearch } from './ticket-search.js';
 
 /** Shared member ticket list behavior; subclasses own scope and loading. */
-export abstract class MemberTicketsScreen extends ListScreen<TicketRow, void> {
+export abstract class MemberTicketsScreen extends ListScreen<
+  TicketRow,
+  number
+> {
   readonly frameId = 'user-tickets';
   protected readonly table = TICKET_TABLE;
   private criteria: TicketCriteria = { ...DEFAULT_TICKET_CRITERIA };
@@ -37,7 +40,9 @@ export abstract class MemberTicketsScreen extends ListScreen<TicketRow, void> {
     return this.reloadInPlace(context);
   }
 
-  protected tableContext(): void {}
+  protected tableContext(context: ScreenContext): number {
+    return context.nowSeconds?.() ?? Math.floor(Date.now() / 1000);
+  }
 
   protected abstract loadRows(
     context: ScreenContext,

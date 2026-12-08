@@ -234,6 +234,12 @@ props:
               expanded:
                 type: boolean
                 title: Expanded
+          detail:
+            type: string
+            title: Detail line
+            description: >-
+              One mono line in the critical colour beneath the row, spanning
+              every column, e.g. the failure of a run.
           badges:
             type: array
             title: Name badges

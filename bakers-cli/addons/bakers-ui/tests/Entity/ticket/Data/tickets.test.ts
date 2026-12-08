@@ -11,6 +11,7 @@ import {
   TICKET_LIST_FIELDS,
   TICKET_LIST_RELATIONSHIPS,
 } from '../../../../src/Entity/ticket/Data/tickets.js';
+import { TICKET_LIST_COLUMNS } from '../../../../src/Entity/ticket/placement.js';
 import type { DropshClient } from '../../../../src/types.js';
 
 // The same six-line double the runs loader test uses, so the two loader cases
@@ -202,26 +203,7 @@ it('mapTicketData: absent or null assignee linkage maps to assigneeId null (BB-2
   expect(nulled.assigneeId).toBe(null);
 });
 
-it('maps owner initials, and falls back to an em dash', () => {
-  const rowWithOwner = mapTicketData({
-    id: 't1',
-    attributes: { identifier: 'BB-1', owner_initials: 'AL' },
-  });
-  const rowWithoutOwner = mapTicketData({
-    id: 't2',
-    attributes: { identifier: 'BB-2' },
-  });
-  const owner = TICKET_COLUMNS.find((c) => c.key === 'owner');
-  expect(owner?.label).toBe('BY');
-  expect(owner?.get(rowWithOwner)).toBe('AL');
-  expect(owner?.get(rowWithoutOwner)).toBe('—');
-});
-
-it('requests owner_initials in the list fieldset', () => {
-  expect(TICKET_LIST_ATTRIBUTES).toContain('owner_initials');
-});
-
-it('mapTicketData carries frozen + stall_reason', () => {
+it('mapTicketData carries frozen', () => {
   const row = mapTicketData({
     id: 'u1',
     attributes: {
@@ -229,11 +211,9 @@ it('mapTicketData carries frozen + stall_reason', () => {
       title: 'T',
       state: 'coding',
       frozen: true,
-      stall_reason: 'frozen',
     },
   });
   expect(row.frozen).toBe(true);
-  expect(row.stallReason).toBe('frozen');
 });
 
 it('mapTicketData reads an absent frozen as not frozen', () => {
@@ -242,36 +222,16 @@ it('mapTicketData reads an absent frozen as not frozen', () => {
     attributes: { identifier: 'BB-1', title: 'T' },
   });
   expect(row.frozen).toBe(false);
-  expect(row.stallReason).toBe('');
 });
 
-it('the list request asks for both freeze attributes', () => {
+it('the list request asks for the freeze attribute', () => {
   expect(TICKET_LIST_ATTRIBUTES).toContain('frozen');
-  expect(TICKET_LIST_ATTRIBUTES).toContain('stall_reason');
 });
 
-it('RUN column shows stall_reason when present, else derived_status, at width 12', () => {
-  const run = TICKET_COLUMNS.find((column) => column.key === 'run');
-  expect(run?.width).toBe(12);
-  expect(run?.fields).toEqual(['derived_status', 'stall_reason']);
-  const base = mapTicketData({
-    id: 'u1',
-    attributes: { identifier: 'BB-302', title: 'T' },
-  });
-  expect(
-    run?.get({ ...base, stallReason: 'no conductor', derivedStatus: 'idle' }),
-  ).toBe('no runner');
-  expect(run?.get({ ...base, stallReason: '', derivedStatus: 'running' })).toBe(
-    'running',
+it('draws the columns the placement declares, in its order', () => {
+  expect(TICKET_COLUMNS.map((c) => [c.key, c.label])).toEqual(
+    TICKET_LIST_COLUMNS.map((c) => [c.key, c.label]),
   );
-  expect(
-    run?.get({ ...base, stallReason: 'frozen', derivedStatus: 'running' }),
-  ).toBe('frozen');
-});
-
-it('keeps the owner column beside the assignee column', () => {
-  const keys = TICKET_COLUMNS.map((c) => c.key);
-  expect(keys.indexOf('owner')).toBe(keys.indexOf('assignee') + 1);
 });
 
 it('loadFilteredTickets queries via client.get, sideloads rels, resolves from included', async () => {
@@ -328,11 +288,9 @@ it('a resource carrying exactly the fieldset maps to a row with no fallback valu
     identifier: 'BB-1',
     title: 'A title',
     state: 'coding',
-    priority: 2,
     assignee_initials: 'CW',
-    owner_initials: 'AL',
+    changed: '2026-12-07T11:00:00Z',
     derived_status: 'running',
-    stall_reason: 'failing',
     workflow: 'bb_work',
     closed: false,
     frozen: false,
@@ -366,11 +324,9 @@ it('a resource carrying exactly the fieldset maps to a row with no fallback valu
     identifier: 'BB-1',
     title: 'A title',
     state: 'coding',
-    priority: 2,
     assigneeInitials: 'CW',
-    ownerInitials: 'AL',
+    changed: '2026-12-07T11:00:00Z',
     derivedStatus: 'running',
-    stallReason: 'failing',
     labels: ['uuid-label'],
     type: 'bb_work',
     parent: 'BB-0',

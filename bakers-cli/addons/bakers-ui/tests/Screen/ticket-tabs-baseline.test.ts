@@ -8,12 +8,10 @@ import {
 } from '../../src/Component/section-list/index.js';
 import { type ListTable, listTableRows } from '../../src/Entity/collection.js';
 import { TicketAddonsScreen } from '../../src/Entity/ticket/Screen/ticket-addons.js';
-import { TicketCommentsScreen } from '../../src/Entity/ticket/Screen/ticket-comments.js';
 import {
   TicketDetailScreen,
   ticketDetailInputContext,
 } from '../../src/Entity/ticket/Screen/ticket-detail.js';
-import { TicketPlanningScreen } from '../../src/Entity/ticket/Screen/ticket-planning.js';
 import { TicketRunsScreen } from '../../src/Entity/ticket/Screen/ticket-runs.js';
 import { messageTree } from '../../src/lib/vnode.js';
 import { ContextBag } from '../../src/Routing/context.js';
@@ -23,14 +21,7 @@ import type { ScreenContext } from '../../src/Screen/screen.js';
 import type { TicketDetailDocument } from '../../src/types.js';
 import { pipeReport } from '../pipe-report.js';
 
-const TABS = [
-  'overview',
-  'planning',
-  'comments',
-  'runs',
-  'bakers/artifacts',
-  'addons',
-] as const;
+const TABS = ['overview', 'runs', 'bakers/artifacts', 'addons'] as const;
 
 const KEYS = [
   'y',
@@ -69,6 +60,7 @@ const document: TicketDetailDocument = {
       sub_tickets: { data: [{ id: 'sub-1' }, { id: 'sub-2' }] },
       referenced_tickets: { data: [{ id: 'reference-1' }] },
       runs: { data: [{ id: 'run-1' }, { id: 'run-2' }] },
+      documents: { data: [{ id: 'comment-2' }] },
     },
   },
   included: [
@@ -222,13 +214,9 @@ const opened = async (tab = 'overview') => {
       ? ArtifactsTabScreen
       : tab === 'addons'
         ? TicketAddonsScreen
-        : tab === 'planning'
-          ? TicketPlanningScreen
-          : tab === 'comments'
-            ? TicketCommentsScreen
-            : tab === 'runs'
-              ? TicketRunsScreen
-              : TicketDetailScreen;
+        : tab === 'runs'
+          ? TicketRunsScreen
+          : TicketDetailScreen;
   const screen = new ScreenType();
   const ctx = context();
   screen.enter(ctx);
@@ -251,54 +239,49 @@ describe('ticket tab behaviour before the screen-per-tab migration', () => {
       "State
       coding
 
-      Labels
-      No labels.
-
-      Source
-      none
-
-      Parent
-      No parent ticket.
-
-      Links
-      No links.
-
-      Latest summary
-      No summary comment.
-
       Description
       Keep the current surface stable.
 
-      Assignment
-      Unassigned.
-      Reviewers: —
-      No runner.
+      Runs
+      2 runs · newest coding (—), just now
+      RUN TICKET STATE PHASE AGENT STARTED
+      #501 — coding — — just now
+      #502 — review — — just now
 
-      Time
-      No estimate and no accounted time.
-
-      Branch
-      branch: feat/bb-502
-      base:   develop
-
-      Environments
-      No environments.
-
-      Latest spec
-      No spec comment.
-
-      Latest plan
-      No plan comment.
-
-      Latest test
-      No test comment.
-
-      Comments
-      — acceptance ·
+      Acceptance · Grace · just now
       Second comment.
       With another line.
-      — comment ·
-      First comment.
+
+      Reviews
+      reviews: none
+
+      Properties
+      assignee: none
+      reviewers: none
+      runner: none
+      priority: none
+      estimate: none
+      labels: none
+      recipe: none
+      type: none
+      parent: none
+      blocked by: none
+      origin: none
+
+      Code
+      branch: feat/bb-502
+      base: develop
+      environments: none
+
+      Relations
+      sub-ticket: sub-1
+      sub-ticket: sub-2
+      referenced: reference-1
+
+      Status
+      closed: no
+      spent: none
+      created by: unknown
 
       Runs
       RUN TICKET STATE PHASE AGENT STARTED
@@ -331,9 +314,7 @@ describe('ticket tab behaviour before the screen-per-tab migration', () => {
       {
         "addons": "Tab section · e edit · ↑↓ select · Enter run · l copy link",
         "bakers/artifacts": "Tab section · e edit · y copy id · Y copy link · ↑↓ scroll",
-        "comments": "Tab section · e edit · x cancel ticket · f freeze · ↑↓ select · PgUp/PgDn page · r restart runs · y copy id · Y copy link · Enter/Space expand",
         "overview": "Tab section · e edit · x cancel ticket · f freeze · ↑↓ select · PgUp/PgDn page · r restart runs · y copy id · Y copy link · Enter/Space expand",
-        "planning": "Tab section · e edit · x cancel ticket · f freeze · ↑↓ select · PgUp/PgDn page · r restart runs · y copy id · Y copy link · Enter/Space expand",
         "runs": "Tab section · y copy id · Y copy link · ↑↓ select · Enter open run",
       }
     `);
@@ -356,31 +337,7 @@ describe('ticket tab behaviour before the screen-per-tab migration', () => {
           "y",
           "Y",
         ],
-        "comments": [
-          "y",
-          "Y",
-          "f",
-          "enter",
-          " ",
-          "j",
-          "k",
-          "down",
-          "g",
-          "G",
-        ],
         "overview": [
-          "y",
-          "Y",
-          "f",
-          "enter",
-          " ",
-          "j",
-          "k",
-          "down",
-          "g",
-          "G",
-        ],
-        "planning": [
           "y",
           "Y",
           "f",
@@ -413,11 +370,6 @@ describe('built-in ticket screen parity', () => {
   it.each([
     [
       'overview',
-      'Tab section · e edit · x cancel ticket · f freeze · ↑↓ select · PgUp/PgDn page · r restart runs · y copy id · Y copy link · Enter/Space expand',
-      ['y', 'Y', 'f', 'enter', ' ', 'j', 'k', 'down', 'g', 'G'],
-    ],
-    [
-      'comments',
       'Tab section · e edit · x cancel ticket · f freeze · ↑↓ select · PgUp/PgDn page · r restart runs · y copy id · Y copy link · Enter/Space expand',
       ['y', 'Y', 'f', 'enter', ' ', 'j', 'k', 'down', 'g', 'G'],
     ],

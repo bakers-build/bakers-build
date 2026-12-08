@@ -31,6 +31,44 @@ cd "$ROOT"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "ok: $*"; }
 
+# The image build retries a throttled `composer install` (HTTP 429 from a dist host exits 100).
+# Stubbed composer/sleep in a temp PATH: $STUB_FAILS failing calls, then success.
+[ -f docker/php/composer-install.sh ] || fail "docker/php/composer-install.sh missing"
+stub_dir="$(mktemp -d)"
+cat > "$stub_dir/composer" <<'SH'
+#!/bin/sh
+echo "$*" >> "$STUB_LOG"
+[ "$(wc -l < "$STUB_LOG")" -gt "$STUB_FAILS" ] || exit 100
+SH
+printf '#!/bin/sh\necho "$1" >> "$SLEEP_LOG"\n' > "$stub_dir/sleep"
+chmod +x "$stub_dir/composer" "$stub_dir/sleep"
+retry_case() { # <failing calls> <want exit> <want calls> <want sleeps>
+  rm -f "$stub_dir/calls" "$stub_dir/sleeps"; touch "$stub_dir/calls" "$stub_dir/sleeps"
+  local code=0
+  PATH="$stub_dir:$PATH" STUB_LOG="$stub_dir/calls" SLEEP_LOG="$stub_dir/sleeps" STUB_FAILS="$1" \
+    sh docker/php/composer-install.sh --no-dev --prefer-dist >/dev/null 2>&1 || code=$?
+  [ "$code" = "$2" ] || fail "composer-install with $1 failing calls exited $code, want $2"
+  [ "$(wc -l < "$stub_dir/calls")" = "$3" ] || fail "composer-install with $1 failing calls ran composer $(wc -l < "$stub_dir/calls") times, want $3"
+  [ "$(wc -l < "$stub_dir/sleeps")" = "$4" ] || fail "composer-install with $1 failing calls slept $(wc -l < "$stub_dir/sleeps") times, want $4"
+  grep -qvx 'install --no-dev --prefer-dist' "$stub_dir/calls" && fail "composer-install changed the composer arguments"
+  true
+}
+retry_case 0 0 1 0
+retry_case 1 0 2 1
+retry_case 9 100 3 2
+rm -rf "$stub_dir"
+pass "composer-install retries a failed install twice and keeps a real failure's exit status"
+
+# Both php stages install through the retry helper; composer auth stays in the secret-mount RUN.
+grep -q '^COPY --chmod=0755 docker/php/composer-install.sh /usr/local/bin/composer-install$' Dockerfile \
+  || fail "Dockerfile does not install docker/php/composer-install.sh as composer-install"
+! grep -vE '^[[:space:]]*#' Dockerfile | grep -n 'composer install' || fail "Dockerfile runs composer install without the retry helper"
+[ "$(grep -c 'composer-install --no' Dockerfile)" = 2 ] || fail "not both php stages call composer-install"
+! grep -nE '^(ENV|ARG).*COMPOSER_AUTH' Dockerfile || fail "COMPOSER_AUTH is baked into an image layer"
+awk '/COMPOSER_AUTH/ && !/export COMPOSER_AUTH="\$\(cat \/run\/secrets\/composer_auth\)"/ && !/^#/' Dockerfile | grep -q . \
+  && fail "COMPOSER_AUTH is used outside the secret-mount RUN"
+pass "both php stages install through composer-install; auth only in the secret mount"
+
 render() {
   local overlay="$1"; shift
   COMPOSE_PROJECT_NAME=bakers-contract DOMAIN=dummy.example.test \

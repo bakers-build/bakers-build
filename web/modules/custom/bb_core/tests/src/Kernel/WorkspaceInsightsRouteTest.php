@@ -9,6 +9,7 @@ use Drupal\bb_core\Controller\BbStatsController;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Statistics\InsightsPage;
+use Drupal\Core\Render\Element;
 use Drupal\Core\Routing\RouteMatch;
 use Drupal\Tests\bb_core\Kernel\Statistics\InsightsFixtureTrait;
 use Symfony\Component\HttpFoundation\Request;
@@ -171,6 +172,7 @@ final class WorkspaceInsightsRouteTest extends KernelTestBase {
    */
   public function testEmptyStateWhenNothingClosed(): void {
     $build = $this->page([], FALSE);
+    self::assertTrue(Element::isRenderArray($build), 'The body is a valid slot value.');
     self::assertNotEmpty($this->components($build, 'bb_theme:period-range'), 'The period stays selectable.');
     self::assertSame([], $this->components($build, 'bb_theme:stat-tile'));
     $headings = array_map(static fn(array $zone): string => (string) ($zone['#slots']['heading']['#plain_text'] ?? ''), $this->components($build, 'bb_theme:zone'));

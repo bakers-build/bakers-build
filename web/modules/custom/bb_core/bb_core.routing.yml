@@ -155,8 +155,7 @@ bb_core.conductor_offline:
 # neither declares `_jsonapi_resource_types`; each resource's
 # getRouteResourceTypes() builds it. Figures the caller may not see are absent.
 # My work > Stats: the signed-in account's own figures (what `bakers ui` shows
-# on startup). No `_bb_stats_scope`: the shared controller falls back to the
-# current user, and a user's own figures are always disclosed to them.
+# on startup). A user's own figures are always disclosed to them.
 bb_core.my_work.stats:
   path: '/_workspace/{bb_workspace}/stats'
   defaults:

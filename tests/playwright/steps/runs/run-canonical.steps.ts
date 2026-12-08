@@ -96,9 +96,9 @@ Then('the page heading is the disposable run title', async ({ page }) => {
 });
 
 Then('the page heading is the disposable ticket title', async ({ page }) => {
-  const { identifier, title } = subject(page);
+  const { title } = subject(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    `${identifier} · ${title}`,
+    title,
     { timeout: 10000 },
   );
 });

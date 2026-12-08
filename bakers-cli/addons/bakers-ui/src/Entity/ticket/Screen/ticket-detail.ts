@@ -1,11 +1,12 @@
-import { flattenSections } from '../../../Component/section-list/index.js';
+import {
+  flattenSections,
+  type Section,
+} from '../../../Component/section-list/index.js';
 import type { RouteMetadata } from '../../../Routing/route.js';
 import type { ScreenContext } from '../../../Screen/screen.js';
 import type { TicketDetailDocument } from '../../../types.js';
-import {
-  detailSections,
-  sectionsForTab,
-} from '../Component/ticket-detail/index.js';
+import { ticketContentModel } from '../Component/ticket-content/model.js';
+import { detailSections } from '../Component/ticket-detail/index.js';
 import { ticketInputContext } from '../Data/input.js';
 import { TicketContentScreen } from './ticket-content-screen.js';
 
@@ -21,17 +22,20 @@ const INCLUDES = [
   'conductor_id',
   'assignee_user_id',
   'comments',
-  // The Overview sidebar resolves references to names, not raw uuids: the
-  // owner (Created by), and the sub-/referenced tickets in the Related tab.
+  // The Runs zone's summary and trail.
+  'runs',
+  // The sidebar resolves references to names, not raw uuids: the owner
+  // (created by), and the sub-/referenced tickets under Relations.
   // parent_id and blocked_by are already above.
   'owner_user_id',
   'sub_tickets',
   'referenced_tickets',
   'reviewers',
   'pending_reviews',
+  'documents',
 ];
 
-/** Public Overview route: the ticket's overview view and its interaction state. */
+/** Public Overview route: the ticket page, placed as the web places it. */
 export class TicketDetailScreen extends TicketContentScreen {
   static readonly route = {
     id: 'ticket.detail',
@@ -47,7 +51,6 @@ export class TicketDetailScreen extends TicketContentScreen {
     context: ticketInputContext,
   } satisfies RouteMetadata;
   readonly id = TicketDetailScreen.route.id;
-  readonly tab = 'overview';
   protected readonly includes = INCLUDES;
   protected renderLoading(): string[] {
     return ['Loading ticket…'];
@@ -57,12 +60,25 @@ export class TicketDetailScreen extends TicketContentScreen {
     context: ScreenContext,
   ): string[] {
     const nowSeconds = context.nowSeconds?.() ?? Math.floor(Date.now() / 1000);
+    const model = ticketContentModel(document, this.labels, nowSeconds);
+    // The canvas zones in order, then the Details groups: the page as placed.
+    const zones: Section[] = model.entries.map((entry) => ({
+      heading:
+        entry.metadata === undefined
+          ? entry.title
+          : `${entry.title} · ${entry.metadata}`,
+      lines: [...entry.expanded],
+    }));
+    const details: Section[] = model.sidebar.groups.map((group) => ({
+      heading: group.title,
+      lines: group.items.map((item) => `${item.key}: ${item.value}`),
+    }));
     return flattenSections([
       ...detailSections(document, this.labels, nowSeconds).filter(
-        (section) =>
-          section.heading === 'State' || section.heading === 'Labels',
+        (section) => section.heading === 'State',
       ),
-      ...sectionsForTab(document, 0, this.labels, nowSeconds),
+      ...zones,
+      ...details,
     ]).lines;
   }
 }

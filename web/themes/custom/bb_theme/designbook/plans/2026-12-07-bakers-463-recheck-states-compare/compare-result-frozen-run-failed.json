@@ -1,0 +1,378 @@
+{
+  "issues": [
+    {
+      "severity": "minor",
+      "description": "Measurement: region capture 1440x900 compared against the whole-scene reference 1440x1437; pixel diff 0.3963 is framing drift, not a visual score.",
+      "file_hint": "n/a (BAKERS-451 region precedent)",
+      "details": "ACCEPTED: region-vs-whole-scene framing",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-header"
+    },
+    {
+      "severity": "minor",
+      "description": "Edit and More buttons ~30px compact vs ~40px outlined in the reference.",
+      "file_hint": "components/button, page_header actions",
+      "details": "ACCEPTED: component (header button size)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-header"
+    },
+    {
+      "severity": "minor",
+      "description": "Tab counts glued to the label at 13px; reference ~15px with a lighter separate count.",
+      "file_hint": "components/tabs",
+      "details": "ACCEPTED: component (tabs typography)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-header"
+    },
+    {
+      "severity": "minor",
+      "description": "Unfreeze renders as plain dark text; reference is an underlined link with gaps on both sides. Frozen badge now lg outlined (fixed).",
+      "file_hint": "components/text link styling",
+      "details": "ACCEPTED: component (link styling)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-header"
+    },
+    {
+      "severity": "minor",
+      "description": "'Run failed' sub-line is ~12px regular; reference body size, medium weight.",
+      "file_hint": "components/badge plain dot",
+      "details": "ACCEPTED: component (sub-line badge typography)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-header"
+    },
+    {
+      "severity": "minor",
+      "description": "Measurement: region capture 1440x900 compared against the whole-scene reference 1440x1437; pixel diff 0.394 is framing drift, not a visual score.",
+      "file_hint": "n/a (BAKERS-451 region precedent)",
+      "details": "ACCEPTED: region-vs-whole-scene framing",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-billing"
+    },
+    {
+      "severity": "minor",
+      "description": "Billing is collapsed with its summary (fixed) but the chevron sits left pointing down/right instead of a right-aligned ›.",
+      "file_hint": "components/collapsible",
+      "details": "ACCEPTED: component (collapsible chevron placement)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-billing"
+    },
+    {
+      "severity": "minor",
+      "description": "Measurement: region capture 1440x900 compared against the whole-scene reference 1440x1437; pixel diff 0.3939 is framing drift, not a visual score.",
+      "file_hint": "n/a (BAKERS-451 region precedent)",
+      "details": "ACCEPTED: region-vs-whole-scene framing",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-code"
+    },
+    {
+      "severity": "minor",
+      "description": "Code is collapsed with its summary (fixed) but the chevron sits left pointing down/right instead of a right-aligned ›.",
+      "file_hint": "components/collapsible",
+      "details": "ACCEPTED: component (collapsible chevron placement)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-code"
+    },
+    {
+      "severity": "minor",
+      "description": "Measurement: region capture 1440x900 compared against the whole-scene reference 1440x1437; pixel diff 0.394 is framing drift, not a visual score.",
+      "file_hint": "n/a (BAKERS-451 region precedent)",
+      "details": "ACCEPTED: region-vs-whole-scene framing",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-links"
+    },
+    {
+      "severity": "major",
+      "description": "Links renders an uppercase 'LINKS' eyebrow with kind icons; reference 'Links' section heading with underlined text links, no icons.",
+      "file_hint": "components/link-group",
+      "details": "ACCEPTED: component (link-group has no heading/icon-off prop)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-links"
+    },
+    {
+      "severity": "minor",
+      "description": "Measurement: region capture 1440x900 compared against the whole-scene reference 1440x1437; pixel diff 0.3955 is framing drift, not a visual score.",
+      "file_hint": "n/a (BAKERS-451 region precedent)",
+      "details": "ACCEPTED: region-vs-whole-scene framing",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Reviewer and label chips show ⊗ remove icons and labels wrap; reference plain chips on one line then '+'. Row order now Type, Priority, Labels | Runner, Recipe (fixed).",
+      "file_hint": "components/option_picker selected_chips",
+      "details": "ACCEPTED: component (selected_chips always removable)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Avatars are initials; reference uses photos.",
+      "file_hint": "sample data",
+      "details": "ACCEPTED: sample data (avatars)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Properties heading 17px bold and card ~320px/16px padding; reference 15px semibold, ~344px/24px.",
+      "file_hint": "components/surface_card, canvas aside",
+      "details": "ACCEPTED: component (inspector card sizing)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Measurement: region capture 1440x900 compared against the whole-scene reference 1440x1437; pixel diff 0.3939 is framing drift, not a visual score.",
+      "file_hint": "n/a (BAKERS-451 region precedent)",
+      "details": "ACCEPTED: region-vs-whole-scene framing",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-related"
+    },
+    {
+      "severity": "minor",
+      "description": "Related is collapsed with its summary (fixed) but the chevron sits left pointing down/right instead of a right-aligned ›.",
+      "file_hint": "components/collapsible",
+      "details": "ACCEPTED: component (collapsible chevron placement)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-related"
+    },
+    {
+      "severity": "minor",
+      "description": "Measurement: region capture 1440x900 compared against the whole-scene reference 1440x1437; pixel diff 0.3941 is framing drift, not a visual score.",
+      "file_hint": "n/a (BAKERS-451 region precedent)",
+      "details": "ACCEPTED: region-vs-whole-scene framing",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-relations"
+    },
+    {
+      "severity": "minor",
+      "description": "Blocked by shows 'None' without the '+' add control. Parent picker and Origin link now match (fixed).",
+      "file_hint": "components/option_picker (empty chips picker shows only +)",
+      "details": "ACCEPTED: component (no value+add combination)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-inspector-relations"
+    },
+    {
+      "severity": "minor",
+      "description": "Measurement: region capture 1440x900 compared against the whole-scene reference 1440x1437; pixel diff 0.4349 is framing drift, not a visual score.",
+      "file_hint": "n/a (BAKERS-451 region precedent)",
+      "details": "ACCEPTED: region-vs-whole-scene framing",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-main"
+    },
+    {
+      "severity": "major",
+      "description": "Main column: body text 13px/21px wrapping at ~515px; reference 16px/24px across ~680px.",
+      "file_hint": "components/rich-text, canvas/zone widths",
+      "details": "ACCEPTED: component/shared typography and column width",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-main"
+    },
+    {
+      "severity": "minor",
+      "description": "Description shows the full three paragraphs (fixed) but without the underlined 'Show more' link.",
+      "file_hint": "components/rich-text clamp",
+      "details": "ACCEPTED: component (no show-more without clamp)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-main"
+    },
+    {
+      "severity": "major",
+      "description": "Acceptance criteria: numbered 1-4 list with 'from qualification · 3 days ago' on its own line; reference AC1-AC4 mono labels with the note inline beside the heading.",
+      "file_hint": "designbook/entity-mapping/view.ticket_comments.acceptance.jsonata",
+      "details": "ACCEPTED: mapping (acceptance view mode)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-main"
+    },
+    {
+      "severity": "minor",
+      "description": "Runs trail: titles 13px, meta 14px, green done check; reference ~15px titles, 13px faint meta, grey check.",
+      "file_hint": "components/trail",
+      "details": "ACCEPTED: component (trail typography)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-main"
+    },
+    {
+      "severity": "major",
+      "description": "Documents shows 'Sven Gruber' and a one-paragraph summary; reference shows 'Latest spec · Maya Lindqvist · 3 days ago', Open full, Problem Statement/Solution/Implementation Decisions and 'Show 3 more sections'.",
+      "file_hint": "sample data record 0 + documents view mode",
+      "details": "ACCEPTED: mapping/sample data (documents)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-main"
+    },
+    {
+      "severity": "minor",
+      "description": "Documents segmented control ~28px high vs ~36px.",
+      "file_hint": "components/segmented_control",
+      "details": "ACCEPTED: component (control size)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-main"
+    },
+    {
+      "severity": "major",
+      "description": "Failure note: bordered red message with ⊗ icon, inline plain 'Open run' and sans failure line; reference borderless pink box, red dot, right-aligned underlined 'Open run', mono failure line.",
+      "file_hint": "components/message",
+      "details": "ACCEPTED: component (message has no borderless/mono option)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-main"
+    },
+    {
+      "severity": "minor",
+      "description": "Restart run button ~30px vs ~34px.",
+      "file_hint": "components/button",
+      "details": "ACCEPTED: component (button size)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-run-failed-main"
+    }
+  ],
+  "compare_artifacts": [
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "reference_subject": "scene-ticket-detail-frozen-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-run-failed-header",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3963,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/0bf28f553651040b/21b1909af37b1783/desktop--ticket-detail-frozen-run-failed-header--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-recheck-states-compare/diff-ticket-detail-frozen-run-failed-header.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "reference_subject": "scene-ticket-detail-frozen-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-run-failed-inspector-billing",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.394,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/0bf28f553651040b/21b1909af37b1783/desktop--ticket-detail-frozen-run-failed-inspector-billing--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-recheck-states-compare/diff-ticket-detail-frozen-run-failed-inspector-billing.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "reference_subject": "scene-ticket-detail-frozen-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-run-failed-inspector-code",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3939,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/0bf28f553651040b/21b1909af37b1783/desktop--ticket-detail-frozen-run-failed-inspector-code--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-recheck-states-compare/diff-ticket-detail-frozen-run-failed-inspector-code.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "reference_subject": "scene-ticket-detail-frozen-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-run-failed-inspector-links",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.394,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/0bf28f553651040b/21b1909af37b1783/desktop--ticket-detail-frozen-run-failed-inspector-links--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-recheck-states-compare/diff-ticket-detail-frozen-run-failed-inspector-links.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "reference_subject": "scene-ticket-detail-frozen-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-run-failed-inspector-properties",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3955,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/0bf28f553651040b/21b1909af37b1783/desktop--ticket-detail-frozen-run-failed-inspector-properties--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-recheck-states-compare/diff-ticket-detail-frozen-run-failed-inspector-properties.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "reference_subject": "scene-ticket-detail-frozen-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-run-failed-inspector-related",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3939,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/0bf28f553651040b/21b1909af37b1783/desktop--ticket-detail-frozen-run-failed-inspector-related--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-recheck-states-compare/diff-ticket-detail-frozen-run-failed-inspector-related.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "reference_subject": "scene-ticket-detail-frozen-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-run-failed-inspector-relations",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3941,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/0bf28f553651040b/21b1909af37b1783/desktop--ticket-detail-frozen-run-failed-inspector-relations--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-recheck-states-compare/diff-ticket-detail-frozen-run-failed-inspector-relations.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen-run-failed",
+      "reference_subject": "scene-ticket-detail-frozen-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-run-failed-main",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.4349,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/0bf28f553651040b/21b1909af37b1783/desktop--ticket-detail-frozen-run-failed-main--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-recheck-states-compare/diff-ticket-detail-frozen-run-failed-main.png"
+    }
+  ]
+}
