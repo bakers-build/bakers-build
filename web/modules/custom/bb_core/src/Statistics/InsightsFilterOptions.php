@@ -9,6 +9,7 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\bb_core\BbMeasurementInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
+use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Plugin\Field\FieldFormatter\PersonIdentityTrait;
 use Drupal\bb_core\Statistics\Figure\FigureFilterResolver;
@@ -23,7 +24,8 @@ use Drupal\user\UserInterface;
 /**
  * The entries of the Insights Project, Team, Epic and Person filters.
  *
- * The scope is a workspace (Insights), a project (Project › Stats) or a user
+ * The scope is a workspace (Insights), a team (Team › Stats: the workspace
+ * restricted to the team's projects), a project (Project › Stats) or a user
  * (My work › Stats). Each entry carries the tickets closed in the selected
  * period, counted WITHOUT the selected entity filters, so picking one project
  * does not turn every other project's count into 0.
@@ -67,11 +69,11 @@ final class InsightsFilterOptions {
   /**
    * The projects of the scope, in name order.
    *
-   * A workspace lists all its projects; a user the projects where their
-   * tickets closed or their runs happened in the period.
+   * A workspace lists all its projects, a team its own; a user the projects
+   * where their tickets closed or their runs happened in the period.
    *
    * @param \Drupal\Core\Entity\EntityInterface $scope
-   *   The workspace or user.
+   *   The workspace, team or user.
    * @param array<string, string|list<string>> $filters
    *   The selected filters; only the period applies.
    *
@@ -82,9 +84,15 @@ final class InsightsFilterOptions {
     $user = $scope instanceof UserInterface;
     $byProject = ['type' => 'dimension', 'dimension' => 'project'];
     $result = $this->closed($scope, $filters, $byProject + ($user ? [] : ['fill' => TRUE]), []);
+    $categories = $scope instanceof BbTeamInterface
+      ? array_map(static fn(BbProjectInterface $project): array => [
+        'key' => (string) $project->uuid(),
+        'label' => (string) $project->label(),
+      ], $scope->getProjects())
+      : $result?->getCategories() ?? [];
     $entries = [];
-    foreach ($result?->getCategories() ?? [] as $category) {
-      $count = (int) ($result->getValues()[$category['key']] ?? 0);
+    foreach ($categories as $category) {
+      $count = (int) ($result?->getValues()[$category['key']] ?? 0);
       $entries[$category['key']] = ['value' => $category['key'], 'label' => $category['label'], 'count' => $count];
     }
     if ($user) {
@@ -122,8 +130,8 @@ final class InsightsFilterOptions {
   /**
    * The people of the scope, grouped by their first team in name order.
    *
-   * A workspace offers its members and the assignees of its tickets; a
-   * project only the assignees of its tickets. The last group, Other, holds
+   * A workspace or team offers its members and the assignees of its tickets;
+   * a project only the assignees of its tickets. The last group, Other, holds
    * the unassigned tickets, people without a team, and former members who are
    * still the assignee of tickets here.
    *
@@ -138,7 +146,7 @@ final class InsightsFilterOptions {
   public function people(EntityInterface $scope, array $filters): array {
     $result = $this->closed($scope, $filters, ['type' => 'dimension', 'dimension' => 'user'], []);
     $counts = $result?->getValues() ?? [];
-    $workspace = $scope instanceof BbProjectInterface ? $scope->getGroup()?->getWorkspace() : $scope;
+    $workspace = $scope instanceof BbProjectInterface ? $scope->getGroup()?->getWorkspace() : $this->context($scope)['workspace'] ?? NULL;
     $uids = $scope instanceof BbProjectInterface ? $this->assigneeIds($scope) : $this->memberIds($scope);
     $users = $this->entityTypeManager->getStorage('user')->loadMultiple($uids);
     foreach (array_keys($counts) as $key) {
@@ -223,6 +231,8 @@ final class InsightsFilterOptions {
     }
     $period = $this->period($scope, $filters);
     $range = ['from' => $period->from(), 'to' => $period->to()];
+    // A team counts the workspace's tickets within the team's projects.
+    $restrictions += $scope instanceof BbTeamInterface ? ['team' => [$scope]] : [];
     return $this->evaluator->evaluate($measurement, $this->context($scope) + $restrictions, $definition + $range, $this->time->getRequestTime());
   }
 
@@ -246,12 +256,16 @@ final class InsightsFilterOptions {
   }
 
   /**
-   * The scope as its named measurement context.
+   * The scope as its named measurement context; a team's is its workspace.
    *
    * @return array<string, \Drupal\Core\Entity\EntityInterface>
    *   The context keyed project, user or workspace.
    */
   private function context(EntityInterface $scope): array {
+    if ($scope instanceof BbTeamInterface) {
+      $workspace = $scope->get('workspace_id')->entity;
+      return $workspace instanceof EntityInterface ? ['workspace' => $workspace] : [];
+    }
     $key = match (TRUE) {
       $scope instanceof BbProjectInterface => 'project',
       $scope instanceof UserInterface => 'user',
@@ -303,16 +317,16 @@ final class InsightsFilterOptions {
   }
 
   /**
-   * The IDs of the workspace's active members.
+   * The IDs of the workspace's or team's active members.
    *
    * @return array<int|string>
    *   User IDs.
    */
-  private function memberIds(EntityInterface $workspace): array {
+  private function memberIds(EntityInterface $group): array {
     $ids = $this->entityTypeManager->getStorage('og_membership')->getQuery()
       ->accessCheck(FALSE)
-      ->condition('entity_type', 'bb_workspace')
-      ->condition('entity_id', $workspace->id())
+      ->condition('entity_type', $group->getEntityTypeId())
+      ->condition('entity_id', $group->id())
       ->condition('state', 'active')
       ->execute();
     $uids = [];
