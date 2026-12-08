@@ -13,18 +13,6 @@
         "content": { "component": "bb_theme:rich-text", "props": { "clamp": true, "clamp_lines": 5, "body": $fields.description } }
       }
     },
-    $boolean($fields.ticket_comments) ? {
-      "component": "bb_theme:zone",
-      "props": {
-        "inset": "none",
-        "gap": "sm",
-        "columns": 1
-      },
-      "slots": {
-        "heading": "Acceptance criteria",
-        "content": [$map($fields.ticket_comments, function($id) { { "entity": "view.ticket_comments", "view_mode": "acceptance", "record": $lookup({"1":0,"4":2,"9":1}, $string($id)) } })]
-      }
-    },
     $boolean($fields.ticket_runs) ? {
       "component": "bb_theme:zone",
       "props": {
@@ -61,7 +49,7 @@
           "component": "bb_theme:segmented_control",
           "props": {
             "label": "Document",
-            "items": [{"label":"Summary","url":"?document=summary","active":true},{"label":"Spec","url":"?document=spec","active":false},{"label":"Plan","url":"?document=plan","active":false},{"label":"Test plan","url":"?document=test","active":false},{"label":"Acceptance","url":"?document=acceptance","active":false},{"label":"Review","url":"?document=review","active":false}]
+            "items": [{"label":"Summary","url":"?document=summary","active":true},{"label":"Acceptance","url":"?document=acceptance","active":false},{"label":"Spec","url":"?document=spec","active":false},{"label":"Plan","url":"?document=plan","active":false},{"label":"Test plan","url":"?document=test","active":false}]
           }
         },
         "content": [$map($fields.ticket_comments, function($id) { { "entity": "view.ticket_comments", "view_mode": "documents", "record": $lookup({"1":0,"4":2,"9":1}, $string($id)) } })]

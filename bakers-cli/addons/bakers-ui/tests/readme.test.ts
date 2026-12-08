@@ -175,7 +175,7 @@ it.each([
   // thing for the whole document under it. There is no detail tab bar to head
   // a section about — since this ticket the sections are entries of the top
   // bar, drawn by the chrome like every other level's.
-  expect(doc).toMatch(/#+ The ticket sections\n/);
+  expect(doc).toMatch(/#+ The ticket page\n/);
   expect(doc).not.toMatch(/#+ The ticket detail tabs/);
 });
 
@@ -285,7 +285,7 @@ it.each([
     ['Project', '**Overview** · **Tickets** · **Runs** · **Runners**'],
     [
       'Ticket',
-      '**Overview** · **Planning** · **History** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card',
+      '**Overview** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card',
     ],
     ['Workspace member', '**Overview** · **Tickets** · **Runs**'],
     ['Machine', '**Overview** · **Runners**'],

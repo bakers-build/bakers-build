@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Unit;
 
 use Drupal\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * A save reports through the messenger and the page's one messages place.
@@ -58,6 +59,19 @@ final class SaveOutcomeContractTest extends UnitTestCase {
       }
     }
     self::assertSame([], $hits);
+  }
+
+  /**
+   * Both shell homes place the messages island above the page content.
+   */
+  public function testTheShellPlacesMessagesAboveTheContent(): void {
+    foreach (['config/sync', 'recipes/bakers/config'] as $home) {
+      $placements = Yaml::parseFile($this->repository() . "/$home/island.profile.bb_shell.yml")['placements'];
+      self::assertSame('messages', $placements['shell_messages']['plugin_id'] ?? NULL, $home);
+      self::assertSame('content', $placements['shell_messages']['slot'], $home);
+      self::assertTrue($placements['shell_messages']['enabled'], $home);
+      self::assertLessThan($placements['shell_content_island']['weight'], $placements['shell_messages']['weight'], $home);
+    }
   }
 
   /**

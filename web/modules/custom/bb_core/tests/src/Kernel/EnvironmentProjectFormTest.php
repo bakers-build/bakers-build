@@ -143,7 +143,7 @@ final class EnvironmentProjectFormTest extends KernelTestBase {
     $form = $this->container->get('form_builder')->getForm($form_object);
 
     self::assertSame('false', $form['#attributes']['data-hx-boost'] ?? NULL);
-    self::assertArrayHasKey('messages', $form, 'Errors and the saved message show on the page.');
+    self::assertArrayNotHasKey('messages', $form, "Errors and the saved message show in the page's one messages place.");
   }
 
   /**

@@ -28,7 +28,7 @@ const MY_WORK_TABLE = {
   emptyMessage: 'No open tickets.',
 };
 
-export class MyWorkScreen extends ListScreen<TicketRow> {
+export class MyWorkScreen extends ListScreen<TicketRow, number> {
   readonly frameId = 'my-work';
   static readonly route = {
     id: 'my.work',
@@ -61,7 +61,9 @@ export class MyWorkScreen extends ListScreen<TicketRow> {
     return this.reloadInPlace(context);
   }
 
-  protected tableContext(): void {}
+  protected tableContext(context: ScreenContext): number {
+    return context.nowSeconds?.() ?? Math.floor(Date.now() / 1000);
+  }
 
   protected async loadRows(
     context: ScreenContext,

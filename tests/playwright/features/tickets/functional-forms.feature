@@ -59,7 +59,7 @@ Feature: Entity administration form contracts
     When the contract browser opens "/bakers/group/add" with status 200
     Then the contract field "workspace_id[0][target_id]" is visible
 
-  Scenario: The ticket page lists comment bodies and free-text comment types
+  Scenario: The comment page shows a comment's body and free-text type
     Given the API client is "north-contributor"
     When the API client creates a "bb_work" ticket in "home" as "ticket"
     And the API client sends "POST" to "/jsonapi/bb_comment/bb_comment":
@@ -67,7 +67,8 @@ Feature: Entity administration form contracts
       {"data":{"type":"bb_comment--bb_comment","attributes":{"body":{"value":"BDD diagnosis text body","format":"bb_rich"},"bb_comment_type":"debug_diagnose"},"relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.ticket}"}}}}}
       """
     Then the API response status is 201
-    When the contract browser opens "/bakers/ticket/{saved.ticket}" with status 200
+    When the API resource is remembered as "comment"
+    And the contract browser opens "/bakers/comment/{saved.comment}" with status 200
     Then the contract page contains "BDD diagnosis text body"
     And the contract page contains "debug_diagnose"
 

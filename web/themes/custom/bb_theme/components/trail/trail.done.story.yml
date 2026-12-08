@@ -1,0 +1,17 @@
+component: bb_theme:trail
+name: Done steps
+props:
+  label: Newest runs
+  items:
+    - title: Plan · done
+      icon: check
+      meta: 09:12 · 12 min · 140k tokens
+      url: '#run-40'
+    - title: Working · done
+      icon: check
+      meta: 11:05 · 34 min · 420k tokens
+      url: '#run-41'
+    - title: Working · failed
+      tone: critical
+      meta: 15:50 · 8 min · 96k tokens
+      url: '#run-42'

@@ -149,7 +149,24 @@ export abstract class ListScreen<
   protected handlePagingInput(input: string, context: ScreenContext): boolean {
     if (input === 'right') return this.goToPage(this.loadedPage + 1, context);
     if (input === 'left') return this.goToPage(this.loadedPage - 1, context);
+    if (input === 'home') return this.goToPage(0, context);
+    if (input === 'end') {
+      const last = this.lastPage;
+      return last === null ? true : this.goToPage(last, context);
+    }
     return false;
+  }
+
+  /**
+   * The last page's index, or null while unknown: it needs the server's total
+   * and the window the loaded page was read with, or a page that is the last.
+   */
+  protected get lastPage(): number | null {
+    const ready = this.readyValue;
+    if (!ready) return null;
+    if (!ready.hasNext) return this.loadedPage;
+    if (ready.total === null || !ready.window?.limit) return null;
+    return Math.max(0, Math.ceil(ready.total / ready.window.limit) - 1);
   }
 
   /**
@@ -194,9 +211,12 @@ export abstract class ListScreen<
     });
   }
 
-  /** `page N` for the strip above the table (count sits beside it). */
+  /** `page N of M` (`page N` while M is unknown) for the strip above the table. */
   protected pagingSegments(): string[] {
-    return [`page ${this.loadedPage + 1}`];
+    const last = this.lastPage;
+    return [
+      `page ${this.loadedPage + 1}${last === null ? '' : ` of ${last + 1}`}`,
+    ];
   }
 
   /**

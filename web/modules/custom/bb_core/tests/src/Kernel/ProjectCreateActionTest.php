@@ -359,11 +359,11 @@ final class ProjectCreateActionTest extends KernelTestBase {
 
       $canvas = $sources[0]['source']['component'] ?? [];
       self::assertSame(
-        ['block', 'component'],
+        ['component'],
         array_column($canvas['slots']['main']['sources'] ?? [], 'source_id'),
-        "$where must lead with the status messages, then the listing zone.",
+        "$where must hold only the listing zone; status messages are the shell's.",
       );
-      $listing = $canvas['slots']['main']['sources'][1]['source']['component'] ?? [];
+      $listing = $canvas['slots']['main']['sources'][0]['source']['component'] ?? [];
       self::assertSame('bb_theme:zone', $listing['component_id'] ?? NULL, "$where does not compose the listing zone.");
       self::assertArrayNotHasKey(
         'header',

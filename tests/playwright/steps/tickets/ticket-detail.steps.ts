@@ -631,11 +631,10 @@ Then('the list shows the parent filter for the disposable ticket and exactly its
 
 // As text: no element inside the heading, and nothing the title carries ran.
 Then('the page heading shows the whole title of the disposable ticket as text, also on hover', async ({ page }) => {
-  const { identifier, title } = subject(page);
-  const headline = `${identifier} · ${title}`;
+  const { title } = subject(page);
   const heading = page.getByRole('heading', { level: 1 });
-  await expect(heading).toHaveText(headline);
-  await expect(heading).toHaveAttribute('title', headline);
+  await expect(heading).toHaveText(title);
+  await expect(heading).toHaveAttribute('title', title);
   await expect(heading.locator('*')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __bbXss?: number }).__bbXss)).toBeUndefined();
 });

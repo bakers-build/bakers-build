@@ -49,6 +49,7 @@ import {
   BORDER,
   DIM,
   FOREGROUND,
+  FOREGROUND_ACTIVE,
   FOREGROUND_HIGHLIGHT,
   ITALIC,
   paragraphNode,
@@ -249,6 +250,8 @@ export interface HeadlineMarkdownProps {
    */
   headlineId?: string;
   onMouseDown?: () => void;
+  /** The headline of the selected entry paints in the active colour. */
+  selected?: boolean;
 }
 
 /** A `* headline` row above an indented body. */
@@ -261,6 +264,7 @@ export const HeadlineMarkdown = ({
   paddingLeft = 1,
   headlineId,
   onMouseDown,
+  selected = false,
 }: HeadlineMarkdownProps): VNode => {
   const row = headlineId ?? `${id}-headline`;
   return h(
@@ -278,7 +282,7 @@ export const HeadlineMarkdown = ({
       paragraphNode({
         id: `${row}-text`,
         runs: [plainRun(`${marker} ${headline}`)],
-        fg: FOREGROUND,
+        fg: selected ? FOREGROUND_ACTIVE : FOREGROUND,
         width: '100%',
         flexShrink: 0,
         onMouseDown,

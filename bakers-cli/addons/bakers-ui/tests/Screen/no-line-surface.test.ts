@@ -48,7 +48,8 @@ describe('the boundary is a renderable tree (BB-340 A1)', () => {
     // The Machines root tab, 26 → 27.
     // The machine detail scope (Overview, Conductors), 27 → 29.
     // The conductor edit form, 29 → 30.
-    expect(screens).toHaveLength(30);
+    // The ticket page took Planning and History in, as the web page does, 30 → 28.
+    expect(screens).toHaveLength(28);
   });
 
   for (const screen of screens) {
