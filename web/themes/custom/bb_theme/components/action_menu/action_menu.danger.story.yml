@@ -1,0 +1,13 @@
+component: bb_theme:action_menu
+name: Danger item
+props:
+  label: More actions for BAKERS-463
+  open: true
+  items:
+    - label: Freeze ticket
+      url: '#'
+    - label: More settings
+      url: '#'
+    - label: Cancel ticket
+      url: '#'
+      tone: danger

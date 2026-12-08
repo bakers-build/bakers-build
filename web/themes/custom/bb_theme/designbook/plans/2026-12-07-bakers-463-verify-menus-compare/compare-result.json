@@ -1,0 +1,1110 @@
+{
+ "issues": [
+  {
+   "id": "H1",
+   "severity": "minor",
+   "description": "Edit and '\u2026' render as small ~28px buttons on the title row (y\u224862\u201390); reference has 40px outlined buttons top-aligned with the breadcrumb (y\u224828\u201370), Edit with pencil at 15px.",
+   "file_hint": "components/page_header actions + components/button size",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-header",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "H2",
+   "severity": "minor",
+   "description": "Header is tighter and smaller: breadcrumb at y=26 (ref y=38), tab labels 13px (ref ~15px, count faint after a gap), header block 165px tall (ref 185px).",
+   "file_hint": "components/page_header, components/tabs",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-header",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "MM2",
+   "severity": "minor",
+   "description": "With the menu open the '\u2026' trigger shows no pressed state; reference fills the trigger (surface background) while open.",
+   "file_hint": "components/action_menu trigger open state",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-header",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3552 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-header",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "M1",
+   "severity": "major",
+   "description": "Column grid differs: main column 816px (x256\u20131072) and inspector 318px (x1097\u20131415); reference main 680px (x264\u2013944), gutter ~120px, inspector card 342px (x1065\u20131407).",
+   "file_hint": "components/canvas main/aside widths (base scene layout)",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M2",
+   "severity": "major",
+   "description": "Description renders at 13px, clamped to ~515px wide with the third paragraph cut ('\u2026including lon\u2026'); reference body 16px at the full 680px column, three wrapped paragraphs, 'Show more' as an underlined link.",
+   "file_hint": "description zone in designbook/sections/tickets/tickets.section.scenes.yml + components/rich-text clamp",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M3",
+   "severity": "major",
+   "description": "Acceptance criteria is a numbered 13px <ol> with 'from qualification \u00b7 3 days ago' on its own line; reference shows the meta inline after the heading and rows 'AC1\u2026AC4' with a mono label column and 16px text.",
+   "file_hint": "acceptance comment view mode / acceptance zone (list plain with label cell)",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M4",
+   "severity": "major",
+   "description": "Documents body shows 'Sven Gruber' and a one-line 'Summary: Component scaffolding\u2026'; reference shows 'Latest spec \u00b7 Maya Lindqvist \u00b7 3 days ago' with a right-aligned 'Open full' link, then Problem Statement / Solution / Implementation Decisions sections and 'Show 3 more sections'.",
+   "file_hint": "documents zone sample in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M6",
+   "severity": "minor",
+   "description": "Section headings ~16px semibold with tighter section spacing; reference headings ~18px with ~48px between sections.",
+   "file_hint": "zone heading size",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M5",
+   "severity": "minor",
+   "description": "Runs trail step labels 13px; reference 15px semibold with 13px meta.",
+   "file_hint": "components/trail",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3601 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-main",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I1",
+   "severity": "major",
+   "description": "Property order is Assignee, Reviewers | Runner, Type, Recipe, Labels, Priority | Estimate, Spent; reference: Assignee, Reviewers | Type, Priority, Labels | Runner, Recipe | Estimate, Spent.",
+   "file_hint": "inspector property list groups in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "I2",
+   "severity": "minor",
+   "description": "Reviewer shows a \u2297 remove icon and label chips carry \u2297 and wrap to two lines; reference: reviewer with '+' only, two outlined label chips on one line then '+'.",
+   "file_hint": "components/option_picker selected_chips",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "I3",
+   "severity": "minor",
+   "description": "Avatars are initials circles (ML, JW); reference uses photo avatars.",
+   "file_hint": "sample data / components/person",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.35369999999999996 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-properties",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I4",
+   "severity": "major",
+   "description": "Links section is an uppercase 'LINKS' eyebrow with an icon before each link; reference has a 'Links' section heading like Relations and underlined text links without icons.",
+   "file_hint": "inspector links block in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-links",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3521 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-links",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I5",
+   "severity": "minor",
+   "description": "Parent 'BB-120' is plain text (reference 'BB-120 \u2304' picker), Blocked by 'None' lacks '+', Origin 'GitLab #19' not underlined as a link.",
+   "file_hint": "relations list in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-relations",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3522 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-relations",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-related",
+   "severity": "major",
+   "description": "Related renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Related  4 sub-tickets \u00b7 1 referenced  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 5031/5070/5112 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-related",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.35359999999999997 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-related",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-code",
+   "severity": "major",
+   "description": "Code renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Code  bakers/bb-142-designbook \u00b7 next  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 5031/5070/5112 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-code",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.35240000000000005 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-code",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-billing",
+   "severity": "major",
+   "description": "Billing renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Billing  Bakers Platform \u00b7 project default  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 5031/5070/5112 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-billing",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3521 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-inspector-billing",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "MM1",
+   "severity": "major",
+   "description": "Menu panel is beige (surface-2) with a flat border, 160px wide, 28px rows at 13px; reference is a white/app panel with drop shadow, ~222px wide, 36px rows at 15px. Items, divider and red 'Cancel ticket' match.",
+   "file_hint": "components/action_menu panel classes",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-menu",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3525 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-more-menu",
+   "checkKey": "ticket-detail-more-menu-menu",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "H1",
+   "severity": "minor",
+   "description": "Edit and '\u2026' render as small ~28px buttons on the title row (y\u224862\u201390); reference has 40px outlined buttons top-aligned with the breadcrumb (y\u224828\u201370), Edit with pencil at 15px.",
+   "file_hint": "components/page_header actions + components/button size",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-header",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "H2",
+   "severity": "minor",
+   "description": "Header is tighter and smaller: breadcrumb at y=26 (ref y=38), tab labels 13px (ref ~15px, count faint after a gap), header block 165px tall (ref 185px).",
+   "file_hint": "components/page_header, components/tabs",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-header",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.9138 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-header",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "M1",
+   "severity": "major",
+   "description": "Column grid differs: main column 816px (x256\u20131072) and inspector 318px (x1097\u20131415); reference main 680px (x264\u2013944), gutter ~120px, inspector card 342px (x1065\u20131407).",
+   "file_hint": "components/canvas main/aside widths (base scene layout)",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M2",
+   "severity": "major",
+   "description": "Description renders at 13px, clamped to ~515px wide with the third paragraph cut ('\u2026including lon\u2026'); reference body 16px at the full 680px column, three wrapped paragraphs, 'Show more' as an underlined link.",
+   "file_hint": "description zone in designbook/sections/tickets/tickets.section.scenes.yml + components/rich-text clamp",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M3",
+   "severity": "major",
+   "description": "Acceptance criteria is a numbered 13px <ol> with 'from qualification \u00b7 3 days ago' on its own line; reference shows the meta inline after the heading and rows 'AC1\u2026AC4' with a mono label column and 16px text.",
+   "file_hint": "acceptance comment view mode / acceptance zone (list plain with label cell)",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M4",
+   "severity": "major",
+   "description": "Documents body shows 'Sven Gruber' and a one-line 'Summary: Component scaffolding\u2026'; reference shows 'Latest spec \u00b7 Maya Lindqvist \u00b7 3 days ago' with a right-aligned 'Open full' link, then Problem Statement / Solution / Implementation Decisions sections and 'Show 3 more sections'.",
+   "file_hint": "documents zone sample in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M6",
+   "severity": "minor",
+   "description": "Section headings ~16px semibold with tighter section spacing; reference headings ~18px with ~48px between sections.",
+   "file_hint": "zone heading size",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M5",
+   "severity": "minor",
+   "description": "Runs trail step labels 13px; reference 15px semibold with 13px meta.",
+   "file_hint": "components/trail",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.909 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-main",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I1",
+   "severity": "major",
+   "description": "Property order is Assignee, Reviewers | Runner, Type, Recipe, Labels, Priority | Estimate, Spent; reference: Assignee, Reviewers | Type, Priority, Labels | Runner, Recipe | Estimate, Spent.",
+   "file_hint": "inspector property list groups in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "I2",
+   "severity": "minor",
+   "description": "Reviewer shows a \u2297 remove icon and label chips carry \u2297 and wrap to two lines; reference: reviewer with '+' only, two outlined label chips on one line then '+'.",
+   "file_hint": "components/option_picker selected_chips",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "I3",
+   "severity": "minor",
+   "description": "Avatars are initials circles (ML, JW); reference uses photo avatars.",
+   "file_hint": "sample data / components/person",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.9147 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-properties",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I4",
+   "severity": "major",
+   "description": "Links section is an uppercase 'LINKS' eyebrow with an icon before each link; reference has a 'Links' section heading like Relations and underlined text links without icons.",
+   "file_hint": "inspector links block in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-links",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.9161 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-links",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I5",
+   "severity": "minor",
+   "description": "Parent 'BB-120' is plain text (reference 'BB-120 \u2304' picker), Blocked by 'None' lacks '+', Origin 'GitLab #19' not underlined as a link.",
+   "file_hint": "relations list in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-relations",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.9162 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-relations",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-related",
+   "severity": "major",
+   "description": "Related renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Related  4 sub-tickets \u00b7 1 referenced  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 5667/5706/5748 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-related",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.9144 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-related",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-code",
+   "severity": "major",
+   "description": "Code renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Code  bakers/bb-142-designbook \u00b7 next  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 5667/5706/5748 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-code",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.9157 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-code",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-billing",
+   "severity": "major",
+   "description": "Billing renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Billing  Bakers Platform \u00b7 project default  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 5667/5706/5748 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-billing",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.9163 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-inspector-billing",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "AD1",
+   "severity": "major",
+   "description": "Dialog is 720px wide and vertically centred (top y\u2248345); reference 520px wide, top y=170.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml dialog at 5147 + components/dialog size",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-dialog",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "AD2",
+   "severity": "minor",
+   "description": "Dialog header has a bottom divider and a circled \u2297 close icon; reference has no divider under the title and a plain \u00d7 icon; tabs sit directly under the title with one rule under the tab row.",
+   "file_hint": "components/dialog header",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-dialog",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "AD3",
+   "severity": "minor",
+   "description": "'Open port' / 'Close ports' are 28px 13px buttons; reference 40px outlined buttons at 15px.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml buttons ~5174/5179 size",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-dialog",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "AD4",
+   "severity": "minor",
+   "description": "'bb-142.ddev.site:8443' is plain text; reference is an underlined link.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml text ~5195",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-dialog",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "AD5",
+   "severity": "minor",
+   "description": "CAPTURE LIMIT: the isolated dialog capture shows only an empty fragment (fixed-position dialog); dialog judged from the same-revision full-scene capture a14e4f82a5cc436e/6a82326eda124510.",
+   "file_hint": "no design fix; capture method",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-dialog",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.9166 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1345 reference scene (height drift 0.331).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-addons-dialog",
+   "checkKey": "ticket-detail-addons-dialog-dialog",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "H1",
+   "severity": "minor",
+   "description": "Edit and '\u2026' render as small ~28px buttons on the title row (y\u224862\u201390); reference has 40px outlined buttons top-aligned with the breadcrumb (y\u224828\u201370), Edit with pencil at 15px.",
+   "file_hint": "components/page_header actions + components/button size",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-header",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "H2",
+   "severity": "minor",
+   "description": "Header is tighter and smaller: breadcrumb at y=26 (ref y=38), tab labels 13px (ref ~15px, count faint after a gap), header block 165px tall (ref 185px).",
+   "file_hint": "components/page_header, components/tabs",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-header",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.461 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1607 reference scene (height drift 0.44).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-header",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "M1",
+   "severity": "major",
+   "description": "Column grid differs: main column 816px (x256\u20131072) and inspector 318px (x1097\u20131415); reference main 680px (x264\u2013944), gutter ~120px, inspector card 342px (x1065\u20131407).",
+   "file_hint": "components/canvas main/aside widths (base scene layout)",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M2",
+   "severity": "major",
+   "description": "Description renders at 13px, clamped to ~515px wide with the third paragraph cut ('\u2026including lon\u2026'); reference body 16px at the full 680px column, three wrapped paragraphs, 'Show more' as an underlined link.",
+   "file_hint": "description zone in designbook/sections/tickets/tickets.section.scenes.yml + components/rich-text clamp",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M3",
+   "severity": "major",
+   "description": "Acceptance criteria is a numbered 13px <ol> with 'from qualification \u00b7 3 days ago' on its own line; reference shows the meta inline after the heading and rows 'AC1\u2026AC4' with a mono label column and 16px text.",
+   "file_hint": "acceptance comment view mode / acceptance zone (list plain with label cell)",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M4",
+   "severity": "major",
+   "description": "Documents body shows 'Sven Gruber' and a one-line 'Summary: Component scaffolding\u2026'; reference shows 'Latest spec \u00b7 Maya Lindqvist \u00b7 3 days ago' with a right-aligned 'Open full' link, then Problem Statement / Solution / Implementation Decisions sections and 'Show 3 more sections'.",
+   "file_hint": "documents zone sample in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M6",
+   "severity": "minor",
+   "description": "Section headings ~16px semibold with tighter section spacing; reference headings ~18px with ~48px between sections.",
+   "file_hint": "zone heading size",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "IR1",
+   "severity": "major",
+   "description": "Review card: person row and the Accept/Reject/Open review row are centred; reference left-aligns both.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml lines 5893 and 5928 (zone align: center \u2192 start)",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "IR2",
+   "severity": "major",
+   "description": "Card title 'Review to decide' ~16px with a divider under it; reference ~20px semibold, no divider.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml ~5880 (text size section-title) + components/surface_card header rule",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "IR3",
+   "severity": "minor",
+   "description": "'submitted' badge is a filled beige pill; reference is an outlined pill.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml line 5903 badge variant",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "IR4",
+   "severity": "minor",
+   "description": "Review body 13px and Accept/Reject 28px buttons; reference body 15px, 40px buttons; 'Open review' plain text vs underlined link in reference.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml lines 5931/5936/5943",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "IR5",
+   "severity": "minor",
+   "description": "Runs trail done steps use a green check; reference uses a neutral grey check.",
+   "file_hint": "components/trail done icon tone",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.4679 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1607 reference scene (height drift 0.44).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-main",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I1",
+   "severity": "major",
+   "description": "Property order is Assignee, Reviewers | Runner, Type, Recipe, Labels, Priority | Estimate, Spent; reference: Assignee, Reviewers | Type, Priority, Labels | Runner, Recipe | Estimate, Spent.",
+   "file_hint": "inspector property list groups in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "I2",
+   "severity": "minor",
+   "description": "Reviewer shows a \u2297 remove icon and label chips carry \u2297 and wrap to two lines; reference: reviewer with '+' only, two outlined label chips on one line then '+'.",
+   "file_hint": "components/option_picker selected_chips",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "I3",
+   "severity": "minor",
+   "description": "Avatars are initials circles (ML, JW); reference uses photo avatars.",
+   "file_hint": "sample data / components/person",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.46049999999999996 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1607 reference scene (height drift 0.44).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-properties",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I4",
+   "severity": "major",
+   "description": "Links section is an uppercase 'LINKS' eyebrow with an icon before each link; reference has a 'Links' section heading like Relations and underlined text links without icons.",
+   "file_hint": "inspector links block in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-links",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.4592 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1607 reference scene (height drift 0.44).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-links",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I5",
+   "severity": "minor",
+   "description": "Parent 'BB-120' is plain text (reference 'BB-120 \u2304' picker), Blocked by 'None' lacks '+', Origin 'GitLab #19' not underlined as a link.",
+   "file_hint": "relations list in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-relations",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.4592 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1607 reference scene (height drift 0.44).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-relations",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-related",
+   "severity": "major",
+   "description": "Related renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Related  4 sub-tickets \u00b7 1 referenced  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 6316/6355/6397 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-related",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.4604 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1607 reference scene (height drift 0.44).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-related",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-code",
+   "severity": "major",
+   "description": "Code renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Code  bakers/bb-142-designbook \u00b7 next  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 6316/6355/6397 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-code",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.4594 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1607 reference scene (height drift 0.44).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-code",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-billing",
+   "severity": "major",
+   "description": "Billing renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Billing  Bakers Platform \u00b7 project default  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 6316/6355/6397 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-billing",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.45909999999999995 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1607 reference scene (height drift 0.44).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-in-review",
+   "checkKey": "ticket-detail-in-review-inspector-billing",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "H1",
+   "severity": "minor",
+   "description": "Edit and '\u2026' render as small ~28px buttons on the title row (y\u224862\u201390); reference has 40px outlined buttons top-aligned with the breadcrumb (y\u224828\u201370), Edit with pencil at 15px.",
+   "file_hint": "components/page_header actions + components/button size",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-header",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "H2",
+   "severity": "minor",
+   "description": "Header is tighter and smaller: breadcrumb at y=26 (ref y=38), tab labels 13px (ref ~15px, count faint after a gap), header block 165px tall (ref 185px).",
+   "file_hint": "components/page_header, components/tabs",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-header",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.39890000000000003 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1445 reference scene (height drift 0.377).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-header",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "M1",
+   "severity": "major",
+   "description": "Column grid differs: main column 816px (x256\u20131072) and inspector 318px (x1097\u20131415); reference main 680px (x264\u2013944), gutter ~120px, inspector card 342px (x1065\u20131407).",
+   "file_hint": "components/canvas main/aside widths (base scene layout)",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M2",
+   "severity": "major",
+   "description": "Description renders at 13px, clamped to ~515px wide with the third paragraph cut ('\u2026including lon\u2026'); reference body 16px at the full 680px column, three wrapped paragraphs, 'Show more' as an underlined link.",
+   "file_hint": "description zone in designbook/sections/tickets/tickets.section.scenes.yml + components/rich-text clamp",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M3",
+   "severity": "major",
+   "description": "Acceptance criteria is a numbered 13px <ol> with 'from qualification \u00b7 3 days ago' on its own line; reference shows the meta inline after the heading and rows 'AC1\u2026AC4' with a mono label column and 16px text.",
+   "file_hint": "acceptance comment view mode / acceptance zone (list plain with label cell)",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M4",
+   "severity": "major",
+   "description": "Documents body shows 'Sven Gruber' and a one-line 'Summary: Component scaffolding\u2026'; reference shows 'Latest spec \u00b7 Maya Lindqvist \u00b7 3 days ago' with a right-aligned 'Open full' link, then Problem Statement / Solution / Implementation Decisions sections and 'Show 3 more sections'.",
+   "file_hint": "documents zone sample in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M6",
+   "severity": "minor",
+   "description": "Section headings ~16px semibold with tighter section spacing; reference headings ~18px with ~48px between sections.",
+   "file_hint": "zone heading size",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "CL1",
+   "severity": "major",
+   "description": "Result renders three separate filled beige tiles (value on top, label under it, mono 'ticket' footnote) and drops unit and detail; reference is one bordered strip split into cells, each label on top, large value + unit ('6 runs', '1.6 M tokens'), detail line ('1 failed \u00b7 1 h 54 min', 'over 5 days', 'of 4 h estimate'). unit/detail only render with size: kpi; source: ticket renders the footnote.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml lines 6543\u20136563 (stat-tile: size kpi, drop source) + a joined strip container",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "CL2",
+   "severity": "minor",
+   "description": "No Rating tile (reference shows 'Rating 4 of 5 by Maya Lindqvist'). ACCEPTED: qualification AC1 excludes the rating.",
+   "file_hint": "accepted \u2014 no fix",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "CL3",
+   "severity": "minor",
+   "description": "A divider rule sits under the 'Result' heading; reference has none.",
+   "file_hint": "result zone heading in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "CL4",
+   "severity": "minor",
+   "description": "'MR !88' and 'BB-150' in 'Delivered with \u2026 deployed to prod with \u2026' are plain text; reference underlines both as links.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml line 6567",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "M5",
+   "severity": "minor",
+   "description": "Runs trail step labels 13px; reference 15px semibold with 13px meta.",
+   "file_hint": "components/trail",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-main",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.4043 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1445 reference scene (height drift 0.377).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-main",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I1",
+   "severity": "major",
+   "description": "Property order is Assignee, Reviewers | Runner, Type, Recipe, Labels, Priority | Estimate, Spent; reference: Assignee, Reviewers | Type, Priority, Labels | Runner, Recipe | Estimate, Spent.",
+   "file_hint": "inspector property list groups in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "I2",
+   "severity": "minor",
+   "description": "Reviewer shows a \u2297 remove icon and label chips carry \u2297 and wrap to two lines; reference: reviewer with '+' only, two outlined label chips on one line then '+'.",
+   "file_hint": "components/option_picker selected_chips",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "I3",
+   "severity": "minor",
+   "description": "Avatars are initials circles (ML, JW); reference uses photo avatars.",
+   "file_hint": "sample data / components/person",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "CL5",
+   "severity": "major",
+   "description": "Closed inspector is not read-only: pickers keep border + chevron, reviewer \u2297, labels \u2297 and '+' \u2014 PNG byte-identical to the editable scenes. chevron: false is ignored by the inline option_picker ('inline always has one'). Reference: plain text values, no chevrons, no \u2297/+.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml closed inspector (~6650\u20136850): use list-cell kind: text instead of kind: picker",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-properties",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3983 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1445 reference scene (height drift 0.377).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-properties",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I4",
+   "severity": "major",
+   "description": "Links section is an uppercase 'LINKS' eyebrow with an icon before each link; reference has a 'Links' section heading like Relations and underlined text links without icons.",
+   "file_hint": "inspector links block in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-links",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3969 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1445 reference scene (height drift 0.377).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-links",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I5",
+   "severity": "minor",
+   "description": "Parent 'BB-120' is plain text (reference 'BB-120 \u2304' picker), Blocked by 'None' lacks '+', Origin 'GitLab #19' not underlined as a link. (Closed reference shows them read-only: no \u2304 and no +, so only the Origin link applies.)",
+   "file_hint": "relations list in designbook/sections/tickets/tickets.section.scenes.yml",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-relations",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3969 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1445 reference scene (height drift 0.377).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-relations",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-related",
+   "severity": "major",
+   "description": "Related renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Related  4 sub-tickets \u00b7 1 referenced  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 6924/6963/7005 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-related",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3982 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1445 reference scene (height drift 0.377).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-related",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-code",
+   "severity": "major",
+   "description": "Code renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Code  bakers/bb-142-designbook \u00b7 next  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 6924/6963/7005 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-code",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3972 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1445 reference scene (height drift 0.377).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-code",
+   "check": "pixel",
+   "source": "compare-images"
+  },
+  {
+   "id": "I6-billing",
+   "severity": "major",
+   "description": "Billing renders as an expanded <details> (chevron-down + full rows); reference shows one collapsed row 'Billing  Bakers Platform \u00b7 project default  \u203a' with a faint summary and chevron-right, rules between rows.",
+   "file_hint": "designbook/sections/tickets/tickets.section.scenes.yml details open: true at 6924/6963/7005 \u2192 collapsed + summary text",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-billing",
+   "check": "visual",
+   "source": "design-verify bakers-463-verify-menus-compare"
+  },
+  {
+   "id": "DIM",
+   "severity": "minor",
+   "description": "Measured pixel diff 0.3968 (critical) is dominated by framing: isolated 1440x900 region vs full 1440x1445 reference scene (height drift 0.377).",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "ticket-detail-closed-inspector-billing",
+   "check": "pixel",
+   "source": "compare-images"
+  }
+ ]
+}
