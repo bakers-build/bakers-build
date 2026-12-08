@@ -237,11 +237,6 @@ display:
                     main:
                       sources:
                         -
-                          source_id: block
-                          source:
-                            plugin_id: system_messages_block
-                          node_id: bb_terms_labels_messages
-                        -
                           source_id: view_header
                           source: {  }
                           node_id: bb_terms_labels_header
@@ -323,11 +318,6 @@ display:
                     main:
                       sources:
                         -
-                          source_id: block
-                          source:
-                            plugin_id: system_messages_block
-                          node_id: bb_terms_recipes_messages
-                        -
                           source_id: view_header
                           source: {  }
                           node_id: bb_terms_recipes_header
@@ -408,11 +398,6 @@ display:
                   slots:
                     main:
                       sources:
-                        -
-                          source_id: block
-                          source:
-                            plugin_id: system_messages_block
-                          node_id: bb_terms_types_messages
                         -
                           source_id: view_header
                           source: {  }

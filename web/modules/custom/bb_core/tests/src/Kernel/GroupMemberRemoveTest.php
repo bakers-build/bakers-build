@@ -359,7 +359,7 @@ final class GroupMemberRemoveTest extends KernelTestBase {
 
     self::assertSame($before, $this->crewUids(), 'cancel removes nobody');
     self::assertCount(0, $page->filter('dialog[data-members-confirm]'), 'the dialog is gone');
-    self::assertSame('members-remove-' . $uid, $page->filter('form')->attr('data-members-focus'));
+    self::assertSame('members-remove-' . $uid, $page->filter('form')->attr('data-island-focus'));
   }
 
   /**

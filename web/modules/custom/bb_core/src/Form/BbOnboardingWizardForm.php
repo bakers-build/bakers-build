@@ -21,6 +21,7 @@ use Drupal\bb_core\Onboarding\FirstProjectCreator;
 use Drupal\bb_core\Onboarding\OnboardingDestination;
 use Drupal\bb_core\Profile\Profiles;
 use Drupal\bb_core\Workspace\InviteMatcher;
+use Drupal\island\Plugin\Island\Messages;
 use Drupal\user\Plugin\Validation\Constraint\UserNameUnique;
 use Drupal\user\UserDataInterface;
 use Drupal\user\UserInterface;
@@ -232,7 +233,7 @@ final class BbOnboardingWizardForm extends FormBase {
 
     // INSIDE THE FRAGMENT: the swap selects this form, so a validation error
     // printed by the page's messages block would never reach the reader.
-    $form['messages'] = ['#type' => 'status_messages'];
+    $form['messages'] = Messages::errors();
 
     // The container carries no classes: the presenter unwraps it into the gate
     // form frame, which spaces its children.
