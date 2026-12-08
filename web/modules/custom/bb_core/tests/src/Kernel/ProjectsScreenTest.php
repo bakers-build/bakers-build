@@ -192,10 +192,13 @@ final class ProjectsScreenTest extends KernelTestBase {
       self::assertFalse((bool) ($general['autosubmit_exclude_textfield'] ?? TRUE), "$view_id must autosubmit its text field.");
 
       $ids = $this->listingContentSourceIds($view_id);
-      // Status messages lead, then the search-and-sort toolbar before the
-      // rows; the exposed form it binds to follows, holding only hidden parts.
+      // The search-and-sort toolbar leads. Projects puts its exposed form
+      // (the Group and Team pills) in a filter row below it, above the rows;
+      // groups, without pills, keep it last, holding only hidden parts.
       self::assertSame(
-        ['block', 'component', 'view_rows', 'view_pager', 'view_exposed'],
+        $view_id === 'projects'
+          ? ['component', 'component', 'view_rows', 'view_pager']
+          : ['component', 'view_rows', 'view_pager', 'view_exposed'],
         $ids,
         "$view_id must place the search toolbar before the rows.",
       );

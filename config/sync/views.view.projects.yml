@@ -768,6 +768,57 @@ display:
                                                   node_id: projects_workspace_list_search
                                       node_id: projects_workspace_list_toolbar
                                     -
+                                      source_id: component
+                                      source:
+                                        component:
+                                          component_id: 'bb_theme:filters'
+                                          variant_id: null
+                                          props:
+                                            layout:
+                                              source_id: select
+                                              source:
+                                                value: toolbar
+                                            label:
+                                              source_id: textfield
+                                              source:
+                                                value: 'Project filters'
+                                            active_count:
+                                              source_id: bb_view_filter_count
+                                              source: {  }
+                                          slots:
+                                            controls:
+                                              sources:
+                                                -
+                                                  source_id: view_exposed
+                                                  source: {  }
+                                                  node_id: projects_list_exposed
+                                            actions:
+                                              sources:
+                                                -
+                                                  source_id: component
+                                                  source:
+                                                    component:
+                                                      component_id: 'bb_theme:text'
+                                                      variant_id: null
+                                                      props:
+                                                        text:
+                                                          source_id: bb_view_total
+                                                          source: {  }
+                                                        as:
+                                                          source_id: select
+                                                          source:
+                                                            value: span
+                                                        size:
+                                                          source_id: select
+                                                          source:
+                                                            value: meta
+                                                        tone:
+                                                          source_id: select
+                                                          source:
+                                                            value: light
+                                                  node_id: projects_list_total
+                                      node_id: projects_list_filters
+                                    -
                                       source_id: view_rows
                                       source: {  }
                                       node_id: projects_list_rows
@@ -775,10 +826,6 @@ display:
                                       source_id: view_pager
                                       source: {  }
                                       node_id: projects_list_pager
-                                    -
-                                      source_id: view_exposed
-                                      source: {  }
-                                      node_id: projects_list_exposed
                           node_id: projects_list_zone
               node_id: projects_workspace_list_canvas
       path: _workspace/%bb_workspace/projects
