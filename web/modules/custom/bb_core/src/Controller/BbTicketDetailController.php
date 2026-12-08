@@ -8,7 +8,6 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Ticket\TicketInterventions;
 use Symfony\Component\HttpFoundation\Request;
-use Drupal\bb_core\Plugin\UiPatterns\Source\BbTicketDetailHeaderSource;
 
 /**
  * Supplies the document title for the canonical ticket entity view.
@@ -19,7 +18,7 @@ final class BbTicketDetailController extends ControllerBase {
    * Returns the browser-tab title; the display owns visible composition.
    */
   public function title(BbTicketInterface $bb_ticket): string {
-    return BbTicketDetailHeaderSource::headline($bb_ticket);
+    return $bb_ticket->getTitle();
   }
 
   /**
