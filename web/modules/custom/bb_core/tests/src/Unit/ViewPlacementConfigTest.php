@@ -34,7 +34,9 @@ final class ViewPlacementConfigTest extends UnitTestCase {
     return [
       'ticket reviews' => ['bb_ticket.bb_ticket.full', 'ticket_comments', 'reviews', 'bb_comment', 'review_entry'],
       'ticket deployments' => ['bb_ticket.bb_ticket.full', 'ticket_relations', 'deployments', 'bb_ticket', 'chip'],
-      'run latest summary' => ['bb_run.bb_run.full', 'ticket_comments', 'run_latest_summary', 'bb_comment', 'teaser'],
+      'run latest summary' => [
+        'bb_run.bb_run.full', 'ticket_comments', 'run_latest_summary', 'bb_comment', 'summary_band',
+      ],
       'comment previous' => [
         'bb_comment.bb_comment.full', 'ticket_comments', 'previous', 'bb_comment', 'context_previous',
       ],

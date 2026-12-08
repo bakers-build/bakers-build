@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
+use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Menu\LocalActionManagerInterface;
@@ -127,7 +128,7 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
    */
   private function localActionItems(CacheableMetadata $cache): array {
     // Their route parameters come from the current route.
-    if ($this->routeMatch->getRouteName() !== 'entity.bb_ticket.canonical') {
+    if (!in_array($this->routeMatch->getRouteName(), BbTicketDetailController::PAGE_ROUTES, TRUE)) {
       return [];
     }
     $links = $this->localActions->getActionsForRoute('entity.bb_ticket.canonical');
@@ -224,7 +225,7 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
     catch (\Exception) {
       $entity = NULL;
     }
-    if (!$entity instanceof BbTicketInterface && $this->routeMatch->getRouteName() === 'entity.bb_ticket.canonical') {
+    if (!$entity instanceof BbTicketInterface && in_array($this->routeMatch->getRouteName(), BbTicketDetailController::PAGE_ROUTES, TRUE)) {
       $entity = $this->routeMatch->getParameter('bb_ticket');
     }
     return $entity instanceof BbTicketInterface ? $entity : NULL;

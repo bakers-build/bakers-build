@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbCommentInterface;
-use Drupal\bb_core\Form\BbContentEntityFormBase;
 use Drupal\bb_core\Routing\BbCommentRouteProvider;
 use Drupal\bb_core\Time\BbDate;
 use Drupal\ui_patterns\Attribute\Source;
@@ -25,7 +25,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Source(
   id: 'bb_comment_teaser',
   label: new TranslatableMarkup('[bakers.build] Comment teaser'),
-  description: new TranslatableMarkup('Compact comment event and its canonical link.'),
+  description: new TranslatableMarkup('Compact comment event that leads to the comment page.'),
   prop_types: ['slot'],
   context_definitions: [
     'entity' => new EntityContextDefinition('entity:bb_comment', label: new TranslatableMarkup('Comment'), required: TRUE),
@@ -50,6 +50,26 @@ final class BbCommentTeaserSource extends SourcePluginBase implements ContainerF
   /**
    * {@inheritdoc}
    */
+  public function defaultSettings(): array {
+    return ['summary_band' => FALSE];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function settingsForm(array $form, FormStateInterface $form_state): array {
+    $form['summary_band'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Summary band'),
+      '#description' => $this->t('A summary as two clamped lines with the author beside them.'),
+      '#default_value' => (bool) $this->getSetting('summary_band'),
+    ];
+    return $form;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getPropValue(): mixed {
     $comment = $this->comment();
     if ($comment === NULL || $comment->isNew() || !$comment->access('view')) {
@@ -63,9 +83,13 @@ final class BbCommentTeaserSource extends SourcePluginBase implements ContainerF
       'tag' => $type !== 'comment' ? $type : '',
       'body' => $comment->get('body')->processed,
     ], static fn (mixed $value): bool => $value !== '' && $value !== NULL);
-    // A summary heads the ticket's summary band, which must stay compact.
-    if ($type === 'summary') {
+    // The summary band shows a summary compact; every list shows it whole.
+    if ($type === 'summary' && $this->getSetting('summary_band')) {
       $props += ['clamp' => TRUE, 'clamp_lines' => 2, 'lead_inline' => TRUE];
+    }
+    if (!$this->getSetting('summary_band')) {
+      // A list of comments draws each entry plain, as the design does.
+      $props['plain'] = TRUE;
     }
     $time = $this->date->time($comment->getCreatedTime());
     $props += [
@@ -73,34 +97,21 @@ final class BbCommentTeaserSource extends SourcePluginBase implements ContainerF
       'datetime' => $time['#props']['datetime'],
       'timestamp_title' => $time['#props']['title'],
     ];
-    $links = [
-      [
-        'url' => $comment->toUrl()->toString(),
-        'title' => BbCommentRouteProvider::title($comment),
-        'target' => '_self',
-      ],
+    // The entry itself leads to the comment page.
+    $props += [
+      'url' => $comment->toUrl()->toString(),
+      'url_label' => BbCommentRouteProvider::title($comment),
     ];
-    $delete = $comment->access('delete', NULL, TRUE);
     $build = [
       'event' => [
         '#type' => 'component',
         '#component' => 'bb_theme:event',
         '#props' => $props,
       ],
-      'canonical' => [
-        '#type' => 'component',
-        '#component' => 'bb_theme:link-group',
-        '#props' => [
-          'label' => (string) $this->t('Comment'),
-          'links' => $links,
-        ],
-      ],
-    ] + ($delete->isAllowed() ? BbContentEntityFormBase::deleteAction($comment) : []);
+    ];
     CacheableMetadata::createFromRenderArray($build)
       ->addCacheableDependency($comment)
-      ->addCacheableDependency($delete)
-      // The Delete dialog closes back to the screen it was opened over.
-      ->addCacheContexts(['user', 'url.path', 'url.query_args'])
+      ->addCacheContexts(['user'])
       ->merge(CacheableMetadata::createFromRenderArray($time))
       ->applyTo($build);
     return $build;

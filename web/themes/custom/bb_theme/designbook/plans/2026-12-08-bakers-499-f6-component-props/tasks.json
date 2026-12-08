@@ -1,0 +1,935 @@
+{
+  "composition": {
+    "components": [
+      {
+        "id": "bb_theme:tab",
+        "contract": {
+          "component": "tab",
+          "group": "navigation",
+          "props": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "title": "Label",
+                "description": "Link text, used when no `link` slot is given."
+              },
+              "url": {
+                "type": "string",
+                "title": "URL",
+                "description": "Destination, used when no `link` slot is given."
+              },
+              "active": {
+                "type": "boolean",
+                "title": "Active",
+                "description": "The current place; rendered as aria-current=page.",
+                "default": false
+              },
+              "count": {
+                "type": "string",
+                "title": "Count",
+                "description": "A number after the label, set apart from it, such as the comments of a ticket. Absent or empty shows the label alone."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "slots": {
+            "link": {
+              "description": "A ready link render element (Drupal's local-task link), printed whole with the tab classes added.",
+              "required": false
+            }
+          },
+          "description": "One destination of `tabs`: a lightweight text link with a thin underline on the current place. The single owner of the tab link look; Drupal's local-task presenter passes its link render element through the `link` slot."
+        },
+        "source": "/var/www/html/web/themes/custom/bb_theme/components/tab/tab.component.yml",
+        "hash": "4d5b9a8cc44929d6917a6b121035bf8119444c29a07ab2810f6094720b2e6e1a"
+      },
+      {
+        "id": "bb_theme:segmented_control",
+        "contract": {
+          "component": "segmented_control",
+          "group": "action",
+          "props": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "title": "Accessible name",
+                "description": "aria-label for the segmented control group (e.g. Closed rows)."
+              },
+              "state": {
+                "type": "string",
+                "title": "Alpine state key",
+                "description": "Ancestor Alpine data key for in-page buttons. When set, items with `value` render as buttons that assign this key."
+              },
+              "items": {
+                "type": "array",
+                "title": "Positions",
+                "description": "Ordered mutually exclusive positions. Link filters set url and exactly one active true. In-page filters set value and the sibling `state` prop.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "title": "Label",
+                      "description": "Position text."
+                    },
+                    "url": {
+                      "type": "string",
+                      "title": "URL"
+                    },
+                    "value": {
+                      "type": "string",
+                      "title": "Value",
+                      "description": "In-page filter value assigned to `state` on click."
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "title": "Active",
+                      "description": "Selected link position; rendered as aria-current=page."
+                    },
+                    "count": {
+                      "type": "integer",
+                      "title": "Count",
+                      "description": "How many rows the position holds, set apart from the label."
+                    }
+                  },
+                  "required": [
+                    "label"
+                  ]
+                }
+              },
+              "initial": {
+                "type": "string",
+                "title": "Initial value",
+                "description": "In-page filter only: the value selected first. When set, the control holds `state` in its own Alpine scope instead of reading it from an ancestor."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "slots": {},
+          "description": "A horizontal group of mutually exclusive positions. List filters are links, exactly one active and marked aria-current=\"page\". In-page filters pass items[].value plus `state` (an ancestor Alpine key) and render buttons with aria-pressed. It is not page navigation and not an entity tab — that is `tabs`, bound to `page_header`'s `tabs` slot, which switches the subject of an entity page."
+        },
+        "source": "/var/www/html/web/themes/custom/bb_theme/components/segmented_control/segmented_control.component.yml",
+        "hash": "5421e9b9e87597c205f9ab5cfbd77577d9cd911d92c3f92306f43d1be5a99c19"
+      },
+      {
+        "id": "bb_theme:event",
+        "contract": {
+          "component": "event",
+          "group": "data_display",
+          "props": {
+            "type": "object",
+            "properties": {
+              "author_name": {
+                "type": "string",
+                "title": "Author name"
+              },
+              "author_initials": {
+                "type": "string",
+                "title": "Author initials"
+              },
+              "author_color": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "attention",
+                  "unassigned",
+                  "lease",
+                  "offline"
+                ],
+                "title": "Author avatar colour key"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "agent",
+                  "human"
+                ],
+                "title": "Author role tag"
+              },
+              "tag": {
+                "type": "string",
+                "title": "Tag — free text; drives the typed accent when it is a known value, otherwise renders with the neutral accent. Absent renders no tag."
+              },
+              "timestamp": {
+                "type": "string",
+                "title": "Posted-at label",
+                "description": "The readable label from `BbDate`."
+              },
+              "body": {
+                "type": "string",
+                "title": "Rendered body markup; absent when the structured lead is used"
+              },
+              "subject_label": {
+                "type": "string",
+                "title": "Subject label, shown first and linked when subject_url is set"
+              },
+              "subject_url": {
+                "type": "string",
+                "title": "Subject URL"
+              },
+              "statement": {
+                "type": "string",
+                "title": "What happened, after the subject"
+              },
+              "facts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Secondary facts, joined by middots"
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "title": "Links after the facts"
+              },
+              "detail": {
+                "type": "string",
+                "title": "One preformatted line, e.g. an error"
+              },
+              "datetime": {
+                "type": "string",
+                "title": "Posted-at ISO 8601 stamp"
+              },
+              "timestamp_title": {
+                "type": "string",
+                "title": "Posted-at full date and time, shown on hover"
+              },
+              "clamp": {
+                "type": "boolean",
+                "default": false,
+                "title": "Clamp a long body",
+                "description": "Passed to the body's `rich-text`: a long prose body is clamped with a `Show more` toggle. The summary band's latest summary sets it so the band stays compact; feeds keep the full entry."
+              },
+              "clamp_lines": {
+                "type": "integer",
+                "enum": [
+                  2,
+                  5
+                ],
+                "default": 5,
+                "title": "Clamped lines",
+                "description": "Lines a clamped body shows, passed to `rich-text`. Ignored unless `clamp` is true."
+              },
+              "lead_inline": {
+                "type": "boolean",
+                "default": false,
+                "title": "Lead beside the body",
+                "description": "From `lg` up the author, tag and time sit at the left of the body instead of above it, and the entry drops its vertical padding, so a clamped two-line body is the whole entry's height. The summary band's latest summary sets it; feeds keep the stacked entry."
+              },
+              "plain": {
+                "type": "boolean",
+                "default": false,
+                "title": "Plain list entry",
+                "description": "A comment list entry as the design draws it: no kind rail, the avatar at the top, the kind as an outlined badge and the time right after the author. Other feeds keep the railed entry."
+              },
+              "url": {
+                "type": "string",
+                "title": "Entry URL",
+                "description": "Where the entry leads, such as the comment page. The whole entry becomes the link; links inside the body stay their own targets."
+              },
+              "url_label": {
+                "type": "string",
+                "title": "Entry link name",
+                "description": "The accessible name of the entry link, e.g. \"Open spec comment\"."
+              },
+              "compact": {
+                "type": "boolean",
+                "default": false,
+                "title": "Compact row",
+                "description": "One 36 px line for the project Overview: a 24 px avatar and who, what, ticket, detail and when in fixed columns; no tag, no role badge, no rich body. Only the project Overview passes it; every other activity feed keeps the full entry."
+              }
+            },
+            "required": [
+              "author_name",
+              "author_initials"
+            ],
+            "additionalProperties": false
+          },
+          "slots": {},
+          "description": "One entry of an activity timeline: who, an optional tag, when, and a rich body. Read-only.\n\nIT KNOWS NOTHING ABOUT WHAT PRODUCED IT, and that is the whole of this contract. It used to be a comment renderer, and the shape it drew was never a comment's: a person, a tag, a timestamp and a prose body describe a run's handoff, a deployment note and a review remark just as exactly. The entity knowledge went back to the mapping, which is the layer that knows which field is the author and which is the body, and the component then serves every one of those without a second copy of itself.\n\nTHE TAG IS A FREE STRING AND NOT AN ENUM. It was an enum over one entity's type field, which is two defects in one: a display component had a list of another layer's permitted values, and the list could only ever be BEHIND them. The failure that produces is the worst kind — measured on a running site, the display_builder render path does not reject an out-of-enum value, it silently drops the prop, and a handoff of a new kind is then displayed as an ordinary untagged entry with nothing signalling it. So the tag is whatever the caller passes: a KNOWN value takes its own accent, anything else renders with the neutral one, and an ABSENT tag renders no tag at all.\n\nTHAT AN UNTAGGED ENTRY IS UNTAGGED IS THE CALLER'S KNOWLEDGE. A source whose type field has a default meaning \"no particular kind\" passes no tag, rather than passing that default here for this component to recognise — which is what the deleted `comment` branch of the accent map was, an entity's default value hard-coded into a display.\n\nTHE BODY IS A SLOT-LESS PROP CARRYING PROCESSED MARKUP, and the prose treatment is not here: `rich-text` owns it, so this body and a description elsewhere in the theme agree by construction. Two facts about that format matter to whoever fills it — the format is GitHub-flavoured Markdown and STRIPS RAW HTML, so a body authored as HTML renders empty, and a pipe table arrives as a real table, which `rich-text` styles and lets scroll inside itself.\n\nA STRUCTURED LEAD IS THE OTHER WAY TO FILL THE ENTRY. A caller that knows facts rather than prose passes a subject (label, optional URL), a statement, plain `facts`, `links` and one preformatted `detail` line; the template lays them out and the same `rich-text` treatment styles them. `body` wins when both arrive. PHONE TOUCH DELTA (AC-15): below md, the subject identifier link is at least the `touch` height (44px); md and up are unchanged."
+        },
+        "source": "/var/www/html/web/themes/custom/bb_theme/components/event/event.component.yml",
+        "hash": "3f6ba95a2f349171f460651792abbcb3a56088735a826ba619ad73dc1305defd"
+      }
+    ],
+    "mappings": [],
+    "samples": [],
+    "scenes": [],
+    "data_model": {}
+  },
+  "tasks": [
+    {
+      "step": "write-component",
+      "task": "write-component",
+      "title": "event: compact row without subject drops the empty ticket column",
+      "params": {
+        "component": {
+          "component": "event",
+          "group": "data_display",
+          "props": {
+            "type": "object",
+            "properties": {
+              "author_name": {
+                "type": "string",
+                "title": "Author name"
+              },
+              "author_initials": {
+                "type": "string",
+                "title": "Author initials"
+              },
+              "author_color": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "attention",
+                  "unassigned",
+                  "lease",
+                  "offline"
+                ],
+                "title": "Author avatar colour key"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "agent",
+                  "human"
+                ],
+                "title": "Author role tag"
+              },
+              "tag": {
+                "type": "string",
+                "title": "Tag — free text; drives the typed accent when it is a known value, otherwise renders with the neutral accent. Absent renders no tag."
+              },
+              "timestamp": {
+                "type": "string",
+                "title": "Posted-at label",
+                "description": "The readable label from `BbDate`."
+              },
+              "body": {
+                "type": "string",
+                "title": "Rendered body markup; absent when the structured lead is used"
+              },
+              "subject_label": {
+                "type": "string",
+                "title": "Subject label, shown first and linked when subject_url is set"
+              },
+              "subject_url": {
+                "type": "string",
+                "title": "Subject URL"
+              },
+              "statement": {
+                "type": "string",
+                "title": "What happened, after the subject"
+              },
+              "facts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Secondary facts, joined by middots"
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "title": "Links after the facts"
+              },
+              "detail": {
+                "type": "string",
+                "title": "One preformatted line, e.g. an error"
+              },
+              "datetime": {
+                "type": "string",
+                "title": "Posted-at ISO 8601 stamp"
+              },
+              "timestamp_title": {
+                "type": "string",
+                "title": "Posted-at full date and time, shown on hover"
+              },
+              "clamp": {
+                "type": "boolean",
+                "default": false,
+                "title": "Clamp a long body",
+                "description": "Passed to the body's `rich-text`: a long prose body is clamped with a `Show more` toggle. The summary band's latest summary sets it so the band stays compact; feeds keep the full entry."
+              },
+              "clamp_lines": {
+                "type": "integer",
+                "enum": [
+                  2,
+                  5
+                ],
+                "default": 5,
+                "title": "Clamped lines",
+                "description": "Lines a clamped body shows, passed to `rich-text`. Ignored unless `clamp` is true."
+              },
+              "lead_inline": {
+                "type": "boolean",
+                "default": false,
+                "title": "Lead beside the body",
+                "description": "From `lg` up the author, tag and time sit at the left of the body instead of above it, and the entry drops its vertical padding, so a clamped two-line body is the whole entry's height. The summary band's latest summary sets it; feeds keep the stacked entry."
+              },
+              "plain": {
+                "type": "boolean",
+                "default": false,
+                "title": "Plain list entry",
+                "description": "A comment list entry as the design draws it: no kind rail, the avatar at the top, the kind as an outlined badge and the time right after the author. Other feeds keep the railed entry."
+              },
+              "url": {
+                "type": "string",
+                "title": "Entry URL",
+                "description": "Where the entry leads, such as the comment page. The whole entry becomes the link; links inside the body stay their own targets."
+              },
+              "url_label": {
+                "type": "string",
+                "title": "Entry link name",
+                "description": "The accessible name of the entry link, e.g. \"Open spec comment\"."
+              },
+              "compact": {
+                "type": "boolean",
+                "default": false,
+                "title": "Compact row",
+                "description": "One 36 px line for the project Overview: a 24 px avatar and who, what, ticket, detail and when in fixed columns; no tag, no role badge, no rich body. Only the project Overview passes it; every other activity feed keeps the full entry."
+              }
+            },
+            "required": [
+              "author_name",
+              "author_initials"
+            ],
+            "additionalProperties": false
+          },
+          "slots": {},
+          "description": "One entry of an activity timeline: who, an optional tag, when, and a rich body. Read-only.\n\nIT KNOWS NOTHING ABOUT WHAT PRODUCED IT, and that is the whole of this contract. It used to be a comment renderer, and the shape it drew was never a comment's: a person, a tag, a timestamp and a prose body describe a run's handoff, a deployment note and a review remark just as exactly. The entity knowledge went back to the mapping, which is the layer that knows which field is the author and which is the body, and the component then serves every one of those without a second copy of itself.\n\nTHE TAG IS A FREE STRING AND NOT AN ENUM. It was an enum over one entity's type field, which is two defects in one: a display component had a list of another layer's permitted values, and the list could only ever be BEHIND them. The failure that produces is the worst kind — measured on a running site, the display_builder render path does not reject an out-of-enum value, it silently drops the prop, and a handoff of a new kind is then displayed as an ordinary untagged entry with nothing signalling it. So the tag is whatever the caller passes: a KNOWN value takes its own accent, anything else renders with the neutral one, and an ABSENT tag renders no tag at all.\n\nTHAT AN UNTAGGED ENTRY IS UNTAGGED IS THE CALLER'S KNOWLEDGE. A source whose type field has a default meaning \"no particular kind\" passes no tag, rather than passing that default here for this component to recognise — which is what the deleted `comment` branch of the accent map was, an entity's default value hard-coded into a display.\n\nTHE BODY IS A SLOT-LESS PROP CARRYING PROCESSED MARKUP, and the prose treatment is not here: `rich-text` owns it, so this body and a description elsewhere in the theme agree by construction. Two facts about that format matter to whoever fills it — the format is GitHub-flavoured Markdown and STRIPS RAW HTML, so a body authored as HTML renders empty, and a pipe table arrives as a real table, which `rich-text` styles and lets scroll inside itself.\n\nA STRUCTURED LEAD IS THE OTHER WAY TO FILL THE ENTRY. A caller that knows facts rather than prose passes a subject (label, optional URL), a statement, plain `facts`, `links` and one preformatted `detail` line; the template lays them out and the same `rich-text` treatment styles them. `body` wins when both arrive. PHONE TOUCH DELTA (AC-15): below md, the subject identifier link is at least the `touch` height (44px); md and up are unchanged."
+        }
+      }
+    },
+    {
+      "step": "write-component",
+      "task": "create-variant-story",
+      "title": "tab counted",
+      "params": {
+        "component": {
+          "component": "tab",
+          "group": "navigation",
+          "props": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "title": "Label",
+                "description": "Link text, used when no `link` slot is given."
+              },
+              "url": {
+                "type": "string",
+                "title": "URL",
+                "description": "Destination, used when no `link` slot is given."
+              },
+              "active": {
+                "type": "boolean",
+                "title": "Active",
+                "description": "The current place; rendered as aria-current=page.",
+                "default": false
+              },
+              "count": {
+                "type": "string",
+                "title": "Count",
+                "description": "A number after the label, set apart from it, such as the comments of a ticket. Absent or empty shows the label alone."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "slots": {
+            "link": {
+              "description": "A ready link render element (Drupal's local-task link), printed whole with the tab classes added.",
+              "required": false
+            }
+          },
+          "description": "One destination of `tabs`: a lightweight text link with a thin underline on the current place. The single owner of the tab link look; Drupal's local-task presenter passes its link render element through the `link` slot."
+        },
+        "variant": {
+          "id": "counted",
+          "title": "Counted",
+          "description": "A tab with its count set apart after the label, as the ticket tabs show \"Comments 3\"."
+        }
+      }
+    },
+    {
+      "step": "write-component",
+      "task": "create-variant-story",
+      "title": "segmented_control counted",
+      "params": {
+        "component": {
+          "component": "segmented_control",
+          "group": "action",
+          "props": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "title": "Accessible name",
+                "description": "aria-label for the segmented control group (e.g. Closed rows)."
+              },
+              "state": {
+                "type": "string",
+                "title": "Alpine state key",
+                "description": "Ancestor Alpine data key for in-page buttons. When set, items with `value` render as buttons that assign this key."
+              },
+              "items": {
+                "type": "array",
+                "title": "Positions",
+                "description": "Ordered mutually exclusive positions. Link filters set url and exactly one active true. In-page filters set value and the sibling `state` prop.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "title": "Label",
+                      "description": "Position text."
+                    },
+                    "url": {
+                      "type": "string",
+                      "title": "URL"
+                    },
+                    "value": {
+                      "type": "string",
+                      "title": "Value",
+                      "description": "In-page filter value assigned to `state` on click."
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "title": "Active",
+                      "description": "Selected link position; rendered as aria-current=page."
+                    },
+                    "count": {
+                      "type": "integer",
+                      "title": "Count",
+                      "description": "How many rows the position holds, set apart from the label."
+                    }
+                  },
+                  "required": [
+                    "label"
+                  ]
+                }
+              },
+              "initial": {
+                "type": "string",
+                "title": "Initial value",
+                "description": "In-page filter only: the value selected first. When set, the control holds `state` in its own Alpine scope instead of reading it from an ancestor."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "slots": {},
+          "description": "A horizontal group of mutually exclusive positions. List filters are links, exactly one active and marked aria-current=\"page\". In-page filters pass items[].value plus `state` (an ancestor Alpine key) and render buttons with aria-pressed. It is not page navigation and not an entity tab — that is `tabs`, bound to `page_header`'s `tabs` slot, which switches the subject of an entity page."
+        },
+        "variant": {
+          "id": "counted",
+          "title": "Counted",
+          "description": "Link positions, each with a count set apart after its label, as a ticket tab filter row."
+        }
+      }
+    },
+    {
+      "step": "write-component",
+      "task": "create-variant-story",
+      "title": "event plain",
+      "params": {
+        "component": {
+          "component": "event",
+          "group": "data_display",
+          "props": {
+            "type": "object",
+            "properties": {
+              "author_name": {
+                "type": "string",
+                "title": "Author name"
+              },
+              "author_initials": {
+                "type": "string",
+                "title": "Author initials"
+              },
+              "author_color": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "attention",
+                  "unassigned",
+                  "lease",
+                  "offline"
+                ],
+                "title": "Author avatar colour key"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "agent",
+                  "human"
+                ],
+                "title": "Author role tag"
+              },
+              "tag": {
+                "type": "string",
+                "title": "Tag — free text; drives the typed accent when it is a known value, otherwise renders with the neutral accent. Absent renders no tag."
+              },
+              "timestamp": {
+                "type": "string",
+                "title": "Posted-at label",
+                "description": "The readable label from `BbDate`."
+              },
+              "body": {
+                "type": "string",
+                "title": "Rendered body markup; absent when the structured lead is used"
+              },
+              "subject_label": {
+                "type": "string",
+                "title": "Subject label, shown first and linked when subject_url is set"
+              },
+              "subject_url": {
+                "type": "string",
+                "title": "Subject URL"
+              },
+              "statement": {
+                "type": "string",
+                "title": "What happened, after the subject"
+              },
+              "facts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Secondary facts, joined by middots"
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "title": "Links after the facts"
+              },
+              "detail": {
+                "type": "string",
+                "title": "One preformatted line, e.g. an error"
+              },
+              "datetime": {
+                "type": "string",
+                "title": "Posted-at ISO 8601 stamp"
+              },
+              "timestamp_title": {
+                "type": "string",
+                "title": "Posted-at full date and time, shown on hover"
+              },
+              "clamp": {
+                "type": "boolean",
+                "default": false,
+                "title": "Clamp a long body",
+                "description": "Passed to the body's `rich-text`: a long prose body is clamped with a `Show more` toggle. The summary band's latest summary sets it so the band stays compact; feeds keep the full entry."
+              },
+              "clamp_lines": {
+                "type": "integer",
+                "enum": [
+                  2,
+                  5
+                ],
+                "default": 5,
+                "title": "Clamped lines",
+                "description": "Lines a clamped body shows, passed to `rich-text`. Ignored unless `clamp` is true."
+              },
+              "lead_inline": {
+                "type": "boolean",
+                "default": false,
+                "title": "Lead beside the body",
+                "description": "From `lg` up the author, tag and time sit at the left of the body instead of above it, and the entry drops its vertical padding, so a clamped two-line body is the whole entry's height. The summary band's latest summary sets it; feeds keep the stacked entry."
+              },
+              "plain": {
+                "type": "boolean",
+                "default": false,
+                "title": "Plain list entry",
+                "description": "A comment list entry as the design draws it: no kind rail, the avatar at the top, the kind as an outlined badge and the time right after the author. Other feeds keep the railed entry."
+              },
+              "url": {
+                "type": "string",
+                "title": "Entry URL",
+                "description": "Where the entry leads, such as the comment page. The whole entry becomes the link; links inside the body stay their own targets."
+              },
+              "url_label": {
+                "type": "string",
+                "title": "Entry link name",
+                "description": "The accessible name of the entry link, e.g. \"Open spec comment\"."
+              },
+              "compact": {
+                "type": "boolean",
+                "default": false,
+                "title": "Compact row",
+                "description": "One 36 px line for the project Overview: a 24 px avatar and who, what, ticket, detail and when in fixed columns; no tag, no role badge, no rich body. Only the project Overview passes it; every other activity feed keeps the full entry."
+              }
+            },
+            "required": [
+              "author_name",
+              "author_initials"
+            ],
+            "additionalProperties": false
+          },
+          "slots": {},
+          "description": "One entry of an activity timeline: who, an optional tag, when, and a rich body. Read-only.\n\nIT KNOWS NOTHING ABOUT WHAT PRODUCED IT, and that is the whole of this contract. It used to be a comment renderer, and the shape it drew was never a comment's: a person, a tag, a timestamp and a prose body describe a run's handoff, a deployment note and a review remark just as exactly. The entity knowledge went back to the mapping, which is the layer that knows which field is the author and which is the body, and the component then serves every one of those without a second copy of itself.\n\nTHE TAG IS A FREE STRING AND NOT AN ENUM. It was an enum over one entity's type field, which is two defects in one: a display component had a list of another layer's permitted values, and the list could only ever be BEHIND them. The failure that produces is the worst kind — measured on a running site, the display_builder render path does not reject an out-of-enum value, it silently drops the prop, and a handoff of a new kind is then displayed as an ordinary untagged entry with nothing signalling it. So the tag is whatever the caller passes: a KNOWN value takes its own accent, anything else renders with the neutral one, and an ABSENT tag renders no tag at all.\n\nTHAT AN UNTAGGED ENTRY IS UNTAGGED IS THE CALLER'S KNOWLEDGE. A source whose type field has a default meaning \"no particular kind\" passes no tag, rather than passing that default here for this component to recognise — which is what the deleted `comment` branch of the accent map was, an entity's default value hard-coded into a display.\n\nTHE BODY IS A SLOT-LESS PROP CARRYING PROCESSED MARKUP, and the prose treatment is not here: `rich-text` owns it, so this body and a description elsewhere in the theme agree by construction. Two facts about that format matter to whoever fills it — the format is GitHub-flavoured Markdown and STRIPS RAW HTML, so a body authored as HTML renders empty, and a pipe table arrives as a real table, which `rich-text` styles and lets scroll inside itself.\n\nA STRUCTURED LEAD IS THE OTHER WAY TO FILL THE ENTRY. A caller that knows facts rather than prose passes a subject (label, optional URL), a statement, plain `facts`, `links` and one preformatted `detail` line; the template lays them out and the same `rich-text` treatment styles them. `body` wins when both arrive. PHONE TOUCH DELTA (AC-15): below md, the subject identifier link is at least the `touch` height (44px); md and up are unchanged."
+        },
+        "variant": {
+          "id": "plain",
+          "title": "Plain",
+          "description": "A comment entry without the rail: avatar on top, kind badge and time after the author, the whole entry linked through url/url_label."
+        }
+      }
+    },
+    {
+      "step": "write-component",
+      "task": "create-variant-story",
+      "title": "event in_ticket",
+      "params": {
+        "component": {
+          "component": "event",
+          "group": "data_display",
+          "props": {
+            "type": "object",
+            "properties": {
+              "author_name": {
+                "type": "string",
+                "title": "Author name"
+              },
+              "author_initials": {
+                "type": "string",
+                "title": "Author initials"
+              },
+              "author_color": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "attention",
+                  "unassigned",
+                  "lease",
+                  "offline"
+                ],
+                "title": "Author avatar colour key"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "agent",
+                  "human"
+                ],
+                "title": "Author role tag"
+              },
+              "tag": {
+                "type": "string",
+                "title": "Tag — free text; drives the typed accent when it is a known value, otherwise renders with the neutral accent. Absent renders no tag."
+              },
+              "timestamp": {
+                "type": "string",
+                "title": "Posted-at label",
+                "description": "The readable label from `BbDate`."
+              },
+              "body": {
+                "type": "string",
+                "title": "Rendered body markup; absent when the structured lead is used"
+              },
+              "subject_label": {
+                "type": "string",
+                "title": "Subject label, shown first and linked when subject_url is set"
+              },
+              "subject_url": {
+                "type": "string",
+                "title": "Subject URL"
+              },
+              "statement": {
+                "type": "string",
+                "title": "What happened, after the subject"
+              },
+              "facts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Secondary facts, joined by middots"
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "title": "Links after the facts"
+              },
+              "detail": {
+                "type": "string",
+                "title": "One preformatted line, e.g. an error"
+              },
+              "datetime": {
+                "type": "string",
+                "title": "Posted-at ISO 8601 stamp"
+              },
+              "timestamp_title": {
+                "type": "string",
+                "title": "Posted-at full date and time, shown on hover"
+              },
+              "clamp": {
+                "type": "boolean",
+                "default": false,
+                "title": "Clamp a long body",
+                "description": "Passed to the body's `rich-text`: a long prose body is clamped with a `Show more` toggle. The summary band's latest summary sets it so the band stays compact; feeds keep the full entry."
+              },
+              "clamp_lines": {
+                "type": "integer",
+                "enum": [
+                  2,
+                  5
+                ],
+                "default": 5,
+                "title": "Clamped lines",
+                "description": "Lines a clamped body shows, passed to `rich-text`. Ignored unless `clamp` is true."
+              },
+              "lead_inline": {
+                "type": "boolean",
+                "default": false,
+                "title": "Lead beside the body",
+                "description": "From `lg` up the author, tag and time sit at the left of the body instead of above it, and the entry drops its vertical padding, so a clamped two-line body is the whole entry's height. The summary band's latest summary sets it; feeds keep the stacked entry."
+              },
+              "plain": {
+                "type": "boolean",
+                "default": false,
+                "title": "Plain list entry",
+                "description": "A comment list entry as the design draws it: no kind rail, the avatar at the top, the kind as an outlined badge and the time right after the author. Other feeds keep the railed entry."
+              },
+              "url": {
+                "type": "string",
+                "title": "Entry URL",
+                "description": "Where the entry leads, such as the comment page. The whole entry becomes the link; links inside the body stay their own targets."
+              },
+              "url_label": {
+                "type": "string",
+                "title": "Entry link name",
+                "description": "The accessible name of the entry link, e.g. \"Open spec comment\"."
+              },
+              "compact": {
+                "type": "boolean",
+                "default": false,
+                "title": "Compact row",
+                "description": "One 36 px line for the project Overview: a 24 px avatar and who, what, ticket, detail and when in fixed columns; no tag, no role badge, no rich body. Only the project Overview passes it; every other activity feed keeps the full entry."
+              }
+            },
+            "required": [
+              "author_name",
+              "author_initials"
+            ],
+            "additionalProperties": false
+          },
+          "slots": {},
+          "description": "One entry of an activity timeline: who, an optional tag, when, and a rich body. Read-only.\n\nIT KNOWS NOTHING ABOUT WHAT PRODUCED IT, and that is the whole of this contract. It used to be a comment renderer, and the shape it drew was never a comment's: a person, a tag, a timestamp and a prose body describe a run's handoff, a deployment note and a review remark just as exactly. The entity knowledge went back to the mapping, which is the layer that knows which field is the author and which is the body, and the component then serves every one of those without a second copy of itself.\n\nTHE TAG IS A FREE STRING AND NOT AN ENUM. It was an enum over one entity's type field, which is two defects in one: a display component had a list of another layer's permitted values, and the list could only ever be BEHIND them. The failure that produces is the worst kind — measured on a running site, the display_builder render path does not reject an out-of-enum value, it silently drops the prop, and a handoff of a new kind is then displayed as an ordinary untagged entry with nothing signalling it. So the tag is whatever the caller passes: a KNOWN value takes its own accent, anything else renders with the neutral one, and an ABSENT tag renders no tag at all.\n\nTHAT AN UNTAGGED ENTRY IS UNTAGGED IS THE CALLER'S KNOWLEDGE. A source whose type field has a default meaning \"no particular kind\" passes no tag, rather than passing that default here for this component to recognise — which is what the deleted `comment` branch of the accent map was, an entity's default value hard-coded into a display.\n\nTHE BODY IS A SLOT-LESS PROP CARRYING PROCESSED MARKUP, and the prose treatment is not here: `rich-text` owns it, so this body and a description elsewhere in the theme agree by construction. Two facts about that format matter to whoever fills it — the format is GitHub-flavoured Markdown and STRIPS RAW HTML, so a body authored as HTML renders empty, and a pipe table arrives as a real table, which `rich-text` styles and lets scroll inside itself.\n\nA STRUCTURED LEAD IS THE OTHER WAY TO FILL THE ENTRY. A caller that knows facts rather than prose passes a subject (label, optional URL), a statement, plain `facts`, `links` and one preformatted `detail` line; the template lays them out and the same `rich-text` treatment styles them. `body` wins when both arrive. PHONE TOUCH DELTA (AC-15): below md, the subject identifier link is at least the `touch` height (44px); md and up are unchanged."
+        },
+        "variant": {
+          "id": "in_ticket",
+          "title": "In ticket",
+          "description": "A compact activity line on its own ticket: no subject column, clock time."
+        }
+      }
+    },
+    {
+      "step": "refresh-components",
+      "task": "refresh-components",
+      "title": "stories",
+      "params": {
+        "command": "pnpm exec storybook build",
+        "cwd": "/var/www/html/web/themes/custom/bb_theme",
+        "index_url": "http://localhost:6006/index.json",
+        "story_ids": [
+          "bb-theme-navigation-tab--counted",
+          "bb-theme-navigation-tab--default",
+          "bb-theme-action-segmented-control--counted",
+          "bb-theme-action-segmented-control--default",
+          "bb-theme-action-segmented-control--filter",
+          "bb-theme-data-display-event--plain",
+          "bb-theme-data-display-event--in-ticket",
+          "bb-theme-data-display-event--compact",
+          "bb-theme-data-display-event--default"
+        ]
+      }
+    },
+    {
+      "step": "validate",
+      "task": "validate",
+      "title": "bb-theme-navigation-tab--counted",
+      "params": {
+        "story_url": "http://localhost:6006/iframe.html?viewMode=story&id=bb-theme-navigation-tab--counted"
+      }
+    },
+    {
+      "step": "validate",
+      "task": "validate",
+      "title": "bb-theme-action-segmented-control--counted",
+      "params": {
+        "story_url": "http://localhost:6006/iframe.html?viewMode=story&id=bb-theme-action-segmented-control--counted"
+      }
+    },
+    {
+      "step": "validate",
+      "task": "validate",
+      "title": "bb-theme-data-display-event--plain",
+      "params": {
+        "story_url": "http://localhost:6006/iframe.html?viewMode=story&id=bb-theme-data-display-event--plain"
+      }
+    },
+    {
+      "step": "validate",
+      "task": "validate",
+      "title": "bb-theme-data-display-event--in-ticket",
+      "params": {
+        "story_url": "http://localhost:6006/iframe.html?viewMode=story&id=bb-theme-data-display-event--in-ticket"
+      }
+    },
+    {
+      "step": "validate",
+      "task": "validate",
+      "title": "bb-theme-data-display-event--compact",
+      "params": {
+        "story_url": "http://localhost:6006/iframe.html?viewMode=story&id=bb-theme-data-display-event--compact"
+      }
+    }
+  ]
+}

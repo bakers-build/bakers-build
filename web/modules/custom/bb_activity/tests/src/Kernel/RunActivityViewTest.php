@@ -36,7 +36,7 @@ final class RunActivityViewTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine', 'views',
     'field', 'og', 'link', 'text', 'filter', 'file', 'image',
     'markdown_easy', 'bb_core', 'bb_activity', 'island', 'block',
-    'display_builder', 'display_builder_entity_view',
+    'display_builder', 'display_builder_views', 'display_builder_entity_view',
     'ui_patterns', 'ui_patterns_field', 'ui_patterns_field_formatters',
   ];
 
