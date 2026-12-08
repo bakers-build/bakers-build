@@ -144,15 +144,18 @@ final class TicketPropertyRelationsTest extends KernelTestBase {
   }
 
   /**
-   * Stored relations the editor can view show their titles, others stay hidden.
+   * Stored relations the editor may view show their identifier, others hide.
    */
   public function testStoredRelationsShowViewableTitles(): void {
     $host = $this->load('host');
     $host->set('parent_id', $this->tickets['b1'])->set('blocked_by', [$this->tickets['closed'], $this->tickets['c1']])->save();
     $cells = $this->propertyCells($this->load('host'));
 
-    self::assertSame(['Beta ticket'], $cells['Parent']['value_labels']);
-    self::assertSame(['Closed alpha', 'Unavailable selection (' . $this->tickets['c1'] . ')'], $cells['Blocked by']['value_labels']);
+    self::assertSame([$this->load('b1')->getIdentifier()], $cells['Parent']['value_labels']);
+    self::assertSame(
+      [$this->load('closed')->getIdentifier(), 'Unavailable selection (' . $this->tickets['c1'] . ')'],
+      $cells['Blocked by']['value_labels'],
+    );
   }
 
   /**
@@ -187,8 +190,12 @@ final class TicketPropertyRelationsTest extends KernelTestBase {
   private function propertyCells(BbTicketInterface $ticket): array {
     $form = $this->container->get('entity.form_builder')->getForm($ticket, 'property');
     $cells = [];
-    foreach ($form['inspector']['#slots']['content']['#props']['items'] as $item) {
-      $cells[(string) ($item['cells']['label']['value'] ?? '')] = $item['cells']['value'];
+    // The property groups, then the collapsed Relations in its ruled zone.
+    $relations = $form['inspector']['relations']['#slots']['content']['#slots']['content'] ?? [];
+    foreach (array_merge($form['inspector']['properties']['#slots']['content'] ?? [], $relations) as $list) {
+      foreach ($list['#props']['items'] ?? [] as $item) {
+        $cells[(string) ($item['cells']['label']['value'] ?? '')] = $item['cells']['value'];
+      }
     }
     return $cells;
   }

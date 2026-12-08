@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { configExport, hideInError } from '../core/config-env.js';
 import { homeBbDir } from './bakers-dir.js';
 import { assertValidConfig } from './config-validate.js';
 
@@ -128,6 +129,8 @@ export function assertSchemaVersion(
  */
 export async function readMachineContext(
   path?: string,
+  /** `project` adds its env file to what `env()` reads; `read` collects the names. */
+  envOpts: { project?: string; read?: Set<string> } = {},
 ): Promise<Partial<MachineContext>> {
   const resolved = resolveMachineContextPath(path);
   if (!existsSync(resolved)) return {};
@@ -139,10 +142,15 @@ export async function readMachineContext(
   } catch {
     return {};
   }
-  if (!raw || typeof raw !== 'object') return {};
+  try {
+    raw = await configExport(raw, envOpts);
+    if (!raw || typeof raw !== 'object') return {};
+    assertSchemaVersion(resolved, raw as Record<string, unknown>);
+    assertValidConfig('machine', raw, resolved);
+  } catch (error) {
+    throw hideInError(error);
+  }
   const ctx = raw as Record<string, unknown>;
-  assertSchemaVersion(resolved, ctx);
-  assertValidConfig('machine', ctx, resolved);
   return {
     ...(ctx as Partial<MachineContext>),
     ...(isUuid(ctx.machine_id)

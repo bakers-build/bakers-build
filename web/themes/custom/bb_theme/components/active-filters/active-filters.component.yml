@@ -155,6 +155,13 @@ props:
             description: >-
               How many results this filter matches, shown after the sentence as
               "· N" (BAKERS-55: "Priority is High · 5", "Unhealthy · 3").
+    hide_empty:
+      type: boolean
+      title: Hide when unfiltered
+      description: >-
+        Render no strip at all when nothing is chosen and there is no meta,
+        instead of `empty_label`: for a list whose filter pills already say it
+        is unfiltered (the ticket lists, BAKERS-466).
     empty_label:
       type: string
       title: Unfiltered statement

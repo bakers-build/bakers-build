@@ -101,22 +101,10 @@ and runs eight idempotent steps:
 2. **Install** — `pnpm install --config.minimumReleaseAge=0` in `bakers-cli/`. The
    `minimumReleaseAge=0` mirrors the worktree `after_create` hook, dodging the workspace supply-chain
    deps-verify policy that would otherwise fail a plain install on a fresh tree.
-3. **Build the packages + addons** — `bakers-cli/bin/bakers` runs the compiled host
+3. **Build every workspace package** — `bakers-cli/bin/bakers` runs the compiled host
    (`host/dist/src/host.js`), and `.bakers/project.config.js` resolves the workspace packages
-   whose `exports` point at `dist/src`. The workspace is `core` (kernel) + `conductor` (run
-   engine) + `addons/*` (mountables) + `ui` (cockpit app) + `host` (the CLI), so the script
-   builds in **layered dep order**, each step emitting the `.d.ts` the next one consumes:
-
-   1. `core` — the surface-agnostic kernel (no `@bakers-build/*` edge);
-   2. `conductor` — the run engine, which **owns the runner-surface contract**
-      (`@bakers-build/conductor/contract`) every runner-surface addon imports, so it **must
-      precede** the addons (BB-224 flipped this — the addons used to build first);
-   3. `addons/*` — with `workspace-git` forced first, because `addon-herdr` takes
-      `loadInstructions` from it (the one permitted addon→addon edge);
-   4. `ui` — imports `@bakers-build/addon-herdr`;
-   5. `host` — the leaf sink; imports `@bakers-build/ui/preset` + every addon preset.
-
-   It invokes `tsc` directly (not `pnpm run build`) to stay fresh-tree-safe.
+   whose `exports` point at `dist/src`. The script runs `pnpm -r run build`, which builds the
+   packages in workspace-dependency order, so a new package or edge needs no script change.
 4. **Resolution farm** — creates a repo-root `node_modules/` symlink farm so
    `.bakers/project.config.js` can resolve its bare imports. Node ESM resolves
    `@bakers-build/bakers`, `@bakers-build/addon-*`, `@dropsh/*` by walking **up** from `.bakers/`; the
@@ -408,9 +396,8 @@ The CLI runs the compiled `dist/`. After editing runner or plugin sources, rebui
 cd bakers-cli && pnpm install && pnpm run build:all   # = pnpm -r run build (every package + addon)
 ```
 
-or just re-run `bakers-cli/scripts/setup.sh` (idempotent — it also refreshes the farm and
-shim, and builds in the layered order `core` → `conductor` → `addons` → `ui` → `host`, which
-`pnpm -r` does not guarantee on a fresh tree).
+or just re-run `bakers-cli/scripts/setup.sh` (idempotent — it runs the same build and also
+refreshes the farm and shim).
 
 ## herdr run-session layouts (BB-58)
 

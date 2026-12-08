@@ -22,9 +22,10 @@ use Symfony\Component\HttpFoundation\Response;
  * Every Members action tells the rebuilt face where focus goes and what to say.
  *
  * The island swap replaces the form, so focus and the result would be lost.
- * The server marks the rebuilt form with `data-members-focus` (an element id)
- * and `data-members-announce` with its priority; `bb_core/members` applies
- * them. Asserted on the response markup the browser receives.
+ * The server marks the rebuilt form with `data-island-focus` (an element id),
+ * which `island/outcome` applies, and queues the result as a status message,
+ * which the page's messages place shows and speaks. Asserted on the response
+ * markup the browser receives and on the queue.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -81,6 +82,9 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
     $this->config('system.theme')->set('default', 'bb_theme')->save();
     // Uid 1 bypasses every check, so it is created and left unused.
     $this->setUpCurrentUser(['uid' => 1]);
+    // Started, as on a site: a session first started by the answer's form
+    // token would load over the status messages queued before it.
+    $this->container->get('request_stack')->getCurrentRequest()->getSession()->start();
 
     $this->workspace = $this->entity('bb_workspace', ['name' => 'Acme', 'slug' => 'acme']);
     $this->team = $this->entity('bb_team', ['name' => 'Platform Crew', 'workspace_id' => $this->workspace->id()]);
@@ -94,16 +98,15 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
   }
 
   /**
-   * A role change on a member's page keeps focus on its role trigger.
+   * A role change keeps focus on that row's role trigger and says the result.
    */
   public function testRoleChangeFocusesTheSameRoleTriggerAndAnnouncesIt(): void {
     $this->actAsTeamManager();
-    $this->enterRoute($this->team, $this->crew[1]);
     $bea = (int) $this->crew[1]->id();
 
     $page = $this->submitTeam(['member_role_' . $bea => 'lead']);
 
-    $this->assertOutcome($page, 'members-role-' . $bea, 'bea is now Lead.', 'polite');
+    $this->assertOutcome($page, 'members-role-' . $bea, 'bea is now Lead.');
     self::assertCount(1, $page->filter('#members-role-' . $bea), 'the focus target exists in the rebuilt face');
     self::assertSame(
       "Change bea's role. Currently Lead.",
@@ -129,7 +132,7 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
 
     $page = $this->submitTeam(['confirm_remove_' . $this->crew[1]->id() => (string) $this->crew[1]->id()]);
 
-    $this->assertOutcome($page, 'members-role-' . $next, 'Removed bea.', 'polite');
+    $this->assertOutcome($page, 'members-role-' . $next, 'Removed bea.');
   }
 
   /**
@@ -143,7 +146,7 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
 
     $page = $this->submitTeam(['confirm_remove_' . $last => (string) $last]);
 
-    $this->assertOutcome($page, 'members-role-' . $previous, NULL, 'polite');
+    $this->assertOutcome($page, 'members-role-' . $previous, NULL);
   }
 
   /**
@@ -160,11 +163,11 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
     $page = $this->submitTeam(['confirm_remove_' . $this->crew[0]->id() => (string) $this->crew[0]->id()]);
 
     // The page header's Add member trigger carries the id.
-    $this->assertOutcome($page, 'members-add', 'Removed ada.', 'polite');
+    $this->assertOutcome($page, 'members-add', 'Removed ada.');
   }
 
   /**
-   * A refused change focuses the refused control and is announced assertively.
+   * A refused change focuses the refused control and is only a form error.
    */
   public function testRefusedChangeFocusesTheControlAndAnnouncesTheErrorAssertively(): void {
     self::assertInstanceOf(EntityOwnerInterface::class, $this->workspace);
@@ -186,9 +189,9 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
     $form = $this->container->get('form_builder')->buildForm(GroupMembersForm::class, $form_state);
 
     self::assertNotSame([], $form_state->getErrors(), 'the owner removal is refused');
-    self::assertSame('members-remove-' . $owner_uid, $form['#attributes']['data-members-focus'] ?? NULL);
-    self::assertSame('The owner of this workspace cannot be removed or demoted.', (string) ($form['#attributes']['data-members-announce'] ?? ''));
-    self::assertSame('assertive', $form['#attributes']['data-members-announce-priority'] ?? NULL);
+    self::assertSame('members-remove-' . $owner_uid, $form['#attributes']['data-island-focus'] ?? NULL);
+    self::assertContains('The owner of this workspace cannot be removed or demoted.', array_map('strval', $form_state->getErrors()));
+    self::assertSame([], $this->container->get('messenger')->messagesByType('status'));
   }
 
   /**
@@ -208,8 +211,7 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
 
     $form = $this->buildWorkspaceWith(['confirm_remove_' . $uid => (string) $uid]);
 
-    self::assertSame('members-remove-' . $uid, $form['#attributes']['data-members-focus'] ?? NULL);
-    self::assertSame('The last admin of this workspace cannot be removed or demoted.', (string) ($form['#attributes']['data-members-announce'] ?? ''));
+    self::assertSame('members-remove-' . $uid, $form['#attributes']['data-island-focus'] ?? NULL);
     self::assertNotNull($this->container->get('bb_core.membership_writer')->membershipOf($this->workspace, $uid), 'still a member');
   }
 
@@ -241,24 +243,22 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
   }
 
   /**
-   * The acting manager's own page offers Leave rather than Remove.
+   * The acting manager's own row offers Leave rather than Remove.
    */
   public function testTheOwnRowOffersLeave(): void {
     $lead = $this->createUser(['view bb_workspace', 'update any bb_workspace'], 'lena');
     self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
-    $page = function (UserInterface $member): Crawler {
-      $this->enterRoute($this->workspace, $member);
-      $form = $this->container->get('form_builder')->getForm(
-        GroupMembersForm::class,
-        ['island_id' => 'members', 'host_id' => 'workspace'],
-      );
-      return new Crawler((string) $this->container->get('renderer')->renderInIsolation($form));
-    };
+    $this->enterRoute($this->workspace);
+    $form = $this->container->get('form_builder')->getForm(
+      GroupMembersForm::class,
+      ['island_id' => 'members', 'host_id' => 'workspace'],
+    );
+    $page = new Crawler((string) $this->container->get('renderer')->renderInIsolation($form));
 
-    self::assertStringStartsWith('Leave Acme.', (string) $page($lead)->filter('#members-remove-' . $lead->id())->attr('aria-label'));
-    self::assertStringStartsWith('Remove ada from Acme.', (string) $page($this->crew[0])->filter('#members-remove-' . $this->crew[0]->id())->attr('aria-label'));
+    self::assertStringStartsWith('Leave Acme.', (string) $page->filter('#members-remove-' . $lead->id())->attr('aria-label'));
+    self::assertStringStartsWith('Remove ada from Acme.', (string) $page->filter('#members-remove-' . $this->crew[0]->id())->attr('aria-label'));
   }
 
   /**
@@ -296,8 +296,8 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
       $form = $this->container->get('form_builder')->buildForm(GroupMembersForm::class, $form_state);
 
       self::assertNotSame([], $form_state->getErrors(), "$key on a removed member is refused");
-      self::assertSame('That person is no longer a member of Platform Crew.', (string) ($form['#attributes']['data-members-announce'] ?? ''));
-      self::assertSame('assertive', $form['#attributes']['data-members-announce-priority'] ?? NULL);
+      self::assertContains('That person is no longer a member of Platform Crew.', array_map('strval', $form_state->getErrors()));
+      self::assertNotEmpty($form['#attributes']['data-island-focus'] ?? '');
     }
   }
 
@@ -330,21 +330,20 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
     );
     $page = new Crawler((string) $this->container->get('renderer')->renderInIsolation($form));
 
-    self::assertCount(0, $page->filter('[data-members-focus]'));
-    self::assertContains('bb_core/members', $form['#attached']['library'] ?? [], 'the behavior is attached');
+    self::assertCount(0, $page->filter('[data-island-focus]'));
+    self::assertContains('island/base', $form['#attached']['library'] ?? [], 'the outcome behavior is attached');
   }
 
   /**
-   * Asserts the rebuilt form's outcome attributes.
+   * Asserts where the rebuilt form sends focus and the status it queued.
    */
-  private function assertOutcome(Crawler $page, string $focus, ?string $announce, string $priority): void {
-    $form = $page->filter('form[data-members-focus]');
-    self::assertCount(1, $form, 'the rebuilt form carries an outcome');
-    self::assertSame($focus, $form->attr('data-members-focus'));
-    if ($announce !== NULL) {
-      self::assertSame($announce, $form->attr('data-members-announce'));
+  private function assertOutcome(Crawler $page, string $focus, ?string $status): void {
+    $form = $page->filter('form[data-island-focus]');
+    self::assertCount(1, $form, 'the rebuilt form carries a focus target');
+    self::assertSame($focus, $form->attr('data-island-focus'));
+    if ($status !== NULL) {
+      self::assertSame([$status], array_map('strval', $this->container->get('messenger')->messagesByType('status')));
     }
-    self::assertSame($priority, $form->attr('data-members-announce-priority'));
   }
 
   /**
@@ -419,8 +418,8 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
   /**
    * Makes one group's Members route the current one.
    */
-  private function enterRoute(ContentEntityInterface $group, ?UserInterface $member = NULL): void {
-    $route_name = sprintf('bb_core.%s.%s', $group->getEntityTypeId(), $member === NULL ? 'members' : 'member');
+  private function enterRoute(ContentEntityInterface $group): void {
+    $route_name = sprintf('bb_core.%s.members', $group->getEntityTypeId());
     $route = $this->container->get('router.route_provider')->getRouteByName($route_name);
     $request = Request::create('/group-members-outcome-test', 'POST');
     $current = $this->container->get('request_stack')->getCurrentRequest();
@@ -431,9 +430,6 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
     $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, $route);
     $request->attributes->set('bb_workspace', $this->workspace);
     $request->attributes->set($group->getEntityTypeId(), $group);
-    if ($member !== NULL) {
-      $request->attributes->set('user', $member);
-    }
     $this->container->get('request_stack')->push($request);
   }
 

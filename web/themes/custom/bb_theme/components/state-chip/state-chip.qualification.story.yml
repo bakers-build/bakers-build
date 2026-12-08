@@ -1,0 +1,6 @@
+component: bb_theme:state-chip
+name: Qualification
+variant: qualification
+props:
+  state: qualification
+  label: Qualification

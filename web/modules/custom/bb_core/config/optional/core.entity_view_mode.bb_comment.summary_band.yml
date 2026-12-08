@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_comment.summary_band
+label: 'Summary band'
+description: 'A summary as a compact band: two clamped lines with the author beside them.'
+targetEntityType: bb_comment
+cache: true

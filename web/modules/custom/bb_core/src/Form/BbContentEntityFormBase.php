@@ -135,10 +135,6 @@ class BbContentEntityFormBase extends ContentEntityForm {
       // boosted submit would swap the response instead of reloading it.
       $form['#attributes']['data-hx-boost'] = 'false';
       $form['#action'] = $this->settingsUrl()->toString();
-      // The shell island profile places no messages region, so the Save
-      // confirmation and validation errors render inside the form. A dialog
-      // has its own message region.
-      $form['messages'] = ['#type' => 'status_messages', '#weight' => -1000];
     }
     unset($form['created'], $form['changed']);
     $text = $this->dangerZoneText();
@@ -198,7 +194,7 @@ class BbContentEntityFormBase extends ContentEntityForm {
    * Where an in-place save lands: its tab, the opening screen or its edit form.
    */
   private function landInPlace(FormStateInterface $form_state): void {
-    if ($this->getOperation() === 'settings') {
+    if ($this->getOperation() === 'settings' && !$this->isDialogRequest()) {
       $form_state->setRedirectUrl($this->settingsUrl());
       return;
     }

@@ -150,6 +150,9 @@ services:
   bb_core.ticket_run_summary:
     class: Drupal\bb_core\Run\TicketRunSummary
     arguments: ['@entity_type.manager', '@bb_core.date', '@current_user']
+  bb_core.ticket_documents:
+    class: Drupal\bb_core\Ticket\TicketDocuments
+    arguments: ['@entity_type.manager', '@request_stack']
   bb_core.failed_run_circuit_breaker:
     class: Drupal\bb_core\Claim\FailedRunCircuitBreaker
     arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_retry']
@@ -428,6 +431,7 @@ services:
       - '@datetime.time'
       - '@form_builder'
       - '@entity.repository'
+      - '@bb_core.figure_discovery'
 
   bb_core.insights_filter_options:
     class: Drupal\bb_core\Statistics\InsightsFilterOptions

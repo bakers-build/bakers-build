@@ -39,8 +39,10 @@ html[data-sidebar-collapsed] [data-collapse-hidden] {
 html[data-sidebar-collapsed] [data-sidebar] {
   width: 3.5rem !important;
 }
+/* `safe`: this also matches the scrolling nav body; plain centring pushes an
+   overflowing nav above the scroll origin, out of reach. */
 html[data-sidebar-collapsed] [data-sidebar] > div {
-  justify-content: center;
+  justify-content: safe center;
   padding-inline: 0.5rem;
 }
 html[data-sidebar-collapsed] [data-navigation] a {

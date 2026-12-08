@@ -105,16 +105,18 @@ route; without JavaScript it is its own page.
 |---|---|---|---|---|---|
 | Overview (default) | `entity.bb_team.canonical` | `/{ws}/team/{id}` | Controller | `bb_team.view` | `_entity_access` |
 | Insights | `bb_core.bb_team.stats` | `/{ws}/team/{id}/stats` | Controller | `bb_team.view` | `_entity_access` |
+| Projects | `view.projects.team_projects_page` | `/{ws}/team/{id}/projects` | View (page display) | `view bb_project` | view's own `access: type: perm` |
 | Tickets | `view.tickets.team_tickets` | `/{ws}/team/{id}/tickets` | View (page display) | workspace membership | `_bb_workspace_match` (the display delegates: `access: type: none`) |
 | Runs | `view.runs.team_runs` | `/{ws}/team/{id}/runs` | View (page display) | `view bb_run` | view's own `access: type: perm` |
 | Members | `bb_core.bb_team.members` | `/{ws}/team/{id}/members` | Controller (island) | `bb_team.view` | `_entity_access` |
 | Settings | `bb_core.bb_team.settings` | `/{ws}/team/{id}/settings` | Entity form | `bb_team.update` (→ `update any bb_team`, workspace lead) | `_entity_form` + `_entity_access` |
 
-## Group detail — two tabs, Overview default
+## Group detail — three tabs, Overview default
 
 | Tab | Route name | Path | Renders | Gate | Mechanism |
 |---|---|---|---|---|---|
 | Overview (default) | `entity.bb_group.canonical` | `/{ws}/group/{id}` | View mode (`_entity_view: bb_group.full`) | `bb_group.view` | `_entity_access` |
+| Projects | `view.projects.group_projects_page` | `/{ws}/group/{id}/projects` | View (page display) | `view bb_project` | view's own `access: type: perm` |
 | Settings | `bb_core.bb_group.settings` | `/{ws}/group/{id}/settings` | Entity form | `bb_group.update` (→ `update any bb_group`, workspace lead) | `_entity_form` + `_entity_access` |
 
 ## Runner detail — two tabs, Overview default
@@ -139,14 +141,6 @@ profiles) keep their admin pages, reachable by URL and never from the rail.
 
 ## Entity types with no nav home of their own
 
-- A member's page (`bb_core.bb_workspace.member`, `/{ws}/members/{uid}`, and
-  `bb_core.bb_team.member`, `/{ws}/team/{id}/members/{uid}`), an invitation
-  (`entity.bb_invite.canonical`, `/{ws}/invite/{id}`) and a billing account
-  (`entity.bb_track_account.canonical`, `/{ws}/project/{id}/accounts/{id}`)
-  are opened from their Members or Billing row, under the list's own gate.
-- A ticket trigger (`entity.bb_ticket_trigger.canonical`,
-  `/{ws}/ticket-template/{id}/trigger/{id}`) is opened from its Triggers row,
-  under the entity's own view access.
 - A term and an environment have no page: their Catalog or project row opens
   the edit form (`entity.bb_term.edit_form`, `entity.bb_environment.edit_form`)
   in the dialog, under the entity's own update access.

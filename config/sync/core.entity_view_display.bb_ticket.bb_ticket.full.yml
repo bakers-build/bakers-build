@@ -25,42 +25,6 @@ third_party_settings:
             variant_id: null
             props: {  }
             slots:
-              header:
-                sources:
-                  -
-                    source_id: component
-                    source:
-                      component:
-                        component_id: 'bb_theme:summary-band'
-                        variant_id: null
-                        props: {  }
-                        slots:
-                          flow:
-                            sources:
-                              -
-                                source_id: bb_ticket_detail_header
-                                source:
-                                  part: flow
-                                  context_mapping:
-                                    entity: entity
-                                node_id: ticket_band_flow
-                          summary:
-                            sources:
-                              -
-                                source_id: block
-                                source:
-                                  plugin_id: 'views_block:ticket_comments-latest_summary'
-                                node_id: ticket_band_summary
-                          links:
-                            sources:
-                              -
-                                source_id: bb_ticket_detail_header
-                                source:
-                                  part: links
-                                  context_mapping:
-                                    entity: entity
-                                node_id: ticket_band_links
-                    node_id: ticket_detail_header
               main:
                 sources:
                   -
@@ -88,7 +52,7 @@ third_party_settings:
                               -
                                 source_id: token
                                 source:
-                                  value: About
+                                  value: Description
                                 node_id: zone_about_heading
                           content:
                             sources:
@@ -138,7 +102,7 @@ third_party_settings:
                               -
                                 source_id: token
                                 source:
-                                  value: 'Run history'
+                                  value: Runs
                                 node_id: zone_runs_heading
                           actions:
                             sources:
@@ -151,38 +115,56 @@ third_party_settings:
                           content:
                             sources:
                               -
-                                source_id: block
+                                source_id: bb_ticket_run_trail
                                 source:
-                                  plugin_id: 'views_block:ticket_runs-ticket_runs'
-                                node_id: zone_runs_list
+                                  context_mapping:
+                                    entity: entity
+                                node_id: zone_runs_trail
                     node_id: zone_runs
                   -
                     source_id: component
                     source:
                       component:
-                        component_id: 'bb_theme:collapsible'
+                        component_id: 'bb_theme:zone'
                         variant_id: null
                         props:
-                          open:
-                            source_id: checkbox
+                          inset:
+                            source_id: select
                             source:
-                              value: false
+                              value: none
+                          gap:
+                            source_id: select
+                            source:
+                              value: sm
+                          columns:
+                            source_id: select
+                            source:
+                              value: 1
                         slots:
-                          label:
+                          heading:
                             sources:
                               -
                                 source_id: token
                                 source:
-                                  value: 'Handoffs — what the agents wrote'
-                                node_id: collapsible_handoffs_label
+                                  value: Documents
+                                node_id: zone_documents_heading
+                          actions:
+                            sources:
+                              -
+                                source_id: bb_ticket_document_tabs
+                                source:
+                                  context_mapping:
+                                    entity: entity
+                                node_id: zone_documents_tabs
                           content:
                             sources:
                               -
-                                source_id: block
+                                source_id: bb_ticket_documents
                                 source:
-                                  plugin_id: 'views_block:ticket_comments-handoffs'
-                                node_id: collapsible_handoffs_stream
-                    node_id: collapsible_handoffs
+                                  context_mapping:
+                                    entity: entity
+                                node_id: zone_documents_list
+                    node_id: zone_documents
               inspector:
                 sources:
                   -
@@ -199,7 +181,7 @@ third_party_settings:
                           label:
                             source_id: textfield
                             source:
-                              value: 'Details · Assignee, Priority, Labels, Branch'
+                              value: Details
                         slots:
                           rows:
                             sources:
@@ -254,19 +236,6 @@ third_party_settings:
                                     entity: entity
                                 node_id: ticket_properties
                               -
-                                source_id: bb_ticket_property_group
-                                source:
-                                  group: effort
-                                  context_mapping:
-                                    entity: entity
-                                node_id: ticket_property_group_effort
-                              -
-                                source_id: bb_track_ticket_billing
-                                source:
-                                  context_mapping:
-                                    entity: entity
-                                node_id: ticket_billing
-                              -
                                 source_id: component
                                 source:
                                   component:
@@ -319,44 +288,20 @@ third_party_settings:
                                       label:
                                         sources:
                                           -
-                                            source_id: bb_ticket_property_group
+                                            source_id: token
                                             source:
-                                              group: relations
-                                              part: label
-                                              context_mapping:
-                                                entity: entity
-                                            node_id: ticket_property_group_relations_label
+                                              value: Billing
+                                            node_id: ticket_billing_label
                                       content:
                                         sources:
                                           -
-                                            source_id: block
+                                            source_id: bb_track_ticket_billing
                                             source:
-                                              plugin_id: 'views_block:ticket_relations-sub_tickets'
-                                            node_id: ticket_property_group_relations_view
-                                          -
-                                            source_id: bb_ticket_property_group
-                                            source:
-                                              group: relations
-                                              part: rows
                                               context_mapping:
                                                 entity: entity
-                                            node_id: ticket_property_group_relations_rows
-                                node_id: ticket_property_group_relations
-                          footer:
-                            sources:
-                              -
-                                source_id: bb_ticket_interventions
-                                source:
-                                  context_mapping:
-                                    entity: entity
-                                node_id: ticket_interventions
+                                            node_id: ticket_billing
+                                node_id: ticket_billing_group
                     node_id: ticket_inspector
-                  -
-                    source_id: bb_ticket_addons
-                    source:
-                      context_mapping:
-                        entity: entity
-                    node_id: ticket_addons_card
         node_id: ticket_detail_canvas
 _core:
   default_config_hash: FmiIUNfJFRkoL8_CouwCMW6Eo8pDk3EBUpsqZPy0s8M

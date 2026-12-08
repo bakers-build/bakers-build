@@ -1,0 +1,16 @@
+component: bb_theme:trail
+name: Runs overview
+props:
+  label: Newest runs
+  items:
+    - title: +3 earlier
+      meta: since 2 weeks ago · 20 min · 310k tokens
+      url: '#runs'
+    - title: Working · failed
+      tone: critical
+      meta: 11:05 · 34 min · 420k tokens
+      url: '#run-41'
+    - title: Working · running
+      tone: running
+      meta: started 15:50 on srv01-bakers
+      url: '#run-42'

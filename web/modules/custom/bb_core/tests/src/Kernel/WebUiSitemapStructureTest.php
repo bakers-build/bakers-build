@@ -229,6 +229,28 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
       ])->save();
     }
 
+    // The group and team Projects tabs, on the same stub.
+    $projects = View::load('projects');
+    self::assertNotNull($projects);
+    foreach ([
+      'group_projects_page' => '_workspace/%bb_workspace/group/%bb_group/projects',
+      'team_projects_page' => '_workspace/%bb_workspace/team/%bb_team/projects',
+    ] as $display => $path) {
+      $projects->set('display', $projects->get('display') + [
+        $display => [
+          'id' => $display,
+          'display_title' => $display,
+          'display_plugin' => 'page',
+          'position' => 2,
+          'display_options' => [
+            'path' => $path,
+            'access' => ['type' => 'perm', 'options' => ['perm' => 'view bb_project']],
+          ],
+        ],
+      ]);
+    }
+    $projects->save();
+
     // The addon overview, a workspace settings tab; its own access is none
     // and the route subscriber adds the lead gate. Its rows need bb_addon,
     // which this harness leaves out.
@@ -594,32 +616,32 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     // Same literal-count guard as the project case above, against the
     // parser's silent-drop failure mode rather than the parser's own count.
     self::assertCount(
-      6,
+      7,
       $this->tabOrder['Team detail'],
-      'The sitemap file must parse exactly six Team detail tab rows.',
+      'The sitemap file must parse exactly seven Team detail tab rows.',
     );
     self::assertSame(
       $this->tabOrder['Team detail'],
       $this->tabRoutesOn('entity.bb_team.canonical', $this->accounts['lead']),
-      'The team tab row is exactly the agreed six, in order.',
+      'The team tab row is exactly the agreed seven, in order.',
     );
   }
 
   /**
-   * The group tab row is EXACTLY Overview then Settings.
+   * The group tab row is EXACTLY Overview, Projects, then Settings.
    *
    * Compared whole, for the reason the project case states at length.
    */
   public function testGroupTabRowMatchesTheAgreedOrder(): void {
     self::assertCount(
-      2,
+      3,
       $this->tabOrder['Group detail'],
-      'The sitemap file must parse exactly two Group detail tab rows.',
+      'The sitemap file must parse exactly three Group detail tab rows.',
     );
     self::assertSame(
       $this->tabOrder['Group detail'],
       $this->tabRoutesOn('entity.bb_group.canonical', $this->accounts['lead']),
-      'The group tab row is exactly Overview then Settings.',
+      'The group tab row is exactly Overview, Projects, then Settings.',
     );
   }
 
@@ -772,10 +794,8 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
   private const NO_NAV_HOME_ENTITY_TYPES = [
     'bb_environment', 'bb_comment', 'bb_run', 'bb_ticket',
     'bb_ticket_template',
-    // Opened from their Members or Billing row.
-    'bb_invite', 'bb_track_account',
-    // Opened from their Terms or Triggers row.
-    'bb_term', 'bb_ticket_trigger',
+    // Edited from its Catalog row.
+    'bb_term',
   ];
 
   /**
@@ -798,9 +818,6 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     'bb_core.review_transition',
     // A ticket template's own Create ticket confirmation.
     'bb_core.ticket_template_instantiate_form',
-    // A member's page, opened from its Members row.
-    'bb_core.bb_workspace.member',
-    'bb_core.bb_team.member',
   ];
 
   /**
@@ -924,7 +941,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
         'Team detail — five tabs, Overview default' => 'Team detail',
         'Workspace settings — five tabs, Settings default' => 'Workspace settings',
         'Catalog — three tabs under Workspace settings › Catalog, Types default' => 'Catalog',
-        'Group detail — two tabs, Overview default' => 'Group detail',
+        'Group detail — three tabs, Overview default' => 'Group detail',
         'Runner detail — two tabs, Overview default' => 'Runner detail',
         'Machine detail — two tabs, View default' => 'Machine detail',
       ];
@@ -940,10 +957,10 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     // downstream able to tell the difference from a genuinely six/five-row
     // table.
     self::assertCount(9, $order['Project detail'] ?? [], 'The sitemap file must declare exactly nine Project detail tabs.');
-    self::assertCount(6, $order['Team detail'] ?? [], 'The sitemap file must declare exactly six Team detail tabs.');
+    self::assertCount(7, $order['Team detail'] ?? [], 'The sitemap file must declare exactly seven Team detail tabs.');
     self::assertCount(5, $order['Workspace settings'] ?? [], 'The sitemap file must declare exactly five Workspace settings tabs.');
     self::assertCount(3, $order['Catalog'] ?? [], 'The sitemap file must declare exactly three Catalog tabs.');
-    self::assertCount(2, $order['Group detail'] ?? [], 'The sitemap file must declare exactly two Group detail tabs.');
+    self::assertCount(3, $order['Group detail'] ?? [], 'The sitemap file must declare exactly three Group detail tabs.');
     self::assertCount(2, $order['Runner detail'] ?? [], 'The sitemap file must declare exactly two Runner detail tabs.');
     self::assertCount(2, $order['Machine detail'] ?? [], 'The sitemap file must declare exactly two Machine detail tabs.');
     return [$rows, $order];
@@ -1029,7 +1046,9 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     'bb_core.bb_team.settings' => 403,
     'view.tickets.team_tickets' => 403,
     'view.runs.team_runs' => 403,
+    'view.projects.team_projects_page' => 403,
     'entity.bb_group.canonical' => 403,
+    'view.projects.group_projects_page' => 404,
     'bb_core.bb_group.settings' => 403,
     'entity.bb_conductor.canonical' => 403,
     'bb_core.bb_conductor.settings' => 403,
@@ -1111,6 +1130,8 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     'view.project_board.project_board' => ['lead' => 200, 'contributor' => 200, 'guest' => 200],
     'view.projects.workspace_list' => ['lead' => 200, 'contributor' => 200, 'guest' => 200],
     'view.groups.workspace_list' => ['lead' => 200, 'contributor' => 200, 'guest' => 200],
+    'view.projects.group_projects_page' => ['lead' => 200, 'contributor' => 200, 'guest' => 200],
+    'view.projects.team_projects_page' => ['lead' => 200, 'contributor' => 200, 'guest' => 200],
     // Every workspace rank carries `view bb_group`; only the lead carries
     // `update any bb_group`, so Settings is the lead's alone.
     'entity.bb_group.canonical' => ['lead' => 200, 'contributor' => 200, 'guest' => 200],

@@ -181,6 +181,9 @@ placements:
               -
                 source_id: bb_comment_breadcrumb
                 source: {  }
+              -
+                source_id: bb_ticket_breadcrumb
+                source: {  }
           tabs:
             sources:
               -
@@ -191,6 +194,9 @@ placements:
             sources:
               -
                 source_id: bb_create_action
+                source: {  }
+              -
+                source_id: bb_ticket_interventions
                 source: {  }
               -
                 source_id: island_placement
@@ -208,10 +214,17 @@ placements:
     enabled: true
     configuration: {  }
     data: {  }
+  shell_messages:
+    plugin_id: messages
+    slot: content
+    weight: 2
+    enabled: true
+    configuration: {  }
+    data: {  }
   shell_content_island:
     plugin_id: page_content
     slot: content
-    weight: 2
+    weight: 3
     enabled: true
     configuration:
       content_source_id: shell_main

@@ -14,16 +14,17 @@ use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Deployment\DeploymentLookup;
 use Drupal\Core\Template\Attribute;
-use Drupal\bb_core\Ticket\TicketLinkGroups;
 use Drupal\bb_core\Time\BbDate;
-use Drupal\bb_core\Workflow\TypeWorkflows;
+use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
 use Drupal\state_machine\Plugin\Workflow\WorkflowInterface;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * One part of the summary band in the canvas header: its flow or its links.
+ * One part of the summary band in the canvas header: its flow.
+ *
+ * The ticket's links are the inspector's Links group (BbTicketPropertyForm).
  *
  * The ticket headline is the shell page_header island. The band and its
  * summary, a view of the latest summary comment, are display config.
@@ -31,7 +32,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Source(
   id: 'bb_ticket_detail_header',
   label: new TranslatableMarkup('[bakers.build] Ticket detail header'),
-  description: new TranslatableMarkup('Ticket workflow state or links of the summary band.'),
+  description: new TranslatableMarkup('Ticket workflow state of the summary band.'),
   prop_types: ['slot'],
   context_definitions: [
     'entity' => new EntityContextDefinition('entity:bb_ticket', label: new TranslatableMarkup('Ticket'), required: TRUE),
@@ -43,6 +44,27 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    * Reads the ticket's completed deployment targets.
    */
   protected DeploymentLookup $deploymentLookup;
+
+  /**
+   * The state pill's icon per workflow phase.
+   */
+  private const array PHASE_ICONS = [
+    'prepare' => 'status-prepare',
+    'running' => 'status-running',
+    'review' => 'status-review',
+    'done' => 'status-done',
+    'cancelled' => 'status-cancelled',
+  ];
+
+  /**
+   * The stall flag's icon per stall reason.
+   */
+  private const array STALL_ICONS = [
+    'frozen' => 'snowflake',
+    'blocked' => 'minus-circle',
+    'no conductor' => 'signpost-missing',
+    'conductor no access' => 'signpost-denied',
+  ];
 
   /**
    * {@inheritdoc}
@@ -78,7 +100,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     $form['part'] = [
       '#type' => 'select',
       '#title' => $this->t('Part'),
-      '#options' => ['flow' => $this->t('Flow'), 'links' => $this->t('Links')],
+      '#options' => ['flow' => $this->t('Flow')],
       '#default_value' => $this->getSetting('part') ?? 'flow',
       '#required' => TRUE,
     ];
@@ -93,12 +115,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     if ($ticket === NULL) {
       return [];
     }
-    return $this->getSetting('part') === 'links'
-      ? TicketLinkGroups::build(
-        $ticket->get('links')->getValue(),
-        $ticket->get('origin')->access('view') ? (string) $ticket->get('origin')->value : '',
-      )
-      : $this->flow($ticket);
+    return $this->flow($ticket);
   }
 
   /**
@@ -139,10 +156,14 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    */
   public static function sublineElement(BbTicketInterface $ticket): array {
     $element = [];
-    foreach (self::sublineParts($ticket) as $i => $part) {
-      if ($i > 0) {
-        $element[] = ['#plain_text' => ' · '];
+    $badge = static fn (string|array $part): bool => is_array($part) && ($part['#component'] ?? '') === 'bb_theme:badge';
+    $previous = NULL;
+    foreach (self::sublineParts($ticket) as $part) {
+      if ($previous !== NULL) {
+        // Badges stand apart by a space; text parts are joined by middots.
+        $element[] = ['#plain_text' => $badge($previous) || $badge($part) ? ' ' : ' · '];
       }
+      $previous = $part;
       if (is_array($part)) {
         // On top too, where the plain-text description reads it.
         CacheableMetadata::createFromRenderArray($element)
@@ -157,47 +178,77 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
   /**
    * The sub-line's parts in order.
    *
+   * The state badge, the environments the ticket was deployed to, the stall
+   * badge when the ticket is still, the runs summary badge when it has runs,
+   * then creator and age. Assignee, runner and type are inspector rows.
+   *
    * @return list<string|array<string, mixed>>
-   *   Plain-text parts, the creator's age as a `bb_theme:time` element and the
-   *   claiming conductor as a `bb_theme:badge`.
+   *   Plain-text parts, badges as `bb_theme:badge` and the creator's age as a
+   *   `bb_theme:time` element.
    */
   private static function sublineParts(BbTicketInterface $ticket): array {
-    $parts = [];
-    $project = $ticket->getProject();
-    if ($project !== NULL) {
-      $parts[] = (string) $project->label();
+    $parts = self::stateAndDeployments($ticket);
+    $stall = (string) $ticket->get('stall_reason')->value;
+    if ($stall !== '') {
+      $parts[] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:badge',
+        // A flag beside the state pill: outlined, so it never reads as a state.
+        '#props' => [
+          'size' => 'lg',
+          'outlined' => TRUE,
+          'tone' => 'neutral',
+          'dot' => FALSE,
+          'icon' => self::STALL_ICONS[$stall] ?? '',
+        ] + TicketStallReason::badge($stall, $ticket->getFrozenAt()),
+      ];
     }
-    if ($ticket->getWorkflow() !== '') {
-      $parts[] = TypeWorkflows::ticketWorkflowOptions()[$ticket->getWorkflow()] ?? $ticket->getWorkflow();
-    }
-    $assignee = $ticket->get('assignee_user_id')->entity;
-    if ($assignee instanceof AccountInterface) {
-      $parts[] = 'assigned to ' . (string) $assignee->getDisplayName();
+    $runs = \Drupal::service('bb_core.ticket_run_summary')->forTicket($ticket->id());
+    if ($runs !== NULL && $runs->count > 0) {
+      // The run state qualifies the state pill: a dot and plain text.
+      $summary = $runs->build();
+      $summary['#props'] = ['dot' => TRUE, 'plain' => TRUE, 'icon' => ''] + $summary['#props'];
+      $parts[] = $summary;
     }
     $owner = $ticket->get('owner_user_id')->entity;
     if ($owner instanceof AccountInterface) {
       $parts[] = 'created by ' . (string) $owner->getDisplayName();
       $parts[] = \Drupal::service(BbDate::class)->age((int) $ticket->get('created')->value);
     }
-    $conductor = $ticket->getConductor();
-    if ($conductor !== NULL) {
-      // The lease badge the ticket list's Conductor column shows.
+    return $parts;
+  }
+
+  /**
+   * The sub-line's first badges: the state, then each deployed environment.
+   *
+   * @return list<array<string, mixed>>
+   *   Badge render arrays.
+   */
+  private static function stateAndDeployments(BbTicketInterface $ticket): array {
+    $parts = [];
+    $state = $ticket->get('state')->first();
+    $label = $state instanceof StateItemInterface ? (string) ($state->getLabel() ?? $state->getId()) : '';
+    if ($label !== '') {
       $parts[] = [
         '#type' => 'component',
         '#component' => 'bb_theme:badge',
         '#props' => [
-          'label' => (string) $conductor->label(),
-          'tone' => 'lease',
-          'mono' => TRUE,
-          'icon' => 'lock',
+          'label' => $label,
+          'tone' => 'neutral',
+          'size' => 'lg',
+          'icon' => self::PHASE_ICONS[$ticket->getBbPhase() ?? ''] ?? '',
         ],
-        '#cache' => ['tags' => $conductor->getCacheTags()],
       ];
     }
-    // The stall's age is the stall badge's, as a time element with the date.
-    $stall = (string) $ticket->get('stall_reason')->value;
-    if ($stall !== '') {
-      $parts[] = TicketStallReason::label($stall);
+    foreach (\Drupal::service('bb_core.deployment_lookup')->deployedEnvironments($ticket) as $environment) {
+      $parts[] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:badge',
+        '#props' => ['label' => $environment, 'tone' => 'neutral'],
+        '#attributes' => new Attribute(['aria-label' => (string) new TranslatableMarkup('Deployed to @environment', ['@environment' => $environment])]),
+        // A closed deployment of any project can add one.
+        '#cache' => ['tags' => ['bb_ticket_list', 'bb_environment_list']],
+      ];
     }
     return $parts;
   }
@@ -279,15 +330,6 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
         'label' => (string) $this->t('Workflow'),
       ],
     ];
-  }
-
-  /**
-   * Returns the ticket headline shared by page and document titles.
-   */
-  public static function headline(BbTicketInterface $ticket): string {
-    return $ticket->getIdentifier() === ''
-      ? $ticket->getTitle()
-      : $ticket->getIdentifier() . ' · ' . $ticket->getTitle();
   }
 
   /**

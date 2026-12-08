@@ -26,7 +26,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_ticket_read',
   label: new TranslatableMarkup('Read a ticket'),
-  description: new TranslatableMarkup('Returns a ticket’s fields, labels, links, readable blockers (identifier, title, state), its newest readable comments in chronological order, per type when types is given, and facets over all its readable comments.'),
+  description: new TranslatableMarkup('Returns a ticket’s fields, labels, links, readable blockers, parent, children and the tickets it blocks (identifier, title, state each), its newest readable comments in chronological order, per type when types is given, and facets over all its readable comments.'),
   operation: ToolOperation::Read,
   permission: 'view bb_ticket',
   input_definitions: [
@@ -355,6 +355,78 @@ use Drupal\tool\TypedData\OutputDefinition;
         ],
       ),
     ),
+    'parent' => new MapOutputDefinition(
+      label: new TranslatableMarkup('Parent'),
+      description: new TranslatableMarkup('The readable parent ticket, null when none.'),
+      nullable: TRUE,
+      property_definitions: [
+        'identifier' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Identifier'),
+          description: new TranslatableMarkup('The ticket identifier, e.g. BAKERS-15.'),
+        ),
+        'title' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Title'),
+          description: new TranslatableMarkup('The ticket title.'),
+        ),
+        'state' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('State'),
+          description: new TranslatableMarkup('The ticket’s workflow state id.'),
+        ),
+      ],
+    ),
+    'children' => new ListOutputDefinition(
+      label: new TranslatableMarkup('Children'),
+      description: new TranslatableMarkup('The readable sub-tickets, by priority then age.'),
+      item_definition: new MapOutputDefinition(
+        label: new TranslatableMarkup('Child'),
+        description: new TranslatableMarkup('One sub-ticket.'),
+        property_definitions: [
+          'identifier' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Identifier'),
+            description: new TranslatableMarkup('The ticket identifier, e.g. BAKERS-15.'),
+          ),
+          'title' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Title'),
+            description: new TranslatableMarkup('The ticket title.'),
+          ),
+          'state' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('State'),
+            description: new TranslatableMarkup('The ticket’s workflow state id.'),
+          ),
+        ],
+      ),
+    ),
+    'blocks' => new ListOutputDefinition(
+      label: new TranslatableMarkup('Blocks'),
+      description: new TranslatableMarkup('The readable tickets waiting for this one, oldest first.'),
+      item_definition: new MapOutputDefinition(
+        label: new TranslatableMarkup('Blocked ticket'),
+        description: new TranslatableMarkup('One ticket this one blocks.'),
+        property_definitions: [
+          'identifier' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Identifier'),
+            description: new TranslatableMarkup('The ticket identifier, e.g. BAKERS-15.'),
+          ),
+          'title' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Title'),
+            description: new TranslatableMarkup('The ticket title.'),
+          ),
+          'state' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('State'),
+            description: new TranslatableMarkup('The ticket’s workflow state id.'),
+          ),
+        ],
+      ),
+    ),
     'deployments' => new ListOutputDefinition(
       label: new TranslatableMarkup('Deployments'),
       description: new TranslatableMarkup('The viewable ship tickets whose referenced tickets contain this ticket, oldest first; empty when none does.'),
@@ -529,6 +601,12 @@ final class TicketRead extends ToolBase {
         'unit' => $row['unit'] ?? NULL,
       ], $ticket->get('metrics')->getValue()) : NULL,
       'blocked_by' => $this->blockers($ticket),
+      'parent' => $this->parentRow($ticket),
+      'children' => $this->ticketRows(array_column($ticket->get('sub_tickets')->getValue(), 'target_id')),
+      'blocks' => $this->ticketRows($this->entities()->getStorage('bb_ticket')->getQuery()->accessCheck(TRUE)
+        ->condition('blocked_by', $ticket->id())
+        ->sort('id')
+        ->execute()),
       'deployments' => array_map(static fn (BbTicketInterface $deployment): array => [
         'identifier' => $deployment->getIdentifier(),
         'environments' => array_map(static fn ($env): string => (string) $env->label(), $deployment->get('environments')->referencedEntities()),

@@ -200,9 +200,55 @@ function readRunFile(root: string, path: string): string | undefined {
 
 const HASH = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 
-/** The run's ticket branch tip, read as plain files: Git never runs under the run's config. */
+/** Host Git toward a sandbox remote: its Git daemon or a local path, no transport that runs a command. */
+const SANDBOX_GIT = [
+  '-c',
+  'protocol.allow=never',
+  '-c',
+  'protocol.git.allow=always',
+  '-c',
+  'protocol.file.allow=always',
+];
+
+/** Push parent refs or commits to the run's sandbox; a run without one is left alone. */
+export function pushToSandbox(
+  record: RunClone,
+  refspecs: readonly string[],
+): void {
+  if (!record.sandboxRemote || refspecs.length === 0) return;
+  git(
+    record.parentGitDir,
+    `--git-dir=${record.parentGitDir}`,
+    ...SANDBOX_GIT,
+    'push',
+    '--quiet',
+    '--no-verify',
+    '--force',
+    record.sandboxRemote,
+    ...refspecs,
+  );
+}
+
+/**
+ * The run's ticket branch tip, read as plain files: Git never runs under the
+ * run's config. A sandbox's branch is fetched first into the host-only Git
+ * directory; the transfer verifies its objects like any run's.
+ */
 export function runCloneTip(record: RunClone): string {
   const ref = `refs/heads/${record.branch}`;
+  if (record.sandboxRemote)
+    git(
+      record.gitDir,
+      `--git-dir=${record.gitDir}`,
+      ...SANDBOX_GIT,
+      'fetch',
+      '--quiet',
+      '--no-tags',
+      '--no-write-fetch-head',
+      '--update-head-ok',
+      record.sandboxRemote,
+      `+${ref}:${ref}`,
+    );
   if (readRunFile(record.gitDir, 'HEAD')?.trim() !== `ref: ${ref}`)
     throw new Error('isolated Git: the run left its ticket branch');
   const tip =
@@ -311,6 +357,10 @@ export function refreshRunTarget(
     }
     for (const { branch, tip } of tips)
       writeRunRef(record, `refs/remotes/origin/${branch}`, tip);
+    pushToSandbox(record, [
+      ...tips.map(({ branch, tip }) => `${tip}:refs/remotes/origin/${branch}`),
+      ...commits.map((commit) => `${commit}:refs/bakers/sync/${commit}`),
+    ]);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

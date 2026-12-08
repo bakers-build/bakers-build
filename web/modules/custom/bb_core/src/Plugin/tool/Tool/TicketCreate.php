@@ -82,6 +82,12 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('Git branch for a carrier ticket, e.g. release/1.2; omit to derive it from the identifier and title. Fixed after creation.'),
       required: FALSE,
     ),
+    'base_branch' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Base branch'),
+      description: new TranslatableMarkup('Branch the work is based on and merges into, e.g. develop; a valid git branch name, else nothing is created. Omitted, the base branch is the parent’s branch, else the project’s default branch, else main.'),
+      required: FALSE,
+    ),
     'assignee' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Assignee'),
@@ -162,6 +168,33 @@ use Drupal\tool\TypedData\OutputDefinition;
       label: new TranslatableMarkup('Branch name'),
       description: new TranslatableMarkup('The ticket’s git branch.'),
       nullable: TRUE,
+    ),
+    'base_branch' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Base branch'),
+      description: new TranslatableMarkup('The branch the ticket’s work is based on.'),
+    ),
+    'parent' => new MapOutputDefinition(
+      label: new TranslatableMarkup('Parent'),
+      description: new TranslatableMarkup('The readable parent ticket, null when none.'),
+      nullable: TRUE,
+      property_definitions: [
+        'identifier' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Identifier'),
+          description: new TranslatableMarkup('The ticket identifier, e.g. BAKERS-15.'),
+        ),
+        'title' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Title'),
+          description: new TranslatableMarkup('The ticket title.'),
+        ),
+        'state' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('State'),
+          description: new TranslatableMarkup('The ticket’s workflow state id.'),
+        ),
+      ],
     ),
     'assignee' => new MapOutputDefinition(
       label: new TranslatableMarkup('Assignee'),
@@ -251,6 +284,7 @@ final class TicketCreate extends ToolBase {
       'priority' => $this->priority($values['priority'] ?? NULL, FALSE),
       'time_estimate' => $this->timeEstimate($values['time_estimate'] ?? NULL, FALSE),
       'origin' => $this->origin($values['origin'] ?? NULL),
+      'base_branch_override' => $this->baseBranchOverride($values['base_branch'] ?? NULL),
     ];
     foreach (array_intersect_key(['type' => 'ticket_type', 'recipe' => 'recipe'], array_filter($values)) as $vid => $field) {
       $fields[$field] = $this->term($project->getGroup()?->getWorkspace(), $vid, $values[$vid])->id();
@@ -294,6 +328,8 @@ final class TicketCreate extends ToolBase {
       'origin' => $this->originOf($ticket),
       'state' => $ticket->get('state')->value,
       'branch_name' => $ticket->get('branch_name')->value,
+      'base_branch' => $ticket->get('base_branch')->value,
+      'parent' => $this->parentRow($ticket),
       ...$this->ticketPeople($ticket),
       'url' => $ticket->toUrl()->setAbsolute()->toString(),
     ]);

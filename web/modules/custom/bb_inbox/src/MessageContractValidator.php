@@ -136,7 +136,7 @@ final class MessageContractValidator {
   }
 
   /**
-   * The default and enum values must fit the field type.
+   * The default and enum values must fit the field type; labels need members.
    *
    * @param string $at
    *   The field's path.
@@ -156,6 +156,12 @@ final class MessageContractValidator {
       if (!self::matchesType($type, $value)) {
         $errors[] = "$at.enum: items must match type $type";
         break;
+      }
+    }
+    $members = array_map('strval', $field['enum'] ?? []);
+    foreach (array_keys($field['enumLabels'] ?? []) as $key) {
+      if (!in_array((string) $key, $members, TRUE)) {
+        $errors[] = "$at.enumLabels: $key is not in enum";
       }
     }
     return $errors;

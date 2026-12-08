@@ -359,11 +359,11 @@ final class ProjectCreateActionTest extends KernelTestBase {
 
       $canvas = $sources[0]['source']['component'] ?? [];
       self::assertSame(
-        ['block', 'component'],
+        ['component'],
         array_column($canvas['slots']['main']['sources'] ?? [], 'source_id'),
-        "$where must lead with the status messages, then the listing zone.",
+        "$where must hold only the listing zone; status messages are the shell's.",
       );
-      $listing = $canvas['slots']['main']['sources'][1]['source']['component'] ?? [];
+      $listing = $canvas['slots']['main']['sources'][0]['source']['component'] ?? [];
       self::assertSame('bb_theme:zone', $listing['component_id'] ?? NULL, "$where does not compose the listing zone.");
       self::assertArrayNotHasKey(
         'header',
@@ -371,9 +371,9 @@ final class ProjectCreateActionTest extends KernelTestBase {
         "$where still paints a page_header; the heading is the shell island.",
       );
       self::assertSame(
-        ['component', 'view_rows', 'view_pager', 'view_exposed'],
+        ['component', 'component', 'view_rows', 'view_pager'],
         array_column($listing['slots']['content']['sources'] ?? [], 'source_id'),
-        "$where must place the search toolbar above the listing rows.",
+        "$where must place the toolbar and the filter row above the listing rows.",
       );
     }
   }

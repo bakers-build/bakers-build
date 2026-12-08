@@ -252,9 +252,7 @@ abstract class IslandPluginBase extends PluginBase implements IslandInterface {
    */
   protected function action(string $action, array $parameters = [], string|TranslatableMarkup $label = '', bool $confirm = FALSE): array {
     $request = $this->requestStack->getCurrentRequest();
-    $query = $request?->query->all() ?? [];
-    unset($query['ajax_page_state'], $query['_wrapper_format']);
-    $url = Url::fromUri('base:' . ltrim(rawurldecode($request?->getPathInfo() ?? '/'), '/'), ['query' => $query]);
+    $url = IslandRequestUrl::forRequest($request);
     // CSRF tokens are seeded per session. Without session user data the
     // session is never saved (core treats a metadata-only session as
     // obsolete), so an anonymous user's token could never validate on the

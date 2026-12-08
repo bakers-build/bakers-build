@@ -26,6 +26,31 @@ const PORTS_DEFINITION = {
   },
 };
 
+/** The synthetic `links` addon the conductor registers: one message per link key. */
+const LINKS_DEFINITION = {
+  name: 'links',
+  version: VERSION,
+  contract: 2,
+  label: 'Links',
+  messages: {
+    login: {
+      label: 'Log in to the preview',
+      access: 'update',
+      input: {
+        type: 'object',
+        required: ['user'],
+        properties: {
+          user: {
+            type: 'string',
+            enum: ['north-lead', 'north-guest'],
+            enumLabels: { 'north-lead': 'Lead in team North', 'north-guest': 'Guest in team North' },
+          },
+        },
+      },
+    },
+  },
+};
+
 const disposable = new WeakMap<Page, { ticket: string; url: string; conductor?: string }>();
 
 function subject(page: Page) {
@@ -39,7 +64,8 @@ function jsonLiteral(value: unknown): string {
   return `base64_decode("${Buffer.from(JSON.stringify(value)).toString('base64')}")`;
 }
 
-async function createTicket(page: Page, withConductor: boolean): Promise<void> {
+async function createTicket(page: Page, definition?: typeof PORTS_DEFINITION | typeof LINKS_DEFINITION): Promise<void> {
+  const withConductor = !!definition;
   const title = `Addons ${withConductor ? 'with' : 'without'} conductor ${Date.now()}`;
   const output = php([
     '$etm = \\Drupal::entityTypeManager();',
@@ -57,9 +83,9 @@ async function createTicket(page: Page, withConductor: boolean): Promise<void> {
           '$proj = $etm->getStorage("bb_project")->load($c->get("project_id")->target_id);',
           '$group = $proj?->getGroup(); $ws = $group?->getWorkspace();',
           'if (!$ws) { print "NO_WORKSPACE"; return; }',
-          `$def = ${jsonLiteral(PORTS_DEFINITION)};`,
-          `$s = $etm->getStorage("bb_addon"); $a = current($s->loadByProperties(["workspace_id" => $ws->id(), "name" => "ports", "version" => "${VERSION}"]));`,
-          'if (!$a) { $a = $s->create(["workspace_id" => $ws->id(), "name" => "ports", "version" => "' + VERSION + '", "contract" => 2, "definition" => $def]); }',
+          `$def = ${jsonLiteral(definition)};`,
+          `$s = $etm->getStorage("bb_addon"); $a = current($s->loadByProperties(["workspace_id" => $ws->id(), "name" => "${definition?.name}", "version" => "${VERSION}"]));`,
+          'if (!$a) { $a = $s->create(["workspace_id" => $ws->id(), "name" => "' + definition?.name + '", "version" => "' + VERSION + '", "contract" => 2, "definition" => $def]); }',
           '$a->addConductor($c)->save();',
         ].join(' ')
       : '',
@@ -101,17 +127,31 @@ After({ tags: '@feature:ticket-addons' }, async ({ page }) => {
 });
 
 Given('a disposable addons ticket without conductor', async ({ page }) => {
-  await createTicket(page, false);
+  await createTicket(page);
 });
 
 Given('a disposable addons ticket whose conductor runs the ports addon', async ({ page }) => {
-  await createTicket(page, true);
+  await createTicket(page, PORTS_DEFINITION);
+});
+
+Given('a disposable addons ticket whose conductor runs the links addon', async ({ page }) => {
+  await createTicket(page, LINKS_DEFINITION);
 });
 
 const card = (page: Page) => page.locator('[data-addons-card]');
 
 When('I visit the disposable addons ticket', async ({ page }) => {
   await page.goto(subject(page).url);
+});
+
+When("I open the ticket's Addons", async ({ page }) => {
+  // Addons sits in the page header's More menu, a native details element.
+  const menu = page.locator('[data-page-header] [data-action-menu]');
+  await menu.locator('summary').click();
+  await menu.getByRole('menuitem', { name: 'Addons', exact: true }).click();
+  await expect(card(page)).toBeVisible();
+  // With JavaScript the card opens in the overlay, as the menu's other items.
+  await expect(page.locator('#bakers-overlay dialog [data-addons-card]')).toBeVisible();
   // The shared conductor can run other addons (the overview probe), whose tab
   // may come first; every assertion here is about Ports.
   const ports = card(page).getByRole('link', { name: 'Ports', exact: true });
@@ -119,6 +159,28 @@ When('I visit the disposable addons ticket', async ({ page }) => {
     await ports.click();
     await expect(card(page).getByRole('link', { name: 'Share tunnels', exact: true })).toBeVisible();
   }
+});
+
+When('I open the {string} tab of the addons card', async ({ page }, name: string) => {
+  await card(page).getByRole('link', { name, exact: true }).click();
+  // The card is swapped whole; the new panel marks its tab as the current one.
+  await expect(card(page).getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
+});
+
+Then('the addons card has no {string} field and no {string} button', async ({ page }, field: string, name: string) => {
+  await expect(card(page).getByRole('combobox', { name: field, exact: true })).toHaveCount(0);
+  await expect(card(page).getByRole('button', { name, exact: true })).toHaveCount(0);
+});
+
+Then('the addons card offers the {string} choices {string} and {string}', async ({ page }, field: string, a: string, b: string) => {
+  const select = card(page).getByRole('combobox', { name: field, exact: true });
+  await expect(select.getByRole('option', { name: a, exact: true })).toHaveCount(1);
+  await expect(select.getByRole('option', { name: b, exact: true })).toHaveCount(1);
+});
+
+When('I choose {string} as the {string} and press {string} in the addons card', async ({ page }, option: string, field: string, button: string) => {
+  await card(page).getByRole('combobox', { name: field, exact: true }).selectOption({ label: option });
+  await card(page).getByRole('button', { name: button, exact: true }).click();
 });
 
 Then('I do not see the addons card', async ({ page }) => {
@@ -145,6 +207,10 @@ function pendingExists(page: Page, messageId: string): string | undefined {
 
 Then('a pending {string} message exists', async ({ page }, messageId: string) => {
   await expect.poll(() => pendingExists(page, messageId)).toBe('YES');
+});
+
+When('the conductor answers {string} with the link {string} labelled {string}', async ({ page }, messageId: string, url: string, label: string) => {
+  answer(page, messageId, `[${label}](${url})`);
 });
 
 When('the conductor answers it with the shared URL {string}', async ({ page }, url: string) => {

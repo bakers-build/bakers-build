@@ -191,7 +191,7 @@ step 2
 
     // What the run row and the inspector call during one render.
     $run->failureReason();
-    $run->failureLine();
+    $run->getFailureLine();
 
     $warnings = array_filter($recorder->records, static fn (array $record): bool => $record['level'] === RfcLogLevel::WARNING);
     self::assertCount(1, $warnings);

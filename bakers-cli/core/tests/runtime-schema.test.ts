@@ -154,6 +154,20 @@ describe('slot keys', () => {
       false,
     );
   });
+
+  it('gives runtime-sbx its host allowlist and sandbox size', () => {
+    const validate = runtimeValidator('runtime-sbx');
+    expect(
+      validate({
+        allowHosts: ['ftp.drupal.org', 'registry.npmjs.org'],
+        memory: '8g',
+        cpus: 4,
+        shared: true,
+      }),
+    ).toBe(true);
+    expect(validate({ allowHosts: ['https://x'] })).toBe(false);
+    expect(validate({ image: 'php:8.3' })).toBe(false);
+  });
 });
 
 describe('hooks.provision_exec', () => {
@@ -186,6 +200,46 @@ describe('hooks.provision_exec', () => {
   });
 });
 
+describe('hooks.links', () => {
+  it('accepts described commands with args and rejects anything else', () => {
+    const withLinks = (links: unknown) => ({ ...project, hooks: { links } });
+    expect(() =>
+      assertValidConfig(
+        'project',
+        withLinks({
+          login: {
+            command: 'bash .bakers/provision.sh link login',
+            description: 'One-time login',
+            secret: true,
+            args: {
+              user: { enum: { lead: 'Lead' } },
+              path: { description: 'Path', pattern: '^/', optional: true },
+            },
+          },
+          preview: { command: 'x', description: 'Preview' },
+        }),
+        'c',
+      ),
+    ).not.toThrow();
+    for (const bad of [
+      { Login: { command: 'x', description: 'd' } },
+      { login: { command: 'x' } },
+      { login: { command: '', description: 'd' } },
+      { login: { command: 'x', description: 'd', secret: 'yes' } },
+      { login: { command: 'x', description: 'd', args: { User: {} } } },
+      { login: { command: 'x', description: 'd', args: { u: { enum: [] } } } },
+      {
+        login: { command: 'x', description: 'd', args: { u: { enum: {} } } },
+      },
+      { login: { command: 'x', description: 'd', args: { u: { type: 's' } } } },
+      { login: { command: 'x', description: 'd', shell: true } },
+    ])
+      expect(() => assertValidConfig('project', withLinks(bad), 'c')).toThrow(
+        /links/,
+      );
+  });
+});
+
 it.each([
   'workspace-git',
   'herdr',
@@ -199,6 +253,7 @@ it.each([
   'runtime-docker',
   'runtime-bwrap',
   'runtime-microsandbox',
+  'runtime-sbx',
 ])('%s no longer takes a read_only list', (addon) => {
   const validate = runtimeValidator(addon);
   expect(validate({ read_only: ['.ddev'] })).toBe(false);

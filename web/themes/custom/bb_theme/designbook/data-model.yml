@@ -221,6 +221,12 @@ content:
           builder: entity-binding
         teaser:
           builder: entity-binding
+        acceptance:
+          builder: entity-binding
+          label: Acceptance criteria
+        document:
+          builder: entity-binding
+          label: Document
       fields:
         created:
           type: datetime
@@ -1621,7 +1627,7 @@ content:
           title: View ticket_comments
           description: >-
             Design-only: the id of the view.ticket_comments record the full
-            display embeds (summary band and handoffs), which is this ticket's
+            display embeds (documents), which is this ticket's
             id.
           required: false
           multiple: false
@@ -3431,7 +3437,7 @@ config:
       title: Ticket comments
       purpose: >-
         A ticket's published comments. The ticket full display embeds the newest
-        summary (latest_summary) and the other comments (handoffs); the run full
+        document of the selected kind (documents); the run full
         display embeds the newest summary of the run's ticket
         (run_latest_summary). Each row is the comment in its `teaser` view mode.
       base_table: bb_comment
@@ -3443,6 +3449,8 @@ config:
         latest_summary:
           plugin: block
         run_latest_summary:
+          plugin: block
+        documents:
           plugin: block
       view_modes:
         default:
@@ -3456,6 +3464,9 @@ config:
         run_latest_summary:
           builder: entity-binding
           label: 'Run: latest summary'
+        documents:
+          builder: entity-binding
+          label: Documents
       fields:
         rows:
           type: view_rows
@@ -3489,6 +3500,15 @@ config:
           description: 'Drupal empty area: bb_empty, "No ticket summary".'
           required: false
           multiple: false
+        documents_rows:
+          type: view_rows
+          title: Document rows
+          required: false
+          multiple: true
+          design_only: true
+          description: >-
+            Design-only: the rows of the documents display, the newest comment
+            of the selected kind (at most one) in its `document` view mode.
     activities:
       title: Activities
       purpose: >-

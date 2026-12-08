@@ -55,7 +55,6 @@ final class BbWorkspaceTransferForm extends EntityForm {
   public function form(array $form, FormStateInterface $form_state): array {
     // A native round trip, as on the delete form.
     $form['#attributes']['data-hx-boost'] = 'false';
-    $form['messages'] = ['#type' => 'status_messages', '#weight' => -100];
     $target = $this->target($form_state);
     return $target === NULL ? $this->chooseStep($form, $form_state) : $this->confirmStep($form, $target);
   }

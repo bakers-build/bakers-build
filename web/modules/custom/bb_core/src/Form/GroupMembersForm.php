@@ -11,7 +11,6 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\bb_core\Members\MemberFaceOutcome;
 use Drupal\bb_core\Members\MemberItemBuilder;
-use Drupal\bb_core\Members\MembersDialogResponse;
 use Drupal\bb_core\Members\MembershipWriter;
 use Drupal\bb_core\Members\OwnershipTransfer;
 use Drupal\bb_core\Members\WorkspaceInvite;
@@ -35,12 +34,11 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * markup, so the pressed trigger is read from the request, not from
  * `getTriggeringElement()`, and `#required` is not used.
  *
- * On the roster each row is one link to its member's page; that page (its
- * route carries `{user}`) is the same island showing that member alone, with
- * the controls. One form owns every write of the face (role, remove with its
- * confirmation, transfer, revoke), which is what keeps the island to one
- * POST target; the branching that costs lives in the write helpers. Adding
- * and inviting are dialogs of their own, opened from the page header.
+ * Each roster row carries its controls. One form owns every write of the face
+ * (role, remove with its confirmation, transfer, revoke), which is what keeps
+ * the island to one POST target; the branching that costs lives in the write
+ * helpers. Adding and inviting are dialogs of their own, opened from the page
+ * header.
  *
  * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
@@ -48,11 +46,6 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 final class GroupMembersForm extends IslandFormBase implements TrustedCallbackInterface {
 
   use GroupMemberFormTrait;
-
-  /**
-   * The request key prefix of a pending-invite revoke trigger.
-   */
-  private const string REVOKE = 'revoke_invite_';
 
   /**
    * The OG role name the previous owner keeps after a transfer.
@@ -64,7 +57,7 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
   private const string PREVIOUS_OWNER_ROLE = 'lead';
 
   /**
-   * The request attribute carrying a write's outcome to the rebuilt face.
+   * The request attribute carrying a write's focus target to the rebuilt face.
    *
    * `rebuildSelf()` builds a fresh form in the same request, so form state
    * does not reach it; the request does.
@@ -147,16 +140,11 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
     $may_transfer = $this->ownershipTransfer->isOwner($group, $this->currentUser());
     $tenancy = $this->tenancyInvite->isTenancy($group);
     // Inviting and adding happen in dialogs opened from the page header.
-    $form['invite_result'] = MembersDialogResponse::result($this->messenger(), $this->getRequest());
     if ($may_write) {
       $form['actions'] = $this->applyAction();
     }
 
-    $data = $this->hostData($form_state);
-    $member = $data['member'] ?? NULL;
-    $rows = is_int($member)
-      ? $this->memberRows($group, $member, $may_write, $may_transfer, $tenancy)
-      : $this->rosterRows($group, $data['routes']['member'], $tenancy);
+    $rows = $this->rosterRows($group, $may_write, $may_transfer, $tenancy);
     $form['roster'] = $this->listZone(
       $rows,
       $this->t('@group has no members yet.', ['@group' => $group->label()]),
@@ -166,7 +154,7 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
       // Invitation role and team labels are resolved at render time.
       $form['roster']['#cache']['tags'] = $this->tenancyInvite->labelCacheTags();
     }
-    $this->applyOutcome($form, $group, $may_write, $tenancy);
+    $this->applyOutcome($form, $group, $may_write);
 
     return $form;
   }
@@ -180,22 +168,15 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
    *   The group.
    * @param bool $may_write
    *   Whether the acting account may change the crew; nothing is marked if not.
-   * @param bool $tenancy
-   *   Whether the face is the workspace's, which invites rather than adds.
    *
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function applyOutcome(array &$form, ContentEntityInterface $group, bool $may_write, bool $tenancy): void {
+  private function applyOutcome(array &$form, ContentEntityInterface $group, bool $may_write): void {
     if (!$may_write) {
       return;
     }
     $attributes = $this->getRequest()->attributes;
     $outcome = $attributes->get(self::OUTCOME);
-    // A dialog just finished: return to the header button that opened it.
-    $result = $form['invite_result']['#bb_result'] ?? '';
-    if (!is_array($outcome) && $result !== '') {
-      $outcome = MemberFaceOutcome::attributes($tenancy ? MemberFaceOutcome::INVITE_ID : MemberFaceOutcome::ADD_ID, $result);
-    }
     if (is_array($outcome)) {
       $form['#attributes'] = $outcome + ($form['#attributes'] ?? []);
     }
@@ -228,99 +209,36 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
   }
 
   /**
-   * A member's page: that member alone, with every control.
+   * The roster: members, and on the workspace its pending invitations.
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $group
    *   The group.
-   * @param int $member
-   *   The member's account id.
    * @param bool $may_write
    *   Whether the acting account may change the crew.
    * @param bool $may_transfer
    *   Whether the acting account owns the group.
    * @param bool $tenancy
-   *   Whether the group is the workspace, whose rows name their teams.
-   *
-   * @return array{items: array<int, array<string, mixed>>, controls: array<int, array<string, array<string, mixed>>>}
-   *   The one row and its controls.
-   *
-   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
-   */
-  private function memberRows(ContentEntityInterface $group, int $member, bool $may_write, bool $may_transfer, bool $tenancy): array {
-    $membership = $this->membershipWriter->membershipOf($group, $member);
-    $teams = $tenancy ? $this->membershipWriter->teamNamesByMember($group) : NULL;
-    return $this->itemBuilder->items($membership === NULL ? [] : [$membership], $group, $may_write, $may_transfer, $teams, (int) $this->currentUser()->id());
-  }
-
-  /**
-   * The roster: each row one link to its member's or invitation's page.
-   *
-   * @param \Drupal\Core\Entity\ContentEntityInterface $group
-   *   The group.
-   * @param array{0: string, 1: array<string, int|string>} $member_route
-   *   The member page's route name and parameters.
-   * @param bool $tenancy
    *   Whether the group is the workspace, which lists invitations too.
    *
    * @return array{items: array<int, array<string, mixed>>, controls: array<int, array<string, array<string, mixed>>>}
-   *   The rows, without controls.
+   *   The rows and their controls.
    *
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function rosterRows(ContentEntityInterface $group, array $member_route, bool $tenancy): array {
+  private function rosterRows(ContentEntityInterface $group, bool $may_write, bool $may_transfer, bool $tenancy): array {
     $teams = $tenancy ? $this->membershipWriter->teamNamesByMember($group) : NULL;
     $memberships = array_values($this->membershipWriter->memberships($group));
-    $rows = $this->itemBuilder->items($memberships, $group, FALSE, FALSE, $teams, (int) $this->currentUser()->id());
-    [$route, $parameters] = $member_route;
-    $rows['items'] = self::linked($rows['items'], array_map(
-      static fn ($membership): Url => Url::fromRoute($route, ['user' => $membership->getOwnerId()] + $parameters),
-      $memberships,
-    ));
+    $rows = $this->itemBuilder->items($memberships, $group, $may_write, $may_transfer, $teams, (int) $this->currentUser()->id());
     if (!$tenancy) {
       return $rows;
     }
     // Invitations are rows of the same list, in the same newest-first order.
     $pending = array_values($this->tenancyInvite->pendingInvites($group));
-    $invites = $this->tenancyInvite->inviteItems($pending);
-    // The invitation page is no member page: a boosted click inside this
-    // island would re-render the island there, so it loads as a document.
-    $invites['items'] = self::linked($invites['items'], array_map(static fn ($invite): Url => $invite->toUrl(), $pending), TRUE);
+    $invites = $this->tenancyInvite->inviteItems($pending, $may_write);
     return self::interleave(
       $rows + ['entities' => $memberships],
       $invites + ['entities' => $pending],
     );
-  }
-
-  /**
-   * Makes each item's name its one link, the whole row its hit area.
-   *
-   * @param array<int, array<string, mixed>> $items
-   *   The built items.
-   * @param array<int, \Drupal\Core\Url> $urls
-   *   Each item's detail, keyed like the items.
-   * @param bool $full_load
-   *   Whether the link leaves the island for a page of another surface.
-   *
-   * @return array<int, array<string, mixed>>
-   *   The items, each name a `link` cell.
-   *
-   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
-   */
-  private static function linked(array $items, array $urls, bool $full_load = FALSE): array {
-    foreach ($items as $index => &$item) {
-      if (!isset($item['cells']['name'], $urls[$index])) {
-        continue;
-      }
-      $url = $urls[$index]->toString();
-      $item['cells']['name'] = [
-        'kind' => 'link',
-        'value' => $item['cells']['name']['value'],
-        'url' => $url,
-        'full_load' => $full_load,
-      ];
-      $item['url'] = $url;
-    }
-    return $items;
   }
 
   /**
@@ -457,8 +375,8 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
   /**
    * Refuses a removal or role pick that leaves the workspace without a head.
    *
-   * A refusal also marks the form so focus returns to the refused control and
-   * the reason is announced.
+   * A refusal also marks the form so focus returns to the refused control; the
+   * reason is the form error, shown and spoken at the form.
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $group
    *   The group.
@@ -485,7 +403,7 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
       $gone = $this->t('That person is no longer a member of @group.', ['@group' => $group->label()]);
       $form_state->setErrorByName($prefix . $uid_key, $gone);
       $focus = $this->face->afterRemoval($group, $this->face->rosterUids($group), (int) $uid_key);
-      $form['#attributes'] = MemberFaceOutcome::attributes($focus, (string) $gone, 'assertive') + ($form['#attributes'] ?? []);
+      $form['#attributes'] = MemberFaceOutcome::attributes($focus) + ($form['#attributes'] ?? []);
       return TRUE;
     }
     $value = $form_state->getUserInput()[$prefix . $uid_key] ?? '';
@@ -497,16 +415,19 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
     if ($reason !== NULL) {
       $form_state->setErrorByName($prefix . $uid_key, $reason);
       $control = ($prefix === MemberItemBuilder::ROLE_PREFIX ? MemberItemBuilder::ROLE_ID : MemberItemBuilder::REMOVE_ID) . (int) $uid_key;
-      $form['#attributes'] = MemberFaceOutcome::attributes($control, (string) $reason, 'assertive') + ($form['#attributes'] ?? []);
+      $form['#attributes'] = MemberFaceOutcome::attributes($control) + ($form['#attributes'] ?? []);
     }
     return $reason !== NULL;
   }
 
   /**
-   * Hands an accepted write's outcome to the rebuilt face.
+   * Confirms an accepted write and hands its focus target to the rebuilt face.
    */
-  private function rememberOutcome(string $focus, string $announce): IslandResponse {
-    $this->getRequest()->attributes->set(self::OUTCOME, MemberFaceOutcome::attributes($focus, $announce));
+  private function rememberOutcome(string $focus, string $status): IslandResponse {
+    $this->getRequest()->attributes->set(self::OUTCOME, MemberFaceOutcome::attributes($focus));
+    if ($status !== '') {
+      $this->messenger()->addStatus($status);
+    }
     return IslandResponse::make()->rebuildSelf();
   }
 
@@ -531,7 +452,6 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
       MemberItemBuilder::REMOVE_PREFIX,
       MemberItemBuilder::ROLE_PREFIX,
       MemberItemBuilder::TRANSFER_PREFIX,
-      self::REVOKE,
       MemberFaceOutcome::CONFIRM,
       MemberFaceOutcome::CANCEL,
     ]);
@@ -543,11 +463,10 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
 
     return match ($prefix) {
       MemberItemBuilder::TRANSFER_PREFIX => $this->applyTransfer($group, $uid),
-      self::REVOKE => $this->applyRevoke($group, $uid),
       // The first press only asks.
       MemberItemBuilder::REMOVE_PREFIX => $this->askToRemove($uid),
       MemberFaceOutcome::CANCEL => $this->rememberOutcome(MemberItemBuilder::REMOVE_ID . $uid, ''),
-      MemberFaceOutcome::CONFIRM => $this->applyRemove($group, $uid, $form_state),
+      MemberFaceOutcome::CONFIRM => $this->applyRemove($group, $uid),
       // The role VALUE is not part of the key: every option row of one
       // member's picker shares `member_role_<uid>` and differs only in the
       // submitted value, so it is read from the input directly.
@@ -561,14 +480,6 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
   private function askToRemove(int $uid): IslandResponse {
     $this->getRequest()->attributes->set(self::CONFIRMING, $uid);
     return $this->rememberOutcome(MemberFaceOutcome::CANCEL_ID, '');
-  }
-
-  /**
-   * Revokes a pending invitation of the tenancy.
-   */
-  private function applyRevoke(ContentEntityInterface $group, int $id): IslandResponse {
-    $this->tenancyInvite->revoke($group, $id);
-    return IslandResponse::make()->rebuildSelf();
   }
 
   /**
@@ -593,13 +504,11 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
    *   The group.
    * @param int $uid
    *   The member to remove.
-   * @param \Drupal\Core\Form\FormStateInterface $form_state
-   *   The form state, naming the member page the removal came from.
    *
    * @return \Drupal\island\IslandResponse
-   *   The rebuild, or the page load after leaving or off a member's page.
+   *   The rebuild, or the page load after leaving.
    */
-  private function applyRemove(ContentEntityInterface $group, int $uid, FormStateInterface $form_state): IslandResponse {
+  private function applyRemove(ContentEntityInterface $group, int $uid): IslandResponse {
     $name = $this->face->memberName($group, $uid);
     $uids = $this->face->rosterUids($group);
     $this->membershipWriter->remove($group, $uid);
@@ -610,14 +519,6 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
       return IslandResponse::make()->location(
         $this->tenancyInvite->isTenancy($group) ? Url::fromRoute('<front>') : $group->toUrl(),
       );
-    }
-    $data = $this->hostData($form_state);
-    if (isset($data['member'])) {
-      // A member's page whose member is gone: back to the roster, whose face
-      // shows the result; a boosted page answer carries no status messages.
-      $this->messenger()->addMessage($this->t('Removed @name.', ['@name' => $name]), WorkspaceInviteForm::RESULT_MESSAGE_TYPE);
-      [$route, $parameters] = $data['routes']['list'];
-      return IslandResponse::make()->location(Url::fromRoute($route, $parameters));
     }
     return $this->rememberOutcome(
       $this->face->afterRemoval($group, $uids, $uid),

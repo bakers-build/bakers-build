@@ -1,0 +1,51 @@
+component: bb_theme:pager
+name: Few pages
+variant: few_pages
+props:
+  items:
+    - label: "1"
+      url: ?page=0
+    - label: "2"
+      current: true
+    - label: "3"
+      url: ?page=2
+    - label: "4"
+      url: ?page=3
+  previous_url: ?page=0
+  next_url: ?page=2
+slots:
+  range:
+    - type: component
+      component: bb_theme:collection-position
+      props:
+        from: 21
+        to: 40
+        total: 64
+        noun: tickets
+  per_page:
+    - type: component
+      component: bb_theme:option_picker
+      props:
+        variant: inline
+        name: items_per_page
+        label: Items per page
+        value_label: 20 per page
+        aria_label: Tickets per page. Currently 20.
+        id: pager-size
+        open: false
+      slots:
+        options:
+          - type: component
+            component: bb_theme:option_list
+            props:
+              name: items_per_page
+              input_type: radio
+              auto_apply: true
+              options:
+                - value: "20"
+                  label: 20 per page
+                  selected: true
+                - value: "50"
+                  label: 50 per page
+                - value: "100"
+                  label: 100 per page

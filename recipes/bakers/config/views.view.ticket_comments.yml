@@ -6,6 +6,7 @@ dependencies:
     - core.entity_view_mode.bb_comment.context_next
     - core.entity_view_mode.bb_comment.context_previous
     - core.entity_view_mode.bb_comment.review_entry
+    - core.entity_view_mode.bb_comment.summary_band
     - core.entity_view_mode.bb_comment.teaser
   module:
     - bb_core
@@ -1111,12 +1112,321 @@ display:
         arguments: false
         filters: false
         filter_groups: false
+        row: false
+      row:
+        type: 'entity:bb_comment'
+        options:
+          relationship: none
+          view_mode: summary_band
       display_description: "The newest published summary of the run's ticket."
       display_extenders: {  }
       block_hide_empty: true
     cache_metadata:
       max-age: -1
       contexts:
+        - 'languages:language_interface'
+        - route
+        - url
+      tags: {  }
+  comments:
+    id: comments
+    display_title: 'Comments tab'
+    display_plugin: page
+    position: 9
+    display_options:
+      title: 'Comments'
+      pager:
+        type: none
+        options:
+          offset: 0
+      cache:
+        type: none
+        options: {  }
+      arguments:
+        workspace:
+          id: workspace
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Workspace route segment'
+          plugin_id: 'null'
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
+        ticket:
+          id: ticket
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Ticket route segment'
+          plugin_id: 'null'
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
+        ticket_id:
+          id: ticket_id
+          table: bb_comment
+          field: ticket_id
+          relationship: none
+          group_type: group
+          admin_label: Ticket
+          entity_type: bb_comment
+          entity_field: ticket_id
+          plugin_id: entity_target_id
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: true
+          title: '{{ arguments.ticket_id }}'
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: bb_ticket
+            field: ''
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          break_phrase: false
+          not: false
+          target_entity_type_id: bb_ticket
+      sorts:
+        bb_order:
+          id: bb_order
+          table: bb_comment
+          field: bb_order
+          relationship: none
+          group_type: group
+          admin_label: ''
+          plugin_id: bb_order
+          order: DESC
+          expose:
+            label: ''
+            field_identifier: bb_order
+          exposed: false
+          granularity: second
+        id:
+          id: id
+          table: bb_comment
+          field: id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_comment
+          entity_field: id
+          plugin_id: standard
+          order: DESC
+          expose:
+            label: ''
+            field_identifier: id
+          exposed: false
+      filters:
+        status:
+          id: status
+          table: bb_comment
+          field: status
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_comment
+          entity_field: status
+          plugin_id: boolean
+          operator: '='
+          value: '1'
+          group: 1
+          exposed: false
+          expose:
+            operator_id: ''
+            label: ''
+            description: ''
+            use_operator: false
+            operator: ''
+            operator_limit_selection: false
+            operator_list: {  }
+            identifier: ''
+            required: false
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: authenticated
+          is_grouped: false
+          group_info:
+            label: ''
+            description: ''
+            identifier: ''
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {  }
+            group_items: {  }
+        bb_segment:
+          id: bb_segment
+          table: bb_comment
+          field: bb_segment
+          relationship: none
+          group_type: group
+          admin_label: ''
+          plugin_id: bb_segment
+          operator: '='
+          value: ''
+          group: 1
+          exposed: true
+          expose:
+            operator_id: ''
+            label: 'Comment kind'
+            description: ''
+            use_operator: false
+            operator: ''
+            operator_limit_selection: false
+            operator_list: {  }
+            identifier: kind
+            required: false
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: authenticated
+          is_grouped: false
+          group_info:
+            label: ''
+            description: ''
+            identifier: ''
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {  }
+            group_items: {  }
+          positions: {  }
+          order_menu: true
+          label: 'Comment filter'
+      filter_groups:
+        operator: AND
+        groups:
+          1: AND
+      fields:
+        created:
+          id: created
+          table: bb_comment
+          field: created
+          relationship: none
+          group_type: group
+          admin_label: 'Day heading'
+          entity_type: bb_comment
+          entity_field: created
+          plugin_id: field
+          label: ''
+          exclude: true
+          type: bb_time
+          settings:
+            date_only: false
+            day: true
+      style:
+        type: bb_rows
+        options:
+          grouping:
+            -
+              field: created
+              rendered: true
+              rendered_strip: true
+          list: false
+      row:
+        type: 'entity:bb_comment'
+        options:
+          relationship: none
+          view_mode: teaser
+      defaults:
+        title: false
+        pager: false
+        cache: false
+        arguments: false
+        sorts: false
+        filters: false
+        filter_groups: false
+        fields: false
+        style: false
+        row: false
+      path: _workspace/%bb_workspace/ticket/%bb_ticket/comments
+      display_description: "The ticket's comments tab."
+      display_extenders:
+        display_builder:
+          profile: default
+          sources:
+            -
+              source_id: component
+              source:
+                component:
+                  component_id: 'bb_theme:canvas'
+                  variant_id: null
+                  props: {  }
+                  slots:
+                    main:
+                      sources:
+                        -
+                          source_id: view_exposed
+                          source: {  }
+                          node_id: ticket_comments_comments_exposed
+                        -
+                          source_id: view_rows
+                          source: {  }
+                          node_id: ticket_comments_comments_rows
+                    inspector:
+                      sources:
+                        -
+                          source_id: bb_route_ticket_view
+                          source:
+                            view_mode: inspector
+                          node_id: ticket_comments_comments_inspector
+              node_id: ticket_comments_comments_canvas
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
         - 'languages:language_interface'
         - route
         - url

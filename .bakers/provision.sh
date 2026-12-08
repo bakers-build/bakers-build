@@ -2,11 +2,13 @@
 # Fixed host entry point for the project's provision_up profiles and provision_exec keys.
 #   .bakers/provision.sh <profile>
 #   .bakers/provision.sh exec <key> [-- <argv…>]
+#   .bakers/provision.sh link <key>
 # Each key runs one fixed command in the DDEV web container, except `down` on the host; keys with
 # `args: true` pass only arguments that match the safe pattern below, never one starting with `-`.
+# A `hooks.links` key gets its args as BAKERS_LINK_* variables and prints its URL last.
 set -euo pipefail
 
-usage() { echo 'Usage: .bakers/provision.sh <profile> | exec <key> [-- <argv…>]' >&2; exit 1; }
+usage() { echo 'Usage: .bakers/provision.sh <profile> | exec <key> [-- <argv…>] | link <key>' >&2; exit 1; }
 safe() {
   local arg
   for arg in "$@"; do
@@ -17,6 +19,35 @@ web() {
   bash .bakers/scripts/ddev-own-project.sh
   exec ddev exec --raw -- "$@"
 }
+# This worktree's site URL, starting a stopped site first.
+site_url() {
+  (ddev describe -j 2>/dev/null || true) | node --input-type=module -e '
+import { readFileSync } from "node:fs";
+try {
+  const raw = JSON.parse(readFileSync(0, "utf8").trim().split("\n").pop()).raw ?? {};
+  if (raw.status === "running" && raw.primary_url) console.log(raw.primary_url);
+} catch {}
+'
+}
+base() { site_url | grep . || { ddev start >&2 && site_url | grep .; }; }
+if [ "${1:-}" = link ]; then
+  [ "$#" = 2 ] || usage
+  case "$2" in
+    login)
+      # BAKERS_LINK_USER a persona, BAKERS_LINK_PATH an optional path on the site.
+      [[ "${BAKERS_LINK_USER:-}" =~ ^[a-z][a-z0-9-]*$ && "${BAKERS_LINK_PATH:-/}" == /* ]] || usage
+      bash .bakers/scripts/ddev-own-project.sh
+      uri="$(base)"
+      web drush uli --name "$BAKERS_LINK_USER" --uri "$uri" ${BAKERS_LINK_PATH:+"$BAKERS_LINK_PATH"}
+      ;;
+    preview)
+      bash .bakers/scripts/ddev-own-project.sh
+      base
+      ;;
+    *) echo "Unsupported link: $2" >&2; exit 1 ;;
+  esac
+  exit
+fi
 if [ "${1:-}" = exec ]; then
   [ "$#" -ge 2 ] || usage
   key="$2"; shift 2
@@ -74,16 +105,13 @@ if [ "${1:-}" = exec ]; then
       # the PNG <view>--<subject>--<state>.png. A <target> is a story id, or <session>@<path>: a
       # Drupal path rendered at http://localhost in this container and observed as that session
       # (`anonymous` signs nobody in); `storybook@<path>` is a Storybook file.
-      # The other reference commands need no browser:
-      #   reference capture-location|publish|prelude|inspect|image|approval-write|approval-check|prepare|query|validate <flag> <value>…
-      # --reference takes <revision>; --owner and a JSON flag (--capture, --contract, --request, --need,
-      # --scope) a theme-relative path; the CLI reads --capture, --contract and --request itself, the
-      # others are read here.
-      # The browserless CLI and the static build run here too, so the host runs no Designbook:
-      #   intake | plan | validate | instructions | compare-images <arg>…
       #   build   (storybook build into the theme's storybook-static/)
-      # Their arguments are flags from a fixed list or values that pass `safe` without a `..`
-      # segment, paths relative to the theme; --config*, --output and --flag=value are refused.
+      # Every other command passes through to the Designbook CLI in the container, cwd the theme
+      # (`intake`, `plan`, `reference import|inspect|publish|…`, `compare-images`, …). A flag is
+      # `--name` (no `=value`, no `--config*`); a value never starts with `-`, `/` or `@` and has no
+      # `..` segment, so paths stay theme-relative. Translated: `--reference <id>/<rev>` to the
+      # revision directory, `--owner <path>` to its absolute path, `--need`/`--scope <file>.json` to
+      # that file's JSON.
       # `to <name>.json|.txt <command…>` writes a command's stdout to designbook/out/<name> and prints
       # that path, for output longer than a run's tool shows.
       [ "$#" -ge 1 ] || usage
@@ -146,44 +174,27 @@ if [ "${1:-}" = exec ]; then
           revision "$2"; relative "$3"; target "$4"
           set -- reference capture-file --reference "$ref" --path "$3" --url "$url" "${session[@]}"
           ;;
-        reference)
-          [ "$#" -ge 2 ] || usage
-          case "$2" in capture-location|publish|prelude|inspect|image|approval-write|approval-check|prepare|query|validate) ;; *) usage ;; esac
-          args=(reference "$2"); shift 2
-          while [ "$#" -gt 0 ]; do
-            [ "$#" -ge 2 ] || usage
-            case "$1" in
-              # The CLI reads --capture and --contract from the file; --need and --scope take the JSON itself.
-              --capture|--contract|--request)
-                relative "$2"; [[ "$2" == *.json ]] || refuse "$2"; args+=("$1" "$2") ;;
-              --need|--scope)
-                relative "$2"; [[ "$2" == *.json ]] || refuse "$2"; args+=("$1" "@json:$2") ;;
-              --locator) [[ "$2" =~ $selector ]] || refuse "$2"; args+=("$1" "$2") ;;
-              --note) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ .,:\;_()\'-]*$ ]] || refuse "$2"; args+=("$1" "$2") ;;
-              --reference) revision "$2"; args+=("$1" "$ref") ;;
-              --owner) relative "$2"; args+=("$1" "${book%/designbook}/$2") ;;
-              --path) relative "$2"; args+=("$1" "$2") ;;
-              --workflow-id|--state|--view|--subject|--status|--locator-kind|--depth|--limit) safe "$2"; args+=("$1" "$2") ;;
-              *) refuse "$1" ;;
-            esac
-            shift 2
-          done
-          set -- "${args[@]}"
-          ;;
-        intake|plan|validate|instructions|compare-images)
-          for arg in "${@:2}"; do
-            case "$arg" in
-              --palette|--ephemeral|--tasks|--name|--format|--task|--title|--data-file|--step|--workflow|--file|--reference|--actual|--diff|--threshold) ;;
-              -*) refuse "$arg" ;;
-              *) relative "$arg" ;;
-            esac
-          done
-          ;;
         build)
           [ "$#" = 1 ] || usage
           web env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash -c 'cd web/themes/custom/bb_theme && npx storybook build --output-dir storybook-static'
           ;;
-        *) usage ;;
+        *)
+          args=(); prev=
+          for arg in "$@"; do
+            if [[ "$arg" == -* ]]; then
+              [[ "$arg" =~ ^--[a-z][a-z0-9-]*$ && "$arg" != --config* ]] || refuse "$arg"
+            else
+              [[ "$arg" != [/@]* && "/$arg/" != */../* && "$arg" != *[[:cntrl:]]* ]] || refuse "$arg"
+              case "$prev" in
+                --reference) [[ "$arg" =~ ^[0-9a-f]{16}/[0-9a-f]{16}$ ]] && arg="$book/references/$arg" ;;
+                --owner) arg="${book%/designbook}/$arg" ;;
+                --need|--scope) [[ "$arg" == *.json ]] || refuse "$arg"; arg="@json:$arg" ;;
+              esac
+            fi
+            args+=("$arg"); prev="$arg"
+          done
+          set -- "${args[@]}"
+          ;;
       esac
       web env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright ${out:+OUT="$out"} bash .bakers/scripts/designbook-cli.sh "$@"
       ;;

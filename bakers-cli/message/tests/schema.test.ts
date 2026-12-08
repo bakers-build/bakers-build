@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   validateArgs,
@@ -86,6 +87,39 @@ describe('validateArgs', () => {
         {},
       ).ok,
     ).toBe(false);
+  });
+});
+
+describe('enumLabels', () => {
+  const withLabels = (enumLabels: Record<string, string>) => ({
+    label: 'Login',
+    input: {
+      type: 'object' as const,
+      properties: {
+        user: { type: 'string' as const, enum: ['a', 'b'], enumLabels },
+      },
+    },
+  });
+
+  it('accepts labels for enum members', () => {
+    expect(validateMessageDefinition(withLabels({ a: 'Alice' })).ok).toBe(true);
+  });
+
+  it('rejects a label for a non-member', () => {
+    expect(validateMessageDefinition(withLabels({ z: 'Zed' }))).toEqual({
+      ok: false,
+      errors: ['input.properties.user.enumLabels: z is not in enum'],
+    });
+  });
+
+  it('keeps both schema copies byte-identical', () => {
+    const file = 'message-definition.v2.schema.json';
+    const read = (p: string) => readFileSync(new URL(p, import.meta.url));
+    expect(
+      read(`../schemas/${file}`).equals(
+        read(`../../../web/modules/custom/bb_inbox/schemas/${file}`),
+      ),
+    ).toBe(true);
   });
 });
 

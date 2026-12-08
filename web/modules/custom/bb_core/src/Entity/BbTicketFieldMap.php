@@ -9,6 +9,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Field\BaseBranchItemList;
 use Drupal\bb_core\Field\CommentsItemList;
 use Drupal\bb_core\Field\DeploymentsItemList;
+use Drupal\bb_core\Field\DocumentsItemList;
 use Drupal\bb_core\Field\PendingReviewsItemList;
 use Drupal\bb_core\Field\RunsItemList;
 use Drupal\bb_core\Field\SubTicketsItemList;
@@ -50,6 +51,13 @@ final class BbTicketFieldMap {
       ->setComputed(TRUE)
       ->setClass(PendingReviewsItemList::class)
       ->setDisplayConfigurable('view', TRUE);
+    $fields['documents'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Documents'))
+      ->setDescription(new TranslatableMarkup('The newest readable comment per document kind, in display order (computed; never writable).'))
+      ->setSetting('target_type', 'bb_comment')
+      ->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED)
+      ->setComputed(TRUE)
+      ->setClass(DocumentsItemList::class);
     // Reverse references, read-only (parent_id / ticket_id are the source of
     // truth). Rendered by the ticket_detail full view's sub_tickets / runs
     // slots via entity_reference_entity_view, mirroring the comments field.
@@ -82,9 +90,14 @@ final class BbTicketFieldMap {
       ->setSetting('max_length', 255)
       ->addPropertyConstraints('value', ['Regex' => ['pattern' => BranchName::PATTERN]])
       ->setDisplayConfigurable('view', TRUE);
+    $fields['base_branch_override'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Base branch override'))
+      ->setDescription(new TranslatableMarkup("An explicit base branch for the ticket's work; empty leaves base_branch to the parent and the project. Written by the ticket tools as base_branch."))
+      ->setSetting('max_length', 255)
+      ->addPropertyConstraints('value', ['Regex' => ['pattern' => BranchName::PATTERN]]);
     $fields['base_branch'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('Base branch'))
-      ->setDescription(new TranslatableMarkup('Branch the ticket\'s work is based on (computed; never writable): the direct parent\'s branch_name when the ticket has a parent — so a child inherits its parent\'s release or integration branch — else the first project repo default_branch, else "main". Consumed by the runner (worktree base) and the coding skill (MR target).'))
+      ->setDescription(new TranslatableMarkup('Branch the ticket\'s work is based on (computed; never writable): base_branch_override when set; else the direct parent\'s branch_name — so a child inherits its parent\'s release or integration branch; else the first project repo default_branch; else "main". Consumed by the runner (worktree base) and the coding skill (MR target).'))
       ->setComputed(TRUE)
       ->setClass(BaseBranchItemList::class)
       ->setDisplayConfigurable('view', TRUE);

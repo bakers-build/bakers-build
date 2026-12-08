@@ -103,6 +103,8 @@ const positionPanel = (picker) => {
   const trigger = picker.querySelector('[data-option-picker-trigger]');
   const panel = picker.querySelector('[data-option-picker-panel]');
   if (!trigger || !panel || panel.hidden) return;
+  // A row's panel covers its parent's panel by CSS alone (BAKERS-466).
+  if (picker.getAttribute('data-option-picker-variant') === 'row') return;
   const margin = 8;
   const gap = 6;
   const width = document.documentElement.clientWidth;
@@ -367,8 +369,8 @@ const renderChips = (picker) => {
   if (!wrap) {
     wrap = document.createElement('span');
     wrap.setAttribute('data-option-picker-chips', '');
-    wrap.className = 'inline-flex flex-wrap items-center gap-inline-xs';
-    picker.querySelector('[data-option-picker-trigger]')?.after(wrap);
+    wrap.className = 'contents';
+    picker.querySelector('[data-option-picker-trigger]')?.before(wrap);
   }
   const iconSource = wrap.querySelector('[data-option-picker-chip-remove] svg');
   wrap.replaceChildren();
@@ -642,7 +644,9 @@ export default function optionPicker() {
         this.$refs.panel.hidden = false;
         positionPanel(this.$root);
         const search = this.$refs.panel.querySelector('[data-option-picker-search]');
-        search ? search.focus() : this.focusRow(this.rows()[0]);
+        const first = this.rows()[0];
+        // A panel of drill-in rows has no options of its own: its first row trigger.
+        search ? search.focus() : (first ? this.focusRow(first) : this.$refs.panel.querySelector('[data-option-picker-trigger]')?.focus());
       }
     },
 
@@ -656,7 +660,9 @@ export default function optionPicker() {
 
     /** The panel's visible option rows, in order. */
     rows() {
-      return [...this.$refs.panel.querySelectorAll('[role="option"]')].filter((row) => !row.hidden);
+      // Only this panel's own rows, never those of a drill-in row nested in it.
+      return [...this.$refs.panel.querySelectorAll('[role="option"]')]
+        .filter((row) => !row.hidden && row.closest('[data-option-picker-panel]') === this.$refs.panel);
     },
 
     /**

@@ -10,6 +10,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\bb_core\Controller\BbHomeController;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Onboarding\FirstProjectCreator;
+use Drupal\island\Plugin\Island\Messages;
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -51,8 +52,8 @@ final class BbFirstProjectForm extends FormBase {
     // A full document POST: the submit ends on a project page, which the
     // application shell must replace the gate document for.
     $form['#attributes']['data-hx-boost'] = 'false';
-    // Inside the form: the page's messages block stands outside the gate.
-    $form['messages'] = ['#type' => 'status_messages', '#weight' => -20];
+    // Errors inside the gate card: the page's messages place stands outside it.
+    $form['messages'] = ['#weight' => -20] + Messages::errors();
     $form['project_name'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Project name'),

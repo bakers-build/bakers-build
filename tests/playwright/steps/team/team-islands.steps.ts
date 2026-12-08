@@ -16,6 +16,7 @@ import { Drush } from '../../support/drush';
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { MEMBERS_ISLAND, RAIL_ISLAND, uidOf } from '../../support/shell';
+import { zone } from '../../support/detail-cards';
 import { ADD_DIALOG, addMemberTrigger, chooseInAddDialog, openAddMemberDialog } from '../../support/add-member-dialog';
 
 // BB-484 — the Overview body, which is the `full` view mode's own markup and
@@ -23,12 +24,12 @@ import { ADD_DIALOG, addMemberTrigger, chooseInAddDialog, openAddMemberDialog } 
 // once the body became the entity view, the controller that rendered it was
 // only reimplementing core's `_entity_view` route default, so it went away and
 // the marker went with it. The display's top-level `canvas` component (the
-// Activities feed beside the Identity and Projects cards) is the hull now,
+// Projects and Activities zones beside the Identity card) is the hull now,
 // and it is what this step addresses.
 //
-// Asserted by the Projects card's heading and the project it lists rather
-// than a bare "not empty", so a regression that left SOME body behind — any
-// body — would not satisfy this step by accident.
+// Asserted by the Projects zone's heading and its project rows rather than a
+// bare "not empty", so a regression that left SOME body behind — any body —
+// would not satisfy this step by accident.
 const OVERVIEW_BODY = '[data-component-id="bb_theme:canvas"]';
 
 // Spec D3's deliberate negative: the rail does NOT ride along. Asserted by
@@ -50,9 +51,7 @@ Then('the tab body shows the Projects relation', async ({ page }) => {
   const body = page.locator(OVERVIEW_BODY);
   await expect(body).toHaveCount(1);
   await expect(body.getByText('Projects', { exact: true }).first()).toBeVisible();
-  const text = (await body.innerText()).trim();
-  expect(text).not.toBe('');
-  expect(text).toContain('bakers.build Platform');
+  await expect(zone(page, 'Projects').locator('[data-list-item]').first()).toBeVisible();
 });
 
 // The other half of the same claim, and the reason it is a step of its own:
@@ -110,7 +109,7 @@ Then('the members list has {int} rows', async ({ page }, count: number) => {
 // The page header's Add member opens the dialog; type the person's name into
 // the chip field and take their listed match, keep the role, press Add member.
 // The dialog closes and the members island re-renders in place, so the step
-// waits for the new row's link.
+// waits for the new row.
 When('I add the member {string}', async ({ page }, value: string) => {
   const dialog = await openAddMemberDialog(page);
   await chooseInAddDialog(dialog, value);
@@ -121,8 +120,7 @@ When('I add the member {string}', async ({ page }, value: string) => {
   await dialog.getByRole('button', { name: 'Add member', exact: true }).click();
   await answered;
   await expect(page.locator(ADD_DIALOG), 'the add dialog did not close').toHaveCount(0, { timeout: 15000 });
-  // The new row: one link to the member's page (BAKERS-338).
-  await expect(page.locator(`${MEMBERS_ISLAND} a[href$="/members/${uidOf(value)}"]`)).toBeAttached({ timeout: 15000 });
+  await expect(page.locator(`${MEMBERS_ISLAND} #members-role-${uidOf(value)}`)).toBeAttached({ timeout: 15000 });
   // The flow ends when focus is back on Add member; a next step must not race it.
   await expect(addMemberTrigger(page)).toBeFocused({ timeout: 15000 });
 });

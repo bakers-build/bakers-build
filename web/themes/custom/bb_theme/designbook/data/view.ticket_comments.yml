@@ -45,6 +45,12 @@
   empty: No ticket summary
   __designbook:
     section: tickets
+  documents_rows:
+    - type: entity
+      entity_type: bb_comment
+      bundle: bb_comment
+      view_mode: document
+      record: 1
 - id: '9'
   rows:
     - type: entity

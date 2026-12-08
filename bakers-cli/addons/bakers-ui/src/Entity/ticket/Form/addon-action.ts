@@ -28,7 +28,10 @@ export function formFields(input: AddonInput): FieldSpec[] {
         id,
         label,
         kind: 'select' as const,
-        options: field.enum.map((v) => ({ id: String(v), label: String(v) })),
+        options: field.enum.map((v) => ({
+          id: String(v),
+          label: field.enumLabels?.[String(v)] ?? String(v),
+        })),
       };
     if (field.type === 'boolean')
       return {

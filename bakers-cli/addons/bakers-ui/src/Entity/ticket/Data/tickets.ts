@@ -3,7 +3,7 @@
 // phase 3 — that file carried a ticket half and a project half under a name that
 // announced only the project. The project half is `project/Data/with-tickets.ts`.
 
-import { asString } from '../../../lib/format.js';
+import { asString, humanizeAge } from '../../../lib/format.js';
 import type {
   DropshClient,
   JsonApiRelationship,
@@ -17,6 +17,7 @@ import {
   type PageWindow,
 } from '../../collection.js';
 import { LIST_PAGE_SIZE } from '../../cycle.js';
+import { TICKET_LIST_COLUMNS } from '../placement.js';
 import {
   buildTicketQueryParams,
   buildUserTicketQueryParams,
@@ -29,9 +30,9 @@ export interface TicketRow {
   identifier: string;
   title: string;
   state: string;
-  priority: unknown;
   assigneeInitials: string;
-  ownerInitials: string;
+  /** ISO time of the last change, else null. */
+  changed: string | null;
   derivedStatus: string;
   labels?: string[];
   type: string | null;
@@ -47,8 +48,6 @@ export interface TicketRow {
   closed: boolean;
   /** Operator hold; an absent attribute reads as not frozen (BB-302). */
   frozen: boolean;
-  /** Why the ticket is standing still: frozen|blocked|no conductor|failing, else ''. */
-  stallReason: string;
   /** The ticket's web URL as the server serves it; the client never builds it. */
   url?: string | undefined;
 }
@@ -112,6 +111,8 @@ type TicketListRelationship = (typeof TICKET_LIST_RELATIONSHIPS)[number];
  * than an unstated remainder.
  */
 const TICKET_PREDICATE_ATTRIBUTES = [
+  // The project Overview's workload counts read it.
+  'derived_status',
   'workflow',
   'closed',
   'frozen',
@@ -119,151 +120,78 @@ const TICKET_PREDICATE_ATTRIBUTES = [
 ] as const;
 
 /**
- * The ticket list's columns — the header, the width, the cell value AND the
- * fieldset entry of each, in ONE declaration (BB-294 AC 4).
+ * The ticket list's columns: the web lists' four (`placement.ts`
+ * `TICKET_LIST_COLUMNS`), each with its width, cell value and fieldset entry
+ * in ONE declaration (BB-294 AC 4). `Ctx` is `nowSeconds` for UPDATED.
  *
  * `satisfies` types `get`'s parameter without constraining `fields` to the union
  * derived from it below, which would be circular.
  */
 export const TICKET_COLUMNS = [
   {
-    key: 'identifier',
-    label: 'IDENTIFIER',
-    width: 10,
-    // An identifier is a project prefix plus a number, so 10 is a guess rather
-    // than a domain constant: `ANERKENNUNGSPORTAL-123` painted `ANERKENNU…`
-    // and lost exactly the number that tells two tickets apart (BB-549).
-    // `parent` carries the same kind of value and fits for the same reason.
-    fit: true,
-    fields: ['identifier'],
-    get: (r: TicketRow) => r.identifier,
+    // The web's Ticket cell: identifier and title. The only grower, so it
+    // takes the row's surplus; no `min`, which 80 columns could not meet.
+    key: TICKET_LIST_COLUMNS[0].key,
+    label: TICKET_LIST_COLUMNS[0].label,
+    width: 0,
+    grow: 3,
+    fields: ['identifier', 'title', 'labels'],
+    get: (r: TicketRow) =>
+      `${r.identifier}  ${r.title}${r.labels?.length ? `  [${r.labels.join(',')}]` : ''}`,
   },
   {
-    // BB-345 D3 — 13 is the length of `qualification`, the longest member of
-    // the ticket workflow's state_flow, and therefore a DOMAIN constant rather
-    // than a measurement of the page. The column is FIXED at it rather than
-    // growing into it, and that is a correction to the spec's own sketch, made
-    // on a measurement (see `lib/vnode.ts`): `cellText` places its ellipsis
-    // against the width the column DECLARES, while a grown width is Yoga's
-    // answer and is not knowable here. A column that grows from 8 towards 13
-    // therefore still cuts its text at 8, and where it does not grow — a narrow
-    // terminal — the renderer's own `truncate` cuts it SILENTLY (measured:
-    // `qualification` at an 8-column budget paints `qualific`, no marker). A
-    // fixed 13 shows every member of the vocabulary whole at 80, 120 and 160
-    // alike, and any longer value keeps its `…`.
-    key: 'state',
-    label: 'STATE',
+    // 13 is `qualification`, the longest state (BB-345 D3): fixed, because
+    // `cellText` cuts against the declared width.
+    key: TICKET_LIST_COLUMNS[1].key,
+    label: TICKET_LIST_COLUMNS[1].label,
     width: 13,
     fields: ['state'],
     get: (r: TicketRow) => r.state,
   },
   {
-    key: 'priority',
-    label: 'PRIO',
-    width: 5,
-    fields: ['priority'],
-    get: (r: TicketRow) => r.priority ?? '—',
-  },
-  {
-    key: 'assignee',
-    label: 'WHO',
-    width: 4,
-    fields: ['assignee_initials'],
-    get: (r: TicketRow) => r.assigneeInitials || '—',
-  },
-  {
-    // `BY` rather than `OWNER` because the column is four characters wide —
-    // the same width the assignee's `WHO` uses for the same kind of value.
-    // `cellText` cuts against the DECLARED width, so a longer label would be
-    // truncated rather than shown.
-    key: 'owner',
-    label: 'BY',
-    width: 4,
-    fields: ['owner_initials'],
-    get: (r: TicketRow) => r.ownerInitials || '—',
-  },
-  {
-    key: 'run',
-    label: 'RUN',
-    width: 12,
-    // `stall_reason` rides this column: BB-302 shows WHY a ticket is standing
-    // still exactly where it would otherwise show what it is doing, so the two
-    // share one cell and therefore one fieldset entry. Width 12 fits the
-    // longest operator-facing label (`stallLabel`: `no runner`, `no access`).
-    fields: ['derived_status', 'stall_reason'],
-    get: (r: TicketRow) => stallLabel(r.stallReason) || r.derivedStatus,
-  },
-  {
-    key: 'parent',
-    label: 'PARENT',
-    width: 10,
-    fit: true,
-    fields: ['parent_id'],
-    get: (r: TicketRow) => r.parent ?? '—',
-  },
-  {
-    key: 'conductor',
-    label: 'RUNNER',
-    width: 14,
-    fields: ['conductor_id'],
-    get: (r: TicketRow) => r.conductor ?? '—',
-  },
-  {
-    // The trailing column: unpadded, and it carries the label suffix.
-    //
-    // `grow: 3` is the share of the row's surplus this column claims. It is the
-    // only grower the ticket list has — every other column is its vocabulary's
-    // width — so in practice it claims all of it, which is what "the table uses
-    // the width it is given" means once the fixed columns are sized to their
-    // domains. Deliberately NO `min`: a floor here is a floor the row cannot
-    // meet at 80 columns, where the fixed columns plus the gaps already take 71,
-    // and an unmeetable minimum pushes the row past the right edge.
-    key: 'title',
-    label: 'TITLE',
-    width: 0,
-    grow: 3,
-    fields: ['title', 'labels'],
+    // Assignee and runner in one cell, as the web merges them.
+    key: TICKET_LIST_COLUMNS[2].key,
+    label: TICKET_LIST_COLUMNS[2].label,
+    width: 20,
+    fields: ['assignee_initials', 'conductor_id'],
     get: (r: TicketRow) =>
-      `${r.title}${r.labels?.length ? `  [${r.labels.join(',')}]` : ''}`,
+      [r.assigneeInitials || '—', ...(r.conductor ? [r.conductor] : [])].join(
+        ' · ',
+      ),
   },
-] as const satisfies readonly ListColumn<TicketRow, void>[];
+  {
+    // `just now` is the longest age label.
+    key: TICKET_LIST_COLUMNS[3].key,
+    label: TICKET_LIST_COLUMNS[3].label,
+    width: 8,
+    fields: ['changed'],
+    get: (r: TicketRow, nowSeconds: number) => {
+      const changed = Date.parse(r.changed ?? '');
+      return humanizeAge(
+        Number.isNaN(changed) ? null : changed / 1000,
+        nowSeconds,
+      );
+    },
+  },
+] as const satisfies readonly ListColumn<TicketRow, number>[];
 
 /**
  * The ticket list, declared once (BB-345 D2/D10): its columns, the noun every
  * one of its node ids is prefixed with and the footer counts in, and what it says
  * when it is empty.
- *
- * It lives HERE, beside the columns and the row mapper, because that is where the
- * fieldset proof below already binds the three together — a configuration in
- * `Screen/` would be a second place for a column set to disagree with its
- * request, and `tests/boundary.test.ts` G2 forbids this module `Screen/` anyway.
  */
 export const TICKET_TABLE = {
   noun: 'ticket',
   columns: TICKET_COLUMNS,
   emptyMessage: 'No tickets.',
-} as const satisfies ListTable<TicketRow, void>;
+} as const satisfies ListTable<TicketRow, number>;
 
-/**
- * The Assigned tab reuses the ticket table minus its COND column — the
- * conductor is constant on that page, so naming it in every row is noise.
- */
-export const CONDUCTOR_TICKET_COLUMNS = [
-  TICKET_COLUMNS[0], // IDENTIFIER
-  TICKET_COLUMNS[1], // STATE
-  TICKET_COLUMNS[2], // PRIO
-  TICKET_COLUMNS[3], // WHO
-  TICKET_COLUMNS[4], // RUN
-  TICKET_COLUMNS[5], // PARENT
-  TICKET_COLUMNS[7], // TITLE
-] as const satisfies readonly ListColumn<TicketRow, void>[];
-
-/** The tickets assigned to one conductor (Assigned tab). */
+/** The tickets assigned to one conductor (Assigned tab): the same four columns. */
 export const CONDUCTOR_TICKET_TABLE = {
   noun: 'ticket',
-  columns: CONDUCTOR_TICKET_COLUMNS,
+  columns: TICKET_COLUMNS,
   emptyMessage: 'No ticket is assigned to this runner.',
-} as const satisfies ListTable<TicketRow, void>;
+} as const satisfies ListTable<TicketRow, number>;
 
 /** Every field any column is built from. */
 type TicketColumnField = (typeof TICKET_COLUMNS)[number]['fields'][number];
@@ -288,11 +216,9 @@ export const TICKET_LIST_ATTRIBUTES = [
   'identifier',
   'title',
   'state',
-  'priority',
   'assignee_initials',
-  'owner_initials',
+  'changed',
   'derived_status',
-  'stall_reason',
   'workflow',
   'closed',
   'frozen',
@@ -370,11 +296,9 @@ export function mapTicketData(
     identifier: str('identifier') ?? item.id ?? '',
     title: str('title') ?? 'Untitled',
     state: str('state') ?? 'unknown',
-    priority: raw('priority') ?? null,
     assigneeInitials: str('assignee_initials') ?? '',
-    ownerInitials: str('owner_initials') ?? '',
+    changed: str('changed') ?? null,
     derivedStatus: str('derived_status') ?? 'idle',
-    stallReason: str('stall_reason') ?? '',
     labels,
     type: str('workflow') ?? null,
     parent,

@@ -145,17 +145,26 @@ props:
               scope="row">`), so a screen reader announces every other cell of
               the row with it, and it stays in view at the left edge when the
               table scrolls sideways.
+          fit:
+            type: boolean
+            title: Fit content
+            description: >-
+              The column takes only its content width (the 40 px run-sign
+              column); the other columns share the rest.
     row_height:
       type: string
       enum:
         - default
         - md
+        - lg
       title: Row height
       description: >-
         Height of a single-line body row. `default` is the `row` token (34px)
         every table has had; `md` is the dense data-table row (36px) of a
         timesheet such as My time. Cozy density adds 6px to each. Absent means
-        `default`, so no existing table changes.
+        `default`, so no existing table changes. `lg` is the 76 px listing row
+        of the ticket list (BAKERS-466), with 32 px content margin; below `md`
+        it shows only its first two columns and lets the row header wrap.
     rows:
       type: array
       title: Rows
@@ -225,6 +234,12 @@ props:
               expanded:
                 type: boolean
                 title: Expanded
+          detail:
+            type: string
+            title: Detail line
+            description: >-
+              One mono line in the critical colour beneath the row, spanning
+              every column, e.g. the failure of a run.
           badges:
             type: array
             title: Name badges
@@ -253,13 +268,8 @@ props:
               breaks. A value shape the kinds cannot express is the signal to
               add a new kind DELIBERATELY, never to reintroduce a slot — and
               that rule has now been exercised twice. `action` was the eighth:
-              the first seven all render a value the record HOLDS and none of
-              them was a control. It is NOT a row action for a list: a list row
-              only opens its entity's detail page (one link in the primary cell,
-              the whole row the hit area) and carries no other action. `action`
-              serves the exempt time-sheet grids (Submission review, Worklog
-              week), whose rows are the actions, and tables on a detail page;
-              everywhere else the action lives on the detail page. `rendered` is
+              the first seven all render a value the record HOLDS, none of them
+              was a control, and a row action had nowhere to go. `rendered` is
               the ninth, and it arrived when the ticket list was bound through
               core's own `table` views style over nine real Views FIELDS, each
               rendering itself through its own formatter — so what reaches the
@@ -277,12 +287,12 @@ props:
               a string and core's validator rejects. The `bare` story is what
               covers that, because a guard nothing renders is closed but not
               covered. `meter` is a load against a capacity (BAKERS-55 Active
-              runners): a 120 px bar filled to `share` and the caller's
-              `label` ("2 / 3 parallel runs"); without `share` only the label
-              ("Unknown capacity"). `stack` is the eleventh: several facts of
-              one column on lines of their own, such as a ticket's title and
-              stall badge above its identifier, owner and runs. Each part is a
-              cell of another kind, so a stack adds layout and no new face.
+              runners): a 120 px bar filled to `share` and the caller's `label`
+              ("2 / 3 parallel runs"); without `share` only the label ("Unknown
+              capacity"). `stack` is the eleventh: several facts of one column
+              on lines of their own, such as a ticket's title and stall badge
+              above its identifier, owner and runs. Each part is a cell of
+              another kind, so a stack adds layout and no new face.
             additionalProperties:
               type: object
               properties:
@@ -303,6 +313,8 @@ props:
                     - input
                     - meter
                     - stack
+                    - run_sign
+                    - state_chip
                   title: Cell kind
                 value:
                   type: string
@@ -339,6 +351,7 @@ props:
                     - default
                     - faint
                     - strong
+                    - critical
                   title: Text emphasis
                   description: >-
                     The three emphases the five deleted row templates carried
@@ -569,6 +582,17 @@ props:
                   type: boolean
                   title: Refused
                   description: 'Forwarded to `option_picker`: the `status` is an error.'
+                save_state:
+                  type: string
+                  title: Save state
+                  enum:
+                    - saving
+                    - saved
+                    - refused
+                  description: >-
+                    Forwarded to `option_picker` when set: the last write drawn
+                    as a save-status mark before `status`, which then carries a
+                    refusal's reason.
                 picker_id:
                   type: string
                   title: Picker id
@@ -590,10 +614,10 @@ props:
                     A `picker` panel opens with a CLEAR ROW as its first option,
                     which is the only way this design lets a field be unset —
                     `option_list` argues it at length: the row belongs to the
-                    listbox, so "no runner" reads as a value the operator
-                    chose rather than as an absence they must produce. Without
-                    it a rail can set a field and never empty it, which is a
-                    lost capability and not a lost decoration. Declared by
+                    listbox, so "no runner" reads as a value the operator chose
+                    rather than as an absence they must produce. Without it a
+                    rail can set a field and never empty it, which is a lost
+                    capability and not a lost decoration. Declared by
                     `option_list`, which is where the cell passes it.
                 clear_label:
                   type: string
@@ -628,20 +652,19 @@ props:
                   title: Action weight
                   description: >-
                     An `action` cell's weight, from `button`'s own variants.
-                    Default `ghost`: in an exempt time-sheet grid or a detail
-                    page's table the action is secondary to the values beside
-                    it, and a grid where every row carries a primary-weight
-                    control emphasises nothing. `danger` is the quiet outline
-                    for an intervention on the cell's record. A list row never
-                    carries an `action`; its actions live on the detail page.
+                    Default `ghost`: a row action is secondary to the row it
+                    sits on, and a listing where every item carries a
+                    primary-weight control emphasises nothing. `danger` is the
+                    quiet outline for an intervention on the row's record —
+                    Cancel run on a running run.
                 icon_only:
                   type: boolean
                   title: Icon-only action
                   description: >-
                     An `action` renders its icon alone and `button` moves the
-                    `label` into `aria-label`. This is what lets an action carry
+                    `label` into `aria-label`. This is what lets a row action be
                     a sentence-long accessible name without printing that
-                    sentence in every row — the reason a `text` cell was the
+                    sentence on every item — the reason a `text` cell was the
                     wrong answer for it.
                 name:
                   type: string
@@ -679,7 +702,7 @@ props:
                     An `action` cell's htmx request, as the attribute set a
                     create trigger carries (`CreateActionSource`): each key that
                     is set becomes a `data-hx-<key>` attribute on the control,
-                    so an action can open a dialog — `get` the wrapper-format
+                    so a row action can open a dialog — `get` the wrapper-format
                     dialog URL, `target` the overlay (`#bakers-overlay`),
                     `select` `dialog`, `swap` `innerHTML`. Normally paired with
                     `href`. An `input` cell uses the same set on its corner
@@ -825,6 +848,34 @@ props:
                     type: array
                     items:
                       type: object
+                state:
+                  type: string
+                  enum:
+                    - qualification
+                    - plan
+                    - working
+                    - review
+                    - done
+                    - cancelled
+                  title: State
+                  description: >-
+                    A `state_chip` cell: the state, rendered by
+                    `bb_theme:state-chip` with the cell `label`. A `run_sign`
+                    cell uses `tone` (running|attention) and `label` and renders
+                    `bb_theme:run-sign`.
+                outlined:
+                  type: boolean
+                  title: Outlined
+                  description: >-
+                    A `badge` cell: passes `outlined` to the badge, for the
+                    frozen and blocked flag chips.
+                placeholder:
+                  type: boolean
+                  title: Placeholder avatar
+                  description: >-
+                    A `person` cell: the dashed empty avatar of an unassigned
+                    ticket.
+  additionalProperties: false
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

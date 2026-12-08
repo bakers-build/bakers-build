@@ -87,7 +87,7 @@ final class BbRunInspectorRows extends InspectorRows {
     ];
     $reason = $run->failureReason();
     if ($reason !== NULL) {
-      $full = $run->failureLine();
+      $full = $run->getFailureLine();
       $rows[] = $this->row('Reason', $this->text($reason) + ($full !== $reason ? ['exact' => $full] : []));
     }
     $explanation = $this->explanation->forRun($run);

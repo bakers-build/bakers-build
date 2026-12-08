@@ -16,7 +16,8 @@ description: >-
   sample data and a person written into a story render identically. An app
   account has no mail address; the line is then absent rather than blank,
   because a dash where an address belongs reads as a missing value rather than
-  as a kind of account that has none.
+  as a kind of account that has none. `placeholder` draws the dashed empty
+  avatar of an unassigned ticket.
 provider: bb_theme
 props:
   type: object
@@ -81,8 +82,8 @@ props:
       type: string
       title: Subtitle instant, ISO 8601
       description: >-
-        Set when the subtitle is a point in time (a review's date); the
-        subtitle then renders as `bb_theme:time` with its full date on hover.
+        Set when the subtitle is a point in time (a review's date); the subtitle
+        then renders as `bb_theme:time` with its full date on hover.
     subtitle_title:
       type: string
       title: Subtitle full date shown on hover
@@ -122,8 +123,16 @@ props:
       description: >-
         Optional destination. When set, the identity is a link — the signed-in
         account in the rail foot points at the account's own profile.
+    placeholder:
+      type: boolean
+      title: Placeholder
+      description: >-
+        A dashed empty circle at the avatar size instead of initials or a
+        picture: an unassigned ticket. The display name (e.g. "Unassigned")
+        renders grey.
   required:
     - initials
+  additionalProperties: false
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

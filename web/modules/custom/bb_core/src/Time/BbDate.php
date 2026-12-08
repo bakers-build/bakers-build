@@ -58,6 +58,19 @@ final class BbDate {
   }
 
   /**
+   * The `bb_theme:time` element as a clock time ("15:50"), under a day heading.
+   *
+   * @param int $timestamp
+   *   Unix timestamp.
+   *
+   * @return array<string, mixed>
+   *   A component render array.
+   */
+  public function clock(int $timestamp): array {
+    return $this->element($timestamp, $this->dateFormatter->format($timestamp, 'custom', 'H:i'));
+  }
+
+  /**
    * The `bb_theme:time` element for an age, relative at any distance.
    *
    * "3 weeks ago" for how old something is, where `time()` would turn
@@ -149,6 +162,25 @@ final class BbDate {
    */
   public function date(int $timestamp): string {
     return $this->dateFormatter->format($timestamp, 'custom', $this->sameYear($timestamp) ? 'j M' : 'j M Y');
+  }
+
+  /**
+   * A day heading: "Today", "Yesterday", else the calendar date.
+   *
+   * @param int $timestamp
+   *   Unix timestamp.
+   *
+   * @return string
+   *   The day label.
+   */
+  public function day(int $timestamp): string {
+    $now = $this->time->getRequestTime();
+    $day = fn (int $time): string => $this->dateFormatter->format($time, 'custom', 'Y-m-d');
+    return match ($day($timestamp)) {
+      $day($now) => (string) $this->t('Today'),
+      $day($now - 86400) => (string) $this->t('Yesterday'),
+      default => $this->date($timestamp),
+    };
   }
 
   /**

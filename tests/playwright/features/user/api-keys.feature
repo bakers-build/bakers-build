@@ -1,8 +1,7 @@
 # Self-service pipeline API keys. The owner creates a key through
 # the real form, the secret is shown once, the minted token carries exactly
-# the owner's permissions, and revocation, on the key's own page reached from
-# its list row, removes access immediately. Access control (owner/other/
-# anonymous) is covered for the list, the key's page and the create routes.
+# the owner's permissions, and revocation removes access immediately. Access
+# control (owner/other/anonymous) is covered for the list and create routes.
 
 Feature: Self-service API keys in the user area
 
@@ -35,7 +34,8 @@ Feature: Self-service API keys in the user area
     Given I have created my own API key named "Disposable" through the user area
     And its credentials have issued an access token
     When I revoke that key through the user area
-    Then that access token is rejected on the next API request
+    Then a toast confirms "API key revoked."
+    And that access token is rejected on the next API request
     And its client credentials cannot issue another token
 
   Scenario: Another authenticated user is denied and anonymous is sent to login

@@ -54,6 +54,27 @@ bb_addon.overlay:
   requirements:
     _entity_access: 'bb_ticket.view'
     _user_is_logged_in: 'TRUE'
+    # Only for a ticket whose runner runs an addon; hides the Addons action.
+    _custom_access: '\Drupal\bb_addon\Controller\TicketAddonsController::access'
+  options:
+    no_cache: 'TRUE'
+    parameters:
+      bb_ticket:
+        type: 'entity:bb_ticket'
+
+# A project link (`hooks.links.<key>`): the ticket's runner creates a fresh
+# link through the inbox and the clicker is redirected to it.
+bb_addon.link_entry:
+  path: '/_workspace/{bb_workspace}/ticket/{bb_ticket}/link/{key}'
+  # GET only: a hand-built, clicked link cannot carry a CSRF token.
+  methods: ['GET']
+  defaults:
+    _controller: '\Drupal\bb_addon\Controller\LinkEntryController::open'
+    _title: 'Open link'
+  requirements:
+    _entity_access: 'bb_ticket.update'
+    _user_is_logged_in: 'TRUE'
+    key: '[a-z][a-z0-9_-]*'
   options:
     no_cache: 'TRUE'
     parameters:

@@ -113,8 +113,8 @@ final class SettingsFormDisplayTest extends KernelTestBase {
     self::assertArrayNotHasKey('data-form-save', $form['#attributes']);
     self::assertNotContains('bb_core/form_save', $form['#attached']['library'] ?? []);
     self::assertArrayNotHasKey('status', $form);
-    // The shell places no messages region; the form renders its own.
-    self::assertSame('status_messages', $form['messages']['#type']);
+    // The shell's messages place shows its confirmation and errors.
+    self::assertArrayNotHasKey('messages', $form);
     self::assertFalse($form['actions']['submit']['#attributes']['hidden'] ?? FALSE);
     self::assertArrayNotHasKey('delete', $form['actions']);
     self::assertSame('false', $form['#attributes']['data-hx-boost']);

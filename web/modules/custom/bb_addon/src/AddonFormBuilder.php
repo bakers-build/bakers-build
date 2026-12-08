@@ -85,8 +85,9 @@ final class AddonFormBuilder {
    */
   private static function element(array $field): array {
     if (isset($field['enum'])) {
-      $options = array_map('strval', $field['enum']);
-      return ['#type' => 'select', '#options' => array_combine($options, $options)];
+      $values = array_map('strval', $field['enum']);
+      $labels = array_map(static fn ($v) => $field['enumLabels'][$v] ?? $v, $values);
+      return ['#type' => 'select', '#options' => array_combine($values, $labels)];
     }
     return match ($field['type']) {
       'integer', 'number' => array_filter([

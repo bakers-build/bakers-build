@@ -1,0 +1,22 @@
+decided_at: '2026-12-06T22:24:44.793Z'
+fingerprint: 327f7a2bc232eae30cdeecccc90cb6ffcffb8f55f2523dcc37bf00c4b8504974
+note: Round-3 re-capture at 0e64472f4 after design-verify repairs; screenshots approved by cw for sync-verify on 2026-12-06.
+scope:
+  states:
+    - default
+  subjects:
+    - scene-ticket-detail-sidebar
+    - scene-ticket-detail-header
+    - scene-ticket-detail-description
+    - scene-ticket-detail-acceptance
+    - scene-ticket-detail-runs
+    - scene-ticket-detail-documents
+    - scene-ticket-detail-inspector-properties
+    - scene-ticket-detail-inspector-links
+    - scene-ticket-detail-inspector-relations
+    - scene-ticket-detail-inspector-related
+    - scene-ticket-detail-inspector-code
+    - scene-ticket-detail-inspector-billing
+  views:
+    - desktop
+status: approved

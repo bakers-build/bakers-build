@@ -2,6 +2,8 @@
 
 - **Status:** Accepted 2026-11-11. Proposed 2026-11-10 as a spike result; built as the runner
   `runtime` slot with the [`runtime-docker`](/addons/runtime-docker) backend.
+  §6 (`runtime-sbx` not adopted) superseded 2026-12-07 by
+  [DDEV inside one sbx microVM per ticket](ddev-in-sbx.md).
 - **Scope:** where an agent run starts (host, box, container per run, micro-VM), separate from the
   harness permission mode
 
@@ -186,6 +188,8 @@ behind the same `runtime` slot.
 | Tool server | The host's `127.0.0.1` is not reachable from the sandbox. The route is its MCP gateway: one gateway server name per run, because header secrets are global per host, registered at start and removed at cleanup; the agent's `--mcp-config` points at `$MCP_GATEWAY_URL` instead of the tool server. |
 | What it gains | The run token never enters the sandbox: the gateway adds the bearer header from the host secret store. |
 
+> Superseded 2026-12-07 by [DDEV inside one sbx microVM per ticket](ddev-in-sbx.md).
+
 **Decision: not adopted now.** About 5 s extra per run start, plus a Docker account and KVM on
 every host, outweigh keeping the run token out of the run. The run token is already per run, bound
 to its worktree and revoked at finalise, and `runtime-docker`'s allowlist mode keeps the model
@@ -253,8 +257,10 @@ container; only checked commits come back.
    repository), `git status` and `git diff` run what that config names, registered or not. The
    stub's index follows the branch tip at run start and after each transfer. The
    parent repository is not mounted in the run. The clone carries the target branch as
-   `origin/<target>`; nothing is merged. Tracked files are reset, untracked files removed, ignored
-   files (`node_modules`, `vendor`) kept. Uncommitted work does not reach the next run. herdr opens
+   `origin/<target>`; nothing is merged. Tracked files are reset; untracked and ignored
+   files (`node_modules`, `vendor`) are kept, because only the Git directory carries what the
+   host must not run (amended 2026-12-06; untracked files were removed before). Uncommitted changes to tracked
+   files return as `stash@{0}` on the previous run's tip, built in the new Git directory. herdr opens
    the clone with `herdr worktree open` and shows it under its repository.
 2. **Protected paths from the project only.** `runtime: { read_only: [...] }` in
    `.bakers/project.config.js`, plus the fixed `.bakers`. No machine key, addon default, `'$inherit'`

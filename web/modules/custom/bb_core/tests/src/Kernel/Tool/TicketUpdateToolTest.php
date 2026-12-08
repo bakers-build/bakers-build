@@ -189,6 +189,8 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
       'environments' => [],
       'referenced_tickets' => [],
       'blocked_by' => [],
+      'base_branch' => 'main',
+      'parent' => NULL,
     ], $out);
     $stored = $this->reload($ticket);
     self::assertSame('Clarified title', $stored->label());
@@ -385,7 +387,7 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
     $ticket = $this->ticket('TU-3');
     $this->assertFailure($this->runTool('bakers_ticket_update', [
       'ticket' => $ticket->getIdentifier(),
-    ]), 'Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments to add, referenced tickets to add or blockers to add or remove.');
+    ]), 'Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments or referenced tickets to add or remove, blockers to add or remove, a base branch or a parent.');
     self::assertSame('TU-3', $this->reload($ticket)->label());
   }
 
@@ -586,8 +588,9 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
     $definition = $this->container->get('plugin.manager.tool')->getDefinition('bakers_ticket_update');
     self::assertSame([
       'ticket', 'title', 'description', 'conductor', 'assignee', 'labels_add', 'labels_remove', 'frozen', 'priority',
-      'time_estimate', 'origin', 'environments_add', 'referenced_tickets_add', 'reviewers_add', 'reviewers_remove', 'links_add', 'links_remove',
-      'blocked_by_add', 'blocked_by_remove',
+      'time_estimate', 'origin', 'environments_add', 'environments_remove', 'referenced_tickets_add', 'referenced_tickets_remove', 'reviewers_add',
+      'reviewers_remove', 'links_add', 'links_remove',
+      'blocked_by_add', 'blocked_by_remove', 'base_branch', 'parent',
     ], array_keys($definition->getInputDefinitions()));
   }
 
@@ -1013,6 +1016,169 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
       $this->assertFailure($this->runTool('bakers_ticket_update', ['ticket' => $id, $input => $value]), "You may not change blocked_by of ticket $id");
     }
     self::assertSame([$blocker->id()], $this->blockerIds($ticket));
+  }
+
+  /**
+   * A base branch is set and cleared; an invalid one saves nothing.
+   */
+  public function testBaseBranchSetAndCleared(): void {
+    $parent = $this->ticket('TU-BB-P');
+    $ticket = $this->ticket('TU-BB', ['parent_id' => $parent->id()]);
+    $out = $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'base_branch' => 'develop',
+    ]));
+    self::assertSame('develop', $out['base_branch']);
+    self::assertSame('develop', $this->reload($ticket)->get('base_branch')->value);
+    $this->assertFailure($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'title' => 'Not saved',
+      'base_branch' => 'bad..branch',
+    ]), 'base_branch_override');
+    self::assertSame('TU-BB', $this->reload($ticket)->label());
+    self::assertSame('develop', $this->reload($ticket)->get('base_branch')->value);
+    $out = $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'base_branch' => '',
+    ]));
+    self::assertSame((string) $parent->get('branch_name')->value, $out['base_branch']);
+    self::assertTrue($this->reload($ticket)->get('base_branch_override')->isEmpty());
+  }
+
+  /**
+   * Environments and referenced tickets are removed; others stay.
+   */
+  public function testRemovesEnvironmentsAndReferencedTickets(): void {
+    $keepEnv = $this->environment('keep-env');
+    $dropEnv = $this->environment('drop-env');
+    $this->environment('absent-env');
+    $keep = $this->ticket('TU-RM-K');
+    $drop = $this->ticket('TU-RM-D');
+    $absent = $this->ticket('TU-RM-A');
+    $ticket = $this->ticket('TU-RM', [
+      'environments' => [$keepEnv->id(), $dropEnv->id()],
+      'referenced_tickets' => [$keep->id(), $drop->id()],
+    ]);
+    $out = $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'environments_remove' => [$dropEnv->uuid(), 'absent-env', 'no-such-env'],
+      'referenced_tickets_remove' => [$drop->getIdentifier(), $absent->uuid(), 'NOPE-1'],
+    ]));
+    self::assertSame(['keep-env'], $out['environments']);
+    self::assertSame([$keep->getIdentifier()], $out['referenced_tickets']);
+    self::assertSame(['keep-env'], $this->environmentNames($ticket));
+    foreach ([
+      ['environments_add' => ['keep-env'], 'environments_remove' => [$keepEnv->uuid()]],
+      ['referenced_tickets_add' => [$keep->getIdentifier()], 'referenced_tickets_remove' => [$keep->uuid()]],
+    ] as $both) {
+      $this->assertFailure($this->runTool('bakers_ticket_update', ['ticket' => $ticket->getIdentifier()] + $both), 'both added and removed');
+    }
+    self::assertSame([(string) $keep->id()], array_map('strval', array_column($this->reload($ticket)->get('referenced_tickets')->getValue(), 'target_id')));
+  }
+
+  /**
+   * Base branch and parent stay while a run is active, in review or closed.
+   */
+  public function testBranchChangeRefusedWhileWorkDependsOnIt(): void {
+    $epic = $this->ticket('TU-G-E');
+    $conductor = $this->conductor((int) $this->project->id());
+    $cases = [
+      'claimed run' => [[], 'claimed', 'has an active run'],
+      'running run' => [[], 'running', 'has an active run'],
+      'review' => [['state' => 'review'], NULL, 'is in review'],
+      'closed' => [['state' => 'done'], NULL, 'is closed'],
+    ];
+    foreach ($cases as $name => [$values, $run, $reason]) {
+      $ticket = $this->ticket("TU-G $name", $values);
+      if ($run !== NULL) {
+        $this->entity('bb_run', ['ticket_id' => $ticket->id(), 'conductor_id' => $conductor->id(), 'state' => $run]);
+      }
+      foreach (['base_branch' => 'develop', 'parent' => $epic->getIdentifier()] as $input => $value) {
+        $this->assertFailure($this->runTool('bakers_ticket_update', [
+          'ticket' => $ticket->getIdentifier(),
+          'title' => 'Not saved',
+          $input => $value,
+        ]), $reason);
+      }
+      $stored = $this->reload($ticket);
+      self::assertSame("TU-G $name", $stored->label(), $name);
+      self::assertTrue($stored->get('base_branch_override')->isEmpty(), $name);
+      self::assertTrue($stored->get('parent_id')->isEmpty(), $name);
+    }
+    // Control: a finished run does not hold the branch.
+    $ticket = $this->ticket('TU-G free');
+    $this->entity('bb_run', ['ticket_id' => $ticket->id(), 'conductor_id' => $conductor->id(), 'state' => 'done']);
+    $out = $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'base_branch' => 'develop',
+      'parent' => $epic->getIdentifier(),
+    ]));
+    self::assertSame('develop', $out['base_branch']);
+  }
+
+  /**
+   * A parent is set and cleared; the base branch follows unless overridden.
+   */
+  public function testParentSetAndCleared(): void {
+    $epic = $this->ticket('TU-PA-E');
+    $other = $this->ticket('TU-PA-O');
+    $ticket = $this->ticket('TU-PA');
+    $out = $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'parent' => $epic->getIdentifier(),
+    ]));
+    self::assertSame(['identifier' => $epic->getIdentifier(), 'title' => 'TU-PA-E', 'state' => 'qualification'], $out['parent']);
+    self::assertSame((string) $epic->get('branch_name')->value, $out['base_branch']);
+    $out = $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'parent' => $other->uuid(),
+      'base_branch' => 'develop',
+    ]));
+    self::assertSame($other->getIdentifier(), $out['parent']['identifier']);
+    self::assertSame('develop', $out['base_branch']);
+    $out = $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'parent' => '',
+      'base_branch' => '',
+    ]));
+    self::assertNull($out['parent']);
+    self::assertSame('main', $out['base_branch']);
+    self::assertTrue($this->reload($ticket)->get('parent_id')->isEmpty());
+  }
+
+  /**
+   * A parent of another project, a cycle or an unreadable one saves nothing.
+   */
+  public function testIneligibleParentIsRefused(): void {
+    $kept = $this->ticket('TU-PR-K');
+    $ticket = $this->ticket('TU-PR', ['parent_id' => $kept->id()]);
+    $child = $this->ticket('TU-PR-C', ['parent_id' => $ticket->id()]);
+    $project = $this->entity('bb_project', [
+      'name' => 'other-project',
+      'group_id' => $this->project->get('group_id')->target_id,
+      'teams' => [$this->project->get('teams')->target_id],
+    ]);
+    $other = $this->ticket('TU-PR-OTHER', ['project_id' => $project->id()])->getIdentifier();
+    [$workspace] = $this->foreignWorkspace();
+    $group = $this->entity('bb_group', ['name' => 'foreign-group', 'workspace_id' => $workspace->id()]);
+    $foreignProject = $this->entity('bb_project', ['name' => 'foreign-project', 'group_id' => $group->id()]);
+    $foreign = $this->ticket('FX-P', ['project_id' => $foreignProject->id()])->getIdentifier();
+    $this->container->get('current_user')->setAccount($this->actor);
+    foreach ([
+      $other => 'parent_id',
+      $child->getIdentifier() => 'parent_id',
+      $ticket->getIdentifier() => 'parent_id',
+      $foreign => "Ticket $foreign does not exist or is not readable.",
+    ] as $parent => $message) {
+      $this->assertFailure($this->runTool('bakers_ticket_update', [
+        'ticket' => $ticket->getIdentifier(),
+        'title' => 'Not saved',
+        'parent' => $parent,
+      ]), $message);
+    }
+    $stored = $this->reload($ticket);
+    self::assertSame('TU-PR', $stored->label());
+    self::assertSame((string) $kept->id(), (string) $stored->get('parent_id')->target_id);
   }
 
   /**

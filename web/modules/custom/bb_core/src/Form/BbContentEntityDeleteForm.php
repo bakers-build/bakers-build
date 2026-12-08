@@ -12,6 +12,7 @@ use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\bb_core\Entity\EntityDeleteRules;
+use Drupal\bb_core\Members\MembersDialogResponse;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -200,13 +201,16 @@ class BbContentEntityDeleteForm extends ContentEntityDeleteForm {
       parent::submitForm($form, $form_state);
       return;
     }
-    // Revoked from the invitation's page: the Members screen shows the result.
+    // The Members screen refreshes its list in place instead of a page load.
     $this->getEntity()->delete();
-    // Plain text: the result is announced as well as shown.
-    $this->messenger()->addMessage($this->t('Revoked the invitation for @email.', [
+    $this->messenger()->addStatus($this->t('Revoked the invitation for @email.', [
       '@email' => $this->getEntity()->label(),
-    ]), WorkspaceInviteForm::RESULT_MESSAGE_TYPE);
+    ]));
     $this->logDeletionMessage();
+    if ($this->isDialogRequest()) {
+      $form_state->setResponse(MembersDialogResponse::close(WorkspaceInviteForm::TRIGGER_ID));
+      return;
+    }
     $form_state->setRedirectUrl($this->getRedirectUrl());
   }
 

@@ -12,7 +12,7 @@ import { createBdd } from 'playwright-bdd';
 import { Drush } from '../../support/drush';
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { markDocument } from '../../support/shell';
+import { PAGE_HEADER_ISLAND, markDocument } from '../../support/shell';
 import { createDisposableTicket, deleteDisposableTicket, subject } from '../../support/disposable-ticket';
 
 const { After } = createBdd(test);
@@ -102,8 +102,9 @@ Then('no canvas is present in the document', async ({ page }) => {
   await expect(page.locator(CANVAS)).toHaveCount(0);
 });
 
-Then('the canvas has a header region', async ({ page }) => {
-  await expect(page.locator('[data-canvas-region="header"]')).toHaveCount(1);
+Then('the canvas has no header region', async ({ page }) => {
+  await expect(page.locator('[data-canvas-region="main"]')).toHaveCount(1);
+  await expect(page.locator('[data-canvas-region="header"]')).toHaveCount(0);
 });
 
 Then('the canvas has a main region', async ({ page }) => {
@@ -122,48 +123,44 @@ Then('the canvas has no filter rail', async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------
-// The summary band (AC 4, AC 6).
+// The page header and the inspector's links (AC 4, AC 6).
 // ---------------------------------------------------------------------------
 
-function bandRegion(page: Page, name: string): Locator {
-  const region = page.locator(`.summary-band__${name}`);
-  return region;
-}
+const HEADER = '[data-page-header]';
+const LINKS = '[data-canvas-region="inspector"]';
 
-Then(
-  'the band region {string} comes before the band region {string}',
-  async ({ page }, first: string, second: string) => {
-    const a = bandRegion(page, first);
-    const b = bandRegion(page, second);
-    await expect(a).toHaveCount(1);
-    await expect(b).toHaveCount(1);
-    // Node.compareDocumentPosition is the only DOM-order answer that does not
-    // depend on the two nodes being siblings — and they are not: `flow` sits in
-    // summary-band__header while `summary` and `links` sit in
-    // summary-band__body.
-    const handleA = await a.elementHandle();
-    const handleB = await b.elementHandle();
-    const follows = await page.evaluate(
-      ([x, y]) =>
-        Boolean(
-          (x as Element).compareDocumentPosition(y as Element) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        ),
-      [handleA, handleB],
-    );
-    expect(follows, `${second} should follow ${first} in the DOM`).toBe(true);
-  },
-);
+Then('the page header\'s breadcrumb ends with {string}', async ({ page }, last: string) => {
+  const crumbs = page.locator(HEADER).getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem');
+  // The crumb carries the separator before it.
+  await expect(crumbs.last()).toHaveText(new RegExp(`(^|/)\\s*${last}\\s*$`));
+  expect(await crumbs.count(), 'the trail names the project and its tickets first').toBeGreaterThan(1);
+});
 
-Then('the band shows exactly the link groups {string}', async ({ page }, expected: string) => {
+Then('the page header offers {string} and a More menu', async ({ page }, name: string) => {
+  await expect(page.locator(HEADER).getByRole('link', { name, exact: true })).toBeVisible();
+  await expect(page.locator(`${HEADER} [data-action-menu] summary`)).toBeVisible();
+});
+
+Then('the inspector shows exactly the link groups {string}', async ({ page }, expected: string) => {
   const wanted = expected.split(',').map((label) => label.trim());
   // textContent, not innerText. The label carries Tailwind's `uppercase`, so
   // innerText comes back as "CODE" — a rendering of the group name and not the
   // name. What D5 fixes is the name the grouper emits ("Code"), and a scenario
   // that spelled it in caps would start failing the day the type scale changed
   // its mind about case, which is not this criterion.
-  const labels = await page.locator('.summary-band__links .link-group__label').allTextContents();
+  const labels = await page.locator(`${LINKS} .link-group__label`).allTextContents();
   expect(labels.map((label) => label.trim())).toEqual(wanted);
+});
+
+Then('the Links group sits between the property rows and Relations', async ({ page }) => {
+  // Document order of the first property row, the group and the last relation.
+  const order = await page.locator(LINKS).evaluate((inspector) => {
+    const at = (el: Element | null | undefined) => (el ? [...inspector.querySelectorAll('*')].indexOf(el) : -1);
+    const labels = [...inspector.querySelectorAll('[data-cell="label"]')];
+    return [at(labels.find((l) => l.textContent?.trim() === 'Assignee')), at(inspector.querySelector('.link-group')), at(labels.find((l) => l.textContent?.trim() === 'Origin'))];
+  });
+  expect(order.every((index) => index >= 0)).toBe(true);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
 });
 
 Then(
@@ -171,7 +168,7 @@ Then(
   async ({ page }, group: string, url: string, icon: string) => {
     // The group by its label's text (not innerText: the label is uppercased by CSS).
     const groupEl = page
-      .locator('.summary-band__links .link-group')
+      .locator(`${LINKS} .link-group`)
       .filter({ has: page.locator('.link-group__label', { hasText: new RegExp(`^\\s*${group}\\s*$`) }) });
     await expect(groupEl).toHaveCount(1);
     const row = groupEl.locator('.link-row').filter({ has: page.locator(`a[href="${url}"]`) });
@@ -193,16 +190,12 @@ Then(
  */
 const TAB_ROW = '[data-tabs], [data-bakers-tab-body]';
 
-Then('no tab row is present', async ({ page }) => {
-  await expect(page.locator(TAB_ROW)).toHaveCount(0);
-});
-
 Then('a tab row is present', async ({ page }) => {
   expect(await page.locator(TAB_ROW).count()).toBeGreaterThan(0);
 });
 
 // ---------------------------------------------------------------------------
-// The handoff stream (AC 7).
+// The handoff stream is gone; its detector stays for the negative.
 // ---------------------------------------------------------------------------
 
 /** The handoff stream — `bb_theme:collapsible`, inside the body. */
@@ -210,9 +203,6 @@ function handoffStream(page: Page): Locator {
   return page.locator('[data-canvas-region="main"] details.collapsible');
 }
 
-// "Native" is the whole claim: collapsible.twig ships no .js file, so the
-// control works with JavaScript disabled. Asserting the tag name is what makes
-// a scripted accordion fail this instead of quietly replacing it.
 // A long description is clamped behind Show more; the toggle exists only
 // while the clamped text overflows.
 When('I expand the description', async ({ page }) => {
@@ -221,57 +211,9 @@ When('I expand the description', async ({ page }) => {
   await expect(main.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
 });
 
-// The handoff section renders only when there are handoffs.
+// No block of the body is a collapsible handoff stream.
 Then('no handoff stream is shown', async ({ page }) => {
   await expect(handoffStream(page)).toHaveCount(0);
-});
-
-Then('the handoff stream is a native details element', async ({ page }) => {
-  const stream = handoffStream(page);
-  await expect(stream).toHaveCount(1);
-  await expect(stream.locator('> summary')).toHaveCount(1);
-});
-
-// AC 7's ordering: run history above, the stream LAST. Asserted by walking from
-// the stream up to the body and requiring it to be the last element child at
-// every hop — "nothing in the body comes after it", which a sibling-index check
-// would only answer for one level.
-Then('the handoff stream is the last block in the main region', async ({ page }) => {
-  // Reports WHAT follows the stream rather than just "false", so a failure
-  // names the block that was rendered after it instead of sending the next
-  // reader back to the DOM to find out.
-  const verdict = await handoffStream(page).evaluate((node: Element) => {
-    let current: Element | null = node;
-    while (current !== null && current.getAttribute('data-canvas-region') !== 'main') {
-      const parent: Element | null = current.parentElement;
-      if (parent === null) {
-        return "the handoff stream is not inside the canvas' main region";
-      }
-      if (parent.lastElementChild !== current) {
-        const after = parent.lastElementChild;
-        return `something follows the handoff stream: <${after?.tagName.toLowerCase()} class="${after?.className}">`;
-      }
-      current = parent;
-    }
-    return 'last';
-  });
-  expect(verdict).toBe('last');
-});
-
-Then('the handoff stream is closed', async ({ page }) => {
-  await expect(handoffStream(page)).not.toHaveAttribute('open', /.*/);
-});
-
-Then('the handoff stream is open', async ({ page }) => {
-  await expect(handoffStream(page)).toHaveAttribute('open', /.*/);
-});
-
-When('I open the handoff stream', async ({ page }) => {
-  const stream = handoffStream(page);
-  if (!(await stream.evaluate((el) => (el as HTMLDetailsElement).open))) {
-    await stream.locator('> summary').click();
-  }
-  await expect(stream).toHaveAttribute('open', /.*/);
 });
 
 // ---------------------------------------------------------------------------
@@ -577,66 +519,46 @@ Then('the response status is {int}', async ({}, expected: number) => {
 
 const MAIN_REGION = '[data-canvas-region="main"]';
 
-Then('the canvas header holds the summary band and no page header', async ({ page }) => {
-  const header = page.locator('[data-canvas-region="header"]');
-  await expect(header.locator('[data-component-id="bb_theme:summary-band"]')).toHaveCount(1);
-  await expect(header.locator('[data-component-id="bb_theme:page_header"]')).toHaveCount(0);
-});
-
 Then('the inspector region holds exactly one inspector', async ({ page }) => {
   await expect(
     page.locator('[data-canvas-region="inspector"] [data-component-id="bb_theme:inspector"]'),
   ).toHaveCount(1);
 });
 
-/** The Run history heading, which goes with the rows it labels. */
+/** The Runs heading, which goes with the trail it labels. */
 function runHistoryHeading(page: Page) {
-  return page.locator(MAIN_REGION).getByRole('heading', { name: 'Run history', exact: true });
+  return page.locator(MAIN_REGION).getByRole('heading', { name: 'Runs', exact: true });
 }
 
-Then('the run history shows {int} run rows', async ({ page }, count: number) => {
+Then('the runs overview counts {int} earlier run(s) and links the {int} newest', async ({ page }, earlier: number, newest: number) => {
   await expect(runHistoryHeading(page)).toBeVisible();
-  await expect(page.locator(`${MAIN_REGION} [data-cell="state"]`)).toHaveCount(count);
+  const steps = page.locator(MAIN_REGION).getByRole('list', { name: 'Newest runs' }).getByRole('listitem');
+  await expect(steps).toHaveCount(newest + 1);
+  await expect(steps.first()).toContainText(`+${earlier} earlier`);
+  for (let i = 1; i <= newest; i++) {
+    await expect(steps.nth(i).locator('a[href*="/run/"]')).toHaveCount(1);
+  }
 });
 
-Then('every run row shows its state, its conductor and when it started', async ({ page }) => {
-  const rows = await page.locator(`${MAIN_REGION} [data-cell="state"]`).count();
-  expect(rows, 'no run row to inspect').toBeGreaterThan(0);
-  await expect(page.locator(`${MAIN_REGION} [data-cell="conductor"]`)).toHaveCount(rows);
-  await expect(page.locator(MAIN_REGION).getByText('started', { exact: true })).toHaveCount(rows);
-});
-
-Then('the run history comes before the handoff stream', async ({ page }) => {
-  const precedes = await runHistoryHeading(page).evaluate(
-    (heading, stream) => Boolean(heading.compareDocumentPosition(stream as Node) & Node.DOCUMENT_POSITION_FOLLOWING),
-    await page.locator(`${MAIN_REGION} details.collapsible`).elementHandle(),
-  );
-  expect(precedes, 'the run history does not come before the handoff stream').toBe(true);
-});
-
-// A reader who may view runs sees the Run history heading with "No runs yet".
+// A reader who may view runs sees the Runs heading with "No runs yet".
 Then('the run history shows no runs', async ({ page }) => {
   await expect(page.locator(MAIN_REGION).getByText('No runs yet', { exact: true })).toBeVisible();
-  await expect(page.locator(`${MAIN_REGION} [data-cell="state"]`)).toHaveCount(0);
+  await expect(page.locator(MAIN_REGION).getByRole('list', { name: 'Newest runs' })).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------
-// Semantics: the state flow marks one current step.
+// The page header names the ticket's state in words.
 // ---------------------------------------------------------------------------
 
-Then(
-  'the workflow list marks the state of ticket {string} as its one current step',
-  async ({ page }, identifier: string) => {
-    const state = php(
-      'print (($e = current(\\Drupal::entityTypeManager()->getStorage("bb_ticket")' +
-        `->loadByProperties(["identifier" => "${safe(identifier)}"]))) ? $e->get("state")->value : "");`,
-    );
-    const list = page.getByRole('list', { name: 'Workflow', exact: true });
-    const current = list.locator('li[aria-current="step"]');
-    await expect(current, 'the workflow list marks no single current step').toHaveCount(1);
-    await expect(current).toContainText(state);
-  },
-);
+Then('the page header names the state of ticket {string}', async ({ page }, identifier: string) => {
+  const state = php(
+    'print (($e = current(\\Drupal::entityTypeManager()->getStorage("bb_ticket")' +
+      `->loadByProperties(["identifier" => "${safe(identifier)}"]))) ? $e->getState()->getLabel() : "");`,
+  );
+  expect(state, `ticket ${identifier} has no state`).not.toBe('');
+  // The state is one of the sub-line's badges.
+  await expect(page.locator(SUBLINE).locator('[data-badge-label]').getByText(state, { exact: true })).toHaveCount(1);
+});
 
 // ---------------------------------------------------------------------------
 // The page header: the creator's age (AC 10) and a long title (AC 9).
@@ -658,8 +580,8 @@ Then(
 );
 
 Then('the age in the page header shows its exact date on hover', async ({ page }) => {
-  const age = page.locator(`${SUBLINE} time`);
-  await expect(age).toHaveCount(1);
+  // The age closes the sub-line; a runs summary badge before it has its own time.
+  const age = page.locator(`${SUBLINE} time`).last();
   await expect(age).toHaveText(/^\d+ \w+ ago$/);
   await expect(age).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
   await expect(age).toHaveAttribute('title', /\d{4}, \d{2}:\d{2}/);
@@ -705,31 +627,20 @@ Then('the list shows the parent filter for the disposable ticket and exactly its
 
 // As text: no element inside the heading, and nothing the title carries ran.
 Then('the page heading shows the whole title of the disposable ticket as text, also on hover', async ({ page }) => {
-  const { identifier, title } = subject(page);
-  const headline = `${identifier} · ${title}`;
+  const { title } = subject(page);
   const heading = page.getByRole('heading', { level: 1 });
-  await expect(heading).toHaveText(headline);
-  await expect(heading).toHaveAttribute('title', headline);
+  await expect(heading).toHaveText(title);
+  await expect(heading).toHaveAttribute('title', title);
   await expect(heading.locator('*')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __bbXss?: number }).__bbXss)).toBeUndefined();
 });
 
 // ---------------------------------------------------------------------------
-// Data formats: handoff times and the report source.
+// Data formats: the report source.
 // ---------------------------------------------------------------------------
 
-Then('every handoff time is a time element with its exact date on hover', async ({ page }) => {
-  const times = page.locator(`${MAIN_REGION} details.collapsible time`);
-  const count = await times.count();
-  expect(count, 'the handoff stream shows no time').toBeGreaterThan(0);
-  for (let i = 0; i < count; i++) {
-    await expect(times.nth(i)).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
-    await expect(times.nth(i)).toHaveAttribute('title', /\d{4}, \d{2}:\d{2}/);
-  }
-});
-
 Then('every report row names its source before its counts', async ({ page }) => {
-  const rows = page.locator('.summary-band__links .link-report-row');
+  const rows = page.locator(`${LINKS} .link-report-row`);
   const count = await rows.count();
   expect(count, 'the band shows no report row').toBeGreaterThan(0);
   for (let i = 0; i < count; i++) {
@@ -741,4 +652,246 @@ Then('every report row names its source before its counts', async ({ page }) => 
     );
     expect(leads, 'the counts come before the source').toBe(true);
   }
+});
+
+// ---------------------------------------------------------------------------
+// The ticket tabs: Overview, Comments, Runs, Activity. A tab label may carry a
+// count ("Comments 3"); the steps name a tab by its label alone.
+// ---------------------------------------------------------------------------
+
+/** The primary tab row of the page header. */
+function ticketTabs(page: Page): Locator {
+  return page.locator(PAGE_HEADER_ISLAND).locator('[data-tabs]').first().getByRole('link');
+}
+
+/** The tab whose label is `label`, with or without a count after it. */
+function ticketTab(page: Page, label: string): Locator {
+  return ticketTabs(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s*\\d+)?\\s*$`) });
+}
+
+Then('the ticket tabs are {string}', async ({ page }, labels: string) => {
+  const texts = await ticketTabs(page).allInnerTexts();
+  expect(texts.map((text) => text.replace(/\s*\d+\s*$/, '').trim())).toEqual(labels.split(',').map((l) => l.trim()));
+});
+
+When('I follow the ticket tab {string}', async ({ page }, label: string) => {
+  await ticketTab(page, label).click();
+  // The content island swaps the page in place; the tab turning current is the arrival.
+  await expect(ticketTab(page, label)).toHaveAttribute('aria-current', /page|true/, { timeout: 10000 });
+});
+
+Then('the ticket tab {string} is current', async ({ page }, label: string) => {
+  await expect(ticketTab(page, label)).toHaveAttribute('aria-current', /page|true/);
+});
+
+Given('I visit the ticket {string} tab {string}', async ({ page }, identifier: string, suffix: string) => {
+  await page.goto(`${ticketUrl(identifier)}/${suffix}`);
+  await markDocument(page);
+});
+
+When(
+  'I request the ticket {string} tab {string} in the workspace {string}',
+  async ({ page }, identifier: string, suffix: string, slug: string) => {
+    lastStatus = null;
+    const response = await page.goto(`/${slug}/ticket/${identifier}/${suffix}`);
+    if (response === null) {
+      throw new Error('The navigation produced no response.');
+    }
+    lastStatus = response.status();
+  },
+);
+
+// The tab's filter row and the rows it narrows.
+
+const TAB_MAIN = '[data-canvas-region="main"]';
+
+/** The rows a tab lists, by what they are. */
+const LISTED: Record<string, string> = {
+  comments: `${TAB_MAIN} [data-component-id="bb_theme:event"]`,
+  activities: `${TAB_MAIN} [data-component-id="bb_theme:event"]`,
+  runs: `${TAB_MAIN} tr[data-table-row]`,
+};
+
+function listed(page: Page, kind: string): Locator {
+  const selector = LISTED[kind];
+  if (!selector) {
+    throw new Error(`No listed rows called "${kind}".`);
+  }
+  return page.locator(selector);
+}
+
+function filterLinks(page: Page): Locator {
+  return page.locator(`${TAB_MAIN} [data-segmented-control]`).first().getByRole('link');
+}
+
+/** The count a position's label ends with: "Spec 2" counts 2. */
+async function countOf(link: Locator): Promise<number> {
+  const match = (await link.innerText()).trim().match(/(\d+)$/);
+  return match ? Number(match[1]) : 0;
+}
+
+/** The label a scenario picked last, by page. */
+const picked = new WeakMap<Page, string>();
+
+Then('the filter offers {string}', async ({ page }, labels: string) => {
+  const texts = await filterLinks(page).allInnerTexts();
+  expect(texts.map((text) => text.replace(/\s*\d+\s*$/, '').trim())).toEqual(labels.split(',').map((l) => l.trim()));
+});
+
+Then("the filter's {string} count equals the listed {word}", async ({ page }, label: string, kind: string) => {
+  const link = filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s*\\d+)?\\s*$`) });
+  await expect(listed(page, kind)).toHaveCount(await countOf(link));
+});
+
+When('I pick the filter position after {string}', async ({ page }, label: string) => {
+  const links = filterLinks(page);
+  const texts = await links.allInnerTexts();
+  const index = texts.findIndex((text) => text.replace(/\s*\d+\s*$/, '').trim() === label);
+  expect(index, `The filter offers no "${label}" position, or nothing after it`).toBeLessThan(texts.length - 1);
+  picked.set(page, texts[index + 1].replace(/\s*\d+\s*$/, '').trim());
+  await links.nth(index + 1).click();
+  await page.waitForLoadState('load');
+});
+
+When('I pick the filter position {string}', async ({ page }, label: string) => {
+  picked.set(page, label);
+  await filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s*\\d+)?\\s*$`) }).click();
+  await page.waitForLoadState('load');
+});
+
+function pickedLink(page: Page): Locator {
+  const label = picked.get(page);
+  if (label === undefined) {
+    // A deep link names its position in the address; the current link is it.
+    return filterLinks(page).and(page.locator('[aria-current="page"]'));
+  }
+  return filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s*\\d+)?\\s*$`) });
+}
+
+Then('the picked position is current', async ({ page }) => {
+  await expect(pickedLink(page)).toHaveAttribute('aria-current', 'page');
+});
+
+Then("the picked position's count equals the listed {word}", async ({ page }, kind: string) => {
+  const link = pickedLink(page);
+  await expect(link).toHaveAttribute('aria-current', 'page');
+  await expect(listed(page, kind)).toHaveCount(await countOf(link));
+});
+
+// The order menu.
+
+const remembered = new WeakMap<Page, string[]>();
+
+When('I remember the listed comments', async ({ page }) => {
+  remembered.set(page, await listed(page, 'comments').allInnerTexts());
+});
+
+When('I pick the order {string}', async ({ page }, label: string) => {
+  const href = await page.locator(`${TAB_MAIN} [data-action-menu]`).first()
+    .getByRole('menuitem', { name: label, exact: true, includeHidden: true }).getAttribute('href');
+  expect(href, `The order menu offers no "${label}"`).not.toBeNull();
+  await page.goto(href as string);
+});
+
+Then('the listed comments are the remembered ones reversed', async ({ page }) => {
+  const before = remembered.get(page) ?? [];
+  expect(before.length, 'No comments were remembered').toBeGreaterThan(1);
+  expect(await listed(page, 'comments').allInnerTexts()).toEqual([...before].reverse());
+});
+
+// The runs table.
+
+Then('the runs table has the columns {string}', async ({ page }, labels: string) => {
+  const headers = (await page.locator(`${TAB_MAIN} thead th`).allInnerTexts()).map((text) => text.trim()).filter((text) => text !== '');
+  expect(headers).toEqual(labels.split(',').map((l) => l.trim()));
+});
+
+/** The runs a scenario made, by page, for cleanup. */
+const madeRuns = new WeakMap<Page, string[]>();
+
+/** Makes a run of the ticket from a PHP array body of its values. */
+function makeRun(page: Page, identifier: string, values: string): void {
+  const id = php(
+    `$t = current(\\Drupal::entityTypeManager()->getStorage("bb_ticket")->loadByProperties(["identifier" => "${safe(identifier)}"]));` +
+      ` $r = \\Drupal::entityTypeManager()->getStorage("bb_run")->create(["ticket_id" => $t->id(), ${values}]);` +
+      ' $r->save(); print $r->id();',
+  );
+  expect(id).toMatch(/^\d+$/);
+  madeRuns.set(page, [...(madeRuns.get(page) ?? []), id]);
+}
+
+Given('a run of ticket {string} that failed with {string}', async ({ page }, identifier: string, line: string) => {
+  makeRun(page, identifier, `"state" => "failed", "error_log" => "${safe(line)}"`);
+});
+
+Given('a running run of ticket {string} that started in {string}', async ({ page }, identifier: string, step: string) => {
+  makeRun(page, identifier, `"state" => "running", "state_at_start" => "${safe(step)}", "started_at" => time()`);
+});
+
+After({ tags: '@feature:ticket-detail-tabs' }, async ({ page }) => {
+  const ids = madeRuns.get(page) ?? [];
+  madeRuns.delete(page);
+  for (const id of ids) {
+    php(`$r = \\Drupal::entityTypeManager()->getStorage("bb_run")->load(${Number(id)}); if ($r) { $r->delete(); }`);
+  }
+});
+
+Then('the running run row reads {string} and offers {string}', async ({ page }, step: string, action: string) => {
+  const row = page.locator(`${TAB_MAIN} tr[data-table-row]`).filter({ hasText: 'Running' }).first();
+  await expect(row).toContainText(step);
+  await expect(row.getByRole('link', { name: action, exact: true })).toHaveCount(1);
+  const other = action === 'Cancel run' ? 'Open run' : 'Cancel run';
+  await expect(row.getByRole('link', { name: other, exact: true })).toHaveCount(0);
+});
+
+Then('a run row carries the detail line {string}', async ({ page }, line: string) => {
+  await expect(page.locator(`${TAB_MAIN} tr[data-table-row-detail]`).filter({ hasText: line })).toHaveCount(1);
+});
+
+// The activity's day headings.
+
+Then('the listed activity sits under a day heading', async ({ page }) => {
+  await expect(listed(page, 'activities').first()).toBeVisible();
+  const heading = page.locator(TAB_MAIN).getByRole('heading', { level: 2 }).first();
+  await expect(heading).toHaveText(/^\s*(Today|Yesterday|\d{1,2} [A-Z][a-z]{2}( \d{4})?)\s*$/);
+});
+
+Then('every listed activity shows its clock time and no ticket', async ({ page }) => {
+  const rows = listed(page, 'activities');
+  await expect(rows.first()).toBeVisible();
+  for (const time of await rows.locator('time').allInnerTexts()) {
+    expect(time.trim()).toMatch(/^\d{2}:\d{2}$/);
+  }
+  await expect(rows.getByText(/^\s*BB-\d+\s*$/)).toHaveCount(0);
+});
+
+Then('the page header offers no Edit', async ({ page }) => {
+  await expect(page.locator(PAGE_HEADER_ISLAND)).toBeVisible();
+  await expect(page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
+  await expect(page.locator(PAGE_HEADER_ISLAND).getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+});
+
+Then('the ticket tab {string} shows its count apart from the label', async ({ page }, label: string) => {
+  await expect(ticketTab(page, label).locator('span').filter({ hasText: /^\d+$/ })).toHaveCount(1);
+});
+
+Then('the filter shows each count apart from its label', async ({ page }) => {
+  const links = filterLinks(page);
+  const total = await links.count();
+  expect(total).toBeGreaterThan(0);
+  await expect(links.locator('span').filter({ hasText: /^\d+$/ })).toHaveCount(total);
+});
+
+Then('every listed comment leads to its comment and offers no Delete', async ({ page }) => {
+  const rows = listed(page, 'comments');
+  await expect(rows.first()).toBeVisible();
+  await expect(page.locator(TAB_MAIN).getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  await expect(page.locator(TAB_MAIN).getByRole('link', { name: 'Delete' })).toHaveCount(0);
+  const count = await rows.count();
+  await expect(rows.locator('a[aria-label^="Open "][href*="/comment/"]')).toHaveCount(count);
+});
+
+When('I open the first listed comment', async ({ page }) => {
+  await listed(page, 'comments').first().locator('a[aria-label^="Open "]').click();
+  await page.waitForURL(/\/comment\//);
 });

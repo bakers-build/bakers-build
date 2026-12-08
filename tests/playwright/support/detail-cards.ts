@@ -30,6 +30,13 @@ export function cardRow(page: Page, heading: string, label: string): Locator {
   return card(page, heading).locator('[data-list-item]').filter({ hasText: new RegExp(`^\\s*${label}`) });
 }
 
+/** The zone of the main column whose heading names it. */
+export function zone(page: Page, heading: string): Locator {
+  return page.locator('[data-canvas-region="main"] [data-component-id="bb_theme:zone"]').filter({
+    has: page.locator('[data-zone-heading]', { hasText: exact(heading) }),
+  });
+}
+
 /** The Activities zone and its rows. */
 export function activities(page: Page): Locator {
   return page.locator('#entity-detail-activities');

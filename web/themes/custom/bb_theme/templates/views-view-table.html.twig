@@ -185,6 +185,8 @@
 {# Occupancy teal, review amber. See the header. #}
 {# What counts as content when there is no text. See the header. #}
 {% set bb_content_tags = '<a><button><img><input><select><svg><textarea>' %}
+{#- The ticket lists (BAKERS-466) are the listing face: run column, 76px rows. #}
+{% set bb_listing = view.id() == 'tickets' %}
 {% set bb_columns = [] %}
 {% for key, column_header in header %}
   {% set column = {
@@ -211,10 +213,17 @@
     {%- set markup -%}
       {%- for content in row.columns[column.key].content|default([]) -%}{{ content.field_output }}{%- endfor -%}
     {%- endset -%}
+    {#- A column Views merged several fields into is a stack, one line per field. #}
+    {%- set lines = [] -%}
+    {%- for content in row.columns[column.key].content|default([]) -%}
+      {%- if content.field_output|render|striptags(bb_content_tags)|trim is not empty -%}
+        {%- set lines = lines|merge([[{ 'kind': 'rendered', 'markup': content.field_output }]]) -%}
+      {%- endif -%}
+    {%- endfor -%}
     {% set cells = cells|merge({
       (column.key): markup|striptags(bb_content_tags)|trim is empty
         ? { 'kind': 'text', 'value': '—', 'emphasis': 'faint' }
-        : { 'kind': 'rendered', 'markup': markup }
+        : (lines|length > 1 ? { 'kind': 'stack', 'lines': lines } : { 'kind': 'rendered', 'markup': markup })
     }) %}
   {% endfor %}
 
@@ -225,10 +234,19 @@
     {%- set phase = subject.getBbPhase|default('') ~ '' -%}
     {%- set row_accent = phase == 'review' ? 'attention' : (subject.hasBbConductor ? 'running' : '') -%}
     {% if row_accent %}{% set component_row = component_row|merge({ 'accent': row_accent }) %}{% endif %}
+    {#- A failed run carries its failure line beneath the row. -#}
+    {%- set detail = subject.getFailureLine|default('') ~ '' -%}
+    {% if detail %}{% set component_row = component_row|merge({ 'detail': detail }) %}{% endif %}
+    {%- if bb_listing -%}
+      {#- The run sign repeats the rail as a mark with words: running or waiting on someone. -#}
+      {% set component_row = component_row|merge({ 'cells': { 'run': row_accent
+        ? { 'kind': 'run_sign', 'tone': row_accent, 'label': row_accent == 'running' ? 'Run running'|t : 'Action needed: review'|t }
+        : { 'kind': 'text', 'value': '' } }|merge(component_row.cells) }) %}
+    {%- endif -%}
   {%- endif -%}
   {% set component_rows = component_rows|merge([component_row]) %}
 {% endfor %}
 {{ include('bb_theme:table', {
-  columns: bb_columns,
+  columns: bb_listing ? [{ 'key': 'run', 'label': '', 'fit': true }]|merge(bb_columns) : bb_columns,
   rows: component_rows,
-}, with_context = false) }}
+}|merge(bb_listing ? { row_height: 'lg' } : {}), with_context = false) }}

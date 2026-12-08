@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Drupal\island\Form;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\island\IslandHostResolver;
 use Drupal\island\IslandInterface;
 use Drupal\island\IslandPluginManagerInterface;
+use Drupal\island\IslandRequestUrl;
 use Drupal\island\IslandResponder;
 use Drupal\island\IslandResponse;
 use Drupal\island\IslandViewAccessInterface;
+use Drupal\island\Plugin\Island\Messages;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -45,20 +48,28 @@ trait IslandFormTrait {
   /**
    * Attaches the island HTMX wiring to the form.
    *
-   * The form posts back to its own URL, negotiates fragments with the core
-   * HTMX integration and swaps the island wrapper out-of-band.
+   * The form posts back to the URL it was built on, negotiates fragments
+   * with the core HTMX integration and swaps the island wrapper out-of-band.
+   * That URL is the request path, as for IslandPluginBase::action(): a form
+   * built in a fragment (a card over a page) would otherwise post to the
+   * document below, which never builds it.
    */
   protected function attachIslandHtmx(array &$form, FormStateInterface $form_state): void {
     [$island, $host] = $this->resolveIsland($form_state);
     $wrapper_id = $island->getHtmlId($host->hostId());
     (new Htmx())
-      ->post()
+      ->post(IslandRequestUrl::forRequest($this->getRequest()))
       ->onlyMainContent()
       ->select('#' . $wrapper_id)
       ->target('#' . $wrapper_id)
       ->swap('outerHTML')
       ->applyTo($form);
+    // applyTo() overwrites #cache; the form names its page, so it varies by it.
+    $form['#cache']['contexts'] = Cache::mergeContexts($form['#cache']['contexts'] ?? [], ['url.path', 'url.query_args']);
     $form['#attached']['library'][] = 'island/base';
+    // A refusal answers inside the swapped island; a confirmation goes to the
+    // page's place (IslandMessagesSubscriber).
+    $form['island_messages'] = Messages::errors();
   }
 
   /**

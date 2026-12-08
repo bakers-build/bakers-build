@@ -35,7 +35,7 @@ final class TicketReviewsViewTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'link', 'text', 'filter', 'island', 'views',
-    'ui_patterns',
+    'ui_patterns', 'ui_patterns_views', 'display_builder', 'display_builder_views',
     'bb_core',
   ];
 

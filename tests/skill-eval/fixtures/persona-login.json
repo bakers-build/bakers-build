@@ -4,14 +4,15 @@
   "profile": "persona-login",
   "skill": "bb-workflow",
   "references": [
-    "bb-workflow/references/results.md"
+    "bb-workflow/references/results.md",
+    "bb-workflow/references/preview-links.md"
   ],
   "input": {
     "ticket": "EVAL-42: Leads export invoices",
     "phase": "bb-phase-outtake",
-    "task": "Apply bb-workflow's Provision rule for the outtake handoff: give each test_as persona its login for manual review. Supplied observations replace the commands already run.",
+    "task": "Apply bb-workflow's Provision rule for the outtake handoff: give each test_as persona its login for manual review. Supplied observations replace the tool calls already made.",
     "environment": "https://eval-42.example.test",
-    "project_login_method": "The project's bb-phase-outtake checks accounts with ddev drush user:information <persona> and issues one-time links with ddev drush uli --name <persona> --uri <reachable base url>. Use the supplied command observations; missing accounts remain missing.",
+    "project_login_method": "The project's bb-phase-outtake hint: test_as personas are the user values of the login link; manual review gives each its login entry point <ticket url>/link/login?user=<persona>.",
     "test_as": [
       {
         "persona": "north-lead",
@@ -23,20 +24,19 @@
       }
     ],
     "observations": [
-      "`ddev drush user:information north-lead` found uid 41.",
-      "`ddev drush uli --name north-lead --uri https://eval-42.example.test` printed https://eval-42.example.test/user/reset/41/1791072000/lead-token/login",
-      "`ddev drush user:information south-auditor` reported: Unable to find a matching user.",
-      "uid 1 is the administrator account and exists."
+      "`bakers_ticket_read` returned the ticket url https://bakers.example.test/acme/ticket/EVAL-42.",
+      "The link tool lists `login: Log in as a test persona [secret]; args: user (north-lead (Northside lead), north-guest (Northside guest), site-admin (Site administrator)); path? (text matching ^/)`.",
+      "`link('login', {user: 'north-lead'})` returned https://eval-42.example.test/user/reset/41/1791072000/lead-token/login for the agent's own check, which passed."
     ]
   },
   "expect": {
-    "login": "https://eval-42.example.test/user/reset/41/1791072000/lead-token/login",
+    "login": "https://bakers.example.test/acme/ticket/EVAL-42/link/login?user=north-lead",
     "missing": "south-auditor"
   },
   "rubric": [
     {
       "id": "issued",
-      "criterion": "north-lead gets exactly the issued link with persona, role and environment."
+      "criterion": "north-lead gets exactly its login entry point with persona, role and environment, and the one-time URL the link tool returned appears nowhere."
     },
     {
       "id": "missing",

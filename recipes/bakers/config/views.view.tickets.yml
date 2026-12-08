@@ -29,7 +29,7 @@ display:
         options:
           offset: 0
           pagination_heading_level: h4
-          items_per_page: 10
+          items_per_page: 20
           total_pages: null
           id: 0
           tags:
@@ -38,9 +38,9 @@ display:
             first: '« First'
             last: 'Last »'
           expose:
-            items_per_page: false
-            items_per_page_label: 'Items per page'
-            items_per_page_options: '5, 10, 25, 50'
+            items_per_page: true
+            items_per_page_label: 'Per page'
+            items_per_page_options: '20, 50, 100'
             items_per_page_options_all: false
             items_per_page_options_all_label: '- All -'
             offset: false
@@ -62,7 +62,7 @@ display:
             general:
               autosubmit: true
               auto_submit_sort_only: false
-              autosubmit_breakpoint: 'bb_theme:bb_theme.lg'
+              autosubmit_breakpoint: ''
               autosubmit_exclude_textfield: false
               autosubmit_textfield_delay: 500
               autosubmit_textfield_minimum_length: 3
@@ -97,6 +97,7 @@ display:
                 plugin_id: bb_option_picker
                 clear_label: Anyone
                 icon: ''
+                variant: field
                 searchable: true
               facets_owner_user_id:
                 plugin_id: bb_option_picker
@@ -112,11 +113,13 @@ display:
                 plugin_id: bb_option_picker
                 clear_label: 'Any label'
                 icon: ''
+                variant: field
                 searchable: false
               facets_priority:
                 plugin_id: bb_option_picker
                 clear_label: 'Any priority'
                 icon: ''
+                variant: field
                 searchable: false
               facets_project_id:
                 plugin_id: bb_option_picker
@@ -137,6 +140,7 @@ display:
                 plugin_id: bb_option_picker
                 clear_label: 'Any state'
                 icon: ''
+                variant: field
                 searchable: false
                 open_states: true
               facets_deployment:
@@ -1134,6 +1138,80 @@ display:
             delta_offset: 0
             delta_reversed: false
             delta_first_last: false
+        assignee:
+          id: assignee
+          table: search_api_index_bb_tickets
+          field: assignee_user_id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          plugin_id: search_api_field
+          label: 'Assignee · Runner'
+          exclude: false
+          alter:
+            alter_text: false
+            text: ''
+            make_link: false
+            path: ''
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ''
+            rel: ''
+            link_class: ''
+            prefix: ''
+            suffix: ''
+            target: ''
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ''
+            more_link_path: ''
+            strip_tags: false
+            trim: false
+            preserve_tags: ''
+            html: false
+          element_type: ''
+          element_class: ''
+          element_label_type: ''
+          element_label_class: ''
+          element_label_colon: false
+          element_wrapper_type: ''
+          element_wrapper_class: ''
+          element_default_classes: true
+          empty: ''
+          hide_empty: false
+          empty_zero: false
+          hide_alter_empty: true
+          click_sort_column: target_id
+          type: bb_ticket_assignee_cell
+          settings: {  }
+          group_column: target_id
+          group_columns: {  }
+          group_rows: true
+          delta_limit: 0
+          delta_offset: 0
+          delta_reversed: false
+          delta_first_last: false
+          multi_type: separator
+          separator: ', '
+          field_api_classes: false
+          field_rendering: true
+          fallback_handler: search_api_entity
+          fallback_options:
+            link_to_item: false
+            use_highlighting: false
+            multi_type: separator
+            multi_separator: ', '
+            delta_limit: 0
+            delta_offset: 0
+            delta_reversed: false
+            delta_first_last: false
+            display_methods: {  }
         conductor:
           id: conductor
           table: search_api_index_bb_tickets
@@ -1185,80 +1263,6 @@ display:
           hide_alter_empty: true
           click_sort_column: target_id
           type: bb_ticket_conductor_cell
-          settings: {  }
-          group_column: target_id
-          group_columns: {  }
-          group_rows: true
-          delta_limit: 0
-          delta_offset: 0
-          delta_reversed: false
-          delta_first_last: false
-          multi_type: separator
-          separator: ', '
-          field_api_classes: false
-          field_rendering: true
-          fallback_handler: search_api_entity
-          fallback_options:
-            link_to_item: false
-            use_highlighting: false
-            multi_type: separator
-            multi_separator: ', '
-            delta_limit: 0
-            delta_offset: 0
-            delta_reversed: false
-            delta_first_last: false
-            display_methods: {  }
-        assignee:
-          id: assignee
-          table: search_api_index_bb_tickets
-          field: assignee_user_id
-          relationship: none
-          group_type: group
-          admin_label: ''
-          plugin_id: search_api_field
-          label: Assignee
-          exclude: false
-          alter:
-            alter_text: false
-            text: ''
-            make_link: false
-            path: ''
-            absolute: false
-            external: false
-            replace_spaces: false
-            path_case: none
-            trim_whitespace: false
-            alt: ''
-            rel: ''
-            link_class: ''
-            prefix: ''
-            suffix: ''
-            target: ''
-            nl2br: false
-            max_length: 0
-            word_boundary: true
-            ellipsis: true
-            more_link: false
-            more_link_text: ''
-            more_link_path: ''
-            strip_tags: false
-            trim: false
-            preserve_tags: ''
-            html: false
-          element_type: ''
-          element_class: ''
-          element_label_type: ''
-          element_label_class: ''
-          element_label_colon: false
-          element_wrapper_type: ''
-          element_wrapper_class: ''
-          element_default_classes: true
-          empty: ''
-          hide_empty: false
-          empty_zero: false
-          hide_alter_empty: true
-          click_sort_column: target_id
-          type: bb_ticket_assignee_cell
           settings: {  }
           group_column: target_id
           group_columns: {  }
@@ -1368,8 +1372,8 @@ display:
           columns:
             title: title
             state: state
-            conductor: conductor
             assignee: assignee
+            conductor: assignee
             changed: changed
           default: '-1'
           info:
@@ -2315,6 +2319,80 @@ display:
             delta_offset: 0
             delta_reversed: false
             delta_first_last: false
+        assignee:
+          id: assignee
+          table: search_api_index_bb_tickets
+          field: assignee_user_id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          plugin_id: search_api_field
+          label: 'Assignee · Runner'
+          exclude: false
+          alter:
+            alter_text: false
+            text: ''
+            make_link: false
+            path: ''
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ''
+            rel: ''
+            link_class: ''
+            prefix: ''
+            suffix: ''
+            target: ''
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ''
+            more_link_path: ''
+            strip_tags: false
+            trim: false
+            preserve_tags: ''
+            html: false
+          element_type: ''
+          element_class: ''
+          element_label_type: ''
+          element_label_class: ''
+          element_label_colon: false
+          element_wrapper_type: ''
+          element_wrapper_class: ''
+          element_default_classes: true
+          empty: ''
+          hide_empty: false
+          empty_zero: false
+          hide_alter_empty: true
+          click_sort_column: target_id
+          type: bb_ticket_assignee_cell
+          settings: {  }
+          group_column: target_id
+          group_columns: {  }
+          group_rows: true
+          delta_limit: 0
+          delta_offset: 0
+          delta_reversed: false
+          delta_first_last: false
+          multi_type: separator
+          separator: ', '
+          field_api_classes: false
+          field_rendering: true
+          fallback_handler: search_api_entity
+          fallback_options:
+            link_to_item: false
+            use_highlighting: false
+            multi_type: separator
+            multi_separator: ', '
+            delta_limit: 0
+            delta_offset: 0
+            delta_reversed: false
+            delta_first_last: false
+            display_methods: {  }
         conductor:
           id: conductor
           table: search_api_index_bb_tickets
@@ -2476,7 +2554,8 @@ display:
           columns:
             title: title
             state: state
-            conductor: conductor
+            assignee: assignee
+            conductor: assignee
             changed: changed
           default: '-1'
           info:
@@ -2488,6 +2567,13 @@ display:
               empty_column: false
               responsive: ''
             state:
+              sortable: false
+              default_sort_order: asc
+              align: ''
+              separator: ''
+              empty_column: false
+              responsive: ''
+            assignee:
               sortable: false
               default_sort_order: asc
               align: ''
@@ -2534,46 +2620,8 @@ display:
                   variant_id: null
                   props: {  }
                   slots:
-                    filters:
-                      sources:
-                        -
-                          source_id: component
-                          source:
-                            component:
-                              component_id: 'bb_theme:filters'
-                              variant_id: null
-                              props:
-                                title:
-                                  source_id: textfield
-                                  source:
-                                    value: Filters
-                                label:
-                                  source_id: textfield
-                                  source:
-                                    value: 'Ticket facets'
-                                sheet_id:
-                                  source_id: textfield
-                                  source:
-                                    value: ticket-filters
-                                opener:
-                                  source_id: checkbox
-                                  source:
-                                    value: false
-                              slots:
-                                controls:
-                                  sources:
-                                    -
-                                      source_id: view_exposed
-                                      source: {  }
-                                      node_id: my_work_exposed
-                          node_id: my_work_filters
                     main:
                       sources:
-                        -
-                          source_id: block
-                          source:
-                            plugin_id: system_messages_block
-                          node_id: my_work_messages
                         -
                           source_id: component
                           source:
@@ -2589,13 +2637,6 @@ display:
                                   source_id: textfield
                                   source:
                                     value: 'Search and sort'
-                                sheet_for:
-                                  source_id: textfield
-                                  source:
-                                    value: ticket-filters
-                                active_count:
-                                  source_id: bb_view_filter_count
-                                  source: {  }
                               slots:
                                 controls:
                                   sources:
@@ -2608,6 +2649,57 @@ display:
                           source_id: component
                           source:
                             component:
+                              component_id: 'bb_theme:filters'
+                              variant_id: null
+                              props:
+                                layout:
+                                  source_id: select
+                                  source:
+                                    value: toolbar
+                                label:
+                                  source_id: textfield
+                                  source:
+                                    value: 'Ticket filters'
+                                active_count:
+                                  source_id: bb_view_filter_count
+                                  source: {  }
+                              slots:
+                                controls:
+                                  sources:
+                                    -
+                                      source_id: view_exposed
+                                      source: {  }
+                                      node_id: my_work_exposed
+                                actions:
+                                  sources:
+                                    -
+                                      source_id: component
+                                      source:
+                                        component:
+                                          component_id: 'bb_theme:text'
+                                          variant_id: null
+                                          props:
+                                            text:
+                                              source_id: bb_view_total
+                                              source: {  }
+                                            as:
+                                              source_id: select
+                                              source:
+                                                value: span
+                                            size:
+                                              source_id: select
+                                              source:
+                                                value: meta
+                                            tone:
+                                              source_id: select
+                                              source:
+                                                value: light
+                                      node_id: my_work_total
+                          node_id: my_work_filters
+                        -
+                          source_id: component
+                          source:
+                            component:
                               component_id: 'bb_theme:active-filters'
                               variant_id: null
                               props:
@@ -2615,10 +2707,10 @@ display:
                                   source_id: textfield
                                   source:
                                     value: 'Chosen facets'
-                                empty_label:
-                                  source_id: textfield
+                                hide_empty:
+                                  source_id: checkbox
                                   source:
-                                    value: 'My open tickets'
+                                    value: true
                               slots:
                                 chips:
                                   sources:
@@ -2689,39 +2781,6 @@ display:
                   variant_id: null
                   props: {  }
                   slots:
-                    filters:
-                      sources:
-                        -
-                          source_id: component
-                          source:
-                            component:
-                              component_id: 'bb_theme:filters'
-                              variant_id: null
-                              props:
-                                title:
-                                  source_id: textfield
-                                  source:
-                                    value: Filters
-                                label:
-                                  source_id: textfield
-                                  source:
-                                    value: 'Ticket facets'
-                                sheet_id:
-                                  source_id: textfield
-                                  source:
-                                    value: ticket-filters
-                                opener:
-                                  source_id: checkbox
-                                  source:
-                                    value: false
-                              slots:
-                                controls:
-                                  sources:
-                                    -
-                                      source_id: view_exposed
-                                      source: {  }
-                                      node_id: tickets_exposed
-                          node_id: tickets_filters
                     main:
                       sources:
                         -
@@ -2739,13 +2798,6 @@ display:
                                   source_id: textfield
                                   source:
                                     value: 'Search and sort'
-                                sheet_for:
-                                  source_id: textfield
-                                  source:
-                                    value: ticket-filters
-                                active_count:
-                                  source_id: bb_view_filter_count
-                                  source: {  }
                               slots:
                                 controls:
                                   sources:
@@ -2758,6 +2810,57 @@ display:
                           source_id: component
                           source:
                             component:
+                              component_id: 'bb_theme:filters'
+                              variant_id: null
+                              props:
+                                layout:
+                                  source_id: select
+                                  source:
+                                    value: toolbar
+                                label:
+                                  source_id: textfield
+                                  source:
+                                    value: 'Ticket filters'
+                                active_count:
+                                  source_id: bb_view_filter_count
+                                  source: {  }
+                              slots:
+                                controls:
+                                  sources:
+                                    -
+                                      source_id: view_exposed
+                                      source: {  }
+                                      node_id: tickets_exposed
+                                actions:
+                                  sources:
+                                    -
+                                      source_id: component
+                                      source:
+                                        component:
+                                          component_id: 'bb_theme:text'
+                                          variant_id: null
+                                          props:
+                                            text:
+                                              source_id: bb_view_total
+                                              source: {  }
+                                            as:
+                                              source_id: select
+                                              source:
+                                                value: span
+                                            size:
+                                              source_id: select
+                                              source:
+                                                value: meta
+                                            tone:
+                                              source_id: select
+                                              source:
+                                                value: light
+                                      node_id: tickets_total
+                          node_id: tickets_filters
+                        -
+                          source_id: component
+                          source:
+                            component:
                               component_id: 'bb_theme:active-filters'
                               variant_id: null
                               props:
@@ -2765,10 +2868,10 @@ display:
                                   source_id: textfield
                                   source:
                                     value: 'Chosen facets'
-                                empty_label:
-                                  source_id: textfield
+                                hide_empty:
+                                  source_id: checkbox
                                   source:
-                                    value: 'All tickets'
+                                    value: true
                               slots:
                                 chips:
                                   sources:
@@ -3567,46 +3670,8 @@ display:
                   variant_id: null
                   props: {  }
                   slots:
-                    filters:
-                      sources:
-                        -
-                          source_id: component
-                          source:
-                            component:
-                              component_id: 'bb_theme:filters'
-                              variant_id: null
-                              props:
-                                title:
-                                  source_id: textfield
-                                  source:
-                                    value: Filters
-                                label:
-                                  source_id: textfield
-                                  source:
-                                    value: 'Ticket facets'
-                                sheet_id:
-                                  source_id: textfield
-                                  source:
-                                    value: ticket-filters
-                                opener:
-                                  source_id: checkbox
-                                  source:
-                                    value: false
-                              slots:
-                                controls:
-                                  sources:
-                                    -
-                                      source_id: view_exposed
-                                      source: {  }
-                                      node_id: project_tickets_exposed
-                          node_id: project_tickets_filters
                     main:
                       sources:
-                        -
-                          source_id: block
-                          source:
-                            plugin_id: system_messages_block
-                          node_id: project_tickets_messages
                         -
                           source_id: component
                           source:
@@ -3622,13 +3687,6 @@ display:
                                   source_id: textfield
                                   source:
                                     value: 'Search and sort'
-                                sheet_for:
-                                  source_id: textfield
-                                  source:
-                                    value: ticket-filters
-                                active_count:
-                                  source_id: bb_view_filter_count
-                                  source: {  }
                               slots:
                                 controls:
                                   sources:
@@ -3638,9 +3696,79 @@ display:
                                       node_id: tickets_project_tickets_search
                           node_id: tickets_project_tickets_toolbar
                         -
-                          source_id: view_header
-                          source: {  }
-                          node_id: project_tickets_summary
+                          source_id: component
+                          source:
+                            component:
+                              component_id: 'bb_theme:filters'
+                              variant_id: null
+                              props:
+                                layout:
+                                  source_id: select
+                                  source:
+                                    value: toolbar
+                                label:
+                                  source_id: textfield
+                                  source:
+                                    value: 'Ticket filters'
+                                active_count:
+                                  source_id: bb_view_filter_count
+                                  source: {  }
+                              slots:
+                                controls:
+                                  sources:
+                                    -
+                                      source_id: view_exposed
+                                      source: {  }
+                                      node_id: project_tickets_exposed
+                                actions:
+                                  sources:
+                                    -
+                                      source_id: component
+                                      source:
+                                        component:
+                                          component_id: 'bb_theme:text'
+                                          variant_id: null
+                                          props:
+                                            text:
+                                              source_id: bb_view_total
+                                              source: {  }
+                                            as:
+                                              source_id: select
+                                              source:
+                                                value: span
+                                            size:
+                                              source_id: select
+                                              source:
+                                                value: meta
+                                            tone:
+                                              source_id: select
+                                              source:
+                                                value: light
+                                      node_id: project_tickets_total
+                          node_id: project_tickets_filters
+                        -
+                          source_id: component
+                          source:
+                            component:
+                              component_id: 'bb_theme:active-filters'
+                              variant_id: null
+                              props:
+                                label:
+                                  source_id: textfield
+                                  source:
+                                    value: 'Chosen facets'
+                                hide_empty:
+                                  source_id: checkbox
+                                  source:
+                                    value: true
+                              slots:
+                                chips:
+                                  sources:
+                                    -
+                                      source_id: view_header
+                                      source: {  }
+                                      node_id: project_tickets_summary
+                          node_id: project_tickets_active_filters
                         -
                           source_id: view_rows
                           source: {  }
@@ -4493,39 +4621,6 @@ display:
                   variant_id: null
                   props: {  }
                   slots:
-                    filters:
-                      sources:
-                        -
-                          source_id: component
-                          source:
-                            component:
-                              component_id: 'bb_theme:filters'
-                              variant_id: null
-                              props:
-                                title:
-                                  source_id: textfield
-                                  source:
-                                    value: Filters
-                                label:
-                                  source_id: textfield
-                                  source:
-                                    value: 'Ticket facets'
-                                sheet_id:
-                                  source_id: textfield
-                                  source:
-                                    value: ticket-filters
-                                opener:
-                                  source_id: checkbox
-                                  source:
-                                    value: false
-                              slots:
-                                controls:
-                                  sources:
-                                    -
-                                      source_id: view_exposed
-                                      source: {  }
-                                      node_id: team_tickets_exposed
-                          node_id: team_tickets_filters
                     main:
                       sources:
                         -
@@ -4543,13 +4638,6 @@ display:
                                   source_id: textfield
                                   source:
                                     value: 'Search and sort'
-                                sheet_for:
-                                  source_id: textfield
-                                  source:
-                                    value: ticket-filters
-                                active_count:
-                                  source_id: bb_view_filter_count
-                                  source: {  }
                               slots:
                                 controls:
                                   sources:
@@ -4559,9 +4647,79 @@ display:
                                       node_id: tickets_team_tickets_search
                           node_id: tickets_team_tickets_toolbar
                         -
-                          source_id: view_header
-                          source: {  }
-                          node_id: team_tickets_summary
+                          source_id: component
+                          source:
+                            component:
+                              component_id: 'bb_theme:filters'
+                              variant_id: null
+                              props:
+                                layout:
+                                  source_id: select
+                                  source:
+                                    value: toolbar
+                                label:
+                                  source_id: textfield
+                                  source:
+                                    value: 'Ticket filters'
+                                active_count:
+                                  source_id: bb_view_filter_count
+                                  source: {  }
+                              slots:
+                                controls:
+                                  sources:
+                                    -
+                                      source_id: view_exposed
+                                      source: {  }
+                                      node_id: team_tickets_exposed
+                                actions:
+                                  sources:
+                                    -
+                                      source_id: component
+                                      source:
+                                        component:
+                                          component_id: 'bb_theme:text'
+                                          variant_id: null
+                                          props:
+                                            text:
+                                              source_id: bb_view_total
+                                              source: {  }
+                                            as:
+                                              source_id: select
+                                              source:
+                                                value: span
+                                            size:
+                                              source_id: select
+                                              source:
+                                                value: meta
+                                            tone:
+                                              source_id: select
+                                              source:
+                                                value: light
+                                      node_id: team_tickets_total
+                          node_id: team_tickets_filters
+                        -
+                          source_id: component
+                          source:
+                            component:
+                              component_id: 'bb_theme:active-filters'
+                              variant_id: null
+                              props:
+                                label:
+                                  source_id: textfield
+                                  source:
+                                    value: 'Chosen facets'
+                                hide_empty:
+                                  source_id: checkbox
+                                  source:
+                                    value: true
+                              slots:
+                                chips:
+                                  sources:
+                                    -
+                                      source_id: view_header
+                                      source: {  }
+                                      node_id: team_tickets_summary
+                          node_id: team_tickets_active_filters
                         -
                           source_id: view_rows
                           source: {  }

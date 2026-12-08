@@ -1,0 +1,33 @@
+{# An ordered row of steps with a chevron between two of them. The dot map is
+   badge's: the same tone reads in the same colour. A step's `icon` (e.g. `check`
+   for a done step) takes the dot's place. #}
+{% set dot_map = {
+  'running': 'bg-state-running',
+  'attention': 'bg-state-attention-mark',
+  'wait': 'bg-state-unassigned',
+  'critical': 'bg-state-unassigned',
+  'lease': 'bg-state-lease',
+  'idle': 'bg-state-offline',
+  'stale': 'bg-transparent border-2 border-state-attention-mark',
+  'offline': 'bg-transparent border-2 border-state-offline',
+  'neutral': 'bg-state-offline'
+} %}
+{%- if items is not empty -%}
+<ol{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-wrap', 'items-start', 'gap-x-stack', 'gap-y-inline', 'list-none', 'm-0', 'p-0']) }}
+  {%- if label %} aria-label="{{ label }}"{% endif %}>
+  {%- for item in items %}
+  <li class="flex min-w-0 items-start gap-x-stack">
+    {%- if not loop.first %}<span class="flex h-6 items-center text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-right', size: 'sm' }, with_context = false) }}</span>{% endif %}
+    <span class="flex min-w-0 flex-col">
+      <span class="inline-flex min-h-6 items-center gap-inline text-body-strong text-title">
+        {%- if item.icon %}<span class="flex shrink-0 text-state-running" aria-hidden="true">{{ include('bb_theme:icon', { name: item.icon, size: 'sm' }, with_context = false) }}</span>
+        {%- elseif item.tone %}<span class="inline-block size-2 shrink-0 rounded-full {{ dot_map[item.tone]|default('bg-state-offline') }}" aria-hidden="true"></span>{% endif %}
+        {%- if item.url %}<a href="{{ item.url }}" class="text-inherit no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">{{ item.title }}</a>
+        {%- else %}<span>{{ item.title }}</span>{% endif -%}
+      </span>
+      {%- if item.meta %}<span class="text-meta text-text-faint">{{ item.meta }}</span>{% endif %}
+    </span>
+  </li>
+  {%- endfor %}
+</ol>
+{%- endif -%}

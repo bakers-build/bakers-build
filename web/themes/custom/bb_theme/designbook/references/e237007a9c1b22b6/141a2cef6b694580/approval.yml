@@ -1,0 +1,22 @@
+decided_at: '2026-12-05T17:30:14.867Z'
+fingerprint: db17af49ae10967bf86615cdd6719413e51475377b868808f2d510039e0b3340
+note: Approved by cw 2026-12-05; suitable as the target for the live ticket page (north-lead).
+scope:
+  states:
+    - default
+  subjects:
+    - scene-ticket-detail-sidebar
+    - scene-ticket-detail-header
+    - scene-ticket-detail-description
+    - scene-ticket-detail-acceptance
+    - scene-ticket-detail-runs
+    - scene-ticket-detail-documents
+    - scene-ticket-detail-inspector-properties
+    - scene-ticket-detail-inspector-links
+    - scene-ticket-detail-inspector-relations
+    - scene-ticket-detail-inspector-related
+    - scene-ticket-detail-inspector-code
+    - scene-ticket-detail-inspector-billing
+  views:
+    - desktop
+status: approved

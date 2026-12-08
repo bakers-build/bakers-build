@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -11,9 +12,16 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { transferIsolatedCommit } from '../src/core/isolated-git.js';
+import {
+  type DispatchBlocked,
+  isDispatchBlocked,
+} from '../src/core/dispatch-blocked.js';
+import {
+  refreshRunTarget,
+  transferIsolatedCommit,
+} from '../src/core/isolated-git.js';
 import {
   createRunClone,
   loadRunClone,
@@ -130,7 +138,7 @@ it('borrows the parent objects through alternates when shared', () => {
   expect(run('status', '--porcelain')).toBe('');
 });
 
-it('starts every run fresh: drops run refs, config and uncommitted work, keeps ignored files', () => {
+it('starts every run with a fresh Git directory: drops run refs, config and tracked changes, keeps untracked and ignored files', () => {
   const { root, workspace, gitDir, create, run } = fixture();
   create();
   run('update-ref', 'refs/heads/planted', 'HEAD');
@@ -149,11 +157,174 @@ it('starts every run fresh: drops run refs, config and uncommitted work, keeps i
     'fsmonitor',
   );
   expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('base');
-  expect(existsSync(join(workspace, 'untracked'))).toBe(false);
+  expect(readFileSync(join(workspace, 'untracked'), 'utf8')).toBe('left over');
   expect(readFileSync(join(workspace, 'node_modules/kept'), 'utf8')).toBe(
     'installed',
   );
   expect(existsSync(join(root, 'executed'))).toBe(false);
+});
+
+it("stashes the previous run's uncommitted tracked changes on its own tip, with a patch copy", () => {
+  const { parent, workspace, create, run } = fixture();
+  create();
+  writeFileSync(join(workspace, 'file'), 'edited');
+  rmSync(join(workspace, 'dir/tracked'));
+  // The branch moves between the runs: the stash must not revert that.
+  git(parent, 'checkout', '-q', 'ticket');
+  writeFileSync(join(parent, 'moved'), 'upstream');
+  git(parent, 'add', 'moved');
+  commit(parent, 'moved');
+  git(parent, 'checkout', '-q', 'main');
+
+  const record = create();
+
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('base');
+  expect(record.stash?.paths).toEqual(['dir/tracked', 'file']);
+  expect(run('stash', 'list')).toContain(
+    'bakers: uncommitted work of the previous run',
+  );
+  expect(readFileSync(record.stash!.patch!, 'utf8')).toContain('+edited');
+  run('stash', 'apply', '--quiet');
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+  expect(existsSync(join(workspace, 'dir/tracked'))).toBe(false);
+  expect(readFileSync(join(workspace, 'moved'), 'utf8')).toBe('upstream');
+});
+
+// Root ignores the read-only directory that makes the first refresh fail.
+it.skipIf(process.getuid?.() === 0)(
+  'keeps every tracked change of the previous run in the stash when a retry follows a failed refresh',
+  () => {
+    const { workspace, create, run } = fixture();
+    create();
+    writeFileSync(join(workspace, 'file'), 'edited');
+    writeFileSync(join(workspace, 'dir/tracked'), 'edited');
+    chmodSync(join(workspace, 'dir'), 0o555);
+    expect(() => create()).toThrow();
+    chmodSync(join(workspace, 'dir'), 0o755);
+
+    const record = create();
+
+    expect(record.stash?.paths).toEqual(['dir/tracked', 'file']);
+    run('stash', 'apply', '--quiet');
+    expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+    expect(readFileSync(join(workspace, 'dir/tracked'), 'utf8')).toBe('edited');
+  },
+);
+
+it('stashes on the previous tip when a retry follows a refresh whose copy failed after the branch moved', () => {
+  const { parent, workspace, gitDir, create, run } = fixture();
+  const old = create().expected;
+  writeFileSync(join(workspace, 'file'), 'edited');
+  git(parent, 'checkout', '-q', 'ticket');
+  writeFileSync(join(parent, 'other'), 'upstream');
+  git(parent, 'add', 'other');
+  commit(parent, 'other');
+  git(parent, 'checkout', '-q', 'main');
+  writeFileSync(`${gitDir}.set-aside`, 'in the way');
+  expect(() => create()).toThrow();
+  rmSync(`${gitDir}.set-aside`);
+
+  const record = create();
+
+  expect(record.stash?.paths).toEqual(['file']);
+  expect(run('rev-parse', 'stash@{0}^1')).toBe(old);
+  expect(readFileSync(join(workspace, 'other'), 'utf8')).toBe('upstream');
+});
+
+it('sets aside an untracked file of the previous run where the moved tip now tracks a directory', () => {
+  const { parent, workspace, create, run } = fixture();
+  const old = create().expected;
+  writeFileSync(join(workspace, 'foo'), 'run-untracked');
+  writeFileSync(join(workspace, 'file'), 'edited');
+  git(parent, 'checkout', '-q', 'ticket');
+  mkdirSync(join(parent, 'foo'));
+  writeFileSync(join(parent, 'foo/bar'), 'upstream');
+  git(parent, 'add', 'foo');
+  commit(parent, 'foo/bar');
+  git(parent, 'checkout', '-q', 'main');
+
+  const record = create();
+
+  expect(readFileSync(join(workspace, 'foo/bar'), 'utf8')).toBe('upstream');
+  expect(record.setAside?.paths).toEqual(['foo']);
+  expect(readFileSync(join(record.setAside!.dir, 'files/foo'), 'utf8')).toBe(
+    'run-untracked',
+  );
+  expect(record.stash?.paths).toEqual(['file']);
+  expect(run('rev-parse', 'stash@{0}^1')).toBe(old);
+});
+
+it('sets aside an untracked file of the previous run that the moved tip now tracks', () => {
+  const { parent, workspace, create } = fixture();
+  create();
+  writeFileSync(join(workspace, 'newfile'), 'run-untracked');
+  git(parent, 'checkout', '-q', 'ticket');
+  writeFileSync(join(parent, 'newfile'), 'upstream');
+  git(parent, 'add', 'newfile');
+  commit(parent, 'newfile');
+  git(parent, 'checkout', '-q', 'main');
+
+  const record = create();
+
+  expect(readFileSync(join(workspace, 'newfile'), 'utf8')).toBe('upstream');
+  expect(record.setAside?.paths).toEqual(['newfile']);
+  expect(
+    readFileSync(join(record.setAside!.dir, 'files/newfile'), 'utf8'),
+  ).toBe('run-untracked');
+});
+
+it('stashes nothing when the previous run left no tracked change', () => {
+  const { workspace, create, run } = fixture();
+  create();
+  writeFileSync(join(workspace, 'untracked'), 'kept');
+
+  const record = create();
+
+  expect(record.stash).toBeUndefined();
+  expect(run('stash', 'list')).toBe('');
+});
+
+it("sets a previous run's uncommitted work aside when its tip cannot be transferred", () => {
+  const { workspace, create, run } = fixture();
+  create();
+  mkdirSync(join(workspace, '.bakers'));
+  writeFileSync(join(workspace, '.bakers/planted'), 'x');
+  run('add', '-A');
+  run('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'planted');
+  writeFileSync(join(workspace, 'file'), 'edited');
+
+  const record = create();
+
+  expect(record.stash).toBeUndefined();
+  expect(readFileSync(join(record.setAside!.dir, 'files/file'), 'utf8')).toBe(
+    'edited',
+  );
+});
+
+it("holds a previous run's uncommitted work that cannot be set aside until the work tree is clean", async () => {
+  const { workspace, gitDir, create, run } = fixture();
+  create();
+  mkdirSync(join(workspace, '.bakers'));
+  writeFileSync(join(workspace, '.bakers/planted'), 'x');
+  run('add', '-A');
+  run('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'planted');
+  writeFileSync(join(workspace, 'file'), 'edited');
+  writeFileSync(`${gitDir}.set-aside`, 'in the way');
+
+  let error: unknown;
+  try {
+    create();
+  } catch (err) {
+    error = err;
+  }
+
+  expect(isDispatchBlocked(error)).toBe(true);
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+  const { recheck } = error as DispatchBlocked;
+  expect(await recheck()).toBe(false);
+  run('checkout', '--', 'file');
+  rmSync(join(workspace, '.bakers'), { recursive: true });
+  expect(await recheck()).toBe(true);
 });
 
 it('does not write through a symlink the previous run planted over a tracked directory', () => {
@@ -262,15 +433,120 @@ it('saves the previous run commits before starting fresh, and sets a refused Git
   ).toBe(refused);
 });
 
-it('refuses a linked worktree with uncommitted work and keeps it untouched', () => {
-  const { parent, workspace, create } = fixture();
+/** Setup output and edits a dispatch did not make: two untracked, one modified, one deleted. */
+function dirty(workspace: string) {
+  mkdirSync(join(workspace, '.ddev'));
+  writeFileSync(join(workspace, '.ddev/config.local.yaml'), 'ddev');
+  mkdirSync(join(workspace, 'recipes'));
+  writeFileSync(join(workspace, 'recipes/README.txt'), 'scaffold');
+  writeFileSync(join(workspace, 'file'), 'edited');
+  rmSync(join(workspace, 'dir/tracked'));
+}
+const DIRT = [
+  '.ddev/config.local.yaml',
+  'dir/tracked',
+  'file',
+  'recipes/README.txt',
+];
+
+it("carries a linked worktree's uncommitted work into the run clone", () => {
+  const { parent, workspace, gitDir, create, run } = fixture();
   git(parent, 'worktree', 'add', '-q', workspace, 'ticket');
-  writeFileSync(join(workspace, 'new.txt'), 'uncommitted');
+  dirty(workspace);
 
-  expect(create).toThrow(/uncommitted work/);
+  create();
 
-  expect(readFileSync(join(workspace, 'new.txt'), 'utf8')).toBe('uncommitted');
+  expect(statSync(join(workspace, '.git')).isDirectory()).toBe(true);
+  expect(readFileSync(join(workspace, '.ddev/config.local.yaml'), 'utf8')).toBe(
+    'ddev',
+  );
+  expect(readFileSync(join(workspace, 'recipes/README.txt'), 'utf8')).toBe(
+    'scaffold',
+  );
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+  expect(existsSync(join(workspace, 'dir/tracked'))).toBe(false);
+  expect(run('status', '--porcelain', '--untracked-files=all')).toBe(
+    'D dir/tracked\n M file\n?? .ddev/config.local.yaml\n?? recipes/README.txt',
+  );
+  expect(readdirSync(`${gitDir}.set-aside`)).toEqual([]);
+});
+
+// Root ignores the read-only directory that makes the first refresh fail.
+it.skipIf(process.getuid?.() === 0)(
+  'gives a linked worktree its uncommitted work back when a retry follows a failed refresh',
+  () => {
+    const { parent, workspace, gitDir, create } = fixture();
+    git(parent, 'worktree', 'add', '-q', workspace, 'ticket');
+    dirty(workspace);
+    // The reset cannot recreate dir/tracked: a site hardened the directory.
+    chmodSync(join(workspace, 'dir'), 0o555);
+    expect(() => create()).toThrow();
+    chmodSync(join(workspace, 'dir'), 0o755);
+
+    create();
+
+    expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+    expect(
+      readFileSync(join(workspace, '.ddev/config.local.yaml'), 'utf8'),
+    ).toBe('ddev');
+    expect(readFileSync(join(workspace, 'recipes/README.txt'), 'utf8')).toBe(
+      'scaffold',
+    );
+    expect(existsSync(join(workspace, 'dir/tracked'))).toBe(false);
+    expect(readdirSync(`${gitDir}.set-aside`)).toEqual([]);
+    expect(existsSync(`${gitDir}.pending.json`)).toBe(false);
+  },
+);
+
+it('refuses a submodule before it touches a linked worktree', () => {
+  const { parent, workspace, gitDir, create } = fixture();
+  git(parent, 'checkout', '-q', 'ticket');
+  git(
+    parent,
+    'update-index',
+    '--add',
+    '--cacheinfo',
+    `160000,${git(parent, 'rev-parse', 'HEAD')},sub`,
+  );
+  commit(parent, 'submodule');
+  git(parent, 'checkout', '-q', 'main');
+  git(parent, 'worktree', 'add', '-q', workspace, 'ticket');
+  writeFileSync(join(workspace, 'file'), 'edited');
+
+  expect(() => create()).toThrow('run clone: submodules are not supported');
+
+  expect(statSync(join(workspace, '.git')).isFile()).toBe(true);
+  expect(existsSync(`${gitDir}.pending.json`)).toBe(false);
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+});
+
+it('holds a linked worktree whose uncommitted work cannot be set aside, names its files and keeps it untouched', async () => {
+  const { parent, workspace, gitDir, create } = fixture();
+  git(parent, 'worktree', 'add', '-q', workspace, 'ticket');
+  dirty(workspace);
+  mkdirSync(dirname(gitDir), { recursive: true });
+  writeFileSync(`${gitDir}.set-aside`, 'in the way');
+
+  let error: unknown;
+  try {
+    create();
+  } catch (err) {
+    error = err;
+  }
+
+  expect(isDispatchBlocked(error)).toBe(true);
+  const message = (error as Error).message;
+  expect(message).toContain(workspace);
+  for (const path of DIRT) expect(message).toContain(path);
+  expect(message).not.toContain('commit or remove it');
   expect(readFileSync(join(workspace, '.git'), 'utf8')).toMatch(/^gitdir: /);
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('edited');
+  const { recheck } = error as DispatchBlocked;
+  expect(await recheck()).toBe(false);
+  git(workspace, 'checkout', '.');
+  rmSync(join(workspace, '.ddev'), { recursive: true });
+  rmSync(join(workspace, 'recipes'), { recursive: true });
+  expect(await recheck()).toBe(true);
 });
 
 it('turns a clean linked worktree into a run clone and drops the parent worktree entry', () => {
@@ -446,4 +722,53 @@ it('refuses a gitlink in a tree whose listing exceeds 1 MiB', () => {
   );
 
   expect(() => create()).toThrow('run clone: submodules are not supported');
+});
+
+/** A sandbox's own clone of the ticket branch, as `sbx create --clone` serves it to the host. */
+function sandboxOf(root: string, parent: string) {
+  const sandbox = join(root, 'sandbox');
+  git(root, 'clone', '-q', '-b', 'ticket', parent, sandbox);
+  const work = (path: string) => {
+    mkdirSync(join(sandbox, path, '..'), { recursive: true });
+    writeFileSync(join(sandbox, path), 'inside');
+    git(sandbox, 'add', '.');
+    commit(sandbox, `inside ${path}`);
+    return git(sandbox, 'rev-parse', 'HEAD');
+  };
+  return { sandbox, work };
+}
+
+it("takes the run's tip from its sandbox remote, so a commit made inside reaches the parent through the transfer", () => {
+  const { root, parent, create } = fixture();
+  const { sandbox, work } = sandboxOf(root, parent);
+  const record = { ...create(), sandboxRemote: sandbox };
+  saveRunClone(record);
+  const tip = work('inside.txt');
+
+  expect(transferIsolatedCommit(record)).toBe(tip);
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(tip);
+});
+
+it('refuses a sandbox commit that changes a protected path', () => {
+  const { root, parent, create } = fixture();
+  const { sandbox, work } = sandboxOf(root, parent);
+  const record = { ...create(), sandboxRemote: sandbox };
+  const before = git(parent, 'rev-parse', 'ticket');
+  work('.bakers/planted.sh');
+
+  expect(() => transferIsolatedCommit(record)).toThrow(/protected path/);
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(before);
+});
+
+it('hands the target tip and the given commits to the sandbox as well', () => {
+  const { root, parent, create } = fixture();
+  const { sandbox } = sandboxOf(root, parent);
+  const record = { ...create(), sandboxRemote: sandbox };
+  const target = git(parent, 'rev-parse', 'origin/next');
+
+  refreshRunTarget(record, ['next'], [target]);
+
+  expect(git(sandbox, 'rev-parse', 'refs/remotes/origin/next')).toBe(target);
+  expect(git(sandbox, 'rev-parse', `refs/bakers/sync/${target}`)).toBe(target);
+  expect(git(sandbox, 'merge-base', '--is-ancestor', target, target)).toBe('');
 });

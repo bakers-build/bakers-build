@@ -6,7 +6,7 @@ import { Given, When, Then } from '../../bdd.fixtures';
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { php } from '../drush';
-import { active, closedControl, facetRow, facetTrigger, listing, safe, sortSelect } from '../listing';
+import { active, closedControl, facetRow, facetTrigger, listing, openFacet, safe, sortSelect } from '../listing';
 
 /**
  * Uses the recipe's ordinary reader for each workspace. Selecting the first
@@ -79,9 +79,14 @@ When(
     await page.keyboard.press(' ');
     await expect(input).toBeChecked();
 
+    // A facet parameter ends in `]=<value>`; a bare `=2` would already match
+    // `items_per_page=20` before the pick lands.
     await target.waitForFunction(
-      (expected) => decodeURIComponent(window.location.search).includes(expected),
-      `=${value}`,
+      (expected) =>
+        decodeURIComponent(window.location.search)
+          .split('&')
+          .some((pair) => pair.endsWith(expected)),
+      `]=${value}`,
       { timeout: 20000 },
     );
   },
@@ -188,17 +193,20 @@ When('I remove the {string} chip', async ({ page }, field: string) => {
  */
 Then('the address does not carry {string}', async ({ page }, parameter: string) => {
   const target = active(page);
+  // Matched at a parameter's start, so `page=` is not found inside
+  // `items_per_page=` (BAKERS-466).
+  const pattern = `[?&]${parameter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`;
   try {
     await target.waitForFunction(
-      (needle) => !decodeURIComponent(window.location.search).includes(needle),
-      parameter,
+      (source) => !new RegExp(source).test(decodeURIComponent(window.location.search)),
+      pattern,
       { timeout: 20000 },
     );
   } catch {
     // Fall through to the assertion so a genuine miss keeps its diagnostic.
   }
   const search = decodeURIComponent(new URL(target.url()).search);
-  expect(search, `The address is "${search}"`).not.toContain(parameter);
+  expect(search, `The address is "${search}"`).not.toMatch(new RegExp(pattern));
 });
 
 Then(
@@ -227,11 +235,7 @@ Then(
  */
 Then('the {string} facet counts {string}', async ({ page }, facet: string, rows: string) => {
   const target = active(page);
-  const trigger = facetTrigger(target, facet);
-  await expect(trigger, `No facet is called "${facet}"`).toBeAttached();
-  if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
-    await trigger.click();
-  }
+  const trigger = await openFacet(target, facet);
   const panelId = await trigger.getAttribute('aria-controls');
   const values = target.locator(`#${panelId} li[role="option"][data-value]:not([data-value=""])`);
   const expected = rows.split(',').map((row) => row.trim()).sort();
@@ -252,11 +256,7 @@ When(
   async ({ page }, label: string, facet: string) => {
     const target = active(page);
     await target.waitForFunction(() => !document.querySelector('.htmx-request'), null, { timeout: 20000 });
-    const trigger = facetTrigger(target, facet);
-    await expect(trigger, `No facet is called "${facet}"`).toBeAttached();
-    if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
-      await trigger.click();
-    }
+    const trigger = await openFacet(target, facet);
     const panelId = await trigger.getAttribute('aria-controls');
     const before = await target.evaluate(() => window.location.search);
     await target.locator(`#${panelId}`).getByRole('button', { name: label, exact: true }).click();
@@ -328,4 +328,10 @@ Then('the closed control marks {string} as the current position', async ({ page 
 Then('the sort dropdown still reads {string}', async ({ page }, value: string) => {
   await expect(sortSelect(page)).toHaveValue(value, { timeout: 20000 });
   expect(new URL(page.url()).searchParams.get('sort_bef_combine')).toBe(value);
+});
+
+Then('the content lists at least {int} rows', async ({ page }, count: number) => {
+  await expect
+    .poll(async () => await active(page).locator('[data-list-item]').count(), { timeout: 10000 })
+    .toBeGreaterThanOrEqual(count);
 });

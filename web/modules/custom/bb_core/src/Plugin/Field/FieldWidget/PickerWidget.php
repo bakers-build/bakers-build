@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Plugin\Field\FieldWidget;
 
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\Attribute\FieldWidget;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\WidgetBase;
@@ -53,6 +54,11 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
   protected RequestStack $requestStack;
 
   /**
+   * Loads picked tickets for their identifiers.
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
@@ -65,6 +71,7 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
     );
     $widget->referenceOptions = $container->get('bb_core.reference_options');
     $widget->requestStack = $container->get('request_stack');
+    $widget->entityTypeManager = $container->get('entity_type.manager');
     return $widget;
   }
 
@@ -309,10 +316,15 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
    *   The `bb_theme:property_pill` render array for this field.
    */
   public function pickerElement(FieldItemListInterface $items): array {
+    $props = $this->pickerProps($items);
+    $markups = $props['value_markups'];
+    unset($props['value_markups']);
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:property_pill',
-      '#props' => $this->pickerProps($items) + [
+      // Render arrays, not props: for a rail picker's `value_markups` slot.
+      '#value_markups' => $markups,
+      '#props' => $props + [
         // Grammar 3a's weight, asked for by the field that carries it rather
         // than applied by whatever places it: the region IS the widget's own
         // setting, so nothing else has to know which field is the lead.
@@ -340,6 +352,7 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
    */
   private function pickerProps(FieldItemListInterface $items): array {
     $options = $this->options($items);
+    $hidden = [];
     // Edit forms must retain a stored value or rejected attempt the picker
     // does not offer. It shows its title only when the reader may view it.
     if (!$items->getEntity()->isNew()) {
@@ -350,6 +363,7 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       foreach ($missing as $value) {
         $options[$value] = $viewable[$value] ?? (string) $this->t('Unavailable selection (@value)', ['@value' => $value]);
       }
+      $hidden = array_values(array_diff($missing, array_map('strval', array_keys($viewable))));
     }
     // A value the field does not OFFER is not a value the field is showing.
     // Measured on `?create=ticket&project=999999` before this rule existed:
@@ -368,7 +382,9 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       'label' => $this->pickerLabel(),
       'icon' => (string) $this->getSetting('icon'),
     ];
-    $props += $this->pickedProps($options, $values, $multiple);
+    $picked = new PickedReferences($this->entityTypeManager, $this->fieldDefinition);
+    $shown = $picked->labels($options, array_diff($values, $hidden));
+    $props += $this->pickedProps($shown, $values, $multiple);
     $props['values'] = $values;
     $props['searchable'] = (bool) $this->getSetting('searchable');
     $props['selected_chips'] = (bool) $this->getSetting('selected_chips');
@@ -377,7 +393,7 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       array_map(
         static fn (string $value): array => [
           'value' => $value,
-          'label' => $options[$value] ?? '',
+          'label' => $shown[$value] ?? '',
         ],
         $values,
       ),
@@ -392,6 +408,7 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       $props['create_label'] = (string) $this->getSetting('create_label');
     }
     $props['options'] = $this->optionRows($options, $values);
+    $props['value_markups'] = $picked->markups(array_values(array_diff($values, $hidden)));
 
     return $props;
   }

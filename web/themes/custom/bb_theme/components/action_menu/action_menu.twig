@@ -1,23 +1,30 @@
-{# An overflow action menu (detail page, page header or an exempt time-sheet
-   grid row; never a list row): a more-horizontal trigger disclosing a
-   `role="menu"` panel of `menu_item` links. Native <details> keeps every action reachable
-   without JavaScript; Alpine only closes it on an outside click or Escape.
+{# An action menu (list row, detail page or page header): a more-horizontal
+   trigger disclosing a `role="menu"` panel of `menu_item` links. Native
+   <details> keeps every action reachable without JavaScript; Alpine closes it
+   on an outside click, on Escape and once an item is chosen, so it never stays
+   open over the dialog an item opens.
    An item's optional `attributes` land on its link, e.g. an htmx dialog
-   trigger; the plain href keeps working without JavaScript. #}
+   trigger; the plain href keeps working without JavaScript. A `danger` item
+   (last in the list) follows one separator and takes the critical ink colour. #}
 <details{{ attributes.addClass(['relative', 'inline-block']) }}
   data-action-menu
   x-data
   @click.outside="$el.open = false"
+  @click="$event.target.closest('[role=menuitem]') && ($el.open = false)"
   @keydown.escape="$el.open = false; $el.querySelector('summary').focus()"
   {%- if open %} open{% endif %}>
-  <summary class="inline-grid place-items-center w-6 h-6 list-none rounded-xs text-text-faint cursor-pointer transition-colors duration-fast hover:bg-surface-3 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+  <summary class="inline-grid place-items-center size-control max-md:min-h-touch max-md:min-w-touch list-none rounded-sm border border-border bg-surface text-text cursor-pointer transition-colors duration-fast hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
     aria-label="{{ label }}"
     aria-haspopup="menu">
     {{- include('bb_theme:icon', { name: 'more-horizontal', size: 'sm' }, with_context = false) -}}
   </summary>
   <ul class="absolute right-0 top-full z-10 min-w-40 m-0 list-none p-inline-xs rounded-sm bg-surface-2 border border-border text-body" role="menu">
     {% for item in items|default([]) %}
-      <li class="list-none" role="none">
+      {% set danger = item.tone|default('default') == 'danger' %}
+      {% if danger and not loop.first and items[loop.index0 - 1].tone|default('default') != 'danger' %}
+      <li class="list-none my-inline-xs border-t border-border" role="separator"></li>
+      {% endif %}
+      <li class="{{ danger ? 'list-none [&>a]:text-state-unassigned-ink [&>a:hover]:text-state-unassigned-ink' : 'list-none' }}" role="none">
         {{- include('bb_theme:menu_item', { label: item.label, url: item.url, attributes: item.attributes ? create_attribute(item.attributes) : null }, with_context = false) -}}
       </li>
     {% endfor %}

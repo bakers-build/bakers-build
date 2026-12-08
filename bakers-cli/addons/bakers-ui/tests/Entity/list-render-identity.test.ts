@@ -69,8 +69,10 @@ const runCells = (line: SectionLine | undefined): [string, number][] => {
   return line.cells.map((cell) => [cell.text, cell.width ?? -1]);
 };
 
+const NOW = Math.floor(Date.parse('2026-08-06T12:05:00+00:00') / 1000);
+
 const ticketTable = (tickets: TicketRow[], emptyMessage = 'No tickets.') =>
-  listTableTree({ ...TICKET_TABLE, emptyMessage }, tickets, undefined, {
+  listTableTree({ ...TICKET_TABLE, emptyMessage }, tickets, NOW, {
     selectedIndex: -1,
   });
 
@@ -85,9 +87,8 @@ const TICKET: TicketRow = {
   identifier: 'BB-294',
   title: 'Centralize the TUI list logic',
   state: 'spec',
-  priority: 3,
   assigneeInitials: 'CW',
-  ownerInitials: 'JD',
+  changed: '2026-08-06T12:00:00+00:00',
   derivedStatus: 'running',
   labels: ['work:code'],
   type: 'bb_work',
@@ -95,7 +96,6 @@ const TICKET: TicketRow = {
   conductor: 'cw-framework',
   closed: false,
   frozen: false,
-  stallReason: '',
 };
 
 const RUN: RunRow = {
@@ -114,33 +114,22 @@ const RUN: RunRow = {
 
 // A fixed clock: 5 minutes after the run started, and inside the claim window, so
 // `deriveRunStatus` and `runStartedAge` are both deterministic.
-const NOW = Math.floor(Date.parse('2026-08-06T12:05:00+00:00') / 1000);
 
 it('the ticket table header is cell-identical', () => {
   expect(cellsOf([], 'ticket-header')).toEqual([
-    'IDENTIFIER',
+    'TICKET',
     ' STATE',
-    ' PRIO',
-    ' WHO',
-    ' BY',
-    ' RUN',
-    ' PARENT',
-    ' RUNNER',
-    ' TITLE',
+    ' ASSIGNEE',
+    ' UPDATED',
   ]);
 });
 
 it('the ticket table row is cell-identical', () => {
   expect(cellsOf([TICKET], 'ticket-row-uuid-1')).toEqual([
-    'BB-294',
+    'BB-294  Centralize the TUI list logic  [work:code]',
     ' spec',
-    ' 3',
-    ' CW',
-    ' JD',
-    ' running',
-    ' BB-292',
-    ' cw-framework',
-    ' Centralize the TUI list logic  [work:code]',
+    ' CW · cw-framework',
+    ' 5m ago',
   ]);
 });
 
@@ -154,9 +143,9 @@ it('the ticket table keys every node on the ENTITY, cell by cell', () => {
   const ids = idsOf(ticketTable([TICKET]));
   expect(ids).toContain('ticket-table');
   expect(ids).toContain('ticket-header');
-  expect(ids).toContain('ticket-header-identifier');
+  expect(ids).toContain('ticket-header-title');
   expect(ids).toContain('ticket-row-uuid-1');
-  expect(ids).toContain('ticket-cell-uuid-1-identifier');
+  expect(ids).toContain('ticket-cell-uuid-1-changed');
   expect(ids).toContain('ticket-cell-uuid-1-title');
   // No id is spelled twice: `mountTree` throws on a duplicate, and a duplicate
   // is what a positional key produces the moment two rows share a position.

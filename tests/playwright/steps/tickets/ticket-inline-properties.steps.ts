@@ -1,5 +1,5 @@
 import { Given, When, Then } from '../../bdd.fixtures';
-import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { Drush } from '../../support/drush';
 import { deleteDisposableTicket, lastLine, subject } from '../../support/disposable-ticket';
 import { createBdd } from 'playwright-bdd';
@@ -12,10 +12,21 @@ const snapshots = new WeakMap<Page, { url: string; title: string; values: Record
 const rejectedStatuses = new WeakMap<Page, number>();
 const authenticatedCookies = new WeakMap<Page, Awaited<ReturnType<BrowserContext['cookies']>>>();
 const fields: Record<string, string> = { Assignee: 'assignee_user_id', Reviewers: 'reviewers', Runner: 'conductor_id', Priority: 'priority', Type: 'ticket_type', Recipe: 'recipe', Labels: 'labels', Parent: 'parent_id', 'Blocked by': 'blocked_by' };
-const propertyForm = (page: Page) => page.locator('form[data-form-save]');
-const savedMessage = (page: Page) => propertyForm(page).locator('#messages-status');
+const propertyForm = (page: Page) => page.locator('form[data-form-save][action$="/property"]');
+// Confirmations land in the page's one messages place, not in the form.
+const savedMessage = (page: Page) => page.locator('#messages-status');
 const saveButton = (page: Page) => propertyForm(page).getByRole('button', { name: 'Save', exact: true });
 const picker = (page: Page, label: string) => propertyForm(page).locator(`[data-option-picker-name="${fields[label]}"]`);
+// Parent, Blocked by and Origin sit in the Relations disclosure, collapsed by default.
+async function reveal(page: Page, label: string) {
+    await revealAt(picker(page, label));
+}
+async function revealAt(control: Locator) {
+    const disclosure = control.locator('xpath=ancestor::details[1]');
+    if (await disclosure.count() && !(await disclosure.evaluate(details => (details as HTMLDetailsElement).open))) {
+        await disclosure.locator(':scope > summary').click();
+    }
+}
 const fieldStatus = (page: Page, label: string) => picker(page, label).locator('[data-picker-part="status"]');
 const propertyPost = (page: Page) => page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/property'));
 // The typed Properties inputs, by the word a step names them with.
@@ -60,7 +71,7 @@ Then('the inline Labels menu fits the viewport at desktop and mobile sizes', asy
         await page.setViewportSize(viewport);
         if (viewport.width < 1024) {
             // Below `lg` the Details fold behind a disclosure, closed by default.
-            const details = page.getByRole('button', { name: 'Details · Assignee, Priority, Labels, Branch' });
+            const details = page.getByRole('button', { name: 'Details', exact: true });
             await expect(details).toHaveAttribute('aria-expanded', 'false');
             await details.click();
             await expect(details).toHaveAttribute('aria-expanded', 'true');
@@ -88,22 +99,16 @@ Then('the Properties block exposes the people pickers', async ({ page }) => {
     }
 });
 
-Then('the Properties block holds the property pickers and Created by', async ({ page }) => {
+Then('the property block holds the property pickers', async ({ page }) => {
     await expect(propertyForm(page)).toHaveCount(1);
-    for (const label of ['Assignee', 'Reviewers', 'Runner', 'Priority', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by']) {
+    for (const label of ['Assignee', 'Reviewers', 'Runner', 'Type', 'Recipe', 'Labels', 'Priority', 'Parent', 'Blocked by']) {
+        await reveal(page, label);
         await expect(picker(page, label).locator('[data-option-picker-trigger]')).toBeVisible();
     }
-    // Stall leads when the ticket is standing still (frozen, blocked, no
-    // conductor, failing) and is omitted when it is not. The nine pickers,
-    // the typed Estimate and Origin follow, then the creator. Effort, Code and
-    // Relations are read-only blocks of their own, outside the form.
+    // The rows in their groups: people, execution, effort, then the collapsed
+    // relations. Stall, creator and runs are the page header's.
     const labels = await propertyForm(page).locator('[data-cell="label"]').allTextContents();
-    const afterStall = labels[0] === 'Stall' ? labels.slice(1) : labels;
-    // Runs closes the block for a reader who may view runs.
-    const beforeRuns = afterStall.at(-1) === 'Runs' ? afterStall.slice(0, -1) : afterStall;
-    expect(beforeRuns).toEqual(['Assignee', 'Reviewers', 'Runner', 'Priority', 'Estimate', 'Type', 'Recipe', 'Labels', 'Parent', 'Blocked by', 'Origin', 'Created by']);
-    // Relations renders only with sub-tickets or referenced tickets, so it
-    // is not asserted here; Parent and Blocked by are rows of the form above.
+    expect(labels).toEqual(['Assignee', 'Reviewers', 'Runner', 'Type', 'Recipe', 'Labels', 'Priority', 'Estimate', 'Spent', 'Parent', 'Blocked by', 'Origin']);
     await expect(page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Code/ })).toHaveCount(1);
     await expect(page.getByText('Undefined array key')).toHaveCount(0);
 });
@@ -116,7 +121,7 @@ Then('an ordinary form saves only on Save through HTMX after each replacement', 
       ${saved ? `<div id="messages-status" data-drupal-messages>${saved}</div>` : ''}
       <label>Colour<select name="colour"><option${choice === 'red' ? ' selected' : ''}>red</option><option${choice === 'blue' ? ' selected' : ''}>blue</option></select></label>
       <input name="unrelated" value="preserved"><button type="submit" name="op" value="save">Save</button>
-      <span role="alert" hidden data-form-save-status></span></form>`;
+      </form>`;
     await page.route('**/save-preferences-fixture', async route => {
         const data = new URLSearchParams(route.request().postData()!);
         submissions.push(data);
@@ -292,6 +297,7 @@ async function pick(page: Page, label: string, option: string) {
 async function choose(page: Page, label: string, option: string) {
     const control = picker(page, label);
     await expect(propertyForm(page)).not.toHaveAttribute('inert');
+    await reveal(page, label);
     const trigger = control.locator('[data-option-picker-trigger]');
     const panel = control.locator('[data-option-picker-panel]');
     // A multi-select panel reopens after its pick saved. Clicking its trigger
@@ -403,7 +409,8 @@ Then('the inline {string} chips are {string}', async ({ page }, label: string, c
     // Chips follow the unsorted candidate list, not pick order, so they compare as a set.
     const expected = chips === '' ? [] : chips.split(', ').map(name => name.trim()).sort();
     await expect.poll(async () =>
-        (await control.locator('[data-option-picker-chip]').allTextContents())
+        // The chip's label carries the name; a person chip also shows an avatar.
+        (await control.locator('[data-option-picker-chip] > span[title]').evaluateAll(labels => labels.map(label => label.getAttribute('title') ?? '')))
             .map(text => text.trim())
             .filter(Boolean)
             .sort(),
@@ -438,7 +445,7 @@ Then('the inline property save is rejected with HTTP {int}', async ({ page }, st
 Then('the inline {string} save succeeds without navigation', async ({ page }, label: string) => {
     // One channel: the field says it, no form message repeats it.
     await expect(fieldStatus(page, label)).toHaveText('Saved');
-    await expect(picker(page, label).getByRole('combobox')).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(picker(page, label).locator('[data-option-picker-trigger]')).not.toHaveAttribute('aria-invalid', 'true');
     await expect(savedMessage(page)).toHaveCount(0);
     await expect(saveButton(page)).toBeHidden();
     await expect(page).toHaveURL(snapshots.get(page)!.url);
@@ -455,6 +462,8 @@ Then('the inline {string} selection is empty', async ({ page }, label: string) =
 });
 
 Then('the inline {string} selection includes {string}', async ({ page }, label: string, value: string) => {
+    // A collapsed control has no accessible name.
+    await reveal(page, label);
     await expect(picker(page, label).locator('[data-option-picker-trigger]')).toHaveAccessibleName(new RegExp(value));
     if (label === 'Labels') expect((await values(page)).labels).toEqual(expect.arrayContaining(snapshots.get(page)!.values.labels));
 });
@@ -487,8 +496,8 @@ Then('the inline {string} shows an unsaved error with the attempted value {strin
     // field, and only there.
     await expect(fieldStatus(page, label)).toHaveText(/\S/);
     await expect(fieldStatus(page, label)).not.toHaveText('Saved');
-    await expect(fieldStatus(page, label)).toHaveAttribute('role', 'alert');
-    await expect(picker(page, label).getByRole('combobox')).toHaveAttribute('aria-invalid', 'true');
+    await expect(fieldStatus(page, label).getByRole('alert')).toHaveCount(1);
+    await expect(picker(page, label).locator('[data-option-picker-trigger]')).toHaveAttribute('aria-invalid', 'true');
     await expect(propertyForm(page).getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(1);
     await expect(savedMessage(page)).toHaveCount(0);
     await expect(picker(page, label).locator('[data-option-picker-trigger]')).toContainText(value);
@@ -497,7 +506,7 @@ Then('the inline {string} shows an unsaved error with the attempted value {strin
 
 Then('the inline {string} says {string}', async ({ page }, label: string, message: string) => {
     await expect(fieldStatus(page, label)).toHaveText(message);
-    await expect(picker(page, label).getByRole('combobox')).toHaveAttribute('aria-invalid', 'true');
+    await expect(picker(page, label).locator('[data-option-picker-trigger]')).toHaveAttribute('aria-invalid', 'true');
     // Said at the field only: no form message repeats it.
     await expect(propertyForm(page).getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(1);
 });
@@ -526,9 +535,12 @@ When('I correct the inline {string} selection', async ({ page }, label: string) 
 function refusedAtField(html: string, field: string): boolean {
     const picker = html.slice(html.indexOf(`data-option-picker-name="${field}"`));
     const fieldMarkup = picker.slice(0, picker.indexOf('data-picker-part="panel"'));
+    // The status place holds save-status in its refused state, which is the alert.
+    const status = fieldMarkup.slice(fieldMarkup.indexOf('data-picker-part="status"'));
     return fieldMarkup.includes('aria-invalid="true"')
-        && fieldMarkup.includes('data-picker-part="status" role="alert"')
-        && !html.includes('id="messages-error"');
+        && status.includes('data-state="refused"') && status.includes('role="alert"')
+        // A full page keeps the failure bar inert in a <template>; that is no message.
+        && !html.replace(/<template[\s\S]*?<\/template>/g, '').includes('id="messages-error"');
 }
 
 /** Resolves committed recipe data without creating hidden test fixtures. */
@@ -611,6 +623,7 @@ When('another editor sets the reviewers of {string} to {string}', async ({}, ide
 When(/^I type the inline (estimate|origin) "([^"]*)"$/, async ({ page }, name: string, text: string) => {
     await markDocument(page);
     const response = propertyPost(page);
+    await revealAt(typedInput(page, name));
     await typedInput(page, name).fill(text);
     await typedInput(page, name).blur();
     await response;
@@ -645,6 +658,7 @@ Then(/^the Properties show the (estimate|origin) "([^"]*)" without an input$/, a
 });
 
 Then(/^saving the (estimate|origin) "([^"]*)" with the manual Save button persists it$/, async ({ page }, name: string, text: string) => {
+    await revealAt(typedInput(page, name));
     await typedInput(page, name).fill(text);
     await saveButton(page).click();
     await expect(savedMessage(page)).toContainText(/bakers.build ticket .+ saved\./);

@@ -8,7 +8,6 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Ticket\TicketInterventions;
 use Symfony\Component\HttpFoundation\Request;
-use Drupal\bb_core\Plugin\UiPatterns\Source\BbTicketDetailHeaderSource;
 
 /**
  * Supplies the document title for the canonical ticket entity view.
@@ -16,10 +15,20 @@ use Drupal\bb_core\Plugin\UiPatterns\Source\BbTicketDetailHeaderSource;
 final class BbTicketDetailController extends ControllerBase {
 
   /**
+   * The ticket page and its tabs: one header, breadcrumb and actions.
+   */
+  public const PAGE_ROUTES = [
+    'entity.bb_ticket.canonical',
+    'view.ticket_comments.comments',
+    'view.ticket_runs.runs',
+    'view.activities.ticket',
+  ];
+
+  /**
    * Returns the browser-tab title; the display owns visible composition.
    */
   public function title(BbTicketInterface $bb_ticket): string {
-    return BbTicketDetailHeaderSource::headline($bb_ticket);
+    return $bb_ticket->getTitle();
   }
 
   /**

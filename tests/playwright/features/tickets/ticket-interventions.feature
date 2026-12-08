@@ -4,7 +4,7 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
   freezes or unfreezes the ticket, cancels it from the Properties footer, opens
   one run from its Run history row (a row is only a link) to cancel or retry it
   on the run's page, each confirmed in a dialog, and reaches the few
-  exception fields through More settings. A closed ticket is read-only. Every
+  exception fields through Edit. A closed ticket is read-only. Every
   scenario works on its own disposable ticket so the seeded fixtures stay
   untouched.
 
@@ -17,7 +17,7 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
     Then the ticket page offers no workflow step
     When I open "Cancel ticket"
     Then a dialog asks "Cancel"
-    When I choose "Keep the ticket" in the dialog
+    When I close the dialog with its close button
     Then the disposable ticket is in state "working"
     When I open "Cancel ticket"
     And I choose "Cancel ticket" in the dialog
@@ -31,10 +31,13 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
     When I open "Freeze ticket"
     Then a dialog asks "will not be claimed"
     And a dialog asks "active run is ended"
-    When I choose "Freeze ticket" in the dialog
+    When I choose "Cancel" in the dialog
+    Then the ticket page offers "Freeze ticket"
+    When I open "Freeze ticket"
+    And I choose "Freeze ticket" in the dialog
     Then the page says "is frozen"
     And the disposable run is "cancelled"
-    And the inspector names the stall "frozen"
+    And the page header names the stall "frozen"
     When I visit the disposable ticket
     Then the ticket page offers "Unfreeze ticket"
     When I open "Unfreeze ticket"
@@ -60,12 +63,13 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
   Scenario: Cancel run stops only that run and leaves the ticket's state
     Given a disposable "bb_work" ticket in state "working" with a running run
     When I visit the disposable ticket
-    Then the disposable run's row does not offer "Cancel run"
+    Then the disposable run's step in the Runs trail is "running"
+    And the disposable run's step does not offer "Cancel run"
     When I open the disposable run from its history row
     Then the page heading is the disposable run title
     When I open "Cancel run"
     Then the dialog names the disposable run and that the conductor may start another run
-    And the dialog's first choice is "Keep the run"
+    And the dialog's first choice is "Cancel"
     When I choose "Cancel run" in the dialog
     Then the disposable run is "cancelled"
     And the disposable ticket is in state "working"
@@ -73,11 +77,12 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
   Scenario: Retry a failed run
     Given a disposable "bb_work" ticket in state "working" whose last 3 runs failed with "plugins: claude install failed: 401"
     When I visit the disposable ticket
-    Then the disposable run's row says why it failed: "plugins: claude install failed: 401"
-    And the disposable run's row does not offer "Retry"
-    And the disposable run's row does not offer "Log"
+    Then the disposable run's step in the Runs trail is "failed"
+    And the disposable run's step does not offer "Retry"
+    And the disposable run's step does not offer "Log"
     When I open the disposable run from its history row
     Then the page heading is the disposable run title
+    And the page says "plugins: claude install failed: 401"
     And the run page offers "Re-dispatch"
     And the run page offers "Log"
     When I open "Retry"
@@ -86,24 +91,38 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
     Then the page says "Retry requested."
     When the ticket's conductor claims the disposable ticket on its next check
     And I visit the disposable ticket
-    Then the newest run in Run history is "claimed"
+    Then the newest run in the Runs trail is "claimed"
 
   Scenario: A guest reads why a run failed but gets no run action and no log
     Given I am signed in as "north-guest"
     And a disposable "bb_work" ticket in state "working" whose last 3 runs failed with "plugins: claude install failed: 401"
     When I visit the disposable ticket
-    Then the disposable run's row says why it failed: "plugins: claude install failed: 401"
-    And the disposable run's row does not offer "Log"
+    Then the disposable run's step in the Runs trail is "failed"
+    And the disposable run's step does not offer "Log"
     And the ticket page offers no intervention
+    When I open the disposable run from its history row
+    Then the page says "plugins: claude install failed: 401"
+    And the run page offers no "Log"
 
-  Scenario: Settings open inside the app and offer only the exception fields
+  # Every other property is edited in place; Edit holds the text fields only.
+  Scenario: Edit opens the text fields in the overlay and saves back to the ticket
     Given a disposable "bb_work" ticket in state "plan"
     When I visit the disposable ticket
-    And I open "More settings"
+    And I open "Edit"
+    Then the dialog offers only title, description and env vars
+    When I write "Edited in the overlay" in the "Title" field
+    And I choose "Save" in the dialog
+    Then the ticket headline ends with "Edited in the overlay"
+
+  @nojs
+  Scenario: Without JavaScript Edit is the Settings page inside the app
+    Given a disposable "bb_work" ticket in state "plan"
+    When I visit the disposable ticket
+    And I open "Edit"
     Then the Settings screen renders inside the app shell
     And the Settings screen offers only title, description and env vars
     When I open "Back to ticket"
-    And I open "More settings"
+    And I open "Edit"
     Then the Settings screen renders inside the app shell
 
   @nojs

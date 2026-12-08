@@ -11,7 +11,7 @@ dependencies:
 id: bb_terms
 label: 'Workspace terms'
 module: views
-description: 'The Catalog tabs Types, Recipes and Labels: one display per term bundle, filtered to the workspace of the route. Each row links to the term''s page, which carries Edit and Delete.'
+description: 'The Catalog tabs Types, Recipes and Labels: one display per term bundle, filtered to the workspace of the route. Each row opens the term''s edit form in the dialog and carries Edit and Delete operations.'
 tag: ''
 base_table: bb_term
 base_field: id
@@ -58,6 +58,17 @@ display:
           click_sort_column: value
           type: basic_string
           settings: {  }
+        operations:
+          id: operations
+          table: bb_term
+          field: operations
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_term
+          plugin_id: entity_operations
+          label: ''
+          destination: true
       pager:
         type: full
         options:
@@ -137,7 +148,8 @@ display:
             meta: {  }
             description:
               - description
-            right: {  }
+            right:
+              - operations
             right_meta: {  }
       row:
         type: fields
@@ -225,11 +237,6 @@ display:
                     main:
                       sources:
                         -
-                          source_id: block
-                          source:
-                            plugin_id: system_messages_block
-                          node_id: bb_terms_labels_messages
-                        -
                           source_id: view_header
                           source: {  }
                           node_id: bb_terms_labels_header
@@ -311,11 +318,6 @@ display:
                     main:
                       sources:
                         -
-                          source_id: block
-                          source:
-                            plugin_id: system_messages_block
-                          node_id: bb_terms_recipes_messages
-                        -
                           source_id: view_header
                           source: {  }
                           node_id: bb_terms_recipes_header
@@ -396,11 +398,6 @@ display:
                   slots:
                     main:
                       sources:
-                        -
-                          source_id: block
-                          source:
-                            plugin_id: system_messages_block
-                          node_id: bb_terms_types_messages
                         -
                           source_id: view_header
                           source: {  }

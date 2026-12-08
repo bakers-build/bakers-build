@@ -22,6 +22,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
 
   use TicketNavigationViewsTrait;
   use RunsNavigationViewsTrait;
+  use ProjectsNavigationViewsTrait;
 
   /**
    * {@inheritdoc}
@@ -56,6 +57,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
   private const TAB_ROUTES = [
     'entity.bb_team.canonical',
     'bb_core.bb_team.stats',
+    'view.projects.team_projects_page',
     'view.tickets.team_tickets',
     'view.runs.team_runs',
     'bb_core.bb_team.members',
@@ -93,6 +95,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
 
     $this->installTicketNavigationViews();
     $this->installRunsNavigationViews();
+    $this->installProjectsTabRoute();
     $this->container->get('router.builder')->rebuild();
   }
 
@@ -184,7 +187,8 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
     $content = $this->emittedPlacement('shell_content_island');
     self::assertSame('page_content', $content['plugin_id']);
     self::assertSame('content', $content['slot']);
-    self::assertSame(2, $content['weight']);
+    // After the header (1) and the page's messages place (2).
+    self::assertSame(3, $content['weight']);
     self::assertSame(['shell_page_header'], $content['configuration']['also_placements']);
     self::assertArrayNotHasKey('prefix_blocks', $content['configuration']);
     self::assertSame('shell_main', $content['configuration']['content_source_id']);
@@ -236,21 +240,19 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
   }
 
   /**
-   * The account lists show status messages ahead of the page content.
+   * Both shells place the one messages place ahead of the page content.
    *
-   * The machine and conductor lists render no messages of their own, so a
-   * redirect to one (a deleted machine or conductor) would drop its "Deleted"
-   * message. Account forms render their own, so only these lists get it.
+   * On every page they cover, so no form needs its own (the action pattern's
+   * Reporting a save).
    */
-  public function testAccountListsShowStatusMessagesBeforeTheContent(): void {
-    $placements = Yaml::parseFile(dirname(__DIR__, 7) . '/config/sync/island.profile.bb_shell_account.yml')['placements'];
-    $by_plugin = array_column(array_filter($placements, static fn(array $placement): bool => $placement['slot'] === 'content'), NULL, 'plugin_id');
-    self::assertArrayHasKey('messages', $by_plugin);
-    self::assertLessThan($by_plugin['page_content']['weight'], $by_plugin['messages']['weight']);
-    $route = $by_plugin['messages']['conditions']['route_name'] ?? [];
-    self::assertSame('route_name', $route['id'] ?? NULL);
-    self::assertFalse($route['negate'] ?? TRUE);
-    self::assertEqualsCanonicalizing(['view.machines.user_list', 'view.conductors.user_list'], $route['route_names'] ?? []);
+  public function testShellsShowMessagesBeforeTheContent(): void {
+    foreach (['bb_shell', 'bb_shell_account'] as $profile) {
+      $placements = Yaml::parseFile(dirname(__DIR__, 7) . "/config/sync/island.profile.$profile.yml")['placements'];
+      $by_plugin = array_column(array_filter($placements, static fn(array $placement): bool => $placement['slot'] === 'content'), NULL, 'plugin_id');
+      self::assertArrayHasKey('messages', $by_plugin, $profile);
+      self::assertLessThan($by_plugin['page_content']['weight'], $by_plugin['messages']['weight'], $profile);
+      self::assertSame([], $by_plugin['messages']['conditions'] ?? [], "$profile places it on every page");
+    }
   }
 
   /**

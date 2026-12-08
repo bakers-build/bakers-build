@@ -1,11 +1,10 @@
 @feature:billing-accounts
 Feature: Managing a project's billing accounts
   A project keeps several billing accounts on its Billing tab, exactly one
-  of them the Default. New accounts are created in a dialog. Each row only
-  opens its account's page, which offers Edit, Make default and Archive. The
-  default offers no Archive (make another account the default first), an
-  account that tickets link offers no Make default, and an archived account
-  is read-only. Only project editors reach the tab or an account's page.
+  of them the Default. New accounts are created in a dialog; Make default
+  and Archive are row actions. The default offers no Archive (make another
+  account the default first), and an account that tickets link offers no
+  Make default. Only project editors reach the tab at all.
 
   Each scenario works on a project of its own (`a fresh project ... set up
   like ...` deletes and recreates it), so a second run starts from the same
@@ -31,25 +30,20 @@ Feature: Managing a project's billing accounts
     And I click the tab "Overview"
     And I click the tab "Billing"
     Then the tab "Billing" is current
-    And the billing account "Ledger editor" is listed as the default
+    And the billing account "Ledger editor" is the default without Archive
     When I create the billing account "Ledger retainer" with external ID "00123" in the dialog
-    Then the billing account row "Ledger retainer" only opens its page
-    When I open the billing account "Ledger retainer"
-    Then the billing account page offers "Edit, Make default, Archive"
-    And the billing account page shows external ID "00123" as text
-    When I edit the billing account to external ID "<b>evil</b>"
-    Then the billing account page shows external ID "<b>evil</b>" as text
-    When I edit the billing account to external ID ""
-    Then the billing account page no longer shows external ID "<b>evil</b>"
-    When I make the billing account the default
-    Then the billing account page offers "Edit"
-    When I visit the billing route for the project "Ledger editor"
-    Then the billing account "Ledger retainer" is listed as the default
-    When I open the billing account "Ledger editor"
-    And I archive the billing account
-    Then the billing account page offers ""
-    When I visit the billing route for the project "Ledger editor"
+    Then the billing account "Ledger retainer" offers Make default and Archive
+    And the billing account "Ledger retainer" shows external ID "00123" as text
+    When I edit the billing account "Ledger retainer" to external ID "<b>evil</b>"
+    Then the billing account "Ledger retainer" shows external ID "<b>evil</b>" as text
+    When I edit the billing account "Ledger retainer" to external ID ""
+    Then the billing account "Ledger retainer" no longer shows external ID "<b>evil</b>"
+    When I make "Ledger retainer" the default billing account
+    Then the billing account "Ledger retainer" is the default without Archive
+    And a toast confirms "Default billing account changed. Existing bookings keep their account."
+    When I archive the billing account "Ledger editor"
     Then the archived billing account "Ledger editor" is still listed
+    And a toast confirms "Billing account archived. Existing bookings keep their account; its tickets use the inherited account."
 
   Scenario: An editor picks a project type and the dialog shows only its fields
     Given a fresh project "Ledger types" set up like "Time capture"
@@ -83,21 +77,27 @@ Feature: Managing a project's billing accounts
     And I pick "Fixed Fee" as "Type" in the billing account dialog
     Then the billing account field "Fixed fee" is empty
 
+  Scenario: A dialog save the server never answers says so in the dialog
+    Given a fresh project "Ledger failure" set up like "Time capture"
+    And I am signed in as a member of the "bakers" workspace
+    When I visit the billing route for the project "Ledger failure"
+    And I open the new billing account dialog
+    And I fill the billing account field "Name" with "Lost retainer"
+    And the next save on this page fails on the server
+    And I submit the billing account dialog
+    Then the form says "Not saved. Try again."
+    And the billing account dialog shows the fields "Name"
+
   @nojs
   Scenario: Without JavaScript the same face creates, makes default and archives
     Given a fresh project "Retainer nojs" set up like "Time capture"
     And I am signed in as a member of the "bakers" workspace
     When I visit the billing route for the project "Retainer nojs"
     And I create the billing account "Retainer, no JS" on its own page
-    And I open the billing account "Retainer, no JS"
-    Then the billing account page offers "Edit, Make default, Archive"
-    When I make the billing account the default
-    Then the billing account page offers "Edit"
-    When I visit the billing route for the project "Retainer nojs"
-    And I open the billing account "Retainer nojs"
-    And I archive the billing account
-    Then the billing account page offers ""
-    When I visit the billing route for the project "Retainer nojs"
+    Then the billing account "Retainer, no JS" offers Make default and Archive
+    When I make "Retainer, no JS" the default billing account
+    Then the billing account "Retainer, no JS" is the default without Archive
+    When I archive the billing account "Retainer nojs"
     Then the archived billing account "Retainer nojs" is still listed
 
   Scenario: A denied contributor gets neither the tab nor the face, even after an editor warmed the page
@@ -107,14 +107,10 @@ Feature: Managing a project's billing accounts
     Then the tab "Billing" is offered
     When I request the billing route for the project "Guarded ledger"
     Then the billing route answers 200
-    When I request the page of the billing account "Guarded ledger"
-    Then the billing route answers 200
     Given I am logged in as the account "north-guest"
     When I visit the project "Guarded ledger"
     Then there is no tab "Billing"
     When I request the billing route for the project "Guarded ledger"
-    Then the billing route answers 403
-    When I request the page of the billing account "Guarded ledger"
     Then the billing route answers 403
 
   Scenario: An anonymous visitor is sent to sign in
