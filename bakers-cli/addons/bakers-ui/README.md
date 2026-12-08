@@ -215,14 +215,14 @@ flat `bakers ui <identifier> | cat` render has no header box, so it opens with a
 #### Markdown bodies render as Markdown
 
 Every `bb_rich` body on the ticket page — the **description**, the **acceptance
-criteria**, every **document** and **every comment** — is rendered as Markdown
+criteria** and every **document** — is rendered as Markdown
 within the terminal's capability: on Overview and in `bakers ui <id> | cat`. Interactive bodies paint through the shared parser and wrap
 with `wrapMode: word` inside the parent width; the pipe still prints the parsed
 text without styles. All of them go through one function, so they cannot render
 differently from one another.
 
 The headings above those bodies are **not** bodies and stay plain: the zone and
-document names and the `<type> · <author> · <age>` line each document and comment
+document names and the `<type> · <author> · <age>` line each document
 carries. They are the
 cockpit's own text, not the author's. Nothing else on the screen is parsed either:
 state, labels, assignment, time, the runs table, the blockers, the structured links
@@ -264,7 +264,7 @@ more than a second way to write bold, so use `**strong**`. `~~struck~~` takes di
 rather than strikethrough, and `*em*` takes italic, because those are the only two
 codes the cockpit is willing to put on the wire beyond what it already used —
 underline is what a terminal hyperlink looks like and would collide with
-`text (url)`. A **collapsed comment header** shows its preview as plain text (the
+`text (url)`. A **collapsed entry header** shows its preview as plain text (the
 whole row is drawn bold), and the **pipe** carries no styling at all by definition.
 
 **Fences, exactly.** A backtick fence's info string may not itself hold a
@@ -275,7 +275,7 @@ along with every other fence row — that row opens a code block whose info stri
 is metadata rather than content, and a renderer reading one line at a time cannot
 know the closer never comes. Everything after it is fenced content to the end of
 that body, and never past it: the fence state is held for one body only, so an
-unclosed fence in a comment cannot swallow the next comment.
+unclosed fence in one body cannot swallow the next one.
 
 **Line endings.** CRLF and a lone CR are normalised to LF before anything is
 parsed, so a description typed into the control plane's web form **renders

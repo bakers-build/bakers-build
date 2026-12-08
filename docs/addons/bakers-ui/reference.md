@@ -69,7 +69,7 @@ A piped render has no header box, so it opens with a State section, then prints 
 
 ### Markdown bodies render as Markdown
 
-Every Markdown body on the ticket page (the description, the acceptance criteria, every document and every comment) is rendered as Markdown within the terminal's capability: on Overview and in `bakers ui <id> | cat`, where the parsed text prints without styles. Nothing else is parsed: state, labels, runs, links, branch rows and the cockpit's own marker rows stay plain.
+Every Markdown body on the ticket page (the description, the acceptance criteria and every document) is rendered as Markdown within the terminal's capability: on Overview and in `bakers ui <id> | cat`, where the parsed text prints without styles. Nothing else is parsed: state, labels, runs, links, branch rows and the cockpit's own marker rows stay plain.
 
 Rendered: headings, `**strong**`, `*em*`, `~~struck~~` (dim), code, lists, quotes, rules and `[text](url)` (shown as `text (url)`). GFM tables, setext headings, reference links, footnotes and raw HTML are shown raw. `__strong__` is raw too, because it cannot be told apart from `__init__`; write `**strong**`.
 
