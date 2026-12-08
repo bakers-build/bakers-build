@@ -5347,7 +5347,8 @@ scenes:
     docs: >-
       The Add-ons dialog opened from the More menu (Designbook only): Ports and
       Tailscale tabs, Open port / Close ports, and the last request with its
-      result link.
+      result link. The same card also sits inline below Reviews (see
+      ticket-detail (in-review)); the dialog is a second copy.
     items:
       - scene: design-system:shell
         with:
@@ -6020,7 +6021,9 @@ scenes:
     docs: >-
       A ticket in Review with one submitted review: the sub-line says 1 review
       awaiting acceptance, and a Review to decide card leads the overview with
-      Accept, Reject and Open review.
+      Accept, Reject and Open review. The inspector starts with Reviews and,
+      directly below, the Ports card a reviewer uses to share the preview:
+      Share tunnels and their own last answer.
     items:
       - scene: design-system:shell
         with:
@@ -6271,6 +6274,47 @@ scenes:
                       surface: true
                     slots:
                       rows:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Reviews
+                            content:
+                              - component: bb_theme:text
+                                props:
+                                  text: Jonas Weber · submitted · today, 09:55
+                                  as: span
+                                  size: meta
+                                  tone: faint
+                            actions:
+                              - component: bb_theme:button
+                                props:
+                                  label: Write a review
+                                  variant: neutral
+                                  type: button
+                        - component: bb_theme:surface_card
+                          slots:
+                            content:
+                              - component: bb_theme:button
+                                props:
+                                  label: Share tunnels
+                                  type: button
+                                  variant: neutral
+                              - component: bb_theme:text
+                                props:
+                                  text: Your last request · Share tunnels · done · 09:40
+                                  as: span
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:text
+                                props:
+                                  text: https://bb-142.trycloudflare.com
+                                  as: span
+                                  size: body
+                                  tone: default
+                                  href: https://bb-142.trycloudflare.com
                         - component: bb_theme:zone
                           props:
                             heading_size: section
