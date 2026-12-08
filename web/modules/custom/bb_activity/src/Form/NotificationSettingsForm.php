@@ -60,12 +60,11 @@ final class NotificationSettingsForm extends ContentEntityForm {
    */
   public function form(array $form, FormStateInterface $form_state): array {
     $form = parent::form($form, $form_state);
-    // A full-page submit with its own messages, as on the personal schedule.
+    // A full-page submit, as on the personal schedule.
     $form['#attributes']['data-hx-boost'] = 'false';
     // Opened by a boosted link, core's action keeps `ajax_page_state`; a
     // page re-rendered after an error would then arrive without assets.
     $form['#action'] = HtmxTransport::currentUrl($this->getRequest())->toString();
-    $form['status'] = ['#type' => 'status_messages', '#weight' => -100];
     $row = $this->entity;
     assert($row instanceof NotificationSettingInterface);
     $form['ticks'] = ['#tree' => TRUE] + $this->groups($row->ticked());
