@@ -229,6 +229,12 @@ third_party_settings:
                                             node_id: zone_reviews_list
                                 node_id: zone_reviews
                               -
+                                source_id: bb_ticket_addons
+                                source:
+                                  context_mapping:
+                                    entity: entity
+                                node_id: ticket_addons_card
+                              -
                                 source_id: entity_form
                                 source:
                                   operation: property

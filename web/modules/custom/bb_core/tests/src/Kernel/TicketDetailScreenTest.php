@@ -1019,12 +1019,15 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $sources = $inspector['source']['component']['slots']['rows']['sources'];
     self::assertSame(
       [
-        'zone_reviews', 'ticket_properties', 'ticket_property_group_code',
-        'ticket_billing_group',
+        'zone_reviews', 'ticket_addons_card', 'ticket_properties',
+        'ticket_property_group_code', 'ticket_billing_group',
       ],
       array_column($sources, 'node_id'),
-      'The Reviews block, the editable Properties, Links and Relations, then the read-only blocks.',
+      'The Reviews block, the add-on card, the editable Properties, Links and Relations, then the read-only blocks.',
     );
+    $card = $sources[array_search('ticket_addons_card', array_column($sources, 'node_id'), TRUE)];
+    self::assertSame('bb_ticket_addons', $card['source_id']);
+    self::assertSame(['entity' => 'entity'], $card['source']['context_mapping']);
     self::assertTrue($inspector['source']['component']['props']['surface']['source']['value'], 'The rail is a surface.');
     self::assertSame(
       ['property'],
