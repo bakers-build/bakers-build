@@ -333,15 +333,6 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
   }
 
   /**
-   * Returns the ticket headline shared by page and document titles.
-   */
-  public static function headline(BbTicketInterface $ticket): string {
-    return $ticket->getIdentifier() === ''
-      ? $ticket->getTitle()
-      : $ticket->getIdentifier() . ' · ' . $ticket->getTitle();
-  }
-
-  /**
    * Returns the ticket context, if present.
    */
   private function ticket(): ?BbTicketInterface {

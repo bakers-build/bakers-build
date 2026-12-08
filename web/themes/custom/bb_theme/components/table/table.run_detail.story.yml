@@ -1,0 +1,80 @@
+component: bb_theme:table
+name: Row detail
+props:
+  columns:
+    - key: step
+      label: Step
+    - key: status
+      label: Status
+    - key: started
+      label: Started
+    - key: duration
+      label: Duration
+      num: true
+    - key: tokens
+      label: Tokens
+      num: true
+    - key: action
+      label: ''
+      fit: true
+  rows:
+    - accent: critical
+      detail: 'PHPStan level 6: 3 errors in BbTicketRunTrailSource.php'
+      cells:
+        step:
+          kind: stack
+          lines:
+            - - kind: text
+                value: Working
+                emphasis: strong
+            - - kind: text
+                value: cw-framework
+                mono: true
+                emphasis: faint
+        status:
+          kind: badge
+          label: failed
+          tone: critical
+          dot: true
+        started:
+          kind: text
+          value: Today 15:50
+        duration:
+          kind: text
+          value: 8 min
+        tokens:
+          kind: text
+          value: 96k
+        action:
+          kind: link
+          value: Open run
+          url: '#run-42'
+    - cells:
+        step:
+          kind: stack
+          lines:
+            - - kind: text
+                value: Plan
+                emphasis: strong
+            - - kind: text
+                value: cw-framework
+                mono: true
+                emphasis: faint
+        status:
+          kind: badge
+          label: done
+          tone: running
+          dot: true
+        started:
+          kind: text
+          value: Today 09:12
+        duration:
+          kind: text
+          value: 12 min
+        tokens:
+          kind: text
+          value: 140k
+        action:
+          kind: link
+          value: Open run
+          url: '#run-40'

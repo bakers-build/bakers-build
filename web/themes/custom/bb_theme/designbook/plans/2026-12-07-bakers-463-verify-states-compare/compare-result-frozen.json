@@ -1,0 +1,341 @@
+{
+  "issues": [
+    {
+      "severity": "major",
+      "description": "Acceptance criteria: reference puts \"from qualification · 3 days ago\" inline beside the heading (faint 13px) and lists items with mono AC1–AC4 labels in a left column at 15px; actual puts the description on its own line below and renders a numbered \"1. 2. 3. 4.\" ordered list at 13px.",
+      "file_hint": "designbook/entity-mapping/view.ticket_comments.acceptance.jsonata; zone description placement at web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7792",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-main"
+    },
+    {
+      "severity": "major",
+      "description": "Billing: reference is a COLLAPSED one-line row \"Billing  Bakers Platform · project default  ›\" (bold label, faint summary, chevron right); actual is expanded (open: true) with the full content, a down-chevron on the left and uppercase eyebrows.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:8129.. collapsible `open: true` → false, summary text in label slot; chevron placement in components/collapsible",
+      "properties": [
+        {
+          "property": "open",
+          "expected": "false",
+          "actual": "true"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-inspector-billing"
+    },
+    {
+      "severity": "major",
+      "description": "Code: reference is a COLLAPSED one-line row \"Code  bakers/bb-142-designbook · next  ›\" (bold label, faint summary, chevron right); actual is expanded (open: true) with the full content, a down-chevron on the left and uppercase eyebrows.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:8129.. collapsible `open: true` → false, summary text in label slot; chevron placement in components/collapsible",
+      "properties": [
+        {
+          "property": "open",
+          "expected": "false",
+          "actual": "true"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-inspector-code"
+    },
+    {
+      "severity": "major",
+      "description": "Documents: reference shows \"Latest spec · Maya Lindqvist · 3 days ago\" with an underlined \"Open full\" link on the right, then the spec body with section headings (Problem Statement, Solution, Implementation Decisions with bullets) and \"Show 3 more sections\"; actual shows \"Sven Gruber\" and a one-paragraph \"Summary: Component scaffolding for ticket_detail…\" (a summary comment, not the spec), no meta line, no Open full, no section headings, no \"Show N more sections\".",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7849 (view_mode documents, record 0) + documents mapping / sample record",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-main"
+    },
+    {
+      "severity": "major",
+      "description": "Frozen badge: reference is an outlined lg pill (white fill, border, snowflake icon, same height as the Working badge); actual is a small filled beige chip with faint text. outlined only takes effect for size lg in badge.twig.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7716 add `size: lg` to the Frozen badge",
+      "properties": [
+        {
+          "property": "badge size/outline",
+          "expected": "lg, outlined, border",
+          "actual": "default size, tinted fill"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-header"
+    },
+    {
+      "severity": "major",
+      "description": "Links block: reference has a sentence-case \"Links\" heading (same style as \"Relations\") and underlined link text without icons; actual shows an uppercase \"LINKS\" eyebrow label and kind icons (merge, check, link, ddev) before non-underlined links.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:8076 (bb_theme:link-group label → zone heading; icons/underline)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-inspector-links"
+    },
+    {
+      "severity": "major",
+      "description": "Main column typography and width: reference body text is 15px/24px and wraps at ≈680px (x 264–944); actual body text is 13px/21px and wraps at ≈515px, leaving the right half empty.",
+      "file_hint": "components/rich-text + zone (shared with base ticket-detail scene)",
+      "properties": [
+        {
+          "property": "font-size",
+          "expected": "15px",
+          "actual": "13px"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-main"
+    },
+    {
+      "severity": "major",
+      "description": "Property row order: reference groups Assignee, Reviewers | Type, Priority, Labels | Runner, Recipe | Estimate, Spent; actual orders Assignee, Reviewers | Runner, Type, Recipe, Labels, Priority | Estimate, Spent.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7851–8076 list items order",
+      "properties": [
+        {
+          "property": "group 2",
+          "expected": "Type, Priority, Labels",
+          "actual": "Runner, Type, Recipe, Labels, Priority"
+        },
+        {
+          "property": "group 3",
+          "expected": "Runner, Recipe",
+          "actual": "(merged into group 2)"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-inspector-properties"
+    },
+    {
+      "severity": "major",
+      "description": "Related: reference is a COLLAPSED one-line row \"Related  4 sub-tickets · 1 referenced  ›\" (bold label, faint summary, chevron right); actual is expanded (open: true) with the full content, a down-chevron on the left and uppercase eyebrows.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:8129.. collapsible `open: true` → false, summary text in label slot; chevron placement in components/collapsible",
+      "properties": [
+        {
+          "property": "open",
+          "expected": "false",
+          "actual": "true"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-inspector-related"
+    },
+    {
+      "severity": "minor",
+      "description": "Avatars: reference uses photo avatars; actual initials circles (ML, JW).",
+      "file_hint": "sample avatar data / avatar markup",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Description clamp: reference shows all three paragraphs then an underlined \"Show more\"; actual truncates the third paragraph mid-word (\"including lon…\") and \"Show more\" is not underlined.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7780 clamp_lines: 5",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-main"
+    },
+    {
+      "severity": "minor",
+      "description": "Documents segmented control: reference larger (≈36px high, 15px labels); actual compact (≈28px, 13px).",
+      "file_hint": "components/segmented_control size",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-main"
+    },
+    {
+      "severity": "minor",
+      "description": "Header actions: reference Edit and More buttons are large (~42px high, 15px label, Edit with pencil icon); actual renders compact ~30px buttons.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7645 (page_header actions: button/action_menu size)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-header"
+    },
+    {
+      "severity": "minor",
+      "description": "Header spacing/scale: reference breadcrumb at 13px with title 28px below at y≈70; actual title larger/bolder and the whole block sits ~12px higher with 8px less left inset (256 vs 264).",
+      "file_hint": "components/page_header (shared with base ticket-detail scene)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-header"
+    },
+    {
+      "severity": "minor",
+      "description": "Inspector card: reference is wider (≈344px) with 24px padding and larger corner radius; actual ≈320px with 16px padding.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7851 inspector surface",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Properties heading: reference 15px semibold; actual 17px bold.",
+      "file_hint": "zone heading_size section",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Relations values: reference Parent \"BB-120 ⌄\" (picker with chevron), Blocked by \"None +\" (add button), Origin \"GitLab #19\" underlined link; actual all plain text.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:8091 Relations list cells",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-inspector-relations"
+    },
+    {
+      "severity": "minor",
+      "description": "Reviewers/labels: reference \"Jonas Weber +\" with no remove icon and label chips \"backend\" \"designbook\" plain outlined on one line; actual shows ⊗ remove icons on the reviewer and both chips, chips wrap onto two lines.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml Reviewers/Labels picker cells (remove affordance)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Runs trail typography: reference titles ≈15px (medium) with smaller faint 13px meta; actual titles 13px semibold with 14px meta (meta larger than title).",
+      "file_hint": "components/trail",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-main"
+    },
+    {
+      "severity": "minor",
+      "description": "Tabs: reference tab labels ~15px with the count as a separate lighter number (\"Comments  3\"); actual 13px with count glued to the label (\"Comments 3\"), tighter row.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml tabs in page_header (bb_theme:tabs count rendering)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-header"
+    },
+    {
+      "severity": "minor",
+      "description": "Unfreeze: reference is an underlined link with clear gaps (\"20 min ago   Unfreeze\"); actual renders plain dark text with no underline and no spacing between \"20 min ago\", \"Unfreeze\" and the following item.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7728 (text href styling / sub-line gap)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "check": "compare-observations",
+      "source": "ticket-detail-frozen-header"
+    }
+  ],
+  "compare_artifacts": [
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "reference_subject": "scene-ticket-detail-frozen",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-header",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.354,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/27dc65ef2a79058c/ea65f07874548c5c/desktop--ticket-detail-frozen-header--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-frozen-header.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "reference_subject": "scene-ticket-detail-frozen",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-inspector-billing",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3517,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/27dc65ef2a79058c/ea65f07874548c5c/desktop--ticket-detail-frozen-inspector-billing--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-frozen-inspector-billing.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "reference_subject": "scene-ticket-detail-frozen",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-inspector-code",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.35200000000000004,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/27dc65ef2a79058c/ea65f07874548c5c/desktop--ticket-detail-frozen-inspector-code--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-frozen-inspector-code.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "reference_subject": "scene-ticket-detail-frozen",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-inspector-links",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3517,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/27dc65ef2a79058c/ea65f07874548c5c/desktop--ticket-detail-frozen-inspector-links--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-frozen-inspector-links.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "reference_subject": "scene-ticket-detail-frozen",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-inspector-properties",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3533,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/27dc65ef2a79058c/ea65f07874548c5c/desktop--ticket-detail-frozen-inspector-properties--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-frozen-inspector-properties.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "reference_subject": "scene-ticket-detail-frozen",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-inspector-related",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3532,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/27dc65ef2a79058c/ea65f07874548c5c/desktop--ticket-detail-frozen-inspector-related--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-frozen-inspector-related.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "reference_subject": "scene-ticket-detail-frozen",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-inspector-relations",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3518,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/27dc65ef2a79058c/ea65f07874548c5c/desktop--ticket-detail-frozen-inspector-relations--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-frozen-inspector-relations.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-frozen",
+      "reference_subject": "scene-ticket-detail-frozen",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-frozen-main",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.35960000000000003,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-frozen--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/27dc65ef2a79058c/ea65f07874548c5c/desktop--ticket-detail-frozen-main--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-frozen-main.png"
+    }
+  ]
+}

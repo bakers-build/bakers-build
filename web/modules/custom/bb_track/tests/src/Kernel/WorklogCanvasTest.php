@@ -338,9 +338,10 @@ final class WorklogCanvasTest extends KernelTestBase {
       'mode' => 'month',
       'date' => '2026-11-03',
     ]));
-    self::assertStringContainsString(
-      'Choose Day or Week, a calendar date, and filters offered on this page.',
-      $crawler->text(),
+    // The error waits for the page's one messages place, not the view.
+    self::assertSame(
+      ['Choose Day or Week, a calendar date, and filters offered on this page.'],
+      array_map('strval', $this->container->get('messenger')->messagesByType('error')),
     );
     self::assertCount(0, $crawler->filter('[data-active-filters="empty"]'));
     self::assertStringNotContainsString('This week', $crawler->text());
