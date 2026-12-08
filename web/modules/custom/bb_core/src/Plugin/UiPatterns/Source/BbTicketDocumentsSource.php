@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -14,7 +15,7 @@ use Drupal\ui_patterns\SourcePluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * The ticket's documents of the selected kind, through the Documents view.
+ * The ticket's document of the selected kind, from its `documents` field.
  */
 #[Source(
   id: 'bb_ticket_documents',
@@ -33,11 +34,17 @@ final class BbTicketDocumentsSource extends SourcePluginBase implements Containe
   protected TicketDocuments $documents;
 
   /**
+   * Renders the document.
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->documents = $container->get('bb_core.ticket_documents');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
     return $instance;
   }
 
@@ -59,12 +66,13 @@ final class BbTicketDocumentsSource extends SourcePluginBase implements Containe
     if ($kind === NULL) {
       return $build;
     }
-    return $build + [
-      '#type' => 'view',
-      '#name' => 'ticket_comments',
-      '#display_id' => 'documents',
-      '#arguments' => [$ticket->id(), $kind],
-    ];
+    foreach ($ticket->get('documents')->referencedEntities() as $document) {
+      if ($document->get('type')->value === $kind) {
+        $build['document'] = $this->entityTypeManager->getViewBuilder('bb_comment')->view($document, 'document');
+        break;
+      }
+    }
+    return $build;
   }
 
 }

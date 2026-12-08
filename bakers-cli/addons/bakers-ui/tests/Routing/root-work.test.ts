@@ -21,12 +21,7 @@ describe('root work navigation', () => {
 
   it('returns unscoped ticket and run deep links to root My work', () => {
     const navigation = buildRoutes().createSession({}).navigation();
-    for (const routeId of [
-      'ticket.detail',
-      'ticket.comments',
-      'ticket.runs',
-      'run.detail',
-    ]) {
+    for (const routeId of ['ticket.detail', 'ticket.runs', 'run.detail']) {
       expect(
         navigation.fallback(routeId, { ticketId: 'ticket-1', runId: 'run-1' }),
       ).toEqual({ routeId: 'my.work', params: {} });

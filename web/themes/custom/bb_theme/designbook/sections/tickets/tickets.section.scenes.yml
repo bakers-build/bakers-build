@@ -4214,25 +4214,6 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      description: from qualification · 3 days ago
-                    slots:
-                      heading: Acceptance criteria
-                      content:
-                        - component: bb_theme:form_rich_text
-                          props:
-                            id: ticket-acceptance
-                            name: acceptance
-                            value: |-
-                              - **AC1** The full view mode renders the state flow for every ticket state.
-                              - **AC2** Comments render as a timeline with author, kind and time.
-                              - **AC3** Parent and blockers render as reference chips.
-                              - **AC4** Sample data covers all six ticket states.
-                            rows: 6
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: sm
-                      columns: 1
                       direction: row
                     slots:
                       content:
@@ -4287,6 +4268,9 @@ scenes:
                           props:
                             label: Document
                             items:
+                              - label: Acceptance
+                                url: '?document=acceptance'
+                                active: false
                               - label: Spec
                                 url: '?document=spec'
                                 active: true
@@ -4295,9 +4279,6 @@ scenes:
                                 active: false
                               - label: Test plan
                                 url: '?document=test'
-                                active: false
-                              - label: Review
-                                url: '?document=review'
                                 active: false
                       content:
                         - entity: view.ticket_comments
@@ -4879,18 +4860,6 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      description: from qualification · 3 days ago
-                    slots:
-                      heading: Acceptance criteria
-                      content:
-                        - entity: view.ticket_comments
-                          view_mode: acceptance
-                          record: 0
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: sm
-                      columns: 1
                     slots:
                       heading: Runs
                       content:
@@ -4921,6 +4890,9 @@ scenes:
                           props:
                             label: Document
                             items:
+                              - label: Acceptance
+                                url: '?document=acceptance'
+                                active: false
                               - label: Spec
                                 url: '?document=spec'
                                 active: true
@@ -4929,9 +4901,6 @@ scenes:
                                 active: false
                               - label: Test plan
                                 url: '?document=test'
-                                active: false
-                              - label: Review
-                                url: '?document=review'
                                 active: false
                       content:
                         - entity: view.ticket_comments
@@ -5506,18 +5475,6 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      description: from qualification · 3 days ago
-                    slots:
-                      heading: Acceptance criteria
-                      content:
-                        - entity: view.ticket_comments
-                          view_mode: acceptance
-                          record: 0
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: sm
-                      columns: 1
                     slots:
                       heading: Runs
                       content:
@@ -5548,6 +5505,9 @@ scenes:
                           props:
                             label: Document
                             items:
+                              - label: Acceptance
+                                url: '?document=acceptance'
+                                active: false
                               - label: Spec
                                 url: '?document=spec'
                                 active: true
@@ -5556,9 +5516,6 @@ scenes:
                                 active: false
                               - label: Test plan
                                 url: '?document=test'
-                                active: false
-                              - label: Review
-                                url: '?document=review'
                                 active: false
                       content:
                         - entity: view.ticket_comments
@@ -6261,18 +6218,6 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      description: from qualification · 3 days ago
-                    slots:
-                      heading: Acceptance criteria
-                      content:
-                        - entity: view.ticket_comments
-                          view_mode: acceptance
-                          record: 0
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: sm
-                      columns: 1
                     slots:
                       heading: Runs
                       content:
@@ -6303,6 +6248,9 @@ scenes:
                           props:
                             label: Document
                             items:
+                              - label: Acceptance
+                                url: '?document=acceptance'
+                                active: false
                               - label: Spec
                                 url: '?document=spec'
                                 active: true
@@ -6311,9 +6259,6 @@ scenes:
                                 active: false
                               - label: Test plan
                                 url: '?document=test'
-                                active: false
-                              - label: Review
-                                url: '?document=review'
                                 active: false
                       content:
                         - entity: view.ticket_comments
@@ -6932,18 +6877,6 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      description: from qualification · 3 days ago
-                    slots:
-                      heading: Acceptance criteria
-                      content:
-                        - entity: view.ticket_comments
-                          view_mode: acceptance
-                          record: 0
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: sm
-                      columns: 1
                     slots:
                       heading: Documents
                       actions:
@@ -6951,6 +6884,9 @@ scenes:
                           props:
                             label: Document
                             items:
+                              - label: Acceptance
+                                url: '?document=acceptance'
+                                active: false
                               - label: Spec
                                 url: '?document=spec'
                                 active: true
@@ -6959,9 +6895,6 @@ scenes:
                                 active: false
                               - label: Test plan
                                 url: '?document=test'
-                                active: false
-                              - label: Review
-                                url: '?document=review'
                                 active: false
                       content:
                         - entity: view.ticket_comments
@@ -7405,18 +7338,6 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      description: from qualification · 3 days ago
-                    slots:
-                      heading: Acceptance criteria
-                      content:
-                        - entity: view.ticket_comments
-                          view_mode: acceptance
-                          record: 0
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: sm
-                      columns: 1
                     slots:
                       heading: Runs
                       actions:
@@ -7487,6 +7408,9 @@ scenes:
                           props:
                             label: Document
                             items:
+                              - label: Acceptance
+                                url: '?document=acceptance'
+                                active: false
                               - label: Spec
                                 url: '?document=spec'
                                 active: true
@@ -7495,9 +7419,6 @@ scenes:
                                 active: false
                               - label: Test plan
                                 url: '?document=test'
-                                active: false
-                              - label: Review
-                                url: '?document=review'
                                 active: false
                       content:
                         - entity: view.ticket_comments
@@ -8085,18 +8006,6 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      description: from qualification · 3 days ago
-                    slots:
-                      heading: Acceptance criteria
-                      content:
-                        - entity: view.ticket_comments
-                          view_mode: acceptance
-                          record: 0
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: sm
-                      columns: 1
                     slots:
                       heading: Runs
                       content:
@@ -8127,6 +8036,9 @@ scenes:
                           props:
                             label: Document
                             items:
+                              - label: Acceptance
+                                url: '?document=acceptance'
+                                active: false
                               - label: Spec
                                 url: '?document=spec'
                                 active: true
@@ -8135,9 +8047,6 @@ scenes:
                                 active: false
                               - label: Test plan
                                 url: '?document=test'
-                                active: false
-                              - label: Review
-                                url: '?document=review'
                                 active: false
                       content:
                         - entity: view.ticket_comments
@@ -8731,18 +8640,6 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      description: from qualification · 3 days ago
-                    slots:
-                      heading: Acceptance criteria
-                      content:
-                        - entity: view.ticket_comments
-                          view_mode: acceptance
-                          record: 0
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: sm
-                      columns: 1
                     slots:
                       heading: Runs
                       actions:
@@ -8813,6 +8710,9 @@ scenes:
                           props:
                             label: Document
                             items:
+                              - label: Acceptance
+                                url: '?document=acceptance'
+                                active: false
                               - label: Spec
                                 url: '?document=spec'
                                 active: true
@@ -8821,9 +8721,6 @@ scenes:
                                 active: false
                               - label: Test plan
                                 url: '?document=test'
-                                active: false
-                              - label: Review
-                                url: '?document=review'
                                 active: false
                       content:
                         - entity: view.ticket_comments

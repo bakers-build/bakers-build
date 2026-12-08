@@ -1627,7 +1627,7 @@ content:
           title: View ticket_comments
           description: >-
             Design-only: the id of the view.ticket_comments record the full
-            display embeds (acceptance criteria and documents), which is this ticket's
+            display embeds (documents), which is this ticket's
             id.
           required: false
           multiple: false
@@ -3436,8 +3436,8 @@ config:
     ticket_comments:
       title: Ticket comments
       purpose: >-
-        A ticket's published comments. The ticket full display embeds the acceptance
-        criteria (acceptance) and the newest document of a kind (documents); the run full
+        A ticket's published comments. The ticket full display embeds the newest
+        document of the selected kind (documents); the run full
         display embeds the newest summary of the run's ticket
         (run_latest_summary). Each row is the comment in its `teaser` view mode.
       base_table: bb_comment
@@ -3449,8 +3449,6 @@ config:
         latest_summary:
           plugin: block
         run_latest_summary:
-          plugin: block
-        acceptance:
           plugin: block
         documents:
           plugin: block
@@ -3466,9 +3464,6 @@ config:
         run_latest_summary:
           builder: entity-binding
           label: 'Run: latest summary'
-        acceptance:
-          builder: entity-binding
-          label: Acceptance criteria
         documents:
           builder: entity-binding
           label: Documents
@@ -3505,15 +3500,6 @@ config:
           description: 'Drupal empty area: bb_empty, "No ticket summary".'
           required: false
           multiple: false
-        acceptance_rows:
-          type: view_rows
-          title: Acceptance rows
-          required: false
-          multiple: true
-          design_only: true
-          description: >-
-            Design-only: the rows of the acceptance display, the newest
-            qualification comment (at most one) in its `acceptance` view mode.
         documents_rows:
           type: view_rows
           title: Document rows

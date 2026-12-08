@@ -282,16 +282,12 @@ describe('A2 — a click lands on the section it points at', () => {
 
   it('a click one row below the bar is inert — the 0-based/1-based seam', async () => {
     const tui = await boot(TICKET_ROUTE);
-    const comments = columnOf(
-      ticketTabs.findIndex((tab) => tab.id === 'comments'),
-    );
-    await click(tui, BAR_ROW, comments);
-    expect(drawnRows(tui)[BAR_INDEX]).toBe(ticketBar('comments'));
+    const runs = columnOf(ticketTabs.findIndex((tab) => tab.id === 'runs'));
+    await click(tui, BAR_ROW, runs);
+    expect(drawnRows(tui)[BAR_INDEX]).toBe(ticketBar('runs'));
     // BB-375 — SEPARATOR_ROWS = 0; the row under the bar is the framed body.
-    await click(tui, BAR_ROW + 1, comments);
-    expect(drawnRows(tui)[BAR_INDEX], 'still History').toBe(
-      ticketBar('comments'),
-    );
+    await click(tui, BAR_ROW + 1, runs);
+    expect(drawnRows(tui)[BAR_INDEX], 'still Runs').toBe(ticketBar('runs'));
     await quit(tui);
   });
 
@@ -379,11 +375,11 @@ describe('A4 — per-section state survives the walk', () => {
   it('screens reuse cached includes and load only the missing relationships', async () => {
     const reads: string[] = [];
     const tui = await boot(TICKET_ROUTE, reads);
-    for (let i = 0; i < 3; i += 1) await tui.press(TAB);
+    await tui.press(TAB);
     expect(
       reads.filter((p) => p.startsWith(`bb_ticket/bb_ticket/${TICKET}`)),
-      'Overview already loaded comments; only Runs needs another read',
-    ).toHaveLength(2);
+      'Overview already loaded the runs; Runs needs no other read',
+    ).toHaveLength(1);
     await quit(tui);
   });
 });

@@ -1,12 +1,12 @@
 import type { TicketDetailDocument } from '../types.js';
 import { plainRun, type StyledRun } from './vnode.js';
 
-/** `* <href>`; only http(s) gets an OSC 8 target, as in `hyperlink.ts`. */
-export const linkRuns = (href: string): StyledRun[] => [
+/** `* <label>`, the href by default; only http(s) gets an OSC 8 target, as in `hyperlink.ts`. */
+export const linkRuns = (href: string, label = href): StyledRun[] => [
   plainRun('* '),
   /^https?:\/\//.test(href)
-    ? { ...plainRun(href), link: href }
-    : plainRun(href),
+    ? { ...plainRun(label), link: href }
+    : plainRun(label),
 ];
 
 /** One link shown at the top of the ticket and run detail. */
@@ -40,7 +40,13 @@ export function ticketTopLinks(document: TicketDetailDocument): TopLink[] {
     const title = typeof link.title === 'string' ? link.title.trim() : '';
     return [
       {
-        key: title === '' ? 'link' : title,
+        // Untitled, a link is named by its type.
+        key:
+          title !== ''
+            ? title
+            : isPullRequest(title, href)
+              ? 'pull request'
+              : 'link',
         href,
         pullRequest: isPullRequest(title, href),
       },
