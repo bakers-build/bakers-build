@@ -342,7 +342,10 @@ function relId(document: TicketDetailDocument, name: string): string | null {
  * `refCount` deliberately does NOT read this: it needs a length and not the ids,
  * so routing it through here would allocate an array per section to measure it.
  */
-function toManyIds(document: TicketDetailDocument, name: string): string[] {
+export function toManyIds(
+  document: TicketDetailDocument,
+  name: string,
+): string[] {
   const data = document.data?.relationships?.[name]?.data;
   return (Array.isArray(data) ? data : data ? [data] : []).map((d) => d.id);
 }

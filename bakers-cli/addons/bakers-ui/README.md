@@ -16,7 +16,7 @@ tab navigation.
 |-------|---------|------|
 | Root | Personal work, projects, machines, and workspace members for leads | **My work** · **Projects** · **Members** (workspace lead only) · **Machines** |
 | Project | Project-scoped screens | **Overview** · **Tickets** · **Runs** · **Runners** |
-| Ticket | Independent ticket screens | **Overview** · **Planning** · **History** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
+| Ticket | The ticket page, placed as on the web | **Overview** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
 | Workspace member | A selected workspace member, for workspace leads only | **Overview** · **Tickets** · **Runs** |
 | Machine | A selected machine, reached with Enter from Machines | **Overview** · **Runners** |
 | Runner | A selected runner, reached with Enter from any Runners list (a machine's, or a project's) | **Overview** · **Held work** · **Assigned** · **Log** |
@@ -28,7 +28,8 @@ with intermediate values such as 25 or optional `before` / `after` anchors. See 
 validation and migration examples.
 
 Project **Overview** shows the project and its current work; Workspace Member
-**Overview** shows the person's username, position and About me. Ticket Overview remains populated and unchanged.
+**Overview** shows the person's username, position and About me. Ticket **Overview** is the web ticket page
+(see [The ticket page](#the-ticket-page)).
 
 **Every bar is drawn in the same row** — under the header box (BB-346). The
 ticket detail's sections used to be drawn *inside* that box, as its last content
@@ -61,9 +62,10 @@ session-scoped, memory-only store: a tab loads only missing relationships;
 refresh invalidates the active ticket data, and writes update the store.
 
 Piped full-ticket output follows the same weighted tab order: one title, then
-Overview, Planning, History, Runs and enabled addon reports. Each screen contributes
-its own block, including fields it shares with another screen. Compact ticket
-views continue to print only their own fields.
+Overview (State, the page's zones in order, then its Details groups), Runs and
+enabled addon reports. Each screen contributes its own block, including fields it
+shares with another screen. Compact ticket views continue to print only their own
+fields.
 
 Each bar is clickable where it is drawn, and only ever at its own level: on root
 Projects a click at the column where the project bar's `Runs` would sit is inert,
@@ -89,13 +91,13 @@ runner. No key acts on a row. List-level controls stay: filters, search, paging,
 |--------|------|
 | Workspace Members | `↑↓` select · `Enter` open member · `Tab`/`Shift-Tab` cycle tabs · `q` quit |
 | Projects | `↑↓` select · `Enter` open project · `Tab`/`Shift-Tab` cycle tabs · `q` quit |
-| Project | `↑↓` select · `Enter` open ticket · `Tab`/`Shift-Tab` cycle tabs · `/` search · `s` status filter · `t` type filter · `p` parent filter · `x` closed filter · `c` clear · `R` reload · `←`/`→` previous/next page · `Esc` back |
-| Ticket | `Tab`/`Shift-Tab` switch section · `↑↓`/`jk` move between the section's entries — Overview, Planning and History select, one per run on Runs — and fall through to the body scroll at either end · `PgUp`/`PgDn` page the ticket body when no modal is open · `g`/`G` first/last entry · `Enter`/`Space` expand the selected entry · `Enter` on a run row opens its run detail · `e` edit ticket (assignee · runner · estimate/spent · parent · labels) · `y`/`Y` copy the identifier/link · `x` cancel the ticket (Overview, Planning, History) · `r` restart runs of an open, unfrozen ticket · each cancel and restart asks in a confirmation dialog with **Confirm** and **Close** buttons, **OK** and **Cancel** for Restart runs (`←→`/`Tab` button · `Enter` press · `Esc` close, writes nothing) · `Esc` back |
+| Project | `↑↓` select · `Enter` open ticket · `Tab`/`Shift-Tab` cycle tabs · `/` search · `s` state filter · `w` assignee filter · `m` mine · `o` owner filter · `p` parent filter · `x` closed filter · `c` clear · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |
+| Ticket | `Tab`/`Shift-Tab` switch section · `↑↓`/`jk` move between the section's entries — the page's entries on Overview, one per run on Runs — and fall through to the body scroll at either end · `PgUp`/`PgDn` page the ticket body when no modal is open · `g`/`G` first/last entry · `Enter`/`Space` expand the selected entry · `Enter` on a run row opens its run detail · `e` edit ticket (assignee · runner · estimate/spent · parent · labels) · `y`/`Y` copy the identifier/link · `x` cancel the ticket (Overview) · `r` restart runs of an open, unfrozen ticket · each cancel and restart asks in a confirmation dialog with **Confirm** and **Close** buttons, **OK** and **Cancel** for Restart runs (`←→`/`Tab` button · `Enter` press · `Esc` close, writes nothing) · `Esc` back |
 | Run detail | `↑↓` scroll · `x` cancel a claimed or running run, or the ticket's newest failed run (confirmation dialog) · `Esc` back to the screen it was opened from · `q` quit |
-| Runs | `↑↓` select · `Enter` open the run detail · `Tab`/`Shift-Tab` cycle tabs · `x` closed filter · `R` reload · `←`/`→` previous/next page · `Esc` back |
+| Runs | `↑↓` select · `Enter` open the run detail · `Tab`/`Shift-Tab` cycle tabs · `x` closed filter · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |
 | Machines | `↑↓` select · `Enter` open the machine · `Tab`/`Shift-Tab` cycle tabs · `R` reload |
 | Machine | Overview: `r` restart the runs of a machine you own (confirmation dialog) · Runners: `↑↓` select · `Enter` open the runner · `m` mine · `c` clear · `Tab`/`Shift-Tab` switch tab · `R` reload · `Esc` back |
-| Runners | `↑↓` select · `Enter` open the runner · `m` mine · `c` clear · `R` reload · `←`/`→` previous/next page · `Esc` back |
+| Runners | `↑↓` select · `Enter` open the runner · `m` mine · `c` clear · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |
 | Runner | Overview: `e` edit autostart of a runner you own (`←→` on/off · `Ctrl+S` save · `Esc` close, writes nothing) · `s` start and `x` stop a runner of this machine · `r` restart the runs of a runner whose machine you own (confirmation dialog) · each reloads the Overview · Held work: `Enter` open the run detail · `Tab`/`Shift-Tab` switch tab · `Esc` back |
 
 ### Auto-refresh (`.bakers/ui-refresh`)
@@ -150,107 +152,76 @@ guard — a forbidden cancel comes back as a 422 rendered in the popup.
 `bakers ui | cat` prints My work and `bakers ui project:<name> | cat` prints that
 project's Overview, following the TTY.
 
-### The ticket sections
+### The ticket page
 
-**Overview** leads with the **latest summary** (BB-369): the newest comment whose
-`bb_comment_type` is `summary` — the phase handoff that says where the work
-stands, which is what an operator reads before the ticket's own body. It is a
-collapsible entry of its own, above the description, and *"newest"* is
-`commentResources()`' total newest-first order (`created` DESC →
-`drupal_internal__id` DESC → resource id DESC), the History tab's own, never the
-include's arrival order — one function, so the two surfaces cannot name different
-comments. Collapsed it shows a five-line extract; `Enter`/`Space` expands it to the
-whole comment. The type match is exact and `bb_comment_type` is free text, so a
-ticket with no comment typed `summary` — a typo (`summarys`) included — renders the
-single explicit line *"No summary comment."*. Section headers have **no
-carets**; a click on a header selects and toggles in one step.
+**Overview** is the web ticket page (`bb_ticket.full`), placed as the web places it
+and declared once in `src/Entity/ticket/placement.ts`. The main column holds the
+web canvas zones in order:
 
-**Latest spec**, **Latest plan** and **Latest test** live on the **Planning** tab,
-not Overview. Same newest-wins order and exact type match as summary. Each type
-always has an entry: when the document is missing the copy is *"No spec comment."*,
-*"No plan comment."* or *"No test comment."*, and Planning starts with every
-document collapsed.
+1. **Description** — the ticket's description.
+2. **Runs** — one summary line (`N runs · newest <state> (<phase>), <age>`); expanded,
+   the run trail. The **Runs** tab keeps the paged, selectable run table.
+3. **Documents** — one tab per comment the ticket's computed `documents` field
+   names, in its order: **Summary**, **Acceptance**, **Spec**, **Plan**, **Test plan**.
+   The server decides which comments are documents (the newest readable one per
+   kind, `TicketDocuments`); the web block reads the same field, so a kind the
+   ticket lacks has no tab on either surface, and other comment types (qualification,
+   coding, review, comment, …) get none.
 
-**Description** follows Latest summary on Overview and **starts expanded**.
-Collapsed it uses the same **short summary** of its text: leading blank lines and
-leading ATX headings (`## Context`, which every bakers.build body opens with) are skipped,
-the run of consecutive non-empty lines that follows is taken, and it is capped at
-**5 parsed lines**, then an explicit `… +N more lines` marker when more remains.
-Technical details (branch, runner, time, environments — not the assignee) starts
-collapsed. Nonempty result **links** sit between Description and Technical details;
-empty links are omitted. The **parent** and **related** links are shown in the Overview sidebar's Related tab.
-The Related pane lists **source** first — the ticket's `origin` URL (the upstream
-issue it was imported from), activatable like the other link rows when it starts
-with `http`, and `none` when the ticket carries no origin — followed by **parent**,
-**sub-ticket**, **blocked by** and **referenced**.
+Like the web page, the Overview has no Acceptance criteria zone and no Comments zone.
 
-Overview therefore carries several selectable entries (summary, Description, any
-links, Technical details), so its `cursorMode` is `select` rather than `scroll`:
-`↑↓` (or `j`/`k`) move the **selection** between them, `g`/`G` jump to the first
-and the last, and `Enter`/`Space` acts on the selected one. At either end of the
-selection — `↓` on the last entry, `↑` on the first — the arrows **fall through to
-the kernel's body scroll** instead, one row per press. `PgUp`/`PgDn` page the
-ticket body by almost one viewport when no modal is open. Wheel scrolling is
-unchanged.
+Every text body (description, each document) starts collapsed
+to a short summary: leading blank lines and ATX headings are skipped, then at most
+**5 parsed lines**, and a `… +N more lines` row below it. `Enter` on the selected
+entry, or a click on that row, opens the body in full; the row then reads `… less`
+and closes it the same way.
+
+"Newest" is one total order everywhere: `created` DESC → `drupal_internal__id` DESC
+→ resource id DESC, never the include's arrival order.
+
+The **Details** card stands beside the main column at 100 columns and wider and
+below it when narrower. It follows the web inspector's groups in order —
+**Reviews** (submitted reviews, then the assignee's pending ones), **Properties** in
+the web property form's order (assignee, reviewers, runner, priority, estimate,
+labels, recipe, type, parent, blocked by, origin) and **Code** (branch, base branch,
+environments) — then the TUI's own **Relations** (the ticket's web address, pull or
+merge requests and other links, each one line `* <title>` (`pull request` or `link` when untitled) with the URL as its terminal hyperlink, then
+sub-tickets and referenced tickets) and **Status** (closed, frozen, stall, time
+spent, created, changed, created by). Empty values read `none`. A click on a parent,
+blocker, sub-ticket or referenced row opens that ticket; a click on a URL value
+copies it. Every difference to the web page is listed under
+[Terminal deviations](#terminal-deviations).
+
+The page's entries and the Details card are selectable, so `↑↓` (or `j`/`k`) move
+the **selection**, `g`/`G` jump to the first and the last, and `Enter`/`Space`
+expands or collapses the selected entry. At either end the arrows **fall through to
+the kernel's body scroll**, one row per press. `PgUp`/`PgDn` page the body by almost
+one viewport when no modal is open. Section headers have **no carets**; a click on a
+header selects and toggles in one step.
 
 The header box keeps identifier, title, labels, state, **Assigned** and
-**Created by** on screen while the body scrolls. The ticket's **type** and
-**recipe** names sit on its meta line beside the labels, and the piped render
-lists them as `Type` / `Recipe` sections after `Labels` (`No type.` /
-`No recipe.` when unset). Creator has no authoritative
-ticket field, so ordinary records show `Created by: unknown`.
-
-A click on a parent, sub-ticket, blocked-by or referenced row of the Related pane
-opens that ticket's own detail; there is no inline preview.
-
-**Relationships** lists the parent too, and a **Blocked by** section between sub-tickets
-and referenced tickets (BB-369): one identity row `<identifier> · <title>` per
-ticket in the open ticket's `blocked_by`, on the same ladder `parentLines()` uses
-(sideload → raw uuid, never an empty row), and *"Not blocked."* when there are none.
-`loadTicketDetail()` carries `blocked_by` in its include set for exactly that — the
-sideload ships `identifier` under the pinned `session` profile. **Sub-tickets** and
-**Referenced tickets** deliberately stay **counts**: rows for those need their own
-selection and navigation, which is a separate change. A blocker row carries no state
-of its own — it would break the row format `Parent` establishes on the same tab, and
-the identifier is the jump target.
+**Created by** on screen while the body scrolls, on every ticket tab. Creator has no
+authoritative ticket field, so ordinary records show `Created by: unknown`.
 
 The ticket's **labels** and its **state** are full-width rows of the header box, in
-that order under the title (`Labels: work:code`, `State: coding`) — each its own row
-rather than appended to the title, because `fitLine` truncates and a shared row would
-make them appear or vanish by terminal width. `Labels: —` when the ticket has none,
-`State: —` when it carries no state — `headerState()` uses `||`, not `??`, so an
-absent attribute and an empty string are the one case they are for a display row;
-`headerLabels()`
-and `headerState()` are the one source each surface reads. The header box does not
-depend on the open section, which is the point of putting the state there: it stays
-on screen on Planning, History, Relationships and Runs alike. It is drawn in `teaser` and
-`board_card` too, where it repeats the compact block's own `state` field — accepted
-deliberately, because a row conditional on the view mode would branch the
-body-window geometry per mode for one row of cosmetics.
-
-`State` and `Labels` are additionally sections of the flat `bakers ui <identifier> | cat`
-render that **no tab lists**: the pipe has no header box, so without them it would be
-the one rendering that silently lost those facts. `detailSections()`' order — which
-is the pipe's — is State, Labels, Parent, Latest summary, Latest spec (when
-present), Latest plan (when present), Description, Assignment, Time, Comments,
-Sub-tickets, Blocked by, Runs, Referenced tickets, Links, Branch, Environments,
-independent of the tab order because `sectionsForTab()` looks each heading up by
-name.
+that order under the title — each its own row rather than appended to the title,
+because `fitLine` truncates and a shared row would make them appear or vanish by
+terminal width. The
+flat `bakers ui <identifier> | cat` render has no header box, so it opens with a
+`State` section, then prints each zone's entries expanded, then each Details group.
 
 #### Markdown bodies render as Markdown
 
-Every `bb_rich` body on the ticket detail — the **description**, the **latest
-summary**, **latest spec**, **latest plan**, **latest test**, and **every comment** —
-is rendered as Markdown within the terminal's capability: on Overview (open
-Description and the summary extract), on Planning, on History, and in
-`bakers ui <id> | cat`. Interactive bodies paint through the shared parser and wrap
+Every `bb_rich` body on the ticket page — the **description** and every
+**document** — is rendered as Markdown
+within the terminal's capability: on Overview and in `bakers ui <id> | cat`. Interactive bodies paint through the shared parser and wrap
 with `wrapMode: word` inside the parent width; the pipe still prints the parsed
 text without styles. All of them go through one function, so they cannot render
 differently from one another.
 
-Two kinds of rows inside those sections are **not** bodies and stay plain: the
-`— <type> · <author> · <created>` marker Latest summary / Latest spec / Latest plan
-open with, and the `— <type> ·` marker each comment opens with. They are the
+The headings above those bodies are **not** bodies and stay plain: the zone and
+document names and the `<type> · <author> · <age>` line each document
+carries. They are the
 cockpit's own text, not the author's. Nothing else on the screen is parsed either:
 state, labels, assignment, time, the runs table, the blockers, the structured links
 list and the branch rows hand over plain text, so a branch called `feat/a_b_c` or a
@@ -291,7 +262,7 @@ more than a second way to write bold, so use `**strong**`. `~~struck~~` takes di
 rather than strikethrough, and `*em*` takes italic, because those are the only two
 codes the cockpit is willing to put on the wire beyond what it already used —
 underline is what a terminal hyperlink looks like and would collide with
-`text (url)`. A **collapsed comment header** shows its preview as plain text (the
+`text (url)`. A **collapsed entry header** shows its preview as plain text (the
 whole row is drawn bold), and the **pipe** carries no styling at all by definition.
 
 **Fences, exactly.** A backtick fence's info string may not itself hold a
@@ -302,7 +273,7 @@ along with every other fence row — that row opens a code block whose info stri
 is metadata rather than content, and a renderer reading one line at a time cannot
 know the closer never comes. Everything after it is fenced content to the end of
 that body, and never past it: the fence state is held for one body only, so an
-unclosed fence in a comment cannot swallow the next comment.
+unclosed fence in one body cannot swallow the next one.
 
 **Line endings.** CRLF and a lone CR are normalised to LF before anything is
 parsed, so a description typed into the control plane's web form **renders
@@ -348,6 +319,13 @@ columns **RUN** (`#<id>`) · **TICKET** · **STATE** · **PHASE** (`state_at_sta
 has expired shows as `stale`. Empty projects show *"No runs for this project."*;
 loading/errors use the shared status-bar pattern.
 
+Every ticket list — **My work**, the project's **Tickets**, a member's tickets and a
+runner's **Assigned** — shows the web ticket lists' four columns: **TICKET**
+(identifier, title and labels), **STATE**, **ASSIGNEE** (initials and runner in one
+cell) and **UPDATED** (the age of the last change). It pages like the web's full
+pager: **20 rows per page**, `page X of Y` once the total is known, `←`/`→` for the
+previous or next page and `Home`/`End` for the first or last.
+
 ### How many rows there are (the `N of M ticket(s)` / `N of M run(s)` count)
 
 Both list screens state two quantities side by side: the rows **on screen**, and
@@ -383,6 +361,37 @@ the rows on screen.
 > That cost 3 reads for 105 open tickets, 28 (~9.3 s) for 1340 open runs and 65
 > (~36 s) for the closed ones. The walk and its read budget are **deleted**, not
 > bypassed.
+
+## Terminal deviations
+
+`bakers ui` places ticket content where the web does: `src/Entity/ticket/placement.ts` mirrors
+the ticket page (`core.entity_view_display.bb_ticket.bb_ticket.full`) and the ticket lists
+(`views.view.tickets`), and `tests/Entity/ticket/placement.test.ts` fails on any difference
+that is not listed here, and on a listed one that no longer exists. One line per difference,
+`<region>:<item>`:
+
+- `tabs:runs` — the paged, selectable run table needs the full body height; the Overview's Runs zone keeps the summary and the trail.
+- `tabs:addons` — addon tabs are the TUI's extension point; the web has no slot for them.
+- `inspector:billing` — the CLI is not served the billing account; reading it would be a new public API.
+- `inspector:relations` — links, sub-tickets and referenced tickets have no place on the web inspector; they follow its groups.
+- `inspector:status` — closed, frozen, stall, time spent, created, changed and creator are the web page header's; the terminal header has no room for them.
+- `reviews:write` — writing a review is a web form; the TUI has none.
+- `code:env-vars` — the ticket read does not carry environment variables.
+- `code:deployments` — deployments are a separate view the ticket read does not carry.
+- `my_work.pager:per-page-choice` — the terminal height decides how many rows fit; a page is 20 rows.
+- `project_tickets.pager:per-page-choice` — as on My work.
+- `my_work.filters:group` — no terminal picker yet.
+- `my_work.filters:has-children` — no terminal picker yet.
+- `my_work.filters:label` — no terminal picker yet.
+- `my_work.filters:owner` — no terminal picker yet on My work; the project list has `o`.
+- `my_work.filters:priority` — no terminal picker yet.
+- `my_work.filters:template` — no terminal picker yet.
+- `my_work.filters:workflow` — no terminal picker yet.
+- `project_tickets.filters:deployment` — no terminal picker yet.
+- `project_tickets.filters:has-children` — no terminal picker yet.
+- `project_tickets.filters:label` — no terminal picker yet.
+- `project_tickets.filters:priority` — no terminal picker yet.
+- `project_tickets.filters:workflow` — no terminal picker yet.
 
 ## Home-rooted launcher — `runBbUi(opts)`
 

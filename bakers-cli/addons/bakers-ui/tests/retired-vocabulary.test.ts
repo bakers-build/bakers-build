@@ -221,12 +221,6 @@ const ALLOWLIST: readonly Allowed[] = [
     text: '// `topTabSpans`/`detailTabSpans` column maps it replaced in BB-340 Task 11).',
     reason: 'past tense — names the column maps `topTabParts` REPLACED',
   },
-  {
-    file: 'tests-bun/Kernel/route-boot.test.ts',
-    text: '// (the old detail bar started one column further right and joined with one space',
-    reason:
-      'past tense — "the old detail bar", explaining why a column is unchanged',
-  },
 
   // ── the retired bar asserted ABSENT: a case that must name what it forbids ──
   {

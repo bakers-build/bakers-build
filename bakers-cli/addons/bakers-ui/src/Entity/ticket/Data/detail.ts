@@ -67,6 +67,7 @@ export function loadTicketDetail(
     'owner_user_id',
     'reviewers',
     'pending_reviews',
+    'documents',
   ],
 ): Promise<TicketDetailDocument> {
   return client.get(

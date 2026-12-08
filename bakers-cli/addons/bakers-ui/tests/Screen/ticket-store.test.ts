@@ -85,26 +85,24 @@ function setup() {
   };
 }
 
-it('shares header data across narrow screen reads and avoids rereading cached comments', async () => {
+it('shares header data across screens and avoids rereading cached runs', async () => {
   const { router, ready, header, includesRead } = setup();
   router.navigate('ticket.detail', { ticketId: 't1' }, false);
   await ready();
-  router.navigateTab('ticket', 'comments');
-  await ready();
-  expect(header()).toContain('important');
   // Overview's own navigate also fires the inline addons card's request.
   expect(includesRead).toHaveLength(2);
   router.navigateTab('ticket', 'runs');
   await ready();
   expect(header()).toContain('important');
-  expect(includesRead[2]).toEqual(['runs']);
+  // The page's Runs zone already read them.
+  expect(includesRead).toHaveLength(2);
 });
 
 it('reloads active data and shows the updated header on a previously visited sibling', async () => {
   const { router, ready, header, setTitle } = setup();
   router.navigate('ticket.detail', { ticketId: 't1' }, false);
   await ready();
-  router.navigateTab('ticket', 'comments');
+  router.navigateTab('ticket', 'runs');
   await ready();
   setTitle('Reloaded title');
   router.active?.reload?.(router.context());
