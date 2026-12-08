@@ -32,6 +32,7 @@ const INCLUDES = [
   'referenced_tickets',
   'reviewers',
   'pending_reviews',
+  'documents',
 ];
 
 /** Public Overview route: the ticket page, placed as the web places it. */

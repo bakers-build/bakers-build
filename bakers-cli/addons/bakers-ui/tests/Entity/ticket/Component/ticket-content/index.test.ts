@@ -108,7 +108,7 @@ it('paints the selected zone headline in the active colour, the others plain', (
     id: 'ticket-content',
     model,
     expandedKeys: new Set(),
-    selectedKey: 'section:Acceptance criteria',
+    selectedKey: 'section:Runs',
     select: noop,
     toggle: noop,
     terminalColumns: 80,
@@ -116,15 +116,20 @@ it('paints the selected zone headline in the active colour, the others plain', (
   });
   const fg = (key: string) =>
     nodeById(tree, `${ticketContentRowId(key)}-text`)?.props.fg;
-  expect(fg('section:Acceptance criteria')).toBe(FOREGROUND_ACTIVE);
+  expect(fg('section:Runs')).toBe(FOREGROUND_ACTIVE);
   expect(fg('section:Description')).toBe(FOREGROUND);
-  expect(fg('section:Runs')).toBe(FOREGROUND);
 });
 
 const LONG = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].join('\n');
 
 const longPlan: TicketDetailDocument = {
   ...doc,
+  data: {
+    ...doc.data,
+    relationships: {
+      documents: { data: [{ type: 'bb_comment--bb_comment', id: 'plan-1' }] },
+    },
+  },
   included: [
     {
       id: 'plan-1',

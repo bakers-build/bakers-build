@@ -259,6 +259,11 @@ describe('selection survives a document that drops its entry', () => {
       type: 'bb_ticket--bb_ticket',
       id: 'alpha',
       attributes: { identifier: 'ONE', title: 'First record', state: 'coding' },
+      relationships: {
+        documents: {
+          data: ids.map((id) => ({ type: 'bb_comment--bb_comment', id })),
+        },
+      },
     },
     included: ids.map((id, index) => ({
       type: 'bb_comment--bb_comment',

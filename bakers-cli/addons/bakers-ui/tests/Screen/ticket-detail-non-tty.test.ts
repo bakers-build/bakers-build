@@ -1,7 +1,7 @@
 import { pipeReport } from '../pipe-report.js';
 // Whole-ticket pipe fixtures exercise the kernel composer. The ticket page
 // prints as the web places it: State, the canvas zones in order (Description,
-// Acceptance criteria, Runs, Documents), then the Details groups;
+// Runs, Documents), then the Details groups;
 // the Runs tab adds its own block. Body rows are unchanged by that move.
 // Compact views and individual addon reports remain single-screen checks.
 
@@ -50,6 +50,9 @@ const rich: TicketDetailDocument = {
       referenced_tickets: { data: [] },
       environments: { data: [{ id: 'env-1' }] },
       runs: { data: [{ id: 'run-1' }, { id: 'run-2' }] },
+      documents: {
+        data: [{ type: 'bb_comment--bb_comment', id: 'comment-2' }],
+      },
     },
   },
   included: [
@@ -178,6 +181,9 @@ const markdown: TicketDetailDocument = {
     },
     relationships: {
       labels: { data: [{ id: 'term-md' }] },
+      documents: {
+        data: [{ type: 'bb_comment--bb_comment', id: 'comment-md' }],
+      },
     },
   },
   included: [
@@ -219,9 +225,6 @@ const MARKDOWN = [
   '  const x = 1;',
   'See the MR (https://x.test/mr/1).',
   'snake_case and feat/a_b_c stay put.',
-  '',
-  'Acceptance criteria',
-  'No acceptance criteria.',
   '',
   'Runs',
   'No runs for this ticket.',
@@ -322,6 +325,9 @@ const filled: TicketDetailDocument = {
       blocked_by: {
         data: [{ id: 'ticket-blocker' }, { id: 'blocker-no-include' }],
       },
+      documents: {
+        data: [{ type: 'bb_comment--bb_comment', id: 'summary-newer' }],
+      },
     },
   },
   included: [
@@ -410,9 +416,6 @@ const RICH = [
   'A third tail line.',
   'A fourth tail line.',
   '',
-  'Acceptance criteria · — · just now',
-  'Second comment body',
-  '',
   'Runs',
   '2 runs · newest review (—), just now',
   'RUN TICKET STATE PHASE AGENT STARTED',
@@ -469,9 +472,6 @@ const BARE = [
   '',
   'Description',
   'No description.',
-  '',
-  'Acceptance criteria',
-  'No acceptance criteria.',
   '',
   'Runs',
   'No runs for this ticket.',
@@ -553,9 +553,6 @@ const LADDER_LABELS = [
   'Description',
   'No description.',
   '',
-  'Acceptance criteria',
-  'No acceptance criteria.',
-  '',
   'Runs',
   'No runs for this ticket.',
   '',
@@ -602,9 +599,6 @@ const LADDER_RAW = [
   '',
   'Description',
   'No description.',
-  '',
-  'Acceptance criteria',
-  'No acceptance criteria.',
   '',
   'Runs',
   'No runs for this ticket.',
@@ -660,9 +654,6 @@ const FILLED = [
   '',
   'Description',
   'No description.',
-  '',
-  'Acceptance criteria',
-  'No acceptance criteria.',
   '',
   'Runs',
   'No runs for this ticket.',
@@ -885,7 +876,15 @@ const typedSpecPlan: TicketDetailDocument = {
       title: 'latest spec and plan on the pipe',
       state: 'coding',
     },
-    relationships: {},
+    relationships: {
+      documents: {
+        data: [
+          { type: 'bb_comment--bb_comment', id: 'summary-381' },
+          { type: 'bb_comment--bb_comment', id: 'spec-new' },
+          { type: 'bb_comment--bb_comment', id: 'plan-new' },
+        ],
+      },
+    },
   },
   included: [
     {
@@ -941,9 +940,6 @@ const TYPED_SPEC_PLAN = [
   '',
   'Description',
   'No description.',
-  '',
-  'Acceptance criteria',
-  'No acceptance criteria.',
   '',
   'Runs',
   'No runs for this ticket.',

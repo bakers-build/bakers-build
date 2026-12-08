@@ -60,6 +60,7 @@ const document: TicketDetailDocument = {
       sub_tickets: { data: [{ id: 'sub-1' }, { id: 'sub-2' }] },
       referenced_tickets: { data: [{ id: 'reference-1' }] },
       runs: { data: [{ id: 'run-1' }, { id: 'run-2' }] },
+      documents: { data: [{ id: 'comment-2' }] },
     },
   },
   included: [
@@ -240,10 +241,6 @@ describe('ticket tab behaviour before the screen-per-tab migration', () => {
 
       Description
       Keep the current surface stable.
-
-      Acceptance criteria · Grace · just now
-      Second comment.
-      With another line.
 
       Runs
       2 runs · newest coding (—), just now

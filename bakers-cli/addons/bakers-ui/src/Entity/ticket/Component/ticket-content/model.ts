@@ -28,6 +28,7 @@ import {
   detailSections,
   headerCreatedBy,
   headerLabels,
+  toManyIds,
 } from '../ticket-detail/index.js';
 
 export interface TicketContentEntry {
@@ -363,17 +364,20 @@ const runsEntry = (
 };
 
 /**
- * The Documents zone: the newest comment of each web document kind present,
- * in web order; other comment types get no tab, as on the web.
+ * The Documents zone: the comments the ticket's computed `documents` field
+ * names, in its order. The server decides which comments are documents.
  */
 const documentEntries = (
+  document: TicketDetailDocument,
   items: readonly CommentItem[],
   nowSeconds: number,
 ): TicketContentEntry[] =>
-  TICKET_DOCUMENTS.flatMap(({ type, label }) => {
-    // `commentItems` is newest first, so the first of a type is its newest.
-    const item = items.find((comment) => comment.type === type);
+  toManyIds(document, 'documents').flatMap((id) => {
+    const item = items.find((comment) => comment.id === id);
     if (item === undefined) return [];
+    const { type } = item;
+    const label =
+      TICKET_DOCUMENTS.find((kind) => kind.type === type)?.label ?? type;
     return [
       described(
         `document:${type}`,
@@ -397,7 +401,6 @@ export function ticketContentModel(
     ]),
   );
   const items = commentItems(document);
-  const acceptance = items.find((item) => item.type === 'acceptance');
   const zoneEntries: Record<CanvasZone, () => TicketContentEntry[]> = {
     Description: () => [
       described(
@@ -407,17 +410,8 @@ export function ticketContentModel(
         'No description.',
       ),
     ],
-    'Acceptance criteria': () => [
-      described(
-        sectionKey('Acceptance criteria'),
-        'Acceptance criteria',
-        acceptance?.bodyLines ?? [],
-        'No acceptance criteria.',
-        acceptance === undefined ? undefined : authored(acceptance, nowSeconds),
-      ),
-    ],
     Runs: () => [runsEntry(document, nowSeconds)],
-    Documents: () => documentEntries(items, nowSeconds),
+    Documents: () => documentEntries(document, items, nowSeconds),
   };
   const zones = TICKET_CANVAS.map((title) => ({
     title,

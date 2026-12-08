@@ -9,22 +9,19 @@ import { LIST_PAGE_SIZE } from '../cycle.js';
 export type Placement = Readonly<Record<string, readonly string[]>>;
 
 /** The main area: the web canvas zones, in order. */
-export const TICKET_CANVAS = [
-  'Description',
-  'Acceptance criteria',
-  'Runs',
-  'Documents',
-] as const;
+export const TICKET_CANVAS = ['Description', 'Runs', 'Documents'] as const;
 export type CanvasZone = (typeof TICKET_CANVAS)[number];
 
-/** The Documents zone's tabs: comment type and label, in web order. */
+/**
+ * The Documents zone's tab labels per comment type, in web order. Which
+ * comments are documents comes from the ticket's computed `documents` field.
+ */
 export const TICKET_DOCUMENTS = [
   { type: 'summary', label: 'Summary' },
+  { type: 'acceptance', label: 'Acceptance' },
   { type: 'spec', label: 'Spec' },
   { type: 'plan', label: 'Plan' },
   { type: 'test', label: 'Test plan' },
-  { type: 'acceptance', label: 'Acceptance' },
-  { type: 'review', label: 'Review' },
 ] as const;
 
 /** The sidebar: the web inspector's groups, then the TUI-only ones. */

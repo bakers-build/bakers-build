@@ -22,6 +22,14 @@ const document: TicketDetailDocument = {
       url: 'https://example.test/bakers/ticket/test-1',
       description: { value: 'Description body' },
     },
+    relationships: {
+      documents: {
+        data: [
+          { type: 'bb_comment--bb_comment', id: 'C2' },
+          { type: 'bb_comment--bb_comment', id: 'C1' },
+        ],
+      },
+    },
   },
   included: [
     {
@@ -131,7 +139,7 @@ describe('ticket routes', () => {
   it.each([
     [
       'overview',
-      'labels,ticket_type,recipe,parent_id,blocked_by,conductor_id,assignee_user_id,comments,runs,owner_user_id,sub_tickets,referenced_tickets,reviewers,pending_reviews',
+      'labels,ticket_type,recipe,parent_id,blocked_by,conductor_id,assignee_user_id,comments,runs,owner_user_id,sub_tickets,referenced_tickets,reviewers,pending_reviews,documents',
     ],
     ['runs', 'runs'],
   ])('%s reads only its own includes', async (tab, includes) => {
@@ -273,7 +281,6 @@ it('overview pipe prints the state, the canvas zones in order, then the Details 
   const at = (text: string) => lines.findIndex((line) => line.startsWith(text));
   const order = [
     'Description body',
-    'Acceptance criteria',
     'Runs',
     'Second body',
     'First body',

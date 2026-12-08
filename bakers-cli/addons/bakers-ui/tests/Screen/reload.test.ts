@@ -196,6 +196,14 @@ describe('BB-285 — reload keeps the ticket-detail view state (review defect)',
       type: 'bb_ticket--bb_ticket',
       id,
       attributes: { identifier: 'BB-1', title: 'Reload keeps the view' },
+      relationships: {
+        documents: {
+          data: [`${id}-c2`, `${id}-c1`].map((comment) => ({
+            type: 'bb_comment--bb_comment',
+            id: comment,
+          })),
+        },
+      },
     },
     included: [
       {

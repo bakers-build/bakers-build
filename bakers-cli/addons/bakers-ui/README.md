@@ -159,20 +159,18 @@ and declared once in `src/Entity/ticket/placement.ts`. The main column holds the
 web canvas zones in order:
 
 1. **Description** — the ticket's description.
-2. **Acceptance criteria** — the newest comment typed `acceptance`, or
-   *"No acceptance criteria."*.
-3. **Runs** — one summary line (`N runs · newest <state> (<phase>), <age>`); expanded,
+2. **Runs** — one summary line (`N runs · newest <state> (<phase>), <age>`); expanded,
    the run trail. The **Runs** tab keeps the paged, selectable run table.
-4. **Documents** — one tab per document kind the ticket has, in the web's order:
-   **Summary**, **Spec**, **Plan**, **Test plan**, **Acceptance**, **Review**. Each tab
-   is the newest comment of exactly that `bb_comment_type`; a kind the ticket lacks has
-   no tab. Other comment types (qualification, coding, comment, …) get no tab, as on
-   the web.
+3. **Documents** — one tab per comment the ticket's computed `documents` field
+   names, in its order: **Summary**, **Acceptance**, **Spec**, **Plan**, **Test plan**.
+   The server decides which comments are documents (the newest readable one per
+   kind, `TicketDocuments`); the web block reads the same field, so a kind the
+   ticket lacks has no tab on either surface, and other comment types (qualification,
+   coding, review, comment, …) get none.
 
-Acceptance shows both in its zone and as its tab, as on the web. Like the web page,
-the Overview has no Comments zone.
+Like the web page, the Overview has no Acceptance criteria zone and no Comments zone.
 
-Every text body (description, acceptance criteria, each document) starts collapsed
+Every text body (description, each document) starts collapsed
 to a short summary: leading blank lines and ATX headings are skipped, then at most
 **5 parsed lines**, and a `… +N more lines` row below it. `Enter` on the selected
 entry, or a click on that row, opens the body in full; the row then reads `… less`
@@ -214,8 +212,8 @@ flat `bakers ui <identifier> | cat` render has no header box, so it opens with a
 
 #### Markdown bodies render as Markdown
 
-Every `bb_rich` body on the ticket page — the **description**, the **acceptance
-criteria** and every **document** — is rendered as Markdown
+Every `bb_rich` body on the ticket page — the **description** and every
+**document** — is rendered as Markdown
 within the terminal's capability: on Overview and in `bakers ui <id> | cat`. Interactive bodies paint through the shared parser and wrap
 with `wrapMode: word` inside the parent width; the pipe still prints the parsed
 text without styles. All of them go through one function, so they cannot render

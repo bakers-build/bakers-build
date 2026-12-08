@@ -93,6 +93,13 @@ function document(
   };
 }
 
+/** The ticket's computed `documents` field: the comments the server picked. */
+const docs = (...ids: string[]) => ({
+  documents: {
+    data: ids.map((id) => ({ type: 'bb_comment--bb_comment', id })),
+  },
+});
+
 const texts = (
   lines: readonly { toString?: unknown }[] | undefined,
 ): string[] =>
@@ -113,109 +120,68 @@ const value = (
 ): string | undefined => items.find((item) => item.key === key)?.value;
 
 describe('the main area follows the web canvas', () => {
-  it('places Description, Acceptance criteria, Runs, Documents in that order, with no Comments zone', () => {
+  it('places Description, Runs, Documents in that order, with no Acceptance or Comments zone', () => {
     expect(model(document()).zones.map((item) => item.title)).toEqual([
       'Description',
-      'Acceptance criteria',
       'Runs',
       'Documents',
     ]);
   });
 
   it('flattens the zones into selectable entries, then the Details card', () => {
-    const doc = document({}, [
-      comment({ id: 's', type: 'spec', created: TIED, body: 'spec' }),
-      comment({ id: 'n', type: 'note', created: TIED, body: 'note' }),
-    ]);
+    const doc = document(
+      {},
+      [
+        comment({ id: 's', type: 'spec', created: TIED, body: 'spec' }),
+        comment({ id: 'n', type: 'note', created: TIED, body: 'note' }),
+      ],
+      docs('s'),
+    );
     expect(model(doc).selectableKeys).toEqual([
       'section:Description',
-      'section:Acceptance criteria',
       'section:Runs',
       'document:spec',
       DETAILS_KEY,
     ]);
   });
 
-  it('shows only the web document kinds, each once as its newest, acceptance as zone and tab', () => {
-    const doc = document({}, [
-      comment({
-        id: 'a1',
-        type: 'acceptance',
-        created: '2026-07-01T00:00:00Z',
-        body: 'acc old',
-      }),
-      comment({
-        id: 'a2',
-        type: 'acceptance',
-        created: '2026-07-02T00:00:00Z',
-        body: 'acc new',
-      }),
-      comment({
-        id: 'p1',
-        type: 'plan',
-        created: '2026-07-01T00:00:00Z',
-        body: 'plan old',
-      }),
-      comment({
-        id: 'p2',
-        type: 'plan',
-        created: '2026-07-02T00:00:00Z',
-        body: 'plan new',
-      }),
-      comment({
-        id: 'c1',
-        type: 'coding',
-        created: '2026-07-01T00:00:00Z',
-        body: 'coding old',
-      }),
-      comment({
-        id: 'c2',
-        type: 'coding',
-        created: '2026-07-03T00:00:00Z',
-        body: 'coding new',
-      }),
-      comment({ id: 'q', type: 'qualification', created: TIED, body: 'ACs' }),
-      comment({ id: 'n', type: 'note', created: TIED, body: 'a note' }),
+  it('shows exactly the comments the documents field names, in its order', () => {
+    const doc = document(
+      {},
+      [
+        comment({ id: 'a', type: 'acceptance', created: TIED, body: 'AC-1' }),
+        comment({
+          id: 'p1',
+          type: 'plan',
+          created: '2026-07-01T00:00:00Z',
+          body: 'plan old',
+        }),
+        comment({
+          id: 'p2',
+          type: 'plan',
+          created: '2026-07-02T00:00:00Z',
+          body: 'plan new',
+        }),
+        comment({ id: 's', type: 'summary', created: TIED, body: 'sum' }),
+        comment({ id: 'r', type: 'review', created: TIED, body: 'OK' }),
+      ],
+      // The server decides; the older plan proves the TUI does not re-pick.
+      docs('s', 'a', 'p1'),
+    );
+    const entries = zone(doc, 'Documents');
+    expect(entries.map((entry) => entry.title)).toEqual([
+      'Summary',
+      'Acceptance',
+      'Plan',
     ]);
-    const bodies = model(doc).entries.flatMap((entry) => texts(entry.expanded));
-    expect(bodies.filter((line) => line === 'acc new')).toHaveLength(2);
-    expect(bodies.filter((line) => line === 'plan new')).toHaveLength(1);
-    for (const body of [
-      'acc old',
-      'plan old',
-      'coding old',
-      'coding new',
-      'ACs',
-      'a note',
-    ])
-      expect(bodies).not.toContain(body);
+    expect(texts(entries[2]?.expanded)).toEqual(['plan old']);
   });
 
-  it('gives no tab to a type outside the web document kinds', () => {
+  it('shows no document without the documents field', () => {
     const doc = document({}, [
-      comment({
-        id: 'q',
-        type: 'qualification',
-        created: '2026-07-01T00:00:00Z',
-        body: 'the ACs',
-      }),
-      comment({
-        id: 'c',
-        type: 'coding',
-        created: '2026-07-03T00:00:00Z',
-        body: 'the handoff',
-      }),
-      comment({
-        id: 'd',
-        type: 'debug_diagnose',
-        created: '2026-07-02T00:00:00Z',
-        body: 'a diagnosis',
-      }),
       comment({ id: 's', type: 'spec', created: TIED, body: 'spec' }),
     ]);
-    expect(zone(doc, 'Documents').map((entry) => entry.title)).toEqual([
-      'Spec',
-    ]);
+    expect(zone(doc, 'Documents')).toEqual([]);
   });
 
   it('truncates every text body to an extract with a more row', () => {
@@ -229,19 +195,22 @@ describe('the main area follows the web canvas', () => {
       'five',
       'six',
     ].join('\n');
-    const doc = document({ description: { value: body } }, [
-      comment({ id: 'a', type: 'acceptance', created: TIED, body }),
-      comment({ id: 'p', type: 'plan', created: TIED, body }),
-      comment({ id: 'q', type: 'qualification', created: TIED, body }),
-    ]);
+    const doc = document(
+      { description: { value: body } },
+      [
+        comment({ id: 'a', type: 'acceptance', created: TIED, body }),
+        comment({ id: 'p', type: 'plan', created: TIED, body }),
+        comment({ id: 'q', type: 'qualification', created: TIED, body }),
+      ],
+      docs('a', 'p'),
+    );
     const entries = model(doc).entries.filter(
       (entry) => entry.key !== 'section:Runs',
     );
     expect(entries.map((entry) => entry.key)).toEqual([
       'section:Description',
-      'section:Acceptance criteria',
-      'document:plan',
       'document:acceptance',
+      'document:plan',
     ]);
     for (const entry of entries) {
       expect(texts(entry.expanded), entry.key).toContain('six');
@@ -265,33 +234,10 @@ describe('the main area follows the web canvas', () => {
     expect(entry?.expandable).toBe(false);
   });
 
-  it('names an empty description and empty acceptance criteria', () => {
+  it('names an empty description', () => {
     const doc = document({ description: { value: '  \n' } });
     expect(texts(zone(doc, 'Description')[0]?.expanded)).toEqual([
       'No description.',
-    ]);
-    expect(texts(zone(doc, 'Acceptance criteria')[0]?.expanded)).toEqual([
-      'No acceptance criteria.',
-    ]);
-  });
-
-  it('shows the newest acceptance comment as the acceptance criteria', () => {
-    const doc = document({}, [
-      comment({
-        id: 'a1',
-        type: 'acceptance',
-        created: '2026-07-01T00:00:00Z',
-        body: 'old',
-      }),
-      comment({
-        id: 'a2',
-        type: 'acceptance',
-        created: '2026-07-02T00:00:00Z',
-        body: 'AC-1 new',
-      }),
-    ]);
-    expect(texts(zone(doc, 'Acceptance criteria')[0]?.expanded)).toEqual([
-      'AC-1 new',
     ]);
   });
 
@@ -330,66 +276,24 @@ describe('the main area follows the web canvas', () => {
 });
 
 describe('the Documents zone follows the web document tabs', () => {
-  it('lists the kinds present in web order, each the newest of its kind', () => {
-    const doc = document({}, [
-      comment({ id: 'r', type: 'review', created: TIED, body: 'review' }),
-      comment({ id: 'p', type: 'plan', created: TIED, body: 'plan' }),
-      comment({
-        id: 's1',
-        type: 'summary',
-        created: '2026-07-01T00:00:00Z',
-        body: 'old',
-      }),
-      comment({
-        id: 's2',
-        type: 'summary',
-        created: '2026-07-02T00:00:00Z',
-        body: 'new',
-      }),
-      comment({ id: 't', type: 'test', created: TIED, body: 'test' }),
-      comment({ id: 'x', type: 'summarys', created: TIED, body: 'typo' }),
-    ]);
-    const entries = zone(doc, 'Documents');
-    expect(entries.map((entry) => entry.title)).toEqual([
-      'Summary',
-      'Plan',
-      'Test plan',
-      'Review',
-      // A typo is no web kind, so it gets no tab.
-    ]);
-    expect(texts(entries[0]?.expanded)).toEqual(['new']);
-  });
-
   it('carries author and relative age as metadata', () => {
     const created = '2026-07-18T20:00:00Z';
-    const doc = document({}, [
-      comment({
-        id: 's',
-        type: 'spec',
-        author: 'feat/a_b_c',
-        created,
-        body: 'x',
-      }),
-    ]);
+    const doc = document(
+      {},
+      [
+        comment({
+          id: 's',
+          type: 'spec',
+          author: 'feat/a_b_c',
+          created,
+          body: 'x',
+        }),
+      ],
+      docs('s'),
+    );
     expect(zone(doc, 'Documents')[0]?.metadata).toBe(
       `feat/a_b_c · ${relativeCreated(created, NOW)}`,
     );
-  });
-
-  it('shows acceptance as a tab between Test plan and Review, and keeps its zone', () => {
-    const doc = document({}, [
-      comment({ id: 'a', type: 'acceptance', created: TIED, body: 'AC-1' }),
-      comment({ id: 't', type: 'test', created: TIED, body: 'test' }),
-      comment({ id: 'r', type: 'review', created: TIED, body: 'OK' }),
-    ]);
-    expect(zone(doc, 'Documents').map((entry) => entry.title)).toEqual([
-      'Test plan',
-      'Acceptance',
-      'Review',
-    ]);
-    expect(texts(zone(doc, 'Acceptance criteria')[0]?.expanded)).toEqual([
-      'AC-1',
-    ]);
   });
 });
 
@@ -546,7 +450,13 @@ describe('ticket content identity', () => {
     comment({ id: type, type, created: TIED, body: type });
 
   it('keeps the selected and expanded keys across an insertion', () => {
-    const after = model(document({}, [at('summary'), at('plan'), at('test')]));
+    const after = model(
+      document(
+        {},
+        [at('summary'), at('plan'), at('test')],
+        docs('summary', 'plan', 'test'),
+      ),
+    );
     expect(resolveSelectedKey(after.selectableKeys, 'document:plan')).toBe(
       'document:plan',
     );
@@ -556,7 +466,9 @@ describe('ticket content identity', () => {
   });
 
   it('drops removed keys and selects the first remaining key', () => {
-    const after = model(document({}, [at('summary'), at('test')]));
+    const after = model(
+      document({}, [at('summary'), at('test')], docs('summary', 'test')),
+    );
     expect(resolveSelectedKey(after.selectableKeys, 'document:plan')).toBe(
       'section:Description',
     );
