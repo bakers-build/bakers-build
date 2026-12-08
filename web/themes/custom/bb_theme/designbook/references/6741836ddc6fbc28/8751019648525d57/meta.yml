@@ -1,0 +1,31 @@
+{
+  "role": "actual",
+  "source": {
+    "kind": "website",
+    "identity": "http://localhost/bakers/ticket/bb-142",
+    "revision": null
+  },
+  "elements": [
+    {
+      "id": "live-ticket-detail-working-header",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(1) > div > div:nth-of-type(2) > main > div:nth-of-type(1)"
+      },
+      "states": [
+        {
+          "name": "default",
+          "session": "north-lead"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1600
+        }
+      ]
+    }
+  ],
+  "assets_dir": "assets"
+}

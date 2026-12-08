@@ -7,9 +7,9 @@ description: >-
   An action menu: a more-horizontal trigger that discloses a role="menu" panel
   of menu_item links. Built on native <details>/<summary>, so it opens and every
   action stays reachable without JavaScript; Alpine only closes it on an outside
-  click or Escape. Use it when a list row, a detail page or a page header carries
-  several actions. An item's optional attributes are merged onto its link, so an
-  action can open in the dialog.
+  click or Escape. Use it when a list row, a detail page or a page header
+  carries several actions. An item's optional attributes are merged onto its
+  link, so an action can open in the dialog.
 provider: bb_theme
 props:
   type: object
@@ -47,6 +47,17 @@ props:
               for behavior wiring such as the htmx attributes that open the
               action's dialog or confirmation in the overlay. Not a styling
               channel: no class or style. The menu keeps href and role.
+          tone:
+            type: string
+            enum:
+              - default
+              - danger
+            title: Tone
+            default: default
+            description: >-
+              `danger` renders the item in the critical text colour after a
+              divider; for an action that ends the subject, e.g. Cancel ticket.
+              Danger items come last.
     open:
       type: boolean
       title: Open
@@ -54,6 +65,7 @@ props:
         Render the panel disclosed (stories; a no-JS reader toggles it
         natively).
       default: false
+  additionalProperties: false
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

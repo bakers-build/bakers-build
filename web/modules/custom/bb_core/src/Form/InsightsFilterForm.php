@@ -10,6 +10,7 @@ use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbProjectInterface;
+use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Statistics\InsightsFilterOptions;
 use Drupal\bb_core\Statistics\InsightsPage;
@@ -20,8 +21,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * The Insights filters, as one GET form.
  *
- * A workspace page filters by Project, Team and Person; a project's Stats tab
- * by Epic (one choice) and Person.
+ * A workspace page filters by Project, Team and Person; a team's Stats tab by
+ * the team's Project and Person; a project's Stats tab by Epic (one choice)
+ * and Person.
  * Each filter is a picker whose panel holds real checkboxes named
  * `filter[<key>][]`. Every tick GETs the page through htmx and swaps only the
  * figures region and the header parts the filters change, never the open
@@ -68,8 +70,8 @@ final class InsightsFilterForm extends FormBase {
    *   The form.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The form state.
-   * @param \Drupal\bb_core\Entity\BbWorkspaceInterface|\Drupal\bb_core\Entity\BbProjectInterface|null $scope
-   *   The workspace or project the page shows.
+   * @param \Drupal\bb_core\Entity\BbWorkspaceInterface|\Drupal\bb_core\Entity\BbTeamInterface|\Drupal\bb_core\Entity\BbProjectInterface|null $scope
+   *   The workspace, team or project the page shows.
    * @param array<string, string|list<string>> $filters
    *   The accepted filters of the request.
    * @param string $action
@@ -82,7 +84,7 @@ final class InsightsFilterForm extends FormBase {
    * @return array<string, mixed>
    *   The form.
    */
-  public function buildForm(array $form, FormStateInterface $form_state, BbWorkspaceInterface|BbProjectInterface|null $scope = NULL, array $filters = [], string $action = '', ?UserInterface $user = NULL, ?array $entries = NULL): array {
+  public function buildForm(array $form, FormStateInterface $form_state, BbWorkspaceInterface|BbTeamInterface|BbProjectInterface|null $scope = NULL, array $filters = [], string $action = '', ?UserInterface $user = NULL, ?array $entries = NULL): array {
     $form['#method'] = 'get';
     $form['#action'] = $action;
     $form['#token'] = FALSE;
@@ -134,7 +136,7 @@ final class InsightsFilterForm extends FormBase {
    * @return list<string>
    *   The element ids.
    */
-  private static function oobIds(BbWorkspaceInterface|BbProjectInterface $scope): array {
+  private static function oobIds(BbWorkspaceInterface|BbTeamInterface|BbProjectInterface $scope): array {
     $ids = [
       ...array_map(static fn(string $key): string => 'insights-filter-' . $key, InsightsPage::entityFilters($scope)),
       ...self::OOB_IDS,
@@ -241,7 +243,7 @@ final class InsightsFilterForm extends FormBase {
    * @return array<string, list<array<string, mixed>>>
    *   Entries keyed by filter.
    */
-  public static function entries(InsightsFilterOptions $options, BbWorkspaceInterface|BbProjectInterface $scope, array $filters): array {
+  public static function entries(InsightsFilterOptions $options, BbWorkspaceInterface|BbTeamInterface|BbProjectInterface $scope, array $filters): array {
     $people = [];
     foreach ($options->people($scope, $filters) as $group) {
       foreach ($group['entries'] as $entry) {
@@ -253,6 +255,9 @@ final class InsightsFilterForm extends FormBase {
         'epic' => [['value' => '', 'label' => 'All epics'], ...$options->epics($scope, $filters)],
         'user' => $people,
       ];
+    }
+    if ($scope instanceof BbTeamInterface) {
+      return ['project' => $options->projects($scope, $filters), 'user' => $people];
     }
     $workspace = $scope;
     return [

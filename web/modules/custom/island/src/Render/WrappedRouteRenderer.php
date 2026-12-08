@@ -15,6 +15,7 @@ use Drupal\Core\Render\RenderCacheInterface;
 use Drupal\Core\Render\RenderContext;
 use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\island\Plugin\Island\Messages;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -197,7 +198,8 @@ HTMX_RESPONSE,
    *   The message region.
    */
   protected function messageRegion(array $attributes): array {
-    $messages = ['#type' => 'status_messages'];
+    // A refusal stays in the dialog; a confirmation goes to the page's place.
+    $messages = Messages::errors();
     if ($attributes !== []) {
       $messages = [
         '#type' => 'container',

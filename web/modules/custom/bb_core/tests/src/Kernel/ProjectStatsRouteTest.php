@@ -11,6 +11,7 @@ use Drupal\Tests\bb_core\Kernel\Statistics\EpicTermTrait;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\Render\Element;
 use Drupal\Core\Routing\RouteMatch;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_core\Kernel\Statistics\InsightsFixtureTrait;
@@ -210,6 +211,7 @@ final class ProjectStatsRouteTest extends KernelTestBase {
    */
   public function testEmptyStateWhenNothingClosed(): void {
     $build = $this->page([], FALSE);
+    self::assertTrue(Element::isRenderArray($build), 'The body is a valid slot value.');
     self::assertSame([], $this->components($build, 'bb_theme:stat-tile'));
     $headings = array_map(static fn(array $zone): string => (string) ($zone['#slots']['heading']['#plain_text'] ?? ''), $this->components($build, 'bb_theme:zone'));
     self::assertCount(1, preg_grep('/^No closed tickets in .+ yet$/', $headings) ?: []);

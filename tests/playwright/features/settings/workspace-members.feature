@@ -12,6 +12,7 @@ Feature: The workspace Members screen keeps focus and says what happened
     And I submit the invite dialog
     Then the invite dialog is closed
     And Invite members has focus
+    And a toast confirms "Invited 2 people."
     And the screen reader hears "Invited 2 people."
     And the Members screen confirms "Invited 2 people."
     And the document was not reloaded
@@ -33,6 +34,7 @@ Feature: The workspace Members screen keeps focus and says what happened
     When I press the key "Enter"
     Then the invite dialog is closed
     And Invite members has focus
+    And a toast confirms "Invited 2 people."
     And the screen reader hears "Invited 2 people."
     And the document was not reloaded
     When I move focus to the revoke of the first invited address

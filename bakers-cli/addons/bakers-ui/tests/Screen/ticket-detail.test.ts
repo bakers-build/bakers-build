@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { formatActionLadder } from '../../src/Component/footer-actions/index.js';
 import type { TicketContentProps } from '../../src/Entity/ticket/Component/ticket-content/index.js';
 import { ticketContentRowId } from '../../src/Entity/ticket/Component/ticket-content/model.js';
-import type { TicketCommentsScreen } from '../../src/Entity/ticket/Screen/ticket-comments.js';
 import {
   TicketDetailScreen,
   ticketDetailInputContext,
@@ -33,7 +32,7 @@ import { fakeClient } from '../test-support.js';
  * case that passes here cannot disagree with the bar on screen.
  */
 const openSection = (
-  screen: TicketDetailScreen | TicketRunsScreen | TicketCommentsScreen,
+  screen: TicketDetailScreen | TicketRunsScreen,
 ): string | undefined => routes.tabLocation(screen.id, {})?.tab;
 
 const contentOf = (
@@ -93,24 +92,20 @@ describe('TicketDetailScreen interaction ownership', () => {
     expect(after.selectedKey).toBe(after.model.selectableKeys[0]);
   });
 
-  it('opens Overview with the description already expanded, and re-seeds per ticket', () => {
+  it('opens Overview with the description collapsed, and re-seeds per ticket', () => {
     const screen = new TicketDetailScreen();
     const ctx = context();
     screen.enter(ctx);
 
-    expect(expandedKeysOf(screen, ctx)).toEqual(['section:Description']);
-
-    // Collapse, then expand again: the seed is a starting point, not a lock.
-    screen.activate(0, ctx);
     expect(expandedKeysOf(screen, ctx)).toEqual([]);
+
+    // Enter opens the description in full.
     screen.activate(0, ctx);
     expect(expandedKeysOf(screen, ctx)).toEqual(['section:Description']);
 
     // A different ticket re-seeds: the controller keys its initialisation on
-    // the document id, so a collapse the operator made on one ticket does not
-    // travel to the next one they open.
-    screen.activate(0, ctx);
-    expect(expandedKeysOf(screen, ctx)).toEqual([]);
+    // the document id, so an expansion the operator made on one ticket does
+    // not travel to the next one they open.
     const other: TicketDetailDocument = {
       data: {
         type: 'bb_ticket--bb_ticket',
@@ -130,7 +125,7 @@ describe('TicketDetailScreen interaction ownership', () => {
       }),
     };
     screen.enter(otherCtx);
-    expect(expandedKeysOf(screen, otherCtx)).toEqual(['section:Description']);
+    expect(expandedKeysOf(screen, otherCtx)).toEqual([]);
   });
 
   // BB-346 R1 — the Tab key belongs to the kernel now. A screen that still
@@ -411,7 +406,7 @@ describe('TicketDetailScreen publishes the ticket tab level', () => {
     router.navigate('ticket.detail', { ticketId: 'ticket-1' }, false, {
       document,
     });
-    for (const tab of ['planning', 'comments', 'runs', 'overview']) {
+    for (const tab of ['runs', 'overview']) {
       expect(router.navigateTab('ticket', tab)).toBe(true);
       expect(router.active?.id).toBe(
         tab === 'overview' ? 'ticket.detail' : `ticket.${tab}`,
@@ -522,7 +517,7 @@ describe('contributed screens join the ticket routes', () => {
       harness()
         .registry.tabs('ticket')
         .map((tab) => tab.id),
-    ).toEqual(['overview', 'planning', 'comments', 'runs', 'example']);
+    ).toEqual(['overview', 'runs', 'example']);
   });
 
   it('opens the same registered instance without growing tab history', () => {
@@ -562,12 +557,12 @@ describe('contributed screens join the ticket routes', () => {
     ]);
   });
 
-  it('leaves the four built-in destinations when no addon is registered', () => {
+  it('leaves the two built-in destinations when no addon is registered', () => {
     expect(
       buildRoutes()
         .tabs('ticket')
         .map((tab) => tab.id),
-    ).toEqual(['overview', 'planning', 'comments', 'runs']);
+    ).toEqual(['overview', 'runs']);
     expect(buildRoutes().routeForTab('ticket', 'example')).toBeUndefined();
   });
 });

@@ -11,7 +11,6 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\bb_core\Members\MemberFaceOutcome;
 use Drupal\bb_core\Members\MemberItemBuilder;
-use Drupal\bb_core\Members\MembersDialogResponse;
 use Drupal\bb_core\Members\MembershipWriter;
 use Drupal\bb_core\Members\OwnershipTransfer;
 use Drupal\bb_core\Members\WorkspaceInvite;
@@ -49,11 +48,6 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
   use GroupMemberFormTrait;
 
   /**
-   * The request key prefix of a pending-invite revoke trigger.
-   */
-  private const string REVOKE = 'revoke_invite_';
-
-  /**
    * The OG role name the previous owner keeps after a transfer.
    *
    * There is no `owner` OG role, so the previous owner keeps the highest
@@ -63,7 +57,7 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
   private const string PREVIOUS_OWNER_ROLE = 'lead';
 
   /**
-   * The request attribute carrying a write's outcome to the rebuilt face.
+   * The request attribute carrying a write's focus target to the rebuilt face.
    *
    * `rebuildSelf()` builds a fresh form in the same request, so form state
    * does not reach it; the request does.
@@ -146,7 +140,6 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
     $may_transfer = $this->ownershipTransfer->isOwner($group, $this->currentUser());
     $tenancy = $this->tenancyInvite->isTenancy($group);
     // Inviting and adding happen in dialogs opened from the page header.
-    $form['invite_result'] = MembersDialogResponse::result($this->messenger(), $this->getRequest());
     if ($may_write) {
       $form['actions'] = $this->applyAction();
     }
@@ -161,7 +154,7 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
       // Invitation role and team labels are resolved at render time.
       $form['roster']['#cache']['tags'] = $this->tenancyInvite->labelCacheTags();
     }
-    $this->applyOutcome($form, $group, $may_write, $tenancy);
+    $this->applyOutcome($form, $group, $may_write);
 
     return $form;
   }
@@ -175,22 +168,15 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
    *   The group.
    * @param bool $may_write
    *   Whether the acting account may change the crew; nothing is marked if not.
-   * @param bool $tenancy
-   *   Whether the face is the workspace's, which invites rather than adds.
    *
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function applyOutcome(array &$form, ContentEntityInterface $group, bool $may_write, bool $tenancy): void {
+  private function applyOutcome(array &$form, ContentEntityInterface $group, bool $may_write): void {
     if (!$may_write) {
       return;
     }
     $attributes = $this->getRequest()->attributes;
     $outcome = $attributes->get(self::OUTCOME);
-    // A dialog just finished: return to the header button that opened it.
-    $result = $form['invite_result']['#bb_result'] ?? '';
-    if (!is_array($outcome) && $result !== '') {
-      $outcome = MemberFaceOutcome::attributes($tenancy ? MemberFaceOutcome::INVITE_ID : MemberFaceOutcome::ADD_ID, $result);
-    }
     if (is_array($outcome)) {
       $form['#attributes'] = $outcome + ($form['#attributes'] ?? []);
     }
@@ -389,8 +375,8 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
   /**
    * Refuses a removal or role pick that leaves the workspace without a head.
    *
-   * A refusal also marks the form so focus returns to the refused control and
-   * the reason is announced.
+   * A refusal also marks the form so focus returns to the refused control; the
+   * reason is the form error, shown and spoken at the form.
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $group
    *   The group.
@@ -417,7 +403,7 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
       $gone = $this->t('That person is no longer a member of @group.', ['@group' => $group->label()]);
       $form_state->setErrorByName($prefix . $uid_key, $gone);
       $focus = $this->face->afterRemoval($group, $this->face->rosterUids($group), (int) $uid_key);
-      $form['#attributes'] = MemberFaceOutcome::attributes($focus, (string) $gone, 'assertive') + ($form['#attributes'] ?? []);
+      $form['#attributes'] = MemberFaceOutcome::attributes($focus) + ($form['#attributes'] ?? []);
       return TRUE;
     }
     $value = $form_state->getUserInput()[$prefix . $uid_key] ?? '';
@@ -429,16 +415,19 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
     if ($reason !== NULL) {
       $form_state->setErrorByName($prefix . $uid_key, $reason);
       $control = ($prefix === MemberItemBuilder::ROLE_PREFIX ? MemberItemBuilder::ROLE_ID : MemberItemBuilder::REMOVE_ID) . (int) $uid_key;
-      $form['#attributes'] = MemberFaceOutcome::attributes($control, (string) $reason, 'assertive') + ($form['#attributes'] ?? []);
+      $form['#attributes'] = MemberFaceOutcome::attributes($control) + ($form['#attributes'] ?? []);
     }
     return $reason !== NULL;
   }
 
   /**
-   * Hands an accepted write's outcome to the rebuilt face.
+   * Confirms an accepted write and hands its focus target to the rebuilt face.
    */
-  private function rememberOutcome(string $focus, string $announce): IslandResponse {
-    $this->getRequest()->attributes->set(self::OUTCOME, MemberFaceOutcome::attributes($focus, $announce));
+  private function rememberOutcome(string $focus, string $status): IslandResponse {
+    $this->getRequest()->attributes->set(self::OUTCOME, MemberFaceOutcome::attributes($focus));
+    if ($status !== '') {
+      $this->messenger()->addStatus($status);
+    }
     return IslandResponse::make()->rebuildSelf();
   }
 
@@ -463,7 +452,6 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
       MemberItemBuilder::REMOVE_PREFIX,
       MemberItemBuilder::ROLE_PREFIX,
       MemberItemBuilder::TRANSFER_PREFIX,
-      self::REVOKE,
       MemberFaceOutcome::CONFIRM,
       MemberFaceOutcome::CANCEL,
     ]);
@@ -475,7 +463,6 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
 
     return match ($prefix) {
       MemberItemBuilder::TRANSFER_PREFIX => $this->applyTransfer($group, $uid),
-      self::REVOKE => $this->applyRevoke($group, $uid),
       // The first press only asks.
       MemberItemBuilder::REMOVE_PREFIX => $this->askToRemove($uid),
       MemberFaceOutcome::CANCEL => $this->rememberOutcome(MemberItemBuilder::REMOVE_ID . $uid, ''),
@@ -493,14 +480,6 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
   private function askToRemove(int $uid): IslandResponse {
     $this->getRequest()->attributes->set(self::CONFIRMING, $uid);
     return $this->rememberOutcome(MemberFaceOutcome::CANCEL_ID, '');
-  }
-
-  /**
-   * Revokes a pending invitation of the tenancy.
-   */
-  private function applyRevoke(ContentEntityInterface $group, int $id): IslandResponse {
-    $this->tenancyInvite->revoke($group, $id);
-    return IslandResponse::make()->rebuildSelf();
   }
 
   /**

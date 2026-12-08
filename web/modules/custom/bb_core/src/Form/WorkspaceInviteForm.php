@@ -25,11 +25,6 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 final class WorkspaceInviteForm extends WrappedDialogFormBase implements TrustedCallbackInterface {
 
   /**
-   * The messenger type the Members face renders as its confirmation.
-   */
-  public const string RESULT_MESSAGE_TYPE = 'bb_invite';
-
-  /**
    * The header's Invite members trigger id, a focus target of the members face.
    */
   public const string TRIGGER_ID = 'members-invite';
@@ -287,12 +282,12 @@ final class WorkspaceInviteForm extends WrappedDialogFormBase implements Trusted
       }
       $message = $this->t('@invited Skipped: @skipped.', ['@invited' => $message, '@skipped' => implode(', ', $skipped)]);
     }
-    $this->messenger()->addMessage($message, self::RESULT_MESSAGE_TYPE);
+    $this->messenger()->addStatus($message);
     if (!$this->isDialogRequest()) {
       $form_state->setRedirectUrl($this->returnUrl());
       return;
     }
-    $form_state->setResponse(MembersDialogResponse::close());
+    $form_state->setResponse(MembersDialogResponse::close(self::TRIGGER_ID));
   }
 
   /**

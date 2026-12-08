@@ -1,5 +1,5 @@
-// The workspace Insights page: the rail entry, the period range, the sortable
-// tables and the filter popovers.
+// The Insights pages (workspace, team and project Stats): the rail entry, the
+// period range, the sortable tables and the filter popovers.
 //
 // Login, rail clicks, headings and the address are NOT re-implemented here —
 // `support/steps/shell.steps.ts`, `support/steps/listing.steps.ts` and
@@ -215,4 +215,38 @@ When('I open the Stats of project {string}', async ({ page }, name: string) => {
 When('I request the Stats of project {string}', async ({ page }, name: string) => {
   const response = await page.goto(projectStatsUrl(name));
   lastStatus = response?.status() ?? 0;
+});
+
+/** A team's Stats tab address, resolved by its name. */
+const teamStatsUrl = (name: string): string => {
+  const url = lastLine([
+    `$t = current(\\Drupal::entityTypeManager()->getStorage("bb_team")->loadByProperties(["name" => "${name}"]));`,
+    'print $t ? $t->toUrl()->toString() . "/stats" : "NO_TEAM";',
+  ].join(' '));
+  if (!url.startsWith('/')) {
+    throw new Error(`No team named "${name}": "${url}".`);
+  }
+  return url;
+};
+
+When('I request the Stats of team {string}', async ({ page }, name: string) => {
+  const response = await page.goto(teamStatsUrl(name));
+  lastStatus = response?.status() ?? 0;
+});
+
+Then('the page has no filter {string}', async ({ page }, label: string) => {
+  await expect(picker(page, 'Project').or(picker(page, 'Person')).first()).toBeVisible();
+  await expect(picker(page, label)).toHaveCount(0);
+});
+
+/** The options of the open filter panel with the given text. */
+const openOption = (page: Page, label: string) =>
+  page.locator('[data-option-picker-panel]:visible [role="option"]').filter({ hasText: label });
+
+Then('the open filter offers {string}', async ({ page }, label: string) => {
+  await expect(openOption(page, label).first()).toBeVisible();
+});
+
+Then('the open filter does not offer {string}', async ({ page }, label: string) => {
+  await expect(openOption(page, label)).toHaveCount(0);
 });

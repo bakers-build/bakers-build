@@ -1,0 +1,354 @@
+{
+  "issues": [
+    {
+      "severity": "major",
+      "description": "Acceptance criteria: reference puts \"from qualification · 3 days ago\" inline beside the heading (faint 13px) and lists items with mono AC1–AC4 labels in a left column at 15px; actual puts the description on its own line below and renders a numbered \"1. 2. 3. 4.\" ordered list at 13px.",
+      "file_hint": "designbook/entity-mapping/view.ticket_comments.acceptance.jsonata; zone description placement at web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7162",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-main"
+    },
+    {
+      "severity": "major",
+      "description": "Billing: reference is a COLLAPSED one-line row \"Billing  Bakers Platform · project default  ›\" (bold label, faint summary, chevron right); actual is expanded (open: true) with the full content, a down-chevron on the left and uppercase eyebrows.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7539.. collapsible `open: true` → false, summary text in label slot; chevron placement in components/collapsible",
+      "properties": [
+        {
+          "property": "open",
+          "expected": "false",
+          "actual": "true"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-inspector-billing"
+    },
+    {
+      "severity": "major",
+      "description": "Code: reference is a COLLAPSED one-line row \"Code  bakers/bb-142-designbook · next  ›\" (bold label, faint summary, chevron right); actual is expanded (open: true) with the full content, a down-chevron on the left and uppercase eyebrows.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7539.. collapsible `open: true` → false, summary text in label slot; chevron placement in components/collapsible",
+      "properties": [
+        {
+          "property": "open",
+          "expected": "false",
+          "actual": "true"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-inspector-code"
+    },
+    {
+      "severity": "major",
+      "description": "Documents: reference shows \"Latest spec · Maya Lindqvist · 3 days ago\" with an underlined \"Open full\" link on the right, then the spec body with section headings (Problem Statement, Solution, Implementation Decisions with bullets) and \"Show 3 more sections\"; actual shows \"Sven Gruber\" and a one-paragraph \"Summary: Component scaffolding for ticket_detail…\" (a summary comment, not the spec), no meta line, no Open full, no section headings, no \"Show N more sections\".",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7259 (view_mode documents, record 0) + documents mapping / sample record",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-main"
+    },
+    {
+      "severity": "major",
+      "description": "Failure note: reference is a soft pink box with NO border, a red dot before \"Working failed at 15:50\" (strong 15px), \"Open run\" as an underlined link right-aligned on the same row, and the failure line in a monospace font; actual has a red border, a ⊗ icon, \"Open run\" plain text immediately after the title, and the failure line in sans 13px.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7199 (bb_theme:message + inner zone/text; text has no mono option)",
+      "properties": [
+        {
+          "property": "border",
+          "expected": "none",
+          "actual": "1px critical"
+        },
+        {
+          "property": "failure line font",
+          "expected": "monospace",
+          "actual": "sans"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-main"
+    },
+    {
+      "severity": "major",
+      "description": "Links block: reference has a sentence-case \"Links\" heading (same style as \"Relations\") and underlined link text without icons; actual shows an uppercase \"LINKS\" eyebrow label and kind icons (merge, check, link, ddev) before non-underlined links.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7486 (bb_theme:link-group label → zone heading; icons/underline)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-inspector-links"
+    },
+    {
+      "severity": "major",
+      "description": "Main column typography and width: reference body text is 15px/24px and wraps at ≈680px (x 264–944); actual body text is 13px/21px and wraps at ≈515px, leaving the right half empty.",
+      "file_hint": "components/rich-text + zone (shared with base ticket-detail scene)",
+      "properties": [
+        {
+          "property": "font-size",
+          "expected": "15px",
+          "actual": "13px"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-main"
+    },
+    {
+      "severity": "major",
+      "description": "Property row order: reference groups Assignee, Reviewers | Type, Priority, Labels | Runner, Recipe | Estimate, Spent; actual orders Assignee, Reviewers | Runner, Type, Recipe, Labels, Priority | Estimate, Spent.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7261–7486 list items order",
+      "properties": [
+        {
+          "property": "group 2",
+          "expected": "Type, Priority, Labels",
+          "actual": "Runner, Type, Recipe, Labels, Priority"
+        },
+        {
+          "property": "group 3",
+          "expected": "Runner, Recipe",
+          "actual": "(merged into group 2)"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-inspector-properties"
+    },
+    {
+      "severity": "major",
+      "description": "Related: reference is a COLLAPSED one-line row \"Related  4 sub-tickets · 1 referenced  ›\" (bold label, faint summary, chevron right); actual is expanded (open: true) with the full content, a down-chevron on the left and uppercase eyebrows.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7539.. collapsible `open: true` → false, summary text in label slot; chevron placement in components/collapsible",
+      "properties": [
+        {
+          "property": "open",
+          "expected": "false",
+          "actual": "true"
+        }
+      ],
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-inspector-related"
+    },
+    {
+      "severity": "minor",
+      "description": "Avatars: reference uses photo avatars; actual initials circles (ML, JW).",
+      "file_hint": "sample avatar data / avatar markup",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Description clamp: reference shows all three paragraphs then an underlined \"Show more\"; actual truncates the third paragraph mid-word (\"including lon…\") and \"Show more\" is not underlined.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7150 clamp_lines: 5",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-main"
+    },
+    {
+      "severity": "minor",
+      "description": "Documents segmented control: reference larger (≈36px high, 15px labels); actual compact (≈28px, 13px).",
+      "file_hint": "components/segmented_control size",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-main"
+    },
+    {
+      "severity": "minor",
+      "description": "Header actions: reference Edit and More buttons are large (~42px high, 15px label, Edit with pencil icon); actual renders compact ~30px buttons.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7030 (page_header actions: button/action_menu size)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-header"
+    },
+    {
+      "severity": "minor",
+      "description": "Header spacing/scale: reference breadcrumb at 13px with title 28px below at y≈70; actual title larger/bolder and the whole block sits ~12px higher with 8px less left inset (256 vs 264).",
+      "file_hint": "components/page_header (shared with base ticket-detail scene)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-header"
+    },
+    {
+      "severity": "minor",
+      "description": "Inspector card: reference is wider (≈344px) with 24px padding and larger corner radius; actual ≈320px with 16px padding.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7261 inspector surface",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Properties heading: reference 15px semibold; actual 17px bold.",
+      "file_hint": "zone heading_size section",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Relations values: reference Parent \"BB-120 ⌄\" (picker with chevron), Blocked by \"None +\" (add button), Origin \"GitLab #19\" underlined link; actual all plain text.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7501 Relations list cells",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-inspector-relations"
+    },
+    {
+      "severity": "minor",
+      "description": "Restart run button: reference ≈34px high, 15px label; actual ≈30px, 13px.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7180",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-main"
+    },
+    {
+      "severity": "minor",
+      "description": "Reviewers/labels: reference \"Jonas Weber +\" with no remove icon and label chips \"backend\" \"designbook\" plain outlined on one line; actual shows ⊗ remove icons on the reviewer and both chips, chips wrap onto two lines.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml Reviewers/Labels picker cells (remove affordance)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-inspector-properties"
+    },
+    {
+      "severity": "minor",
+      "description": "Run failed indicator: reference red dot + \"Run failed\" at body size (14–15px, medium); actual is smaller (≈12px) regular red text.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml:7097 badge size/plain props",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-header"
+    },
+    {
+      "severity": "minor",
+      "description": "Runs trail typography: reference titles ≈15px (medium) with smaller faint 13px meta; actual titles 13px semibold with 14px meta (meta larger than title).",
+      "file_hint": "components/trail",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-main"
+    },
+    {
+      "severity": "minor",
+      "description": "Tabs: reference tab labels ~15px with the count as a separate lighter number (\"Comments  3\"); actual 13px with count glued to the label (\"Comments 3\"), tighter row.",
+      "file_hint": "web/themes/custom/bb_theme/designbook/sections/tickets/tickets.section.scenes.yml tabs in page_header (bb_theme:tabs count rendering)",
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "check": "compare-observations",
+      "source": "ticket-detail-run-failed-header"
+    }
+  ],
+  "compare_artifacts": [
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "reference_subject": "scene-ticket-detail-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-run-failed-header",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3957,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/2437b59c4bb17a01/b3fc454377a8cfc1/desktop--ticket-detail-run-failed-header--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-run-failed-header.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "reference_subject": "scene-ticket-detail-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-run-failed-inspector-billing",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3936,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/2437b59c4bb17a01/b3fc454377a8cfc1/desktop--ticket-detail-run-failed-inspector-billing--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-run-failed-inspector-billing.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "reference_subject": "scene-ticket-detail-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-run-failed-inspector-code",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.39399999999999996,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/2437b59c4bb17a01/b3fc454377a8cfc1/desktop--ticket-detail-run-failed-inspector-code--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-run-failed-inspector-code.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "reference_subject": "scene-ticket-detail-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-run-failed-inspector-links",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3937,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/2437b59c4bb17a01/b3fc454377a8cfc1/desktop--ticket-detail-run-failed-inspector-links--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-run-failed-inspector-links.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "reference_subject": "scene-ticket-detail-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-run-failed-inspector-properties",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.39520000000000005,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/2437b59c4bb17a01/b3fc454377a8cfc1/desktop--ticket-detail-run-failed-inspector-properties--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-run-failed-inspector-properties.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "reference_subject": "scene-ticket-detail-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-run-failed-inspector-related",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.395,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/2437b59c4bb17a01/b3fc454377a8cfc1/desktop--ticket-detail-run-failed-inspector-related--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-run-failed-inspector-related.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "reference_subject": "scene-ticket-detail-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-run-failed-inspector-relations",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.3937,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/2437b59c4bb17a01/b3fc454377a8cfc1/desktop--ticket-detail-run-failed-inspector-relations--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-run-failed-inspector-relations.png"
+    },
+    {
+      "story_id": "designbook-sections-my-work-scenes--ticket-detail-run-failed",
+      "reference_subject": "scene-ticket-detail-run-failed",
+      "reference_view": "desktop",
+      "reference_state": "default",
+      "actual_subject": "ticket-detail-run-failed-main",
+      "actual_view": "desktop",
+      "actual_state": "default",
+      "passed": false,
+      "diff_percent": 0.4347,
+      "severity": "critical",
+      "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-run-failed--default.png",
+      "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/2437b59c4bb17a01/b3fc454377a8cfc1/desktop--ticket-detail-run-failed-main--default.png",
+      "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-07-bakers-463-verify-states-compare/diff-ticket-detail-run-failed-main.png"
+    }
+  ]
+}

@@ -263,28 +263,6 @@ final class WorkspaceInvite {
   }
 
   /**
-   * Deletes one pending invitation of this group.
-   *
-   * The submitted id is untrusted. A matching workspace is the fence: the
-   * form already authorised `update` on `$group`, and a sequential id from
-   * another workspace must be a no-op.
-   */
-  public function revoke(ContentEntityInterface $group, int $id): void {
-    if ($id <= 0) {
-      return;
-    }
-    $invite = $this->entityTypeManager->getStorage('bb_invite')->load($id);
-    if (!$invite instanceof BbInvite) {
-      return;
-    }
-    $workspace = $invite->getWorkspace();
-    if ($workspace === NULL || (string) $workspace->id() !== (string) $group->id()) {
-      return;
-    }
-    $invite->delete();
-  }
-
-  /**
    * Pending invitations for this workspace.
    *
    * @return array<int, \Drupal\bb_core\Entity\BbInvite>

@@ -53,6 +53,12 @@ The web UI is not bound by this rule: a list row may carry its own actions (role
 Revoke, an operations menu), and its primary cell links to the entity's detail page where one
 exists. Members, invitations, API keys, billing accounts and ticket triggers have none.
 
+## A save reports through the messenger
+
+A web UI form reports its outcome only through the Drupal messenger and builds no messages place;
+what the user sees, where focus goes and what is heard per submit kind is the design system's
+[*Reporting a save*](../../web/themes/custom/bb_theme/designbook/design-system/action-pattern.md#reporting-a-save).
+
 ## Designbook owns the theme's artifacts
 
 Components, stories, scenes, entity mappings and design tokens go through the Designbook skills

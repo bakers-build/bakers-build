@@ -81,9 +81,8 @@ final class BbTicketTriggerForm extends ContentEntityForm {
     unset($form['created'], $form['changed']);
     if (!$this->isDialogRequest()) {
       // A page round trip: a boosted submit would swap the response instead
-      // of reloading it, and the shell places no messages region.
+      // of reloading it.
       $form['#attributes']['data-hx-boost'] = 'false';
-      $form['messages'] = ['#type' => 'status_messages', '#weight' => -1000];
     }
     $this->attachDialogHtmx($form);
     $form['#after_build'][] = '::attachTypeRefresh';

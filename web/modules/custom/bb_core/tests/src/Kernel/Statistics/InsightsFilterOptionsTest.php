@@ -229,6 +229,35 @@ final class InsightsFilterOptionsTest extends KernelTestBase {
   }
 
   /**
+   * A team offers its own projects and its people, counted in its projects.
+   */
+  public function testTeamOptionsAreTheTeamsScope(): void {
+    $crew = $this->team('Design crew');
+    $other = $this->team('Other crew');
+    $alice = $this->member('Alice');
+    $this->addMembership($crew, $alice, ['member']);
+    $bob = $this->member('Bob');
+    $carol = $this->account('Carol');
+    $atlas = $this->project('atlas', NULL, [$crew]);
+    $shared = $this->project('shared', NULL, [$crew, $other]);
+    $pfiff = $this->project('pfiff', NULL, [$other]);
+    $this->close($atlas, $alice, 2);
+    $this->close($shared, $carol, 1);
+    $this->close($pfiff, $bob, 5);
+    $this->close($atlas, NULL, 3);
+
+    self::assertSame([
+      ['value' => $atlas->uuid(), 'label' => 'atlas', 'count' => 5],
+      ['value' => $shared->uuid(), 'label' => 'shared', 'count' => 1],
+    ], $this->options()->projects($crew, []));
+    $entries = array_merge(...array_column($this->options()->people($crew, []), 'entries'));
+    self::assertSame(
+      [$alice->uuid() => 2, '_unassigned' => 3, $carol->uuid() => 1],
+      array_column($entries, 'count', 'value'),
+    );
+  }
+
+  /**
    * Creates a ticket, closed this month when asked.
    */
   private function ticket(BbProjectInterface $project, string $workflow, string $title, ?BbTicketInterface $parent, bool $closed = FALSE, ?UserInterface $assignee = NULL): BbTicketInterface {

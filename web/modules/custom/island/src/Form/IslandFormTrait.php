@@ -14,6 +14,7 @@ use Drupal\island\IslandRequestUrl;
 use Drupal\island\IslandResponder;
 use Drupal\island\IslandResponse;
 use Drupal\island\IslandViewAccessInterface;
+use Drupal\island\Plugin\Island\Messages;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -66,6 +67,9 @@ trait IslandFormTrait {
     // applyTo() overwrites #cache; the form names its page, so it varies by it.
     $form['#cache']['contexts'] = Cache::mergeContexts($form['#cache']['contexts'] ?? [], ['url.path', 'url.query_args']);
     $form['#attached']['library'][] = 'island/base';
+    // A refusal answers inside the swapped island; a confirmation goes to the
+    // page's place (IslandMessagesSubscriber).
+    $form['island_messages'] = Messages::errors();
   }
 
   /**

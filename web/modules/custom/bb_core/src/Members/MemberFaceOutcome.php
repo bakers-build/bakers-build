@@ -12,8 +12,8 @@ use Drupal\Core\StringTranslation\TranslationInterface;
 /**
  * Where a Members action leaves the user, and the parts that decide it.
  *
- * The members form marks its rebuilt face with `data-members-focus` (an
- * element id) and `data-members-announce`; `bb_core/members` applies them.
+ * The members form marks its rebuilt face with `data-island-focus` (an element
+ * id), which `island/base` applies; the result itself is a status message.
  * This class names those targets, builds the in-place removal confirmation
  * and the add options. Like the form, it names no entity type.
  */
@@ -56,17 +56,13 @@ final class MemberFaceOutcome {
   }
 
   /**
-   * The outcome attributes the `bb_core/members` behavior applies.
+   * The focus target the `island/base` behavior moves to after the swap.
    *
    * @return array<string, string>
-   *   The data attributes.
+   *   The data attribute.
    */
-  public static function attributes(string $focus, string $announce = '', string $priority = 'polite'): array {
-    return [
-      'data-members-focus' => $focus,
-      'data-members-announce' => $announce,
-      'data-members-announce-priority' => $priority,
-    ];
+  public static function attributes(string $focus): array {
+    return ['data-island-focus' => $focus];
   }
 
   /**
@@ -98,7 +94,7 @@ final class MemberFaceOutcome {
   }
 
   /**
-   * One member's display name, for an announcement.
+   * One member's display name, for a confirmation.
    */
   public function memberName(ContentEntityInterface $group, int $uid): string {
     $account = $this->membershipWriter->membershipOf($group, $uid)?->getOwner();

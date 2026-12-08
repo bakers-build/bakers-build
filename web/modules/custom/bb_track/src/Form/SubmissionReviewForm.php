@@ -62,7 +62,6 @@ final class SubmissionReviewForm extends FormBase implements TrustedCallbackInte
   public function buildForm(array $form, FormStateInterface $form_state, ?Submission $bb_track_submission = NULL): array {
     assert($bb_track_submission instanceof Submission);
     $form_state->set('submission_id', $bb_track_submission->id());
-    $form['messages'] = ['#type' => 'status_messages', '#weight' => -1000];
     $rows = $this->proposals->rows($bb_track_submission);
     // GET forms are not cached: carry the complete rendered snapshot on POST.
     $form['versions'] = [

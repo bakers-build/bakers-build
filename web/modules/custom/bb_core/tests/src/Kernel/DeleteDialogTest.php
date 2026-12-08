@@ -384,6 +384,11 @@ final class DeleteDialogTest extends KernelTestBase {
     $response = $this->confirmInDialog($invite);
 
     self::assertNull($this->reload($invite), 'the invitation is revoked');
+    self::assertSame(
+      ['Revoked the invitation for invitee@example.com.'],
+      array_map('strval', $this->container->get('messenger')->messagesByType('status')),
+      'confirmed in the page\'s messages place',
+    );
     self::assertFalse($response->headers->has('HX-Location'), 'no page load');
     self::assertSame('closest [data-dialog]', $response->headers->get('HX-Retarget'));
     self::assertSame('delete', $response->headers->get('HX-Reswap'));
