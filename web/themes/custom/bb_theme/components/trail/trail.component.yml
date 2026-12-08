@@ -9,8 +9,8 @@ description: >-
   a `tone` leads its title with that tone's dot, a step with a `url` links its
   title. The ticket's Runs overview draws its newest runs with it, led by an
   untoned "+3 earlier" step. The title carries the state in words, so the dot
-  never carries meaning alone. The caller orders and shortens the steps; the
-  row wraps when it cannot fit.
+  never carries meaning alone. The caller orders and shortens the steps; the row
+  wraps when it cannot fit.
 provider: bb_theme
 props:
   type: object
@@ -49,7 +49,14 @@ props:
           url:
             type: string
             title: Target
+          icon:
+            type: string
+            title: Icon
+            description: >-
+              An icon before the title instead of the tone dot, e.g. `check` for
+              a done step. Wins over `tone`.
         required:
           - title
   required:
     - items
+  additionalProperties: false
