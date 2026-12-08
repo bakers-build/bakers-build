@@ -208,7 +208,7 @@ const headlineContent = (
   const many = tabs.length > 1;
   return column(
     id,
-    { width: '100%', flexGrow: 1, flexShrink: 1, marginTop: 1 },
+    { width: '100%', flexGrow: 1, flexShrink: 1 },
     h(
       BoxRenderable,
       {
@@ -491,36 +491,22 @@ const addonsCard = (
   });
 };
 
-/**
- * ONE tree for both widths: side by side at 100 columns and wider, stacked
- * below. Only layout props differ between the two, so a resize across the
- * breakpoint patches them instead of rebuilding nodes that keep their row ids.
- */
-const zoneHeading = (id: string, title: string): VNode =>
-  paragraphNode({
-    id,
-    runs: [plainRun(title, BOLD)],
-    fg: FOREGROUND_HIGHLIGHT,
-    width: '100%',
-    flexShrink: 0,
-  });
-
 /** One canvas zone: its entries, or the Documents tabs. */
 const zone = (
   id: string,
   item: TicketZone,
   props: TicketContentProps,
 ): VNode[] => {
+  // The same headline as every other zone; its tabs carry the selection.
   if (item.title === 'Documents')
     return item.entries.length === 0
       ? []
       : [
-          zoneHeading(`${id}-heading`, 'Documents'),
-          column(
-            `${id}-pane`,
-            { width: '100%', flexShrink: 0, paddingBottom: 1 },
-            documentPane(`${id}-tabs`, item.entries, props),
-          ),
+          HeadlineMarkdown({
+            id,
+            headline: 'Documents',
+            children: [documentPane(`${id}-tabs`, item.entries, props)],
+          }),
         ];
   return zoneEntries(id, item.entries, props);
 };

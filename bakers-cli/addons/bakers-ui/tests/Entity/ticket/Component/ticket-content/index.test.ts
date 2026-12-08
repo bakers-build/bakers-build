@@ -186,3 +186,26 @@ it('shows an expanded document tab whole, with a less row a click closes', () =>
   pressLeft(nodeWithText(tree, '… less'));
   expect(toggled).toEqual(['document:plan']);
 });
+
+it('draws the Documents heading like the other zone headlines', () => {
+  const tree = planTree(false, []);
+  const look = (id: string) => {
+    const props = nodeById(tree, id)?.props as
+      | {
+          fg?: unknown;
+          content?: { chunks: readonly { text: string; attributes?: number }[] };
+        }
+      | undefined;
+    return {
+      fg: props?.fg,
+      text: props?.content?.chunks.map((chunk) => chunk.text).join(''),
+      attributes: props?.content?.chunks.map((chunk) => chunk.attributes ?? 0),
+    };
+  };
+  const description = look(`${ticketContentRowId('section:Description')}-text`);
+  const documents = look('ticket-content-overview-zone-documents-headline-text');
+  expect(description.text).toBe('* Description');
+  expect(documents.text).toBe('* Documents');
+  expect(documents.fg).toBe(description.fg);
+  expect(documents.attributes).toEqual(description.attributes);
+});
