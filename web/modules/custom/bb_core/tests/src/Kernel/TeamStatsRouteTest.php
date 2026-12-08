@@ -8,6 +8,7 @@ use Drupal\bb_core\Controller\BbStatsController;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\Core\Render\Element;
 use Drupal\Core\Routing\RouteMatch;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_core\Kernel\Statistics\InsightsFixtureTrait;
@@ -191,6 +192,8 @@ final class TeamStatsRouteTest extends KernelTestBase {
     self::assertTrue($this->access($this->lead())->isAllowed());
     self::assertTrue($this->access($contributor)->isAllowed());
     $build = $this->page($this->crew, [], $contributor);
+    // Core's zone slot refuses a body holding an empty child.
+    self::assertTrue(Element::isRenderArray($build), 'The body is a valid slot value.');
     self::assertSame([], $this->components($build, 'bb_theme:stat-tile'));
     self::assertStringContainsString('There are no statistics to show here.', json_encode($build, JSON_THROW_ON_ERROR));
     // No figure, so no filter or period either: their counts are figures too.
@@ -209,6 +212,7 @@ final class TeamStatsRouteTest extends KernelTestBase {
     $empty = $this->team('Empty crew');
     foreach ([$empty, $this->crew] as $team) {
       $build = $this->page($team, []);
+      self::assertTrue(Element::isRenderArray($build), 'The body is a valid slot value.');
       self::assertSame([], $this->components($build, 'bb_theme:stat-tile'));
       $zones = $this->components($build, 'bb_theme:zone');
       $headings = array_map(static fn(array $zone): string => (string) ($zone['#slots']['heading']['#plain_text'] ?? ''), $zones);
