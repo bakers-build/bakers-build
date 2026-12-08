@@ -194,9 +194,9 @@ To send through Gmail from an address on a second domain:
   for that domain there; DMARC is recommended.
 
 Outlook may still file mail sent through Gmail as junk although SPF, DKIM and DMARC pass,
-whichever Gmail route sends it (user account or Workspace SMTP relay). If invitations reach
-Outlook or Microsoft 365 recipients only in junk, send through a transactional provider such as
-[Brevo](#brevo) instead.
+whichever Gmail route sends it (user account or Workspace SMTP relay). A transactional provider
+such as [Brevo](#brevo) is the alternative. Mail from a recently registered domain can still land
+in junk there until the domain has a sending history.
 
 ### Brevo
 
