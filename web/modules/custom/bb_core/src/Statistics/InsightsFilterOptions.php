@@ -85,7 +85,10 @@ final class InsightsFilterOptions {
     $byProject = ['type' => 'dimension', 'dimension' => 'project'];
     $result = $this->closed($scope, $filters, $byProject + ($user ? [] : ['fill' => TRUE]), []);
     $categories = $scope instanceof BbTeamInterface
-      ? array_map(static fn(BbProjectInterface $project): array => ['key' => (string) $project->uuid(), 'label' => (string) $project->label()], $scope->getProjects())
+      ? array_map(static fn(BbProjectInterface $project): array => [
+        'key' => (string) $project->uuid(),
+        'label' => (string) $project->label(),
+      ], $scope->getProjects())
       : $result?->getCategories() ?? [];
     $entries = [];
     foreach ($categories as $category) {

@@ -21,8 +21,8 @@ use Symfony\Component\Routing\RouteCollection;
  *
  * The route names are a contract: tests and `bb_core.links.task.yml`
  * address them by name. Members (an `og_membership` query plus add form) and
- * Stats (the Insights page for the team's projects) cannot be view modes, so they keep a
- * `_controller`.
+ * Stats (the Insights page for the team's projects) cannot be view modes,
+ * so they keep a `_controller`.
  */
 final class BbTeamRouteProvider extends AdminHtmlRouteProvider {
 

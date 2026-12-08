@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Statistics;
 
 use Drupal\Component\Datetime\TimeInterface;
-use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
@@ -80,8 +79,17 @@ final class InsightsPage {
     $figureFilters = $filters + ($team ? ['team' => [(string) $scope->uuid()]] : []);
     $now = $this->time->getRequestTime();
     $period = $this->options->period($scope, $filters);
-    $build = [
+    // A viewer without figures (a non-lead on a team tab) gets the renderer's
+    // notice; no figure is left to accept a filter.
+    $shownFilters = $this->discovery->discover($contexts, $account) === [] ? [] : $figureFilters;
+    $options = ['controls' => FALSE, 'layout' => 'insights'];
+    return [
       '#type' => 'container',
+      '#cache' => [
+        'max-age' => 0,
+        'contexts' => ['user.permissions', 'url.query_args'],
+        'tags' => $scope->getCacheTags(),
+      ],
       '#attributes' => ['data-bakers-tab-body' => $project || $team ? 'stats' : 'insights'],
       'controls' => $this->controls($scope, $period, $filters),
       'content' => [
@@ -90,18 +98,10 @@ final class InsightsPage {
         // rather than restoring markup Alpine has already processed.
         '#attributes' => ['id' => InsightsFilterForm::FIGURES_ID, 'data-hx-history' => 'false'],
         'figures' => $this->closedTickets($contexts, $figureFilters, $now) > 0
-          // A viewer without figures (a non-lead on a team tab) gets the
-          // renderer's notice; no figure is left to accept a filter.
-          ? $this->renderer->build($contexts, $account, $this->discovery->discover($contexts, $account) === [] ? [] : $figureFilters, ['controls' => FALSE, 'layout' => 'insights'])
+          ? $this->renderer->build($contexts, $account, $shownFilters, $options)
           : $this->empty($scope, $period),
       ],
     ];
-    (new CacheableMetadata())
-      ->setCacheMaxAge(0)
-      ->addCacheContexts(['user.permissions', 'url.query_args'])
-      ->addCacheableDependency($scope)
-      ->applyTo($build);
-    return $build;
   }
 
   /**
@@ -117,16 +117,9 @@ final class InsightsPage {
    */
   public function filters(Request $request, BbWorkspaceInterface|BbTeamInterface|BbProjectInterface $scope): array {
     $filters = [];
-    $teamProjects = $scope instanceof BbTeamInterface
-      ? array_map(static fn(BbProjectInterface $project): string => (string) $project->uuid(), $scope->getProjects())
-      : NULL;
     foreach ($request->query->all('filter') as $key => $value) {
       if (in_array($key, self::entityFilters($scope), TRUE) && is_array($value)) {
-        $uuids = array_map('strval', array_filter($value, 'is_scalar'));
-        $accepted = $this->filterResolver->accepted($key, $uuids, $scope instanceof BbProjectInterface ? $scope : $this->workspaceOf($scope));
-        if ($key === 'project' && $teamProjects !== NULL) {
-          $accepted = array_values(array_intersect($accepted, $teamProjects));
-        }
+        $accepted = $this->accepted($key, array_map('strval', array_filter($value, 'is_scalar')), $scope);
         $filters[$key] = $key === 'epic' ? array_slice($accepted, 0, 1) : $accepted;
       }
       elseif (in_array($key, ['period', ...PeriodResolver::COMPANIONS], TRUE) && is_scalar($value)) {
@@ -151,13 +144,39 @@ final class InsightsPage {
   }
 
   /**
+   * The UUIDs of one entity filter the scope accepts.
+   *
+   * A team accepts what its workspace accepts, projects only its own.
+   *
+   * @param string $key
+   *   The filter key.
+   * @param array<int, string> $uuids
+   *   The requested UUIDs.
+   * @param \Drupal\bb_core\Entity\BbWorkspaceInterface|\Drupal\bb_core\Entity\BbTeamInterface|\Drupal\bb_core\Entity\BbProjectInterface $scope
+   *   The workspace, team or project.
+   *
+   * @return list<string>
+   *   The accepted UUIDs.
+   */
+  private function accepted(string $key, array $uuids, BbWorkspaceInterface|BbTeamInterface|BbProjectInterface $scope): array {
+    if ($scope instanceof BbProjectInterface) {
+      return $this->filterResolver->accepted($key, $uuids, $scope);
+    }
+    $accepted = $this->filterResolver->accepted($key, $uuids, $this->workspaceOf($scope));
+    if ($key !== 'project' || !$scope instanceof BbTeamInterface) {
+      return $accepted;
+    }
+    $own = array_map(static fn(BbProjectInterface $project): string => (string) $project->uuid(), $scope->getProjects());
+    return array_values(array_intersect($accepted, $own));
+  }
+
+  /**
    * The workspace whose figures the page shows: the scope or the team's.
    */
   private function workspaceOf(BbWorkspaceInterface|BbTeamInterface $scope): BbWorkspaceInterface {
     $workspace = $scope instanceof BbTeamInterface ? $scope->get('workspace_id')->entity : $scope;
-    if (!$workspace instanceof BbWorkspaceInterface) {
-      throw new \LogicException('A team always belongs to a workspace.');
-    }
+    // A team's workspace_id is required.
+    assert($workspace instanceof BbWorkspaceInterface);
     return $workspace;
   }
 

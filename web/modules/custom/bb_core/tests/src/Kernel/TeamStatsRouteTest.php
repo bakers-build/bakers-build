@@ -148,7 +148,12 @@ final class TeamStatsRouteTest extends KernelTestBase {
 
     // Another team or the other team's project in the address is dropped.
     $team = $this->path($this->crew);
-    $foreign = $this->page($this->crew, ['filter' => ['team' => [$this->other->uuid()], 'project' => [$this->pfiff->uuid()]]]);
+    $foreign = $this->page($this->crew, [
+      'filter' => [
+        'team' => [$this->other->uuid()],
+        'project' => [$this->pfiff->uuid()],
+      ],
+    ]);
     self::assertSame(['Project · All', 'Person · All'], $this->pickerLabels($foreign));
     foreach (['bb_theme:stat-tile', 'bb_theme:flow-chart'] as $figure) {
       self::assertSame($this->components($build, $figure), $this->components($foreign, $figure), $figure);
@@ -165,7 +170,14 @@ final class TeamStatsRouteTest extends KernelTestBase {
     $attributes = $picked['controls']['#slots']['content']['bar']['#slots']['controls']['#attributes'];
     self::assertSame($team, $attributes['data-hx-get']);
     self::assertSame(
-      ['#insights-filter-project', '#insights-filter-user', '#insights-period', '#insights-clear', '#insights-chips', '#insights-filters-opener'],
+      [
+        '#insights-filter-project',
+        '#insights-filter-user',
+        '#insights-period',
+        '#insights-clear',
+        '#insights-chips',
+        '#insights-filters-opener',
+      ],
       explode(',', $attributes['data-hx-select-oob']),
     );
   }
@@ -212,7 +224,8 @@ final class TeamStatsRouteTest extends KernelTestBase {
   private function closeTickets(): void {
     $alice = $this->member($this->north, 'Alice', ['member']);
     $this->addMembership($this->crew, $alice, ['member']);
-    foreach ([[$this->atlas, 2, $alice], [$this->shared, 1, NULL], [$this->pfiff, 5, NULL]] as [$project, $count, $assignee]) {
+    $closed = [[$this->atlas, 2, $alice], [$this->shared, 1, NULL], [$this->pfiff, 5, NULL]];
+    foreach ($closed as [$project, $count, $assignee]) {
       for ($i = 0; $i < $count; $i++) {
         $now = $this->container->get('datetime.time')->getRequestTime();
         $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
@@ -245,7 +258,9 @@ final class TeamStatsRouteTest extends KernelTestBase {
     $this->setCurrentUser($account ?? $this->lead());
     $route = $this->container->get('router.route_provider')->getRouteByName(self::ROUTE);
     $request = $this->request($this->path($team), $query);
-    $match = new RouteMatch(self::ROUTE, $route, ['bb_workspace' => $this->north, 'bb_team' => $team], ['bb_workspace' => 'north', 'bb_team' => (string) $team->id()]);
+    $parameters = ['bb_workspace' => $this->north, 'bb_team' => $team];
+    $raw = ['bb_workspace' => 'north', 'bb_team' => (string) $team->id()];
+    $match = new RouteMatch(self::ROUTE, $route, $parameters, $raw);
     // The page body inside its canvas › zone frame.
     return BbStatsController::create($this->container)->teamStats($match, $request)['#slots']['main']['#slots']['content'];
   }
@@ -366,7 +381,8 @@ final class TeamStatsRouteTest extends KernelTestBase {
    * Creates a workspace with a slug.
    */
   private function workspace(string $name, string $slug): BbWorkspaceInterface {
-    $workspace = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->create(['name' => $name, 'slug' => $slug]);
+    $workspace = $this->container->get('entity_type.manager')->getStorage('bb_workspace')
+      ->create(['name' => $name, 'slug' => $slug]);
     self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
     $workspace->save();
     return $workspace;
@@ -376,7 +392,8 @@ final class TeamStatsRouteTest extends KernelTestBase {
    * Creates a team in the north workspace.
    */
   private function team(string $name): BbTeamInterface {
-    $team = $this->container->get('entity_type.manager')->getStorage('bb_team')->create(['name' => $name, 'workspace_id' => $this->north->id()]);
+    $team = $this->container->get('entity_type.manager')->getStorage('bb_team')
+      ->create(['name' => $name, 'workspace_id' => $this->north->id()]);
     self::assertInstanceOf(BbTeamInterface::class, $team);
     $team->save();
     return $team;

@@ -30,6 +30,8 @@ Feature: Team viewers read the Insights of a team
     When I tick "bakers.build Platform" in the filter
     Then the address carries "filter[project][]="
     And the filter "Project" reads "bakers.build Platform"
+    When I reload the page
+    Then the filter "Project" reads "bakers.build Platform"
     When I follow "Clear filters"
     Then the filter "Project" reads "All"
     And the page shows "Throughput"
