@@ -154,3 +154,397 @@ display:
         - route
         - url
       tags: {  }
+  runs:
+    id: runs
+    display_title: 'Runs tab'
+    display_plugin: page
+    position: 2
+    display_options:
+      title: 'Runs'
+      pager:
+        type: none
+        options:
+          offset: 0
+      cache:
+        type: none
+        options: {  }
+      arguments:
+        workspace:
+          id: workspace
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Workspace route segment'
+          plugin_id: 'null'
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
+        ticket:
+          id: ticket
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Ticket route segment'
+          plugin_id: 'null'
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
+        ticket_id:
+          id: ticket_id
+          table: bb_run
+          field: ticket_id
+          relationship: none
+          group_type: group
+          admin_label: Ticket
+          entity_type: bb_run
+          entity_field: ticket_id
+          plugin_id: entity_target_id
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: true
+          title: '{{ arguments.ticket_id }}'
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: bb_ticket
+            field: ''
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          break_phrase: false
+          not: false
+          target_entity_type_id: bb_ticket
+      sorts:
+        bb_order:
+          id: bb_order
+          table: bb_run
+          field: bb_order
+          relationship: none
+          group_type: group
+          admin_label: ''
+          plugin_id: bb_order
+          order: DESC
+          expose:
+            label: ''
+            field_identifier: bb_order
+          exposed: false
+          granularity: second
+        id:
+          id: id
+          table: bb_run
+          field: id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_run
+          entity_field: id
+          plugin_id: standard
+          order: DESC
+          expose:
+            label: ''
+            field_identifier: id
+          exposed: false
+      filters:
+        bb_segment:
+          id: bb_segment
+          table: bb_run
+          field: bb_segment
+          relationship: none
+          group_type: group
+          admin_label: ''
+          plugin_id: bb_segment
+          operator: '='
+          value: ''
+          group: 1
+          exposed: true
+          expose:
+            operator_id: ''
+            label: 'Run status'
+            description: ''
+            use_operator: false
+            operator: ''
+            operator_limit_selection: false
+            operator_list: {  }
+            identifier: status
+            required: false
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: authenticated
+          is_grouped: false
+          group_info:
+            label: ''
+            description: ''
+            identifier: ''
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {  }
+            group_items: {  }
+          positions:
+            -
+              key: running
+              label: Running
+              values:
+                - claimed
+                - running
+            -
+              key: failed
+              label: Failed
+              values:
+                - failed
+            -
+              key: done
+              label: Done
+              values:
+                - done
+          order_menu: true
+          label: 'Run filter'
+      filter_groups:
+        operator: AND
+        groups:
+          1: AND
+      fields:
+        state_at_start:
+          id: state_at_start
+          table: bb_run
+          field: state_at_start
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_run
+          entity_field: state_at_start
+          plugin_id: field
+          label: 'Step'
+          exclude: false
+          type: bb_run_step
+          settings: {  }
+        conductor_id:
+          id: conductor_id
+          table: bb_run
+          field: conductor_id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_run
+          entity_field: conductor_id
+          plugin_id: field
+          label: 'Runner'
+          exclude: false
+          type: entity_reference_label
+          settings: { link: false }
+        state:
+          id: state
+          table: bb_run
+          field: state
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_run
+          entity_field: state
+          plugin_id: field
+          label: 'Status'
+          exclude: false
+          type: bb_run_state_badge
+          settings: {  }
+        started_at:
+          id: started_at
+          table: bb_run
+          field: started_at
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_run
+          entity_field: started_at
+          plugin_id: field
+          label: 'Started'
+          exclude: false
+          type: bb_time
+          settings: { date_only: false, day: false }
+        duration_s:
+          id: duration_s
+          table: bb_run
+          field: duration_s
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_run
+          entity_field: duration_s
+          plugin_id: field
+          label: 'Duration'
+          exclude: false
+          type: bb_integer_unit
+          settings: { unit: '', format: duration }
+        tokens:
+          id: tokens
+          table: bb_run
+          field: tokens
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_run
+          entity_field: tokens
+          plugin_id: field
+          label: 'Tokens'
+          exclude: false
+          type: bb_integer_unit
+          settings: { unit: '', format: abbreviated }
+        bb_run_action:
+          id: bb_run_action
+          table: bb_run
+          field: bb_run_action
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_run
+          plugin_id: bb_run_action
+          label: ''
+          exclude: false
+          text: ''
+          output_url_as_text: false
+          absolute: false
+      style:
+        type: table
+        options:
+          grouping: {  }
+          class: ''
+          row_class: ''
+          default_row_class: false
+          columns:
+            state_at_start: state_at_start
+            conductor_id: state_at_start
+            state: state
+            started_at: started_at
+            duration_s: duration_s
+            tokens: tokens
+            bb_run_action: bb_run_action
+          default: '-'
+          info:
+            state_at_start:
+              sortable: false
+              default_sort_order: asc
+              align: ''
+              separator: ''
+              empty_column: false
+              responsive: ''
+            duration_s:
+              sortable: false
+              default_sort_order: asc
+              align: views-align-right
+              separator: ''
+              empty_column: false
+              responsive: ''
+            tokens:
+              sortable: false
+              default_sort_order: asc
+              align: views-align-right
+              separator: ''
+              empty_column: false
+              responsive: ''
+          override: true
+          sticky: false
+          summary: ''
+          empty_table: false
+          caption: ''
+          description: ''
+      row:
+        type: fields
+        options: {  }
+      defaults:
+        title: false
+        pager: false
+        cache: false
+        arguments: false
+        sorts: false
+        filters: false
+        filter_groups: false
+        fields: false
+        style: false
+        row: false
+      path: _workspace/%bb_workspace/ticket/%bb_ticket/runs
+      display_description: "The ticket's runs tab."
+      display_extenders:
+        display_builder:
+          profile: default
+          sources:
+            -
+              source_id: component
+              source:
+                component:
+                  component_id: 'bb_theme:canvas'
+                  variant_id: null
+                  props: {  }
+                  slots:
+                    main:
+                      sources:
+                        -
+                          source_id: view_exposed
+                          source: {  }
+                          node_id: ticket_runs_runs_exposed
+                        -
+                          source_id: view_rows
+                          source: {  }
+                          node_id: ticket_runs_runs_rows
+                    inspector:
+                      sources:
+                        -
+                          source_id: bb_route_ticket_view
+                          source:
+                            view_mode: inspector
+                          node_id: ticket_runs_runs_inspector
+              node_id: ticket_runs_runs_canvas
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - route
+        - url
+      tags: {  }

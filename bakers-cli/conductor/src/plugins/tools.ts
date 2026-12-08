@@ -40,6 +40,7 @@ export type ToolInput = Omit<MessageInput, 'properties'> & {
     string,
     | MessageInput['properties'][string]
     | { type: 'array'; items: { type: 'string' }; description?: string }
+    | { type: 'object'; description?: string }
   >;
 };
 
@@ -226,17 +227,6 @@ export function provisionTools(
           : [],
       )
       .join('');
-  // What a host script needs instead of asking Git in a workspace without one.
-  const envFor = (worktreePath: string) => ({
-    BAKERS_WORKTREE_PATH: worktreePath,
-    BAKERS_RUNTIME_ISOLATES: (
-      typeof options.isolates === 'function'
-        ? options.isolates(worktreePath)
-        : options.isolates
-    )
-      ? '1'
-      : '0',
-  });
   const where = (worktreePath: string, command: string) =>
     options.hostCommand?.(worktreePath, command) ?? command;
   const report = ({ exitCode, output }: ShellResult) => {
@@ -264,7 +254,7 @@ export function provisionTools(
         await runs.run(
           req.worktreePath,
           where(req.worktreePath, commandFor(req.args.profile)),
-          envFor(req.worktreePath),
+          envFor(req.worktreePath, options.isolates),
         ),
       );
   }
@@ -298,7 +288,7 @@ export function provisionTools(
             req.worktreePath,
             req.signal,
             PROVISION_TIMEOUT_MS,
-            envFor(req.worktreePath),
+            envFor(req.worktreePath, options.isolates),
             [],
           ),
         );
@@ -309,7 +299,7 @@ export function provisionTools(
           req.worktreePath,
           req.signal,
           PROVISION_TIMEOUT_MS,
-          envFor(req.worktreePath),
+          envFor(req.worktreePath, options.isolates),
           args,
         ),
       );
@@ -324,11 +314,28 @@ export function provisionTools(
   ];
 }
 
+/** What a host script needs instead of asking Git in a workspace without one. */
+export function envFor(
+  worktreePath: string,
+  isolates: ProvisionOptions['isolates'],
+): Record<string, string> {
+  return {
+    BAKERS_WORKTREE_PATH: worktreePath,
+    BAKERS_RUNTIME_ISOLATES: (
+      typeof isolates === 'function'
+        ? isolates(worktreePath)
+        : isolates
+    )
+      ? '1'
+      : '0',
+  };
+}
+
 /**
  * `sh -c` with stdout and stderr interleaved, the tail kept. Its own process
  * group, killed whole at the timeout or abort, so no child outlives it.
  */
-function shell(
+export function shell(
   command: string,
   cwd: string,
   signal: AbortSignal,

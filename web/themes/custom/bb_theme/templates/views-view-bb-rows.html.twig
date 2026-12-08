@@ -4,11 +4,14 @@
    `bb_theme:list-item`), so the row's look lives on the entity and this file
    only hands the rows over. It emits no markup of its own. With `list` off,
    rows that are no list items (events, comments, run teasers) stay bare.
+   A grouped set (a `title`, such as the day of a timeline) sits in a ruled
+   `bb_theme:zone` under that heading.
 
    @see \Drupal\bb_core\Plugin\views\style\BbRows
 #}
-{% if options.list ?? true %}
-  {{ include('bb_theme:list', { rows: rows }, with_context = false) }}
+{% set bb_rows = (options.list ?? true) ? include('bb_theme:list', { rows: rows }, with_context = false) : rows %}
+{% if title is not empty %}
+  {{ include('bb_theme:zone', { inset: 'none', gap: 'md', columns: 1, rule: true, heading: title, content: bb_rows }, with_context = false) }}
 {% else %}
-  {{ rows }}
+  {{ bb_rows }}
 {% endif %}

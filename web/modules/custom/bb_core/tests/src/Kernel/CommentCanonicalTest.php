@@ -202,11 +202,12 @@ final class CommentCanonicalTest extends KernelTestBase {
   }
 
   /**
-   * Teaser canonical link stays in this tab so the shell can swap the page.
+   * The teaser entry links to the comment in this tab, with no Delete.
    */
   public function testTeaserCanonicalLinkStaysOnThisPage(): void {
     $html = $this->renderMode('teaser');
-    self::assertStringContainsString('Open summary comment', $html);
+    self::assertStringContainsString('aria-label="Open summary comment"', $html);
+    self::assertStringNotContainsString('Delete', $html);
     self::assertStringContainsString($this->comment->toUrl()->toString(), $html);
     self::assertStringNotContainsString('target="_blank"', $html);
     self::assertStringNotContainsString('opens in a new tab', $html);
@@ -215,14 +216,18 @@ final class CommentCanonicalTest extends KernelTestBase {
   }
 
   /**
-   * A summary teaser clamps its body to two lines with Show more.
+   * The summary band clamps a summary to two lines; a teaser shows it whole.
    *
-   * It heads the ticket's summary band, which must stay compact.
+   * The band heads the run page and must stay compact; a list of comments
+   * shows every kind alike.
    */
-  public function testSummaryTeaserClampsToTwoLines(): void {
+  public function testSummaryBandClampsToTwoLines(): void {
     // Prose: a body with a table is never clamped.
     $this->comment->set('body', ['value' => 'Component scaffolding is in place.', 'format' => 'bb_rich'])->save();
-    $html = $this->renderMode('teaser');
+    $teaser = $this->renderMode('teaser');
+    self::assertStringNotContainsString("'line-clamp-2'", $teaser);
+    self::assertStringNotContainsString('lg:flex-row lg:items-baseline', $teaser);
+    $html = $this->renderMode('summary_band');
     self::assertStringContainsString("'line-clamp-2'", $html);
     self::assertStringContainsString('Show more', $html);
     // The lead sits beside the two lines from lg up.
@@ -353,6 +358,8 @@ final class CommentCanonicalTest extends KernelTestBase {
       'core.entity_view_mode.bb_comment.teaser' => $module . '/config/optional',
       'core.entity_view_display.bb_comment.bb_comment.full' => $recipe,
       'core.entity_view_display.bb_comment.bb_comment.teaser' => $recipe,
+      'core.entity_view_mode.bb_comment.summary_band' => $module . '/config/optional',
+      'core.entity_view_display.bb_comment.bb_comment.summary_band' => $recipe,
     ] as $name => $directory) {
       $this->writeShippedConfig($target, $directory, $name);
     }

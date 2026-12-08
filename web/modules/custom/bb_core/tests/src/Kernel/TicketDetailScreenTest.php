@@ -1479,18 +1479,21 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The screen renders NO tab row.
+   * The screen leads its tab row with Overview, then Comments and Runs.
    *
    * Measured on the render path rather than on the handler list: the row is
    * drawn by `local_tasks_block` from whatever the local-task manager answers
-   * for this route, so "no tasks on this route" is the statement that makes the
-   * block render nothing.
+   * for this route. Activity is bb_activity's tab and that module is off here.
    */
-  public function testTheScreenHasNoTabRow(): void {
+  public function testTheScreenHasTheTicketTabRow(): void {
     self::assertSame(
-      [],
+      [
+        'entity.bb_ticket.canonical',
+        'view.ticket_comments.comments',
+        'view.ticket_runs.runs',
+      ],
       $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]),
-      'The ticket screen has one face, so it shows no tab row.',
+      'The ticket screen leads with Overview, then Comments and Runs.',
     );
   }
 

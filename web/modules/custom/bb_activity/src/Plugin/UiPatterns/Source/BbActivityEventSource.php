@@ -78,10 +78,12 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
   /**
    * {@inheritdoc}
    *
-   * `compact` asks for the one-line row the project Overview lists.
+   * `compact` asks for the one-line row the project Overview lists;
+   * `in_ticket` drops the ticket, which the page already names, and shows the
+   * clock time beneath a day heading.
    */
   public function defaultSettings(): array {
-    return ['compact' => FALSE] + parent::defaultSettings();
+    return ['compact' => FALSE, 'in_ticket' => FALSE] + parent::defaultSettings();
   }
 
   /**
@@ -105,7 +107,7 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
       'tag' => $line['tag'],
       'statement' => $line['statement'],
       'detail' => $line['detail'] ?? '',
-    ] + $this->when($activity, $cache) + $this->ticket($activity, $cache) + $this->runProps($activity, $line, $run, $cache);
+    ] + $this->when($activity, $cache) + ($this->getSetting('in_ticket') ? [] : $this->ticket($activity, $cache)) + $this->runProps($activity, $line, $run, $cache);
     if ($this->getSetting('compact')) {
       $props['compact'] = TRUE;
     }
@@ -314,7 +316,7 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
     if ($timestamp <= 0) {
       return [];
     }
-    $time = $this->date->time($timestamp);
+    $time = $this->getSetting('in_ticket') ? $this->date->clock($timestamp) : $this->date->time($timestamp);
     if (isset($time['#cache']['max-age'])) {
       $cache->mergeCacheMaxAge($time['#cache']['max-age']);
     }

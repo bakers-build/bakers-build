@@ -2227,12 +2227,12 @@ describe('protected paths and host commands', () => {
     ).rejects.toThrow(/hooks\.provision_up\.up/);
   });
 
-  it('accepts host commands that start in a protected path and serves provision_exec', async () => {
+  it('accepts host commands that start in a protected path and serves provision_exec and link', async () => {
     const config = await load(
-      `runtime: { read_only: ['.ddev'] }, hooks: { before_run: 'bash .bakers/scripts/deps.sh', provision_up: { deps: 'bash .bakers/provision.sh deps' }, provision_exec: { drush: 'bash .ddev/exec.sh drush' } },`,
+      `runtime: { read_only: ['.ddev'] }, hooks: { before_run: 'bash .bakers/scripts/deps.sh', provision_up: { deps: 'bash .bakers/provision.sh deps' }, provision_exec: { drush: 'bash .ddev/exec.sh drush' }, links: { login: { command: 'bash .bakers/provision.sh link login', description: 'Login' } } },`,
     );
     expect(config.tools?.list().map((tool) => tool.name)).toEqual(
-      expect.arrayContaining(['provision_up', 'provision_exec']),
+      expect.arrayContaining(['provision_up', 'provision_exec', 'link']),
     );
   });
 

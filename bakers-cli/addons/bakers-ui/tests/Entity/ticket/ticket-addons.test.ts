@@ -156,6 +156,23 @@ describe('addon read model helpers', () => {
     expect(fields[2]?.options?.map((o) => o.id)).toEqual(['yes', 'no']);
   });
 
+  it('labels select options with enumLabels, raw value as fallback', () => {
+    const [field] = formFields({
+      type: 'object',
+      properties: {
+        user: {
+          type: 'string',
+          enum: ['a', 'b'],
+          enumLabels: { a: 'Alice' },
+        },
+      },
+    });
+    expect(field?.options).toEqual([
+      { id: 'a', label: 'Alice' },
+      { id: 'b', label: 'b' },
+    ]);
+  });
+
   it('types the payload and names invalid fields', () => {
     expect(payloadFrom(portInput, { port: '443' })).toEqual({
       payload: { port: 443 },

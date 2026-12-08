@@ -1,0 +1,31 @@
+{
+  "role": "actual",
+  "source": {
+    "kind": "website",
+    "identity": "http://localhost/bakers/ticket/bb-142/activity",
+    "revision": null
+  },
+  "elements": [
+    {
+      "id": "live-ticket-detail-activity",
+      "locator": {
+        "kind": "css",
+        "value": "body"
+      },
+      "states": [
+        {
+          "name": "default",
+          "session": "north-lead"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1601
+        }
+      ]
+    }
+  ],
+  "assets_dir": "assets"
+}
