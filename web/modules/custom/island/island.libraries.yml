@@ -8,6 +8,9 @@ base:
     js/island.behaviors.js: {}
     # Subscribed islands re-render on an event announced in HX-Trigger.
     js/island.events.js: {}
+    # Focus after a swap and a failed save, for every island, dialog and
+    # in-place form.
+    js/island.outcome.js: {}
   dependencies:
     - core/drupal
     - core/drupal.htmx

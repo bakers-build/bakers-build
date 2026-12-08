@@ -12,6 +12,7 @@ use Drupal\island\IslandPluginManagerInterface;
 use Drupal\island\IslandResponder;
 use Drupal\island\IslandResponse;
 use Drupal\island\IslandViewAccessInterface;
+use Drupal\island\Plugin\Island\Messages;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -59,6 +60,9 @@ trait IslandFormTrait {
       ->swap('outerHTML')
       ->applyTo($form);
     $form['#attached']['library'][] = 'island/base';
+    // A refusal answers inside the swapped island; a confirmation goes to the
+    // page's place (IslandMessagesSubscriber).
+    $form['island_messages'] = Messages::errors();
   }
 
   /**

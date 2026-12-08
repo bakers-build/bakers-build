@@ -201,15 +201,14 @@ class BbContentEntityDeleteForm extends ContentEntityDeleteForm {
       parent::submitForm($form, $form_state);
       return;
     }
-    // The Members screen shows the result itself, after its list refreshed.
+    // The Members screen refreshes its list in place instead of a page load.
     $this->getEntity()->delete();
-    // Plain text: the result is announced as well as shown.
-    $this->messenger()->addMessage($this->t('Revoked the invitation for @email.', [
+    $this->messenger()->addStatus($this->t('Revoked the invitation for @email.', [
       '@email' => $this->getEntity()->label(),
-    ]), WorkspaceInviteForm::RESULT_MESSAGE_TYPE);
+    ]));
     $this->logDeletionMessage();
     if ($this->isDialogRequest()) {
-      $form_state->setResponse(MembersDialogResponse::close());
+      $form_state->setResponse(MembersDialogResponse::close(WorkspaceInviteForm::TRIGGER_ID));
       return;
     }
     $form_state->setRedirectUrl($this->getRedirectUrl());

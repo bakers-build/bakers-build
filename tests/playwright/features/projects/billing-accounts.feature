@@ -40,8 +40,10 @@ Feature: Managing a project's billing accounts
     Then the billing account "Ledger retainer" no longer shows external ID "<b>evil</b>"
     When I make "Ledger retainer" the default billing account
     Then the billing account "Ledger retainer" is the default without Archive
+    And a toast confirms "Default billing account changed. Existing bookings keep their account."
     When I archive the billing account "Ledger editor"
     Then the archived billing account "Ledger editor" is still listed
+    And a toast confirms "Billing account archived. Existing bookings keep their account; its tickets use the inherited account."
 
   Scenario: An editor picks a project type and the dialog shows only its fields
     Given a fresh project "Ledger types" set up like "Time capture"
@@ -74,6 +76,17 @@ Feature: Managing a project's billing accounts
     When I open the edit dialog of the billing account "Fixed retainer"
     And I pick "Fixed Fee" as "Type" in the billing account dialog
     Then the billing account field "Fixed fee" is empty
+
+  Scenario: A dialog save the server never answers says so in the dialog
+    Given a fresh project "Ledger failure" set up like "Time capture"
+    And I am signed in as a member of the "bakers" workspace
+    When I visit the billing route for the project "Ledger failure"
+    And I open the new billing account dialog
+    And I fill the billing account field "Name" with "Lost retainer"
+    And the next save on this page fails on the server
+    And I submit the billing account dialog
+    Then the form says "Not saved. Try again."
+    And the billing account dialog shows the fields "Name"
 
   @nojs
   Scenario: Without JavaScript the same face creates, makes default and archives

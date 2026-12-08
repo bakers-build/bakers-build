@@ -94,9 +94,6 @@ final class TicketTriggerToggleForm extends ContentEntityConfirmFormBase {
    */
   public function buildForm(array $form, FormStateInterface $form_state): array {
     $form = parent::buildForm($form, $form_state);
-    // The shell places no messages region; a refused resume shows its reason
-    // inside the form, in the dialog as on the page.
-    $form['messages'] = ['#type' => 'status_messages', '#weight' => -1000];
     // A boosted page submit would swap the response instead of following the
     // redirect; in the dialog, Cancel is what the close control and Escape use.
     $form['#attributes']['data-hx-boost'] = 'false';
