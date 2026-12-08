@@ -161,7 +161,7 @@ final class BbWorkspaceRouteSubscriber extends RouteSubscriberBase {
    *   The parameter options, with the detail entity's converter.
    */
   private function gateViewsRoute(string $name, Route $route, array $parameters): array {
-    foreach (['bb_project', 'bb_team', 'bb_ticket_template'] as $entity_type) {
+    foreach (['bb_project', 'bb_team', 'bb_ticket', 'bb_ticket_template'] as $entity_type) {
       if (str_contains($route->getPath(), '{' . $entity_type . '}')) {
         $parameters[$entity_type] = ['type' => 'entity:' . $entity_type];
         $route->setRequirement('_entity_access', $entity_type . '.view');

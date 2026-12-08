@@ -234,6 +234,9 @@
     {%- set phase = subject.getBbPhase|default('') ~ '' -%}
     {%- set row_accent = phase == 'review' ? 'attention' : (subject.hasBbConductor ? 'running' : '') -%}
     {% if row_accent %}{% set component_row = component_row|merge({ 'accent': row_accent }) %}{% endif %}
+    {#- A failed run carries its failure line beneath the row. -#}
+    {%- set detail = subject.getBbFailureLine|default('') ~ '' -%}
+    {% if detail %}{% set component_row = component_row|merge({ 'detail': detail }) %}{% endif %}
     {%- if bb_listing -%}
       {#- The run sign repeats the rail as a mark with words: running or waiting on someone. -#}
       {% set component_row = component_row|merge({ 'cells': { 'run': row_accent

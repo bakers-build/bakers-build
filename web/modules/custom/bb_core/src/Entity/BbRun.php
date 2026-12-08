@@ -468,6 +468,13 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
   }
 
   /**
+   * The failure line, under a name Twig's sandbox lets a table template read.
+   */
+  public function getBbFailureLine(): string {
+    return (string) $this->failureLine();
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function failureLine(): ?string {

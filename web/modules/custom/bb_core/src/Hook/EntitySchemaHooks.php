@@ -145,6 +145,24 @@ final class EntitySchemaHooks {
    */
   #[Hook('views_data_alter')]
   public function viewsDataAlter(array &$data): void {
+    // The ticket tabs' filter row and order menu, on the field each narrows.
+    foreach (['bb_comment' => 'type', 'bb_run' => 'state', 'bb_activity' => 'kind'] as $base => $field) {
+      if (!isset($data[$base][$field], $data[$base]['created'])) {
+        continue;
+      }
+      $data[$base]['bb_segment'] = [
+        'title' => new TranslatableMarkup('Segment links'),
+        'help' => new TranslatableMarkup('Links that narrow the rows to one position, each with its count.'),
+        'real field' => $field,
+        'filter' => ['id' => 'bb_segment'],
+      ];
+      $data[$base]['bb_order'] = [
+        'title' => new TranslatableMarkup('Newest or oldest first'),
+        'help' => new TranslatableMarkup('Follows the order menu in the address.'),
+        'real field' => 'created',
+        'sort' => ['id' => 'bb_order'],
+      ];
+    }
     $data['views']['bb_empty'] = [
       'title' => new TranslatableMarkup('Empty state with configured text'),
       'help' => new TranslatableMarkup('Adds the shared inbox icon to the configured empty text.'),

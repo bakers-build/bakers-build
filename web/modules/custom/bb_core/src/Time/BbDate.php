@@ -152,6 +152,25 @@ final class BbDate {
   }
 
   /**
+   * A day heading: "Today", "Yesterday", else the calendar date.
+   *
+   * @param int $timestamp
+   *   Unix timestamp.
+   *
+   * @return string
+   *   The day label.
+   */
+  public function day(int $timestamp): string {
+    $now = $this->time->getRequestTime();
+    $day = fn (int $time): string => $this->dateFormatter->format($time, 'custom', 'Y-m-d');
+    return match ($day($timestamp)) {
+      $day($now) => (string) $this->t('Today'),
+      $day($now - 86400) => (string) $this->t('Yesterday'),
+      default => $this->date($timestamp),
+    };
+  }
+
+  /**
    * A duration: "41s", "36 min", or "1h 10m" past an hour.
    *
    * @param int $seconds

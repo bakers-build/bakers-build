@@ -227,3 +227,35 @@ views.area.bb_label:
 views.area.bb_sub_tickets_link:
   type: views_area
   label: 'Show the sub-tickets in the project list'
+
+views.filter.bb_segment:
+  type: views_filter
+  label: 'Segment links'
+  mapping:
+    positions:
+      type: sequence
+      label: 'Positions after All; none means one per value'
+      sequence:
+        type: mapping
+        mapping:
+          key:
+            type: string
+            label: 'Parameter value'
+          label:
+            type: label
+            label: 'Label'
+          values:
+            type: sequence
+            label: 'Field values'
+            sequence:
+              type: string
+    order_menu:
+      type: boolean
+      label: 'Show the newest/oldest menu'
+    label:
+      type: label
+      label: 'Accessible name of the control'
+
+views.sort.bb_order:
+  type: views.sort.date
+  label: 'Newest or oldest first'

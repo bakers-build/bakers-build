@@ -49,7 +49,7 @@ final class BbTimeFormatter extends FormatterBase {
    * {@inheritdoc}
    */
   public static function defaultSettings(): array {
-    return ['date_only' => FALSE] + parent::defaultSettings();
+    return ['date_only' => FALSE, 'day' => FALSE] + parent::defaultSettings();
   }
 
   /**
@@ -61,6 +61,12 @@ final class BbTimeFormatter extends FormatterBase {
       '#title' => $this->t('Date only'),
       '#description' => $this->t('A calendar date such as "6 Jan", never relative.'),
       '#default_value' => $this->getSetting('date_only'),
+    ];
+    $form['day'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Day heading'),
+      '#description' => $this->t('Plain text such as "Today" or "6 Jan", to group a timeline by day.'),
+      '#default_value' => $this->getSetting('day'),
     ];
     return $form;
   }
@@ -80,6 +86,11 @@ final class BbTimeFormatter extends FormatterBase {
     foreach ($items as $delta => $item) {
       $timestamp = (int) $item->get('value')->getValue();
       if ($timestamp > 0) {
+        if ($this->getSetting('day')) {
+          // shortcut: "Today" may lag an hour past midnight; expire at midnight if that shows.
+          $elements[$delta] = ['#plain_text' => $this->date->day($timestamp), '#cache' => ['max-age' => 3600]];
+          continue;
+        }
         $elements[$delta] = $this->getSetting('date_only') ? $this->date->dateElement($timestamp) : $this->date->time($timestamp);
       }
     }

@@ -5,6 +5,9 @@ field.formatter.settings.bb_time:
     date_only:
       type: boolean
       label: 'Date only'
+    day:
+      type: boolean
+      label: 'Day heading'
 
 field.formatter.settings.bb_integer_badge:
   type: mapping
@@ -30,6 +33,9 @@ field.formatter.settings.bb_integer_unit:
     unit:
       type: label
       label: Unit
+    format:
+      type: string
+      label: 'plain, duration or abbreviated'
 
 bb_core.settings:
   type: config_object
