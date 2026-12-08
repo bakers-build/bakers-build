@@ -193,6 +193,19 @@ To send through Gmail from an address on a second domain:
   Gmail › Authenticate email as TXT records of the sending domain, then start authentication
   for that domain there; DMARC is recommended.
 
+Mail sent this way carries the sending user's primary domain as its envelope sender, and
+Microsoft rates that user's reputation: invitations can land in Outlook junk although SPF, DKIM
+and DMARC pass. To send with the alias domain as envelope sender instead, use the **SMTP relay**
+of a Workspace edition that offers it:
+
+- Admin console › Apps › Google Workspace › Gmail › Routing › SMTP relay service: add a rule
+  that accepts only addresses in your domains, allows only your server's public IP address, and
+  requires TLS. Leave SMTP authentication off.
+- Set `MAIL_SMTP_DSN=smtp://smtp-relay.gmail.com:587?require_tls=1&local_domain=<DOMAIN>`, with
+  your public hostname as `local_domain`, because the relay may refuse the default EHLO name `[127.0.0.1]`.
+  Set `MAIL_FROM_ADDRESS` to an address on the alias domain, e.g. `noreply@example.net`.
+- SPF and DKIM stay as above. The envelope sender is now the alias address, so SPF aligns too.
+
 ## Install
 
 ```sh
