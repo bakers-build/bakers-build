@@ -5382,64 +5382,6 @@ scenes:
     items:
       - scene: design-system:shell
         with:
-          overlay:
-            - component: bb_theme:dialog
-              props:
-                open: true
-                title: Add-ons
-                label: Add-ons for BB-142
-                id: bakers-ticket-addons
-                dismissible: true
-              slots:
-                body:
-                  - component: bb_theme:tabs
-                    props:
-                      label: Add-ons
-                      items:
-                        - label: Ports
-                          url: '#ports'
-                          active: true
-                        - label: Tailscale
-                          url: '#tailscale'
-                          active: false
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: sm
-                      columns: 1
-                      direction: row
-                    slots:
-                      content:
-                        - component: bb_theme:button
-                          props:
-                            label: Open port
-                            type: button
-                            variant: neutral
-                        - component: bb_theme:button
-                          props:
-                            label: Close ports
-                            type: button
-                            variant: neutral
-                  - component: bb_theme:zone
-                    props:
-                      inset: none
-                      gap: none
-                      columns: 1
-                    slots:
-                      content:
-                        - component: bb_theme:text
-                          props:
-                            text: Your last request · Open port · done · 15:52
-                            as: span
-                            size: meta
-                            tone: faint
-                        - component: bb_theme:text
-                          props:
-                            text: bb-142.ddev.site:8443
-                            as: span
-                            size: body
-                            tone: default
-                            href: https://bb-142.ddev.site:8443
           content:
             - component: bb_theme:canvas
               slots:
@@ -6057,6 +5999,64 @@ scenes:
                                         value:
                                           kind: text
                                           value: project default
+          overlay:
+            - component: bb_theme:dialog
+              props:
+                open: true
+                title: Add-ons
+                label: Add-ons for BB-142
+                id: bakers-ticket-addons
+                dismissible: true
+              slots:
+                body:
+                  - component: bb_theme:tabs
+                    props:
+                      label: Add-ons
+                      items:
+                        - label: Ports
+                          url: '#ports'
+                          active: true
+                        - label: Tailscale
+                          url: '#tailscale'
+                          active: false
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                      direction: row
+                    slots:
+                      content:
+                        - component: bb_theme:button
+                          props:
+                            label: Open port
+                            type: button
+                            variant: neutral
+                        - component: bb_theme:button
+                          props:
+                            label: Close ports
+                            type: button
+                            variant: neutral
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: none
+                      columns: 1
+                    slots:
+                      content:
+                        - component: bb_theme:text
+                          props:
+                            text: Your last request · Open port · done · 15:52
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:text
+                          props:
+                            text: bb-142.ddev.site:8443
+                            as: span
+                            size: body
+                            tone: default
+                            href: https://bb-142.ddev.site:8443
   - name: ticket-detail (in-review)
     group: Screens
     section: tickets
