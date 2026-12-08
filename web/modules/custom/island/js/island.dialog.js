@@ -58,6 +58,20 @@
     }
   });
 
+  // A finished dialog an answer deletes (HX-Reswap: delete) also returns
+  // focus to the control that opened it; the swap would drop it to the body.
+  // Unless the answer already moved it out of the dialog (island:focus).
+  document.addEventListener('htmx:beforeSwap', (event) => {
+    const dialog = event.detail?.target;
+    const moved = document.activeElement && document.activeElement !== document.body && !dialog?.contains?.(document.activeElement);
+    if (!moved && dialog?.matches?.('[data-dialog]') && event.detail.xhr?.getResponseHeader('HX-Reswap') === 'delete') {
+      const opener = openers.get(dialog);
+      if (opener?.isConnected && !dialog.contains(opener)) {
+        opener.focus();
+      }
+    }
+  });
+
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') {
       return;

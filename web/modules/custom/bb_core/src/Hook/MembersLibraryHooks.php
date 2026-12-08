@@ -7,12 +7,12 @@ namespace Drupal\bb_core\Hook;
 use Drupal\Core\Hook\Attribute\Hook;
 
 /**
- * Puts the Members outcome behavior on every page.
+ * Puts the Members confirmation's Escape handler on every page.
  *
  * A last resort, with its reason: an island fragment response carries no
  * library tags, so a page entered by a tab or rail click never loads a
- * library its new island attaches. Without the behavior there, actions on
- * the Members face neither move focus nor announce their result.
+ * library its new island attaches. Without the handler there, Escape would
+ * not cancel an open removal confirmation.
  */
 final class MembersLibraryHooks {
 

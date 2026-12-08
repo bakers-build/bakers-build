@@ -1,8 +1,8 @@
 @feature:team-members
 Feature: Managing a team's members keeps focus and says what happened
   Every action on the team Members tab re-renders the members island only,
-  puts focus where the action left the user and announces its result in the
-  live region. Adding opens a dialog from the page header's Add member;
+  puts focus where the action left the user and confirms its result with a
+  toast, spoken once. Adding opens a dialog from the page header's Add member;
   removing asks first, in place. Each action has a keyboard-only variant. `both-bakeries` is a workspace member who is not on Design Crew;
   every scenario removes them again, so the feature is re-runnable.
 
@@ -12,6 +12,7 @@ Feature: Managing a team's members keeps focus and says what happened
     And I visit the team "Design Crew" tab "Members"
     When I add the member "both-bakeries"
     Then Add member has focus
+    And a toast confirms "Added both-bakeries as Member."
     And the screen reader hears "Added both-bakeries as Member."
     And the document was not reloaded
     And the add dialog does not offer "both-bakeries"
@@ -38,6 +39,7 @@ Feature: Managing a team's members keeps focus and says what happened
     And I press the key "Tab"
     And I press the key "Enter"
     Then Add member has focus
+    And a toast confirms "Added 2 members as Member."
     And the screen reader hears "Added 2 members as Member."
     And the members list has the member "both-bakeries"
     And the members list has the member "fixture-profile"
@@ -54,6 +56,7 @@ Feature: Managing a team's members keeps focus and says what happened
     When I pick the role "lead" for the member "both-bakeries"
     Then the member "both-bakeries" shows the role "Lead"
     And the role control of the member "both-bakeries" has focus
+    And a toast confirms "both-bakeries is now Lead."
     And the screen reader hears "both-bakeries is now Lead."
     When I remove the member "both-bakeries"
     Then the members list has no member "both-bakeries"
@@ -82,6 +85,7 @@ Feature: Managing a team's members keeps focus and says what happened
     And I press the key "Enter"
     Then the member "both-bakeries" shows the role "Lead"
     And the role control of the member "both-bakeries" has focus
+    And a toast confirms "both-bakeries is now Lead."
     And the screen reader hears "both-bakeries is now Lead."
     When I remove the member "both-bakeries"
     Then the members list has no member "both-bakeries"
@@ -113,6 +117,7 @@ Feature: Managing a team's members keeps focus and says what happened
     And I press the key "Enter"
     Then the members list has no member "both-bakeries"
     And focus is on a member control or Add member
+    And a toast confirms "Removed both-bakeries."
     And the screen reader hears "Removed both-bakeries."
     And the document was not reloaded
 
@@ -131,3 +136,16 @@ Feature: Managing a team's members keeps focus and says what happened
     And I visit the team "Design Crew" tab "Members"
     When I set the viewport to 390 by 844
     Then every member row shows the person's name beside the mark
+
+  Scenario: A role pick the server never answers says so at the list
+    Given I am signed in as "north-lead"
+    And the team "Design Crew" has no member "both-bakeries"
+    And I visit the team "Design Crew" tab "Members"
+    And I add the member "both-bakeries"
+    When the next save on this page fails on the server
+    And I pick the role "lead" for the member "both-bakeries"
+    Then the form says "Not saved. Try again."
+    When I visit the team "Design Crew" tab "Members"
+    Then the member "both-bakeries" shows the role "Member"
+    When I remove the member "both-bakeries"
+    Then the members list has no member "both-bakeries"
