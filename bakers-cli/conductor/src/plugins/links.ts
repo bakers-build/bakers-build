@@ -48,10 +48,11 @@ export function linkInput(
         {
           type: 'string',
           ...(arg.description ? { description: arg.description } : {}),
-          ...(arg.test_account && accounts
+          // No accounts is an empty enum, never free text.
+          ...(arg.test_account
             ? {
-                enum: Object.keys(accounts),
-                enumLabels: accountLabels(accounts),
+                enum: Object.keys(accounts ?? {}),
+                enumLabels: accountLabels(accounts ?? {}),
               }
             : arg.enum
               ? { enum: Object.keys(arg.enum), enumLabels: arg.enum }
@@ -230,6 +231,71 @@ export function linkTools(
       },
     },
   ];
+}
+
+const mdEscaped = (text: string) => text.replace(/[\\[\]]/g, (c) => `\\${c}`);
+
+/** The `test_as` ticket message: a login link for one configured test account. */
+export function testAccountsInbox(
+  accounts: Record<string, TestAccount>,
+  links: Record<string, LinkDefinition>,
+  version: string,
+  resolve: ResolveLink,
+  options: Pick<ProvisionOptions, 'isolates' | 'hostCommand'> = {},
+): DiscoveredInbox {
+  const input: MessageInput = {
+    type: 'object',
+    required: ['account'],
+    properties: {
+      account: {
+        type: 'string',
+        enum: Object.keys(accounts),
+        enumLabels: accountLabels(accounts),
+      },
+    },
+  };
+  return {
+    name: 'test_accounts',
+    version,
+    inbox: {
+      contract: 2,
+      label: 'Test as',
+      messages: { test_as: { label: 'Test as', access: 'update', input } },
+      handlers: async () => ({
+        test_as: async (req) => {
+          const payload =
+            (req.payload as Record<string, unknown> | undefined) ?? {};
+          const valid = validateArgs(input, payload);
+          if (!valid.ok)
+            throw new Error(
+              `test_as: invalid arguments: ${valid.errors.join('; ')}`,
+            );
+          const account = String(payload.account);
+          const { label, authenticate } = accounts[account] as TestAccount;
+          const def = links[authenticate] as LinkDefinition;
+          // Load-time checks guarantee exactly one test_account arg.
+          const arg = Object.entries(def.args ?? {}).find(
+            ([, a]) => a.test_account,
+          )?.[0] as string;
+          const { url, shared } = await runLink(
+            def,
+            authenticate,
+            { [arg]: account },
+            {
+              worktreePath: req.worktreePath,
+              signal: req.signal,
+              resolve,
+              accounts,
+              ...options,
+            },
+          );
+          return {
+            markdown: `Test here as ${mdEscaped(label)} (\`${account}\`) with this login link: [${mdEscaped(def.description)}](<${url.replace(/[<>]/g, encodeURIComponent)}>)${shared ? '' : '\n\n_local only — no tunnel runs_'}`,
+          };
+        },
+      }),
+    },
+  };
 }
 
 /** The links as ticket messages, one per key; the registration never carries `command`. */

@@ -45,7 +45,12 @@ import { validateMarketplaces } from './plugins/agent-home.js';
 import { commandRunner } from './plugins/commands.js';
 import type { HookListener, HookName } from './plugins/executor.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
-import { linksInbox, linkTools, resolveLinkWith } from './plugins/links.js';
+import {
+  linksInbox,
+  linkTools,
+  resolveLinkWith,
+  testAccountsInbox,
+} from './plugins/links.js';
 import { type LoadedInbox, loadInbox } from './plugins/message.js';
 import type {
   AgentCandidate,
@@ -920,6 +925,17 @@ async function loadEngineConfig(
             commands,
             config.test_accounts,
           ),
+          ...(Object.keys(config.test_accounts ?? {}).length
+            ? [
+                testAccountsInbox(
+                  config.test_accounts ?? {},
+                  links,
+                  resolveCliVersion(),
+                  resolveLinkWith(hookListeners),
+                  { isolates, hostCommand },
+                ),
+              ]
+            : []),
         ]
       : discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),

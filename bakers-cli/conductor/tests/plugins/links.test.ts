@@ -10,7 +10,9 @@ import {
   linkTools,
   resolveLinkWith,
   runLink,
+  testAccountsInbox,
 } from '../../src/plugins/links.js';
+import { loadInbox } from '../../src/plugins/message.js';
 import { loadTools } from '../../src/plugins/tools.js';
 import type { LinkDefinition } from '../../src/types.js';
 
@@ -125,6 +127,21 @@ describe('test accounts', () => {
     );
   });
 
+  it('fails closed to an empty enum for a test_account arg without accounts', () => {
+    expect(linkInput(loginAs('x')).properties.user).toMatchObject({
+      enum: [],
+    });
+  });
+
+  it('never runs a test_account link without accounts', async () => {
+    const c = await ctx();
+    const marker = join(c.worktreePath, 'ran');
+    await expect(
+      runLink(loginAs(`touch ${marker}`), 'login', { user: 'anyone' }, c),
+    ).rejects.toThrow();
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
+  });
+
   it.each([
     undefined,
     {},
@@ -136,6 +153,96 @@ describe('test accounts', () => {
     expect(await describeWith(none)).toBe(await describeWith());
     expect(await describeWith()).not.toContain('Test accounts');
     expect(linkInput(links.login, none)).toEqual(linkInput(links.login));
+  });
+});
+
+describe('testAccountsInbox', () => {
+  const run = async (
+    acc: Record<string, { label: string; authenticate: string }>,
+    command: string,
+    payload: unknown,
+    resolve = local,
+  ) => {
+    const c = await ctx(resolve);
+    const loaded = await loadInbox(
+      testAccountsInbox(acc, { login: loginAs(command) }, '1', resolve),
+    );
+    return {
+      c,
+      answer: loaded.handlers.test_as?.({
+        payload,
+        worktreePath: c.worktreePath,
+        signal: c.signal,
+      } as never),
+    };
+  };
+
+  it('registers test_as as an update message over the account names', async () => {
+    const inbox = testAccountsInbox(
+      accounts,
+      { login: loginAs('x') },
+      '1',
+      local,
+    );
+    expect(inbox).toMatchObject({
+      name: 'test_accounts',
+      inbox: {
+        label: 'Test as',
+        messages: {
+          test_as: {
+            label: 'Test as',
+            access: 'update',
+            input: {
+              required: ['account'],
+              properties: {
+                account: {
+                  enum: ['north-lead', 'no-bakery'],
+                  enumLabels: {
+                    'north-lead': 'Northside lead',
+                    'no-bakery': 'No bakery',
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it('answers with the exact login-link copy and the local-only note', async () => {
+    const { answer } = await run(
+      accounts,
+      'echo "https://site.test/$BAKERS_LINK_USER"',
+      { account: 'no-bakery' },
+    );
+    await expect(answer).resolves.toEqual({
+      markdown:
+        'Test here as No bakery (`no-bakery`) with this login link: [One-time login](<https://site.test/no-bakery>)\n\n_local only — no tunnel runs_',
+    });
+  });
+
+  it('omits the note for a shared URL and escapes the label', async () => {
+    const { answer } = await run(
+      { x: { label: 'A [x] \\ b', authenticate: 'login' } },
+      'echo https://a.test/',
+      { account: 'x' },
+      async () => ({ url: 'https://t.test/y', shared: true }),
+    );
+    await expect(answer).resolves.toEqual({
+      markdown:
+        'Test here as A \\[x\\] \\\\ b (`x`) with this login link: [One-time login](<https://t.test/y>)',
+    });
+  });
+
+  it('refuses an unknown account without running the command', async () => {
+    const worktree = await mkdtemp(join(tmpdir(), 'bb-links-'));
+    const marker = join(worktree, 'ran');
+    const { answer } = await run(accounts, `touch ${marker}`, {
+      account: 'stranger',
+    });
+    await expect(answer).rejects.toThrow(/invalid arguments/);
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
   });
 });
 
