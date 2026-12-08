@@ -163,6 +163,12 @@ final class EntitySchemaHooks {
         'sort' => ['id' => 'bb_order'],
       ];
     }
+    $data['bb_run']['bb_run_action'] = [
+      'title' => new TranslatableMarkup('Cancel or open run'),
+      'help' => new TranslatableMarkup('Cancel run while the reader may cancel the active run, otherwise Open run.'),
+      'field' => ['id' => 'bb_run_action'],
+      'entity_type' => 'bb_run',
+    ];
     $data['views']['bb_empty'] = [
       'title' => new TranslatableMarkup('Empty state with configured text'),
       'help' => new TranslatableMarkup('Adds the shared inbox icon to the configured empty text.'),

@@ -152,15 +152,15 @@ props:
       default: false
       title: Plain list entry
       description: >-
-        A comment list entry as the design draws it: no kind rail, the avatar
-        at the top, the kind as an outlined badge and the time right after the
+        A comment list entry as the design draws it: no kind rail, the avatar at
+        the top, the kind as an outlined badge and the time right after the
         author. Other feeds keep the railed entry.
     url:
       type: string
       title: Entry URL
       description: >-
-        Where the entry leads, such as the comment page. The whole entry
-        becomes the link; links inside the body stay their own targets.
+        Where the entry leads, such as the comment page. The whole entry becomes
+        the link; links inside the body stay their own targets.
     url_label:
       type: string
       title: Entry link name

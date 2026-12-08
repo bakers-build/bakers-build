@@ -110,6 +110,10 @@ views.field.bb_entity_edit_dialog:
   type: views.field.entity_link_edit
   label: 'Entity label opening its edit form in the dialog'
 
+views.field.bb_run_action:
+  type: views.field.entity_link
+  label: 'Cancel run or Open run'
+
 # The `bb_list` Views style: ordered field IDs per row region.
 views.style.bb_list:
   type: views_style

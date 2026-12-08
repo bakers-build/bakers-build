@@ -58,6 +58,19 @@ final class BbDate {
   }
 
   /**
+   * The `bb_theme:time` element as a clock time ("15:50"), under a day heading.
+   *
+   * @param int $timestamp
+   *   Unix timestamp.
+   *
+   * @return array<string, mixed>
+   *   A component render array.
+   */
+  public function clock(int $timestamp): array {
+    return $this->element($timestamp, $this->dateFormatter->format($timestamp, 'custom', 'H:i'));
+  }
+
+  /**
    * The `bb_theme:time` element for an age, relative at any distance.
    *
    * "3 weeks ago" for how old something is, where `time()` would turn

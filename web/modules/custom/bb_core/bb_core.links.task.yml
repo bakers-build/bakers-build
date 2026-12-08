@@ -126,7 +126,7 @@ bb_core.bb_conductor.settings:
   base_route: entity.bb_conductor.canonical
   weight: 6
 
-# --- Ticket: Overview, Comments, Runs, Activity ---
+# --- Ticket: Overview, Comments, Runs (Activity is bb_activity's) ---
 # Comments and Runs count what the reader may view, with the conditions of
 # their views, so the number matches the rows the tab lists.
 
@@ -155,12 +155,6 @@ view.ticket_runs.runs:
   bb_count:
     entity_type: bb_run
   weight: 2
-
-view.activities.ticket:
-  title: 'Activity'
-  route_name: view.activities.ticket
-  base_route: entity.bb_ticket.canonical
-  weight: 3
 
 # --- Run: Overview ---
 # One product tab. Edit and delete stay on the un-nested workspace paths.

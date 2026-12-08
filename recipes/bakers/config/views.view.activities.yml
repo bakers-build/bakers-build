@@ -4,6 +4,7 @@ dependencies:
   config:
     - core.entity_view_mode.bb_activity.compact
     - core.entity_view_mode.bb_activity.full
+    - core.entity_view_mode.bb_activity.in_ticket
   module:
     - bb_activity
     - bb_core
@@ -781,7 +782,7 @@ display:
         type: 'entity:bb_activity'
         options:
           relationship: none
-          view_mode: compact
+          view_mode: in_ticket
       defaults:
         title: false
         pager: false

@@ -806,25 +806,42 @@ Then('the runs table has the columns {string}', async ({ page }, labels: string)
   expect(headers).toEqual(labels.split(',').map((l) => l.trim()));
 });
 
-/** The run a scenario made fail, by page, for cleanup. */
-const failedRuns = new WeakMap<Page, string>();
+/** The runs a scenario made, by page, for cleanup. */
+const madeRuns = new WeakMap<Page, string[]>();
 
-Given('a run of ticket {string} that failed with {string}', async ({ page }, identifier: string, line: string) => {
+/** Makes a run of the ticket from a PHP array body of its values. */
+function makeRun(page: Page, identifier: string, values: string): void {
   const id = php(
     `$t = current(\\Drupal::entityTypeManager()->getStorage("bb_ticket")->loadByProperties(["identifier" => "${safe(identifier)}"]));` +
-      ` $r = \\Drupal::entityTypeManager()->getStorage("bb_run")->create(["ticket_id" => $t->id(), "state" => "failed", "error_log" => "${safe(line)}"]);` +
+      ` $r = \\Drupal::entityTypeManager()->getStorage("bb_run")->create(["ticket_id" => $t->id(), ${values}]);` +
       ' $r->save(); print $r->id();',
   );
   expect(id).toMatch(/^\d+$/);
-  failedRuns.set(page, id);
+  madeRuns.set(page, [...(madeRuns.get(page) ?? []), id]);
+}
+
+Given('a run of ticket {string} that failed with {string}', async ({ page }, identifier: string, line: string) => {
+  makeRun(page, identifier, `"state" => "failed", "error_log" => "${safe(line)}"`);
+});
+
+Given('a running run of ticket {string} that started in {string}', async ({ page }, identifier: string, step: string) => {
+  makeRun(page, identifier, `"state" => "running", "state_at_start" => "${safe(step)}", "started_at" => time()`);
 });
 
 After({ tags: '@feature:ticket-detail-tabs' }, async ({ page }) => {
-  const id = failedRuns.get(page);
-  failedRuns.delete(page);
-  if (id) {
+  const ids = madeRuns.get(page) ?? [];
+  madeRuns.delete(page);
+  for (const id of ids) {
     php(`$r = \\Drupal::entityTypeManager()->getStorage("bb_run")->load(${Number(id)}); if ($r) { $r->delete(); }`);
   }
+});
+
+Then('the running run row reads {string} and offers {string}', async ({ page }, step: string, action: string) => {
+  const row = page.locator(`${TAB_MAIN} tr[data-table-row]`).filter({ hasText: 'Running' }).first();
+  await expect(row).toContainText(step);
+  await expect(row.getByRole('link', { name: action, exact: true })).toHaveCount(1);
+  const other = action === 'Cancel run' ? 'Open run' : 'Cancel run';
+  await expect(row.getByRole('link', { name: other, exact: true })).toHaveCount(0);
 });
 
 Then('a run row carries the detail line {string}', async ({ page }, line: string) => {
@@ -837,6 +854,15 @@ Then('the listed activity sits under a day heading', async ({ page }) => {
   await expect(listed(page, 'activities').first()).toBeVisible();
   const heading = page.locator(TAB_MAIN).getByRole('heading', { level: 2 }).first();
   await expect(heading).toHaveText(/^\s*(Today|Yesterday|\d{1,2} [A-Z][a-z]{2}( \d{4})?)\s*$/);
+});
+
+Then('every listed activity shows its clock time and no ticket', async ({ page }) => {
+  const rows = listed(page, 'activities');
+  await expect(rows.first()).toBeVisible();
+  for (const time of await rows.locator('time').allInnerTexts()) {
+    expect(time.trim()).toMatch(/^\d{2}:\d{2}$/);
+  }
+  await expect(rows.getByText(/^\s*BB-\d+\s*$/)).toHaveCount(0);
 });
 
 Then('the page header offers no Edit', async ({ page }) => {

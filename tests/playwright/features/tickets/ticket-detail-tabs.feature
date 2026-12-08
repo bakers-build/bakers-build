@@ -66,11 +66,21 @@ Feature: The ticket page carries Overview, Comments, Runs and Activity as tabs
     Then the picked position's count equals the listed runs
     And a run row carries the detail line "PHPUnit: 3 failures"
 
+  Scenario: A running run names its step and offers Cancel run to whom may cancel it
+    Given a running run of ticket "BB-142" that started in "working"
+    And I am logged in as the account "north-lead"
+    When I visit the ticket "BB-142" tab "runs?status=running"
+    Then the running run row reads "Working" and offers "Cancel run"
+    Given I am logged in as the account "north-guest"
+    When I visit the ticket "BB-142" tab "runs?status=running"
+    Then the running run row reads "Working" and offers "Open run"
+
   Scenario: The activity lists the ticket's events by day and narrows to state changes
     Given I am logged in as the account "north-lead"
     When I visit the ticket "BB-142" tab "activity"
     Then the filter offers "All, State, Assignment"
     And the listed activity sits under a day heading
+    And every listed activity shows its clock time and no ticket
     When I pick the filter position "State"
     Then the picked position's count equals the listed activities
 

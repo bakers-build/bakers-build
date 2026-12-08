@@ -364,8 +364,8 @@ display:
           plugin_id: field
           label: 'Step'
           exclude: false
-          type: string
-          settings: { link_to_entity: false }
+          type: bb_run_step
+          settings: {  }
         conductor_id:
           id: conductor_id
           table: bb_run
@@ -436,18 +436,18 @@ display:
           exclude: false
           type: bb_integer_unit
           settings: { unit: '', format: abbreviated }
-        view_bb_run:
-          id: view_bb_run
+        bb_run_action:
+          id: bb_run_action
           table: bb_run
-          field: view_bb_run
+          field: bb_run_action
           relationship: none
           group_type: group
           admin_label: ''
           entity_type: bb_run
-          plugin_id: entity_link
+          plugin_id: bb_run_action
           label: ''
           exclude: false
-          text: 'Open run'
+          text: ''
           output_url_as_text: false
           absolute: false
       style:
@@ -464,7 +464,7 @@ display:
             started_at: started_at
             duration_s: duration_s
             tokens: tokens
-            view_bb_run: view_bb_run
+            bb_run_action: bb_run_action
           default: '-'
           info:
             state_at_start:

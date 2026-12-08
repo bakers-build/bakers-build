@@ -57,7 +57,7 @@ final class TeamActivityFeedTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine',
     'link', 'text', 'field', 'filter', 'markdown_easy', 'og', 'island',
     'bb_core', 'bb_activity', 'views', 'block',
-    'display_builder', 'display_builder_entity_view',
+    'display_builder', 'display_builder_views', 'display_builder_entity_view',
     'ui_patterns', 'ui_patterns_field', 'ui_patterns_field_formatters',
   ];
 

@@ -12,7 +12,7 @@ use Drupal\bb_core\Entity\BbRun;
 use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
 
 /**
- * A run state as a `bb_theme:badge` with the state's icon and tone.
+ * A run state as a `bb_theme:badge` with its tone and one mark, the dot.
  */
 #[FieldFormatter(
   id: 'bb_run_state_badge',
@@ -34,14 +34,13 @@ final class BbRunStateBadgeFormatter extends FormatterBase {
         continue;
       }
       $state = (string) $item->getId();
-      [$icon, $tone] = BbRun::STATE_MARKS[$state] ?? ['info-circle', 'neutral'];
+      $tone = BbRun::STATE_MARKS[$state][1] ?? 'neutral';
       $elements[$delta] = [
         '#type' => 'component',
         '#component' => 'bb_theme:badge',
         '#props' => [
           'label' => (string) ($item->getLabel() ?? $state),
           'tone' => $tone,
-          'icon' => $icon,
           'dot' => TRUE,
         ],
       ];
