@@ -90,7 +90,22 @@ const ticketWithCommentsDoc = {
       derived_status: 'running',
       description: 'The commented ticket description.',
     },
-    relationships: { runs: { data: [] } },
+    relationships: {
+      runs: { data: [] },
+      // The server's pick: the spec, then the plan, each its kind's newest.
+      documents: {
+        data: [
+          {
+            type: 'bb_comment--bb_comment',
+            id: 'cccccccc-0000-0000-0000-000000000002',
+          },
+          {
+            type: 'bb_comment--bb_comment',
+            id: 'cccccccc-0000-0000-0000-000000000001',
+          },
+        ],
+      },
+    },
   },
   included: [
     {
@@ -742,8 +757,8 @@ describe('a deep-linked screen is not a dead end (Decision 7)', () => {
 /**
  * Boot the comment-bearing ticket with a TTY and select its Spec document.
  *
- * The Overview's entries run Description, Acceptance criteria, Runs, then the
- * Spec document: three steps down reach it.
+ * The Overview's entries run Description, Runs, then the Spec document: two
+ * steps down reach it.
  */
 async function bootSpecDocument(): Promise<Tty> {
   const tui = await bootTty({
@@ -751,7 +766,7 @@ async function bootSpecDocument(): Promise<Tty> {
     ticketId: TICKET_WITH_COMMENTS,
     view: 'full',
   });
-  for (let step = 0; step < 3; step += 1) await tui.press('j');
+  for (let step = 0; step < 2; step += 1) await tui.press('j');
   return tui;
 }
 

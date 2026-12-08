@@ -92,6 +92,9 @@ const document = {
       assignee_user_id: { data: { id: USER } },
       conductor_id: { data: { id: CONDUCTOR } },
       labels: { data: [] },
+      documents: {
+        data: [{ type: 'bb_comment--bb_comment', id: 'summary-1' }],
+      },
     },
   },
   included: [
@@ -308,9 +311,9 @@ describe('production ticket content', () => {
     try {
       // The open 500-line description pushes the next zone below the window.
       await tui.press('\r');
-      expect(tui.frame()).not.toContain('Acceptance criteria');
+      expect(tui.frame()).not.toContain('No runs for this ticket.');
       await tui.press('j');
-      expect(tui.frame()).toContain('Acceptance criteria');
+      expect(tui.frame()).toContain('No runs for this ticket.');
       expect(tui.frame()).toContain('[Overview]');
       expect(tui.frame()).toContain(IDENTIFIER);
       await quit(tui);
@@ -322,8 +325,8 @@ describe('production ticket content', () => {
   it('opens and collapses the Summary exactly once from the keyboard', async () => {
     const tui = await boot(80, 40);
     try {
-      // Description → Acceptance criteria → Runs → the Summary document.
-      for (let step = 0; step < 3; step += 1) await tui.press('j');
+      // Description → Runs → the Summary document.
+      for (let step = 0; step < 2; step += 1) await tui.press('j');
       // It starts collapsed to its extract.
       expect(tui.frame()).not.toContain('SUMMARY-TAIL-MARKER');
       await tui.press('\r');
@@ -346,7 +349,7 @@ describe('production ticket content', () => {
   it('opens and collapses the Summary exactly once per tab click', async () => {
     const tui = await boot(80, 40);
     try {
-      for (let step = 0; step < 3; step += 1) await tui.press('j');
+      for (let step = 0; step < 2; step += 1) await tui.press('j');
       expect(tui.frame()).not.toContain('SUMMARY-TAIL-MARKER');
       expect(await clickText(tui, 'Summary')).toBe(true);
       // Page its tail in only if opening left it below the window.
@@ -504,6 +507,7 @@ const ticketDocument = (
   attributes: Record<string, unknown>,
   included: unknown[] = [],
   id = 'ticket-empty',
+  documents: string[] = [],
 ) => ({
   data: {
     id,
@@ -514,7 +518,15 @@ const ticketDocument = (
       state: 'coding',
       ...attributes,
     },
-    relationships: { labels: { data: [] } },
+    relationships: {
+      labels: { data: [] },
+      documents: {
+        data: documents.map((comment) => ({
+          type: 'bb_comment--bb_comment',
+          id: comment,
+        })),
+      },
+    },
   },
   included,
 });
@@ -693,19 +705,24 @@ describe('empty and missing ticket bodies', () => {
   });
 
   it('shows No content. for a blank document body', async () => {
-    const document = ticketDocument({ description: 'body' }, [
-      {
-        type: 'bb_comment--bb_comment',
-        id: 'blank-plan',
-        attributes: {
-          drupal_internal__id: 1,
-          bb_comment_type: 'plan',
-          author_name: 'pat',
-          created: '2026-08-20T12:00:00Z',
-          body: { value: '  \n' },
+    const document = ticketDocument(
+      { description: 'body' },
+      [
+        {
+          type: 'bb_comment--bb_comment',
+          id: 'blank-plan',
+          attributes: {
+            drupal_internal__id: 1,
+            bb_comment_type: 'plan',
+            author_name: 'pat',
+            created: '2026-08-20T12:00:00Z',
+            body: { value: '  \n' },
+          },
         },
-      },
-    ]);
+      ],
+      'ticket-empty',
+      ['blank-plan'],
+    );
     const tui = await bootDocument(document, 80, 40);
     try {
       expect(tui.frame()).toContain('No content.');

@@ -157,6 +157,12 @@ const typedDoc = {
       sub_tickets: { data: [] },
       referenced_tickets: { data: [] },
       environments: { data: [] },
+      documents: {
+        data: [
+          { type: 'bb_comment--bb_comment', id: 'c-spec' },
+          { type: 'bb_comment--bb_comment', id: 'c-plan' },
+        ],
+      },
     },
   },
   included: [

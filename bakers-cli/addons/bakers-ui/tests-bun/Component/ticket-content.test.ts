@@ -53,6 +53,8 @@ function comment(fixture: {
 function document(
   attributes: Record<string, unknown> = {},
   included: JsonApiResource[] = [],
+  // The ticket's computed `documents` field: the comments the server picked.
+  documents: string[] = [],
 ): TicketDetailDocument {
   return {
     data: {
@@ -70,6 +72,9 @@ function document(
         assignee_user_id: { data: { id: 'user-1' } },
         conductor_id: { data: { id: 'cond-1' } },
         environments: { data: [] },
+        documents: {
+          data: documents.map((id) => ({ type: 'bb_comment--bb_comment', id })),
+        },
       },
     },
     included: [
@@ -161,6 +166,7 @@ describe('TicketContent', () => {
           internalId: 4,
         }),
       ],
+      ['sum-1'],
     );
     const painted = await paintPage(doc, new Set(['document:summary']), 80, 60);
     expect(painted.frame).toContain('* Description');
@@ -400,15 +406,19 @@ describe('TicketContent', () => {
   });
 
   it('keeps feat/a_b_c literal in the Code group and document metadata', async () => {
-    const doc = document({}, [
-      comment({
-        id: 'c-1',
-        type: 'review',
-        author: 'feat/a_b_c',
-        body: 'Looks good.',
-      }),
-    ]);
-    const painted = await paintPage(doc, new Set(['document:review']), 80, 100);
+    const doc = document(
+      {},
+      [
+        comment({
+          id: 'c-1',
+          type: 'spec',
+          author: 'feat/a_b_c',
+          body: 'Looks good.',
+        }),
+      ],
+      ['c-1'],
+    );
+    const painted = await paintPage(doc, new Set(['document:spec']), 80, 100);
     expect(painted.frame).toContain('feat/a_b_c');
     expect(painted.frame).not.toContain('feat/a c');
     expect(painted.frame).toContain('Looks good.');
@@ -493,7 +503,11 @@ describe('TicketContent', () => {
     expect(page.frame).not.toContain('A NOTE');
 
     const blank = await paintPage(
-      document({}, [comment({ id: 'blank', type: 'plan', body: '   \n' })]),
+      document(
+        {},
+        [comment({ id: 'blank', type: 'plan', body: '   \n' })],
+        ['blank'],
+      ),
       new Set(['document:plan']),
       80,
       60,
@@ -533,10 +547,14 @@ describe('TicketContent', () => {
     expect(overview.frame).toContain('Short description body.');
 
     const planned = await paintPage(
-      document({}, [
-        comment({ id: 's', type: 'spec', body: 'SPEC-BODY', internalId: 2 }),
-        comment({ id: 'p', type: 'plan', body: 'PLAN-BODY', internalId: 1 }),
-      ]),
+      document(
+        {},
+        [
+          comment({ id: 's', type: 'spec', body: 'SPEC-BODY', internalId: 2 }),
+          comment({ id: 'p', type: 'plan', body: 'PLAN-BODY', internalId: 1 }),
+        ],
+        ['s', 'p'],
+      ),
       new Set(['document:spec']),
       80,
       60,
