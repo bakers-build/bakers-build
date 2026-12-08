@@ -789,7 +789,7 @@ describe('each comment type once, as its newest comment', () => {
     await quit(tui);
   });
 
-  it('the non-TTY render prints the newest spec once and no qualification', async () => {
+  it('the non-TTY render prints the newest spec and the qualification once each', async () => {
     // What `bakers ui BB-240 | cat` prints.
     const { text } = await bootNonTty({
       screen: 'ticket',
@@ -797,7 +797,7 @@ describe('each comment type once, as its newest comment', () => {
       view: 'full',
     });
     expect(text.split('NEWEST-BODY-DETAIL').length - 1).toBe(1);
-    expect(text).not.toContain('OLDEST-PREVIEW');
+    expect(text.split('OLDEST-BODY-DETAIL').length - 1).toBe(1);
   });
 });
 

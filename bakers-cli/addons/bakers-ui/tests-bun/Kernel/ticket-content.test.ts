@@ -741,8 +741,9 @@ describe('noninteractive ticket output', () => {
     if (view === 'full') {
       expect(text).toContain(DESCRIPTION_FIRST);
       expect(text).toContain(DESCRIPTION_FINAL);
-      // Plain comments have no place on the page (`canvas:comments`).
-      expect(text).not.toContain(commentFirst(0));
+      // Only the newest plain comment, as a Comment tab (`canvas:comments`).
+      expect(text.split(commentFirst(0)).length - 1).toBe(1);
+      expect(text).not.toContain(commentFirst(1));
     } else {
       expect(text).not.toContain(DESCRIPTION_FINAL);
     }

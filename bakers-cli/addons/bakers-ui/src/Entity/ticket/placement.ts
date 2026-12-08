@@ -95,7 +95,11 @@ export const TICKET_PLACEMENT: Placement = {
   // The ticket's own tabs beside its single page; the web page has none.
   tabs: ['Runs', 'Addons'],
   canvas: TICKET_CANVAS,
-  documents: TICKET_DOCUMENTS.map((document) => document.label),
+  // The TUI appends one tab per further comment type the ticket has.
+  documents: [
+    ...TICKET_DOCUMENTS.map((document) => document.label),
+    'Other comment types',
+  ],
   inspector: TICKET_INSPECTOR,
   reviews: ['List'],
   properties: TICKET_PROPERTIES.map((property) => property.field),

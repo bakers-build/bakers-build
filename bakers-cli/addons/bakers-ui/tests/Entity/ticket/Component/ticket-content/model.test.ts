@@ -133,11 +133,12 @@ describe('the main area follows the web canvas', () => {
       'section:Acceptance criteria',
       'section:Runs',
       'document:spec',
+      'document:note',
       DETAILS_KEY,
     ]);
   });
 
-  it('renders each comment type at most once, as its newest comment', () => {
+  it('renders each comment type exactly once, as its newest comment', () => {
     const doc = document({}, [
       comment({
         id: 'a1',
@@ -163,13 +164,56 @@ describe('the main area follows the web canvas', () => {
         created: '2026-07-02T00:00:00Z',
         body: 'plan new',
       }),
+      comment({
+        id: 'c1',
+        type: 'coding',
+        created: '2026-07-01T00:00:00Z',
+        body: 'coding old',
+      }),
+      comment({
+        id: 'c2',
+        type: 'coding',
+        created: '2026-07-03T00:00:00Z',
+        body: 'coding new',
+      }),
+      comment({ id: 'q', type: 'qualification', created: TIED, body: 'ACs' }),
       comment({ id: 'n', type: 'note', created: TIED, body: 'a note' }),
     ]);
     const bodies = model(doc).entries.flatMap((entry) => texts(entry.expanded));
-    expect(bodies.filter((line) => line === 'acc new')).toHaveLength(1);
-    expect(bodies.filter((line) => line === 'plan new')).toHaveLength(1);
-    expect(bodies).not.toContain('acc old');
-    expect(bodies).not.toContain('plan old');
+    for (const body of ['acc new', 'plan new', 'coding new', 'ACs', 'a note'])
+      expect(bodies.filter((line) => line === body), body).toHaveLength(1);
+    for (const body of ['acc old', 'plan old', 'coding old'])
+      expect(bodies).not.toContain(body);
+  });
+
+  it('appends the types without a web document tab after the web tabs, newest first', () => {
+    const doc = document({}, [
+      comment({
+        id: 'q',
+        type: 'qualification',
+        created: '2026-07-01T00:00:00Z',
+        body: 'the ACs',
+      }),
+      comment({
+        id: 'c',
+        type: 'coding',
+        created: '2026-07-03T00:00:00Z',
+        body: 'the handoff',
+      }),
+      comment({
+        id: 'd',
+        type: 'debug_diagnose',
+        created: '2026-07-02T00:00:00Z',
+        body: 'a diagnosis',
+      }),
+      comment({ id: 's', type: 'spec', created: TIED, body: 'spec' }),
+    ]);
+    expect(zone(doc, 'Documents').map((entry) => entry.title)).toEqual([
+      'Spec',
+      'Coding',
+      'Debug diagnose',
+      'Qualification',
+    ]);
   });
 
   it('keeps the full description expanded and a short extract collapsed', () => {
@@ -281,6 +325,8 @@ describe('the Documents zone follows the web document tabs', () => {
       'Plan',
       'Test plan',
       'Review',
+      // A type without a web tab follows them, a typo included.
+      'Summarys',
     ]);
     expect(texts(entries[0]?.expanded)).toEqual(['new']);
   });

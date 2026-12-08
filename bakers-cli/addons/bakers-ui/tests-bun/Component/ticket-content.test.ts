@@ -495,14 +495,16 @@ describe('TicketContent', () => {
     );
     expect(emptyDescription.frame).toContain('No description.');
 
+    // A type without a web tab is a Documents tab, not a Comments zone.
     const page = await paintPage(
       document({}, [comment({ id: 'n', type: 'note', body: 'A NOTE' })]),
-      undefined,
+      new Set(['document:note']),
       80,
       60,
     );
     expect(page.frame).not.toContain('Comments');
-    expect(page.frame).not.toContain('A NOTE');
+    expect(page.frame).toContain('Note');
+    expect(page.frame.split('A NOTE').length - 1).toBe(1);
 
     const blank = await paintPage(
       document({}, [comment({ id: 'blank', type: 'plan', body: '   \n' })]),

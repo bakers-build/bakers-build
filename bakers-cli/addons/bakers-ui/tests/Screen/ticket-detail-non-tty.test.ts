@@ -419,6 +419,13 @@ const RICH = [
   '#4600 — review — — just now',
   '#4599 — coding — — just now',
   '',
+  'Qualification · cw · just now',
+  'First comment line A',
+  'First comment line B',
+  '',
+  'Comment · — · —',
+  'No content.',
+  '',
   'Reviews',
   'reviews: none',
   '',
@@ -648,7 +655,7 @@ const LADDER_RAW = [
  * The facts worth reading off it: the Summary document is `summary-newer`
  * (`drupal_internal__id` 22 beat 21 on an identical `created`) and NOT
  * `handoff-newest`, the newest comment by fourteen hours; the handoff has no
- * document tab, so it does not print; and `blocked by` names
+ * web document tab, so it prints after Summary; and `blocked by` names
  * one identity per blocker, the raw uuid where the include is missing.
  */
 const FILLED = [
@@ -667,6 +674,9 @@ const FILLED = [
   'Summary · cw · just now',
   'NEWER summary body.',
   'A second line of it.',
+  '',
+  'Handoff · cw · just now',
+  'A handoff newer than both summaries.',
   '',
   'Reviews',
   'reviews: none',

@@ -358,13 +358,28 @@ const runsEntry = (
   );
 };
 
-/** The Documents zone: the newest comment of each kind present, in web order. */
+/** `debug_diagnose` → `Debug diagnose`. */
+const typeLabel = (type: string): string =>
+  type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+
+/**
+ * The Documents zone: the newest comment of each kind present, in web order,
+ * then every other type but acceptance (its own zone), newest first (G3).
+ */
 const documentEntries = (
   items: readonly CommentItem[],
   nowSeconds: number,
-): TicketContentEntry[] =>
-  TICKET_DOCUMENTS.flatMap(({ type, label }) => {
-    // `commentItems` is newest first, so the first match is the newest.
+): TicketContentEntry[] => {
+  const webTypes: readonly string[] = TICKET_DOCUMENTS.map(({ type }) => type);
+  // `commentItems` is newest first, so the first of a type is its newest.
+  const otherTypes = [...new Set(items.map((item) => item.type))].filter(
+    (type) => type !== 'acceptance' && !webTypes.includes(type),
+  );
+  const tabs = [
+    ...TICKET_DOCUMENTS,
+    ...otherTypes.map((type) => ({ type, label: typeLabel(type) })),
+  ];
+  return tabs.flatMap(({ type, label }) => {
     const item = items.find((comment) => comment.type === type);
     if (item === undefined) return [];
     return [
@@ -377,6 +392,7 @@ const documentEntries = (
       ),
     ];
   });
+};
 
 export function ticketContentModel(
   document: TicketDetailDocument,
