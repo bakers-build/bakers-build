@@ -19,7 +19,8 @@ use Drupal\user\UserInterface;
  *
  * A workspace administrator manages every service account of the
  * workspace. A service account carrying the admin-set provisioner flag
- * manages only the bots it created, and only in teams it owns. The flag and
+ * manages only the bots it created, and only in teams it owns: the ones it
+ * created and the ones an administrator transferred to it. The flag and
  * the creator are immutable (`ServiceAccountHooks::userPresave()`), and
  * `ServiceAccountManager::create()` lets only an administrator set the flag,
  * so a bot never provisions further bots.
@@ -91,6 +92,16 @@ final class ServiceAccountProvisioner {
   public function ownsGroup(AccountInterface $actor, BbGroupInterface $group): bool {
     $user = $this->activeProvisioner($actor);
     return $user !== NULL && $this->ownsInBoundWorkspace($user, $group);
+  }
+
+  /**
+   * Whether the actor is an active provisioner owning this team.
+   *
+   * It owns the teams it created and those an administrator transferred to it.
+   */
+  public function ownsTeam(AccountInterface $actor, BbTeamInterface $team): bool {
+    $user = $this->activeProvisioner($actor);
+    return $user !== NULL && $this->ownsInBoundWorkspace($user, $team);
   }
 
   /**

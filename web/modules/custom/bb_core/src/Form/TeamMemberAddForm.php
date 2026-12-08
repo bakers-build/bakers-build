@@ -59,7 +59,7 @@ final class TeamMemberAddForm extends WrappedDialogFormBase {
     $translation = $container->get('string_translation');
     $form->membershipWriter = $container->get('bb_core.membership_writer');
     $form->entityTypeManager = $container->get('entity_type.manager');
-    $form->itemBuilder = new MemberItemBuilder($container->get('bb_core.date'), $translation, $container->get('module_handler'));
+    $form->itemBuilder = new MemberItemBuilder($container->get('bb_core.date'), $translation, $container->get('module_handler'), $container->get('bb_core.ownership_transfer'));
     $form->face = new MemberFaceOutcome($form->membershipWriter, $form->itemBuilder, $container->get('bb_core.workspace_invite'), $translation);
     return $form;
   }

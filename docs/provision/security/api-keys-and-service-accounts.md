@@ -91,20 +91,33 @@ With its key, such a provisioner calls these [tools](/cli/tools#tools):
 | `bakers_service_account_list` | List its bots with their ranks, teams and keys, so a rerun reuses them |
 | `bakers_team_members` | Read a team's members, including its own owner membership |
 
+It can also update the projects of the teams it owns, so a rerun finds a project by its key and updates it. It cannot delete them or change their teams.
+
 It also manages the webhooks of the groups it owns through the JSON:API resource `/jsonapi/bb_webhook/bb_webhook`: create, read, update and delete them, for example to connect a bridge to a group it just created.
 
 | Limit | Value |
 |---|---|
 | Bots | Bound to the provisioner's workspace; Guest or Contributor there; Member or Reporter in a team |
-| Teams | Only teams the provisioner created and owns |
+| Teams | Only teams the provisioner owns: the ones it created, and the ones an administrator handed to it |
 | Webhooks | Only webhooks of groups the provisioner owns; never project or workspace webhooks |
 | Accounts | Only bots it created; never humans, other service accounts or itself |
 | Not allowed | Disabling bots, changing workspace ranks, owning or administering the workspace |
 | Further provisioning | Bots never carry the flag, so a bot cannot create bots |
 
+#### Hand an existing team to a provisioner
+
+A team a person created stays out of the provisioner's reach until a workspace administrator hands it over:
+
+1. Add the provisioner to the team as Member: **Add member** on the team's **Members** tab, or `bakers_team_member_add`.
+2. Make it the team's owner: the person icon (*Make … the owner of …*) on its row in **Members**, or `bakers_team_owner_transfer` with the team and the provisioner. The previous owner stays in the team as Lead.
+
+To take the team back, transfer its ownership to a person the same way. A provisioner cannot transfer a team to itself.
+
 Secrets appear only in the results of `bakers_service_account_create` and `bakers_service_account_key_issue`.
 
 **Verify:** with the provisioner's credentials, `bakers_service_account_create` on a team it did not create is refused.
+
+**Verify:** after the hand-over, with the provisioner's credentials, `bakers_service_account_create` on that team succeeds and `bakers_project_read` with one of its projects' keys returns the project.
 
 **Verify:** with the provisioner's credentials, `POST /jsonapi/bb_webhook/bb_webhook` for a group it did not create is refused (422) and stores nothing.
 

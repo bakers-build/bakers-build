@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Members;
 
+use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\og\OgMembershipInterface;
@@ -19,6 +22,7 @@ use Drupal\user\EntityOwnerInterface;
  * GENERIC ON `EntityOwnerInterface`, never on an entity type. A group that
  * carries no owner offers no transfer at all, which is how a group type that
  * grants nothing says so without this file naming it.
+ * Only who may transfer names a type: a team's workspace administrator.
  */
 final class OwnershipTransfer {
 
@@ -42,6 +46,35 @@ final class OwnershipTransfer {
       return FALSE;
     }
     return (int) $group->getOwnerId() === (int) $account->id();
+  }
+
+  /**
+   * Whether an account may move this group's ownership.
+   *
+   * The owner may; for a team, so may an administrator of its workspace, so a
+   * person's team can be handed to a provisioner service account.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface|null $group
+   *   The group, or NULL off a group route.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account.
+   */
+  public function mayTransfer(?ContentEntityInterface $group, AccountInterface $account): bool {
+    if ($this->isOwner($group, $account)) {
+      return TRUE;
+    }
+    $workspace = $group instanceof BbTeamInterface ? $group->get('workspace_id')->entity : NULL;
+    return $workspace instanceof EntityInterface && $workspace->access('update', $account);
+  }
+
+  /**
+   * Whether a member whose roles another module narrowed may own this group.
+   *
+   * A team may go to a service account (a provisioner takes it over); a
+   * workspace may not (`ServiceAccountOwnerHooks` refuses that write).
+   */
+  public function acceptsNarrowedOwner(ContentEntityInterface $group): bool {
+    return $group instanceof BbTeamInterface;
   }
 
   /**
@@ -84,7 +117,13 @@ final class OwnershipTransfer {
 
     $previous_owner_membership = $this->membershipOf($group, $previous_owner_id);
     if ($previous_owner_membership !== NULL && isset($roles[$lead_role_name])) {
-      $previous_owner_membership->setRoles([$roles[$lead_role_name]])->save();
+      try {
+        $previous_owner_membership->setRoles([$roles[$lead_role_name]])->save();
+      }
+      catch (EntityStorageException) {
+        // A membership rule refused the role, e.g. a service account handing
+        // a team back holds Member or Reporter only; it keeps its roles.
+      }
     }
   }
 

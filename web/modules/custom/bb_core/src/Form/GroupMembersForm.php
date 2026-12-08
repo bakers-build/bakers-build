@@ -91,7 +91,7 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
   public static function create(ContainerInterface $container): static {
     $translation = $container->get('string_translation');
     $writer = $container->get('bb_core.membership_writer');
-    $items = new MemberItemBuilder($container->get('bb_core.date'), $translation, $container->get('module_handler'));
+    $items = new MemberItemBuilder($container->get('bb_core.date'), $translation, $container->get('module_handler'), $container->get('bb_core.ownership_transfer'));
     $invite = $container->get('bb_core.workspace_invite');
     return new static(
       $container->get('island.responder'),
@@ -137,7 +137,7 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
     // because a disabled control invites the operator to hunt for what would
     // enable it.
     $may_write = $access->isAllowed();
-    $may_transfer = $this->ownershipTransfer->isOwner($group, $this->currentUser());
+    $may_transfer = $this->ownershipTransfer->mayTransfer($group, $this->currentUser());
     $tenancy = $this->tenancyInvite->isTenancy($group);
     // Inviting and adding happen in dialogs opened from the page header.
     if ($may_write) {
@@ -562,7 +562,7 @@ final class GroupMembersForm extends IslandFormBase implements TrustedCallbackIn
    *   The rebuild response.
    */
   private function applyTransfer(ContentEntityInterface $group, int $uid): IslandResponse {
-    if (!$this->ownershipTransfer->isOwner($group, $this->currentUser())) {
+    if (!$this->ownershipTransfer->mayTransfer($group, $this->currentUser())) {
       throw new AccessDeniedHttpException();
     }
     $this->ownershipTransfer->transfer($group, $uid, $this->itemBuilder->assignableRoles($group), self::PREVIOUS_OWNER_ROLE);

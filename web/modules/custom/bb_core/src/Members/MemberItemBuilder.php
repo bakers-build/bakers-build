@@ -64,6 +64,7 @@ final class MemberItemBuilder implements TrustedCallbackInterface {
     private readonly BbDate $date,
     TranslationInterface $string_translation,
     private readonly ModuleHandlerInterface $moduleHandler,
+    private readonly OwnershipTransfer $ownershipTransfer,
   ) {
     $this->setStringTranslation($string_translation);
   }
@@ -110,9 +111,10 @@ final class MemberItemBuilder implements TrustedCallbackInterface {
       // repeated the identical `$may_transfer && $this->isTransferTarget(...)`
       // condition, which review separately read as a Data Clump.
       $row_roles = $this->rowRoles($membership, $roles, $group);
-      // A row whose roles another module narrowed may not receive ownership,
-      // which grants every right.
-      $show_transfer = $may_transfer && count($row_roles) === count($roles) && $this->isTransferTarget($group, $membership);
+      // A row whose roles another module narrowed receives ownership only
+      // where the group accepts such an owner.
+      $whole = count($row_roles) === count($roles) || $this->ownershipTransfer->acceptsNarrowedOwner($group);
+      $show_transfer = $may_transfer && $whole && $this->isTransferTarget($group, $membership);
       $items[$index] = ['cells' => $this->cells($membership, $row_roles, $may_write, $show_transfer)];
       if ($teams !== NULL) {
         $items[$index]['cells']['team'] = ['kind' => 'text', 'value' => $teams[(int) $membership->getOwnerId()] ?? '-'];
