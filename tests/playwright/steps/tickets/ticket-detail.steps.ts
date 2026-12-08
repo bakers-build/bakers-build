@@ -788,7 +788,7 @@ When('I remember the listed comments', async ({ page }) => {
 
 When('I pick the order {string}', async ({ page }, label: string) => {
   const href = await page.locator(`${TAB_MAIN} [data-action-menu]`).first()
-    .getByRole('link', { name: label, exact: true, includeHidden: true }).getAttribute('href');
+    .getByRole('menuitem', { name: label, exact: true, includeHidden: true }).getAttribute('href');
   expect(href, `The order menu offers no "${label}"`).not.toBeNull();
   await page.goto(href as string);
 });
@@ -836,7 +836,7 @@ Then('a run row carries the detail line {string}', async ({ page }, line: string
 Then('the listed activity sits under a day heading', async ({ page }) => {
   await expect(listed(page, 'activities').first()).toBeVisible();
   const heading = page.locator(TAB_MAIN).getByRole('heading', { level: 2 }).first();
-  await expect(heading).toHaveText(/^(Today|Yesterday|\d{1,2} [A-Z][a-z]{2}( \d{4})?)$/);
+  await expect(heading).toHaveText(/^\s*(Today|Yesterday|\d{1,2} [A-Z][a-z]{2}( \d{4})?)\s*$/);
 });
 
 Then('the page header offers no Edit', async ({ page }) => {
