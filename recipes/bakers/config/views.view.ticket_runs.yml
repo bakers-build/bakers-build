@@ -454,6 +454,7 @@ display:
         type: table
         options:
           grouping: {  }
+          class: ''
           row_class: ''
           default_row_class: false
           columns:
@@ -540,11 +541,10 @@ display:
                           node_id: ticket_runs_runs_inspector
               node_id: ticket_runs_runs_canvas
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_content'
         - 'languages:language_interface'
         - route
         - url
-        - url.query_args
-        - user
       tags: {  }

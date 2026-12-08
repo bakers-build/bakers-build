@@ -1798,11 +1798,10 @@ display:
                           node_id: ticket_comments_comments_inspector
               node_id: ticket_comments_comments_canvas
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_content'
         - 'languages:language_interface'
         - route
         - url
-        - url.query_args
-        - user
       tags: {  }

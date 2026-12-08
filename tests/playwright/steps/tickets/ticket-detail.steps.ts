@@ -12,7 +12,7 @@ import { createBdd } from 'playwright-bdd';
 import { Drush } from '../../support/drush';
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { markDocument } from '../../support/shell';
+import { PAGE_HEADER_ISLAND, markDocument } from '../../support/shell';
 import { createDisposableTicket, deleteDisposableTicket, subject } from '../../support/disposable-ticket';
 
 const { After } = createBdd(test);
@@ -189,10 +189,6 @@ Then(
  * renders under it. A screen with either has a tab row, so both are asked.
  */
 const TAB_ROW = '[data-tabs], [data-bakers-tab-body]';
-
-Then('no tab row is present', async ({ page }) => {
-  await expect(page.locator(TAB_ROW)).toHaveCount(0);
-});
 
 Then('a tab row is present', async ({ page }) => {
   expect(await page.locator(TAB_ROW).count()).toBeGreaterThan(0);
@@ -656,4 +652,195 @@ Then('every report row names its source before its counts', async ({ page }) => 
     );
     expect(leads, 'the counts come before the source').toBe(true);
   }
+});
+
+// ---------------------------------------------------------------------------
+// The ticket tabs: Overview, Comments, Runs, Activity. A tab label may carry a
+// count ("Comments 3"); the steps name a tab by its label alone.
+// ---------------------------------------------------------------------------
+
+/** The primary tab row of the page header. */
+function ticketTabs(page: Page): Locator {
+  return page.locator(PAGE_HEADER_ISLAND).locator('[data-tabs]').first().getByRole('link');
+}
+
+/** The tab whose label is `label`, with or without a count after it. */
+function ticketTab(page: Page, label: string): Locator {
+  return ticketTabs(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s+\\d+)?\\s*$`) });
+}
+
+Then('the ticket tabs are {string}', async ({ page }, labels: string) => {
+  const texts = await ticketTabs(page).allInnerTexts();
+  expect(texts.map((text) => text.replace(/\s+\d+\s*$/, '').trim())).toEqual(labels.split(',').map((l) => l.trim()));
+});
+
+When('I follow the ticket tab {string}', async ({ page }, label: string) => {
+  await ticketTab(page, label).click();
+  await page.waitForLoadState('load');
+});
+
+Then('the ticket tab {string} is current', async ({ page }, label: string) => {
+  await expect(ticketTab(page, label)).toHaveAttribute('aria-current', /page|true/);
+});
+
+Given('I visit the ticket {string} tab {string}', async ({ page }, identifier: string, suffix: string) => {
+  await page.goto(`${ticketUrl(identifier)}/${suffix}`);
+  await markDocument(page);
+});
+
+When(
+  'I request the ticket {string} tab {string} in the workspace {string}',
+  async ({ page }, identifier: string, suffix: string, slug: string) => {
+    lastStatus = null;
+    const response = await page.goto(`/${slug}/ticket/${identifier}/${suffix}`);
+    if (response === null) {
+      throw new Error('The navigation produced no response.');
+    }
+    lastStatus = response.status();
+  },
+);
+
+// The tab's filter row and the rows it narrows.
+
+const TAB_MAIN = '[data-canvas-region="main"]';
+
+/** The rows a tab lists, by what they are. */
+const LISTED: Record<string, string> = {
+  comments: `${TAB_MAIN} [data-component-id="bb_theme:event"]`,
+  activities: `${TAB_MAIN} [data-component-id="bb_theme:event"]`,
+  runs: `${TAB_MAIN} tr[data-table-row]`,
+};
+
+function listed(page: Page, kind: string): Locator {
+  const selector = LISTED[kind];
+  if (!selector) {
+    throw new Error(`No listed rows called "${kind}".`);
+  }
+  return page.locator(selector);
+}
+
+function filterLinks(page: Page): Locator {
+  return page.locator(`${TAB_MAIN} [data-segmented-control]`).first().getByRole('link');
+}
+
+/** The count a position's label ends with: "Spec 2" counts 2. */
+async function countOf(link: Locator): Promise<number> {
+  const match = (await link.innerText()).trim().match(/(\d+)$/);
+  return match ? Number(match[1]) : 0;
+}
+
+/** The label a scenario picked last, by page. */
+const picked = new WeakMap<Page, string>();
+
+Then('the filter offers {string}', async ({ page }, labels: string) => {
+  const texts = await filterLinks(page).allInnerTexts();
+  expect(texts.map((text) => text.replace(/\s+\d+\s*$/, '').trim())).toEqual(labels.split(',').map((l) => l.trim()));
+});
+
+Then("the filter's {string} count equals the listed {word}", async ({ page }, label: string, kind: string) => {
+  const link = filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s+\\d+)?\\s*$`) });
+  await expect(listed(page, kind)).toHaveCount(await countOf(link));
+});
+
+When('I pick the filter position after {string}', async ({ page }, label: string) => {
+  const links = filterLinks(page);
+  const texts = await links.allInnerTexts();
+  const index = texts.findIndex((text) => text.replace(/\s+\d+\s*$/, '').trim() === label);
+  expect(index, `The filter offers no "${label}" position, or nothing after it`).toBeLessThan(texts.length - 1);
+  picked.set(page, texts[index + 1].replace(/\s+\d+\s*$/, '').trim());
+  await links.nth(index + 1).click();
+  await page.waitForLoadState('load');
+});
+
+When('I pick the filter position {string}', async ({ page }, label: string) => {
+  picked.set(page, label);
+  await filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s+\\d+)?\\s*$`) }).click();
+  await page.waitForLoadState('load');
+});
+
+function pickedLink(page: Page): Locator {
+  const label = picked.get(page);
+  if (label === undefined) {
+    // A deep link names its position in the address; the current link is it.
+    return filterLinks(page).and(page.locator('[aria-current="page"]'));
+  }
+  return filterLinks(page).filter({ hasText: new RegExp(`^\\s*${label}(\\s+\\d+)?\\s*$`) });
+}
+
+Then('the picked position is current', async ({ page }) => {
+  await expect(pickedLink(page)).toHaveAttribute('aria-current', 'page');
+});
+
+Then("the picked position's count equals the listed {word}", async ({ page }, kind: string) => {
+  const link = pickedLink(page);
+  await expect(link).toHaveAttribute('aria-current', 'page');
+  await expect(listed(page, kind)).toHaveCount(await countOf(link));
+});
+
+// The order menu.
+
+const remembered = new WeakMap<Page, string[]>();
+
+When('I remember the listed comments', async ({ page }) => {
+  remembered.set(page, await listed(page, 'comments').allInnerTexts());
+});
+
+When('I pick the order {string}', async ({ page }, label: string) => {
+  const href = await page.locator(`${TAB_MAIN} [data-action-menu]`).first()
+    .getByRole('link', { name: label, exact: true }).getAttribute('href');
+  expect(href, `The order menu offers no "${label}"`).not.toBeNull();
+  await page.goto(href as string);
+});
+
+Then('the listed comments are the remembered ones reversed', async ({ page }) => {
+  const before = remembered.get(page) ?? [];
+  expect(before.length, 'No comments were remembered').toBeGreaterThan(1);
+  expect(await listed(page, 'comments').allInnerTexts()).toEqual([...before].reverse());
+});
+
+// The runs table.
+
+Then('the runs table has the columns {string}', async ({ page }, labels: string) => {
+  const headers = (await page.locator(`${TAB_MAIN} thead th`).allInnerTexts()).map((text) => text.trim()).filter((text) => text !== '');
+  expect(headers).toEqual(labels.split(',').map((l) => l.trim()));
+});
+
+/** The run a scenario made fail, by page, for cleanup. */
+const failedRuns = new WeakMap<Page, string>();
+
+Given('a run of ticket {string} that failed with {string}', async ({ page }, identifier: string, line: string) => {
+  const id = php(
+    `$t = current(\\Drupal::entityTypeManager()->getStorage("bb_ticket")->loadByProperties(["identifier" => "${safe(identifier)}"]));` +
+      ` $r = \\Drupal::entityTypeManager()->getStorage("bb_run")->create(["ticket_id" => $t->id(), "state" => "failed", "error_log" => "${safe(line)}"]);` +
+      ' $r->save(); print $r->id();',
+  );
+  expect(id).toMatch(/^\d+$/);
+  failedRuns.set(page, id);
+});
+
+After({ tags: '@feature:ticket-detail-tabs' }, async ({ page }) => {
+  const id = failedRuns.get(page);
+  failedRuns.delete(page);
+  if (id) {
+    php(`$r = \\Drupal::entityTypeManager()->getStorage("bb_run")->load(${Number(id)}); if ($r) { $r->delete(); }`);
+  }
+});
+
+Then('a run row carries the detail line {string}', async ({ page }, line: string) => {
+  await expect(page.locator(`${TAB_MAIN} tr[data-table-row-detail]`).filter({ hasText: line })).toHaveCount(1);
+});
+
+// The activity's day headings.
+
+Then('the listed activity sits under a day heading', async ({ page }) => {
+  const first = listed(page, 'activities').first();
+  await expect(first).toBeVisible();
+  const heading = page.locator(`${TAB_MAIN} section`).filter({ has: first }).getByRole('heading').first();
+  await expect(heading).toHaveText(/^(Today|Yesterday|\d{1,2} [A-Z][a-z]{2}( \d{4})?)$/);
+});
+
+Then('the page header offers no Edit', async ({ page }) => {
+  await expect(page.locator(PAGE_HEADER_ISLAND)).toBeVisible();
+  await expect(page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
+  await expect(page.locator(PAGE_HEADER_ISLAND).getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
 });

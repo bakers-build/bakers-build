@@ -166,6 +166,7 @@ final class RecipeConfigInstallOrderTest extends UnitTestCase {
     'core.entity_view_display.bb_run.bb_run.overlay',
     'core.entity_view_display.bb_run.bb_run.teaser',
     'core.entity_view_display.bb_ticket.bb_ticket.full',
+    'core.entity_view_display.bb_ticket.bb_ticket.inspector',
     // A template's term fields target the term bundles, as a ticket's do.
     'core.entity_form_display.bb_ticket_template.bb_ticket_template.default',
     'core.entity_view_display.bb_ticket_template.bb_ticket_template.default',

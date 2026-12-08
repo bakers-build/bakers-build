@@ -526,6 +526,7 @@ config:
       # `RecipeConfigInstallOrderTest` pins both the
       # order and the edge.
       - core.entity_view_mode.bb_ticket.full
+      - core.entity_view_mode.bb_ticket.inspector
       - core.entity_view_mode.bb_run.teaser
       - core.entity_view_mode.bb_run.full
       - core.entity_view_mode.bb_run.overlay
