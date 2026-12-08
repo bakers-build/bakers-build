@@ -17,6 +17,7 @@ Feature: The ticket page carries Overview, Comments, Runs and Activity as tabs
     When I follow the ticket tab "<tab>"
     Then the address ends with "/<suffix>"
     And the ticket tab "<tab>" is current
+    And the page heading is "Add designbook entity view-mode for bb_ticket"
     And the ticket tabs are "Overview, Comments, Runs, Activity"
 
     Examples:

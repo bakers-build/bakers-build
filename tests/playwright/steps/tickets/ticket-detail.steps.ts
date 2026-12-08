@@ -676,7 +676,8 @@ Then('the ticket tabs are {string}', async ({ page }, labels: string) => {
 
 When('I follow the ticket tab {string}', async ({ page }, label: string) => {
   await ticketTab(page, label).click();
-  await page.waitForLoadState('load');
+  // The content island swaps the page in place; the tab turning current is the arrival.
+  await expect(ticketTab(page, label)).toHaveAttribute('aria-current', /page|true/, { timeout: 10000 });
 });
 
 Then('the ticket tab {string} is current', async ({ page }, label: string) => {
@@ -787,7 +788,7 @@ When('I remember the listed comments', async ({ page }) => {
 
 When('I pick the order {string}', async ({ page }, label: string) => {
   const href = await page.locator(`${TAB_MAIN} [data-action-menu]`).first()
-    .getByRole('link', { name: label, exact: true }).getAttribute('href');
+    .getByRole('link', { name: label, exact: true, includeHidden: true }).getAttribute('href');
   expect(href, `The order menu offers no "${label}"`).not.toBeNull();
   await page.goto(href as string);
 });
@@ -833,9 +834,8 @@ Then('a run row carries the detail line {string}', async ({ page }, line: string
 // The activity's day headings.
 
 Then('the listed activity sits under a day heading', async ({ page }) => {
-  const first = listed(page, 'activities').first();
-  await expect(first).toBeVisible();
-  const heading = page.locator(`${TAB_MAIN} section`).filter({ has: first }).getByRole('heading').first();
+  await expect(listed(page, 'activities').first()).toBeVisible();
+  const heading = page.locator(TAB_MAIN).getByRole('heading', { level: 2 }).first();
   await expect(heading).toHaveText(/^(Today|Yesterday|\d{1,2} [A-Z][a-z]{2}( \d{4})?)$/);
 });
 

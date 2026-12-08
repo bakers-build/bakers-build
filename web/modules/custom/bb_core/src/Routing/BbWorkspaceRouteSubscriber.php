@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Routing;
 
 use Drupal\Core\Routing\RouteSubscriberBase;
+use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
 use Drupal\bb_core\ParamConverter\BbWorkspaceSlugConverter;
 use Drupal\bb_core\PathProcessor\BbWorkspacePathProcessor;
@@ -166,6 +167,12 @@ final class BbWorkspaceRouteSubscriber extends RouteSubscriberBase {
         $parameters[$entity_type] = ['type' => 'entity:' . $entity_type];
         $route->setRequirement('_entity_access', $entity_type . '.view');
       }
+    }
+    if (isset($parameters['bb_ticket'])) {
+      // A ticket tab is titled by its ticket, as the ticket page is.
+      $defaults = $route->getDefaults();
+      unset($defaults['_title']);
+      $route->setDefaults(['_title_callback' => BbTicketDetailController::class . '::title'] + $defaults);
     }
     if (isset(self::PERMISSION_VIEWS[$name])) {
       $route->setRequirement('_bb_workspace_permission', self::PERMISSION_VIEWS[$name]);
