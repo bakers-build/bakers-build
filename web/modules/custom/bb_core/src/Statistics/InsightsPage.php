@@ -83,6 +83,7 @@ final class InsightsPage {
     // renderer's notice: the filters' and period's counts are figures too.
     $disclosed = $this->discovery->discover($contexts, $account) !== [];
     $options = ['controls' => FALSE, 'layout' => 'insights'];
+    // Controls are omitted, not empty: core refuses a slot with an empty child.
     return [
       '#type' => 'container',
       '#cache' => [
@@ -91,7 +92,7 @@ final class InsightsPage {
         'tags' => $scope->getCacheTags(),
       ],
       '#attributes' => ['data-bakers-tab-body' => $project || $team ? 'stats' : 'insights'],
-      'controls' => $disclosed ? $this->controls($scope, $period, $filters) : [],
+    ] + ($disclosed ? ['controls' => $this->controls($scope, $period, $filters)] : []) + [
       'content' => [
         '#type' => 'container',
         // No htmx history snapshot: Back after a tick refetches the page
