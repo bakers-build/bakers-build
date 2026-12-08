@@ -146,12 +146,12 @@ final class GroupTeamCreateActionTest extends KernelTestBase {
       $root = dirname(__DIR__, 7) . '/' . $path;
       $canvas = Yaml::parseFile($root . '/views.view.groups.yml')['display']['workspace_list']['display_options']['display_extenders']['display_builder']['sources'][0]['source']['component'];
       self::assertSame('bb_theme:canvas', $canvas['component_id']);
-      // Status messages, then the listing's zone.
+      // Only the listing's zone; status messages are the shell's.
       self::assertSame(
-        ['block', 'component'],
+        ['component'],
         array_column($canvas['slots']['main']['sources'] ?? [], 'source_id'),
       );
-      $zone = $canvas['slots']['main']['sources'][1]['source']['component'];
+      $zone = $canvas['slots']['main']['sources'][0]['source']['component'];
       self::assertSame('bb_theme:zone', $zone['component_id']);
       self::assertArrayNotHasKey('actions', $zone['slots'] ?? []);
       // The permissions note is the page header's line, not the zone's.
