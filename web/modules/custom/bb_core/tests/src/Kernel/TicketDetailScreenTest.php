@@ -170,6 +170,30 @@ final class TicketDetailScreenTest extends KernelTestBase {
         ],
       ],
     ])->save();
+    // The team's Projects tab needs the route of its view's page display.
+    $projects = Yaml::decode((string) file_get_contents(dirname(DRUPAL_ROOT) . '/recipes/bakers/config/views.view.projects.yml'));
+    View::create([
+      'id' => 'projects',
+      'label' => 'Projects navigation route',
+      'base_table' => 'users_field_data',
+      'base_field' => 'uid',
+      'display' => [
+        'default' => [
+          'id' => 'default',
+          'display_title' => 'Default',
+          'display_plugin' => 'default',
+          'position' => 0,
+          'display_options' => ['access' => ['type' => 'none']],
+        ],
+        'team_projects_page' => [
+          'id' => 'team_projects_page',
+          'display_title' => 'Team projects',
+          'display_plugin' => 'page',
+          'position' => 1,
+          'display_options' => ['path' => $projects['display']['team_projects_page']['display_options']['path']],
+        ],
+      ],
+    ])->save();
     $this->container->get('router.builder')->rebuild();
 
     $storage = $this->container->get('entity_type.manager');
@@ -1471,7 +1495,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The removal is scoped: the team screen still has its six tabs.
+   * The removal is scoped: the team screen still has its tab row.
    *
    * Without this the assertion above also passes against a shell that lost
    * `local_tasks_block` altogether, which would be a regression on every screen
@@ -1487,6 +1511,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       [
         'entity.bb_team.canonical',
         'bb_core.bb_team.stats',
+        'view.projects.team_projects_page',
         'view.tickets.team_tickets',
         'view.runs.team_runs',
         'bb_core.bb_team.members',
@@ -1494,7 +1519,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
         'view.worklog.team',
       ],
       $tabs,
-      'A team is an entity place with five faces, plus Time, and keeps its tab row.',
+      'A team is an entity place with six faces, plus Time, and keeps its tab row.',
     );
   }
 
