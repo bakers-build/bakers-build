@@ -19,7 +19,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Source(
   id: 'bb_ticket_documents',
   label: new TranslatableMarkup('[bakers.build] Ticket documents of the selected kind'),
-  description: new TranslatableMarkup('The newest documents of the kind the Documents filter selects.'),
+  description: new TranslatableMarkup('The newest document of the kind the Documents filter selects.'),
   prop_types: ['slot'],
   context_definitions: [
     'entity' => new EntityContextDefinition('entity:bb_ticket', label: new TranslatableMarkup('Ticket'), required: TRUE),
