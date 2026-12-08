@@ -192,13 +192,10 @@ final class ProjectsScreenTest extends KernelTestBase {
       self::assertFalse((bool) ($general['autosubmit_exclude_textfield'] ?? TRUE), "$view_id must autosubmit its text field.");
 
       $ids = $this->listingContentSourceIds($view_id);
-      // The search-and-sort toolbar leads. Projects puts its exposed form
-      // (the Group and Team pills) in a filter row below it, above the rows;
-      // groups, without pills, keep it last, holding only hidden parts.
+      // The search-and-sort toolbar before the rows; the exposed form it binds
+      // to follows, holding only hidden parts. Status messages are the shell's.
       self::assertSame(
-        $view_id === 'projects'
-          ? ['component', 'component', 'view_rows', 'view_pager']
-          : ['component', 'view_rows', 'view_pager', 'view_exposed'],
+        ['component', 'view_rows', 'view_pager', 'view_exposed'],
         $ids,
         "$view_id must place the search toolbar before the rows.",
       );
@@ -247,8 +244,7 @@ final class ProjectsScreenTest extends KernelTestBase {
   private function listingContentSourceIds(string $view_id): array {
     $view = View::load($view_id);
     self::assertNotNull($view);
-    // The canvas main region holds the status messages, then the listing zone;
-    // the zone's own content follows the messages in reading order.
+    // The canvas main region holds only the listing zone; its content follows.
     $canvas = $view->getDisplay('workspace_list')['display_options']['display_extenders']['display_builder']['sources'][0]['source']['component'];
     $main = $canvas['slots']['main']['sources'] ?? [];
     $zone = array_pop($main);

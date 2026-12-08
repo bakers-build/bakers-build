@@ -20,9 +20,8 @@
  * (BAKERS-451): Description, Acceptance criteria, Runs (its summary badge comes
  * from the `bb_ticket_runs_summary` source, its trail from `bb_ticket_run_trail`)
  * and Documents (its filter from `bb_ticket_document_tabs`, the documents of the
- * selected kind from `bb_ticket_documents`). The live display
- * still closes `main` with the collapsed Handoffs stream; the mapping no longer
- * previews it, so it is not emitted here.
+ * selected kind from `bb_ticket_documents`). The live display has no comment
+ * list below them any more, so none is emitted here.
  *
  * ------------------------------------------------------------------------------
  * WHERE THIS DEPARTS FROM D3, AND WHY — measured, not preferred.
