@@ -22,6 +22,11 @@ final class AddonsIslandHost implements IslandContextProviderInterface {
   public const HOST_ID = 'ticket_addons';
   public const PANEL = 'addon_panel';
 
+  /**
+   * The same panel inside the More → Addons dialog, with its own DOM ids.
+   */
+  public const DIALOG_PANEL = 'addon_panel_dialog';
+
   public function __construct(
     private readonly RouteMatchInterface $routeMatch,
     private readonly RequestStack $requestStack,
@@ -40,7 +45,14 @@ final class AddonsIslandHost implements IslandContextProviderInterface {
    * {@inheritdoc}
    */
   public function getIslandIds(): array {
-    return [self::PANEL];
+    return [self::PANEL, self::DIALOG_PANEL];
+  }
+
+  /**
+   * Both placements render the one panel plugin.
+   */
+  public function getIslandPluginId(string $island_id): string {
+    return self::PANEL;
   }
 
   /**

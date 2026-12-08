@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_addon\Kernel;
 
+use Drupal\Component\Utility\Html;
 use Drupal\Core\Access\AccessException;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
@@ -168,6 +169,50 @@ final class AddonMessagePanelTest extends KernelTestBase {
   }
 
   /**
+   * The dialog copy gets its own ids, so it never swaps the inline card.
+   *
+   * The inline card stays on the ticket page while More → Addons opens a
+   * second copy; tab switches, the poll and sends must reach only the copy
+   * they were built in, and no element id may exist twice.
+   */
+  public function testDialogCardUsesItsOwnIds(): void {
+    $this->storeLinksAddon();
+    $inline = new Crawler($this->renderCard('links', FALSE));
+    $dialog = new Crawler($this->renderCard('links', TRUE));
+
+    self::assertCount(1, $dialog->filter('#bakers-addons-card-dialog'));
+    $tabs = $dialog->filter('[data-hx-target]')->reduce(static fn (Crawler $tab): bool => $tab->attr('data-hx-get') !== NULL);
+    self::assertGreaterThan(0, $tabs->count());
+    foreach ($tabs as $tab) {
+      self::assertSame('#bakers-addons-card-dialog', $tab->getAttribute('data-hx-target'));
+      self::assertSame('#bakers-addons-card-dialog', $tab->getAttribute('data-hx-select'));
+      self::assertStringContainsString('placement=dialog', $tab->getAttribute('data-hx-get'));
+    }
+    self::assertStringContainsString('placement=dialog', (string) $dialog->filter('form')->attr('data-hx-post'));
+    $ids = static fn (Crawler $page): array => $page->filter('[id]')->each(static fn (Crawler $node): string => (string) $node->attr('id'));
+    self::assertSame([], array_intersect($ids($inline), $ids($dialog)), 'No element id exists in both copies.');
+
+    $this->container->get('current_user')->setAccount($this->guest);
+    $this->panelIsland()->applyAction('send', $this->sendParameters('demo', 'tunnel'));
+    $poll = (new Crawler($this->renderCard('demo', TRUE)))->filter('[data-hx-trigger="every 3s"]');
+    self::assertCount(1, $poll);
+    self::assertStringContainsString('placement=dialog', (string) $poll->attr('data-hx-get'));
+    self::assertSame('#island-ticket_addons-addon_panel_dialog', $poll->attr('data-hx-target'));
+  }
+
+  /**
+   * The inline card keeps today's ids and URLs.
+   */
+  public function testInlineCardKeepsTodaysIds(): void {
+    $this->storeLinksAddon();
+    $html = $this->renderCard('links', FALSE);
+    $page = new Crawler($html);
+    self::assertCount(1, $page->filter('#bakers-addons-card'));
+    self::assertCount(1, $page->filter('#island-ticket_addons-addon_panel'));
+    self::assertStringNotContainsString('placement', $html);
+  }
+
+  /**
    * An `update` message is not offered to, and refused for, a view-only guest.
    *
    * Replaces the deleted AddonOverlayTest's guest-vs-Reap coverage for
@@ -299,6 +344,45 @@ final class AddonMessagePanelTest extends KernelTestBase {
     $this->container->get('current_user')->setAccount($account);
     $build = TicketAddonsController::create($this->container)->overlay($this->reloadTicket(), $addon);
     return (string) $this->container->get('renderer')->renderInIsolation($build);
+  }
+
+  /**
+   * Stores a second addon whose message takes input, so it renders a form.
+   */
+  private function storeLinksAddon(): void {
+    $this->storeAddon([
+      'name' => 'links',
+      'version' => '1.0.0',
+      'contract' => 2,
+      'label' => 'Links',
+      'messages' => [
+        'login' => [
+          'label' => 'Log in to the preview',
+          'access' => 'view',
+          'input' => ['type' => 'object', 'properties' => ['user' => ['type' => 'string', 'enum' => ['lead']]]],
+        ],
+      ],
+    ], [$this->conductor]);
+  }
+
+  /**
+   * Renders the card as its own htmx request, inline or for the dialog.
+   */
+  private function renderCard(string $addon, bool $dialog): string {
+    $request = Request::create('/bakers/ticket/bb-1/addons/' . $addon, 'GET', [
+      '_wrapper_format' => 'drupal_htmx',
+      'ajax_page_state' => ['theme' => 'bb_theme'],
+    ] + ($dialog ? ['placement' => 'dialog'] : []));
+    $request->setSession(new Session(new MockArraySessionStorage()));
+    $this->container->get('request_stack')->push($request);
+    // Each copy is its own page request; ids must not be deduplicated across.
+    Html::resetSeenIds();
+    try {
+      return $this->renderOverlay($this->guest, $addon);
+    }
+    finally {
+      $this->container->get('request_stack')->pop();
+    }
   }
 
   /**

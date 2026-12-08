@@ -9,8 +9,8 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\Url;
 use Drupal\bb_addon\AddonActionSender;
+use Drupal\bb_addon\AddonOverlayUrls;
 use Drupal\bb_addon\AddonRepository;
 use Drupal\bb_addon\Entity\BbAddonInterface;
 use Drupal\bb_addon\Render\AddonMessagePanelRenderer;
@@ -183,7 +183,7 @@ final class AddonPanelIsland extends IslandPluginBase {
    */
   private function poll(BbTicketInterface $ticket, BbAddonInterface $addon, array $build): array {
     $id = '#' . $this->getHtmlId(AddonsIslandHost::HOST_ID);
-    $url = Url::fromRoute('bb_addon.overlay', $ticket->toUrl()->getRouteParameters() + ['addon_name' => $addon->name()]);
+    $url = AddonOverlayUrls::overlay($ticket, $addon->name(), $this->getRuntimeIslandId() === AddonsIslandHost::DIALOG_PANEL);
     $container = ['#type' => 'container', 'panel' => $build, '#cache' => ['max-age' => 0]];
     (new Htmx())->get($url)->onlyMainContent()->trigger(self::POLL)->select($id)->target($id)->swap('outerHTML')
       ->applyTo($container);

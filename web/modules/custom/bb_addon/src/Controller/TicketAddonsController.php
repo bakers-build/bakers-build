@@ -16,15 +16,17 @@ use Drupal\island\IslandInterface;
 use Drupal\island\IslandPluginManagerInterface;
 use Drupal\island\IslandWrapper;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The ticket's Addons card: a tab per addon, then the selected panel.
  *
- * Always inline in the ticket detail's right column (BB-661) — no overlay,
- * no dialog, no "Addons" wording in the rendered UI. A tab switch re-fetches
- * this same card as a fragment and swaps it whole, so the active tab and the
- * panel update together.
+ * Inline directly below Reviews in the ticket detail's right column, and a
+ * second copy in the More → Addons dialog (`placement=dialog`), which gets its
+ * own DOM ids. No "Addons" wording in the rendered card. A tab switch
+ * re-fetches this same card as a fragment and swaps it whole, so the active
+ * tab and the panel update together.
  */
 final class TicketAddonsController implements ContainerInjectionInterface {
 
@@ -37,6 +39,7 @@ final class TicketAddonsController implements ContainerInjectionInterface {
     private readonly AddonRepository $repository,
     private readonly IslandPluginManagerInterface $islandManager,
     private readonly AddonsIslandHost $host,
+    private readonly RequestStack $requestStack,
   ) {}
 
   /**
@@ -47,6 +50,7 @@ final class TicketAddonsController implements ContainerInjectionInterface {
       $container->get('bb_addon.repository'),
       $container->get('plugin.manager.island'),
       $container->get('bb_addon.island_host'),
+      $container->get('request_stack'),
     );
   }
 
@@ -79,9 +83,11 @@ final class TicketAddonsController implements ContainerInjectionInterface {
     if (!isset($addons[$current])) {
       throw new NotFoundHttpException();
     }
-    $tabs = $this->tabs($bb_ticket, $addons, $current);
+    $dialog = $this->requestStack->getCurrentRequest()?->query->get('placement') === AddonOverlayUrls::DIALOG;
+    $cardId = $dialog ? self::CARD_ID . '-dialog' : self::CARD_ID;
+    $tabs = $this->tabs($bb_ticket, $addons, $current, $cardId, $dialog);
     $island = $this->islandManager->createInstance(AddonsIslandHost::PANEL, [
-      'contexts' => ['host' => $this->host, 'placement_id' => AddonsIslandHost::PANEL],
+      'contexts' => ['host' => $this->host, 'placement_id' => $dialog ? AddonsIslandHost::DIALOG_PANEL : AddonsIslandHost::PANEL],
     ]);
     assert($island instanceof IslandInterface);
     $panel = IslandWrapper::wrap(
@@ -92,7 +98,7 @@ final class TicketAddonsController implements ContainerInjectionInterface {
       '#type' => 'component',
       '#component' => 'bb_theme:surface_card',
       '#props' => [
-        'attributes' => new Attribute(['id' => self::CARD_ID, 'data-addons-card' => '']),
+        'attributes' => new Attribute(['id' => $cardId, 'data-addons-card' => '']),
       ],
       '#slots' => [
         'header' => count($addons) > 1 ? $tabs : [],
@@ -112,18 +118,22 @@ final class TicketAddonsController implements ContainerInjectionInterface {
    *   The ticket's addons, keyed by name.
    * @param string $current
    *   The selected addon's name.
+   * @param string $cardId
+   *   The DOM id of the card the tabs swap.
+   * @param bool $dialog
+   *   Whether the card is the dialog copy.
    *
    * @return array<string, mixed>
    *   The `tabs` component.
    */
-  private function tabs(BbTicketInterface $bb_ticket, array $addons, string $current): array {
+  private function tabs(BbTicketInterface $bb_ticket, array $addons, string $current, string $cardId, bool $dialog): array {
     $items = [];
     foreach ($addons as $name => $addon) {
       $items[] = [
         '#type' => 'link',
         '#title' => $addon->label(),
-        '#url' => AddonOverlayUrls::overlay($bb_ticket, $name),
-        '#attributes' => AddonOverlayUrls::cardAttributes($bb_ticket, $name, self::CARD_ID),
+        '#url' => AddonOverlayUrls::overlay($bb_ticket, $name, $dialog),
+        '#attributes' => AddonOverlayUrls::cardAttributes($bb_ticket, $name, $cardId, $dialog),
         '#attached' => ['library' => ['core/drupal.htmx']],
       ];
     }
