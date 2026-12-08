@@ -9,7 +9,6 @@ import {
   type TicketContentProps,
 } from '../../src/Entity/ticket/Component/ticket-content/index.js';
 import {
-  initialExpandedKeys,
   ticketContentModel,
 } from '../../src/Entity/ticket/Component/ticket-content/model.js';
 import type { AssignmentLabels } from '../../src/Entity/ticket/Component/ticket-detail/index.js';
@@ -121,7 +120,7 @@ const paintPage = (
       content(
         {
           model,
-          expandedKeys: expandedKeys ?? initialExpandedKeys(model),
+          expandedKeys: expandedKeys ?? new Set<string>(),
           select: noop,
           toggle: noop,
           ...(selectedKey === undefined ? {} : { selectedKey }),
@@ -203,7 +202,7 @@ describe('TicketContent', () => {
         () =>
           content({
             model,
-            expandedKeys: initialExpandedKeys(model),
+            expandedKeys: new Set<string>(),
             select: noop,
             toggle: noop,
             addonsPreview: preview,

@@ -37,6 +37,8 @@ export interface TicketContentEntry {
   readonly expandable: boolean;
   readonly collapsed: readonly SectionLine[];
   readonly expanded: readonly SectionLine[];
+  /** A truncated body's `… +N more lines` row, drawn apart from the body. */
+  readonly more?: string;
 }
 
 export interface TicketProperty {
@@ -92,7 +94,7 @@ const contentEntry = (
 
 const sectionKey = (heading: string): string => `section:${heading}`;
 
-/** A collapsible body: a short summary until expanded. */
+/** A collapsible body: a short summary and a more row until expanded. */
 const described = (
   key: string,
   title: string,
@@ -101,14 +103,16 @@ const described = (
   metadata?: string,
 ): TicketContentEntry => {
   const expanded = isBlankBody(lines) ? [empty] : lines;
-  return contentEntry(
-    key,
-    title,
-    true,
-    descriptionSummary(expanded.map(styledOf)),
-    expanded,
-    metadata,
-  );
+  const source = expanded.map(styledOf);
+  const summary = descriptionSummary(source);
+  // The marker is the one line `descriptionSummary` makes rather than takes.
+  const marker = summary.at(-1);
+  if (marker === undefined || source.includes(marker))
+    return contentEntry(key, title, false, summary, expanded, metadata);
+  return {
+    ...contentEntry(key, title, true, summary.slice(0, -1), expanded, metadata),
+    more: marker.text,
+  };
 };
 
 const NONE = 'none';
@@ -460,15 +464,4 @@ export function retainExpandedKeys(
 ): Set<string> {
   const live = new Set(keys);
   return new Set([...previous].filter((key) => live.has(key)));
-}
-
-/**
- * What a fresh visit shows open: the first document (the newest summary when
- * there is one), which says where the work stands. The description stays
- * collapsed to its extract.
- */
-export function initialExpandedKeys(model: TicketContentModel): Set<string> {
-  const firstDocument = model.zones.find((zone) => zone.title === 'Documents')
-    ?.entries[0]?.key;
-  return new Set(firstDocument === undefined ? [] : [firstDocument]);
 }

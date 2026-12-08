@@ -319,12 +319,15 @@ describe('production ticket content', () => {
     }
   });
 
-  it('collapses an open Summary exactly once from the keyboard', async () => {
+  it('opens and collapses the Summary exactly once from the keyboard', async () => {
     const tui = await boot(80, 40);
     try {
       // Description → Acceptance criteria → Runs → the Summary document.
       for (let step = 0; step < 3; step += 1) await tui.press('j');
-      // Page its body in only if selecting left it below the window.
+      // It starts collapsed to its extract.
+      expect(tui.frame()).not.toContain('SUMMARY-TAIL-MARKER');
+      await tui.press('\r');
+      // Page its tail in only if opening left it below the window.
       for (
         let step = 0;
         step < 5 && !tui.frame().includes('SUMMARY-TAIL-MARKER');
@@ -334,19 +337,19 @@ describe('production ticket content', () => {
       expect(tui.frame()).toContain('SUMMARY-TAIL-MARKER');
       await tui.press('\r');
       expect(tui.frame()).not.toContain('SUMMARY-TAIL-MARKER');
-      await tui.press('\r');
-      expect(tui.frame()).toContain('SUMMARY-TAIL-MARKER');
       await quit(tui);
     } finally {
       await tui.stop();
     }
   });
 
-  it('collapses an open Summary exactly once per tab click', async () => {
+  it('opens and collapses the Summary exactly once per tab click', async () => {
     const tui = await boot(80, 40);
     try {
       for (let step = 0; step < 3; step += 1) await tui.press('j');
-      // Page its body in only if selecting left it below the window.
+      expect(tui.frame()).not.toContain('SUMMARY-TAIL-MARKER');
+      expect(await clickText(tui, 'Summary')).toBe(true);
+      // Page its tail in only if opening left it below the window.
       for (
         let step = 0;
         step < 5 && !tui.frame().includes('SUMMARY-TAIL-MARKER');
@@ -356,8 +359,6 @@ describe('production ticket content', () => {
       expect(tui.frame()).toContain('SUMMARY-TAIL-MARKER');
       expect(await clickText(tui, 'Summary')).toBe(true);
       expect(tui.frame()).not.toContain('SUMMARY-TAIL-MARKER');
-      expect(await clickText(tui, 'Summary')).toBe(true);
-      expect(tui.frame()).toContain('SUMMARY-TAIL-MARKER');
       await quit(tui);
     } finally {
       await tui.stop();

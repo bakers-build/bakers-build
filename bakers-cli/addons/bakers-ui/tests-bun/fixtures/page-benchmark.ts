@@ -302,7 +302,20 @@ const SELECT: InputAction = { name: 'select', dispatch: key('j', 'k') };
 const TOGGLE: InputAction = { name: 'expand', dispatch: key(ENTER) };
 const WHEEL: InputAction = { name: 'wheel', dispatch: wheel };
 const ACTIONS: Record<BenchRoute, readonly InputAction[]> = {
-  'ticket.detail': [SELECT, TOGGLE, WHEEL],
+  'ticket.detail': [
+    SELECT,
+    TOGGLE,
+    {
+      ...WHEEL,
+      // Every body starts collapsed, so a tall terminal holds the whole page:
+      // open the long description to give the wheel something to scroll.
+      prepare: async (tui) => {
+        tui.mockInput.pressKey(ENTER);
+        await settle();
+        await tui.renderOnce();
+      },
+    },
+  ],
   'ticket.react-markdown': [
     WHEEL,
     { name: 'page', dispatch: key(PAGE_DOWN, PAGE_UP) },

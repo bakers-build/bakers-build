@@ -3,7 +3,6 @@ import { lineText } from '../../../../../src/Component/section-list/index.js';
 import { relativeCreated } from '../../../../../src/Entity/ticket/Component/comment-item/index.js';
 import {
   DETAILS_KEY,
-  initialExpandedKeys,
   resolveSelectedKey,
   retainExpandedKeys,
   ticketContentModel,
@@ -216,7 +215,7 @@ describe('the main area follows the web canvas', () => {
     ]);
   });
 
-  it('keeps the full description expanded and a short extract collapsed', () => {
+  it('truncates every text body to an extract with a more row', () => {
     const body = [
       '## Context',
       '',
@@ -226,13 +225,41 @@ describe('the main area follows the web canvas', () => {
       'four',
       'five',
       'six',
-    ];
-    const [entry] = zone(
-      document({ description: { value: body.join('\n') } }),
-      'Description',
+    ].join('\n');
+    const doc = document({ description: { value: body } }, [
+      comment({ id: 'a', type: 'acceptance', created: TIED, body }),
+      comment({ id: 'p', type: 'plan', created: TIED, body }),
+      comment({ id: 'q', type: 'qualification', created: TIED, body }),
+    ]);
+    const entries = model(doc).entries.filter(
+      (entry) => entry.key !== 'section:Runs',
     );
-    expect(texts(entry?.expanded)).toContain('six');
-    expect(texts(entry?.collapsed)).not.toContain('six');
+    expect(entries.map((entry) => entry.key)).toEqual([
+      'section:Description',
+      'section:Acceptance criteria',
+      'document:plan',
+      'document:qualification',
+    ]);
+    for (const entry of entries) {
+      expect(texts(entry.expanded), entry.key).toContain('six');
+      expect(texts(entry.collapsed), entry.key).toEqual([
+        'one',
+        'two',
+        'three',
+        'four',
+        'five',
+      ]);
+      // Heading, blank and `six` stay hidden: three more lines.
+      expect(entry.more, entry.key).toBe('… +3 more lines');
+      expect(entry.expandable, entry.key).toBe(true);
+    }
+  });
+
+  it('gives a body that fits its extract no more row and nothing to expand', () => {
+    const [entry] = zone(document(), 'Description');
+    expect(texts(entry?.collapsed)).toEqual(['Short description body.']);
+    expect(entry?.more).toBeUndefined();
+    expect(entry?.expandable).toBe(false);
   });
 
   it('names an empty description and empty acceptance criteria', () => {
@@ -355,19 +382,6 @@ describe('the Documents zone follows the web document tabs', () => {
     expect(zone(doc, 'Documents').map((entry) => entry.title)).toEqual([
       'Plan',
     ]);
-  });
-
-  it('opens only the first document on a fresh visit; the description stays collapsed', () => {
-    const doc = document({}, [
-      comment({
-        id: 's',
-        type: 'summary',
-        created: TIED,
-        body: 'where it stands',
-      }),
-      comment({ id: 'p', type: 'plan', created: TIED, body: 'plan' }),
-    ]);
-    expect([...initialExpandedKeys(model(doc))]).toEqual(['document:summary']);
   });
 });
 

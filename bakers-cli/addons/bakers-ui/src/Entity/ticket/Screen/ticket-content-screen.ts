@@ -24,7 +24,6 @@ import {
   type TicketContentProps,
 } from '../Component/ticket-content/index.js';
 import {
-  initialExpandedKeys,
   resolveSelectedKey,
   retainExpandedKeys,
   ticketContentModel,
@@ -545,7 +544,8 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
     this.initializedKey = identity;
     this.selectedKey = resolveSelectedKey(model.selectableKeys, undefined);
     this.status = '';
-    this.expanded = initialExpandedKeys(model);
+    // Every body starts collapsed to its extract and more row.
+    this.expanded = new Set();
   }
 
   private syncModel(context: ScreenContext) {

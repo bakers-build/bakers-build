@@ -733,7 +733,8 @@ describe('a deep-linked screen is not a dead end (Decision 7)', () => {
 });
 
 // The ticket page shows each comment type once, as its newest comment: the
-// spec is the Documents zone's Spec tab, the older qualification has no place.
+// spec is the Documents zone's Spec tab, the qualification a tab after it.
+// Every body starts collapsed to its extract and a `… +N more lines` row.
 // Driven through the REAL kernel: `runTicketTui` over the OpenTUI test
 // renderer, real keystrokes through `mockInput`, and the CURRENT SCREEN read
 // back out of the render buffer — the same layer a human sees.
@@ -762,29 +763,49 @@ const rowIndexOf = (tui: BootedTui, text: string): number =>
   rowsOf(tui).findIndex((row) => row.includes(text));
 
 describe('each comment type once, as its newest comment', () => {
-  it('shows the newest spec as an open document and the qualification nowhere', async () => {
+  it('shows the newest spec collapsed with a more row, the qualification as the next tab', async () => {
     const tui = await bootSpecDocument();
 
+    expect(seen(tui, 'NEWEST-PREVIEW'), 'the extract').toBe(1);
     expect(
       seen(tui, 'NEWEST-BODY-DETAIL'),
-      'the Spec document starts open',
-    ).toBe(1);
+      'the Spec document starts collapsed',
+    ).toBe(0);
+    expect(seen(tui, '… +2 more lines')).toBe(1);
+    expect(seen(tui, '[Spec]')).toBe(1);
+    expect(seen(tui, ' Qualification ')).toBe(1);
     await scrollToEnd(tui);
-    expect(frameOf(tui)).not.toContain('OLDEST-PREVIEW');
     expect(frameOf(tui)).not.toContain('OLDEST-BODY-DETAIL');
 
     await quit(tui);
   });
 
-  it('Enter collapses the selected document and Enter again opens it', async () => {
+  it('Enter opens the selected document and Enter again collapses it', async () => {
     const tui = await bootSpecDocument();
+
+    await tui.press('\r');
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
+    expect(seen(tui, '… less')).toBe(1);
 
     await tui.press('\r');
     expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(0);
     expect(seen(tui, 'NEWEST-PREVIEW'), 'the extract stays').toBe(1);
 
-    await tui.press('\r');
+    await quit(tui);
+  });
+
+  it('a click on the more row opens the document, a click on the less row closes it', async () => {
+    const tui = await bootSpecDocument();
+
+    const more = rowIndexOf(tui, '… +2 more lines');
+    expect(more).toBeGreaterThan(-1);
+    await click(tui, more + 1, (rowsOf(tui)[more] ?? '').indexOf('…') + 2);
     expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
+
+    const less = rowIndexOf(tui, '… less');
+    expect(less).toBeGreaterThan(-1);
+    await click(tui, less + 1, (rowsOf(tui)[less] ?? '').indexOf('…') + 2);
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(0);
 
     await quit(tui);
   });
@@ -1454,6 +1475,7 @@ describe('BB-241 — a left click selects the row it landed on (AC-4)', () => {
 
   it('a click on an open document body is inert', async () => {
     const tui = await bootSpecDocument();
+    await tui.press('\r');
     expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
 
     const before = styledFrame(tui);
@@ -1493,14 +1515,14 @@ describe('BB-241 — a click on the selected row activates it (AC-5, R2)', () =>
 
   it('one click fires the action exactly once', async () => {
     const tui = await bootSpecDocument();
-    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
-    // A lone document draws its tab as a plain `Spec` label, no brackets.
-    const tab = rowIndexOf(tui, 'Spec');
-    expect(tab).toBeGreaterThan(-1);
-    const col = (rowsOf(tui)[tab] ?? '').indexOf('Spec') + 2;
-    await click(tui, tab + 1, col);
-    // A click on the open tab collapses it; twice would open it again.
     expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(0);
+    // The active tab draws bracketed, beside the Qualification tab.
+    const tab = rowIndexOf(tui, '[Spec]');
+    expect(tab).toBeGreaterThan(-1);
+    const col = (rowsOf(tui)[tab] ?? '').indexOf('[Spec]') + 2;
+    await click(tui, tab + 1, col);
+    // A click on the collapsed tab opens it; twice would close it again.
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
 
     await quit(tui);
   });
@@ -1737,17 +1759,17 @@ describe('BB-241 — keyboard navigation is unchanged on every list screen (AC-8
 
   it('Overview: the arrow keys move the selection and Enter toggles', async () => {
     const tui = await bootSpecDocument();
-    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(0);
 
-    // Up to Runs, which has nothing to expand: the document stays open.
+    // Up to Runs, which has nothing to expand: the document stays collapsed.
     await tui.press('\x1b[A');
     await tui.press('\r');
-    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(0);
 
-    // Back down to the Spec document: Enter collapses it.
+    // Back down to the Spec document: Enter opens it.
     await tui.press('\x1b[B');
     await tui.press('\r');
-    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(0);
+    expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(1);
 
     await quit(tui);
   });

@@ -140,14 +140,31 @@ const sectionBody = (
   expandedKeys: ReadonlySet<string>,
 ): VNode => lines(id, visibleLines(entry, expandedKeys), true);
 
-/** A body that activates its entry while collapsed, and nothing once open. */
+/**
+ * A body that activates its entry while collapsed, and nothing once open,
+ * then a truncated body's `… +N more lines` row, `… less` once open, which
+ * toggles it either way.
+ */
 const entryBody = (
   id: string,
   entry: TicketContentEntry,
   props: TicketContentProps,
   layout: Record<string, unknown>,
 ): VNode => {
-  const bodyActivates = entry.expandable && !props.expandedKeys.has(entry.key);
+  const open = props.expandedKeys.has(entry.key);
+  const bodyActivates = entry.expandable && !open;
+  const more =
+    entry.more === undefined
+      ? []
+      : [
+          paragraphNode({
+            id: `${id}-more`,
+            runs: [plainRun(open ? '… less' : entry.more, DIM)],
+            fg: FOREGROUND,
+            flexShrink: 0,
+            onMouseDown: () => activate(entry, props.select, props.toggle),
+          }),
+        ];
   return h(
     BoxRenderable,
     {
@@ -162,6 +179,7 @@ const entryBody = (
       ),
     },
     sectionBody(`${id}-content`, entry, props.expandedKeys),
+    ...more,
   );
 };
 

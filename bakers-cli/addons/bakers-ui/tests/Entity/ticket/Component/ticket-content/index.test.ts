@@ -1,13 +1,17 @@
 import { expect, it } from 'vitest';
 import { TicketContent } from '../../../../../src/Entity/ticket/Component/ticket-content/index.js';
 import {
-  initialExpandedKeys,
   ticketContentModel,
   ticketContentRowId,
 } from '../../../../../src/Entity/ticket/Component/ticket-content/model.js';
 import { FOREGROUND, FOREGROUND_ACTIVE } from '../../../../../src/lib/vnode.js';
 import type { TicketDetailDocument } from '../../../../../src/types.js';
-import { nodeById } from '../../../../render-tree.js';
+import type { VNode } from '@opentui/core';
+import {
+  childrenOf,
+  nodeById,
+  renderTree,
+} from '../../../../render-tree.js';
 
 const noop = () => {
   // Screen-owned callbacks; these cases inspect the tree only.
@@ -46,7 +50,7 @@ const row = (index: number): LinkRowProps | undefined => {
   const tree = TicketContent({
     id: 'ticket-content',
     model,
-    expandedKeys: initialExpandedKeys(model),
+    expandedKeys: new Set<string>(),
     select: noop,
     toggle: noop,
     activateProperty: noop,
@@ -118,4 +122,66 @@ it('paints the selected zone headline in the active colour, the others plain', (
   expect(fg('section:Acceptance criteria')).toBe(FOREGROUND_ACTIVE);
   expect(fg('section:Description')).toBe(FOREGROUND);
   expect(fg('section:Runs')).toBe(FOREGROUND);
+});
+
+const LONG = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].join('\n');
+
+const longPlan: TicketDetailDocument = {
+  ...doc,
+  included: [
+    {
+      id: 'plan-1',
+      type: 'bb_comment--bb_comment',
+      attributes: { bb_comment_type: 'plan', body: { value: LONG } },
+    },
+  ],
+};
+
+/** The leaf whose text is exactly `text`. */
+const nodeWithText = (node: VNode, text: string): VNode | undefined => {
+  if (childrenOf(node).length === 0)
+    return renderTree(node)[0] === text ? node : undefined;
+  for (const child of childrenOf(node)) {
+    const found = nodeWithText(child, text);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+};
+
+const pressLeft = (node: VNode | undefined) =>
+  (
+    node?.props as { onMouseDown?: (event: unknown) => void } | undefined
+  )?.onMouseDown?.({ type: 'down', button: 0, stopPropagation: noop });
+
+const planTree = (expanded: boolean, toggled: string[]) => {
+  const model = ticketContentModel(longPlan, undefined, 0);
+  return TicketContent({
+    id: 'ticket-content',
+    model,
+    expandedKeys: new Set(expanded ? ['document:plan'] : []),
+    select: noop,
+    toggle: (key) => toggled.push(key),
+    terminalColumns: 80,
+    onDocumentTab: noop,
+  });
+};
+
+it('ends a collapsed document tab with a more row a click opens', () => {
+  const toggled: string[] = [];
+  const tree = planTree(false, toggled);
+  const text = renderTree(tree);
+  expect(text).toContain('five');
+  expect(text).not.toContain('six');
+  pressLeft(nodeWithText(tree, '… +2 more lines'));
+  expect(toggled).toEqual(['document:plan']);
+});
+
+it('shows an expanded document tab whole, with a less row a click closes', () => {
+  const toggled: string[] = [];
+  const tree = planTree(true, toggled);
+  const text = renderTree(tree);
+  expect(text).toContain('seven');
+  expect(text.some((line) => line.includes('more lines'))).toBe(false);
+  pressLeft(nodeWithText(tree, '… less'));
+  expect(toggled).toEqual(['document:plan']);
 });
