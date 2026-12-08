@@ -16,12 +16,13 @@
  * not even in prose.
  *
  * ------------------------------------------------------------------------------
- * THE FOUR ZONES, in the order the live display's `main` region places them
- * (BAKERS-451): Description, Acceptance criteria, Runs (its summary badge comes
+ * THE THREE ZONES, in the order the live display's `main` region places them:
+ * Description, Runs (its summary badge comes
  * from the `bb_ticket_runs_summary` source, its trail from `bb_ticket_run_trail`)
  * and Documents (its filter from `bb_ticket_document_tabs`, the documents of the
- * selected kind from `bb_ticket_documents`). The live display has no comment
- * list below them any more, so none is emitted here.
+ * selected kind from `bb_ticket_documents`). Acceptance is a Documents kind, not
+ * a zone of its own. The live display has no comment list below them any more,
+ * so none is emitted here.
  *
  * ------------------------------------------------------------------------------
  * WHERE THIS DEPARTS FROM D3, AND WHY — measured, not preferred.
@@ -149,60 +150,6 @@
             }
           },
           "node_id": "zone_about"
-        },
-        {
-          "source_id": "component",
-          "source": {
-            "component": {
-              "component_id": "bb_theme:zone",
-              "variant_id": null,
-              "props": {
-                "inset": {
-                  "source_id": "select",
-                  "source": {
-                    "value": "none"
-                  }
-                },
-                "gap": {
-                  "source_id": "select",
-                  "source": {
-                    "value": "sm"
-                  }
-                },
-                "columns": {
-                  "source_id": "select",
-                  "source": {
-                    "value": 1
-                  }
-                }
-              },
-              "slots": {
-                "heading": {
-                  "sources": [
-                    {
-                      "source_id": "token",
-                      "source": {
-                        "value": "Acceptance criteria"
-                      },
-                      "node_id": "zone_acceptance_heading"
-                    }
-                  ]
-                },
-                "content": {
-                  "sources": [
-                    {
-                      "source_id": "block",
-                      "source": {
-                        "plugin_id": "views_block:ticket_comments-acceptance"
-                      },
-                      "node_id": "zone_acceptance_list"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "node_id": "zone_acceptance"
         },
         {
           "source_id": "component",

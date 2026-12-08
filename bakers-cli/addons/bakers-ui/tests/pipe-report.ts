@@ -1,8 +1,6 @@
 import { createSessionStore } from '../src/Data/session-store.js';
 import type { AssignmentLabels } from '../src/Entity/ticket/Component/ticket-detail/index.js';
-import { TicketCommentsScreen } from '../src/Entity/ticket/Screen/ticket-comments.js';
 import { TicketDetailScreen } from '../src/Entity/ticket/Screen/ticket-detail.js';
-import { TicketPlanningScreen } from '../src/Entity/ticket/Screen/ticket-planning.js';
 import { renderPipe } from '../src/Kernel/pipe.js';
 import type { ScreenClass } from '../src/Routing/route.js';
 import { Router } from '../src/Routing/router.js';
@@ -22,12 +20,7 @@ export async function pipeReport(
   const store = createSessionStore();
   const applyLabels = () => {
     for (const screen of session.screens().values()) {
-      if (
-        screen instanceof TicketDetailScreen ||
-        screen instanceof TicketPlanningScreen ||
-        screen instanceof TicketCommentsScreen
-      )
-        screen.setLabels(labels);
+      if (screen instanceof TicketDetailScreen) screen.setLabels(labels);
     }
   };
   const router = new Router(

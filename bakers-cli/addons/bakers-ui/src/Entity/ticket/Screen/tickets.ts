@@ -26,7 +26,7 @@ import {
 import { TicketFilterBar } from './ticket-filter-bar.js';
 import { TicketSearch } from './ticket-search.js';
 
-export class TicketsScreen extends ListScreen<TicketRow, void> {
+export class TicketsScreen extends ListScreen<TicketRow, number> {
   readonly frameId = 'tickets';
   protected readonly table = TICKET_TABLE;
   commandForInput(input: string): string | undefined {
@@ -192,7 +192,9 @@ export class TicketsScreen extends ListScreen<TicketRow, void> {
     return this.mine;
   }
   /** The ticket columns need no per-render context. */
-  protected tableContext(): void {}
+  protected tableContext(context: ScreenContext): number {
+    return context.nowSeconds?.() ?? Math.floor(Date.now() / 1000);
+  }
   protected loadRows(
     context: ScreenContext,
     page: number,

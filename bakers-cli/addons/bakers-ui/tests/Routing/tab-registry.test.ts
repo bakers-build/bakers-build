@@ -184,12 +184,10 @@ it('positions relative to defaults that have no numeric order', () => {
   expect(routes.tabs('ticket').map((t) => t.id)).toEqual(['a', 'middle', 'b']);
 });
 
-it('inserts weight 25 between History 20 and Runs 40', () => {
+it('inserts weight 25 between Overview 10 and Runs 40', () => {
   const routes = buildRoutes([tab('extra', 'ticket', { weight: 25 })]);
   expect(routes.tabs('ticket').map((t) => [t.id, t.weight])).toEqual([
     ['overview', 10],
-    ['planning', 15],
-    ['comments', 20],
     ['extra', 25],
     ['runs', 40],
   ]);

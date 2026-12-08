@@ -23,7 +23,7 @@ import {
 import { TicketSearch } from './ticket-search.js';
 
 /** Assigned — the open tickets held by one conductor. */
-export class ConductorTicketsScreen extends ListScreen<TicketRow, void> {
+export class ConductorTicketsScreen extends ListScreen<TicketRow, number> {
   static readonly route = {
     id: 'conductor.tickets',
     path: '/conductors/:conductorId/tickets',
@@ -43,8 +43,8 @@ export class ConductorTicketsScreen extends ListScreen<TicketRow, void> {
     return this.reloadInPlace(context);
   }
 
-  protected tableContext(): void {
-    // No clock/context needed for this table.
+  protected tableContext(context: ScreenContext): number {
+    return context.nowSeconds?.() ?? Math.floor(Date.now() / 1000);
   }
 
   protected loadRows(
@@ -157,11 +157,15 @@ export class ConductorTicketsScreen extends ListScreen<TicketRow, void> {
   }
 
   /** The pipe's own text — the same table + rows the drawn tree uses. */
-  renderNonInteractive(): string[] {
+  renderNonInteractive(context: ScreenContext): string[] {
     return flattenSections([
       {
         heading: 'Assigned',
-        lines: listTableRows(CONDUCTOR_TICKET_TABLE, this.rows, undefined),
+        lines: listTableRows(
+          CONDUCTOR_TICKET_TABLE,
+          this.rows,
+          this.tableContext(context),
+        ),
       },
     ]).lines;
   }

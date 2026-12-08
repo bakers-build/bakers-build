@@ -9,6 +9,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Field\BaseBranchItemList;
 use Drupal\bb_core\Field\CommentsItemList;
 use Drupal\bb_core\Field\DeploymentsItemList;
+use Drupal\bb_core\Field\DocumentsItemList;
 use Drupal\bb_core\Field\PendingReviewsItemList;
 use Drupal\bb_core\Field\RunsItemList;
 use Drupal\bb_core\Field\SubTicketsItemList;
@@ -50,6 +51,13 @@ final class BbTicketFieldMap {
       ->setComputed(TRUE)
       ->setClass(PendingReviewsItemList::class)
       ->setDisplayConfigurable('view', TRUE);
+    $fields['documents'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Documents'))
+      ->setDescription(new TranslatableMarkup('The newest readable comment per document kind, in display order (computed; never writable).'))
+      ->setSetting('target_type', 'bb_comment')
+      ->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED)
+      ->setComputed(TRUE)
+      ->setClass(DocumentsItemList::class);
     // Reverse references, read-only (parent_id / ticket_id are the source of
     // truth). Rendered by the ticket_detail full view's sub_tickets / runs
     // slots via entity_reference_entity_view, mirroring the comments field.

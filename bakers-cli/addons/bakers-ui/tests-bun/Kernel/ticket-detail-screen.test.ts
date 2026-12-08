@@ -157,6 +157,12 @@ const typedDoc = {
       sub_tickets: { data: [] },
       referenced_tickets: { data: [] },
       environments: { data: [] },
+      documents: {
+        data: [
+          { type: 'bb_comment--bb_comment', id: 'c-spec' },
+          { type: 'bb_comment--bb_comment', id: 'c-plan' },
+        ],
+      },
     },
   },
   included: [
@@ -356,8 +362,8 @@ const DOWN = '\x1b[B';
 const UP = '\x1b[A';
 const NATIVE_CARET = /[▸▾]/;
 
-describe('Overview — open Description, header identity, no carets', () => {
-  it('opens with Description expanded; header shows state on the meta line', async () => {
+describe('Overview — collapsed Description, header identity, no carets', () => {
+  it('opens with Description collapsed; header shows state on the meta line', async () => {
     const tui = await boot(TICKET_ROUTE);
     const chrome = drawnRows(tui).join('\n');
     const body = bodyRows(tui).join('\n');
@@ -369,7 +375,10 @@ describe('Overview — open Description, header identity, no carets', () => {
     expect(body).not.toContain('No summary comment.');
     expect(body).toContain('Description');
     expect(body).toContain('SUMMARY-FIRST-LINE');
-    expect(body, 'Description starts expanded').toContain('TAIL-ONLY-LINE');
+    expect(body, 'Description starts collapsed').not.toContain(
+      'TAIL-ONLY-LINE',
+    );
+    expect(body).toMatch(/… \+\d+ more lines/);
     expect(body, 'section headers have no carets').not.toMatch(NATIVE_CARET);
     expect(body).not.toContain('Latest spec');
     expect(body).not.toContain('Latest plan');
@@ -396,7 +405,6 @@ describe('Overview — open Description, header identity, no carets', () => {
 
   it('Enter on Description expands then collapses again', async () => {
     const tui = await boot(TICKET_ROUTE);
-    await tui.press('\r');
     expect(bodyRows(tui).join('\n')).not.toContain('TAIL-ONLY-LINE');
     await tui.press('\r');
     const expanded = bodyRows(tui).join('\n');
@@ -412,9 +420,9 @@ describe('Overview — open Description, header identity, no carets', () => {
   it('Space does the same thing Enter does', async () => {
     const tui = await boot(TICKET_ROUTE);
     await tui.press(' ');
-    expect(bodyRows(tui).join('\n')).not.toContain('TAIL-ONLY-LINE');
-    await tui.press(' ');
     expect(bodyRows(tui).join('\n')).toContain('TAIL-ONLY-LINE');
+    await tui.press(' ');
+    expect(bodyRows(tui).join('\n')).not.toContain('TAIL-ONLY-LINE');
     await quit(tui);
   });
 
@@ -426,11 +434,11 @@ describe('Overview — open Description, header identity, no carets', () => {
     expect(header, 'the Description header row is rendered').toBeGreaterThan(
       -1,
     );
-    expect(bodyRows(tui).join('\n')).toContain('TAIL-ONLY-LINE');
-    await click(tui, ticketBodyRow(tui, header));
     expect(bodyRows(tui).join('\n')).not.toContain('TAIL-ONLY-LINE');
     await click(tui, ticketBodyRow(tui, header));
     expect(bodyRows(tui).join('\n')).toContain('TAIL-ONLY-LINE');
+    await click(tui, ticketBodyRow(tui, header));
+    expect(bodyRows(tui).join('\n')).not.toContain('TAIL-ONLY-LINE');
     await quit(tui);
   });
 
@@ -439,18 +447,14 @@ describe('Overview — open Description, header identity, no carets', () => {
     const body = bodyRows(tui);
     expect(body.join('\n')).not.toContain('Latest summary');
     expect(body.join('\n')).not.toContain('No summary comment.');
-    const header = body.findIndex((line) => line.includes('Description'));
-    // Only the links section (BAKERS-332) sits above the first document.
-    expect(body[0]).toContain(' links');
+    const header = body.findIndex((line) => line.includes('* Description'));
     expect(header, 'Description is the first overview entry').toBeGreaterThan(
-      0,
+      -1,
     );
-    // Only `* <URL>` link rows; no other headline above Description.
-    expect(
-      body
-        .slice(1, header)
-        .filter((line) => line.includes('* ') && !/\* https?:\/\//.test(line)),
-    ).toEqual([]);
+    // The canvas leads with Description: no headline above it.
+    expect(body.slice(0, header).filter((line) => line.includes('* '))).toEqual(
+      [],
+    );
     expect(body[header]).not.toMatch(NATIVE_CARET);
     await quit(tui);
   });
@@ -464,16 +468,15 @@ describe('Overview — open Description, header identity, no carets', () => {
     await quit(tui);
   });
 
-  it('Planning shows Latest spec and Latest plan when comments exist', async () => {
+  it('the Documents zone shows Spec and Plan tabs when comments exist', async () => {
     const tui = await boot({
       screen: 'ticket',
       ticketId: TYPED,
       view: 'full',
     });
-    expect(bodyRows(tui).join('\n')).not.toContain('Latest spec');
-    await tui.press(TAB);
     const body = bodyRows(tui);
-    expect(drawnRows(tui).join('\n')).toContain('[Planning]');
+    expect(body.join('\n')).not.toContain('Latest spec');
+    expect(body.join('\n')).toContain('Documents');
     expect(body.join('\n')).toContain('[Spec]');
     expect(body.join('\n')).toContain('Plan');
     expect(body.join('\n')).toContain('SPEC-BODY-LINE');
@@ -482,8 +485,9 @@ describe('Overview — open Description, header identity, no carets', () => {
     await quit(tui);
   });
 
-  it('a click on the Description body does not collapse it', async () => {
+  it('a click on the open Description body does not collapse it', async () => {
     const tui = await boot(TICKET_ROUTE);
+    await tui.press('\r');
     const before = bodyRows(tui);
     expect(before.join('\n')).toContain('TAIL-ONLY-LINE');
     const copy = before.findIndex((line) => line.includes('TAIL-ONLY-LINE'));
@@ -494,13 +498,11 @@ describe('Overview — open Description, header identity, no carets', () => {
     await quit(tui);
   });
 
-  it('Technical details lists empty properties as none', async () => {
+  it('the Details card lists empty properties as none', async () => {
     const tui = await boot(TICKET_ROUTE);
-    await tui.press('\r');
     const body = bodyRows(tui).join('\n');
     expect(body).toMatch(/parent\s+:\s+BB-200/);
-    expect(body).toMatch(/assigned\s+:\s+none/);
-    expect(body).toMatch(/created\s+:\s+unknown/);
+    expect(body).toMatch(/assignee\s+:\s+none/);
     expect(body).toMatch(/runner\s+:\s+none/);
     expect(body).toMatch(/estimate\s+:\s+none/);
     expect(body).toMatch(/environments\s+:\s+none/);
@@ -510,8 +512,8 @@ describe('Overview — open Description, header identity, no carets', () => {
   });
 });
 
-describe('Overview — parent on the sidebar, links in the left column', () => {
-  it('links appear full-width in the left column; parent is on the sidebar', async () => {
+describe('Overview — parent and links on the Details card', () => {
+  it('links sit under Relations as `* <title>` rows; parent is a property', async () => {
     const tui = await boot(TICKET_ROUTE);
     await tui.press('\r');
     const chrome = drawnRows(tui).join('\n');
@@ -521,9 +523,11 @@ describe('Overview — parent on the sidebar, links in the left column', () => {
     expect(chrome).not.toContain('Created by:');
     expect(bodyRows(tui).join('\n')).toMatch(/parent\s+:\s+BB-200/);
     const body = bodyRows(tui);
-    // Links render at the top of the left column, one `* <URL>` row each.
-    expect(body.some((row) => row.includes(' links'))).toBe(true);
-    expect(body.join('\n')).toContain('* https://git.example/mr/255');
+    // No links headline in the main column; one `* <title>` row each, in Relations.
+    expect(body.some((row) => row.includes(' links'))).toBe(false);
+    expect(body.join('\n')).toContain('Relations');
+    expect(body.join('\n')).toContain('* MR');
+    expect(body.join('\n')).not.toContain('git.example/mr/255');
     expect(body.join('\n')).not.toContain('MR:');
     await quit(tui);
   });
@@ -539,15 +543,11 @@ describe('Overview — parent on the sidebar, links in the left column', () => {
   });
 });
 
-describe('BB-255 AC-5 — Related lives on the Overview sidebar', () => {
-  it('the Related inner tab lists parent, sub-tickets and referenced', async () => {
+describe('BB-255 AC-5 — relations live on the Details card', () => {
+  it('Details lists the parent, sub-tickets and referenced, with no inner tab', async () => {
     const tui = await boot(TICKET_ROUTE);
-    const body = bodyRows(tui);
-    const relatedRow = body.findIndex((row) => row.includes('Related'));
-    expect(relatedRow, 'the Related tab is on Overview').toBeGreaterThan(-1);
-    const relatedCol = (body[relatedRow] ?? '').indexOf('Related');
-    await click(tui, ticketBodyRow(tui, relatedRow), relatedCol + 1);
     const text = bodyRows(tui).join('\n');
+    expect(text).not.toContain('Related');
     expect(text).toMatch(/parent\s+:/);
     expect(text).toContain('BB-200');
     expect(text).toMatch(/sub-ticket/i);
@@ -679,18 +679,20 @@ describe('BB-255 AC-8 — the header box shows the ticket’s labels', () => {
 describe('BB-255 D9 — ↑↓ scroll unless the tab has MORE THAN ONE entry', () => {
   it('on Overview the arrows move the selection between entries', async () => {
     const tui = await boot(TICKET_ROUTE);
+    await tui.press('\r');
     const top = bodyRows(tui);
     expect(top.join('\n')).toContain('TAIL-ONLY-LINE');
     expect(
       bodyRows(tui).join('\n'),
       'the Description stayed expanded while selection moved',
     ).toContain('TAIL-ONLY-LINE');
+    // ↓ scrolls to the next entry, past the long Description; ↑ comes back.
     await tui.press(DOWN);
+    await tui.press(UP);
     expect(
       bodyRows(tui).join('\n'),
       'the Description stayed expanded — per-entry state',
     ).toContain('TAIL-ONLY-LINE');
-    await tui.press(UP);
     await tui.press('\r');
     const rows = bodyRows(tui).join('\n');
     expect(rows).not.toContain('TAIL-ONLY-LINE');
@@ -723,15 +725,16 @@ describe('BB-255 D9 — ↑↓ scroll unless the tab has MORE THAN ONE entry', (
     await quit(tui);
   });
 
-  it('from entry 0 ↓ moves the SELECTION and leaves the window alone', async () => {
+  it('from entry 0 ↓ then ↑ returns the selection to the open Description', async () => {
     const tui = await boot(TICKET_ROUTE);
+    await tui.press('\r');
     await tui.press(DOWN);
     await tui.press(UP);
     expect(
       bodyRows(tui).join('\n'),
       'Description stayed expanded while selection moved',
     ).toContain('TAIL-ONLY-LINE');
-    expect(bodyRows(tui).slice(0, 2).join('\n')).toContain(' links');
+    expect(bodyRows(tui).slice(0, 2).join('\n')).toContain('* Description');
     await tui.press('\r');
     expect(
       bodyRows(tui).join('\n'),
@@ -782,31 +785,31 @@ describe('BB-255 AC-9 — the chrome geometry at the new header height', () => {
     // exactly this row. Only the row the bar is DRAWN on carries a tab node —
     // so if `click`'s `- 1` were wrong in either direction, no tab switch would
     // happen at all and the expectation below would fail.
-    await click(tui, barRow, 18);
-    expect(drawnRows(tui).join('\n')).toContain('[Planning]');
+    await click(tui, barRow, 16);
+    expect(drawnRows(tui).join('\n')).toContain('[Runs]');
     await quit(tui);
   });
 
   // THE COLUMN SEAM, FROM BOTH SIDES — BB-340 Task 11, and the columns did not
   // move.
   //
-  // The case above clicks the MIDDLE of ` Planning `, which a translation off by
+  // The case above clicks the MIDDLE of ` Runs `, which a translation off by
   // one in either direction still resolves to the same tab. These two click its
-  // first and last columns, where an off-by-one lands on the join between two
-  // tabs instead and switches nothing.
+  // first and last columns, where an off-by-one lands on the join or past the
+  // bar instead and switches nothing.
   //
-  // `[Overview]` at 2-11, the join at 12-13, ` Planning ` at 14-23.
-  const PLANNING_FIRST_COLUMN = 14;
-  const PLANNING_LAST_COLUMN = 23;
+  // `[Overview]` at 2-11, the join at 12-13, ` Runs ` at 14-19.
+  const RUNS_FIRST_COLUMN = 14;
+  const RUNS_LAST_COLUMN = 19;
   it.each([
-    ['first', PLANNING_FIRST_COLUMN],
-    ['last', PLANNING_LAST_COLUMN],
+    ['first', RUNS_FIRST_COLUMN],
+    ['last', RUNS_LAST_COLUMN],
   ])('a click on the %s column of a section switches to it', async (_name, column) => {
     const tui = await boot(TICKET_ROUTE);
     const barRow =
       drawnRows(tui).findIndex((l) => l.includes('[Overview]')) + 1;
     await click(tui, barRow, column);
-    expect(drawnRows(tui).join('\n')).toContain('[Planning]');
+    expect(drawnRows(tui).join('\n')).toContain('[Runs]');
     await quit(tui);
   });
 

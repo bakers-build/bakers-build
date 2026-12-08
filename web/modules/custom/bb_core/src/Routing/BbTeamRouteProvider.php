@@ -21,8 +21,8 @@ use Symfony\Component\Routing\RouteCollection;
  *
  * The route names are a contract: tests and `bb_core.links.task.yml`
  * address them by name. Members (an `og_membership` query plus add form) and
- * Stats (a cross-entity figure set) cannot be view modes, so they keep a
- * `_controller`.
+ * Stats (the Insights page for the team's projects) cannot be view modes,
+ * so they keep a `_controller`.
  */
 final class BbTeamRouteProvider extends AdminHtmlRouteProvider {
 
@@ -87,14 +87,14 @@ final class BbTeamRouteProvider extends AdminHtmlRouteProvider {
     return new Route(
       '/_workspace/{bb_workspace}/team/{bb_team}/' . $tab,
       [
-        // Stats is the ONE tab served by the shared stats controller, which
-        // reads its scope from `_bb_stats_scope`. Every other
-        // tab keeps its own method on this entity's tab controller.
+        // Stats is the ONE tab served by the shared stats controller: the
+        // Insights page for the team. Every other tab keeps its own method
+        // on this entity's tab controller.
         '_controller' => $tab === 'stats'
-          ? BbStatsController::class . '::stats'
+          ? BbStatsController::class . '::teamStats'
           : BbTeamTabController::class . '::' . $tab,
         '_title_callback' => BbTeamTabController::class . '::title',
-      ] + ($tab === 'stats' ? ['_bb_stats_scope' => 'bb_team'] : []),
+      ],
       $requirements,
       ['parameters' => ['bb_team' => ['type' => 'entity:bb_team']]],
     );

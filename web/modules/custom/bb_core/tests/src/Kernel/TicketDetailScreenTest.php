@@ -28,7 +28,6 @@ use Drupal\ui_patterns\PropTypeInterface;
 use Drupal\ui_patterns\SourcePluginBase;
 use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
-use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DomCrawler\Crawler;
@@ -1068,14 +1067,14 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The canvas main holds four zones and no comment list.
+   * The canvas main holds three zones and no comment list.
    *
-   * Description, Acceptance criteria, Runs and Documents.
+   * Description, Runs and Documents.
    */
   public function testTheCanvasMainContainsTheTicketBody(): void {
     $main = $this->canvasSlots()['main'];
 
-    self::assertCount(4, $this->findComponents($main, 'bb_theme:zone'));
+    self::assertCount(3, $this->findComponents($main, 'bb_theme:zone'));
     self::assertCount(0, $this->findComponents($main, 'bb_theme:collapsible'));
   }
 
@@ -1690,11 +1689,11 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * Documents offer the summary first and the acceptance index among them.
+   * Documents offer the summary first, then the acceptance index; no review.
    */
   public function testDocumentsLeadWithTheSummary(): void {
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_comment');
-    foreach (['plan', 'acceptance', 'comment', 'summary'] as $type) {
+    foreach (['plan', 'acceptance', 'review', 'comment', 'summary'] as $type) {
       $storage->create([
         'ticket_id' => $this->ticket->id(),
         'author' => 1,
@@ -1704,8 +1703,45 @@ final class TicketDetailScreenTest extends KernelTestBase {
     }
 
     $documents = $this->container->get('bb_core.ticket_documents');
-    self::assertSame(['summary', 'plan', 'acceptance'], $documents->kinds($this->ticket->id()));
+    self::assertSame(['summary', 'acceptance', 'plan'], $documents->kinds($this->ticket->id()));
     self::assertSame('summary', $documents->active($this->ticket->id()));
+  }
+
+  /**
+   * The documents field holds the newest readable comment per kind, in order.
+   *
+   * Other types, review included, and unpublished comments are no documents.
+   */
+  public function testTheDocumentsFieldHoldsTheNewestPerKind(): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_comment');
+    $comment = function (string $type, int $created, bool $published = TRUE) use ($storage): int {
+      $entity = $storage->create([
+        'ticket_id' => $this->ticket->id(),
+        'author' => 1,
+        'body' => ['value' => $type, 'format' => 'bb_rich'],
+        'type' => $type,
+        'created' => $created,
+      ]);
+      $entity->save();
+      if (!$published) {
+        // A new non-review comment is always published; unpublish it after.
+        self::assertInstanceOf(EntityPublishedInterface::class, $entity);
+        $entity->setUnpublished()->save();
+      }
+      return (int) $entity->id();
+    };
+    $comment('plan', 1700000000);
+    $newer_plan = $comment('plan', 1700000060);
+    $acceptance = $comment('acceptance', 1700000000);
+    $comment('review', 1700000000);
+    $comment('comment', 1700000000);
+    $summary = $comment('summary', 1700000000);
+    $comment('spec', 1700000000, FALSE);
+
+    $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->loadUnchanged($this->ticket->id());
+    self::assertInstanceOf(BbTicketInterface::class, $ticket);
+    $shown = array_map('intval', array_column($ticket->get('documents')->getValue(), 'target_id'));
+    self::assertSame([$summary, $acceptance, $newer_plan], $shown, 'Summary, acceptance, then the newer plan.');
   }
 
   /**
@@ -1729,10 +1765,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
     }
     [$older, $newer] = $ids;
 
-    $documents = Views::getView('ticket_comments');
-    $documents->executeDisplay('documents', [(string) $this->ticket->id(), 'plan']);
-    $shown = array_map(static fn ($row): int => (int) $row->_entity->id(), $documents->result);
-    self::assertSame([$newer], $shown, 'Documents show the newer plan alone.');
+    $shown = array_map('intval', array_column($this->ticket->get('documents')->getValue(), 'target_id'));
+    self::assertSame([$newer], $shown, 'Documents hold the newer plan alone.');
 
     $html = $this->renderScreen();
     self::assertContains('Documents', $this->zoneHeadings($html));
