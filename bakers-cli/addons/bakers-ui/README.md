@@ -169,8 +169,8 @@ web canvas zones in order:
    no tab. Other comment types (qualification, coding, comment, …) get no tab, as on
    the web.
 
-Acceptance shows both in its zone and as its tab, as on the web. The web's Comments
-zone, with older comments and the other types, has no place here.
+Acceptance shows both in its zone and as its tab, as on the web. Like the web page,
+the Overview has no Comments zone.
 
 Every text body (description, acceptance criteria, each document) starts collapsed
 to a short summary: leading blank lines and ATX headings are skipped, then at most
@@ -373,7 +373,6 @@ that is not listed here, and on a listed one that no longer exists. One line per
 `<region>:<item>`:
 
 - `tabs:runs` — the paged, selectable run table needs the full body height; the Overview's Runs zone keeps the summary and the trail.
-- `canvas:comments` — the page shows only the newest comment of each document kind; older comments and the other comment types stay on the web.
 - `tabs:addons` — addon tabs are the TUI's extension point; the web has no slot for them.
 - `inspector:billing` — the CLI is not served the billing account; reading it would be a new public API.
 - `inspector:relations` — links, sub-tickets and referenced tickets have no place on the web inspector; they follow its groups.

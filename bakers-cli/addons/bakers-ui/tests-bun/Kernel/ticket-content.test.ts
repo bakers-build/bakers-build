@@ -742,7 +742,7 @@ describe('noninteractive ticket output', () => {
     if (view === 'full') {
       expect(text).toContain(DESCRIPTION_FIRST);
       expect(text).toContain(DESCRIPTION_FINAL);
-      // Plain comments have no web document tab (`canvas:comments`).
+      // Plain comments have no document tab, as on the web.
       expect(text).not.toContain(commentFirst(0));
       expect(text).not.toContain(commentFirst(1));
     } else {

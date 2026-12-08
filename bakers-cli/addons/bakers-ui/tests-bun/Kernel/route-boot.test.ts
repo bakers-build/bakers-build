@@ -732,7 +732,7 @@ describe('a deep-linked screen is not a dead end (Decision 7)', () => {
   });
 });
 
-// The ticket page shows each comment type once, as its newest comment: the
+// The ticket page shows each document kind once, as its newest comment: the
 // spec is the Documents zone's Spec tab, the older plan the Plan tab after it.
 // Every body starts collapsed to its extract and a `… +N more lines` row.
 // Driven through the REAL kernel: `runTicketTui` over the OpenTUI test
@@ -762,7 +762,7 @@ const seen = (tui: BootedTui, text: string): number =>
 const rowIndexOf = (tui: BootedTui, text: string): number =>
   rowsOf(tui).findIndex((row) => row.includes(text));
 
-describe('each comment type once, as its newest comment', () => {
+describe('each document kind once, as its newest comment', () => {
   it('shows the newest spec collapsed with a more row, the plan as the next tab', async () => {
     const tui = await bootSpecDocument();
 

@@ -22,7 +22,6 @@ describe('ticket detail placement', () => {
       'Acceptance criteria',
       'Runs',
       'Documents',
-      'Comments',
     ]);
     expect(web.inspector).toEqual(['Reviews', 'Properties', 'Code', 'Billing']);
     expect(web.documents).toEqual([
