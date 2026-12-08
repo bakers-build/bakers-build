@@ -87,7 +87,8 @@ final class BbTimeFormatter extends FormatterBase {
       $timestamp = (int) $item->get('value')->getValue();
       if ($timestamp > 0) {
         if ($this->getSetting('day')) {
-          // shortcut: "Today" may lag an hour past midnight; expire at midnight if that shows.
+          // shortcut: "Today" may lag an hour past midnight; expire at midnight
+          // if that shows.
           $elements[$delta] = ['#plain_text' => $this->date->day($timestamp), '#cache' => ['max-age' => 3600]];
           continue;
         }

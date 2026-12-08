@@ -25,8 +25,8 @@ final class BbTicketCountTask extends LocalTaskDefault implements ContainerFacto
     array $configuration,
     $plugin_id,
     $plugin_definition,
-    private readonly EntityTypeManagerInterface $entityTypeManager,
-    private readonly RouteMatchInterface $routeMatch,
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected RouteMatchInterface $routeMatch,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
@@ -61,7 +61,7 @@ final class BbTicketCountTask extends LocalTaskDefault implements ContainerFacto
    * Counts the rows of the configured type on a ticket, with access.
    */
   public function count(int $ticket_id): int {
-    $definition = $this->pluginDefinition['bb_count'];
+    $definition = $this->countDefinition();
     $query = $this->entityTypeManager->getStorage($definition['entity_type'])->getQuery()
       ->accessCheck(TRUE)
       ->condition('ticket_id', $ticket_id);
@@ -75,7 +75,18 @@ final class BbTicketCountTask extends LocalTaskDefault implements ContainerFacto
    * {@inheritdoc}
    */
   public function getCacheTags(): array {
-    return [$this->pluginDefinition['bb_count']['entity_type'] . '_list'];
+    return [$this->countDefinition()['entity_type'] . '_list'];
+  }
+
+  /**
+   * What to count, from the definition's `bb_count`.
+   *
+   * @return array{entity_type: string, conditions?: array<string, mixed>}
+   *   The entity type and its equality conditions.
+   */
+  private function countDefinition(): array {
+    $definition = is_array($this->pluginDefinition) ? $this->pluginDefinition : [];
+    return $definition['bb_count'];
   }
 
   /**

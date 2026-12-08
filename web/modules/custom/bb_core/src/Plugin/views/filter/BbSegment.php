@@ -9,7 +9,9 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Plugin\views\sort\BbOrder;
 use Drupal\bb_core\Ticket\TicketDocuments;
 use Drupal\views\Attribute\ViewsFilter;
+use Drupal\views\Plugin\views\HandlerBase;
 use Drupal\views\Plugin\views\filter\FilterPluginBase;
+use Drupal\views\Plugin\views\query\Sql;
 
 /**
  * Narrows the rows to one position of a link row that counts each position.
@@ -35,9 +37,9 @@ final class BbSegment extends FilterPluginBase {
   public $no_operator = TRUE;
 
   /**
-   * Set while the counting copy of a view runs, so it neither narrows nor counts.
+   * Set while the counting copy of a view runs: it neither narrows nor counts.
    */
-  private static bool $counting = FALSE;
+  protected static bool $counting = FALSE;
 
   /**
    * {@inheritdoc}
@@ -98,7 +100,7 @@ final class BbSegment extends FilterPluginBase {
     }
     $exposed = array_filter(
       $this->displayHandler->getHandlers('filter') + $this->displayHandler->getHandlers('sort'),
-      static fn ($handler): bool => $handler->isExposed(),
+      static fn ($handler): bool => $handler instanceof HandlerBase && $handler->isExposed(),
     );
     if (count($exposed) === 1) {
       // Links alone submit nothing, so the form's Apply button has no use.
@@ -128,7 +130,7 @@ final class BbSegment extends FilterPluginBase {
       return;
     }
     $values = $this->positions([])[$this->active()]['values'] ?? NULL;
-    if ($values === NULL) {
+    if ($values === NULL || !$this->query instanceof Sql) {
       return;
     }
     $this->ensureMyTable();
@@ -140,6 +142,9 @@ final class BbSegment extends FilterPluginBase {
    *
    * Counts with a copy of this display that skips the narrowing, then puts
    * the counts into the control already built.
+   *
+   * @param array<int, \Drupal\views\ResultRow> $values
+   *   The result rows.
    */
   public function postExecute(&$values): void {
     $identifier = $this->identifier();
@@ -191,7 +196,7 @@ final class BbSegment extends FilterPluginBase {
     foreach ($this->options['positions'] as $position) {
       $positions[(string) $position['key']] = [
         'label' => (string) $position['label'],
-        'values' => array_map('strval', $position['values']),
+        'values' => array_values(array_map('strval', $position['values'])),
       ];
     }
     if ($positions !== []) {
@@ -270,7 +275,7 @@ final class BbSegment extends FilterPluginBase {
    *   Parameters to set; NULL removes one.
    */
   private function url(array $change): string {
-    // Only the two link parameters carry over; a position change restarts paging.
+    // Only the two link parameters carry over; a new position restarts paging.
     $query = array_intersect_key(
       $this->view->getRequest()->query->all(),
       [$this->identifier() => TRUE, BbOrder::PARAMETER => TRUE],

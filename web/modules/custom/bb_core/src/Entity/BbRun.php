@@ -463,21 +463,14 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
    * {@inheritdoc}
    */
   public function failureReason(): ?string {
-    $line = $this->failureLine();
+    $line = $this->getFailureLine();
     return $line === NULL ? NULL : Unicode::truncate($line, 140, FALSE, TRUE);
-  }
-
-  /**
-   * The failure line, under a name Twig's sandbox lets a table template read.
-   */
-  public function getBbFailureLine(): string {
-    return (string) $this->failureLine();
   }
 
   /**
    * {@inheritdoc}
    */
-  public function failureLine(): ?string {
+  public function getFailureLine(): ?string {
     if ($this->getRunState() !== 'failed') {
       return NULL;
     }

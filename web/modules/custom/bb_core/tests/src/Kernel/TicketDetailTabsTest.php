@@ -177,7 +177,7 @@ final class TicketDetailTabsTest extends KernelTestBase {
    * @param array<string, string> $query
    *   The address's query.
    *
-   * @return array{0: list<string>, 1: list<array{label: string, url: string, active: bool}>}
+   * @return array{0: list<string>, 1: array<mixed>}
    *   The row ids and the segment links.
    */
   private function tab(string $view_id, string $display_id, string $identifier, array $query): array {
@@ -197,7 +197,7 @@ final class TicketDetailTabsTest extends KernelTestBase {
     $view->setArguments(['bakers', (string) $this->ticket->id()]);
     $view->execute();
     $view->filter['bb_segment']->postExecute($view->result);
-    $ids = array_map(static fn ($row): string => (string) $row->_entity->id(), $view->result);
+    $ids = array_values(array_map(static fn ($row): string => (string) $row->_entity->id(), $view->result));
     $items = $view->exposed_widgets[$identifier]['#slots']['content']['#props']['items'];
     $this->container->get('request_stack')->pop();
     return [$ids, $items];
