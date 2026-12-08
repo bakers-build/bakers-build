@@ -1627,7 +1627,7 @@ content:
           title: View ticket_comments
           description: >-
             Design-only: the id of the view.ticket_comments record the full
-            display embeds (summary band and handoffs), which is this ticket's
+            display embeds (acceptance criteria and documents), which is this ticket's
             id.
           required: false
           multiple: false
@@ -3436,8 +3436,8 @@ config:
     ticket_comments:
       title: Ticket comments
       purpose: >-
-        A ticket's published comments. The ticket full display embeds the newest
-        summary (latest_summary) and the other comments (handoffs); the run full
+        A ticket's published comments. The ticket full display embeds the acceptance
+        criteria (acceptance) and the newest document of a kind (documents); the run full
         display embeds the newest summary of the run's ticket
         (run_latest_summary). Each row is the comment in its `teaser` view mode.
       base_table: bb_comment

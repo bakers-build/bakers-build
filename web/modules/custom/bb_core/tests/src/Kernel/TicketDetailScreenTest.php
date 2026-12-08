@@ -1068,14 +1068,14 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The canvas main holds five zones and no handoff stream.
+   * The canvas main holds four zones and no comment list.
    *
-   * Description, Acceptance criteria, Runs, Documents and Comments.
+   * Description, Acceptance criteria, Runs and Documents.
    */
   public function testTheCanvasMainContainsTheTicketBody(): void {
     $main = $this->canvasSlots()['main'];
 
-    self::assertCount(5, $this->findComponents($main, 'bb_theme:zone'));
+    self::assertCount(4, $this->findComponents($main, 'bb_theme:zone'));
     self::assertCount(0, $this->findComponents($main, 'bb_theme:collapsible'));
   }
 
@@ -1709,7 +1709,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * Documents show only the newest comment of the kind; older ones stay.
+   * Documents show only the newest comment of the kind; no comment list.
+   *
+   * Older comments are kept and stay reachable on their own page.
    */
   public function testDocumentsShowOnlyTheNewestOfTheKind(): void {
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_comment');
@@ -1728,22 +1730,21 @@ final class TicketDetailScreenTest extends KernelTestBase {
     [$older, $newer] = $ids;
 
     $documents = Views::getView('ticket_comments');
-    $build = $documents->buildRenderable('documents', [(string) $this->ticket->id(), 'plan']);
-    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    $documents->executeDisplay('documents', [(string) $this->ticket->id(), 'plan']);
     $shown = array_map(static fn ($row): int => (int) $row->_entity->id(), $documents->result);
     self::assertSame([$newer], $shown, 'Documents show the newer plan alone.');
-    self::assertSame(1, $documents->pager->getItemsPerPage());
-    self::assertStringNotContainsString('pager', $html, 'Documents render no pager.');
-    self::assertStringNotContainsString('more-link', $html, 'Documents render no "more" link.');
 
-    $comments = Views::getView('ticket_comments');
-    $comments->executeDisplay('handoffs', [(string) $this->ticket->id()]);
-    $listed = array_map(static fn ($row): int => (int) $row->_entity->id(), $comments->result);
-    self::assertEqualsCanonicalizing([$older, $newer], $listed, 'The comments tab still lists both plans.');
+    $html = $this->renderScreen();
+    self::assertContains('Documents', $this->zoneHeadings($html));
+    self::assertNotContains('Comments', $this->zoneHeadings($html), 'The ticket page has no Comments zone.');
+    self::assertStringContainsString('plan of 1700000060', $html, 'The newer plan is on the page.');
+    self::assertStringNotContainsString('plan of 1700000000', $html, 'The older plan is nowhere on the page.');
+
     $storage->resetCache();
     foreach ($storage->loadMultiple([$older, $newer]) as $comment) {
       self::assertInstanceOf(EntityPublishedInterface::class, $comment);
       self::assertTrue($comment->isPublished(), 'Nothing is unpublished.');
+      self::assertTrue($comment->access('view'), 'Each plan stays readable on its own page.');
     }
   }
 
