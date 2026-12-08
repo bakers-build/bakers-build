@@ -4,7 +4,7 @@
 // move with them — otherwise the surface-agnostic kernel would have to edge the
 // engine, violating the acyclic rule "core has zero @bakers-build/* edges".
 
-import type { AgentRoutes } from '@bakers-build/core';
+import type { AgentRoutes, ProjectConfig } from '@bakers-build/core';
 import type { DropSHPlugin } from 'dropsh/plugin';
 import type { ResolvedBbProjectContext } from './bakers-project-context.js';
 import type { BbProjectSelection } from './cli/project-context.js';
@@ -90,6 +90,8 @@ export interface ConductorSettings {
     provision_up?: ProvisionHook;
     /** Never runs on its own: offered to runs as the `provision_exec(key, args?)` tool. */
     provision_exec?: Record<string, ProvisionExecCommand>;
+    /** Never runs on its own: offered to runs as the `link(key, args?)` tool. */
+    links?: Record<string, LinkDefinition>;
   };
   /** Control-plane site settings used for dropsh and agent env. */
   site: { base_url: string; jsonapi_prefix: string };
@@ -214,3 +216,8 @@ export type ConductorEngineConfig = Omit<
 export type ProvisionExecCommand =
   | string
   | { command: string; args?: boolean; description?: string };
+
+/** `hooks.links.<key>`: a command that prints a URL; args reach it as `BAKERS_LINK_<NAME>`. */
+export type LinkDefinition = NonNullable<
+  NonNullable<ProjectConfig['hooks']>['links']
+>[string];

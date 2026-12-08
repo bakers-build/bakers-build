@@ -29,7 +29,7 @@ Resume coding scope/MR/evidence/environment.
 
 ## provision
 
-Frame Provision for runtime checks/logins; fresh login links.
+Frame Provision for runtime checks/logins; fresh logins.
 
 ## work
 

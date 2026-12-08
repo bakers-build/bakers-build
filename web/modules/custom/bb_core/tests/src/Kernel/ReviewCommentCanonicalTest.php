@@ -37,7 +37,7 @@ final class ReviewCommentCanonicalTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine', 'views',
     'field', 'og', 'link', 'text', 'filter', 'file', 'image',
     'markdown_easy', 'bb_core', 'island',
-    'display_builder', 'display_builder_entity_view',
+    'display_builder', 'display_builder_entity_view', 'display_builder_views', 'ui_patterns_views',
     'ui_patterns', 'ui_patterns_field', 'ui_patterns_field_formatters',
   ];
 
@@ -248,7 +248,7 @@ final class ReviewCommentCanonicalTest extends KernelTestBase {
 
     $teaser = $this->renderMode($review, 'teaser');
     self::assertStringContainsString('REVIEW-BODY-MARKER', $teaser);
-    self::assertStringContainsString('data-component-id="bb_theme:link-group"', $teaser);
+    self::assertStringNotContainsString('data-component-id="bb_theme:link-group"', $teaser, 'The entry itself is the link.');
     self::assertStringContainsString($review->toUrl()->toString(), $teaser);
 
     $full = $this->renderMode($review, 'full');

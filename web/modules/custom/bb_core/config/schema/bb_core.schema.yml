@@ -5,6 +5,9 @@ field.formatter.settings.bb_time:
     date_only:
       type: boolean
       label: 'Date only'
+    day:
+      type: boolean
+      label: 'Day heading'
 
 field.formatter.settings.bb_integer_badge:
   type: mapping
@@ -30,6 +33,9 @@ field.formatter.settings.bb_integer_unit:
     unit:
       type: label
       label: Unit
+    format:
+      type: string
+      label: 'plain, duration or abbreviated'
 
 bb_core.settings:
   type: config_object
@@ -514,3 +520,19 @@ editor.settings.bb_markdown:
   type: mapping
   label: 'bakers.build Markdown toolbar settings'
   mapping: {  }
+
+ui_patterns_source.bb_comment_teaser:
+  type: mapping
+  label: 'Source: bakers.build comment teaser'
+  mapping:
+    summary_band:
+      type: boolean
+      label: 'A summary as two clamped lines with the author beside them'
+
+ui_patterns_source.bb_route_ticket_view:
+  type: mapping
+  label: "Source: the route's ticket in a view mode"
+  mapping:
+    view_mode:
+      type: string
+      label: 'View mode'

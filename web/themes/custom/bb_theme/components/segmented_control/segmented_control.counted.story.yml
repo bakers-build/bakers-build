@@ -1,0 +1,21 @@
+component: bb_theme:segmented_control
+name: Counted
+props:
+  label: Run filter
+  items:
+    - label: All
+      url: '?'
+      active: true
+      count: 5
+    - label: Running
+      url: '?status=running'
+      active: false
+      count: 1
+    - label: Failed
+      url: '?status=failed'
+      active: false
+      count: 1
+    - label: Done
+      url: '?status=done'
+      active: false
+      count: 3

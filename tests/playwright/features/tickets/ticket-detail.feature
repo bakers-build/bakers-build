@@ -14,24 +14,17 @@ Feature: The ticket detail screen is one canvas inside the shell's island
   Background:
     Given I am logged in as "Administrator"
 
-  # NEGATIVE CONTROLS. Claims in this file are NEGATIVES — no tab row, no
+  # NEGATIVE CONTROLS. Some claims in this file are NEGATIVES — no canvas, no
   # filter rail — and a detector that cannot report
   # the positive proves nothing at all. Each of these drives one detector to the
   # side the assertions never exercise, against a surface that really has the
-  # thing. Without them "no tab row is present" would pass just as happily
+  # thing. Without them "no canvas is present" would pass just as happily
   # against a selector with a typo in it.
   @negative-control
   Scenario: The reload detector really does see a full page load
     Given I visit the ticket "BB-142"
     When I reload the page
     Then the document was reloaded
-
-  # The team screen HAS a tab row (IA D12.3, four tabs). Measured against it,
-  # the same selector the ticket screen asserts empty comes back non-empty.
-  @negative-control
-  Scenario: The tab-row detector really does see a tab row
-    Given I visit the team "Platform Crew"
-    Then a tab row is present
 
   # The workspace chooser is a gate screen and carries no canvas at all, so
   # "exactly one" cannot be an accident of a selector that matches nothing
@@ -133,12 +126,11 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     When I visit the ticket "BB-142"
     Then every report row names its source before its counts
 
-  # AC 8. The shell layout puts local_tasks_block inside the content island, so
-  # a tab row is what this route would render by default; its absence is a
-  # property of the screen and not of the shell.
-  Scenario: There is no tab row on the ticket screen
+  # The ticket screen carries its Overview, Comments, Runs and Activity tabs
+  # (features/tickets/ticket-detail-tabs.feature walks them).
+  Scenario: The ticket screen has a tab row
     When I visit the ticket "BB-142"
-    Then no tab row is present
+    Then a tab row is present
 
   # The body ends with Comments, a plain zone: no collapsible handoff stream.
   Scenario: The body ends with Comments and shows no handoff stream

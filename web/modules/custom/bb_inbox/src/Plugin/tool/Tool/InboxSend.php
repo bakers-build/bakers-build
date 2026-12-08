@@ -10,9 +10,9 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Plugin\tool\Tool\TicketInputTrait;
-use Drupal\bb_inbox\Entity\BbInboxMessageInterface;
 use Drupal\bb_inbox\InboxRejected;
 use Drupal\bb_inbox\InboxSender;
+use Drupal\bb_inbox\InboxWaiter;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -79,6 +79,11 @@ final class InboxSend extends ToolBase {
   protected InboxSender $sender;
 
   /**
+   * Waits for the conductor's answer.
+   */
+  protected InboxWaiter $waiter;
+
+  /**
    * How long to wait for the conductor's answer.
    */
   protected int $waitSeconds = 30;
@@ -89,6 +94,7 @@ final class InboxSend extends ToolBase {
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->sender = $container->get('bb_inbox.sender');
+    $instance->waiter = $container->get('bb_inbox.waiter');
     $wait = $container->getParameter('bb_inbox.send_wait_seconds');
     if (is_numeric($wait)) {
       $instance->waitSeconds = (int) $wait;
@@ -107,22 +113,8 @@ final class InboxSend extends ToolBase {
     catch (InboxRejected | AccessException $e) {
       throw new \InvalidArgumentException($e->getMessage(), 0, $e);
     }
-    $storage = $this->entities()->getStorage('bb_inbox_message');
-    for ($second = 0; $second < $this->waitSeconds && !self::answered($message); $second++) {
-      sleep(1);
-      $storage->resetCache([$message->id()]);
-      $fresh = $storage->load($message->id());
-      assert($fresh instanceof BbInboxMessageInterface);
-      $message = $fresh;
-    }
+    $message = $this->waiter->await($message, $this->waitSeconds);
     return ExecutableResult::success(new TranslatableMarkup('Message @status.', ['@status' => $message->status()]), InboxRead::outputs($message));
-  }
-
-  /**
-   * Whether the conductor answered the message.
-   */
-  private static function answered(BbInboxMessageInterface $message): bool {
-    return in_array($message->status(), [BbInboxMessageInterface::STATUS_DONE, BbInboxMessageInterface::STATUS_FAILED], TRUE);
   }
 
   /**

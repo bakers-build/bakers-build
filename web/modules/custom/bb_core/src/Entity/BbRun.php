@@ -463,14 +463,14 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
    * {@inheritdoc}
    */
   public function failureReason(): ?string {
-    $line = $this->failureLine();
+    $line = $this->getFailureLine();
     return $line === NULL ? NULL : Unicode::truncate($line, 140, FALSE, TRUE);
   }
 
   /**
    * {@inheritdoc}
    */
-  public function failureLine(): ?string {
+  public function getFailureLine(): ?string {
     if ($this->getRunState() !== 'failed') {
       return NULL;
     }

@@ -53,7 +53,7 @@ final class ProjectOverviewTest extends KernelTestBase {
     'link', 'text', 'field', 'filter', 'markdown_easy', 'og', 'island',
     'search_api', 'search_api_db',
     'bb_core', 'bb_activity', 'views', 'block',
-    'display_builder', 'display_builder_entity_view',
+    'display_builder', 'display_builder_entity_view', 'display_builder_views', 'ui_patterns_views',
     'ui_patterns', 'ui_patterns_field', 'ui_patterns_field_formatters',
     'bb_property_access_test',
   ];

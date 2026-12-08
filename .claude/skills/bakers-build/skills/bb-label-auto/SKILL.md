@@ -23,9 +23,10 @@ error and its output, or the change and its reason, and end the run; it is never
 The user accepts the result once, and only when something was theirs to decide. Then, in `working`
 at a GREEN [coding gate](../bb-workflow/references/coding-gate.md), ask for that one **acceptance**:
 a user question for a non-technical reader with only what changed and how to try it at exactly one
-URL, the tunnel link from [preview links](../bb-workflow/references/preview-links.md) or, if nothing
-runs, the merge request. Work requested changes and ask again. When the criteria decided everything,
-record "no acceptance due" with its reason under `Decisions`, and GREEN transitions to `review`.
+URL, the entry point or tunnel link from [preview links](../bb-workflow/references/preview-links.md)
+or, if nothing runs, the merge request. Work requested changes and ask again. When the criteria
+decided everything, record "no acceptance due" with its reason under `Decisions`, and GREEN
+transitions to `review`.
 
 In [review](../bb-workflow/references/review.md), the verdict needs no confirmation. `OK` merges
 once the handoff holds the user's acceptance or "no acceptance due"; otherwise ask for it. A failed

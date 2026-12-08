@@ -24,6 +24,12 @@ props:
       title: Active
       description: The current place; rendered as aria-current=page.
       default: false
+    count:
+      type: string
+      title: Count
+      description: >-
+        A number after the label, set apart from it, such as the comments of a
+        ticket. Absent or empty shows the label alone.
 slots:
   link:
     title: Link

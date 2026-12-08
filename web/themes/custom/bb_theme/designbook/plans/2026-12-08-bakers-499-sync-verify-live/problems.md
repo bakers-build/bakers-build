@@ -1,0 +1,7 @@
+# Execution problems — extract-reference
+
+| When | Step | Task | Title | Why | Attempted correction |
+|---|---|---|---|---|---|
+| 2026-12-08T10:45:00Z | publish-capture (closeout) | publish-capture | live comments actual | All 18 tasks are done and the revision is published, but the role-`actual` closeout `reference validate --reference c0aa2c84a70a73e9/e60c8a70167d7f6d` exits 1: `Subject live-ticket-detail-comments.component: 169382 exceeds 65536-byte package limit; narrow the subject/view/state selection`. The scene-kind subject is the whole page (`body`, empty capture selector) per sync-verify-subject-mapping; its projected package is too large to query. | None inside the sealed plan. Narrowing the subject would change the fixed scope (new extraction definition) and would no longer correspond to the whole-scene reference frame. |
+| 2026-12-08T10:45:00Z | publish-capture (closeout) | publish-capture | live runs actual | Same: `Subject live-ticket-detail-runs.component: 169498 exceeds 65536-byte package limit; narrow the subject/view/state selection` (revision 23a7c1dc26831920/321b5bfe7c25c146). | Same as above. |
+| 2026-12-08T10:45:00Z | publish-capture (closeout) | publish-capture | live activity actual | Same: `Subject live-ticket-detail-activity.component: 167286 exceeds 65536-byte package limit; narrow the subject/view/state selection` (revision 9c46008f5f83bbbb/c471692e557a8511). | Same as above. |

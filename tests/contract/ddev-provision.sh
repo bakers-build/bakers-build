@@ -220,6 +220,10 @@ cat > "$provision_tree/bin/ddev" <<'EOF'
 #!/bin/bash
 echo "ddev $# $*" >> "$TRACE"
 [ "${FAIL_COMMAND:-}" != ddev ] || { echo 'ddev broke'; exit 29; }
+case "$1" in
+  describe) [ -e "$TRACE.stopped" ] || printf '{"raw":{"status":"running","primary_url":"https://x.ddev.site"}}\n' ;;
+  start) rm -f "$TRACE.stopped" ;;
+esac
 EOF
 entries="$(cd "$root" && node --input-type=module -e 'const e = (await import("./.bakers/project.config.js")).default.hooks.provision_exec; for (const [k, v] of Object.entries(e)) console.log(`${k}|${typeof v === "string" ? v : `${v.command}${v.args ? "|args=true" : ""}`}`)')"
 [ "$entries" = "$(printf '%s\n' \
@@ -314,6 +318,30 @@ for args in 'exec' 'exec web -- drush uli' 'exec other' 'exec phpcs -- x' 'exec 
   # shellcheck disable=SC2086
   dispatch $args
   [ "$rc" != 0 ] && [ ! -s "$TRACE" ] || fail "invalid exec ran actions: $args: $out"
+done
+
+# hooks.links keys: a fixed command each, its args only as checked BAKERS_LINK_* variables; the URL
+# is printed last, a stopped site started first.
+case=provision-link
+links="$(cd "$root" && node --input-type=module -e 'const l = (await import("./.bakers/project.config.js")).default.hooks.links; for (const [k, v] of Object.entries(l)) console.log(`${k}|${v.command}`)')"
+[ "$links" = "$(printf '%s\n' 'login|bash .bakers/provision.sh link login' 'preview|bash .bakers/provision.sh link preview')" ] || fail "unstable entry points: $links"
+BAKERS_LINK_USER=north-lead BAKERS_LINK_PATH=/bakers/tickets dispatch link login
+[ "$rc" = 0 ] || fail "exit $rc: $out"
+[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 2 describe -j;ddev-own-project.sh;ddev 10 exec --raw -- drush uli --name north-lead --uri https://x.ddev.site /bakers/tickets' ] || fail "calls: $(cat "$TRACE")"
+touch "$TRACE.stopped"; BAKERS_LINK_USER=north-lead BAKERS_LINK_PATH= dispatch link login
+[ "$rc" = 0 ] || fail "stopped: exit $rc: $out"
+[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 2 describe -j;ddev 1 start;ddev 2 describe -j;ddev-own-project.sh;ddev 9 exec --raw -- drush uli --name north-lead --uri https://x.ddev.site' ] || fail "stopped: calls: $(cat "$TRACE")"
+dispatch link preview
+[ "$rc" = 0 ] && [ "$out" = https://x.ddev.site ] || fail "preview: exit $rc: $out"
+for env in 'BAKERS_LINK_USER=' 'BAKERS_LINK_USER=--uid=1' 'BAKERS_LINK_USER=a;id' 'BAKERS_LINK_PATH=x BAKERS_LINK_USER=north-lead' 'BAKERS_LINK_PATH=-x BAKERS_LINK_USER=north-lead'; do
+  # shellcheck disable=SC2086
+  env $env bash -c ': > "$TRACE"; cd "$1" && PATH="$1/bin:$PATH" bash .bakers/provision.sh link login' link "$provision_tree" >/dev/null 2>&1 && fail "invalid link ran: $env"
+  [ ! -s "$TRACE" ] || fail "invalid link ran actions: $env: $(cat "$TRACE")"
+done
+for args in 'link' 'link other' 'link login x'; do
+  # shellcheck disable=SC2086
+  dispatch $args
+  [ "$rc" != 0 ] && [ ! -s "$TRACE" ] || fail "invalid link ran actions: $args: $out"
 done
 
 # `down` stops this worktree's site on the host and drops the reuse marker, also when stop fails.
@@ -418,4 +446,4 @@ for token in KEYTEC_REGISTRY_TOKEN KEYTEC_REGISTRY_WRITE_TOKEN; do
 done
 
 [ "$failures" = 0 ] || exit 1
-echo 'PASS ddev provision: ready, stopped, missing, other profile, init failure, URL 500, no provider, parent project, registration, provision dispatch, provision exec, down, down then up, isolated deps, own project without Git, Compose protection, Playwright image, writable artifacts, container credentials'
+echo 'PASS ddev provision: ready, stopped, missing, other profile, init failure, URL 500, no provider, parent project, registration, provision dispatch, provision exec, down, down then up, links, isolated deps, own project without Git, Compose protection, Playwright image, writable artifacts, container credentials'

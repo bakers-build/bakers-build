@@ -33,6 +33,12 @@ describe('assertProtectedEntryPoints', () => {
             phpcs: 'bash .bakers/provision.sh exec phpcs',
             uli: { command: 'bash .bakers/provision.sh exec uli', args: true },
           },
+          links: {
+            login: {
+              command: 'bash .bakers/provision.sh link login',
+              description: 'Login',
+            },
+          },
         },
         protectedPaths,
       ),
@@ -49,6 +55,10 @@ describe('assertProtectedEntryPoints', () => {
     [
       { provision_exec: { t: { command: 'ddev exec', args: true } } },
       /hooks\.provision_exec\.t/,
+    ],
+    [
+      { links: { login: { command: 'drush uli', description: 'Login' } } },
+      /hooks\.links\.login/,
     ],
     [{ on_freeze: 'bash .bakers/../scripts/x.sh' }, /hooks\.on_freeze/],
     [{ on_resume: 'bash /tmp/x.sh' }, /hooks\.on_resume/],
