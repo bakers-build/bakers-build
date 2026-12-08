@@ -18,6 +18,8 @@ Feature: The ticket page carries Overview, Comments, Runs and Activity as tabs
     Then the address ends with "/<suffix>"
     And the ticket tab "<tab>" is current
     And the page heading is "Add designbook entity view-mode for bb_ticket"
+    And the page header's breadcrumb ends with "BB-142"
+    And the page header offers "Edit" and a More menu
     And the ticket tabs are "Overview, Comments, Runs, Activity"
 
     Examples:
