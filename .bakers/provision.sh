@@ -2,11 +2,13 @@
 # Fixed host entry point for the project's provision_up profiles and provision_exec keys.
 #   .bakers/provision.sh <profile>
 #   .bakers/provision.sh exec <key> [-- <argv…>]
+#   .bakers/provision.sh link <key>
 # Each key runs one fixed command in the DDEV web container, except `down` on the host; keys with
 # `args: true` pass only arguments that match the safe pattern below, never one starting with `-`.
+# A `hooks.links` key gets its args as BAKERS_LINK_* variables and prints its URL last.
 set -euo pipefail
 
-usage() { echo 'Usage: .bakers/provision.sh <profile> | exec <key> [-- <argv…>]' >&2; exit 1; }
+usage() { echo 'Usage: .bakers/provision.sh <profile> | exec <key> [-- <argv…>] | link <key>' >&2; exit 1; }
 safe() {
   local arg
   for arg in "$@"; do
@@ -17,6 +19,35 @@ web() {
   bash .bakers/scripts/ddev-own-project.sh
   exec ddev exec --raw -- "$@"
 }
+# This worktree's site URL, starting a stopped site first.
+site_url() {
+  (ddev describe -j 2>/dev/null || true) | node --input-type=module -e '
+import { readFileSync } from "node:fs";
+try {
+  const raw = JSON.parse(readFileSync(0, "utf8").trim().split("\n").pop()).raw ?? {};
+  if (raw.status === "running" && raw.primary_url) console.log(raw.primary_url);
+} catch {}
+'
+}
+base() { site_url | grep . || { ddev start >&2 && site_url | grep .; }; }
+if [ "${1:-}" = link ]; then
+  [ "$#" = 2 ] || usage
+  case "$2" in
+    login)
+      # BAKERS_LINK_USER a persona, BAKERS_LINK_PATH an optional path on the site.
+      [[ "${BAKERS_LINK_USER:-}" =~ ^[a-z][a-z0-9-]*$ && "${BAKERS_LINK_PATH:-/}" == /* ]] || usage
+      bash .bakers/scripts/ddev-own-project.sh
+      uri="$(base)"
+      web drush uli --name "$BAKERS_LINK_USER" --uri "$uri" ${BAKERS_LINK_PATH:+"$BAKERS_LINK_PATH"}
+      ;;
+    preview)
+      bash .bakers/scripts/ddev-own-project.sh
+      base
+      ;;
+    *) echo "Unsupported link: $2" >&2; exit 1 ;;
+  esac
+  exit
+fi
 if [ "${1:-}" = exec ]; then
   [ "$#" -ge 2 ] || usage
   key="$2"; shift 2

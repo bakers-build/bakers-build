@@ -47,3 +47,13 @@ export const tools: Preset['tools'] = {
   tools: PORTS_TOOL_DEFINITIONS,
   handlers: (options) => import('./tools.js').then((m) => m.toolsFor(options)),
 };
+
+// Rewrites a project link to this worktree's running tunnel; loaded on first use.
+export const hooks: Preset['hooks'] = (acc) => [
+  ...acc,
+  {
+    id: 'ports',
+    resolve_link: (ctx) =>
+      import('./resolve-link.js').then((m) => m.resolveLink(ctx)),
+  },
+];

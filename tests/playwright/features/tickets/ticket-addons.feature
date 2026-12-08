@@ -38,3 +38,30 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     And I open the ticket's Addons
     Then I do not see the link "https://reviewer.trycloudflare.com"
     And the addons card shows "You have not sent a message to this addon."
+
+  Scenario: A lead logs in through the Links form and keeps the answer private
+    Given a disposable addons ticket whose conductor runs the links addon
+    And I am logged in as the account "north-lead"
+    When I visit the disposable addons ticket
+    And I open the ticket's Addons
+    And I open the "Links" tab of the addons card
+    Then the addons card offers the "user" choices "Lead in team North" and "Guest in team North"
+    When I choose "Lead in team North" as the "user" and press "Log in to the preview" in the addons card
+    Then a pending "links.login" message exists
+    When the conductor answers "links.login" with the link "https://e2e-demo.trycloudflare.com/login" labelled "Log in to the preview"
+    Then the addons card shows the link "https://e2e-demo.trycloudflare.com/login"
+    When I am logged in as the account "north-guest"
+    And I visit the disposable addons ticket
+    And I open the ticket's Addons
+    And I open the "Links" tab of the addons card
+    Then I do not see the link "https://e2e-demo.trycloudflare.com/login"
+    And the addons card shows "You have not sent a message to this addon."
+
+  Scenario: A guest sees the Links tab without its form
+    Given a disposable addons ticket whose conductor runs the links addon
+    And I am logged in as the account "north-guest"
+    When I visit the disposable addons ticket
+    And I open the ticket's Addons
+    And I open the "Links" tab of the addons card
+    Then the addons card shows "You have not sent a message to this addon."
+    And the addons card has no "user" field and no "Log in to the preview" button

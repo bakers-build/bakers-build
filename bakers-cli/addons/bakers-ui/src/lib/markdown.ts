@@ -246,7 +246,8 @@ function readLink(
   if (close === -1 || source[close + 1] !== '(') return null;
   const target = targetEnd(source, close + 1);
   if (target === -1) return null;
-  const url = source.slice(close + 2, target);
+  const raw = source.slice(close + 2, target);
+  const url = /^<[^>]+>$/.test(raw) ? raw.slice(1, -1) : raw;
   if (url === '') return null;
   return { label: source.slice(at + 1, close), url, end: target + 1 };
 }

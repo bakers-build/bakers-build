@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inbox, tools } from '../src/preset.js';
+import { hooks, inbox, tools } from '../src/preset.js';
 
 describe('ports inbox', () => {
   it('answers Share tunnels through the ports_up tool', () => {
@@ -10,5 +10,13 @@ describe('ports inbox', () => {
     expect(inbox?.bindings).toEqual({ tunnel: { tool: 'ports_up', args: {} } });
     expect(inbox?.handlers).toBeUndefined();
     expect(tools?.tools).toHaveProperty('ports_up');
+  });
+});
+
+describe('ports hooks', () => {
+  it('contributes a resolve_link listener', async () => {
+    const [listener] = await (hooks?.([], {}) ?? []);
+    expect(listener?.id).toBe('ports');
+    expect(listener?.resolve_link).toBeTypeOf('function');
   });
 });
