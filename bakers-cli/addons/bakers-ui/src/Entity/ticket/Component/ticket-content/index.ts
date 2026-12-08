@@ -356,15 +356,13 @@ const properties = (
     valueColor: FOREGROUND_HIGHLIGHT,
   });
 
-/** Rows whose value is a URL print it whole, as a terminal hyperlink. */
+/** One row per link: its title (or type), the URL a terminal hyperlink. */
 const linkLines = (id: string, items: readonly TicketProperty[]): VNode[] =>
   items.map((item, index) =>
     paragraphNode({
       id: `${id}-${index}`,
-      runs: linkRuns(item.href ?? item.value),
+      runs: linkRuns(item.href ?? item.value, item.key),
       fg: FOREGROUND_HIGHLIGHT,
-      // Char wrap keeps `* ` on the URL's row; word wrap would orphan it.
-      wrapMode: 'char' as const,
     }),
   );
 

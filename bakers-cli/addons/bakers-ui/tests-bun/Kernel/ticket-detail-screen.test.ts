@@ -507,7 +507,7 @@ describe('Overview — collapsed Description, header identity, no carets', () =>
 });
 
 describe('Overview — parent and links on the Details card', () => {
-  it('links sit under Relations as `* <URL>` rows; parent is a property', async () => {
+  it('links sit under Relations as `* <title>` rows; parent is a property', async () => {
     const tui = await boot(TICKET_ROUTE);
     await tui.press('\r');
     const chrome = drawnRows(tui).join('\n');
@@ -517,10 +517,11 @@ describe('Overview — parent and links on the Details card', () => {
     expect(chrome).not.toContain('Created by:');
     expect(bodyRows(tui).join('\n')).toMatch(/parent\s+:\s+BB-200/);
     const body = bodyRows(tui);
-    // No links headline in the main column; one `* <URL>` row each, in Relations.
+    // No links headline in the main column; one `* <title>` row each, in Relations.
     expect(body.some((row) => row.includes(' links'))).toBe(false);
     expect(body.join('\n')).toContain('Relations');
-    expect(body.join('\n')).toContain('* https://git.example/mr/255');
+    expect(body.join('\n')).toContain('* MR');
+    expect(body.join('\n')).not.toContain('git.example/mr/255');
     expect(body.join('\n')).not.toContain('MR:');
     await quit(tui);
   });

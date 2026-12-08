@@ -188,7 +188,7 @@ below it when narrower. It follows the web inspector's groups in order —
 the web property form's order (assignee, reviewers, runner, priority, estimate,
 labels, recipe, type, parent, blocked by, origin) and **Code** (branch, base branch,
 environments) — then the TUI's own **Relations** (the ticket's web address, pull or
-merge requests and other links, each `* <URL>` as a terminal hyperlink, then
+merge requests and other links, each one line `* <title>` (`pull request` or `link` when untitled) with the URL as its terminal hyperlink, then
 sub-tickets and referenced tickets) and **Status** (closed, frozen, stall, time
 spent, created, changed, created by). Empty values read `none`. A click on a parent,
 blocker, sub-ticket or referenced row opens that ticket; a click on a URL value

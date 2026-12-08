@@ -28,6 +28,7 @@ const doc: TicketDetailDocument = {
       origin: 'legacy-tracker#16',
       links: [
         { title: 'PR', uri: 'https://github.com/o/r/pull/229' },
+        { uri: 'https://github.com/o/r/pull/230' },
         { title: 'Node', uri: 'internal:/node/1' },
       ],
     },
@@ -69,36 +70,36 @@ const textOf = (props: LinkRowProps | undefined): string =>
     ? props.content.chunks.map((chunk) => chunk.text).join('')
     : (props?.content ?? '');
 
-// AC-2/AC-7: `* <full URL>`, the URL is the chunk's OSC 8 link, and the row
-// consumes no press — the terminal opens and copies it.
-it('renders each link as one `* <url>` OSC 8 row without a press handler', () => {
-  for (const [index, url] of [
-    'https://b.test/bakers/ticket/bakers-332',
-    'https://github.com/o/r/pull/229',
+// One row per link: its title, or its type without one; the URL is the OSC 8
+// target only, and the row consumes no press — the terminal opens it.
+it('renders each link as one `* <title>` row with the URL as its OSC 8 target', () => {
+  for (const [index, [label, url]] of [
+    ['ticket', 'https://b.test/bakers/ticket/bakers-332'],
+    ['PR', 'https://github.com/o/r/pull/229'],
+    ['pull request', 'https://github.com/o/r/pull/230'],
   ].entries()) {
     const props = row(index);
-    expect(textOf(props)).toBe(`* ${url}`);
+    expect(textOf(props)).toBe(`* ${label}`);
+    expect(textOf(props)).not.toContain('://');
     const chunks =
       typeof props?.content === 'object' ? props.content.chunks : [];
     expect(
       chunks.filter((c) => c.link).map((c) => [c.text, c.link?.url]),
-    ).toEqual([[url, url]]);
+    ).toEqual([[label, url]]);
     expect(props?.onMouseDown ?? props?.onMouse).toBeUndefined();
-    // Char wrap keeps `* ` and an over-long URL on one row, then continues.
-    expect(props?.wrapMode).toBe('char');
   }
 });
 
 // Like lib/hyperlink.ts: only http(s) becomes a terminal hyperlink.
-it('writes a non-web link out without an OSC 8 target', () => {
-  const props = row(2);
-  expect(textOf(props)).toBe('* internal:/node/1');
+it('writes a non-web link by its title without an OSC 8 target', () => {
+  const props = row(3);
+  expect(textOf(props)).toBe('* Node');
   const chunks = typeof props?.content === 'object' ? props.content.chunks : [];
   expect(chunks.some((c) => c.link)).toBe(false);
 });
 
 it('keeps a non-web origin out of the link rows: it is a property', () => {
-  expect(row(3)).toBeUndefined();
+  expect(row(4)).toBeUndefined();
   const origin = ticketContentModel(doc, undefined, 0)
     .sidebar.groups.find((group) => group.title === 'Properties')
     ?.items.find((item) => item.key === 'origin');

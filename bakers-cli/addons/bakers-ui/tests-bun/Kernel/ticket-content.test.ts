@@ -632,7 +632,7 @@ describe('Relations links across the breakpoint', () => {
       const links = 'ticket-content-overview-sidebar-relations';
       const prRow = `${links}-links-1`;
       try {
-        expect(tui.frame()).toContain('* https://github.com/o/r/pull/229');
+        expect(tui.frame()).toContain('* PR');
         const node = tui.renderer.root.findDescendantById(links);
         expect(node, 'links section is mounted').toBeDefined();
         const prNode = tui.renderer.root.findDescendantById(prRow);
