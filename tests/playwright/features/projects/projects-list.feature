@@ -47,6 +47,13 @@ Feature: Groups and Projects are separate workspace listings
       | Groups   |
       | Projects |
 
+  Scenario: The Projects listing narrows to one group
+    Given I am logged in as a member of the listing fixture workspace
+    When I open the "Projects" rail entry
+    And I tick "Alpha Billing" in the "Group" facet
+    Then the address carries "group"
+    And the "Projects" list shows "Alpha North" and not "Beta South"
+
   Scenario Outline: A full page load and a rail click frame a listing the same way
     Given I am signed in as a member of the "bakers" workspace
     When I visit the "<listing>" listing

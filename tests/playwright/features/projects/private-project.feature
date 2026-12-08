@@ -2,7 +2,8 @@
 Feature: A project without a team is private to its creator
   A project saved with no team is private: only its creator lists and opens
   it, and a "Private" badge marks it in the projects list and the page header.
-  Every other account is refused its address, the workspace lead included.
+  Every other account is refused its address, the workspace lead included,
+  and no group Overview or Projects tab lists it to them.
 
   Scenario: The creator makes a private project that nobody else reaches
     Given no project is named "Solo bake"
@@ -16,6 +17,7 @@ Feature: A project without a team is private to its creator
     And the projects list marks "Solo bake" as private
     When I visit the project "Solo bake"
     Then the page header marks the project as private
+    And "fixture-lead" neither lists nor opens the project "Solo bake"
     And "north-contributor" neither lists nor opens the project "Solo bake"
     And "south-contributor" neither lists nor opens the project "Solo bake"
     And "no-bakery" neither lists nor opens the project "Solo bake"

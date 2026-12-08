@@ -1,11 +1,11 @@
 // Shared steps of entity detail pages: the inspector cards (each its own form
-// with its own Save, or read-only rows) and the Activities feed with its
-// Refresh. Cards are named by their heading, fields by their label.
+// with its own Save, or read-only rows), the zones of the main column and the
+// Activities feed with its Refresh. Cards are named by their heading, fields by their label.
 // Consumers: features/entity-detail, conductors, machines, projects.
 import { When, Then } from '../../bdd.fixtures';
 import { expect } from '@playwright/test';
 import type { Dialog, Page } from '@playwright/test';
-import { activities, activityRows, card, cardField, cardForm, cardRow, submitSaveForm } from '../detail-cards';
+import { activities, activityRows, card, cardField, cardForm, cardRow, submitSaveForm, zone } from '../detail-cards';
 
 /** Lets the server, not the browser, judge the card's input. */
 async function skipBrowserValidation(page: Page, heading: string, label: string): Promise<void> {
@@ -145,4 +145,37 @@ Then('the {string} card lets me select the link {string} for {string}', async ({
   });
   expect(selected).toBe(url);
   expect(page.url()).toBe(before);
+});
+
+Then('the {string} zone comes before the {string} zone', async ({ page }, first: string, second: string) => {
+  await expect(zone(page, first)).toBeVisible({ timeout: 10000 });
+  const headings = (await page.locator('[data-canvas-region="main"] [data-zone-heading]').allInnerTexts()).map((text) => text.trim());
+  expect(headings.indexOf(second), `No "${second}" zone among ${headings.join(", ")}`).toBeGreaterThan(-1);
+  expect(headings.indexOf(first)).toBeLessThan(headings.indexOf(second));
+});
+
+Then('the {string} zone lists {int} rows', async ({ page }, heading: string, count: number) => {
+  await expect(zone(page, heading).locator('[data-list-item]')).toHaveCount(count, { timeout: 10000 });
+});
+
+When('I follow {string} in the {string} zone', async ({ page }, link: string, heading: string) => {
+  const target = zone(page, heading).getByRole('link', { name: link, exact: true });
+  const path = new URL((await target.getAttribute('href')) ?? '', page.url()).pathname;
+  await target.click();
+  // The island swaps the page in place; wait for the address it lands on.
+  await page.waitForURL((url) => url.pathname === path, { timeout: 10000 });
+});
+
+/** The name of the row the last `I open the first row` step opened. */
+let openedRow: string | null = null;
+
+When('I open the first row of the {string} zone', async ({ page }, heading: string) => {
+  const link = zone(page, heading).locator('[data-list-item] [data-list-region="headline"] a').first();
+  openedRow = (await link.innerText()).trim();
+  await link.click();
+});
+
+Then('the page heading is the opened row\'s name', async ({ page }) => {
+  expect(openedRow, 'No row was opened.').not.toBeNull();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(openedRow!, { timeout: 20000 });
 });

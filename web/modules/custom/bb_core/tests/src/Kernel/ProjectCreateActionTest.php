@@ -371,9 +371,9 @@ final class ProjectCreateActionTest extends KernelTestBase {
         "$where still paints a page_header; the heading is the shell island.",
       );
       self::assertSame(
-        ['component', 'view_rows', 'view_pager', 'view_exposed'],
+        ['component', 'component', 'view_rows', 'view_pager'],
         array_column($listing['slots']['content']['sources'] ?? [], 'source_id'),
-        "$where must place the search toolbar above the listing rows.",
+        "$where must place the toolbar and the filter row above the listing rows.",
       );
     }
   }
