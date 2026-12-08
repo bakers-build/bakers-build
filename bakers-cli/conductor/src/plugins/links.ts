@@ -2,6 +2,7 @@
 // worktree, such as a one-time login. The caller picks the key and the args,
 // never the command; args reach it as env variables, never as shell text.
 
+import type { TestAccount } from '@bakers-build/core';
 import { type MessageInput, validateArgs } from '@bakers-build/message';
 import type { LinkDefinition } from '../types.js';
 import { type CommandRunner, commandRunner } from './commands.js';
@@ -29,10 +30,14 @@ export interface LinkContext {
   resolve: ResolveLink;
   /** Runs the link command as `link.<key>`; default: on the host. */
   runner?: CommandRunner;
+  accounts?: Record<string, TestAccount> | undefined;
 }
 
-/** The link's args as a message input: enum values with their labels, else free text. */
-export function linkInput(def: LinkDefinition): MessageInput {
+/** The link's args as a message input: enum values with their labels (a `test_account` arg takes the accounts), else free text. */
+export function linkInput(
+  def: LinkDefinition,
+  accounts?: Record<string, TestAccount>,
+): MessageInput {
   const args = Object.entries(def.args ?? {});
   return {
     type: 'object',
@@ -43,15 +48,23 @@ export function linkInput(def: LinkDefinition): MessageInput {
         {
           type: 'string',
           ...(arg.description ? { description: arg.description } : {}),
-          ...(arg.enum
-            ? { enum: Object.keys(arg.enum), enumLabels: arg.enum }
-            : { maxLength: 2048 }),
+          ...(arg.test_account && accounts
+            ? {
+                enum: Object.keys(accounts),
+                enumLabels: accountLabels(accounts),
+              }
+            : arg.enum
+              ? { enum: Object.keys(arg.enum), enumLabels: arg.enum }
+              : { maxLength: 2048 }),
           ...(arg.pattern ? { pattern: arg.pattern } : {}),
         },
       ]),
     ),
   };
 }
+
+const accountLabels = (accounts: Record<string, TestAccount>) =>
+  Object.fromEntries(Object.entries(accounts).map(([n, a]) => [n, a.label]));
 
 /** The addons' `resolve_link` listeners in addon order: the first result wins, a failing one is logged and skipped. */
 export function resolveLinkWith(
@@ -104,7 +117,7 @@ export async function runLink(
   args: Record<string, unknown>,
   ctx: LinkContext,
 ): Promise<{ url: string; shared: boolean; access?: LinkAccess }> {
-  const valid = validateArgs(linkInput(def), args);
+  const valid = validateArgs(linkInput(def, ctx.accounts), args);
   if (!valid.ok)
     throw new Error(
       `link ${key}: invalid arguments: ${valid.errors.join('; ')}`,
@@ -142,6 +155,7 @@ export function linkTools(
   links: Record<string, LinkDefinition>,
   resolve: ResolveLink,
   runner?: CommandRunner,
+  accounts?: Record<string, TestAccount>,
 ): DiscoveredTools[] {
   const keys = Object.keys(links);
   if (keys.length === 0) return [];
@@ -150,8 +164,12 @@ export function linkTools(
       const args = Object.entries(def.args ?? {}).map(
         ([name, arg]) =>
           `${name}${arg.optional ? '?' : ''}${
-            arg.enum
-              ? ` (${Object.entries(arg.enum)
+            arg.enum || (arg.test_account && accounts)
+              ? ` (${Object.entries(
+                  arg.test_account && accounts
+                    ? accountLabels(accounts)
+                    : (arg.enum ?? {}),
+                )
                   .map(([value, label]) => `${value} (${label})`)
                   .join(', ')})`
               : arg.pattern
@@ -164,6 +182,12 @@ export function linkTools(
       }`;
     })
     .join('');
+  const accountList = Object.entries(accounts ?? {})
+    .map(
+      ([name, a]) =>
+        `\n- ${name} (${a.label}) via ${a.authenticate}${a.expect ? `, expect ${a.expect}` : ''}${a.state ? `, state ${a.state}` : ''}`,
+    )
+    .join('');
   return [
     {
       name: 'conductor',
@@ -172,7 +196,7 @@ export function linkTools(
         contract: 1,
         tools: {
           link: {
-            description: `Get a URL from one of the project's configured links (${keys.join(', ')}) for this worktree; the command may start the environment first and gets up to 25 seconds. Returns the URL, marked local only when no tunnel runs. A [secret] URL grants access: use it, never copy it into comments, outtakes or ticket links.${listed}`,
+            description: `Get a URL from one of the project's configured links (${keys.join(', ')}) for this worktree; the command may start the environment first and gets up to 25 seconds. Returns the URL, marked local only when no tunnel runs. A [secret] URL grants access: use it, never copy it into comments, outtakes or ticket links.${listed}${accountList ? `\nTest accounts (test_as):${accountList}` : ''}`,
             input: {
               type: 'object',
               required: ['key'],
@@ -194,6 +218,7 @@ export function linkTools(
                 worktreePath: req.worktreePath,
                 signal: req.signal,
                 resolve,
+                accounts,
                 ...(runner ? { runner } : {}),
               },
             );
@@ -213,6 +238,7 @@ export function linksInbox(
   version: string,
   resolve: ResolveLink,
   runner?: CommandRunner,
+  accounts?: Record<string, TestAccount>,
 ): DiscoveredInbox {
   return {
     name: 'links',
@@ -223,7 +249,11 @@ export function linksInbox(
       messages: Object.fromEntries(
         Object.entries(links).map(([key, def]) => [
           key,
-          { label: def.description, access: 'update', input: linkInput(def) },
+          {
+            label: def.description,
+            access: 'update',
+            input: linkInput(def, accounts),
+          },
         ]),
       ),
       handlers: async () =>
@@ -239,6 +269,7 @@ export function linksInbox(
                   worktreePath: req.worktreePath,
                   signal: req.signal,
                   resolve,
+                  accounts,
                   ...(runner ? { runner } : {}),
                 },
               );

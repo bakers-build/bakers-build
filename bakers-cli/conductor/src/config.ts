@@ -32,6 +32,7 @@ import {
   slotKeys,
   slotOptions,
   stemForConfigFile,
+  type TestAccount,
 } from '@bakers-build/core';
 import { readBbProjectSelection } from './cli/project-context.js';
 import {
@@ -327,6 +328,7 @@ type RawConfig = {
   capture_logs?: boolean;
   marketplaces?: unknown;
   hooks?: ConductorFileConfig['hooks'];
+  test_accounts?: Record<string, TestAccount>;
 };
 
 const HOOK_SLOTS: HookName[] = [
@@ -880,6 +882,7 @@ async function loadEngineConfig(
       config.hooks?.links ?? {},
       resolveLinkWith(hookListeners),
       commands,
+      config.test_accounts,
     ),
   ];
   let agentCatalog: AgentCatalog | undefined;
@@ -915,6 +918,7 @@ async function loadEngineConfig(
             resolveCliVersion(),
             resolveLinkWith(hookListeners),
             commands,
+            config.test_accounts,
           ),
         ]
       : discovered.addonInbox,
