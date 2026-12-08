@@ -7,16 +7,28 @@ import {
 } from '../../../../Component/section-list/index.js';
 import { ticketTopLinks } from '../../../../lib/ticket-links.js';
 import type { TicketDetailDocument } from '../../../../types.js';
+import { listTableRows } from '../../../collection.js';
+import { TICKET_RUN_TABLE, ticketRunRows } from '../../../run/Data/runs.js';
 import { stallLabel } from '../../Data/tickets.js';
-import { relativeCreated } from '../comment-item/index.js';
-import { TICKET_SECTIONS } from '../sections/index.js';
+import {
+  type CanvasZone,
+  type InspectorGroup,
+  TICKET_CANVAS,
+  TICKET_CODE,
+  TICKET_DOCUMENTS,
+  TICKET_INSPECTOR,
+  TICKET_PROPERTIES,
+  type TicketPropertyField,
+} from '../../placement.js';
+import { type CommentItem, relativeCreated } from '../comment-item/index.js';
 import {
   type AssignmentLabels,
   commentItems,
   descriptionSummary,
-  firstLineSummary,
+  detailSections,
   headerCreatedBy,
-  sectionsForTab,
+  headerLabels,
+  toManyIds,
 } from '../ticket-detail/index.js';
 
 export interface TicketContentEntry {
@@ -26,6 +38,8 @@ export interface TicketContentEntry {
   readonly expandable: boolean;
   readonly collapsed: readonly SectionLine[];
   readonly expanded: readonly SectionLine[];
+  /** A truncated body's `… +N more lines` row, drawn apart from the body. */
+  readonly more?: string;
 }
 
 export interface TicketProperty {
@@ -35,53 +49,37 @@ export interface TicketProperty {
   readonly href?: string;
 }
 
+/** One sidebar group, in `TICKET_INSPECTOR` order. */
+export interface TicketSidebarGroup {
+  readonly title: InspectorGroup;
+  readonly items: readonly TicketProperty[];
+}
+
 export interface TicketSidebar {
-  readonly details: readonly TicketProperty[];
-  readonly links: readonly TicketProperty[];
-  readonly related: readonly TicketProperty[];
+  readonly groups: readonly TicketSidebarGroup[];
+}
+
+/** One canvas zone and the entries it holds, in `TICKET_CANVAS` order. */
+export interface TicketZone {
+  readonly title: CanvasZone;
+  readonly entries: readonly TicketContentEntry[];
 }
 
 export interface TicketContentModel {
+  readonly zones: readonly TicketZone[];
+  /** Every zone's entries, flattened in zone order. */
   readonly entries: readonly TicketContentEntry[];
   readonly selectableKeys: readonly string[];
-  readonly sidebar?: TicketSidebar;
+  readonly sidebar: TicketSidebar;
 }
 
-export type TicketContentTab = 'overview' | 'planning' | 'comments';
-
-export const documentTabLabel = (title: string): string => {
-  if (title === 'Latest summary') return 'Summary';
-  if (title === 'Latest spec') return 'Spec';
-  if (title === 'Latest plan') return 'Plan';
-  if (title === 'Latest test') return 'Test';
-  return title;
-};
-
 const ROW_PREFIX = 'ticket-content';
-const OVERVIEW_TAB = TICKET_SECTIONS.findIndex((tab) => tab.id === 'overview');
 
-const PLANNING_DOCUMENTS = [
-  { heading: 'Latest spec', type: 'spec', empty: 'No spec comment.' },
-  { heading: 'Latest plan', type: 'plan', empty: 'No plan comment.' },
-  { heading: 'Latest test', type: 'test', empty: 'No test comment.' },
-] as const;
-
-const isBlankLine = (line: SectionLine): boolean =>
-  lineText(line).trim() === '';
+/** The sidebar card's own selectable key. */
+export const DETAILS_KEY = 'section:Details';
 
 const isBlankBody = (lines: readonly SectionLine[]): boolean =>
-  lines.length === 0 || lines.every(isBlankLine);
-
-const sectionByHeading = (
-  document: TicketDetailDocument,
-  labels: AssignmentLabels | undefined,
-  nowSeconds: number,
-): Map<string, Section> =>
-  new Map(
-    sectionsForTab(document, OVERVIEW_TAB, labels, nowSeconds).map(
-      (section) => [section.heading, section],
-    ),
-  );
+  lines.length === 0 || lines.every((line) => lineText(line).trim() === '');
 
 const contentEntry = (
   key: string,
@@ -97,19 +95,25 @@ const contentEntry = (
 
 const sectionKey = (heading: string): string => `section:${heading}`;
 
+/** A collapsible body: a short summary and a more row until expanded. */
 const described = (
-  heading: string,
+  key: string,
+  title: string,
   lines: readonly SectionLine[],
   empty: string,
+  metadata?: string,
 ): TicketContentEntry => {
   const expanded = isBlankBody(lines) ? [empty] : lines;
-  return contentEntry(
-    sectionKey(heading),
-    heading,
-    true,
-    descriptionSummary(expanded.map(styledOf)),
-    expanded,
-  );
+  const source = expanded.map(styledOf);
+  const summary = descriptionSummary(source);
+  // The marker is the one line `descriptionSummary` makes rather than takes.
+  const marker = summary.at(-1);
+  if (marker === undefined || source.includes(marker))
+    return contentEntry(key, title, false, summary, expanded, metadata);
+  return {
+    ...contentEntry(key, title, true, summary.slice(0, -1), expanded, metadata),
+    more: marker.text,
+  };
 };
 
 const NONE = 'none';
@@ -129,9 +133,6 @@ const property = (
     ...(extra.href === undefined ? {} : { href: extra.href }),
   };
 };
-
-const asLines = (items: readonly TicketProperty[]): SectionLine[] =>
-  items.map((item) => `${item.key}: ${item.value}`);
 
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
@@ -183,285 +184,245 @@ const PRIORITY_LABEL: Record<string, string> = {
   low: 'low',
 };
 
-const lifecycleProperties = (
-  document: TicketDetailDocument,
-): TicketProperty[] => {
-  const attributes = document.data?.attributes ?? {};
-  const priorityKey = String(attributes.priority ?? '').toLowerCase();
-  const extras: TicketProperty[] = [
-    property('priority', PRIORITY_LABEL[priorityKey] ?? ''),
-    property('closed', attributes.closed === true ? 'yes' : 'no'),
-  ];
-  const frozenAtRaw = attributes.frozen_at;
-  const frozenAt =
-    asString(frozenAtRaw) ??
-    (typeof frozenAtRaw === 'number' && frozenAtRaw > 0
-      ? new Date(frozenAtRaw * 1000).toISOString()
-      : undefined);
-  if (attributes.frozen === true) {
-    extras.push(property('frozen', 'yes'));
-    if (frozenAt !== undefined) extras.push(property('frozen at', frozenAt));
-  }
-  const stall = asString(attributes.stall_reason);
-  if (stall !== undefined) {
-    // `property()` treats values that start with "no " as empty states
-    // (`No runner.` → none). `no runner` is a real stall reason, so
-    // the value is kept verbatim.
-    extras.push({ key: 'stall', value: stallLabel(stall) });
-  }
-  const createdAt = asString(attributes.created);
-  if (createdAt !== undefined) extras.push(property('created at', createdAt));
-  const changed = asString(attributes.changed);
-  if (changed !== undefined) extras.push(property('changed', changed));
-  return extras;
-};
-
-const technicalProperties = (
-  byHeading: Map<string, Section>,
-  document: TicketDetailDocument,
-  labels?: AssignmentLabels,
-): TicketProperty[] => {
-  const assignment = byHeading.get('Assignment')?.lines ?? [];
-  const assigned: TicketProperty[] = [];
-  const reviewers: TicketProperty[] = [];
-  const conductor: TicketProperty[] = [];
-  for (const line of assignment) {
-    const text = lineText(line).trim();
-    if (text === 'Unassigned.') assigned.push(property('assigned', ''));
-    else if (text.startsWith('Assignee:'))
-      assigned.push(property('assigned', colonValue(text)));
-    else if (text.startsWith('Reviewers:')) {
-      const value = colonValue(text);
-      reviewers.push(property('reviewers', value === '—' ? '' : value));
-    } else if (text === 'No runner.') conductor.push(property('runner', ''));
-    else if (text.startsWith('Runner:'))
-      conductor.push(property('runner', colonValue(text)));
-  }
-  const parentId = relationshipIds(document, 'parent_id')[0];
-  const parentText = lineText((byHeading.get('Parent')?.lines ?? [])[0] ?? '');
-  const branch: TicketProperty[] = [];
-  for (const line of byHeading.get('Branch')?.lines ?? []) {
+/** `key: value` rows of one detail section, keyed by the lower-cased key. */
+const sectionValues = (section: Section | undefined): Map<string, string> => {
+  const values = new Map<string, string>();
+  for (const line of section?.lines ?? []) {
     const text = lineText(line).trim();
     const index = text.indexOf(':');
-    if (index < 0) continue;
-    branch.push(
-      property(
-        text.slice(0, index).trim().toLowerCase(),
-        text.slice(index + 1),
-      ),
-    );
+    if (index > 0)
+      values.set(text.slice(0, index).trim().toLowerCase(), colonValue(text));
   }
-  const time: TicketProperty[] = [];
-  const timeLines = byHeading.get('Time')?.lines ?? [];
-  if (
-    timeLines.length === 1 &&
-    lineText(timeLines[0] ?? '').trim() === 'No estimate and no accounted time.'
-  ) {
-    time.push(property('estimate', ''), property('spent', ''));
-  } else {
-    for (const line of timeLines) {
-      const text = lineText(line).trim();
-      const index = text.indexOf(':');
-      if (index < 0) continue;
-      time.push(
-        property(
-          text.slice(0, index).trim().toLowerCase(),
-          text.slice(index + 1),
-        ),
-      );
-    }
-  }
-  const environmentLines = byHeading.get('Environments')?.lines ?? [];
-  const environmentText = lineText(environmentLines[0] ?? '').trim();
-  const environmentCount = /^(\d+)\s+environments$/i.exec(environmentText);
-  const environments =
-    environmentText === '' || environmentText === 'No environments.'
-      ? [property('environments', '')]
-      : environmentCount?.[1] !== undefined
-        ? [property('environments', environmentCount[1])]
-        : [property('environments', environmentText)];
-  return [
-    property(
-      'parent',
-      parentText,
-      parentId === undefined ? {} : { ticketId: parentId },
-    ),
-    ...(assigned.length > 0 ? assigned : [property('assigned', '')]),
-    ...(reviewers.length > 0 ? reviewers : [property('reviewers', '')]),
-    property('created', headerCreatedBy(document, labels)),
-    ...lifecycleProperties(document),
-    ...branch,
-    ...(conductor.length > 0 ? conductor : [property('runner', '')]),
-    ...time,
-    ...environments,
-  ];
+  return values;
 };
 
-const relatedProperties = (
-  document: TicketDetailDocument,
-): TicketProperty[] => [
-  originProperty(document, 'source') ?? property('source', ''),
-  ...relatedTicketProperties(document, 'parent_id', 'parent'),
-  ...relatedTicketProperties(document, 'sub_tickets', 'sub-ticket'),
-  ...relatedTicketProperties(document, 'blocked_by', 'blocked by'),
-  ...relatedTicketProperties(document, 'referenced_tickets', 'referenced'),
-];
+const firstLine = (section: Section | undefined): string =>
+  lineText(section?.lines[0] ?? '');
 
-const originProperty = (
-  document: TicketDetailDocument,
-  key = 'origin',
-): TicketProperty | undefined => {
-  const origin = asString(document.data?.attributes?.origin);
-  if (origin === undefined) return undefined;
+const originProperty = (document: TicketDetailDocument): TicketProperty => {
+  const origin = asString(document.data?.attributes?.origin) ?? '';
   return property(
-    key,
+    'origin',
     origin,
     origin.startsWith('http') ? { href: origin } : {},
   );
 };
 
-const EMPTY_SUMMARY = 'No summary comment.';
-
-const hasSummary = (lines: readonly SectionLine[]): boolean => {
-  const text = lines
-    .map((line) => lineText(line).trim())
-    .filter((line) => line !== '');
-  return text.length > 0 && text.some((line) => line !== EMPTY_SUMMARY);
-};
-
-const overviewModel = (
+/** The Properties group: the web property form's fields, in its order. */
+const propertyItems = (
+  byHeading: Map<string, Section>,
   document: TicketDetailDocument,
-  labels: AssignmentLabels | undefined,
-  nowSeconds: number,
-): { entries: TicketContentEntry[]; sidebar: TicketSidebar } => {
-  const byHeading = sectionByHeading(document, labels, nowSeconds);
-  const summaryLines = byHeading.get('Latest summary')?.lines ?? [];
-  const documents: TicketContentEntry[] = [];
-  if (hasSummary(summaryLines)) {
-    documents.push(
-      contentEntry(
-        sectionKey('Latest summary'),
-        'Latest summary',
-        true,
-        firstLineSummary(summaryLines.map(styledOf)),
-        summaryLines,
-      ),
-    );
-  }
-  // Shown only to the current assignee, whose detail read carries the queue.
-  const pendingLines = byHeading.get('Pending reviews')?.lines ?? [];
-  if (pendingLines.length > 0) {
-    documents.push(
-      contentEntry(
-        sectionKey('Pending reviews'),
-        'Pending reviews',
-        true,
-        pendingLines.slice(0, 1),
-        pendingLines,
-      ),
-    );
-  }
-  documents.push(
-    described(
-      'Description',
-      byHeading.get('Description')?.lines ?? ['No description.'],
-      'No description.',
-    ),
-  );
-  const details = technicalProperties(byHeading, document, labels);
-  const technical = asLines(details);
-  const origin = originProperty(document);
-  // AC-7: each link is its full URL; a non-web origin keeps `origin: value`.
-  const links: TicketProperty[] = [
-    ...ticketTopLinks(document).map(({ key, href }) => ({
-      key,
-      value: href,
-      href,
-    })),
-    ...(origin === undefined ? [] : [origin]),
-  ];
-  return {
-    entries: [
-      ...documents,
-      contentEntry(
-        sectionKey('Technical details'),
-        'Technical details',
-        false,
-        technical,
-        technical,
+): TicketProperty[] => {
+  const attributes = document.data?.attributes ?? {};
+  const assignment = sectionValues(byHeading.get('Assignment'));
+  const time = sectionValues(byHeading.get('Time'));
+  const rows: Record<TicketPropertyField, () => TicketProperty[]> = {
+    assignee_user_id: () => [property('', assignment.get('assignee') ?? '')],
+    reviewers: () => [property('', assignment.get('reviewers') ?? '')],
+    conductor_id: () => [property('', assignment.get('runner') ?? '')],
+    priority: () => [
+      property(
+        '',
+        PRIORITY_LABEL[String(attributes.priority ?? '').toLowerCase()] ?? '',
       ),
     ],
-    sidebar: {
-      details,
-      links,
-      related: relatedProperties(document),
-    },
+    time_estimate: () => [property('', time.get('estimate') ?? '')],
+    labels: () => [property('', headerLabels(document))],
+    recipe: () => [property('', firstLine(byHeading.get('Recipe')))],
+    ticket_type: () => [property('', firstLine(byHeading.get('Type')))],
+    parent_id: () => relatedTicketProperties(document, 'parent_id', ''),
+    blocked_by: () => relatedTicketProperties(document, 'blocked_by', ''),
+    origin: () => [originProperty(document)],
+  };
+  return TICKET_PROPERTIES.flatMap(({ field, label }) =>
+    rows[field]().map((item) => ({ ...item, key: label })),
+  );
+};
+
+/** The Code group: branch, base branch, environments. */
+const codeItems = (byHeading: Map<string, Section>): TicketProperty[] => {
+  const branch = sectionValues(byHeading.get('Branch'));
+  const environments = firstLine(byHeading.get('Environments')).trim();
+  const count = /^(\d+)\s+environments$/i.exec(environments)?.[1];
+  const values: Record<(typeof TICKET_CODE)[number]['field'], string> = {
+    branch_name: branch.get('branch') ?? '',
+    base_branch: branch.get('base') ?? '',
+    environments: count ?? environments,
+  };
+  return TICKET_CODE.map(({ field, label }) => property(label, values[field]));
+};
+
+/** The Reviews group: submitted reviews, then the assignee's pending ones. */
+const reviewItems = (
+  byHeading: Map<string, Section>,
+  items: readonly CommentItem[],
+  nowSeconds: number,
+): TicketProperty[] => {
+  const reviews = items
+    .filter((item) => item.type === 'review')
+    .map((item) =>
+      property(
+        `${item.author || '—'} · ${relativeCreated(item.created, nowSeconds)}`,
+        item.preview,
+      ),
+    );
+  const pending = (byHeading.get('Pending reviews')?.lines ?? []).map((line) =>
+    property('pending', lineText(line)),
+  );
+  const all = [...reviews, ...pending];
+  return all.length > 0 ? all : [property('reviews', '')];
+};
+
+/** Relations: links, sub-tickets and referenced tickets (TUI only). */
+const relationItems = (document: TicketDetailDocument): TicketProperty[] => [
+  ...ticketTopLinks(document).map(({ key, href }) =>
+    property(key, href, { href }),
+  ),
+  ...relatedTicketProperties(document, 'sub_tickets', 'sub-ticket'),
+  ...relatedTicketProperties(document, 'referenced_tickets', 'referenced'),
+];
+
+/** Status: what the web page header shows (TUI only). */
+const statusItems = (
+  byHeading: Map<string, Section>,
+  document: TicketDetailDocument,
+  labels: AssignmentLabels | undefined,
+): TicketProperty[] => {
+  const attributes = document.data?.attributes ?? {};
+  const items: TicketProperty[] = [
+    property('closed', attributes.closed === true ? 'yes' : 'no'),
+  ];
+  if (attributes.frozen === true) {
+    items.push(property('frozen', 'yes'));
+    const at = attributes.frozen_at;
+    const frozenAt =
+      asString(at) ??
+      (typeof at === 'number' && at > 0
+        ? new Date(at * 1000).toISOString()
+        : undefined);
+    if (frozenAt !== undefined) items.push(property('frozen at', frozenAt));
+  }
+  const stall = asString(attributes.stall_reason);
+  // `property()` reads a leading "no " as empty; `no runner` is a real reason.
+  if (stall !== undefined)
+    items.push({ key: 'stall', value: stallLabel(stall) });
+  const spent = sectionValues(byHeading.get('Time')).get('spent');
+  items.push(property('spent', spent ?? ''));
+  const created = asString(attributes.created);
+  if (created !== undefined) items.push(property('created at', created));
+  const changed = asString(attributes.changed);
+  if (changed !== undefined) items.push(property('changed', changed));
+  items.push(property('created by', headerCreatedBy(document, labels)));
+  return items;
+};
+
+const sidebarModel = (
+  byHeading: Map<string, Section>,
+  document: TicketDetailDocument,
+  items: readonly CommentItem[],
+  labels: AssignmentLabels | undefined,
+  nowSeconds: number,
+): TicketSidebar => {
+  const groups: Record<InspectorGroup, () => TicketProperty[]> = {
+    Reviews: () => reviewItems(byHeading, items, nowSeconds),
+    Properties: () => propertyItems(byHeading, document),
+    Code: () => codeItems(byHeading),
+    Relations: () => relationItems(document),
+    Status: () => statusItems(byHeading, document, labels),
+  };
+  return {
+    groups: TICKET_INSPECTOR.map((title) => ({
+      title,
+      items: groups[title](),
+    })),
   };
 };
 
-const planningModel = (
+const authored = (item: CommentItem, nowSeconds: number): string =>
+  `${item.author || '—'} · ${relativeCreated(item.created, nowSeconds)}`;
+
+/** The Runs zone: a summary line, the run trail once expanded. */
+const runsEntry = (
   document: TicketDetailDocument,
   nowSeconds: number,
-): TicketContentEntry[] => {
-  const items = commentItems(document);
-  return PLANNING_DOCUMENTS.map(({ heading, type, empty }) => {
-    const item = items.find((comment) => comment.type === type);
-    if (item === undefined) {
-      return described(heading, [empty], empty);
-    }
-    const body = isBlankBody(item.bodyLines) ? [] : item.bodyLines;
-    const expanded: SectionLine[] = body;
-    return contentEntry(
-      sectionKey(heading),
-      heading,
-      true,
-      descriptionSummary(expanded.map(styledOf)),
-      expanded,
-      `${item.author || '—'} · ${relativeCreated(item.created, nowSeconds)}`,
-    );
-  });
+): TicketContentEntry => {
+  const runs = ticketRunRows(document);
+  const newest = runs[0];
+  const summary =
+    newest === undefined
+      ? TICKET_RUN_TABLE.emptyMessage
+      : `${runs.length} ${runs.length === 1 ? 'run' : 'runs'} · newest ${newest.state} (${newest.phase || '—'}), ${relativeCreated(newest.startedAt, nowSeconds)}`;
+  return contentEntry(
+    sectionKey('Runs'),
+    'Runs',
+    runs.length > 0,
+    [summary],
+    runs.length > 0
+      ? [summary, ...listTableRows(TICKET_RUN_TABLE, runs, nowSeconds)]
+      : [summary],
+  );
 };
 
-const commentsModel = (
+/**
+ * The Documents zone: the comments the ticket's computed `documents` field
+ * names, in its order. The server decides which comments are documents.
+ */
+const documentEntries = (
   document: TicketDetailDocument,
+  items: readonly CommentItem[],
   nowSeconds: number,
 ): TicketContentEntry[] =>
-  commentItems(document).map((item) => {
-    const blank = isBlankBody(item.bodyLines);
-    const expanded: readonly SectionLine[] = blank
-      ? ['No comment content.']
-      : item.bodyLines;
-    return contentEntry(
-      `comment:${item.id}`,
-      item.type,
-      true,
-      blank ? ['No comment content.'] : [],
-      expanded,
-      `${item.author || '—'} · ${relativeCreated(item.created, nowSeconds)}`,
-    );
+  toManyIds(document, 'documents').flatMap((id) => {
+    const item = items.find((comment) => comment.id === id);
+    if (item === undefined) return [];
+    const { type } = item;
+    const label =
+      TICKET_DOCUMENTS.find((kind) => kind.type === type)?.label ?? type;
+    return [
+      described(
+        `document:${type}`,
+        label,
+        item.bodyLines,
+        'No content.',
+        authored(item, nowSeconds),
+      ),
+    ];
   });
 
 export function ticketContentModel(
   document: TicketDetailDocument,
-  tab: TicketContentTab,
   labels: AssignmentLabels | undefined,
   nowSeconds: number,
 ): TicketContentModel {
-  if (tab === 'overview') {
-    const { entries, sidebar } = overviewModel(document, labels, nowSeconds);
-    return {
-      entries,
-      selectableKeys: entries.map((entry) => entry.key),
-      sidebar,
-    };
-  }
-  const entries =
-    tab === 'planning'
-      ? planningModel(document, nowSeconds)
-      : commentsModel(document, nowSeconds);
+  const byHeading = new Map(
+    detailSections(document, labels, nowSeconds).map((section) => [
+      section.heading,
+      section,
+    ]),
+  );
+  const items = commentItems(document);
+  const zoneEntries: Record<CanvasZone, () => TicketContentEntry[]> = {
+    Description: () => [
+      described(
+        sectionKey('Description'),
+        'Description',
+        byHeading.get('Description')?.lines ?? [],
+        'No description.',
+      ),
+    ],
+    Runs: () => [runsEntry(document, nowSeconds)],
+    Documents: () => documentEntries(document, items, nowSeconds),
+  };
+  const zones = TICKET_CANVAS.map((title) => ({
+    title,
+    entries: zoneEntries[title](),
+  }));
+  const entries = zones.flatMap((zone) => zone.entries);
   return {
+    zones,
     entries,
-    selectableKeys: entries.map((entry) => entry.key),
+    selectableKeys: [...entries.map((entry) => entry.key), DETAILS_KEY],
+    sidebar: sidebarModel(byHeading, document, items, labels, nowSeconds),
   };
 }
 
@@ -484,31 +445,4 @@ export function retainExpandedKeys(
 ): Set<string> {
   const live = new Set(keys);
   return new Set([...previous].filter((key) => live.has(key)));
-}
-
-// The two Overview entries an operator reads on open: where the work stands,
-// and what the work is. Matched by KEY rather than by index, so an absent entry
-// — a ticket with no summary comment — simply contributes nothing, and a future
-// entry inserted above cannot shift the default onto the wrong row.
-const OVERVIEW_INITIAL_EXPANDED: ReadonlySet<string> = new Set([
-  'section:Latest summary',
-  'section:Description',
-]);
-
-export function initialExpandedKeys(
-  tab: TicketContentTab,
-  model: TicketContentModel,
-): Set<string> {
-  if (tab === 'overview') {
-    return new Set(
-      model.selectableKeys.filter((key) => OVERVIEW_INITIAL_EXPANDED.has(key)),
-    );
-  }
-  if (tab === 'comments' && model.selectableKeys[0] !== undefined) {
-    return new Set([model.selectableKeys[0]]);
-  }
-  if (tab === 'planning') {
-    return new Set(model.selectableKeys);
-  }
-  return new Set();
 }

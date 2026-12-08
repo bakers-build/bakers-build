@@ -42,7 +42,7 @@ Navigation has six tab scopes. Tabbed screens show the bar for their current sco
 |-------|------|
 | Root | **My work** · **Projects** · **Members** (workspace lead only) · **Machines** |
 | Project | **Overview** · **Tickets** · **Runs** · **Runners** |
-| Ticket | **Overview** · **Planning** · **History** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
+| Ticket | **Overview** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
 | Workspace member | **Overview** · **Tickets** · **Runs** |
 | Machine | **Overview** · **Runners** |
 | Runner | **Overview** · **Held work** · **Assigned** · **Log** |
@@ -55,21 +55,21 @@ Run detail has no bar; `Esc` returns to the preceding screen. An addon places a 
 
 The root **Members** tab is available to workspace leads.
 
-## The ticket sections
+## The ticket page
 
-**Overview** opens with **links**: the ticket's own web address, then its pull or merge requests, then its other links and its origin, each as one line `* <URL>` with the full URL written out. The URL is a terminal hyperlink (OSC 8), so the terminal opens and copies it; a terminal without hyperlinks shows plain text. `Y` still copies the ticket's address. **links** and **Summary** carry a [Nerd Font](https://www.nerdfonts.com/) icon; other fonts show a box. Below them comes the **latest summary**: the newest comment whose `bb_comment_type` is `summary`, the handoff that says where the work stands. It is a collapsible entry, a five-line extract until expanded, and "newest" is the History tab's own order. The type match is exact, so a ticket with no `summary` comment, a typo included, shows "No summary comment."
+**Overview** is the web ticket page. The main column holds the web's zones in order: **Description**, **Runs** (a summary line, the run trail when expanded) and **Documents**: one tab per comment the ticket's `documents` field names (**Summary**, **Acceptance**, **Spec**, **Plan**, **Test plan**), each the newest readable comment of its kind. The server decides which comments are documents, for the web page and `bakers ui` alike; other comment types, such as qualification, coding or review, get no tab. Every text body starts collapsed with a `… +N more lines` row; `Enter` or a click on it opens the body.
 
-**Latest spec**, **Latest plan** and **Latest test** live on **Planning** under the same rules. **Description** starts expanded; collapsed it shows five lines, then `… +N more lines`. At 100 columns or wider a sidebar adds **Details** and **Related**: parent, sub-tickets, referenced tickets and **Blocked by**, one `<identifier> · <title>` row per blocker.
+The **Details** card stands beside the main column at 100 columns or wider and below it when narrower. It follows the web's inspector: **Reviews**, **Properties** (assignee, reviewers, runner, priority, estimate, labels, recipe, type, parent, blocked by, origin) and **Code** (branch, base branch, environments), then **Relations** (the ticket's address and other links, each one `* <title>` row linking its URL, then sub-tickets and referenced tickets) and **Status** (closed, frozen, stall, time spent, created, changed, created by). A click on a related ticket opens it. Where a terminal cannot follow the web, the package README lists the difference under *Terminal deviations*.
 
 The header box keeps the identifier, title, labels, state, **Assigned** and **Created by** (the ticket's owner, `unknown` without one) on screen while the body scrolls.
 
 The ticket's **labels** and its **state** are full-width rows of the header box, in that order under the title (`Labels: agent:claude`, `State: working`). Each is its own row rather than appended to the title, because a too-narrow terminal truncates a shared row and they would appear or vanish by terminal width.
 
-A piped render has no header box, so State and Labels are sections of their own there.
+A piped render has no header box, so it opens with a State section, then prints the zones and the Details groups in order.
 
 ### Markdown bodies render as Markdown
 
-Every Markdown body on the ticket detail (the description, the latest summary, spec, plan and test, and every comment) is rendered as Markdown within the terminal's capability: on Overview, Planning and History, and in `bakers ui <id> | cat`, where the parsed text prints without styles. Nothing else is parsed: state, labels, runs, links, branch rows and the cockpit's own marker rows stay plain.
+Every Markdown body on the ticket page (the description and every document) is rendered as Markdown within the terminal's capability: on Overview and in `bakers ui <id> | cat`, where the parsed text prints without styles. Nothing else is parsed: state, labels, runs, links, branch rows and the cockpit's own marker rows stay plain.
 
 Rendered: headings, `**strong**`, `*em*`, `~~struck~~` (dim), code, lists, quotes, rules and `[text](url)` (shown as `text (url)`). GFM tables, setext headings, reference links, footnotes and raw HTML are shown raw. `__strong__` is raw too, because it cannot be told apart from `__init__`; write `**strong**`.
 
@@ -91,9 +91,9 @@ Each cancel or restart asks first in the same confirmation dialog. Its buttons *
 
 | Key | Where | What confirming does |
 |---|---|---|
-| `x` cancel ticket | Overview, Planning and History of a ticket that is neither `done`, `cancelled` nor closed | Writes only `state: cancelled`. |
+| `x` cancel ticket | Overview of a ticket that is neither `done`, `cancelled` nor closed | Writes only `state: cancelled`. |
 | `x` cancel run | Run detail, for a run in `claimed` or `running`, or the ticket's newest run when it failed | Sets that run to `cancelled`. |
-| `r` restart runs | Overview, Planning and History of an open ticket that is not frozen | Cancels the ticket's `claimed` or `running` runs and its newest run when that failed; the dialog names them, or says there is no run to restart. |
+| `r` restart runs | Overview of an open ticket that is not frozen | Cancels the ticket's `claimed` or `running` runs and its newest run when that failed; the dialog names them, or says there is no run to restart. |
 | `r` restart runs | Overview of a machine you own, or of its runner | Lists the tickets with such runs, all checked, frozen ones left out; OK cancels the runs of the checked tickets, noting `cancelled by <you>: Restart runs (<level> <name>)` in the error log, and each ticket gets one fresh run. Offline, cleanup and fresh runs follow its next start. |
 
 The dialogs list through `bakers_run_list` (`restartable`); Cancel run uses `bakers_run_cancel`, Restart runs `bakers_ticket_restart`, which restarts the checked tickets as they are at OK.

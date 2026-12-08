@@ -67,11 +67,13 @@ COPY --chown=wodby composer.* ${APP_ROOT}
 # their own layer (before the full source COPY below) so the install cache only
 # busts when a patch actually changes.
 COPY --chown=wodby patches ${APP_ROOT}/patches
+COPY --chmod=0755 docker/php/composer-install.sh /usr/local/bin/composer-install
 # Optional `composer_auth` secret (COMPOSER_AUTH JSON): GitHub throttles anonymous dist downloads
 # from shared CI runners. Mounted for this RUN only, never in a layer; absent, nothing changes.
+# composer-install retries a throttled install (HTTP 429 from git.drupalcode.org has no token).
 RUN --mount=type=secret,id=composer_auth,required=false,mode=0444 \
     if [ -s /run/secrets/composer_auth ]; then export COMPOSER_AUTH="$(cat /run/secrets/composer_auth)"; fi; \
-    composer install --no-dev --no-interaction --no-progress --prefer-dist
+    composer-install --no-dev --no-interaction --no-progress --prefer-dist
 COPY --chown=wodby . ${APP_ROOT}
 # Built theme assets (dist/ is gitignored, so absent from the build context above).
 COPY --chown=wodby --from=theme /repo/web/themes/custom/bb_theme/dist ${APP_ROOT}/web/themes/custom/bb_theme/dist
@@ -119,4 +121,4 @@ COPY --from=docs-build /repo/docs/.vitepress/dist /usr/share/nginx/html
 # The shipped `php` image plus the dev dependencies, so the gate's `phpunit` job runs
 # the unit and kernel tests on the shipped code and PHP runtime.
 FROM php AS php-test
-RUN composer install --no-interaction --no-progress --prefer-dist
+RUN composer-install --no-interaction --no-progress --prefer-dist
