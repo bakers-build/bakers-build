@@ -431,6 +431,7 @@ services:
       - '@datetime.time'
       - '@form_builder'
       - '@entity.repository'
+      - '@bb_core.figure_discovery'
 
   bb_core.insights_filter_options:
     class: Drupal\bb_core\Statistics\InsightsFilterOptions
