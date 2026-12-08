@@ -18,6 +18,12 @@ Feature: Team viewers read the Insights of a team
     And the page shows "Throughput"
     And the page shows "New vs. done"
     And the page does not show "Tickets trend"
+    When I click the tab "Runs"
+    Then the document was not reloaded
+    When I click the tab "Insights"
+    Then the document was not reloaded
+    And the page shows "Throughput"
+    And the page shows "New vs. done"
 
   Scenario: The project filter offers the team's projects and the team stays fixed
     Given the fixture dates follow today

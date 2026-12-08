@@ -193,6 +193,9 @@ final class TeamStatsRouteTest extends KernelTestBase {
     $build = $this->page($this->crew, [], $contributor);
     self::assertSame([], $this->components($build, 'bb_theme:stat-tile'));
     self::assertStringContainsString('There are no statistics to show here.', json_encode($build, JSON_THROW_ON_ERROR));
+    // No figure, so no filter or period either: their counts are figures too.
+    self::assertSame([], $this->components($build, 'bb_theme:option_list'));
+    self::assertSame([], $this->components($build, 'bb_theme:period-range'));
 
     $south = $this->member($this->workspace('South', 'south'), 'south-contributor', ['contributor']);
     self::assertTrue($this->access($south)->isForbidden());

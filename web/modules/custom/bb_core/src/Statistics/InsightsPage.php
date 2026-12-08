@@ -79,9 +79,9 @@ final class InsightsPage {
     $figureFilters = $filters + ($team ? ['team' => [(string) $scope->uuid()]] : []);
     $now = $this->time->getRequestTime();
     $period = $this->options->period($scope, $filters);
-    // A viewer without figures (a non-lead on a team tab) gets the renderer's
-    // notice; no figure is left to accept a filter.
-    $shownFilters = $this->discovery->discover($contexts, $account) === [] ? [] : $figureFilters;
+    // A viewer without figures (a non-lead on a team tab) gets only the
+    // renderer's notice: the filters' and period's counts are figures too.
+    $disclosed = $this->discovery->discover($contexts, $account) !== [];
     $options = ['controls' => FALSE, 'layout' => 'insights'];
     return [
       '#type' => 'container',
@@ -91,14 +91,14 @@ final class InsightsPage {
         'tags' => $scope->getCacheTags(),
       ],
       '#attributes' => ['data-bakers-tab-body' => $project || $team ? 'stats' : 'insights'],
-      'controls' => $this->controls($scope, $period, $filters),
+      'controls' => $disclosed ? $this->controls($scope, $period, $filters) : [],
       'content' => [
         '#type' => 'container',
         // No htmx history snapshot: Back after a tick refetches the page
         // rather than restoring markup Alpine has already processed.
         '#attributes' => ['id' => InsightsFilterForm::FIGURES_ID, 'data-hx-history' => 'false'],
-        'figures' => $this->closedTickets($contexts, $figureFilters, $now) > 0
-          ? $this->renderer->build($contexts, $account, $shownFilters, $options)
+        'figures' => !$disclosed || $this->closedTickets($contexts, $figureFilters, $now) > 0
+          ? $this->renderer->build($contexts, $account, $disclosed ? $figureFilters : [], $options)
           : $this->empty($scope, $period),
       ],
     ];
