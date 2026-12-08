@@ -3521,8 +3521,8 @@ config:
           multiple: true
           design_only: true
           description: >-
-            Design-only: the rows of the documents display, the newest spec,
-            plan, test and review comments in their `document` view mode.
+            Design-only: the rows of the documents display, the newest comment
+            of the selected kind (at most one) in its `document` view mode.
     activities:
       title: Activities
       purpose: >-

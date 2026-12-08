@@ -9,6 +9,7 @@ use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\ContentEntityForm;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\EntityPublishedInterface;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Render\Element;
 use Drupal\Core\Routing\RouteObjectInterface;
@@ -27,6 +28,7 @@ use Drupal\ui_patterns\PropTypeInterface;
 use Drupal\ui_patterns\SourcePluginBase;
 use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
+use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DomCrawler\Crawler;
@@ -1704,6 +1706,45 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $documents = $this->container->get('bb_core.ticket_documents');
     self::assertSame(['summary', 'plan', 'acceptance'], $documents->kinds($this->ticket->id()));
     self::assertSame('summary', $documents->active($this->ticket->id()));
+  }
+
+  /**
+   * Documents show only the newest comment of the kind; older ones stay.
+   */
+  public function testDocumentsShowOnlyTheNewestOfTheKind(): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_comment');
+    $ids = [];
+    foreach ([1700000000, 1700000060] as $created) {
+      $comment = $storage->create([
+        'ticket_id' => $this->ticket->id(),
+        'author' => 1,
+        'body' => ['value' => 'plan of ' . $created, 'format' => 'bb_rich'],
+        'type' => 'plan',
+        'created' => $created,
+      ]);
+      $comment->save();
+      $ids[] = (int) $comment->id();
+    }
+    [$older, $newer] = $ids;
+
+    $documents = Views::getView('ticket_comments');
+    $build = $documents->buildRenderable('documents', [(string) $this->ticket->id(), 'plan']);
+    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    $shown = array_map(static fn ($row): int => (int) $row->_entity->id(), $documents->result);
+    self::assertSame([$newer], $shown, 'Documents show the newer plan alone.');
+    self::assertSame(1, $documents->pager->getItemsPerPage());
+    self::assertStringNotContainsString('pager', $html, 'Documents render no pager.');
+    self::assertStringNotContainsString('more-link', $html, 'Documents render no "more" link.');
+
+    $comments = Views::getView('ticket_comments');
+    $comments->executeDisplay('handoffs', [(string) $this->ticket->id()]);
+    $listed = array_map(static fn ($row): int => (int) $row->_entity->id(), $comments->result);
+    self::assertEqualsCanonicalizing([$older, $newer], $listed, 'The comments tab still lists both plans.');
+    $storage->resetCache();
+    foreach ($storage->loadMultiple([$older, $newer]) as $comment) {
+      self::assertInstanceOf(EntityPublishedInterface::class, $comment);
+      self::assertTrue($comment->isPublished(), 'Nothing is unpublished.');
+    }
   }
 
   /**
