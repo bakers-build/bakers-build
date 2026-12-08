@@ -170,7 +170,7 @@ BB_OAUTH_GOOGLE_CLIENT_SECRET=
 | `DOMAIN` | The public hostname, e.g. `bakers.example.org`. |
 | `ADMIN_EMAIL` | The first administrator's email address. |
 | `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `HASH_SALT` | Three random values, e.g. from `openssl rand -hex 32`. Keep them; an update needs the same ones. |
-| `MAIL_SMTP_DSN`, `MAIL_FROM_ADDRESS` | Your SMTP URL, e.g. `smtp://user%40example.org:password@smtp.example.org:587`, and its sender address. For Gmail see [Google Workspace](#google-workspace). |
+| `MAIL_SMTP_DSN`, `MAIL_FROM_ADDRESS` | Your SMTP URL, e.g. `smtp://user%40example.org:password@smtp.example.org:587`, and its sender address. For Gmail see [Google Workspace](#google-workspace), for a transactional provider [Brevo](#brevo). |
 | `FEATURE_FLAG_RUN_LOG_STORAGE` | See [Run-log storage](#run-log-storage). |
 | `HTTP_PORT` | Loopback port your proxy forwards to. |
 | `INTERNAL_SUBNET` | Change only if `172.30.42.0/24` is already used on the host. |
@@ -193,18 +193,23 @@ To send through Gmail from an address on a second domain:
   Gmail › Authenticate email as TXT records of the sending domain, then start authentication
   for that domain there; DMARC is recommended.
 
-Mail sent this way carries the sending user's primary domain as its envelope sender, and
-Microsoft rates that user's reputation: invitations can land in Outlook junk although SPF, DKIM
-and DMARC pass. To send with the alias domain as envelope sender instead, use the **SMTP relay**
-of a Workspace edition that offers it:
+Outlook may still file mail sent through Gmail as junk although SPF, DKIM and DMARC pass,
+whichever Gmail route sends it (user account or Workspace SMTP relay). If invitations reach
+Outlook or Microsoft 365 recipients only in junk, send through a transactional provider such as
+[Brevo](#brevo) instead.
 
-- Admin console › Apps › Google Workspace › Gmail › Routing › SMTP relay service: add a rule
-  that accepts only addresses in your domains, allows only your server's public IP address, and
-  requires TLS. Leave SMTP authentication off.
-- Set `MAIL_SMTP_DSN=smtp://smtp-relay.gmail.com:587?require_tls=1&local_domain=<DOMAIN>`, with
-  your public hostname as `local_domain`, because the relay may refuse the default EHLO name `[127.0.0.1]`.
-  Set `MAIL_FROM_ADDRESS` to an address on the alias domain, e.g. `noreply@example.net`.
-- SPF and DKIM stay as above. The envelope sender is now the alias address, so SPF aligns too.
+### Brevo
+
+- Add your sending domain under Senders, Domains & Dedicated IPs › Domains and authenticate it
+  yourself: publish the `brevo-code` TXT record and the two DKIM CNAME records it lists
+  (`brevo1._domainkey`, `brevo2._domainkey`). On Cloudflare, set the CNAME records to DNS only.
+  Existing SPF, DKIM and DMARC records of other senders stay.
+- Create an SMTP key under SMTP & API › SMTP. Set
+  `MAIL_SMTP_DSN=smtp://<login>%40smtp-brevo.com:<smtp-key>@smtp-relay.brevo.com:587`, with the
+  SMTP login shown there and `@` encoded as `%40`.
+- Set `MAIL_FROM_ADDRESS` to an address on the authenticated domain, e.g. `noreply@example.net`.
+  Brevo signs with your domain's DKIM key, so DMARC passes.
+- The free plan sends at most 300 mails a day, sign-in mails included.
 
 ## Install
 
