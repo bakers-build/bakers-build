@@ -53,7 +53,8 @@
 </article>
 {% else %}
 {% set typed = tag is not empty %}
-{% set root_classes = ['event', 'group', 'relative', 'flex', 'gap-[10px]', 'pl-[14px]', lead_inline|default(false) ? 'py-0' : 'py-[10px]', "before:content-['']", 'before:absolute', 'before:left-0', 'before:top-0', 'before:bottom-0', 'before:w-[2px]', 'before:rounded-[2px]', rail_map[tag]|default('before:bg-border')] %}
+{% set plain = plain|default(false) %}
+{% set root_classes = plain ? ['event', 'group', 'relative', 'flex', 'items-start', 'gap-[10px]', 'py-[10px]'] : ['event', 'group', 'relative', 'flex', 'gap-[10px]', 'pl-[14px]', lead_inline|default(false) ? 'py-0' : 'py-[10px]', "before:content-['']", 'before:absolute', 'before:left-0', 'before:top-0', 'before:bottom-0', 'before:w-[2px]', 'before:rounded-[2px]', rail_map[tag]|default('before:bg-border')] %}
 <article{{ (attributes ?: create_attribute()).addClass(root_classes).addClass(url|default('') ? ['hover:bg-surface-2', '[&_.rich-text_a]:relative', '[&_.rich-text_a]:z-10', '[&_button]:relative', '[&_button]:z-10'] : []).setAttribute('data-tag', tag|default('')) }}>
   {{ include('bb_theme:person', { variant: 'compact', initials: author_initials, color: author_color|default(role == 'agent' ? 'running' : 'lease'), size: 'md' }, with_context = false) }}
   {#- lead_inline: from lg up the lead is a column left of the body, so two
@@ -62,8 +63,8 @@
     <div class="flex items-center gap-inline flex-wrap{{ lead_inline|default(false) ? ' lg:shrink-0' : '' }}">
       <span class="text-body-strong text-text">{{ author_name }}</span>
       {% if role %}{{ include('bb_theme:badge', { label: role, tone: 'neutral' }, with_context = false) }}{% endif %}
-      {% if typed %}<span class="text-eyebrow uppercase {{ accent_map[tag]|default('text-text-light') }}">{{ tag }}</span>{% endif %}
-      {% if not lead_inline|default(false) %}<span class="flex-1"></span>{% endif %}
+      {% if typed and plain %}{{ include('bb_theme:badge', { label: tag|capitalize, tone: 'neutral', outlined: true }, with_context = false) }}{% elseif typed %}<span class="text-eyebrow uppercase {{ accent_map[tag]|default('text-text-light') }}">{{ tag }}</span>{% endif %}
+      {% if not lead_inline|default(false) and not plain %}<span class="flex-1"></span>{% endif %}
       {% if timestamp %}{{ include('bb_theme:time', { label: timestamp, datetime: datetime|default(''), title: timestamp_title|default(''), attributes: create_attribute({ class: ['text-meta', 'text-text-faint'] }) }, with_context = false) }}{% endif %}
     </div>
     {#- THE PROSE TREATMENT IS NOT HERE ANY MORE. It used to be a fifteen-

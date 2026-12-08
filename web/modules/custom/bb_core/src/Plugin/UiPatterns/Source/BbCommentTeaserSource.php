@@ -87,6 +87,10 @@ final class BbCommentTeaserSource extends SourcePluginBase implements ContainerF
     if ($type === 'summary' && $this->getSetting('summary_band')) {
       $props += ['clamp' => TRUE, 'clamp_lines' => 2, 'lead_inline' => TRUE];
     }
+    if (!$this->getSetting('summary_band')) {
+      // A list of comments draws each entry plain, as the design does.
+      $props['plain'] = TRUE;
+    }
     $time = $this->date->time($comment->getCreatedTime());
     $props += [
       'timestamp' => $time['#props']['label'],
