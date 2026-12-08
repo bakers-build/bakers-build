@@ -19,7 +19,7 @@ These steps are for the human reviewer.
 
 2. **Open the result.** Read the latest `summary` comment. Follow its preview, document or merge-request link; note the version being checked. Use the supplied test account when needed. Ask for any missing link, login or test instructions.
 
-   With Ports, **Share tunnels** on the ticket's message card requests preview links. The operator must first start the service and configure the tunnel; [Ports](/addons/ports) explains setup. Reviewer assignment starts neither. A tunnel link may be public; the application can still require a login.
+   With Ports, **Share tunnels** in the card directly below **Reviews** on the ticket page requests preview links. The operator must first start the service and configure the tunnel; [Ports](/addons/ports) explains setup. Reviewer assignment starts neither. A tunnel link may be public; the application can still require a login.
 
 3. **Try the task.** Follow the summary's walkthrough and compare the result with each acceptance criterion, including requested error and access checks. For documentation, read the pages and follow their links. Check the recorded test results too; name anything you could not verify.
 

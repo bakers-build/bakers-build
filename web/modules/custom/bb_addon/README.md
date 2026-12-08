@@ -42,9 +42,11 @@ their PHP validation methods are retired along with it.
 ## The ticket addons card
 
 `BbTicketAddonsSource` (UI Patterns source `bb_ticket_addons`) renders a
-card inline in the ticket detail's right column whenever the ticket's
-conductor runs at least one addon — no overlay, no dialog, no button to open
-it, and no "Addons" wording in the rendered UI. `TicketAddonsController` builds
+card in the ticket detail's right column, directly below the Reviews block,
+whenever the ticket's conductor runs at least one addon. A reviewer starts at
+Reviews and finds the messages there, without a menu. Without an addon the row
+renders nothing: no heading, no empty card. The card carries no "Addons"
+wording. `TicketAddonsController` builds
 the card: a tab per addon (its `label`) when there is more than one, and the
 `addon_panel` island (`AddonsIslandHost`, host `ticket_addons`) for the
 selected addon. The panel is rendered by `AddonMessagePanelRenderer`: each
@@ -58,6 +60,15 @@ message of the shown addon is pending or running the panel re-fetches itself
 every 3 seconds (a tab switch re-fetches the whole card as a fragment, via
 `core/drupal.htmx`, and swaps it in place). An offline conductor greys the
 messages out.
+
+**Addons** in the ticket header's More menu (`TicketAddonsAction`) opens a
+second copy of the card in `#bakers-overlay`. Its URLs carry
+`placement=dialog`, and the controller then renders the card id
+`bakers-addons-card-dialog`, the island placement `addon_panel_dialog` and
+form element ids with a `-dialog` suffix. The inline card keeps
+`bakers-addons-card` and `addon_panel`, so a tab switch, poll or send reaches
+only the copy it came from. The inline card shows a send made in the dialog
+after the next page load.
 
 ## The addon overview
 
