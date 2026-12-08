@@ -368,7 +368,7 @@ const typeLabel = (type: string): string =>
 
 /**
  * The Documents zone: the newest comment of each kind present, in web order,
- * then every other type but acceptance (its own zone), newest first (G3).
+ * then every other type, newest first (G3).
  */
 const documentEntries = (
   items: readonly CommentItem[],
@@ -377,7 +377,7 @@ const documentEntries = (
   const webTypes: readonly string[] = TICKET_DOCUMENTS.map(({ type }) => type);
   // `commentItems` is newest first, so the first of a type is its newest.
   const otherTypes = [...new Set(items.map((item) => item.type))].filter(
-    (type) => type !== 'acceptance' && !webTypes.includes(type),
+    (type) => !webTypes.includes(type),
   );
   const tabs = [
     ...TICKET_DOCUMENTS,

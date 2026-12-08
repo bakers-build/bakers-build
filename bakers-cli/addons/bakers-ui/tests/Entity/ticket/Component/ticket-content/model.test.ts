@@ -137,7 +137,7 @@ describe('the main area follows the web canvas', () => {
     ]);
   });
 
-  it('renders each comment type exactly once, as its newest comment', () => {
+  it('renders each comment type exactly once, as its newest comment, except acceptance: zone and tab', () => {
     const doc = document({}, [
       comment({
         id: 'a1',
@@ -179,7 +179,8 @@ describe('the main area follows the web canvas', () => {
       comment({ id: 'n', type: 'note', created: TIED, body: 'a note' }),
     ]);
     const bodies = model(doc).entries.flatMap((entry) => texts(entry.expanded));
-    for (const body of ['acc new', 'plan new', 'coding new', 'ACs', 'a note'])
+    expect(bodies.filter((line) => line === 'acc new')).toHaveLength(2);
+    for (const body of ['plan new', 'coding new', 'ACs', 'a note'])
       expect(
         bodies.filter((line) => line === body),
         body,
@@ -241,6 +242,7 @@ describe('the main area follows the web canvas', () => {
       'section:Description',
       'section:Acceptance criteria',
       'document:plan',
+      'document:acceptance',
       'document:qualification',
     ]);
     for (const entry of entries) {
@@ -377,13 +379,19 @@ describe('the Documents zone follows the web document tabs', () => {
     );
   });
 
-  it('has no Acceptance tab: the Acceptance criteria zone shows it', () => {
+  it('shows acceptance as a tab between Test plan and Review, and keeps its zone', () => {
     const doc = document({}, [
       comment({ id: 'a', type: 'acceptance', created: TIED, body: 'AC-1' }),
-      comment({ id: 'p', type: 'plan', created: TIED, body: 'plan' }),
+      comment({ id: 't', type: 'test', created: TIED, body: 'test' }),
+      comment({ id: 'r', type: 'review', created: TIED, body: 'OK' }),
     ]);
     expect(zone(doc, 'Documents').map((entry) => entry.title)).toEqual([
-      'Plan',
+      'Test plan',
+      'Acceptance',
+      'Review',
+    ]);
+    expect(texts(zone(doc, 'Acceptance criteria')[0]?.expanded)).toEqual([
+      'AC-1',
     ]);
   });
 });

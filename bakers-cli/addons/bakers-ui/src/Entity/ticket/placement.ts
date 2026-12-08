@@ -23,6 +23,7 @@ export const TICKET_DOCUMENTS = [
   { type: 'spec', label: 'Spec' },
   { type: 'plan', label: 'Plan' },
   { type: 'test', label: 'Test plan' },
+  { type: 'acceptance', label: 'Acceptance' },
   { type: 'review', label: 'Review' },
 ] as const;
 

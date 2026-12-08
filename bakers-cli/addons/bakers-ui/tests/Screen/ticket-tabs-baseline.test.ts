@@ -251,6 +251,10 @@ describe('ticket tab behaviour before the screen-per-tab migration', () => {
       #501 — coding — — just now
       #502 — review — — just now
 
+      Acceptance · Grace · just now
+      Second comment.
+      With another line.
+
       Comment · Ada · just now
       First comment.
 

@@ -164,13 +164,13 @@ web canvas zones in order:
 3. **Runs** — one summary line (`N runs · newest <state> (<phase>), <age>`); expanded,
    the run trail. The **Runs** tab keeps the paged, selectable run table.
 4. **Documents** — one tab per document kind the ticket has, in the web's order:
-   **Summary**, **Spec**, **Plan**, **Test plan**, **Review**. Each tab is the newest
-   comment of exactly that `bb_comment_type`; a kind the ticket lacks has no tab. The
-   newest acceptance is the zone above, so it has no tab here. Every other type the
-   ticket has (qualification, coding, comment, …) follows as one more tab, newest
-   first, labelled by its type.
+   **Summary**, **Spec**, **Plan**, **Test plan**, **Acceptance**, **Review**. Each tab
+   is the newest comment of exactly that `bb_comment_type`; a kind the ticket lacks has
+   no tab. Every other type the ticket has (qualification, coding, comment, …) follows
+   as one more tab, newest first, labelled by its type.
 
-Each comment type appears exactly once, as its newest comment. The web's Comments
+Each comment type appears exactly once, as its newest comment, except acceptance: as
+on the web, it shows both in its zone and as its tab. The web's Comments
 zone with the older comments has no place here.
 
 Every text body (description, acceptance criteria, each document) starts collapsed
@@ -375,7 +375,6 @@ that is not listed here, and on a listed one that no longer exists. One line per
 
 - `tabs:runs` — the paged, selectable run table needs the full body height; the Overview's Runs zone keeps the summary and the trail.
 - `canvas:comments` — the page shows each comment type once, as its newest comment; older comments of a type stay on the web.
-- `documents:acceptance` — the Acceptance criteria zone already shows the newest acceptance; a tab would repeat it.
 - `documents:other-comment-types` — without the Comments zone, every type the web has no document tab for (qualification, coding, comment, …) gets its own tab after the web's, newest first.
 - `tabs:addons` — addon tabs are the TUI's extension point; the web has no slot for them.
 - `inspector:billing` — the CLI is not served the billing account; reading it would be a new public API.
