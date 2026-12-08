@@ -87,7 +87,10 @@ final class TicketAddonsController implements ContainerInjectionInterface {
     $cardId = $dialog ? self::CARD_ID . '-dialog' : self::CARD_ID;
     $tabs = $this->tabs($bb_ticket, $addons, $current, $cardId, $dialog);
     $island = $this->islandManager->createInstance(AddonsIslandHost::PANEL, [
-      'contexts' => ['host' => $this->host, 'placement_id' => $dialog ? AddonsIslandHost::DIALOG_PANEL : AddonsIslandHost::PANEL],
+      'contexts' => [
+        'host' => $this->host,
+        'placement_id' => $dialog ? AddonsIslandHost::DIALOG_PANEL : AddonsIslandHost::PANEL,
+      ],
     ]);
     assert($island instanceof IslandInterface);
     $panel = IslandWrapper::wrap(
@@ -129,11 +132,14 @@ final class TicketAddonsController implements ContainerInjectionInterface {
   private function tabs(BbTicketInterface $bb_ticket, array $addons, string $current, string $cardId, bool $dialog): array {
     $items = [];
     foreach ($addons as $name => $addon) {
+      $url = $dialog
+        ? AddonOverlayUrls::dialogOverlay($bb_ticket, $name)
+        : AddonOverlayUrls::overlay($bb_ticket, $name);
       $items[] = [
         '#type' => 'link',
         '#title' => $addon->label(),
-        '#url' => AddonOverlayUrls::overlay($bb_ticket, $name, $dialog),
-        '#attributes' => AddonOverlayUrls::cardAttributes($bb_ticket, $name, $cardId, $dialog),
+        '#url' => $url,
+        '#attributes' => AddonOverlayUrls::cardAttributes($url, $cardId),
         '#attached' => ['library' => ['core/drupal.htmx']],
       ];
     }

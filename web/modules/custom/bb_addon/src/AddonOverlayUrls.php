@@ -20,16 +20,19 @@ final class AddonOverlayUrls {
 
   /**
    * The overlay of one addon (or the first) as a plain page.
-   *
-   * The dialog copy carries `placement=dialog`, so its tabs, poll and sends
-   * reach the dialog card and never the inline one below Reviews.
    */
-  public static function overlay(BbTicketInterface $ticket, string $addon = '', bool $dialog = FALSE): Url {
-    return Url::fromRoute(
-      'bb_addon.overlay',
-      $ticket->toUrl()->getRouteParameters() + ['addon_name' => $addon],
-      $dialog ? ['query' => ['placement' => self::DIALOG]] : [],
-    );
+  public static function overlay(BbTicketInterface $ticket, string $addon = ''): Url {
+    return Url::fromRoute('bb_addon.overlay', $ticket->toUrl()->getRouteParameters() + ['addon_name' => $addon]);
+  }
+
+  /**
+   * The overlay for the dialog copy of the card.
+   *
+   * `placement=dialog` makes its tabs, poll and sends reach the dialog card,
+   * never the inline one below Reviews.
+   */
+  public static function dialogOverlay(BbTicketInterface $ticket, string $addon = ''): Url {
+    return self::overlay($ticket, $addon)->setOption('query', ['placement' => self::DIALOG]);
   }
 
   /**
@@ -39,7 +42,7 @@ final class AddonOverlayUrls {
    *   The `data-hx-*` attributes.
    */
   public static function dialogAttributes(BbTicketInterface $ticket): array {
-    $url = self::overlay($ticket, '', TRUE);
+    $url = self::dialogOverlay($ticket);
     $url->setOption('query', $url->getOption('query') + ['_wrapper_format' => 'island_dialog']);
     $attributes = (new Htmx())->get($url)->target('#bakers-overlay')->select('dialog')->swap('innerHTML')
       ->getAttributes()->toArray();
@@ -59,9 +62,9 @@ final class AddonOverlayUrls {
    * @return array<string, string>
    *   The `data-hx-*` attributes.
    */
-  public static function cardAttributes(BbTicketInterface $ticket, string $addon, string $cardId, bool $dialog = FALSE): array {
+  public static function cardAttributes(Url $url, string $cardId): array {
     $selector = '#' . $cardId;
-    $attributes = (new Htmx())->get(self::overlay($ticket, $addon, $dialog))
+    $attributes = (new Htmx())->get($url)
       ->onlyMainContent()->select($selector)->target($selector)->swap('outerHTML')
       ->getAttributes()->toArray();
     return array_map('strval', $attributes);

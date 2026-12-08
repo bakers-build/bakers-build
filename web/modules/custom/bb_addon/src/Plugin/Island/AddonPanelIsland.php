@@ -183,7 +183,9 @@ final class AddonPanelIsland extends IslandPluginBase {
    */
   private function poll(BbTicketInterface $ticket, BbAddonInterface $addon, array $build): array {
     $id = '#' . $this->getHtmlId(AddonsIslandHost::HOST_ID);
-    $url = AddonOverlayUrls::overlay($ticket, $addon->name(), $this->getRuntimeIslandId() === AddonsIslandHost::DIALOG_PANEL);
+    $url = $this->getRuntimeIslandId() === AddonsIslandHost::DIALOG_PANEL
+      ? AddonOverlayUrls::dialogOverlay($ticket, $addon->name())
+      : AddonOverlayUrls::overlay($ticket, $addon->name());
     $container = ['#type' => 'container', 'panel' => $build, '#cache' => ['max-age' => 0]];
     (new Htmx())->get($url)->onlyMainContent()->trigger(self::POLL)->select($id)->target($id)->swap('outerHTML')
       ->applyTo($container);

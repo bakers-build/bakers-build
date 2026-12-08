@@ -49,10 +49,10 @@ final class AddonsIslandHost implements IslandContextProviderInterface {
   }
 
   /**
-   * Both placements render the one panel plugin.
+   * The dialog placement renders the same panel plugin.
    */
   public function getIslandPluginId(string $island_id): string {
-    return self::PANEL;
+    return $island_id === self::DIALOG_PANEL ? self::PANEL : $island_id;
   }
 
   /**

@@ -15,10 +15,10 @@ use Drupal\ui_patterns\SourcePluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * The ticket's Addons card: always inline in the right column (BB-661).
+ * The ticket's Addons card, inline directly below Reviews in the right column.
  *
- * No overlay, no dialog, no button to open it — present whenever the
- * ticket's conductor runs an addon, empty otherwise.
+ * Present whenever the ticket's conductor runs an addon, empty otherwise. The
+ * More → Addons dialog renders a second copy with its own ids.
  */
 #[Source(
   id: 'bb_ticket_addons',

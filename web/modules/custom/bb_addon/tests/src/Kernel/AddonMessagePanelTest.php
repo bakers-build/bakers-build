@@ -184,6 +184,7 @@ final class AddonMessagePanelTest extends KernelTestBase {
     $tabs = $dialog->filter('[data-hx-target]')->reduce(static fn (Crawler $tab): bool => $tab->attr('data-hx-get') !== NULL);
     self::assertGreaterThan(0, $tabs->count());
     foreach ($tabs as $tab) {
+      self::assertInstanceOf(\DOMElement::class, $tab);
       self::assertSame('#bakers-addons-card-dialog', $tab->getAttribute('data-hx-target'));
       self::assertSame('#bakers-addons-card-dialog', $tab->getAttribute('data-hx-select'));
       self::assertStringContainsString('placement=dialog', $tab->getAttribute('data-hx-get'));
