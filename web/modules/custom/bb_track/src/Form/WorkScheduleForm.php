@@ -49,9 +49,6 @@ final class WorkScheduleForm extends FormBase {
     // page re-rendered after an error would then arrive without assets.
     $form['#action'] = HtmxTransport::currentUrl($this->getRequest())->toString();
     $format_error = $this->t('Use whole hours or hours:minutes, for example 8, 7:30 or 0:00.');
-    $form['messages'] = [
-      '#type' => 'status_messages',
-    ];
     $form['intro'] = [
       '#type' => 'item',
       '#markup' => $this->t('Enter the hours you usually work on each weekday. Your agent uses them as a planning total when it prepares your time proposals. Nothing is booked, capped or enforced from them. Only you can open this page.'),

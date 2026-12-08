@@ -17,9 +17,9 @@
         {% if item.gap %}
           <span class="inline-flex size-8 items-center justify-center" aria-hidden="true">…</span>
         {% elseif item.current %}
-          <span class="inline-flex size-8 items-center justify-center rounded-lg bg-surface-2 font-semibold text-text" aria-current="page">{{ item.label }}</span>
+          <span class="inline-flex size-8 items-center justify-center rounded-lg bg-surface-2 font-semibold text-text" aria-current="page"><span class="sr-only">Page </span>{{ item.label }}</span>
         {% else %}
-          <a href="{{ item.url }}" class="inline-flex size-8 items-center justify-center rounded-lg text-text no-underline hover:bg-surface-2">{{ item.label }}</a>
+          <a href="{{ item.url }}" class="inline-flex size-8 items-center justify-center rounded-lg text-text no-underline hover:bg-surface-2"><span class="sr-only">Page </span>{{ item.label }}</a>
         {% endif %}
       </li>
     {% endfor %}

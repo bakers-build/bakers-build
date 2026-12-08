@@ -86,6 +86,11 @@ services:
     arguments: ['@entity_type.manager', '@island.profile_embedding']
     tags:
       - { name: event_subscriber }
+  island.messages_subscriber:
+    class: Drupal\island\EventSubscriber\IslandMessagesSubscriber
+    arguments: ['@messenger', '@renderer']
+    tags:
+      - { name: event_subscriber }
   island.get_subscriber:
     class: Drupal\island\EventSubscriber\IslandGetSubscriber
     arguments: ['@request_stack', '@island.fragment_resolver', '@island.responder', '@logger.channel.island']
