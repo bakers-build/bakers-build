@@ -13,8 +13,9 @@ export const TICKET_CANVAS = ['Description', 'Runs', 'Documents'] as const;
 export type CanvasZone = (typeof TICKET_CANVAS)[number];
 
 /**
- * The Documents zone's tab labels per comment type, in web order. Which
- * comments are documents comes from the ticket's computed `documents` field.
+ * The Documents zone's tab label per comment type. Which comments are documents,
+ * and their order, come from the ticket's computed `documents` field; this list
+ * only names them, and the contract test keeps it equal to `TicketDocuments::labels()`.
  */
 export const TICKET_DOCUMENTS = [
   { type: 'summary', label: 'Summary' },
