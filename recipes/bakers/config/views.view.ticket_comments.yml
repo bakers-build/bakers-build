@@ -8,6 +8,7 @@ dependencies:
     - core.entity_view_mode.bb_comment.context_previous
     - core.entity_view_mode.bb_comment.document
     - core.entity_view_mode.bb_comment.review_entry
+    - core.entity_view_mode.bb_comment.summary_band
     - core.entity_view_mode.bb_comment.teaser
   module:
     - bb_core
@@ -1491,6 +1492,12 @@ display:
         arguments: false
         filters: false
         filter_groups: false
+        row: false
+      row:
+        type: 'entity:bb_comment'
+        options:
+          relationship: none
+          view_mode: summary_band
       display_description: "The newest published summary of the run's ticket."
       display_extenders: {  }
       block_hide_empty: true

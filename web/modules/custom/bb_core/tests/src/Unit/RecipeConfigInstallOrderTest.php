@@ -160,6 +160,7 @@ final class RecipeConfigInstallOrderTest extends UnitTestCase {
   private const DISPLAYS_REACHING_TICKET_LABELS = [
     'core.entity_view_display.bb_comment.bb_comment.full',
     'core.entity_view_display.bb_comment.review.full',
+    'core.entity_view_display.bb_comment.bb_comment.summary_band',
     'core.entity_view_display.bb_comment.bb_comment.teaser',
     'core.entity_view_display.bb_comment.review.teaser',
     'core.entity_view_display.bb_run.bb_run.full',

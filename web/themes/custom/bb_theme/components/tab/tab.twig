@@ -19,13 +19,13 @@
 %}
 <li{{ (attributes ?: create_attribute()).addClass(['m-0', 'p-0']).setAttribute('role', 'listitem') }}>
   {#- The count stands apart from the label; the space keeps the accessible name "Comments 3". -#}
-  {%- set count_element = count is not empty ? { '#type': 'html_tag', '#tag': 'span', '#attributes': { 'class': ['text-text-faint', 'tabular-nums'] }, '#value': count } : null -%}
+  {%- set count_element = count is not empty ? { '#type': 'html_tag', '#tag': 'span', '#attributes': { 'class': ['text-meta', 'text-text-faint', 'tabular-nums'] }, '#value': count } : null -%}
   {%- if link -%}
     {%- set link = link|add_class(link_classes) -%}
     {%- if count_element %}{% set link = link|merge({ '#title': [{ '#plain_text': link['#title'] }, { '#plain_text': ' ' }, count_element] }) %}{% endif -%}
     {%- if active %}{% set link = link|set_attribute('aria-current', 'page') %}{% endif -%}
     {{ link }}
   {%- else -%}
-    <a{{ create_attribute({'class': link_classes, 'href': url}) }}{% if active %} aria-current="page"{% endif %}>{{ label }}{% if count is not empty %} <span class="text-text-faint tabular-nums">{{ count }}</span>{% endif %}</a>
+    <a{{ create_attribute({'class': link_classes, 'href': url}) }}{% if active %} aria-current="page"{% endif %}>{{ label }}{% if count is not empty %} <span class="text-meta text-text-faint tabular-nums">{{ count }}</span>{% endif %}</a>
   {%- endif -%}
 </li>

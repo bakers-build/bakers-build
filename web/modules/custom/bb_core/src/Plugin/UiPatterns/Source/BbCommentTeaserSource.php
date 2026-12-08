@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -49,6 +50,26 @@ final class BbCommentTeaserSource extends SourcePluginBase implements ContainerF
   /**
    * {@inheritdoc}
    */
+  public function defaultSettings(): array {
+    return ['summary_band' => FALSE];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function settingsForm(array $form, FormStateInterface $form_state): array {
+    $form['summary_band'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Summary band'),
+      '#description' => $this->t('A summary as two clamped lines with the author beside them.'),
+      '#default_value' => (bool) $this->getSetting('summary_band'),
+    ];
+    return $form;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getPropValue(): mixed {
     $comment = $this->comment();
     if ($comment === NULL || $comment->isNew() || !$comment->access('view')) {
@@ -62,8 +83,8 @@ final class BbCommentTeaserSource extends SourcePluginBase implements ContainerF
       'tag' => $type !== 'comment' ? $type : '',
       'body' => $comment->get('body')->processed,
     ], static fn (mixed $value): bool => $value !== '' && $value !== NULL);
-    // A summary heads the ticket's summary band, which must stay compact.
-    if ($type === 'summary') {
+    // The summary band shows a summary compact; every list shows it whole.
+    if ($type === 'summary' && $this->getSetting('summary_band')) {
       $props += ['clamp' => TRUE, 'clamp_lines' => 2, 'lead_inline' => TRUE];
     }
     $time = $this->date->time($comment->getCreatedTime());

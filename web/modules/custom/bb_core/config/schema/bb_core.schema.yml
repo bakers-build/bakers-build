@@ -520,3 +520,19 @@ editor.settings.bb_markdown:
   type: mapping
   label: 'bakers.build Markdown toolbar settings'
   mapping: {  }
+
+ui_patterns_source.bb_comment_teaser:
+  type: mapping
+  label: 'Source: bakers.build comment teaser'
+  mapping:
+    summary_band:
+      type: boolean
+      label: 'A summary as two clamped lines with the author beside them'
+
+ui_patterns_source.bb_route_ticket_view:
+  type: mapping
+  label: "Source: the route's ticket in a view mode"
+  mapping:
+    view_mode:
+      type: string
+      label: 'View mode'

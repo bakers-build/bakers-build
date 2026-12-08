@@ -39,7 +39,7 @@
             : 'text-text-faint hover:text-text' }}"
         href="{{ item.url }}"
         {%- if is_active %} aria-current="page"{% endif %}>
-        {{ item.label }}{% if item.count is defined %} <span class="text-text-faint tabular-nums">{{ item.count }}</span>{% endif %}
+        {{ item.label }}{% if item.count is defined %} <span class="text-meta text-text-faint tabular-nums">{{ item.count }}</span>{% endif %}
       </a>
     {%- endif %}
   {%- endfor %}
