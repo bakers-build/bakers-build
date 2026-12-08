@@ -132,12 +132,11 @@ describe('the main area follows the web canvas', () => {
       'section:Acceptance criteria',
       'section:Runs',
       'document:spec',
-      'document:note',
       DETAILS_KEY,
     ]);
   });
 
-  it('renders each comment type exactly once, as its newest comment, except acceptance: zone and tab', () => {
+  it('shows only the web document kinds, each once as its newest, acceptance as zone and tab', () => {
     const doc = document({}, [
       comment({
         id: 'a1',
@@ -180,16 +179,19 @@ describe('the main area follows the web canvas', () => {
     ]);
     const bodies = model(doc).entries.flatMap((entry) => texts(entry.expanded));
     expect(bodies.filter((line) => line === 'acc new')).toHaveLength(2);
-    for (const body of ['plan new', 'coding new', 'ACs', 'a note'])
-      expect(
-        bodies.filter((line) => line === body),
-        body,
-      ).toHaveLength(1);
-    for (const body of ['acc old', 'plan old', 'coding old'])
+    expect(bodies.filter((line) => line === 'plan new')).toHaveLength(1);
+    for (const body of [
+      'acc old',
+      'plan old',
+      'coding old',
+      'coding new',
+      'ACs',
+      'a note',
+    ])
       expect(bodies).not.toContain(body);
   });
 
-  it('appends the types without a web document tab after the web tabs, newest first', () => {
+  it('gives no tab to a type outside the web document kinds', () => {
     const doc = document({}, [
       comment({
         id: 'q',
@@ -213,9 +215,6 @@ describe('the main area follows the web canvas', () => {
     ]);
     expect(zone(doc, 'Documents').map((entry) => entry.title)).toEqual([
       'Spec',
-      'Coding',
-      'Debug diagnose',
-      'Qualification',
     ]);
   });
 
@@ -243,7 +242,6 @@ describe('the main area follows the web canvas', () => {
       'section:Acceptance criteria',
       'document:plan',
       'document:acceptance',
-      'document:qualification',
     ]);
     for (const entry of entries) {
       expect(texts(entry.expanded), entry.key).toContain('six');
@@ -357,8 +355,7 @@ describe('the Documents zone follows the web document tabs', () => {
       'Plan',
       'Test plan',
       'Review',
-      // A type without a web tab follows them, a typo included.
-      'Summarys',
+      // A typo is no web kind, so it gets no tab.
     ]);
     expect(texts(entries[0]?.expanded)).toEqual(['new']);
   });

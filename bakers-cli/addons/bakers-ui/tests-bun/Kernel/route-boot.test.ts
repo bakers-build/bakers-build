@@ -97,7 +97,7 @@ const ticketWithCommentsDoc = {
       id: 'cccccccc-0000-0000-0000-000000000001',
       type: 'bb_comment--bb_comment',
       attributes: {
-        bb_comment_type: 'qualification',
+        bb_comment_type: 'plan',
         author_name: 'cw',
         created: '2026-07-20T10:00:00+00:00',
         drupal_internal__id: 1137,
@@ -733,7 +733,7 @@ describe('a deep-linked screen is not a dead end (Decision 7)', () => {
 });
 
 // The ticket page shows each comment type once, as its newest comment: the
-// spec is the Documents zone's Spec tab, the qualification a tab after it.
+// spec is the Documents zone's Spec tab, the older plan the Plan tab after it.
 // Every body starts collapsed to its extract and a `… +N more lines` row.
 // Driven through the REAL kernel: `runTicketTui` over the OpenTUI test
 // renderer, real keystrokes through `mockInput`, and the CURRENT SCREEN read
@@ -763,7 +763,7 @@ const rowIndexOf = (tui: BootedTui, text: string): number =>
   rowsOf(tui).findIndex((row) => row.includes(text));
 
 describe('each comment type once, as its newest comment', () => {
-  it('shows the newest spec collapsed with a more row, the qualification as the next tab', async () => {
+  it('shows the newest spec collapsed with a more row, the plan as the next tab', async () => {
     const tui = await bootSpecDocument();
 
     expect(seen(tui, 'NEWEST-PREVIEW'), 'the extract').toBe(1);
@@ -773,7 +773,7 @@ describe('each comment type once, as its newest comment', () => {
     ).toBe(0);
     expect(seen(tui, '… +2 more lines')).toBe(1);
     expect(seen(tui, '[Spec]')).toBe(1);
-    expect(seen(tui, ' Qualification ')).toBe(1);
+    expect(seen(tui, ' Plan ')).toBe(1);
     await scrollToEnd(tui);
     expect(frameOf(tui)).not.toContain('OLDEST-BODY-DETAIL');
 
@@ -810,7 +810,7 @@ describe('each comment type once, as its newest comment', () => {
     await quit(tui);
   });
 
-  it('the non-TTY render prints the newest spec and the qualification once each', async () => {
+  it('the non-TTY render prints the newest spec and the plan once each', async () => {
     // What `bakers ui BB-240 | cat` prints.
     const { text } = await bootNonTty({
       screen: 'ticket',
@@ -1516,7 +1516,7 @@ describe('BB-241 — a click on the selected row activates it (AC-5, R2)', () =>
   it('one click fires the action exactly once', async () => {
     const tui = await bootSpecDocument();
     expect(seen(tui, 'NEWEST-BODY-DETAIL')).toBe(0);
-    // The active tab draws bracketed, beside the Qualification tab.
+    // The active tab draws bracketed, beside the Plan tab.
     const tab = rowIndexOf(tui, '[Spec]');
     expect(tab).toBeGreaterThan(-1);
     const col = (rowsOf(tui)[tab] ?? '').indexOf('[Spec]') + 2;

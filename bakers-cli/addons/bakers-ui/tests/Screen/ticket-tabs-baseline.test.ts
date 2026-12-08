@@ -255,9 +255,6 @@ describe('ticket tab behaviour before the screen-per-tab migration', () => {
       Second comment.
       With another line.
 
-      Comment · Ada · just now
-      First comment.
-
       Reviews
       reviews: none
 

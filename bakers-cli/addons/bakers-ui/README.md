@@ -166,12 +166,11 @@ web canvas zones in order:
 4. **Documents** — one tab per document kind the ticket has, in the web's order:
    **Summary**, **Spec**, **Plan**, **Test plan**, **Acceptance**, **Review**. Each tab
    is the newest comment of exactly that `bb_comment_type`; a kind the ticket lacks has
-   no tab. Every other type the ticket has (qualification, coding, comment, …) follows
-   as one more tab, newest first, labelled by its type.
+   no tab. Other comment types (qualification, coding, comment, …) get no tab, as on
+   the web.
 
-Each comment type appears exactly once, as its newest comment, except acceptance: as
-on the web, it shows both in its zone and as its tab. The web's Comments
-zone with the older comments has no place here.
+Acceptance shows both in its zone and as its tab, as on the web. The web's Comments
+zone, with older comments and the other types, has no place here.
 
 Every text body (description, acceptance criteria, each document) starts collapsed
 to a short summary: leading blank lines and ATX headings are skipped, then at most
@@ -374,8 +373,7 @@ that is not listed here, and on a listed one that no longer exists. One line per
 `<region>:<item>`:
 
 - `tabs:runs` — the paged, selectable run table needs the full body height; the Overview's Runs zone keeps the summary and the trail.
-- `canvas:comments` — the page shows each comment type once, as its newest comment; older comments of a type stay on the web.
-- `documents:other-comment-types` — without the Comments zone, every type the web has no document tab for (qualification, coding, comment, …) gets its own tab after the web's, newest first.
+- `canvas:comments` — the page shows only the newest comment of each document kind; older comments and the other comment types stay on the web.
 - `tabs:addons` — addon tabs are the TUI's extension point; the web has no slot for them.
 - `inspector:billing` — the CLI is not served the billing account; reading it would be a new public API.
 - `inspector:relations` — links, sub-tickets and referenced tickets have no place on the web inspector; they follow its groups.
