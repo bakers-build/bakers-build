@@ -44,7 +44,9 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
   tip, fetched from its read-only `origin`; uncommitted work does not carry over.
 - **Provisioning:** `provision_up` and `provision_exec` run inside the sandbox.
 - **Commits:** the host fetches them from the sandbox's Git remote, checks them like any run's
-  commits and pushes with `forge_push`. Nothing pushes from inside.
+  commits and pushes with `forge_push`. Nothing pushes from inside, and nothing is pushed into
+  the sandbox: `forge_fetch`, `forge_push` and `forge_update_branch` return a `git fetch` from
+  `origin` for the agent to run inside.
 - **Run token:** stays on the host; tools go through the sbx MCP gateway.
 - **Model credential:** passed into the agent's environment, as the
   [Docker runtime](/addons/runtime-docker) does outside allowlist mode.

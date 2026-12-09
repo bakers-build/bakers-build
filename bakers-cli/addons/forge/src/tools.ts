@@ -230,6 +230,10 @@ const json = (value: unknown): ToolResult => ({
   text: JSON.stringify(value, null, 2),
 });
 
+/** A sandbox run fetches the refreshed refs itself: nothing is pushed into a sandbox. */
+const sandboxHint = (command: string | undefined) =>
+  command ? { sandbox_sync: command } : {};
+
 export type Overall = 'success' | 'failure' | 'pending' | 'no_required_checks';
 
 /** Required by the forge, or the aggregate check a workflow names `required`. */
@@ -285,7 +289,8 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         [run.baseBranch, run.branchName, ...extra],
       );
       // The run sees what the parent got, written without Git in its directory.
-      if (clone)
+      const sandboxSync =
+        clone &&
         refreshRunTarget(
           clone,
           refs.map((ref) => ref.name),
@@ -293,6 +298,7 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       return json({
         fetched: refs,
         ...(fork ? { next: adoptHint(run, fork) } : {}),
+        ...sandboxHint(sandboxSync),
       });
     },
 
@@ -325,8 +331,8 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
           `pushing to issue fork ${fork.path} failed (${why})${denied ? '; without access, use "Get push access" on the issue page, then run again' : ''}`,
         );
       });
-      if (clone) refreshRunTarget(clone, [branch]);
-      return json({ branch, sha });
+      const sandboxSync = clone && refreshRunTarget(clone, [branch]);
+      return json({ branch, sha, ...sandboxHint(sandboxSync) });
     },
 
     forge_update_branch: async (req) => {
@@ -358,7 +364,10 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         branch: run.branchName,
         target,
         expected: clone.expected,
-        workspace: { path: clone.workspace, clean: tip },
+        // A sandbox works in its own checkout, not the host workspace; its `merge --ff-only` refuses to overwrite local changes.
+        ...(clone.sandboxRemote
+          ? {}
+          : { workspace: { path: clone.workspace, clean: tip } }),
       }).catch((err: unknown) => {
         if (!fork || !/pushed elsewhere/.test(errorText(err))) throw err;
         throw new Error(`${errorText(err)}. ${adoptHint(run, fork)}`);
@@ -373,7 +382,10 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
           : protectedPaths.length > 0
             ? 'restart'
             : 'in_place';
-      if (sync === 'in_place') refreshRunTarget(clone, [target], [u.resulting]);
+      const sandboxSync =
+        sync === 'in_place'
+          ? refreshRunTarget(clone, [target], [u.resulting])
+          : undefined;
       saveRunClone({
         ...clone,
         expected: u.resulting,
@@ -381,7 +393,7 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       });
       const next = {
         none: `nothing to do: '${run.branchName}' already contains ${u.target}`,
-        in_place: `run git merge --ff-only ${u.resulting} before any further work, then validate and forge_push`,
+        in_place: `run ${sandboxSync ? `${sandboxSync}, then ` : ''}git merge --ff-only ${u.resulting} before any further work, then validate and forge_push`,
         restart: `protected paths changed (${protectedPaths.join(', ')}): do no further work or publication; cancel this run with bakers_run_cancel on its ticket, the next run starts at ${u.resulting}`,
       }[sync];
       return json({

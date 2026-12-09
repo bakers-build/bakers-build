@@ -202,7 +202,11 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     const record = loadRunClone(ws);
     if (!record)
       throw new Error('runtime-sbx: the workspace provides no run clone');
-    const synced = { ...record, sandboxRemote: state.remote };
+    const synced = {
+      ...record,
+      sandboxRemote: state.remote,
+      sandboxSyncRef: syncRef(state.name),
+    };
     saveRunClone(synced);
     // The `--clone` daemon refuses pushes: the sandbox fetches the tip from its read-only origin, the parent.
     execFileSync(

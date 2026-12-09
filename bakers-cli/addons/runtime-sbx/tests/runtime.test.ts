@@ -247,6 +247,7 @@ it('hands the run clone the sandbox remote and lets the sandbox fetch the ticket
   const name = [...sandboxes][0] as string;
   const record = loadRunClone(workspace);
   expect(record?.sandboxRemote).toBe(daemon);
+  expect(record?.sandboxSyncRef).toBe(`refs/bakers/sync/${name}`);
   // Nothing is pushed into the sandbox's Git daemon, which refuses pushes.
   expect(() =>
     git(daemon, 'rev-parse', '--verify', '-q', 'refs/bakers/sync/head'),
