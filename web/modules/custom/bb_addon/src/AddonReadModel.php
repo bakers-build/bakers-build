@@ -62,6 +62,7 @@ final class AddonReadModel {
     $message = $this->repository->latestMessageFor($ticket, $addon, $account);
     $key = $message === NULL ? NULL : substr($message->messageId(), strlen($addon->name()) + 1);
     $messageLabel = (string) ($definition['messages'][$key]['label'] ?? $key);
+    $slots = AddonSlots::declared($definition);
     return [
       'id' => (string) $addon->uuid(),
       'name' => $addon->name(),
@@ -70,8 +71,8 @@ final class AddonReadModel {
       'label' => $addon->label(),
       'slots' => array_map(
         static fn (string $slot, int $weight): array => ['slot' => $slot, 'weight' => $weight],
-        array_keys(AddonSlots::declared($definition)),
-        AddonSlots::declared($definition),
+        array_keys($slots),
+        $slots,
       ),
       'messages' => $messages,
       'latest' => $message === NULL ? NULL : [
