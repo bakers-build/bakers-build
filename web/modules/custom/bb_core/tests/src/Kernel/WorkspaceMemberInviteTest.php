@@ -440,7 +440,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
       $this->container->get('bb_core.date'),
       $this->container->get('string_translation'),
       $this->container->get('module_handler'),
-      $this->container->get('bb_core.ownership_transfer'),
     );
     $memberships = array_values(array_filter(
       $this->container->get('entity_type.manager')->getStorage('og_membership')->loadMultiple(),

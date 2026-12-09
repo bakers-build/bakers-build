@@ -8,12 +8,13 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Session\UserSession;
 use Drupal\bb_api_key\ServiceAccountProvisioner;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 
 /**
- * Lets a provisioner update the projects of the teams it owns.
+ * Lets a provisioner read and update the team projects of its bound workspace.
  *
  * Update only: no delete, and `teams` stays an editor's field
  * (BbProjectAccessControlHandler::checkFieldAccess()), so it cannot move a
@@ -26,6 +27,25 @@ final class ProvisionerProjectAccessHooks {
   ) {}
 
   /**
+   * Implements hook_bb_workspace_read_scope_see_all_alter().
+   *
+   * Loads only the user entity, so no access-checked query re-enters the read
+   * scope being resolved.
+   *
+   * @param array<int> $workspace_ids
+   *   The see-all workspace ids.
+   * @param int $uid
+   *   The account being resolved.
+   */
+  #[Hook('bb_workspace_read_scope_see_all_alter')]
+  public function readScopeSeeAllAlter(array &$workspace_ids, int $uid): void {
+    $bound = $this->provisioner->boundWorkspaceIdOf(new UserSession(['uid' => $uid]));
+    if ($bound !== NULL) {
+      $workspace_ids[] = $bound;
+    }
+  }
+
+  /**
    * Implements hook_ENTITY_TYPE_access() for bb_project.
    */
   #[Hook('bb_project_access')]
@@ -34,8 +54,8 @@ final class ProvisionerProjectAccessHooks {
       return AccessResult::neutral();
     }
     $teams = $project->get('teams')->referencedEntities();
-    $owned = array_any($teams, fn ($team): bool => $team instanceof BbTeamInterface && $this->provisioner->ownsTeam($account, $team));
-    $result = $owned ? AccessResult::allowed() : AccessResult::neutral();
+    $managed = array_any($teams, fn ($team): bool => $team instanceof BbTeamInterface && $this->provisioner->managesTeam($account, $team));
+    $result = $managed ? AccessResult::allowed() : AccessResult::neutral();
     $result->cachePerUser()->addCacheableDependency($project);
     foreach ($teams as $team) {
       $result->addCacheableDependency($team);

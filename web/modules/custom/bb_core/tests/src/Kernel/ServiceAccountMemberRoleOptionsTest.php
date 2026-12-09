@@ -96,7 +96,6 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
       $this->container->get('bb_core.date'),
       $this->container->get('string_translation'),
       $this->container->get('module_handler'),
-      $this->container->get('bb_core.ownership_transfer'),
     );
     $result = $builder->items([$membership], $workspace, TRUE, FALSE);
     $roleControl = $result['controls'][0]['role'];
@@ -127,7 +126,6 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
       $this->container->get('bb_core.date'),
       $this->container->get('string_translation'),
       $this->container->get('module_handler'),
-      $this->container->get('bb_core.ownership_transfer'),
     );
     $result = $builder->items([$membership], $workspace, TRUE, FALSE);
     $roleControl = $result['controls'][0]['role'];
@@ -172,7 +170,6 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
       $this->container->get('bb_core.date'),
       $this->container->get('string_translation'),
       $this->container->get('module_handler'),
-      $this->container->get('bb_core.ownership_transfer'),
     );
     $result = $builder->items([$membership], $team, TRUE, FALSE);
     $roleControl = $result['controls'][0]['role'];
@@ -343,23 +340,6 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
   }
 
   /**
-   * A team's service-account row is a transfer target: the hand-over path.
-   */
-  public function testTeamServiceAccountRowOffersOwnershipTransfer(): void {
-    [$workspace, $team] = $this->workspaceWithTeam();
-    $this->setCurrentUser($this->leadOf($workspace));
-    $service = $this->serviceAccount($workspace, 'service-ci-ffffffff');
-    $membership = OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
-      ->setOwner($service)
-      ->setGroup($team)
-      ->setState(OgMembershipInterface::STATE_ACTIVE);
-    $membership->save();
-
-    $controls = $this->builder()->items([$membership], $team, TRUE, TRUE)['controls'];
-    self::assertArrayHasKey('transfer', $controls[0]);
-  }
-
-  /**
    * Workspace ownership never moves to a service account, however written.
    */
   public function testOwnershipCannotMoveToServiceAccount(): void {
@@ -459,7 +439,6 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
       $this->container->get('bb_core.date'),
       $this->container->get('string_translation'),
       $this->container->get('module_handler'),
-      $this->container->get('bb_core.ownership_transfer'),
     );
   }
 

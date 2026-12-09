@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * A provisioner service account creates bots in teams it owns, nowhere else.
+ * A provisioner service account creates bots in teams of its workspace only.
  */
 #[Group('bb_api_key')]
 #[RunTestsInSeparateProcesses]
@@ -51,15 +51,6 @@ final class ServiceAccountCreateToolTest extends ProvisionerToolTestBase {
     $this->assertFailure($this->runTool('bakers_service_account_create', $this->input(['workspace_role' => 'lead'])), 'is not a workspace role');
     $this->assertFailure($this->runTool('bakers_service_account_create', $this->input(['team_role' => 'lead'])), 'is not a team role');
     $this->assertFailure($this->runTool('bakers_service_account_create', $this->input(['team_role' => 'owner'])), 'is not a team role');
-    self::assertSame([], $this->createdBy($this->provisioner));
-  }
-
-  /**
-   * A team of the same workspace the provisioner does not own is refused.
-   */
-  public function testRefusesTeamNotOwned(): void {
-    $result = $this->runTool('bakers_service_account_create', $this->input(['team' => $this->foreignTeam->uuid()]));
-    $this->assertFailure($result, 'does not exist or you may not manage it');
     self::assertSame([], $this->createdBy($this->provisioner));
   }
 

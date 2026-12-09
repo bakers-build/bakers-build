@@ -89,7 +89,7 @@ final class ServiceAccountHooks {
       ->setDisplayConfigurable('form', FALSE);
     $fields[ServiceAccountProvisioner::PROVISIONER_FIELD] = BaseFieldDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('May provision service accounts'))
-      ->setDescription(new TranslatableMarkup('Lets a service account create bots in teams it owns and manage their keys. Immutable once set.'))
+      ->setDescription(new TranslatableMarkup('Lets a service account create bots in the teams of its workspace and manage their keys. Immutable once set.'))
       ->setDefaultValue(FALSE)
       ->setTranslatable(FALSE)
       ->setRevisionable(FALSE)
@@ -432,7 +432,7 @@ final class ServiceAccountHooks {
     $workspace = $this->serviceAccountManager->workspace($account);
     $team = $membership->getGroup();
     if (!$workspace instanceof BbWorkspaceInterface || !$team instanceof BbTeamInterface || !$this->provisioner->mayManage($workspace, $this->currentUser, $account, $team)) {
-      throw new EntityStorageException("Only the service account's workspace administrator may add it to a team or change its team rank; a provisioner may do so for bots it created, in teams it owns.");
+      throw new EntityStorageException("Only the service account's workspace administrator may add it to a team or change its team rank; a provisioner may do so for bots it created, in teams of its workspace.");
     }
   }
 
