@@ -153,21 +153,62 @@ describe('project overview — this checkout’s runner', () => {
     expect(text(screen, context)).toContain('conductor: online');
     expect(keys(screen, context)).toContain('x');
     expect(keys(screen, context)).not.toContain('s');
-    screen.handleInput('s', context);
+    expect(screen.handleInput('s', context)).toBe(false);
+    expect(screen.actionForInput('s')).toBeUndefined();
     expect(start).not.toHaveBeenCalled();
-    expect(screen.present(context).toast).toBe('conductor is already online');
+    expect(screen.present(context).toast).toBeUndefined();
     screen.handleInput('x', context);
     await settle();
     expect(stop).toHaveBeenCalledWith({ pid: 4242, hostKey: HOST });
   });
 
-  it('stop on a runner that is not online says so', async () => {
-    const { bakersDir } = checkout();
+  it('x does nothing while no runner is online', async () => {
+    const { bakersDir } = checkout({ conductor: 'bakers', review: 'bakers' });
     const { context, stop } = harness({ bakersDir });
     const screen = await open(context);
-    screen.handleInput('x', context);
+    expect(screen.handleInput('x', context)).toBe(false);
+    expect(screen.actionForInput('x')).toBeUndefined();
     expect(stop).not.toHaveBeenCalled();
-    expect(screen.present(context).toast).toBe('conductor is not running');
+    expect(screen.present(context).toast).toBeUndefined();
+  });
+
+  it('with one variant per action, s and x act without asking', async () => {
+    const { root, bakersDir } = checkout({
+      conductor: 'bakers',
+      review: 'bakers',
+    });
+    const { context, start, stop } = harness({
+      bakersDir,
+      records: [record(root, { conductor_name: 'review' })],
+    });
+    const screen = await open(context);
+    expect(keys(screen, context)).toEqual(['Tab', 's', 'x']);
+    expect(screen.handleInput('s', context)).toBe(true);
+    expect(screen.handleInput('x', context)).toBe(true);
+    await settle();
+    expect(start.mock.calls[0]?.[0].conductorName).toBe('conductor');
+    expect(stop).toHaveBeenCalledWith({ pid: 4242, hostKey: HOST });
+  });
+
+  it('the picker lists only the variants the action fits', async () => {
+    const { root, bakersDir } = checkout({
+      conductor: 'bakers',
+      review: 'bakers',
+      side: 'bakers',
+    });
+    const { context } = harness({
+      bakersDir,
+      records: [record(root, { conductor_name: 'side' })],
+    });
+    const screen = await open(context);
+    expect(screen.handleInput('s', context)).toBe(false);
+    const action = screen.actionForInput('s') as {
+      result: { runners: { stem: string }[] };
+    };
+    expect(action.result.runners.map((r) => r.stem)).toEqual([
+      'conductor',
+      'review',
+    ]);
   });
 
   it('another project or no checkout shows no runner section', async () => {

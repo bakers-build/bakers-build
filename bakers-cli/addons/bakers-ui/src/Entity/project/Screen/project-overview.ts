@@ -142,14 +142,22 @@ export class ProjectOverviewScreen extends AsyncScreen<ProjectOverview> {
     return runners && !('error' in runners) ? runners : [];
   }
 
+  /** The runners an action fits: start the ones not online, stop the online ones. */
+  private fitting(input: string): CheckoutRunner[] {
+    if (input !== 's' && input !== 'x') return [];
+    return this.runners().filter(
+      (r) => (r.status === 'online') === (input === 'x'),
+    );
+  }
+
+  /** A key is offered, and answers, only when its action fits a runner. */
   protected actions() {
-    const runners = this.runners();
     return [
       actionItem('project-overview-tab', 'Tab', 'tabs'),
-      ...(runners.some((r) => r.status !== 'online')
+      ...(this.fitting('s').length > 0
         ? [actionItem('project-runner-start', 's', 'start runner')]
         : []),
-      ...(runners.some((r) => r.status === 'online')
+      ...(this.fitting('x').length > 0
         ? [actionItem('project-runner-stop', 'x', 'stop runner')]
         : []),
     ];
@@ -157,18 +165,16 @@ export class ProjectOverviewScreen extends AsyncScreen<ProjectOverview> {
 
   override handleInput(input: string, context: ScreenContext): boolean {
     if (super.handleInput(input, context)) return true;
-    if (input !== 's' && input !== 'x') return false;
-    const runners = this.runners();
-    if (runners.length !== 1 || !runners[0]) return false;
-    this.act(input === 's' ? 'start' : 'stop', runners[0], context);
+    const [runner, ...others] = this.fitting(input);
+    if (!runner || others.length > 0) return false;
+    this.act(input === 's' ? 'start' : 'stop', runner, context);
     return true;
   }
 
-  /** Several variants: ask which one first (AC-4). */
+  /** Several fitting variants: ask which one first (AC-4). */
   actionForInput(input: string): ScreenAction | undefined {
-    const runners = this.runners();
-    if ((input !== 's' && input !== 'x') || runners.length < 2)
-      return undefined;
+    const runners = this.fitting(input);
+    if (runners.length < 2) return undefined;
     const request: RunnerVariantRequest = {
       action: input === 's' ? 'start' : 'stop',
       runners,
