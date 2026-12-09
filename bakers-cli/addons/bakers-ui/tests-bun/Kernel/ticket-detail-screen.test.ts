@@ -358,6 +358,8 @@ const click = async (tui: BootedTui, row: number, col = 5): Promise<void> => {
 };
 
 const TAB = '\t';
+/** Tab presses from Overview to Runs: Overview → Testing → Runs. */
+const TABS_TO_RUNS = 2;
 const DOWN = '\x1b[B';
 const UP = '\x1b[A';
 const NATIVE_CARET = /[▸▾]/;
@@ -558,7 +560,7 @@ describe('BB-255 AC-5 — relations live on the Details card', () => {
 
 describe('BB-255 AC-6/AC-7 — runs are rows, and a row opens a run screen', () => {
   const toRuns = async (tui: BootedTui): Promise<void> => {
-    for (let i = 0; i < 3; i += 1) await tui.press(TAB);
+    for (let i = 0; i < TABS_TO_RUNS; i += 1) await tui.press(TAB);
   };
 
   it('the Runs tab lists one row per run, newest first, not a count', async () => {
@@ -614,7 +616,7 @@ describe('BB-255 AC-6/AC-7 — runs are rows, and a row opens a run screen', () 
 
   it('a ticket with no runs shows an explicit empty state', async () => {
     const tui = await boot({ screen: 'ticket', ticketId: BARE, view: 'full' });
-    for (let i = 0; i < 3; i += 1) await tui.press(TAB);
+    for (let i = 0; i < TABS_TO_RUNS; i += 1) await tui.press(TAB);
     expect(bodyRows(tui).join('\n')).toContain('No runs for this ticket.');
     await quit(tui);
   });
@@ -756,7 +758,7 @@ describe('BB-255 D9 — ↑↓ scroll unless the tab has MORE THAN ONE entry', (
 
   it('with several runs the arrows move the SELECTION, not the viewport', async () => {
     const tui = await boot(TICKET_ROUTE);
-    for (let i = 0; i < 3; i += 1) await tui.press(TAB);
+    for (let i = 0; i < TABS_TO_RUNS; i += 1) await tui.press(TAB);
     const top = bodyRows(tui);
     await tui.press('\x1b[B');
     expect(bodyRows(tui)[0], 'the window did not move').toBe(top[0]);
@@ -785,7 +787,7 @@ describe('BB-255 AC-9 — the chrome geometry at the new header height', () => {
     // exactly this row. Only the row the bar is DRAWN on carries a tab node —
     // so if `click`'s `- 1` were wrong in either direction, no tab switch would
     // happen at all and the expectation below would fail.
-    await click(tui, barRow, 16);
+    await click(tui, barRow, 27);
     expect(drawnRows(tui).join('\n')).toContain('[Runs]');
     await quit(tui);
   });
@@ -798,9 +800,10 @@ describe('BB-255 AC-9 — the chrome geometry at the new header height', () => {
   // first and last columns, where an off-by-one lands on the join or past the
   // bar instead and switches nothing.
   //
-  // `[Overview]` at 2-11, the join at 12-13, ` Runs ` at 14-19.
-  const RUNS_FIRST_COLUMN = 14;
-  const RUNS_LAST_COLUMN = 19;
+  // `[Overview]` at 2-11, the join at 12-13, ` Testing ` at 14-22, the join at
+  // 23-24, ` Runs ` at 25-30.
+  const RUNS_FIRST_COLUMN = 25;
+  const RUNS_LAST_COLUMN = 30;
   it.each([
     ['first', RUNS_FIRST_COLUMN],
     ['last', RUNS_LAST_COLUMN],
@@ -902,7 +905,7 @@ describe('BB-255 D7 — the piped render follows the route', () => {
 // the FRAME, because "what the operator reads" is the thing that was wrong.
 describe('BB-255 AC-11 — the run detail screen honours only what it advertises', () => {
   const toRuns = async (tui: BootedTui): Promise<void> => {
-    for (let i = 0; i < 3; i += 1) await tui.press(TAB);
+    for (let i = 0; i < TABS_TO_RUNS; i += 1) await tui.press(TAB);
   };
 
   it('S12: Enter and Space leave the run screen byte-identical, and one Esc returns to the Runs tab', async () => {
