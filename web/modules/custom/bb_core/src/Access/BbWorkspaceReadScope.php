@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Access;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\og\MembershipManagerInterface;
@@ -89,11 +90,14 @@ final class BbWorkspaceReadScope implements BbWorkspaceReadScopeInterface {
    *   The entity type manager.
    * @param \Drupal\bb_core\Access\MembershipResolutionGuard $guard
    *   The re-entrancy guard the og_membership query-access rule reads.
+   * @param \Drupal\Core\Extension\ModuleHandlerInterface $moduleHandler
+   *   Runs hook_bb_workspace_read_scope_see_all_alter().
    */
   public function __construct(
     private readonly ?MembershipManagerInterface $membershipManager,
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly MembershipResolutionGuard $guard,
+    private readonly ModuleHandlerInterface $moduleHandler,
   ) {
   }
 
@@ -239,12 +243,14 @@ final class BbWorkspaceReadScope implements BbWorkspaceReadScopeInterface {
       [OgMembershipInterface::STATE_ACTIVE],
       FALSE,
     );
+    $see_all_ids = $this->normalise($see_all['bb_workspace'] ?? []);
+    $this->moduleHandler->alter('bb_workspace_read_scope_see_all', $see_all_ids, $uid);
     // Project access is the union of the projects of every team the account
     // belongs to, its own private projects in its workspaces and every project
     // of a workspace whose SEE_ALL role it holds, less others' private ones.
     $projects = array_merge(
       $this->projectsOfTeams($this->normalise($groups['bb_team'] ?? [])),
-      $this->workspaceProjectsOf($uid, $workspaces, $this->normalise($see_all['bb_workspace'] ?? [])),
+      $this->workspaceProjectsOf($uid, $workspaces, $this->normalise($see_all_ids)),
     );
     $people = array_merge([$uid], $this->membersOfWorkspaces($workspaces));
 

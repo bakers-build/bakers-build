@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * A provisioner adds its own bots to teams it owns, nothing else.
+ * A provisioner adds its own bots to teams of its workspace, nothing else.
  */
 #[Group('bb_api_key')]
 #[RunTestsInSeparateProcesses]
@@ -59,20 +59,21 @@ final class TeamMemberAddToolTest extends ProvisionerToolTestBase {
   }
 
   /**
-   * Lead and owner ranks, foreign teams and foreign accounts are refused.
+   * Lead and owner ranks, foreign workspaces and accounts are refused.
    */
   public function testRefusals(): void {
     $second = $this->team('Second crew', $this->provisioner);
     $this->assertFailure($this->add($second, $this->bot, 'lead'), 'is not a team role');
     $this->assertFailure($this->add($second, $this->bot, 'owner'), 'is not a team role');
-    $this->assertFailure($this->add($this->foreignTeam, $this->bot, 'member'), self::REFUSED);
+    $southTeam = $this->otherWorkspaceTeam();
+    $this->assertFailure($this->add($southTeam, $this->bot, 'member'), self::REFUSED);
 
     $adminMade = $this->serviceAccount('automation', $this->ownTeam);
     foreach ([$adminMade, $this->actor, $this->lead] as $account) {
       $this->assertFailure($this->add($second, $account, 'member'), self::REFUSED);
       self::assertNull(Og::getMembership($second, $account));
     }
-    self::assertNull(Og::getMembership($this->foreignTeam, $this->bot));
+    self::assertNull(Og::getMembership($southTeam, $this->bot));
   }
 
   /**
