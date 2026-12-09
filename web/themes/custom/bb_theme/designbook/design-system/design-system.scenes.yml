@@ -234,14 +234,6 @@ scenes:
           content: $content
           footer:
             component: bb_theme:status_bar
-            slots:
-              refresh:
-                component: bb_theme:badge
-                props:
-                  label: Auto-refresh on
-                  tone: running
-                  dot: true
-                  suffix: updated 4s ago
           overlay: $overlay
   - name: shell collapsed
     group: Shell
@@ -356,14 +348,6 @@ scenes:
           content: $content
           footer:
             component: bb_theme:status_bar
-            slots:
-              refresh:
-                component: bb_theme:badge
-                props:
-                  label: Auto-refresh on
-                  tone: running
-                  dot: true
-                  suffix: updated 4s ago
           overlay: $overlay
   - name: gate
     group: Shell
@@ -575,12 +559,4 @@ scenes:
           content: $content
           footer:
             component: bb_theme:status_bar
-            slots:
-              refresh:
-                component: bb_theme:badge
-                props:
-                  label: Auto-refresh on
-                  tone: running
-                  dot: true
-                  suffix: updated 4s ago
           overlay: $overlay

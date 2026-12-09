@@ -164,8 +164,8 @@ Then('the Links group sits between the property rows and Relations', async ({ pa
 });
 
 Then(
-  'the link group {string} has a row for {string} with the icon {string}',
-  async ({ page }, group: string, url: string, icon: string) => {
+  'the link group {string} has an underlined row for {string} without an icon',
+  async ({ page }, group: string, url: string) => {
     // The group by its label's text (not innerText: the label is uppercased by CSS).
     const groupEl = page
       .locator(`${LINKS} .link-group`)
@@ -173,7 +173,8 @@ Then(
     await expect(groupEl).toHaveCount(1);
     const row = groupEl.locator('.link-row').filter({ has: page.locator(`a[href="${url}"]`) });
     await expect(row).toHaveCount(1);
-    await expect(row.locator('svg use')).toHaveAttribute('href', new RegExp(`#${icon}$`));
+    await expect(row.locator('svg')).toHaveCount(0);
+    await expect(row.locator(`a[href="${url}"]`)).toHaveCSS('text-decoration-line', /underline/);
   },
 );
 
@@ -609,7 +610,11 @@ Given('the disposable ticket has an open and a closed sub-ticket', async ({ page
 });
 
 When('I open the Relations block', async ({ page }) => {
-  await page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Relations/ }).click();
+  // Open by default; a click would close it.
+  const details = page.locator('[data-canvas-region="inspector"] details').filter({ has: page.locator('summary', { hasText: /^\s*Relations/ }) });
+  if ((await details.getAttribute('open')) === null) {
+    await details.locator('summary').click();
+  }
 });
 
 Then('the inspector offers no {string} link', async ({ page }, name: string) => {

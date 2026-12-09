@@ -66,7 +66,7 @@ final class Claimed extends ActivityKindBase {
    * @SuppressWarnings("PHPMD.UnusedFormalParameter")
    */
   public function messages(BbActivity $activity, AccountInterface $reader, string $langcode): array {
-    $step = (string) ($activity->get('step')->value ?? '');
+    $step = $this->stateLabel($activity, 'step');
     return [new FeedMessage('started', 'started work' . ($step !== '' ? ' in ' . $step : ''))];
   }
 

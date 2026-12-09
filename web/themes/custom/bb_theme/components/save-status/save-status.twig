@@ -2,11 +2,13 @@
    write is in flight, a check and "Saved" once the server accepted it, an error
    mark and the reason when it refused it. The state is never the mark alone:
    the text says it too, and a refusal is announced as an alert. The check takes
-   the done colour; the refusal takes the danger ink. #}
+   the done colour; the refusal takes the danger ink. A refusal is a sentence: it
+   may shrink and wrap, the mark on its first line (BAKERS-520). #}
 {% set state = state|default('saving') %}
 {% set text = label|default({ saving: 'Saving…', saved: 'Saved', refused: 'Not saved' }[state]) %}
 <span{{ (attributes ?: create_attribute()).addClass([
-    'inline-flex', 'shrink-0', 'items-center', 'gap-inline-xs', 'text-meta',
+    'inline-flex', 'gap-inline-xs', 'text-meta',
+    state == 'refused' ? 'min-w-0 items-start' : 'shrink-0 items-center',
     state == 'refused' ? 'text-state-unassigned-ink' : 'text-text-light',
   ]) }} role="{{ state == 'refused' ? 'alert' : 'status' }}" data-state="{{ state }}">
   <span class="inline-flex shrink-0 items-center justify-center w-3.5 h-3.5 {{ state == 'saved' ? 'text-state-done' : '' }}" aria-hidden="true">

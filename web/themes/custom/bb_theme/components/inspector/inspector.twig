@@ -13,7 +13,10 @@
 
    `w-full` fills `canvas.inspector` even when that region is a flex column
    and this aside also carries `self-start` (which would otherwise shrink a
-   short panel to its content). #}
+   short panel to its content).
+
+   Rows inherit `text-inspector-body` (14/20) from the rail; a group heading
+   inside `rows` uses `text-inspector-heading` (BAKERS-520). #}
 {%- set rows_content %}{% block rows %}{% if rows %}{{ rows }}{% endif %}{% endblock %}{% endset %}
 {%- set footer_content %}{% block footer %}{% if footer %}{{ footer }}{% endif %}{% endblock %}{% endset %}
 {#- With a `label`, below `lg` the rail is a disclosure, closed by default: the
@@ -30,7 +33,7 @@
   <div class="flex flex-col items-start gap-inline mt-group pt-group border-t border-border-2">{{ footer_content }}</div>
   {%- endif %}
   {%- endset %}
-  {%- set aside_classes = ['inspector', 'sticky', 'top-0', 'self-start', 'w-full', 'flex', 'flex-col', 'shrink-0', 'p-group', 'bg-surface', 'border', 'border-border-2', 'rounded-sm'] %}
+  {%- set aside_classes = ['inspector', 'sticky', 'top-0', 'self-start', 'w-full', 'flex', 'flex-col', 'text-inspector-body', 'shrink-0', 'p-group', 'bg-surface', 'border', 'border-border-2', 'rounded-sm'] %}
   {%- set body_classes = 'flex flex-col' %}
 {%- else %}
   {%- set body %}
@@ -40,7 +43,7 @@
   <div class="flex flex-col items-start gap-inline mt-inline pt-stack border-t border-border-2">{{ footer_content }}</div>
   {%- endif %}
   {%- endset %}
-  {%- set aside_classes = ['inspector', 'sticky', 'top-0', 'self-start', 'w-full', 'flex', 'flex-col', 'gap-inline-xs', 'shrink-0'] %}
+  {%- set aside_classes = ['inspector', 'sticky', 'top-0', 'self-start', 'w-full', 'flex', 'flex-col', 'text-inspector-body', 'gap-inline-xs', 'shrink-0'] %}
   {%- set body_classes = 'flex flex-col gap-inline-xs' %}
 {%- endif %}
 {#- A disclosure sits in the page's flow below `lg`: sticky there it would ride over the body. #}

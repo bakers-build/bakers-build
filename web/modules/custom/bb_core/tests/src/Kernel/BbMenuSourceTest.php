@@ -653,6 +653,66 @@ final class BbMenuSourceTest extends KernelTestBase {
   }
 
   /**
+   * Only the page's own entry is current; its ancestors are trail only.
+   *
+   * A ticket is a page of its project's Tickets.
+   */
+  public function testOnlyThePagesOwnEntryIsCurrent(): void {
+    $this->installEntitySchema('bb_ticket');
+    $this->installOgScopeFixture();
+    $lead = $this->createUser([], 'acme-lead');
+    self::assertInstanceOf(UserInterface::class, $lead);
+    $this->addMembership($this->workspace, $lead, ['lead']);
+    $this->setCurrentUser($lead);
+    $favorite = $this->favoriteProject('Alpha', 'ALPHA');
+    $this->container->get(Profiles::class)->forAccount((int) $lead->id(), (int) $this->workspace->id())
+      ->toggleFavorite((int) $favorite->id())->save();
+    $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
+      'identifier' => 'ALPHA-1',
+      'workflow' => 'bb_work',
+      'title' => 'First',
+      'project_id' => $favorite->id(),
+    ]);
+    $ticket->save();
+
+    foreach ([
+      ['view.tickets.project_tickets', ['bb_workspace' => 'acme', 'bb_project' => $favorite->id()]],
+      ['entity.bb_ticket.canonical', ['bb_workspace' => 'acme', 'bb_ticket' => $ticket->id()]],
+    ] as [$route, $parameters]) {
+      $this->visit($route, $parameters);
+      $projects = $this->projectsRow();
+      $alpha = $projects['below'][0];
+      self::assertSame([TRUE, FALSE], [$projects['in_active_trail'], $projects['current']], $route);
+      self::assertSame([TRUE, FALSE], [$alpha['in_active_trail'], $alpha['current']], $route);
+      self::assertTrue($alpha['below'][0]['current'], $route);
+      self::assertSame(['Tickets'], $this->currentTitles($this->emitted()), $route);
+    }
+
+    $this->visit('entity.bb_project.canonical', ['bb_workspace' => 'acme', 'bb_project' => $favorite->id()]);
+    self::assertSame(['Alpha'], $this->currentTitles($this->emitted()), 'the overview is the project entry itself');
+  }
+
+  /**
+   * The titles of every current entry in a nav tree, in tree order.
+   *
+   * @param array<int, array<string, mixed>> $items
+   *   Link items.
+   *
+   * @return array<int, string>
+   *   The titles.
+   */
+  private function currentTitles(array $items): array {
+    $titles = [];
+    foreach ($items as $item) {
+      if (!empty($item['current'])) {
+        $titles[] = $item['title'];
+      }
+      $titles = array_merge($titles, $this->currentTitles($item['below'] ?? []));
+    }
+    return $titles;
+  }
+
+  /**
    * The URLs of every current `Tickets` entry in a nav tree.
    *
    * @param array<int, array<string, mixed>> $items

@@ -81,7 +81,7 @@ final class RunEnded extends ActivityKindBase {
   private function feedMessage(BbActivity $activity, ?BbRunInterface $run): FeedMessage {
     $state = $run?->getRunState() ?? '';
     $outcome = in_array($state, self::ENDED_STATES, TRUE) ? $state : '';
-    $step = (string) ($activity->get('step')->value ?? '');
+    $step = $this->stateLabel($activity, 'step');
     $detail = NULL;
     if ($run !== NULL && $state === 'failed') {
       try {

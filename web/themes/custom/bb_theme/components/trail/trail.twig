@@ -1,11 +1,12 @@
-{# An ordered row of steps with a chevron between two of them. The dot map is
-   badge's: the same tone reads in the same colour. A step's `icon` (e.g. `check`
+{# An ordered row of steps with a chevron between two of them. Its steps are
+   runs, so the dot map is badge's `run` map (BAKERS-520): running and failed
+   read in the run tokens the run list uses. A step's `icon` (e.g. `check`
    for a done step) takes the dot's place. #}
 {% set dot_map = {
-  'running': 'bg-state-running',
+  'running': 'bg-run-running',
   'attention': 'bg-state-attention-mark',
-  'wait': 'bg-state-unassigned',
-  'critical': 'bg-state-unassigned',
+  'wait': 'bg-run-attention',
+  'critical': 'bg-run-attention',
   'lease': 'bg-state-lease',
   'idle': 'bg-state-offline',
   'stale': 'bg-transparent border-2 border-state-attention-mark',

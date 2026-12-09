@@ -144,10 +144,17 @@ abstract class ActivityKindBase extends PluginBase implements ActivityKindInterf
 
   /**
    * The workflow label of a state field of the row, else the machine name.
+   *
+   * A row without its own workflow reads the ticket's.
    */
   protected function stateLabel(BbActivity $activity, string $field): string {
     $state = (string) $activity->get($field)->value;
-    $metadata = TypeWorkflows::stateMetadata((string) $activity->get('workflow')->value, $state);
+    $workflow = (string) $activity->get('workflow')->value;
+    $ticket = $workflow === '' ? $activity->get('ticket_id')->entity : NULL;
+    if ($ticket instanceof BbTicketInterface) {
+      $workflow = (string) $ticket->get('workflow')->value;
+    }
+    $metadata = TypeWorkflows::stateMetadata($workflow, $state);
     return (string) ($metadata['label'] ?? $state);
   }
 

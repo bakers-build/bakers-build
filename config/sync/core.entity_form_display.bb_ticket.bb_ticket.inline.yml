@@ -1,0 +1,61 @@
+uuid: e68623d7-4511-448f-8dac-cd4a103cfaa1
+langcode: en
+status: true
+dependencies:
+  config:
+    - core.entity_form_mode.bb_ticket.inline
+  module:
+    - bb_core
+    - text
+id: bb_ticket.bb_ticket.inline
+targetEntityType: bb_ticket
+bundle: bb_ticket
+mode: inline
+content:
+  description:
+    type: text_textarea
+    weight: 1
+    region: content
+    settings:
+      rows: 8
+      placeholder: ''
+    third_party_settings: {  }
+  title:
+    type: string_textfield
+    weight: 0
+    region: content
+    settings:
+      size: 60
+      placeholder: 'Ticket title'
+    third_party_settings: {  }
+hidden:
+  assignee_user_id: true
+  blocked_by: true
+  cleaned_up: true
+  cleaned_up_date: true
+  closed: true
+  closed_date: true
+  conductor_id: true
+  created: true
+  env_vars: true
+  environments: true
+  frozen: true
+  frozen_at: true
+  identifier: true
+  labels: true
+  links: true
+  metrics: true
+  origin: true
+  owner_user_id: true
+  parent_id: true
+  priority: true
+  project_id: true
+  recipe: true
+  referenced_tickets: true
+  reviewers: true
+  stall_reason: true
+  state: true
+  ticket_type: true
+  time_estimate: true
+  time_spent: true
+  workflow: true

@@ -1,5 +1,6 @@
 component: bb_theme:table
-name: Row detail
+name: Run detail
+variant: run_detail
 props:
   columns:
     - key: step
@@ -19,7 +20,11 @@ props:
       fit: true
   rows:
     - accent: critical
-      detail: 'PHPStan level 6: 3 errors in BbTicketRunTrailSource.php'
+      detail: >-
+        PHPStan level 6: 3 errors in BbTicketRunTrailSource.php — Method
+        Drupal\bb_core\Trail\BbTicketRunTrailSource::entries() return type has
+        no value type specified in iterable type array; Parameter $run of method
+        ::label() has no type; Access to an undefined property $runner.
       cells:
         step:
           kind: stack

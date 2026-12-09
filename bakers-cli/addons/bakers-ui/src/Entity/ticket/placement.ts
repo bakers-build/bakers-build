@@ -10,7 +10,12 @@ import type { AddonSlot } from './addon-slots.js';
 export type Placement = Readonly<Record<string, readonly string[]>>;
 
 /** The main area: the web canvas zones, in order. */
-export const TICKET_CANVAS = ['Description', 'Runs', 'Documents'] as const;
+export const TICKET_CANVAS = [
+  'Description',
+  'Acceptance criteria',
+  'Runs',
+  'Documents',
+] as const;
 export type CanvasZone = (typeof TICKET_CANVAS)[number];
 
 /**
@@ -19,11 +24,10 @@ export type CanvasZone = (typeof TICKET_CANVAS)[number];
  * only names them, and the contract test keeps it equal to `TicketDocuments::labels()`.
  */
 export const TICKET_DOCUMENTS = [
-  { type: 'summary', label: 'Summary' },
-  { type: 'acceptance', label: 'Acceptance' },
   { type: 'spec', label: 'Spec' },
   { type: 'plan', label: 'Plan' },
   { type: 'test', label: 'Test plan' },
+  { type: 'review', label: 'Review' },
 ] as const;
 
 /**

@@ -31,6 +31,14 @@ props:
       description: >-
         What this screen is. Rendered as the region's h1 on up to two lines; a
         longer title is clamped and shows in full on hover.
+    editing:
+      type: boolean
+      title: Editing the title
+      description: >-
+        With a filled `heading` slot holding a labelled title field: the field
+        runs across the header's width and the heading sets its label at
+        item-title size instead of the page title's (BAKERS-520).
+      default: false
     description:
       type: string
       title: Sub-line

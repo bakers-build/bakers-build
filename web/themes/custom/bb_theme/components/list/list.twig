@@ -136,10 +136,20 @@
             their own order: the group wraps as a whole when the line is full,
             so no action is left behind at the start of the next line. #}
         {% set actions = not cards and not plain ? item.cells|filter(c => c and c.kind|default('') == 'action') : {} %}
-        {% set single = plain and item.cells|keys|length == 2 %}
+        {#- BAKERS-520: `label_width: auto` lets the label take its own width (at
+            least 40px) and keeps a THIRD cell as a trailing value at the right
+            edge, the middle value cut to one line between them (related tickets:
+            id, title, state). `value_weight: regular` drops the medium weight of
+            text values, for prose rows such as acceptance criteria. A faint
+            value is never medium. -#}
+        {% set auto_label = plain and label_width|default('fixed') == 'auto' %}
+        {% set cell_count = item.cells|keys|length %}
+        {% set single = plain and (cell_count == 2 or (auto_label and cell_count == 3)) %}
+        {% set medium = value_weight|default('medium') != 'regular' %}
         {% for key, c in item.cells %}
-          {% set fits = single and not loop.first and c and c.kind|default('text') in ['text', 'mono', 'link', 'picker', 'rendered'] %}
-          {% if c and actions[key] is not defined %}<span class="min-w-0 {{ not plain ? 'md:whitespace-nowrap max-md:wrap-anywhere' : (loop.first ? 'whitespace-nowrap w-list-plain-label-width shrink-0 self-start leading-6' : (fits ? 'flex-1 wrap-anywhere' : 'wrap-anywhere')) ~ (plain and not loop.first and c.kind|default('text') == 'text' ? ' font-medium' : '') }}" data-cell="{{ key }}">
+          {% set trailing = auto_label and cell_count == 3 and loop.last %}
+          {% set fits = single and not loop.first and not trailing and c and c.kind|default('text') in ['text', 'mono', 'link', 'picker', 'rendered'] %}
+          {% if c and actions[key] is not defined %}<span class="min-w-0 {{ not plain ? 'md:whitespace-nowrap max-md:wrap-anywhere' : (loop.first ? 'whitespace-nowrap ' ~ (auto_label ? 'min-w-10' : 'w-list-plain-label-width') ~ ' shrink-0 self-start leading-6' : (trailing ? 'ml-auto shrink-0 whitespace-nowrap' : (fits ? 'flex-1 wrap-anywhere' : 'wrap-anywhere'))) ~ (plain and medium and not loop.first and c.kind|default('text') == 'text' and c.emphasis|default('default') != 'faint' ? ' font-medium' : '') }}" data-cell="{{ key }}">
             {%- if fits and c.kind|default('text') != 'picker' -%}
               {#- The inset keeps a link's focus ring inside the clip. The margin takes it back
                   on the left and vertically, inside the row; on the right it would reach past

@@ -46,7 +46,7 @@ final class Created extends ActivityKindBase {
     $workflow = (string) ($activity->get('workflow')->value ?? '');
     $about = implode(', ', array_filter([
       TypeWorkflows::ticketWorkflowOptions()[$workflow] ?? (string) preg_replace('/^bb_/', '', $workflow),
-      (string) ($activity->get('new_state')->value ?? ''),
+      $this->stateLabel($activity, 'new_state'),
     ]));
     return [new FeedMessage('created', 'created' . ($about !== '' ? ' (' . $about . ')' : ''))];
   }

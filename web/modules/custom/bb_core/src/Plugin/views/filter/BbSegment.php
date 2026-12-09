@@ -19,8 +19,9 @@ use Drupal\views\Plugin\views\query\Sql;
  * An exposed filter that renders a `bb_theme:segmented_control` of links in
  * place of a widget, beside an optional newest/oldest `bb_theme:action_menu`
  * for `bb_order`, like `bb_closed_rows`. The positions are configured, each a
- * set of field values, or, when none are, one per value the rows have. "All"
- * is the absence of the parameter and comes first.
+ * set of field values, or, when none are, one per value the rows have. A
+ * configured position without values takes every value the others do not
+ * name. "All" is the absence of the parameter and comes first.
  *
  * Each count is the rows the same display returns with every other filter
  * and the reader's access, so a count equals the rows its position lists.
@@ -85,18 +86,22 @@ final class BbSegment extends FilterPluginBase {
       '#props' => ['inset' => 'none', 'gap' => 'sm', 'columns' => 1, 'direction' => 'row'],
       '#slots' => [
         'content' => [
-          '#type' => 'component',
-          '#component' => 'bb_theme:segmented_control',
-          '#props' => [
-            'label' => (string) $this->options['label'],
-            'items' => $this->items(NULL),
+          'segments' => [
+            '#type' => 'component',
+            '#component' => 'bb_theme:segmented_control',
+            '#props' => [
+              'label' => (string) $this->options['label'],
+              'items' => $this->items(NULL),
+            ],
           ],
         ],
       ],
       '#cache' => ['contexts' => ['url.path', 'url.query_args']],
     ];
     if ($this->options['order_menu']) {
-      $form[$identifier]['#slots']['actions'] = $this->orderMenu();
+      // One toolbar row: the segments left, the labelled sort right.
+      $form[$identifier]['#props']['direction'] = 'split';
+      $form[$identifier]['#slots']['content']['order'] = $this->orderMenu();
     }
     $exposed = array_filter(
       $this->displayHandler->getHandlers('filter') + $this->displayHandler->getHandlers('sort'),
@@ -129,11 +134,20 @@ final class BbSegment extends FilterPluginBase {
     if (self::$counting) {
       return;
     }
-    $values = $this->positions([])[$this->active()]['values'] ?? NULL;
+    $positions = $this->positions([]);
+    $values = $positions[$this->active()]['values'] ?? NULL;
     if ($values === NULL || !$this->query instanceof Sql) {
       return;
     }
     $this->ensureMyTable();
+    if ($values === []) {
+      $named = self::named($positions);
+      if ($named === []) {
+        return;
+      }
+      $this->query->addWhere($this->options['group'], "$this->tableAlias.$this->realField", $named, 'NOT IN');
+      return;
+    }
     $this->query->addWhere($this->options['group'], "$this->tableAlias.$this->realField", $values, 'IN');
   }
 
@@ -168,7 +182,7 @@ final class BbSegment extends FilterPluginBase {
     finally {
       self::$counting = FALSE;
     }
-    $this->view->exposed_widgets[$identifier]['#slots']['content']['#props']['items'] = $this->items($tally);
+    $this->view->exposed_widgets[$identifier]['#slots']['content']['segments']['#props']['items'] = $this->items($tally);
   }
 
   /**
@@ -220,6 +234,20 @@ final class BbSegment extends FilterPluginBase {
   }
 
   /**
+   * The values the positions name, "All" aside.
+   *
+   * @param array<string, array{label: string, values: list<string>}> $positions
+   *   The positions.
+   *
+   * @return list<string>
+   *   The values.
+   */
+  private static function named(array $positions): array {
+    unset($positions['all']);
+    return array_values(array_unique(array_merge(...array_values(array_column($positions, 'values')))));
+  }
+
+  /**
    * The control's links, "All" first, with counts once they are known.
    *
    * @param array<string, int>|null $tally
@@ -232,6 +260,7 @@ final class BbSegment extends FilterPluginBase {
     $active = $this->active();
     $positions = ['all' => ['label' => (string) $this->t('All'), 'values' => array_keys($tally ?? [])]]
       + $this->positions($tally ?? []);
+    $named = self::named($positions);
     $items = [];
     foreach ($positions as $key => $position) {
       $item = [
@@ -240,7 +269,8 @@ final class BbSegment extends FilterPluginBase {
         'active' => (string) $key === $active,
       ];
       if ($tally !== NULL) {
-        $item['count'] = (int) array_sum(array_intersect_key($tally, array_flip($position['values'])));
+        $counted = $position['values'] === [] ? array_diff_key($tally, array_flip($named)) : array_intersect_key($tally, array_flip($position['values']));
+        $item['count'] = (int) array_sum($counted);
       }
       $items[] = $item;
     }
@@ -256,11 +286,13 @@ final class BbSegment extends FilterPluginBase {
   private function orderMenu(): array {
     $newest = (string) new TranslatableMarkup('Newest first');
     $oldest = (string) new TranslatableMarkup('Oldest first');
+    $label = BbOrder::oldestFirst($this->view->getRequest()->query->get(BbOrder::PARAMETER)) ? $oldest : $newest;
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:action_menu',
       '#props' => [
-        'label' => BbOrder::oldestFirst($this->view->getRequest()->query->get(BbOrder::PARAMETER)) ? $oldest : $newest,
+        'label' => $label,
+        'trigger_label' => $label,
         'items' => [
           ['label' => $newest, 'url' => $this->url([BbOrder::PARAMETER => NULL])],
           ['label' => $oldest, 'url' => $this->url([BbOrder::PARAMETER => 'oldest'])],

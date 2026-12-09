@@ -36,7 +36,20 @@
     no rich body; every other feed keeps the full entry below. Below `md` the
     row wraps and the who column may shrink and the what column wrap, so the
     row fits a phone instead of widening the page; the order stays (BAKERS-57). -#}
-{% if compact|default(false) %}
+{#- THE DOT MARKER (BAKERS-520): a compact activity row as one sentence -
+    a neutral dot, then "<Actor> <statement> <ticket> <detail>", then when. -#}
+{% if compact|default(false) and marker|default('avatar') == 'dot' %}
+<article{{ (attributes ?: create_attribute()).addClass(['event', 'flex', 'items-center', 'gap-stack', 'min-h-10', 'min-w-0']) }}>
+  <span class="shrink-0 size-2 rounded-full bg-state-offline" aria-hidden="true"></span>
+  <p class="flex-1 min-w-0 text-body text-text-light">
+    <span class="text-body-strong text-text">{{ author_name }}</span> {{ statement }}
+    {%- if subject_url %} <a class="font-mono text-data text-link no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ subject_url }}">{{ subject_label }}</a>
+    {%- elseif subject_label %} <span class="font-mono text-data">{{ subject_label }}</span>{% endif %}
+    {%- if detail %} <span class="text-text">{{ detail }}</span>{% endif %}
+  </p>
+  {% if timestamp %}{{ include('bb_theme:time', { label: timestamp, datetime: datetime|default(''), title: timestamp_title|default(''), attributes: create_attribute({ class: ['shrink-0', 'text-meta', 'text-text-light'] }) }, with_context = false) }}{% endif %}
+</article>
+{% elseif compact|default(false) %}
 <article{{ (attributes ?: create_attribute()).addClass(['event', 'flex', 'items-center', 'gap-stack', 'max-md:flex-wrap', 'min-h-9', 'min-w-0', 'border-b', 'border-border-2']) }}>
   <span class="flex md:w-55 max-md:max-w-full shrink-0 items-center gap-inline min-w-0">
     {{- include('bb_theme:person', { variant: 'compact', initials: author_initials, color: author_color|default(role == 'agent' ? 'running' : 'lease'), size: 'sm' }, with_context = false) -}}
@@ -62,8 +75,9 @@
   <div class="flex-1 min-w-0 flex flex-col gap-inline-xs{{ lead_inline|default(false) ? ' lg:flex-row lg:items-baseline lg:gap-inline' : '' }}">
     <div class="flex items-center gap-inline flex-wrap{{ lead_inline|default(false) ? ' lg:shrink-0' : '' }}">
       <span class="text-body-strong text-text">{{ author_name }}</span>
-      {% if role %}{{ include('bb_theme:badge', { label: role, tone: 'neutral' }, with_context = false) }}{% endif %}
-      {% if typed and plain %}{{ include('bb_theme:badge', { label: tag|capitalize, tone: 'neutral', outlined: true }, with_context = false) }}{% elseif typed %}<span class="text-eyebrow uppercase {{ accent_map[tag]|default('text-text-light') }}">{{ tag }}</span>{% endif %}
+      {#- Plain (BAKERS-520): no role chip, the kind alone as an outlined pill. -#}
+      {% if role and not plain %}{{ include('bb_theme:badge', { label: role, tone: 'neutral' }, with_context = false) }}{% endif %}
+      {% if typed and plain %}{{ include('bb_theme:badge', { label: tag|capitalize, tone: 'neutral', size: 'lg', outlined: true }, with_context = false) }}{% elseif typed %}<span class="text-eyebrow uppercase {{ accent_map[tag]|default('text-text-light') }}">{{ tag }}</span>{% endif %}
       {% if not lead_inline|default(false) and not plain %}<span class="flex-1"></span>{% endif %}
       {% if timestamp %}{{ include('bb_theme:time', { label: timestamp, datetime: datetime|default(''), title: timestamp_title|default(''), attributes: create_attribute({ class: ['text-meta', 'text-text-faint'] }) }, with_context = false) }}{% endif %}
     </div>

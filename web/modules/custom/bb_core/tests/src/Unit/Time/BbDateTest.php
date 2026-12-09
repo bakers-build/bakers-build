@@ -122,6 +122,30 @@ final class BbDateTest extends UnitTestCase {
   }
 
   /**
+   * Effort reads "4 h", "4 h 30 min" or "45 min".
+   */
+  #[DataProvider('efforts')]
+  public function testEffort(int $seconds, string $expected): void {
+    self::assertSame($expected, $this->bakersDate()->effort($seconds));
+  }
+
+  /**
+   * Effort boundaries.
+   *
+   * @return array<string, array{int, string}>
+   *   Seconds and expected label.
+   */
+  public static function efforts(): array {
+    return [
+      'negative' => [-5, '0 min'],
+      'minutes' => [2700, '45 min'],
+      'whole hours' => [14400, '4 h'],
+      'hours and minutes' => [16200, '4 h 30 min'],
+      'seconds drop' => [3659, '1 h'],
+    ];
+  }
+
+  /**
    * Formatter under test: a UTC date formatter and a stubbed translator.
    */
   private function bakersDate(): BbDate {

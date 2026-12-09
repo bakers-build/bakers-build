@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\bb_core\Time\BbDate;
 use Drupal\Core\Database\Database;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -12,6 +13,9 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Run\RunSummary;
 use Drupal\bb_core\Run\TicketRunSummary;
 use Drupal\user\UserInterface;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\bb_core\Plugin\UiPatterns\Source\BbTicketResultSource;
+use Drupal\ui_patterns\SourcePluginBase;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -33,7 +37,7 @@ final class TicketRunSummaryTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'field', 'file', 'image', 'og', 'bb_core', 'state_machine',
-    'entity', 'user', 'options', 'text', 'link', 'filter',
+    'entity', 'user', 'options', 'text', 'link', 'filter', 'ui_patterns',
   ];
 
   /**
@@ -42,7 +46,7 @@ final class TicketRunSummaryTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     foreach ([
-      'bb_workspace', 'bb_group', 'bb_project', 'bb_ticket', 'bb_run',
+      'bb_workspace', 'bb_group', 'bb_project', 'bb_ticket', 'bb_run', 'bb_term',
       'bb_conductor', 'bb_team', 'file', 'user', 'og_membership',
     ] as $type) {
       $this->installEntitySchema($type);
@@ -52,6 +56,56 @@ final class TicketRunSummaryTest extends KernelTestBase {
     // Each fixture ticket sits in its own workspace; `administer bakers`
     // reads across them without a membership in each.
     $this->setUpCurrentUser(['name' => 'run-reader'], ['administer bakers']);
+  }
+
+  /**
+   * The header reads the newest run alone: a running one with its duration.
+   */
+  public function testLatestReadsTheRunningRunWithItsDuration(): void {
+    $now = $this->now();
+    $ticket = $this->ticketWithRun('done', $now - 7200);
+    $this->addRun($ticket, 'running', $now - 720);
+
+    $latest = $this->summaryOf($ticket)->buildLatest($this->container->get(BbDate::class), $now);
+    self::assertSame('Run running', $latest['#props']['label']);
+    self::assertSame('12 min', $latest['#props']['suffix']);
+    self::assertSame(60, $latest['#cache']['max-age']);
+
+    $this->addRun($ticket, 'failed', $now - 60);
+    $latest = $this->summaryOf($ticket)->buildLatest($this->container->get(BbDate::class), $now);
+    self::assertSame('Run failed', $latest['#props']['label']);
+    self::assertSame('1 minute ago', $latest['#props']['suffix']);
+  }
+
+  /**
+   * A closed ticket's Result counts its runs, failures, time and tokens.
+   */
+  public function testResultOfClosedTicket(): void {
+    $now = $this->now();
+    $ticket = $this->ticketWithRun('done', $now - 7200);
+    $this->addRun($ticket, 'failed', $now - 3600);
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_run');
+    foreach ($storage->loadMultiple() as $run) {
+      self::assertInstanceOf(ContentEntityInterface::class, $run);
+      $run->set('tokens', 800000)->set('duration_s', 3600)->save();
+    }
+    $definition = $this->container->get('plugin.manager.ui_patterns_prop_type')->getDefinition('slot')['schema'];
+    $source = $this->container->get('plugin.manager.ui_patterns_source')
+      ->createInstance('bb_ticket_result', SourcePluginBase::buildConfiguration('content', $definition, [], []));
+    self::assertInstanceOf(BbTicketResultSource::class, $source);
+    $source->setContextValue('entity', $ticket);
+    self::assertSame([], $source->getPropValue(), 'An open ticket has no Result.');
+
+    // Spent is bb_track's computed field, absent here.
+    // The fixture's ticket has no workflow that closes it on done.
+    $ticket->set('closed', TRUE)->set('time_estimate', 14400)->save();
+    self::assertTrue($ticket->isClosed());
+    $source->setContextValue('entity', $ticket);
+    $tiles = array_column($source->getPropValue()['#slots']['content'][0]['#slots']['content'], '#props');
+    self::assertSame(['2', '1.6 M', '—'], [$tiles[0]['value'], $tiles[1]['value'], $tiles[2]['value']]);
+    self::assertSame('1 failed · 2 h', $tiles[0]['detail']);
+    self::assertSame('of 4 h estimate', $tiles[2]['detail']);
+    self::assertSame(['', '', ''], array_column($tiles, 'source'), 'No tile prints a field path.');
   }
 
   /**

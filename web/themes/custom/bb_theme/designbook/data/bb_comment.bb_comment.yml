@@ -1,5 +1,6 @@
 - id: '1'
   created: '2026-06-02T09:00:00+00:00'
+  created_formatted: 2 days ago
   changed: '2026-06-02T09:00:00+00:00'
   ticket_id: '1'
   author: '1'
