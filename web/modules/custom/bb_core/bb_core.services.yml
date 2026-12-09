@@ -275,7 +275,7 @@ services:
       - { name: event_subscriber }
   bb_core.workspace_read_scope:
     class: Drupal\bb_core\Access\BbWorkspaceReadScope
-    arguments: ['@?og.membership_manager', '@entity_type.manager', '@bb_core.membership_resolution_guard']
+    arguments: ['@?og.membership_manager', '@entity_type.manager', '@bb_core.membership_resolution_guard', '@module_handler']
   Drupal\bb_core\Access\BbWorkspaceReadScopeInterface:
     alias: bb_core.workspace_read_scope
   bb_core.ticket_search_resolver:
