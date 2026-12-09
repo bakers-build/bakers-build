@@ -46,7 +46,7 @@ function ticketTitled(page: Page, title: string): { id: string; path: string; id
 /** Opens the collapsed Billing block of the inspector, a native details element. */
 async function openBilling(page: Page): Promise<void> {
   const block = page.locator('[data-canvas-region="inspector"] details').filter({
-    has: page.locator('summary', { hasText: /^\s*Billing\s*$/ }),
+    has: page.locator('summary', { hasText: /^\s*Billing\b/ }),
   });
   if (!(await block.evaluate((details) => (details as HTMLDetailsElement).open))) {
     await block.locator('summary').click();

@@ -1,0 +1,31 @@
+component: bb_theme:option_picker
+name: Empty (None)
+variant: empty_none
+props:
+  label: Priority
+  aria_label: Change priority. Nothing is set.
+  open: true
+  name: priority
+  id: empty-none-priority
+slots:
+  options:
+    - type: component
+      component: bb_theme:option_list
+      props:
+        name: priority
+        multiple: false
+        clearable: true
+        clear_label: No priority
+        options:
+          - value: p1
+            label: P1
+            description: Urgent
+            selected: false
+          - value: p2
+            label: P2
+            description: Normal
+            selected: false
+          - value: p3
+            label: P3
+            description: Low
+            selected: false

@@ -1,0 +1,11 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_ticket.inline
+label: Inline
+description: null
+targetEntityType: bb_ticket
+cache: true
+

@@ -13,27 +13,31 @@
    `role="button"` is rendered here: the library's md-* subclasses override
    connectedCallback without calling the base one that would set it.
 #}
-{% set buttons = [
-  { tag: 'md-header', label: 'Heading', icon: 'heading' },
-  { tag: 'md-bold', label: 'Bold', icon: 'bold' },
-  { tag: 'md-italic', label: 'Italic', icon: 'italic' },
-  { tag: 'md-code', label: 'Code', icon: 'code' },
-  { tag: 'md-link', label: 'Link', icon: 'link' },
-  { tag: 'md-unordered-list', label: 'Bullet list', icon: 'list' },
-  { tag: 'md-ordered-list', label: 'Numbered list', icon: 'list-ordered' },
+{#- BAKERS-520: the buttons in the design's groups — block format | inline marks |
+    lists | link and code — with a hairline between groups, on the input surface,
+    and a footer that switches to plain text editing (hides the toolbar; the
+    value is Markdown either way). The footer needs Alpine, so it is x-cloak'ed. -#}
+{% set groups = [
+  [{ tag: 'md-header', label: 'Heading', icon: 'heading' }],
+  [{ tag: 'md-bold', label: 'Bold', icon: 'bold' }, { tag: 'md-italic', label: 'Italic', icon: 'italic' }],
+  [{ tag: 'md-unordered-list', label: 'Bullet list', icon: 'list' }, { tag: 'md-ordered-list', label: 'Numbered list', icon: 'list-ordered' }],
+  [{ tag: 'md-link', label: 'Link', icon: 'link' }, { tag: 'md-code', label: 'Code', icon: 'code' }],
 ] %}
-<div class="form-rich-text flex w-full min-w-0 flex-col bg-app border border-control-border rounded-sm focus-within:border-primary has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring">
+<div x-data="{ plain: false }" class="form-rich-text flex w-full min-w-0 flex-col bg-input border border-control-border rounded-md focus-within:border-primary has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus-ring">
   {%- if not disabled %}
-  <markdown-toolbar for="{{ id }}" role="toolbar" aria-label="Text formatting" class="flex flex-wrap gap-0.5 px-1.5 py-inline-xs border-b border-border-2 [&:not(:defined)]:hidden">
+  <markdown-toolbar for="{{ id }}" role="toolbar" aria-label="Text formatting" x-show="!plain" class="flex flex-wrap items-center gap-0.5 px-1.5 py-inline-xs border-b border-border-2 [&:not(:defined)]:hidden">
+    {%- for buttons in groups %}
+    {%- if not loop.first %}<span class="mx-inline-xs h-4 w-px bg-border" aria-hidden="true"></span>{% endif %}
     {%- for button in buttons %}
     <{{ button.tag }}{% if button.tag == 'md-header' %} level="2"{% endif %} role="button" aria-label="{{ button.label }}" title="{{ button.label }}" class="inline-flex size-7 items-center justify-center rounded-sm text-text-light cursor-pointer hover:bg-surface-3 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
       {{- include('bb_theme:icon', { name: button.icon, size: 'sm' }, with_context = false) -}}
     </{{ button.tag }}>
     {%- endfor %}
+    {%- endfor %}
   </markdown-toolbar>
   {%- endif %}
   <textarea{{ (attributes ?: create_attribute()).addClass([
-      'input', 'w-full', 'px-2.5', 'py-inline', 'bg-transparent', 'resize-y',
+      'input', 'w-full', 'px-stack', 'py-stack', 'bg-transparent', 'resize-y',
       'text-text', 'text-body', 'focus:outline-none',
     ]) }} id="{{ id }}"
     {%- if name %} name="{{ name }}"{% endif %}
@@ -42,4 +46,9 @@
     {%- if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}
     {%- if required %} required{% endif %}
     {%- if disabled %} disabled{% endif %}>{{- value -}}</textarea>
+  {%- if not disabled %}
+  <div x-cloak class="flex px-stack py-inline-xs border-t border-border-2">
+    <button type="button" @click="plain = !plain" :aria-pressed="plain ? 'true' : 'false'" aria-pressed="false" class="p-0 bg-transparent border-0 text-meta text-text-light cursor-pointer hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" x-text="plain ? 'Switch to formatted editing' : 'Switch to plain text editing'">Switch to plain text editing</button>
+  </div>
+  {%- endif %}
 </div>

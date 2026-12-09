@@ -1,0 +1,11 @@
+uuid: a7570e26-b7b9-4c25-a2d6-6a74fff8ac3e
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_ticket.inline
+label: Inline
+description: null
+targetEntityType: bb_ticket
+cache: true

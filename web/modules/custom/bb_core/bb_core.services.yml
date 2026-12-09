@@ -169,6 +169,11 @@ services:
     arguments: ['@entity_type.manager', '@logger.channel.bb_core', '@datetime.time', '@bb_core.conductor_owner_access']
   Drupal\bb_core\Conductor\ConductorDeactivationReassigner:
     alias: bb_core.conductor_deactivation_reassigner
+  bb_core.machine_removal_guard:
+    class: Drupal\bb_core\Conductor\MachineRemovalGuard
+    arguments: ['@entity_type.manager', '@datetime.time']
+  Drupal\bb_core\Conductor\MachineRemovalGuard:
+    alias: bb_core.machine_removal_guard
   bb_core.conductor_owner_access:
     class: Drupal\bb_core\Conductor\ConductorOwnerAccess
     arguments: ['@entity_type.manager', '@bb_core.workspace_read_scope', '@bb_core.rank_capability', '@bb_core.workspace_resolver']

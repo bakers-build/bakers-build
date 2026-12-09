@@ -1,0 +1,9 @@
+component: bb_theme:form_input
+name: Search (large)
+props:
+  type: search
+  id: story-search-title
+  name: title
+  size: lg
+  icon: search
+  placeholder: Search tickets

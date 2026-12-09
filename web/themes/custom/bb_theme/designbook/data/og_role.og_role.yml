@@ -88,6 +88,7 @@
     - update any bb_environment
     - update any bb_group
     - update any bb_team
+    - delete own bb_machine
     - update own bb_machine
     - update any bb_term
     - update any bb_ticket

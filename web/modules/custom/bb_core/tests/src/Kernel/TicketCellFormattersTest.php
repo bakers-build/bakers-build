@@ -170,6 +170,15 @@ final class TicketCellFormattersTest extends KernelTestBase {
   }
 
   /**
+   * The meta line reads "ID · created … ago by Name" and carries no runs chip.
+   */
+  public function testTheTicketMetaLineNamesAgeAndCreatorWithoutRuns(): void {
+    $html = $this->cell($this->ticket(['owner_user_id' => $this->reader->id()]), 'title', 'bb_ticket_cell');
+    self::assertMatchesRegularExpression('/· created .+ ago by ' . preg_quote((string) $this->reader->getDisplayName(), '/') . '/', $html);
+    self::assertStringNotContainsString('data-component-id="bb_theme:badge"', $html);
+  }
+
+  /**
    * A creator renders as a person; a vanished creator renders nothing.
    */
   public function testTheCreatorRendersAndItsAbsenceRendersNothing(): void {
@@ -316,6 +325,18 @@ final class TicketCellFormattersTest extends KernelTestBase {
     self::assertStringContainsString('cw-framework', $html);
     self::assertStringNotContainsString('state-lease-tint', $html);
     self::assertStringNotContainsString('#lock', $html);
+  }
+
+  /**
+   * A runner that needs action shows its status after the name in red.
+   */
+  public function testTheRunnerLineNamesRunnerProblemsInRed(): void {
+    $html = $this->cell($this->ticket([
+      'conductor_id' => $this->conductor()->id(),
+    ]), 'conductor_id', 'bb_ticket_conductor_cell');
+    self::assertMatchesRegularExpression('/font-mono[^"]*"[^>]*>\s*cw-framework/', $html);
+    // The fixture's runner has no access, which outranks the health reason.
+    self::assertMatchesRegularExpression('/>·<\/span>\s*<span[^>]*text-run-attention[^>]*>runner has no access</', $html);
   }
 
   /**

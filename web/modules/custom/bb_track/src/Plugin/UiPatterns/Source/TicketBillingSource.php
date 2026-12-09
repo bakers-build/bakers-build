@@ -7,6 +7,7 @@ namespace Drupal\bb_track\Plugin\UiPatterns\Source;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBuilderInterface;
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -29,7 +30,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'bb_track_ticket_billing',
   label: new TranslatableMarkup('[bakers.build] Ticket billing account'),
   description: new TranslatableMarkup('The billing account a ticket books to, editable by project editors.'),
-  prop_types: ['slot'],
+  prop_types: ['slot', 'string'],
   context_definitions: [
     'entity' => new EntityContextDefinition('entity:bb_ticket', label: new TranslatableMarkup('Ticket'), required: TRUE),
   ],
@@ -71,6 +72,20 @@ final class TicketBillingSource extends SourcePluginBase implements ContainerFac
   /**
    * {@inheritdoc}
    */
+  public function settingsForm(array $form, FormStateInterface $form_state): array {
+    // The summary feeds the collapsed Billing group's header.
+    $form['part'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Part'),
+      '#options' => ['row' => $this->t('Row'), 'summary' => $this->t('Summary')],
+      '#default_value' => $this->getSetting('part') ?? 'row',
+    ];
+    return $form;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getPropValue(): mixed {
     try {
       $ticket = $this->getContextValue('entity');
@@ -80,6 +95,15 @@ final class TicketBillingSource extends SourcePluginBase implements ContainerFac
     }
     if (!$ticket instanceof BbTicketInterface || $ticket->isNew() || !$ticket->get('project_id')->entity) {
       return [];
+    }
+    if (($this->getSetting('part') ?? 'row') === 'summary') {
+      // A string prop; the sibling row part carries the cacheability.
+      try {
+        return TicketAccountForm::summary($ticket, $this->assignments, $this->entityTypes->getStorage('bb_ticket'));
+      }
+      catch (\DomainException) {
+        return '';
+      }
     }
     // The picker exactly when its route would accept the post.
     $access = TicketAccountAccess::link($ticket, $this->viewer);

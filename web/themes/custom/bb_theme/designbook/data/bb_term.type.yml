@@ -1,23 +1,23 @@
 - id: '4'
-  name: feature
+  name: Feature
   description: New or changed behaviour.
   weight: 0
   __designbook:
     section: bb_ticket
 - id: '5'
-  name: bug
+  name: Bug
   description: Defect fix restoring expected behaviour.
   weight: 1
   __designbook:
     section: bb_ticket
 - id: '6'
-  name: chore
+  name: Chore
   description: Maintenance with no behaviour change.
   weight: 2
   __designbook:
     section: bb_ticket
 - id: '7'
-  name: epic
+  name: Epic
   description: Groups child tickets; the project overview lists epics.
   weight: 3
   __designbook:

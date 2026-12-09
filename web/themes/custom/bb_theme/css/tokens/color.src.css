@@ -29,6 +29,8 @@
   --color-state-unassigned: #C8432F;
   --color-state-attention: var(--color-butter);
   --color-state-running: #718F39;
+  --color-run-running: #1FA94B;
+  --color-run-attention: #E5383B;
   --color-state-lease: var(--color-crust);
   --color-state-offline: var(--color-muted);
   --color-type-feature: #718F39;

@@ -1,0 +1,7 @@
+component: bb_theme:badge
+name: Outline
+props:
+  label: Failed
+  tone: wait
+  dot: true
+  appearance: outline

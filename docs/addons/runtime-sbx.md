@@ -11,6 +11,8 @@
   use: '@bakers-build/addon-runtime-sbx',
   // A Drupal setup needs these hosts beyond the sbx policy preset.
   with: { allowHosts: ['ftp.drupal.org', 'packages.drupal.org', 'git.drupalcode.org', 'registry.npmjs.org'] },
+  // Optional: sbx mixin kits instead of, or on top of, a template image.
+  // with: { kits: ['docker.io/sbx/playwright', '/srv/sbx-kits/ddev'], kitArgs: { version: '1.61' } },
 }
 ```
 
@@ -36,10 +38,12 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 ## How it works
 
 - **Per ticket:** the first run creates the sandbox with `sbx create --clone` from the `claude` kit,
-  or from `image` (`sbx create -t`). Later runs reuse it; removing the ticket's worktree removes it.
-- **Nothing is installed:** DDEV, Node and the rest come from `image` or the project's own
+  or from `image` (`sbx create -t`), plus `kits`. Later runs reuse it unchanged; `sbx rm <name>`
+  lets the next run recreate it with new options. Removing the ticket's worktree removes it.
+- **Nothing is installed:** DDEV, Node and the rest come from `image`, `kits` or the project's own
   provisioning (`provision_up`).
-- **Setup failures:** the runner holds the ticket for 5 minutes.
+- **Setup failures:** the runner holds the ticket 5 minutes with sbx's error, kit builds
+  included.
 - **Runs:** the agent starts with `sbx exec` in the ticket's worktree inside, at the host's branch
   tip, fetched from its read-only `origin`; uncommitted work does not carry over.
 - **Provisioning:** `provision_up` and `provision_exec` run inside the sandbox.
@@ -59,5 +63,5 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 - `bakers ports up` cannot see its services; publish them with `sbx ports <sandbox> --publish 443`.
 - After a runner restart, provisioning runs on the host until the ticket's next run.
 
-Unverified: the commit transfer back and `forge_push`, the `origin` fetch inside, `-t` with
-`--clone`, and macOS.
+Unverified: the commit transfer back and `forge_push`, the `origin` fetch inside, `-t` and
+`--kit` with `--clone`, and macOS.

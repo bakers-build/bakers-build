@@ -4,5 +4,6 @@ props:
   label: Run running
   tone: running
   dot: true
+  run: true
   plain: true
   suffix: 12 min

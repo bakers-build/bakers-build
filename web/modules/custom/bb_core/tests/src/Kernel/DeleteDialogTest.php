@@ -113,7 +113,8 @@ final class DeleteDialogTest extends KernelTestBase {
       'bb_run' => FALSE,
       'bb_workspace' => TRUE,
       'bb_conductor' => FALSE,
-      'bb_machine' => FALSE,
+      // Its runner has runs and tickets: disabled, never deleted.
+      'bb_machine' => TRUE,
     ] as $type => $blocked) {
       $cases[$type] = [$type, $blocked];
     }

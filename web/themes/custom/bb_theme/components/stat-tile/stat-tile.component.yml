@@ -144,6 +144,14 @@ props:
         `132,768,940 tokens per closed ticket — Run tokens ÷ closed tickets`.
         Shown when the value is hovered or focused, dismissed with Escape; the
         value becomes focusable when set.
+    grouped:
+      type: boolean
+      title: Tile of a band
+      description: >-
+        Drops the tile's own surface, border and radius, for a tile inside a
+        band that draws one border and the dividers between its tiles (zone
+        `direction: band`).
+      default: false
     url:
       type: string
       title: Link

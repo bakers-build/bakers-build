@@ -17,15 +17,14 @@ describe('ticket detail placement', () => {
   it('reads the web page the TUI mirrors', () => {
     // Known-good inventory at the time of writing; a web change shows up as a
     // drift below, this only proves the parser reads the right nodes.
-    expect(web.canvas).toEqual(['Description', 'Runs', 'Documents']);
-    expect(web.inspector).toEqual(['Reviews', 'Properties', 'Code', 'Billing']);
-    expect(web.documents).toEqual([
-      'Summary',
-      'Acceptance',
-      'Spec',
-      'Plan',
-      'Test plan',
+    expect(web.canvas).toEqual([
+      'Description',
+      'Acceptance criteria',
+      'Runs',
+      'Documents',
     ]);
+    expect(web.inspector).toEqual(['Reviews', 'Properties', 'Code', 'Billing']);
+    expect(web.documents).toEqual(['Spec', 'Plan', 'Test plan', 'Review']);
     expect(web.properties?.slice(0, 3)).toEqual([
       'assignee_user_id',
       'reviewers',
