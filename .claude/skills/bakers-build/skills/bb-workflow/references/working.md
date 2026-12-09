@@ -53,9 +53,9 @@ Commit/push/resolve MR under [delivery](delivery.md), preserving blockers in rec
 
 ## outtake
 
-Issue required test_as logins via project hint. Via [ticket writes](ticket-writes.md) publish
-testing_instruction for a tester: what changed, steps, one login entry point per test_as persona,
-running preview's entry point. Then coding:
+Issue required test_as logins via project hint. Via [ticket writes](ticket-writes.md), only once deliver succeeded (an MR exists), publish
+testing_instruction for a tester, in Markdown: what changed, steps, one login entry point per test_as
+persona, the preview's entry point if one runs; omit missing items, never invent them. Then coding:
 confirmed scope IDs, base/head, MR, per-AC evidence/logins. Render [outtake](outtake.md), publish
 identical summary and print, also when blocked or restricted to working.
 

@@ -21,7 +21,7 @@ Handoffs carry `### Gates` ([record](gates.md#record)).
 | acceptance | verification: AC refs, additions/changes | 3072 |
 | summary | human: outcome/problems/next | 3072 |
 | retro | human: rating/reason/causes/evidence | 3072 |
-| comment/other | named reader: question/decision/fact | 8192 |
+| comment/other | named reader: question/decision/fact; tester: test steps | 8192 |
 | description | requester/qualification: problem/want/scope | 6144 |
 
 Evidence: **command, one-line observation, immutable commit**; failures add excerpt.

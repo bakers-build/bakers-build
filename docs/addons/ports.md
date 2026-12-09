@@ -21,7 +21,7 @@ The `bakers ports` commands ship with the CLI. The addon entry adds the **Share 
 
    It may also go in the project's `.bakers/project.config.js`; with both, a machine setting replaces the project's setting of the same name as a whole, `transport` included, and only `services` merge by key ([merge rules](/addons/ports-services#options)). This merge is deprecated and warns at every load. Restart the runner after a change.
 
-The runner registers the addon; a **Share tunnels** message then appears below **Reviews** and on the **Testing** tab of every ticket it works, also in `bakers ui`. Anyone who may read the ticket may send it.
+The runner registers the addon; a **Share tunnels** message then appears directly below **Reviews** and on the **Testing** tab of every ticket it works, also in `bakers ui`. Anyone who may read the ticket may send it.
 
 ## Options
 
