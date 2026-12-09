@@ -5,6 +5,7 @@
 import type { ConductorLogger } from '@bakers-build/core';
 import type { ConductorFileConfig } from '../types.js';
 import type { AgentRuntimeInfo, BbAgent, RunBind } from './agent.js';
+import type { SandboxPreflight } from './sandbox-preflight.js';
 
 /** The run a launch belongs to. */
 export interface RuntimeRun {
@@ -78,6 +79,8 @@ export interface RuntimePlugin {
     id: string;
     installCommand?: string;
   }): string | undefined;
+  /** Whether runs can start on this machine; `bakers runner check` reports it. */
+  preflight?(): Promise<SandboxPreflight>;
   createRuntime(
     config: ConductorFileConfig,
     deps: { logger: ConductorLogger },

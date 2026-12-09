@@ -13,7 +13,7 @@ const branch = {
 export const FORGE_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
   forge_fetch: {
     description:
-      "Fetch the ticket's base_branch, its own branch and the named parent branches into refs/remotes/origin/*; read only. To integrate the target into the ticket branch call forge_update_branch.",
+      "Fetch the ticket's base_branch, its own branch and the named parent branches into refs/remotes/origin/*; read only. To integrate the target into the ticket branch call forge_update_branch. In a sandbox run the result holds sandbox_sync: run that git fetch inside before reading those refs.",
     input: {
       type: 'object',
       properties: {
@@ -32,7 +32,7 @@ export const FORGE_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
   },
   forge_push: {
     description:
-      "Push an owned branch's local head. Fast-forward only, unless force_with_lease: then the remote must still be at expected_sha (default: refs/remotes/origin/<branch>). Bare force does not exist.",
+      "Push an owned branch's local head. Fast-forward only, unless force_with_lease: then the remote must still be at expected_sha (default: refs/remotes/origin/<branch>). Bare force does not exist. In a sandbox run the result holds sandbox_sync: run that git fetch inside before reading origin refs.",
     input: {
       type: 'object',
       properties: {
