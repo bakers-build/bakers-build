@@ -31,6 +31,18 @@ final class AddonSlotsTest extends UnitTestCase {
   }
 
   /**
+   * Numeric-looking labels compare as strings, like the terminal UI.
+   */
+  public function testInSlotComparesLabelsAsStrings(): void {
+    $slot = AddonSlots::TESTING_SIDEBAR;
+    $addons = [
+      'nine' => $this->addon('nine', '9', [['slot' => $slot]]),
+      'ten' => $this->addon('ten', '10', [['slot' => $slot]]),
+    ];
+    self::assertSame(['ten', 'nine'], array_keys(AddonSlots::inSlot($addons, $slot)));
+  }
+
+  /**
    * Unknown names stay, a missing weight is 0 and the first duplicate wins.
    */
   public function testDeclaredNormalises(): void {

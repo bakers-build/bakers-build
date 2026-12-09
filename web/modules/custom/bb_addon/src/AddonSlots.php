@@ -53,7 +53,8 @@ final class AddonSlots {
         $members[] = [$weight, mb_strtolower($addon->label()), $addon];
       }
     }
-    usort($members, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+    // strcmp, not <=>: numeric-looking labels sort as strings, as in JS.
+    usort($members, static fn (array $a, array $b): int => ($a[0] <=> $b[0]) ?: strcmp($a[1], $b[1]));
     $sorted = [];
     foreach ($members as [, , $addon]) {
       $sorted[$addon->name()] = $addon;
