@@ -185,8 +185,10 @@ export const grokInstallCommand = [
   'apt-get update',
   'apt-get install -y --no-install-recommends curl',
   'curl -fsSL https://x.ai/cli/unified/install.sh | bash',
-  // The installer puts grok in root's home, which the run user cannot read.
-  'cp "$(find / -xdev -type f -name grok -perm -u+x 2>/dev/null | head -n 1)" /usr/local/bin/grok',
+  // The installer puts grok (a symlink needing ~/.grok/runtime) in root's home, unreadable to the run user.
+  'mv /root/.grok /opt/grok',
+  'chmod -R a+rX /opt/grok',
+  'ln -s /opt/grok/bin/grok /usr/local/bin/grok',
   'rm -rf /var/lib/apt/lists/*',
 ].join(' && ');
 
