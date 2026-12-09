@@ -43,11 +43,13 @@ export interface RunClone {
   /**
    * The Git remote of the run's sandbox (`sbx create --clone`), where the run
    * commits instead of {@link gitDir}: its tip is fetched from there first.
-   * Nothing is pushed there; the sandbox fetches hand-offs from its origin, the parent.
+   * Nothing is pushed there; the sandbox fetches hand-offs from {@link syncSource}.
    */
   sandboxRemote?: string;
   /** The parent ref a sandbox fetches its hand-off commit from. */
   sandboxSyncRef?: string;
+  /** The path or URL of the parent, as the sandbox reaches it, that it fetches from; absent: `origin`. */
+  syncSource?: string;
   /** Set when forge_update_branch changed protected paths the run cannot see: push refuses until a fresh clone. */
   restartPending?: string;
   /** The previous run's uncommitted changes to tracked files, stored as `stash@{0}` on its tip. */

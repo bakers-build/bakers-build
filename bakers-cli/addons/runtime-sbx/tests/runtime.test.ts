@@ -39,6 +39,7 @@ let calls: Array<{
 let sandboxes: Set<string>;
 let failCreate: boolean;
 let failCleanup: boolean;
+let noNode: boolean;
 let warnings: unknown[][];
 
 beforeEach(() => {
@@ -68,6 +69,7 @@ beforeEach(() => {
   sandboxes = new Set();
   failCreate = false;
   failCleanup = false;
+  noNode = false;
   warnings = [];
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -76,6 +78,8 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...opts });
   if (file === 'git') return { stdout: `${daemon}\n` };
   if (args[0] === 'ls') return { stdout: [...sandboxes].join('\n') };
+  if (noNode && args.at(-1) === 'command -v node')
+    throw new Error('sbx exec failed: exit status 1');
   if (args[0] === 'create' && failCreate)
     throw new Error('sbx create failed: error: unknown agent');
   if (failCleanup && ['mcp', 'secret'].includes(args[0] as string))
@@ -334,15 +338,20 @@ it('hands the run clone the sandbox remote and lets the sandbox fetch the ticket
   expect(() =>
     git(daemon, 'rev-parse', '--verify', '-q', 'refs/bakers/sync/head'),
   ).toThrow();
-  // The parent offers the tip; the sandbox fetches it from its read-only origin.
+  // The parent offers the tip; the sandbox fetches it from the parent's read-only mount,
+  // never from origin, which inside is the forge and unreachable.
   expect(git(parent, 'rev-parse', `refs/bakers/sync/${name}`)).toBe(
     record?.expected,
   );
+  expect(record?.syncSource).toBe('/run/sandbox/source');
   const sync = sbx('exec')[0]?.args as string[];
   expect(sync.join(' ')).toContain(
-    'fetch -q --no-tags origin "+$4:refs/bakers/sync/head"',
+    'fetch -q --no-tags "$5" "+$4:refs/bakers/sync/head"',
   );
-  expect(sync.at(-1)).toBe(`refs/bakers/sync/${name}`);
+  expect(sync.slice(-2)).toEqual([
+    `refs/bakers/sync/${name}`,
+    '/run/sandbox/source',
+  ]);
   await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
   expect(() =>
     git(parent, 'rev-parse', '--verify', '-q', `refs/bakers/sync/${name}`),
@@ -382,23 +391,39 @@ it('registers the tool server per run through the gateway and keeps the run toke
     TOKEN,
   );
 
-  calls = [];
-  await rt.cleanup(runOf('run-1'));
-  // The running gateway keeps a removed server loaded, so it is unloaded first.
-  const cleanup = [
-    ['mcp', 'unload', server, '--sandbox', name],
-    ['mcp', 'rm', '--force', server],
-    ['secret', 'rm', '--force', `mcp:${server}:token`],
+  await start(rt, 'run-2');
+  const cleanup = (s: string) => [
+    ['mcp', 'unload', s, '--sandbox', name],
+    ['mcp', 'rm', '--force', s],
+    ['secret', 'rm', '--force', `mcp:${s}:token`],
   ];
-  expect(calls.map((c) => c.args)).toEqual(cleanup);
+  calls = [];
+  // As the conductor calls it: the run's uuid and id, no ticket.
+  await rt.cleanup({ uuid: 'run-1', id: 1 });
+  // The running gateway keeps a removed server loaded, so it is unloaded first.
+  expect(calls.map((c) => c.args)).toEqual(cleanup(server));
+  expect(warnings).toHaveLength(0);
 
   // A failing call is logged, and the rest still runs.
   calls = [];
   failCleanup = true;
-  await rt.cleanup(runOf('run-1'));
-  expect(calls.map((c) => c.args)).toEqual(cleanup);
+  await rt.cleanup({ uuid: 'run-2', id: 2 });
+  expect(calls.map((c) => c.args)).toEqual(
+    cleanup(server.replace('run-1', 'run-2')),
+  );
   expect(warnings).toHaveLength(3);
   expect(JSON.stringify(warnings[0])).toContain('needs --force');
+});
+
+it('unloads nothing for a run whose tool server was never loaded', async () => {
+  const rt = runtime();
+  // No conductor token: the dispatch never reached `mcp load`.
+  await start(rt, 'run-1', 'claude', { env: { BAKERS_CONDUCTOR_TOKEN: '' } });
+  expect(sbx('mcp')).toHaveLength(0);
+  calls = [];
+  await rt.cleanup({ uuid: 'run-1', id: 1 });
+  expect(sbx('mcp').map((c) => c.args[1])).toEqual(['rm']);
+  expect(warnings).toHaveLength(0);
 });
 
 it('passes the model credential by name into the agent exec only', async () => {
@@ -507,4 +532,83 @@ it('refuses an agent without an sbx workload, naming the supported ones', async 
     /agent grok has no sbx workload; supported: claude, codex/,
   );
   expect(sbx('create')).toHaveLength(0);
+});
+
+it('reuses a sandbox created with the configured kits', async () => {
+  const kits = ['/srv/kits/ddev', '/srv/kits/node'];
+  await start(runtime({ kits }), 'run-1');
+  await start(runtime({ kits }), 'run-2');
+  expect(sbx('create')).toHaveLength(1);
+});
+
+it('refuses a sandbox whose kits differ from the configured ones, naming sbx rm', async () => {
+  await start(runtime({ kits: ['/srv/kits/ddev'] }), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const err = await start(
+    runtime({ kits: ['/srv/kits/ddev', '/srv/kits/node'] }),
+    'run-2',
+  ).catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain(`remove it with \`sbx rm ${name}\``);
+  expect(sbx('create')).toHaveLength(1);
+  expect(sbx('rm')).toHaveLength(0);
+});
+
+it('refuses a recorded sandbox without kits once kits are configured', async () => {
+  await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const file = join(root, 'cache', `${name}.json`);
+  const { kits: _, ...legacy } = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify(legacy));
+  const err = await start(runtime({ kits: ['/srv/kits/node'] }), 'run-2').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(/kits .*sbx rm/);
+});
+
+/** addon-claude's launch: claude-trust.mjs through the sandbox's `node`. */
+const nodeLaunch = { command: "node '/cli/claude-trust.mjs' && claude --go" };
+
+it('holds a run whose launch needs node when the sandbox has none, naming a Node kit and sbx rm', async () => {
+  noNode = true;
+  const rt = runtime();
+  const err = await start(rt, 'run-1', 'claude', nodeLaunch).catch(
+    (e: unknown) => e,
+  );
+  const name = [...sandboxes][0] as string;
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toBe(
+    `runtime-sbx: sandbox ${name} has no node, which the agent launch needs; add a Node kit to kits and remove it with \`sbx rm ${name}\``,
+  );
+  expect(sbx('mcp')).toHaveLength(0);
+});
+
+it('probes the sandbox for node once and wraps the launch when it has it', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1', 'claude', nodeLaunch);
+  await start(rt, 'run-2', 'claude', nodeLaunch);
+  const probes = sbx('exec').filter((c) => c.args.at(-1) === 'command -v node');
+  expect(probes.map((c) => c.args)).toEqual([
+    ['exec', [...sandboxes][0], 'sh', '-c', 'command -v node'],
+  ]);
+});
+
+it('does not probe for node when the launch does not run it', async () => {
+  noNode = true;
+  await start(runtime(), 'run-1');
+  expect(
+    sbx('exec').filter((c) => c.args.at(-1) === 'command -v node'),
+  ).toHaveLength(0);
+});
+
+it('does not probe a codex sandbox for node when the prompt names node', async () => {
+  noNode = true;
+  await start(runtime(), 'run-1', 'codex', {
+    ...codex(),
+    command: "codex exec 'fix node access'",
+  });
+  expect(
+    sbx('exec').filter((c) => c.args.at(-1) === 'command -v node'),
+  ).toHaveLength(0);
 });
