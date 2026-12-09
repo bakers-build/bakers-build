@@ -249,9 +249,9 @@ final class EntityDeleteRulesTest extends KernelTestBase {
   }
 
   /**
-   * A conductor and a machine are detached from what they served.
+   * A machine takes its conductors; a conductor is detached from its work.
    */
-  public function testConductorAndMachineDetach(): void {
+  public function testMachineCascadesConductorsWhichDetach(): void {
     $machine = $this->make('bb_machine', ['name' => 'M']);
     $conductor = $this->make('bb_conductor', ['label' => 'C', 'machine' => $machine->id()]);
     $ticket = $this->ticket(['conductor_id' => $conductor->id()]);
@@ -264,11 +264,7 @@ final class EntityDeleteRulesTest extends KernelTestBase {
     $template = $this->make('bb_ticket_template', ['name' => 'Tpl', 'conductor_id' => $conductor->id()]);
 
     $machine->delete();
-    $conductor = $this->reload($conductor);
-    $this->assertNotNull($conductor);
-    $this->assertTrue($conductor->get('machine')->isEmpty());
-
-    $conductor->delete();
+    $this->assertNull($this->reload($conductor));
     foreach ([$ticket, $run, $template] as $referencing) {
       $referencing = $this->reload($referencing);
       $this->assertNotNull($referencing);

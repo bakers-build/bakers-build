@@ -78,7 +78,7 @@ final class EntityEditAccessTest extends KernelTestBase {
   }
 
   /**
-   * A machine owner with a workspace rank may update; a peer may not.
+   * A machine owner with a workspace rank may update and delete; others not.
    */
   public function testMachineOwnerCanUpdatePeerCannot(): void {
     $home = $this->createWorkspaceChain('home');
@@ -97,7 +97,10 @@ final class EntityEditAccessTest extends KernelTestBase {
     self::assertFalse($machine->access('update', $peer), 'a peer must not update a machine they do not own');
     self::assertFalse($machine->access('update', $lead), 'an ordinary non-owning lead must not update another user\'s machine');
     self::assertFalse($machine->access('update', $foreignLead), 'a foreign lead must not update a machine in another workspace');
-    self::assertFalse($machine->access('delete', $owner), 'create/delete grants on machines stay unchanged');
+    self::assertTrue($machine->access('delete', $owner), 'the owner must delete their own machine');
+    self::assertFalse($machine->access('delete', $peer), 'a peer must not delete a machine they do not own');
+    self::assertFalse($machine->access('delete', $lead), 'a lead of the same workspace must not delete another user\'s machine');
+    self::assertFalse($machine->access('delete', $foreignLead), 'a foreign lead must not delete a machine in another workspace');
   }
 
   /**
@@ -116,6 +119,7 @@ final class EntityEditAccessTest extends KernelTestBase {
     $bareMachine = $this->createMachine($home['workspace'], (int) $bare->id());
     self::assertTrue($bareMachine->access('view', $bare), 'the owner may view without a rank');
     self::assertFalse($bareMachine->access('update', $bare), 'the owner may not update without the permission');
+    self::assertFalse($bareMachine->access('delete', $bare), 'the owner may not delete without the permission');
 
     $handler = $this->container->get('entity_type.manager')
       ->getAccessControlHandler('bb_machine');
@@ -123,6 +127,10 @@ final class EntityEditAccessTest extends KernelTestBase {
     self::assertFalse(
       $machine->access('update', $without),
       'an owner token without update own bb_machine must not PATCH',
+    );
+    self::assertFalse(
+      $machine->access('delete', $without),
+      'an owner token without delete own bb_machine must not delete',
     );
     $handler->resetCache();
     $with = $this->delegatedSessionAccount($owner, ['update own bb_machine']);
@@ -180,6 +188,8 @@ final class EntityEditAccessTest extends KernelTestBase {
     self::assertTrue($workspace->access('update', $workspaceOwner), 'the workspace owner keeps workspace update');
     self::assertFalse($machine->access('update', $workspaceOwner), 'the workspace owner does not update a machine they do not own');
     self::assertTrue($machine->access('update', $admin), 'instance admin keeps host authority');
+    self::assertFalse($machine->access('delete', $workspaceOwner), 'the workspace owner does not delete a machine they do not own');
+    self::assertTrue($machine->access('delete', $admin), 'instance admin keeps machine delete');
   }
 
   /**

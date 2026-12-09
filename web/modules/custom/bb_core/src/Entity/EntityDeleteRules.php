@@ -112,7 +112,7 @@ final class EntityDeleteRules {
       [self::DETACH, 'bb_addon', 'conductors'],
     ],
     'bb_machine' => [
-      [self::DETACH, 'bb_conductor', 'machine'],
+      [self::CASCADE, 'bb_conductor', 'machine'],
     ],
     // A project needs a group, so the group block covers projects too.
     'bb_workspace' => [

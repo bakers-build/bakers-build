@@ -37,6 +37,7 @@ permissions:
   - 'delete bb_ticket_trigger'
   - 'delete bb_webhook'
   - 'delete own bb_group'
+  - 'delete own bb_machine'
   - 'delete own bb_project'
   - 'delete own bb_workspace'
   - 'edit bb_project'
