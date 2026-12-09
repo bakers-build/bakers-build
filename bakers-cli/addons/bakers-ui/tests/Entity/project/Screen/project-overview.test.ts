@@ -61,14 +61,24 @@ function harness(options: {
   bakersDir?: string;
   records?: ReturnType<typeof record>[];
   fail?: boolean;
+  /** What the spawned runner does: registers online (default), or never. */
+  comesOnline?: boolean;
+  startResult?: { ok: boolean; message: string };
 }) {
+  const records = options.records ?? [];
   const start = vi.fn(
-    async (_input: Parameters<ConductorProcessHost['start']>[0]) => ({
+    async (input: Parameters<ConductorProcessHost['start']>[0]) => {
+      if (options.comesOnline !== false && !input.id)
+        records.push(record(input.workspaceRoot));
+      return options.startResult ?? { ok: true, message: 'host message' };
+    },
+  );
+  const stop = vi.fn(
+    async (_input: Parameters<ConductorProcessHost['stop']>[0]) => ({
       ok: true,
-      message: 'starting conductor',
+      message: 'stopped',
     }),
   );
-  const stop = vi.fn(async () => ({ ok: true, message: 'stopped' }));
   const reads = vi.fn();
   const context: ScreenContext = {
     sessionGeneration: 1,
@@ -78,7 +88,7 @@ function harness(options: {
           reads(path);
           if (options.fail) throw new Error('network down');
           return {
-            data: options.records ?? [],
+            data: records,
             included: [
               {
                 id: 'm1',
@@ -98,7 +108,7 @@ function harness(options: {
     isActive: () => true,
     nowSeconds: () => Math.floor(Date.now() / 1000),
   };
-  return { context, start, stop, reads };
+  return { context, start, stop, reads, records };
 }
 
 async function open(context: ScreenContext) {
@@ -140,7 +150,73 @@ describe('project overview — this checkout’s runner', () => {
     });
     expect(input?.id).toBeUndefined();
     expect(reads.mock.calls.length).toBeGreaterThan(before);
-    expect(screen.present(context).toast).toBe('starting conductor');
+    expect(screen.present(context).toast).toBe('conductor is online');
+    expect(text(screen, context)).toContain('conductor: online');
+  });
+
+  it('start says starting at once', async () => {
+    const { bakersDir } = checkout();
+    const { context } = harness({ bakersDir });
+    const screen = await open(context);
+    screen.handleInput('s', context);
+    expect(screen.present(context).toast).toBe('starting conductor …');
+  });
+
+  it('start decides already online on a fresh read', async () => {
+    const { root, bakersDir } = checkout();
+    const { context, start, records } = harness({ bakersDir });
+    const screen = await open(context);
+    records.push(record(root));
+    screen.handleInput('s', context);
+    await settle();
+    expect(start).not.toHaveBeenCalled();
+    expect(screen.present(context).toast).toBe('conductor is already online');
+  });
+
+  it('a never-started runner that does not register ends in a timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const { bakersDir } = checkout();
+      const { context } = harness({ bakersDir, comesOnline: false });
+      const screen = new ProjectOverviewScreen();
+      screen.enter(context);
+      await vi.advanceTimersByTimeAsync(0);
+      screen.handleInput('s', context);
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(screen.present(context).toast).toBe(
+        'start failed: conductor did not come online within 10 s',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a host refusal reads as start failed with its reason', async () => {
+    const { bakersDir } = checkout();
+    const { context } = harness({
+      bakersDir,
+      startResult: { ok: false, message: 'could not start: ENOENT' },
+    });
+    const screen = await open(context);
+    screen.handleInput('s', context);
+    await settle();
+    expect(screen.present(context).toast).toBe(
+      'start failed: could not start: ENOENT',
+    );
+  });
+
+  it('an offline runner with a record lets the host watch its heartbeat', async () => {
+    const { root, bakersDir } = checkout();
+    const { context, start } = harness({
+      bakersDir,
+      records: [record(root, { status: 'offline', last_seen: null })],
+    });
+    const screen = await open(context);
+    screen.handleInput('s', context);
+    await settle();
+    expect(start.mock.calls[0]?.[0]).toMatchObject({ id: 'c1' });
+    expect(start.mock.calls[0]?.[0].stillWanted?.()).toBe(true);
+    expect(screen.present(context).toast).toBe('host message');
   });
 
   it('an online runner offers stop, and stop signals its pid', async () => {
@@ -159,7 +235,12 @@ describe('project overview — this checkout’s runner', () => {
     expect(screen.present(context).toast).toBeUndefined();
     screen.handleInput('x', context);
     await settle();
-    expect(stop).toHaveBeenCalledWith({ pid: 4242, hostKey: HOST });
+    expect(stop.mock.calls[0]?.[0]).toMatchObject({
+      pid: 4242,
+      hostKey: HOST,
+      id: 'c1',
+    });
+    expect(stop.mock.calls[0]?.[0].stillWanted?.()).toBe(true);
   });
 
   it('x does nothing while no runner is online', async () => {
@@ -187,7 +268,7 @@ describe('project overview — this checkout’s runner', () => {
     expect(screen.handleInput('x', context)).toBe(true);
     await settle();
     expect(start.mock.calls[0]?.[0].conductorName).toBe('conductor');
-    expect(stop).toHaveBeenCalledWith({ pid: 4242, hostKey: HOST });
+    expect(stop.mock.calls[0]?.[0]).toMatchObject({ pid: 4242, hostKey: HOST });
   });
 
   it('the picker lists only the variants the action fits', async () => {

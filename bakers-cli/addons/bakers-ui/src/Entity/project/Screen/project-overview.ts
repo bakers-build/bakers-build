@@ -7,6 +7,7 @@ import {
 } from '../../../Component/section-list/index.js';
 import { workloadSummaryRows } from '../../../Component/workload-summary/index.js';
 import { columnNode } from '../../../lib/vnode.js';
+import { waitUntil } from '../../../lib/wait.js';
 import type { RouteMetadata } from '../../../Routing/route.js';
 import { AsyncScreen } from '../../../Screen/async-screen.js';
 import type { FullScreenChrome } from '../../../Screen/full-screen.js';
@@ -34,6 +35,9 @@ const contextLines = (project: ProjectWorkContext): string[] => [
   ...(project.teams.length > 0 ? [`Teams: ${project.teams.join(', ')}`] : []),
   ...(project.repository ? [`Repository: ${project.repository}`] : []),
 ];
+
+/** How long a start without a record waits for the runner to register: the process host's budget. */
+const REGISTER_WAIT = { attempts: 11, intervalMs: 1000 };
 
 /** This checkout's runners, or why they could not be read. */
 type CheckoutRunners = CheckoutRunner[] | { error: string };
@@ -77,22 +81,33 @@ export class ProjectOverviewScreen extends AsyncScreen<ProjectOverview> {
     if (!projectId) throw new Error('Project Overview requires projectId');
     const result = await loadProjectWorkload(services.client, projectId);
     if (!services.bakersDir) return { ...result, runners: [] };
-    const host = services.conductorProcess ?? createConductorProcessHost();
     // A failed runner read must not take the overview down with it.
     try {
-      const runners = await readCheckoutRunners({
-        bakersDir: services.bakersDir,
-        projectId,
-        projectName: result.project.name,
-        client: services.client,
-        thisHostKey: await host.thisHostKey(),
-        now: context.nowSeconds?.() ?? Math.floor(Date.now() / 1000),
-      });
-      return { ...result, runners };
+      return {
+        ...result,
+        runners: await this.readRunners(context, result.project),
+      };
     } catch (caught) {
       const error = caught instanceof Error ? caught.message : String(caught);
       return { ...result, runners: { error } };
     }
+  }
+
+  private async readRunners(
+    context: ScreenContext,
+    project: { id: string; name: string },
+  ): Promise<CheckoutRunner[]> {
+    const services = context.services;
+    if (!services) return [];
+    const host = services.conductorProcess ?? createConductorProcessHost();
+    return readCheckoutRunners({
+      bakersDir: services.bakersDir,
+      projectId: project.id,
+      projectName: project.name,
+      client: services.client,
+      thisHostKey: await host.thisHostKey(),
+      now: context.nowSeconds?.() ?? Math.floor(Date.now() / 1000),
+    });
   }
 
   protected renderLoading(): string[] {
@@ -194,50 +209,78 @@ export class ProjectOverviewScreen extends AsyncScreen<ProjectOverview> {
     if (runner) this.act(picked.action, runner, context);
   }
 
-  /** The runner detail's start and stop, on this checkout's runner. */
+  /**
+   * The runner detail's start and stop, on this checkout's runner: `starting …`
+   * at once, "already online" decided on a fresh read, the host watching the
+   * record until the runner settles, and a failure as `<action> failed: …`.
+   * A runner without a record has nothing for the host to watch, so this
+   * screen waits until it registers online.
+   */
   private act(
     action: 'start' | 'stop',
     runner: CheckoutRunner,
     context: ScreenContext,
   ): void {
-    const { stem, record } = runner;
+    const { stem } = runner;
     const services = context.services;
     const bakersDir = services?.bakersDir;
-    if (!services || !bakersDir) return;
-    const refusal =
-      action === 'start' && runner.status === 'online'
-        ? `${stem} is already online`
-        : action === 'stop' && runner.status !== 'online'
-          ? `${stem} is not running`
-          : undefined;
-    if (refusal) {
-      this.toast = refusal;
-      context.requestDraw();
-      return;
-    }
+    const project = this.readyValue?.project;
+    if (!services || !bakersDir || !project || this.busyIds.has(stem)) return;
+    if (action === 'start') this.toast = `starting ${stem} …`;
     const host = services.conductorProcess ?? createConductorProcessHost();
+    const guard = this.captureLifecycle(context);
+    const stillWanted = () => this.actionStillCurrent(guard, context);
+    const current = () => this.runners().find((r) => r.stem === stem);
     runRowAction({
       rowId: stem,
       busy: this.busyIds,
       context,
-      perform: async () =>
-        action === 'start'
-          ? host.start({
-              workspaceRoot: dirname(bakersDir),
-              conductorName: stem,
-              hostKey: await host.thisHostKey(),
-              id: record?.id,
-              priorLastSeen: record?.lastSeen || undefined,
-              client: services.client,
-            })
-          : host.stop({ pid: record?.lastPid, hostKey: record?.hostKey }),
+      perform: async () => {
+        if (action === 'start') await this.reload(context);
+        const fresh = action === 'start' ? current() : runner;
+        if (!fresh) throw new Error(`${stem} status unavailable`);
+        if (action === 'start' && fresh.status === 'online')
+          return { message: `${stem} is already online` };
+        const record = fresh.record;
+        const watch = { id: record?.id, client: services.client, stillWanted };
+        const result =
+          action === 'start'
+            ? await host.start({
+                ...watch,
+                workspaceRoot: dirname(bakersDir),
+                conductorName: stem,
+                hostKey: await host.thisHostKey(),
+                priorLastSeen: record?.lastSeen || undefined,
+              })
+            : await host.stop({
+                ...watch,
+                pid: record?.lastPid,
+                hostKey: record?.hostKey,
+              });
+        if (!result.ok) throw new Error(result.message);
+        if (action === 'stop' || record) return result;
+        const outcome = await waitUntil(
+          async () =>
+            (await this.readRunners(context, project)).some(
+              (r) => r.stem === stem && r.status === 'online',
+            ),
+          { ...REGISTER_WAIT, stillWanted },
+        );
+        if (outcome === 'timeout')
+          throw new Error(
+            `${stem} did not come online within ${((REGISTER_WAIT.attempts - 1) * REGISTER_WAIT.intervalMs) / 1000} s`,
+          );
+        return outcome === 'reached'
+          ? { message: `${stem} is online` }
+          : result;
+      },
       refresh: (ctx) => this.reload(ctx),
       setStatus: (status) => {
         this.toast = status;
       },
       captureLifecycle: () => this.captureLifecycle(context),
-      lifecycleIsCurrent: (guard, ctx) => this.lifecycleIsCurrent(guard, ctx),
-      statusIsCurrent: (guard, ctx) => this.actionStillCurrent(guard, ctx),
+      // The fresh read before a start moves `generation`; only leaving ends the action.
+      lifecycleIsCurrent: (guard, ctx) => this.actionStillCurrent(guard, ctx),
       failPrefix: `${action} failed`,
     });
   }
