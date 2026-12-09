@@ -9,6 +9,7 @@ import {
 import { MachineOverviewScreen } from '../Entity/conductor/Screen/machine-overview.js';
 import { MachinesScreen } from '../Entity/conductor/Screen/machines.js';
 import { ProjectConductorsScreen } from '../Entity/conductor/Screen/project-conductors.js';
+import { RunnerVariantPickerScreen } from '../Entity/conductor/Screen/runner-variant-picker.js';
 import { ProjectOverviewScreen } from '../Entity/project/Screen/project-overview.js';
 import { ProjectPickerScreen } from '../Entity/project/Screen/project-picker.js';
 import { ProjectsScreen } from '../Entity/project/Screen/projects-screen.js';
@@ -81,6 +82,7 @@ const BUILT_IN: readonly ScreenClass[] = [
   ConductorRunsScreen,
   ConductorTicketsScreen,
   ConductorLogScreen,
+  RunnerVariantPickerScreen,
   EditAssignmentFormScreen,
   ParentFilterScreen,
   MyWorkParentFilterScreen,
