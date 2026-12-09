@@ -18,8 +18,8 @@ import {
 } from '../../conductor/Data/checkout-runners.js';
 import { createConductorProcessHost } from '../../conductor/Data/process.js';
 import {
-  RunnerVariantPickerScreen,
   type RunnerVariantPicked,
+  RunnerVariantPickerScreen,
   type RunnerVariantRequest,
 } from '../../conductor/Screen/runner-variant-picker.js';
 import {
