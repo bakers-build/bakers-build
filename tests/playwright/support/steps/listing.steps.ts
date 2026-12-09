@@ -329,3 +329,9 @@ Then('the sort dropdown still reads {string}', async ({ page }, value: string) =
   await expect(sortSelect(page)).toHaveValue(value, { timeout: 20000 });
   expect(new URL(page.url()).searchParams.get('sort_bef_combine')).toBe(value);
 });
+
+Then('the content lists at least {int} rows', async ({ page }, count: number) => {
+  await expect
+    .poll(async () => await active(page).locator('[data-list-item]').count(), { timeout: 10000 })
+    .toBeGreaterThanOrEqual(count);
+});

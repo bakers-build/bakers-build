@@ -85,6 +85,14 @@ Then('there is no tab {string}', async ({ page }, tab: string) => {
   await expect(page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: tab, exact: true })).toHaveCount(0);
 });
 
+Then('the group {string} and its Projects tab are refused', async ({ page }, label: string) => {
+  const { url } = group(label);
+  for (const address of [url, `${url}/projects`]) {
+    const response = await page.goto(address);
+    expect(response?.status(), address).toBeGreaterThanOrEqual(403);
+  }
+});
+
 Then('the settings of the group {string} are refused', async ({ page }, label: string) => {
   const response = await page.goto(`${group(label).url}/settings`);
   expect(response?.status()).toBe(403);

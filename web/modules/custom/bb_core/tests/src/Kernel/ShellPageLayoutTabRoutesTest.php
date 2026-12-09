@@ -22,6 +22,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
 
   use TicketNavigationViewsTrait;
   use RunsNavigationViewsTrait;
+  use ProjectsNavigationViewsTrait;
 
   /**
    * {@inheritdoc}
@@ -56,6 +57,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
   private const TAB_ROUTES = [
     'entity.bb_team.canonical',
     'bb_core.bb_team.stats',
+    'view.projects.team_projects_page',
     'view.tickets.team_tickets',
     'view.runs.team_runs',
     'bb_core.bb_team.members',
@@ -93,6 +95,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
 
     $this->installTicketNavigationViews();
     $this->installRunsNavigationViews();
+    $this->installProjectsTabRoute();
     $this->container->get('router.builder')->rebuild();
   }
 

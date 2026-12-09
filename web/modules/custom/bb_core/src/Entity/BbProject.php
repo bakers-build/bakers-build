@@ -13,7 +13,7 @@ use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\bb_core\Field\ReferenceCountItemList;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\views\EntityViewsData;
+use Drupal\bb_core\ViewsData\BbProjectViewsData;
 use Drupal\bb_core\Access\BbProjectAccessControlHandler;
 use Drupal\bb_core\Field\EnvironmentsItemList;
 use Drupal\bb_core\Field\OriginSourcesItemList;
@@ -52,9 +52,8 @@ use Drupal\bb_core\Form\BbEntityDetailCardForm;
     'query_access' => QueryAccessHandler::class,
     'permission_provider' => EntityPermissionProvider::class,
     'list_builder' => BbProjectListBuilder::class,
-    // Plain EntityViewsData: every column is a base field and both
-    // relationships are entity references core already exposes.
-    'views_data' => EntityViewsData::class,
+    // The group and team filters offer only the workspace's own.
+    'views_data' => BbProjectViewsData::class,
     'form' => [
       'default' => BbProjectForm::class,
       'add' => BbProjectForm::class,

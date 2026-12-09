@@ -174,7 +174,7 @@ entity.bb_comment.canonical:
   base_route: entity.bb_comment.canonical
   weight: 0
 
-# --- Group: Overview, Settings ---
+# --- Group: Overview, Projects, Settings ---
 
 entity.bb_group.canonical:
   title: 'Overview'
@@ -182,13 +182,19 @@ entity.bb_group.canonical:
   base_route: entity.bb_group.canonical
   weight: 0
 
+view.projects.group_projects_page:
+  title: 'Projects'
+  route_name: view.projects.group_projects_page
+  base_route: entity.bb_group.canonical
+  weight: 1
+
 bb_core.bb_group.settings:
   title: 'Settings'
   route_name: bb_core.bb_group.settings
   base_route: entity.bb_group.canonical
-  weight: 1
+  weight: 2
 
-# --- Team: Overview, Stats, Tickets, Runs, Members, Settings ---
+# --- Team: Overview, Stats, Projects, Tickets, Runs, Members, Settings ---
 
 entity.bb_team.canonical:
   title: 'Overview'
@@ -202,29 +208,35 @@ bb_core.bb_team.stats:
   base_route: entity.bb_team.canonical
   weight: 1
 
+view.projects.team_projects_page:
+  title: 'Projects'
+  route_name: view.projects.team_projects_page
+  base_route: entity.bb_team.canonical
+  weight: 2
+
 view.tickets.team_tickets:
   title: 'Tickets'
   route_name: view.tickets.team_tickets
   base_route: entity.bb_team.canonical
-  weight: 2
+  weight: 3
 
 view.runs.team_runs:
   title: 'Runs'
   route_name: view.runs.team_runs
   base_route: entity.bb_team.canonical
-  weight: 3
+  weight: 4
 
 bb_core.bb_team.members:
   title: 'Members'
   route_name: bb_core.bb_team.members
   base_route: entity.bb_team.canonical
-  weight: 4
+  weight: 5
 
 bb_core.bb_team.settings:
   title: 'Settings'
   route_name: bb_core.bb_team.settings
   base_route: entity.bb_team.canonical
-  weight: 5
+  weight: 6
 
 
 # --- Workspace settings: Settings, Members, Addons, Service accounts, Templates ---
