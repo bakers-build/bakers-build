@@ -67,12 +67,12 @@ final class TicketSearchResolver {
   }
 
   /**
-   * Resolves a typed decimal number to the identifiers of tickets numbered n.
+   * Resolves a typed decimal number to the identifiers of matching tickets.
    *
-   * By the stored number, not `<current key>-n`, so a ticket keeps being
-   * found after its project changed the identifier prefix. Scoped to the
-   * project in context, otherwise to every readable project. No match is an
-   * honest empty result, not free text over the title.
+   * A ticket matches by its stored number, not `<current key>-n`, so it keeps
+   * being found after its project changed the identifier prefix, or by
+   * mentioning the number in its title or description (`symbiont#1674`).
+   * Scoped to the project in context, otherwise to every readable project.
    */
   private function resolveBareNumber(string $number, ?BbProjectInterface $project): TicketSearchQuery {
     $project_ids = $project !== NULL
@@ -82,11 +82,15 @@ final class TicketSearchResolver {
       return new TicketSearchQuery(field: 'identifier', value: []);
     }
     $storage = $this->entityTypeManager->getStorage('bb_ticket');
-    $ids = $storage->getQuery()
+    $query = $storage->getQuery()
       ->accessCheck(TRUE)
-      ->condition('number', (int) $number)
-      ->condition('project_id', $project_ids, 'IN')
-      ->execute();
+      ->condition('project_id', $project_ids, 'IN');
+    $match = $query->orConditionGroup()->condition('number', (int) $number);
+    $mentions = $this->mentionIds($number);
+    if ($mentions !== []) {
+      $match->condition('id', $mentions, 'IN');
+    }
+    $ids = $query->condition($match)->execute();
     $identifiers = [];
     foreach ($storage->loadMultiple($ids) as $ticket) {
       if ($ticket instanceof BbTicketInterface) {
@@ -98,10 +102,26 @@ final class TicketSearchResolver {
   }
 
   /**
+   * The ids of readable tickets whose title or description has this word.
+   *
+   * @return int[]
+   *   Ticket ids; none when the word is shorter than the server indexes,
+   *   because the backend then drops the keys and would match everything.
+   */
+  private function mentionIds(string $word): array {
+    $server = Index::load('bb_tickets')?->getServerInstanceIfAvailable();
+    if (mb_strlen($word) < (int) ($server?->getBackendConfig()['min_chars'] ?? 1)) {
+      return [];
+    }
+    return $this->ticketIds(new TicketSearchQuery(fulltext: $word));
+  }
+
+  /**
    * Applies one resolved line to a Search API query.
    *
    * Same conditions the web list's exposed filter applies: an exact or IN
-   * comparison on `identifier` / `origin_ref`, or fulltext over `title`.
+   * comparison on `identifier` / `origin_ref`, or fulltext over `title` and
+   * `description`.
    */
   public function apply(QueryInterface $query, TicketSearchQuery $resolved): void {
     if ($resolved->isEmpty() || $resolved->failed()) {
@@ -117,7 +137,7 @@ final class TicketSearchResolver {
       $query->addCondition($resolved->field, $values, $operator);
       return;
     }
-    $query->setFulltextFields(['title']);
+    $query->setFulltextFields(['description', 'title']);
     $query->keys((string) $resolved->fulltext);
   }
 

@@ -787,3 +787,49 @@ describe('the ticket screen holds and moves the page', () => {
     expect(queries[0]).not.toMatch(/page\[offset\]/);
   });
 });
+
+describe('the ticket search keeps the answer to the final query', () => {
+  it('an earlier answer arriving last never replaces the final one', async () => {
+    // Each keystroke reads at once; every search read waits until released.
+    const pending = new Map<string, (page: unknown) => void>();
+    const context = {
+      ...makeContext({
+        get: (_path, params) => {
+          const search = /filter\[search\]=([^&]*)/.exec(queryOf(params))?.[1];
+          if (search === undefined)
+            return Promise.resolve({ data: [], links: {} });
+          return new Promise((resolve) => pending.set(search, resolve));
+        },
+      }),
+      options: {
+        debounce: (fn: () => void) => {
+          fn();
+          return () => {};
+        },
+      },
+    } as unknown as ScreenContext;
+    const page = (identifier: string) => ({
+      data: [
+        {
+          id: identifier,
+          attributes: { identifier, title: 'x (symbiont#1674)', closed: false },
+        },
+      ],
+      links: {},
+    });
+    const screen = new TicketsScreen();
+    screen.enter(context);
+    await tick();
+    for (const key of ['/', '1', '6', '7', '4'])
+      screen.handleInput(key, context);
+    expect([...pending.keys()]).toEqual(['1', '16', '167', '1674']);
+
+    pending.get('1674')?.(page('STIMA-82'));
+    await tick();
+    for (const stale of ['167', '16', '1']) {
+      pending.get(stale)?.(page(`STALE-${stale}`));
+      await tick();
+    }
+    expect(screen.rows.map((row) => row.identifier)).toEqual(['STIMA-82']);
+  });
+});
