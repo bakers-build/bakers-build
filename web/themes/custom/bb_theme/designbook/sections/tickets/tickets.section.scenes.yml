@@ -1692,6 +1692,9 @@ scenes:
                               - label: Overview
                                 url: '#overview'
                                 active: true
+                              - label: Testing
+                                url: '#testing'
+                                active: false
                               - label: Comments 3
                                 url: '#comments'
                                 active: false
@@ -2090,6 +2093,291 @@ scenes:
                                         value:
                                           kind: text
                                           value: project default
+  - name: ticket-detail (testing)
+    group: Screens
+    section: tickets
+    docs: >-
+      The Testing tab: the newest published testing instruction, the one the
+      working agent leaves for whoever tries the change, as a single comment
+      row. Beside it, in place of the properties inspector, the Ports card a
+      tester uses to share the preview (the add-ons that declare the Testing
+      extension point, TICKET_TESTING_SIDEBAR). The tag is the comment type as
+      the live page prints it.
+    items:
+      - scene: design-system:shell
+        with:
+          overlay: ''
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Add designbook entity view-mode for bb_ticket
+                    slots:
+                      breadcrumb:
+                        - component: bb_theme:breadcrumb
+                          props:
+                            label: Breadcrumb
+                            items:
+                              - label: Bakers Platform
+                                url: /project/bakers-platform
+                              - label: Tickets
+                                url: /project/bakers-platform/tickets
+                              - label: BB-142
+                                mono: true
+                      actions:
+                        - component: bb_theme:button
+                          props:
+                            label: Edit
+                            type: button
+                            variant: neutral
+                          slots:
+                            icon:
+                              - component: bb_theme:icon
+                                props:
+                                  name: pencil
+                                  size: sm
+                        - component: bb_theme:action_menu
+                          props:
+                            label: More
+                            open: false
+                            items:
+                              - label: Write review
+                                url: '#review'
+                              - label: Cancel run
+                                url: '#cancel-run'
+                              - label: Freeze ticket
+                                url: '#freeze'
+                              - label: Add-ons
+                                url: '#addons'
+                              - label: More settings
+                                url: '#settings'
+                              - label: Copy link
+                                url: '#copy'
+                              - label: Cancel ticket
+                                url: '#cancel'
+                                tone: danger
+                      subline:
+                        - component: bb_theme:badge
+                          props:
+                            label: Working
+                            icon: status-running
+                            tone: neutral
+                            size: lg
+                        - component: bb_theme:badge
+                          props:
+                            label: Run running
+                            tone: running
+                            dot: true
+                            plain: true
+                            suffix: 12 min
+                        - component: bb_theme:text
+                          props:
+                            text: Feature · created 5 days ago by
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:text
+                          props:
+                            text: Jonas Weber
+                            as: span
+                            size: meta
+                            tone: strong
+                      tabs:
+                        - component: bb_theme:tabs
+                          props:
+                            label: Ticket sections
+                            items:
+                              - label: Overview
+                                url: '#overview'
+                                active: false
+                              - label: Testing
+                                url: '#testing'
+                                active: true
+                              - label: Comments 3
+                                url: '#comments'
+                                active: false
+                              - label: Runs 5
+                                url: '#runs'
+                                active: false
+                              - label: Activity
+                                url: '#activity'
+                                active: false
+                main:
+                  - component: bb_theme:event
+                    props:
+                      plain: true
+                      author_name: Working agent
+                      author_initials: '>_'
+                      author_color: lease
+                      tag: Testing_instruction
+                      timestamp: 20 min ago
+                      url: '#comment'
+                      url_label: Open testing_instruction comment
+                      body: >-
+                        <p>Share the tunnel from the Ports card, open the preview
+                        and sign in as north-lead.</p><ol><li>Open any ticket and
+                        choose the Testing tab.</li><li>Check that the newest
+                        instruction sits beside the Ports card.</li></ol>
+                inspector:
+                  - component: bb_theme:surface_card
+                    slots:
+                      content:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            direction: row
+                          slots:
+                            content:
+                              - component: bb_theme:button
+                                props:
+                                  label: Share tunnels
+                                  href: '#share-tunnels'
+                                  variant: neutral
+                        - component: bb_theme:text
+                          props:
+                            text: You have not sent a message to this addon.
+                            as: p
+                            size: body
+                            tone: faint
+  - name: ticket-detail (testing, empty)
+    group: Screens
+    section: tickets
+    docs: >-
+      The Testing tab before the agent has written an instruction: the main
+      region says Nothing to test yet. The Ports card stays beside it, so a
+      tester can still share the preview.
+    items:
+      - scene: design-system:shell
+        with:
+          overlay: ''
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Add designbook entity view-mode for bb_ticket
+                    slots:
+                      breadcrumb:
+                        - component: bb_theme:breadcrumb
+                          props:
+                            label: Breadcrumb
+                            items:
+                              - label: Bakers Platform
+                                url: /project/bakers-platform
+                              - label: Tickets
+                                url: /project/bakers-platform/tickets
+                              - label: BB-142
+                                mono: true
+                      actions:
+                        - component: bb_theme:button
+                          props:
+                            label: Edit
+                            type: button
+                            variant: neutral
+                          slots:
+                            icon:
+                              - component: bb_theme:icon
+                                props:
+                                  name: pencil
+                                  size: sm
+                        - component: bb_theme:action_menu
+                          props:
+                            label: More
+                            open: false
+                            items:
+                              - label: Write review
+                                url: '#review'
+                              - label: Cancel run
+                                url: '#cancel-run'
+                              - label: Freeze ticket
+                                url: '#freeze'
+                              - label: Add-ons
+                                url: '#addons'
+                              - label: More settings
+                                url: '#settings'
+                              - label: Copy link
+                                url: '#copy'
+                              - label: Cancel ticket
+                                url: '#cancel'
+                                tone: danger
+                      subline:
+                        - component: bb_theme:badge
+                          props:
+                            label: Working
+                            icon: status-running
+                            tone: neutral
+                            size: lg
+                        - component: bb_theme:badge
+                          props:
+                            label: Run running
+                            tone: running
+                            dot: true
+                            plain: true
+                            suffix: 12 min
+                        - component: bb_theme:text
+                          props:
+                            text: Feature · created 5 days ago by
+                            as: span
+                            size: meta
+                            tone: faint
+                        - component: bb_theme:text
+                          props:
+                            text: Jonas Weber
+                            as: span
+                            size: meta
+                            tone: strong
+                      tabs:
+                        - component: bb_theme:tabs
+                          props:
+                            label: Ticket sections
+                            items:
+                              - label: Overview
+                                url: '#overview'
+                                active: false
+                              - label: Testing
+                                url: '#testing'
+                                active: true
+                              - label: Comments 3
+                                url: '#comments'
+                                active: false
+                              - label: Runs 5
+                                url: '#runs'
+                                active: false
+                              - label: Activity
+                                url: '#activity'
+                                active: false
+                main:
+                  - component: bb_theme:empty-state
+                    props:
+                      message: Nothing to test yet.
+                      icon: inbox
+                      compact: true
+                inspector:
+                  - component: bb_theme:surface_card
+                    slots:
+                      content:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            direction: row
+                          slots:
+                            content:
+                              - component: bb_theme:button
+                                props:
+                                  label: Share tunnels
+                                  href: '#share-tunnels'
+                                  variant: neutral
+                        - component: bb_theme:text
+                          props:
+                            text: You have not sent a message to this addon.
+                            as: p
+                            size: body
+                            tone: faint
   - name: ticket-detail (comments)
     group: Screens
     section: tickets
@@ -2185,6 +2473,9 @@ scenes:
                             items:
                               - label: Overview
                                 url: '#overview'
+                                active: false
+                              - label: Testing
+                                url: '#testing'
                                 active: false
                               - label: Comments 3
                                 url: '#comments'
@@ -2806,6 +3097,9 @@ scenes:
                             items:
                               - label: Overview
                                 url: '#overview'
+                                active: false
+                              - label: Testing
+                                url: '#testing'
                                 active: false
                               - label: Comments 3
                                 url: '#comments'
@@ -3544,6 +3838,9 @@ scenes:
                             items:
                               - label: Overview
                                 url: '#overview'
+                                active: false
+                              - label: Testing
+                                url: '#testing'
                                 active: false
                               - label: Comments 3
                                 url: '#comments'
@@ -4821,6 +5118,9 @@ scenes:
                               - label: Overview
                                 url: '#overview'
                                 active: true
+                              - label: Testing
+                                url: '#testing'
+                                active: false
                               - label: Comments 3
                                 url: '#comments'
                                 active: false
@@ -5437,6 +5737,9 @@ scenes:
                               - label: Overview
                                 url: '#overview'
                                 active: true
+                              - label: Testing
+                                url: '#testing'
+                                active: false
                               - label: Comments 3
                                 url: '#comments'
                                 active: false
@@ -6112,6 +6415,9 @@ scenes:
                               - label: Overview
                                 url: '#overview'
                                 active: true
+                              - label: Testing
+                                url: '#testing'
+                                active: false
                               - label: Comments 3
                                 url: '#comments'
                                 active: false
@@ -6839,6 +7145,9 @@ scenes:
                               - label: Overview
                                 url: '#overview'
                                 active: true
+                              - label: Testing
+                                url: '#testing'
+                                active: false
                               - label: Comments 3
                                 url: '#comments'
                                 active: false
@@ -7343,6 +7652,9 @@ scenes:
                               - label: Overview
                                 url: '#overview'
                                 active: true
+                              - label: Testing
+                                url: '#testing'
+                                active: false
                               - label: Comments 3
                                 url: '#comments'
                                 active: false
@@ -8011,6 +8323,9 @@ scenes:
                               - label: Overview
                                 url: '#overview'
                                 active: true
+                              - label: Testing
+                                url: '#testing'
+                                active: false
                               - label: Comments 3
                                 url: '#comments'
                                 active: false
@@ -8645,6 +8960,9 @@ scenes:
                               - label: Overview
                                 url: '#overview'
                                 active: true
+                              - label: Testing
+                                url: '#testing'
+                                active: false
                               - label: Comments 3
                                 url: '#comments'
                                 active: false
