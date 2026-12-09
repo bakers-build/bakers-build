@@ -111,3 +111,18 @@ Feature: Reviewers write private reviews the assignee publishes
     When "north-guest" tries to clear the reviewers of the disposable review ticket over JSON:API
     Then that write is refused with status 403
     And the disposable review ticket still has the reviewer "north-guest"
+
+  Scenario: A reviewer finds a ticket ready to test, what is due and how to answer
+    Given the disposable review ticket gets a testing instruction
+    And I am logged in as the account "north-guest"
+    When I visit my Review requests
+    Then my Review requests list the disposable review ticket with the badge "ready-to-test"
+    When I visit the disposable review ticket
+    Then the Your review panel says "Test the result." and links the Testing tab
+    When I start writing a review
+    Then the review dialog says "it confirms no verdict and authorizes no merge"
+    Given I am logged in as the account "north-lead"
+    When I visit my Review requests
+    Then my Review requests do not list the disposable review ticket
+    When I visit the disposable review ticket
+    Then I see no Your review panel

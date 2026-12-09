@@ -8,6 +8,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbVocabulary;
+use Drupal\bb_core\Ticket\ReadyToTestLabel;
 use Drupal\search_api\Entity\Index;
 use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
@@ -212,6 +213,14 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
     $html = $this->screen('review_requests');
     self::assertSame(1, substr_count($html, 'data-table-row'), 'One open ticket names me as a reviewer.');
     self::assertStringContainsString('Somebody else and open', $html);
+    self::assertStringNotContainsString('ready-to-test', $html);
+
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
+    $reviewed = current($storage->loadByProperties(['title' => 'Somebody else and open']));
+    self::assertTrue($this->container->get(ReadyToTestLabel::class)->add($reviewed));
+    $reviewed->save();
+    Index::load('bb_tickets')->indexItems();
+    self::assertStringContainsString('ready-to-test', $this->screen('review_requests'), 'The row carries the ready-to-test badge.');
     self::assertFalse(
       (bool) ($this->options('review_requests')['filters']['bb_reviewer_is_current_user']['exposed'] ?? TRUE),
       'The reviewer scope is not a removable chip.',
