@@ -5,6 +5,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -74,14 +75,17 @@ it('shares the single host login file, never a copy', () => {
   ]);
 });
 
-it('lets a run or host API key win over the stored login', () => {
-  const run = prepare({ OPENAI_API_KEY: 'run' });
-  expect(run.bindPaths).toBeUndefined();
-  rmSync(homePath, { recursive: true });
-  mkdirSync(homePath);
-  const host = prepare({}, { ANTHROPIC_API_KEY: 'host' });
-  expect(host.bindPaths).toBeUndefined();
-  expect(host.env.ANTHROPIC_API_KEY).toBe('host');
+it('passes a provider key beside the shared login, as a host run gets both', () => {
+  const out = prepare({}, { ANTHROPIC_API_KEY: 'host' });
+  expect(out.env.ANTHROPIC_API_KEY).toBe('host');
+  expect(out.bindPaths).toHaveLength(1);
+});
+
+it('follows a symlinked extensions folder', () => {
+  const dotfiles = join(root, 'dotfiles-skills');
+  mkdirSync(dotfiles);
+  symlinkSync(dotfiles, join(source, 'skills'));
+  expect(prepare().readPaths).toContain(join(source, 'skills'));
 });
 
 it('PiAgent.prepareRun prepares from its home, with the secrets it declares', () => {

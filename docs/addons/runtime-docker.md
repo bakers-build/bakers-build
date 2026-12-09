@@ -14,7 +14,7 @@ starting each run in a container at host paths. Machine scope:
 ## Before the first run
 
 - `image` ([slot key](/configuration/slot-catalogs#slot-keys)) supplies an installed agent; otherwise the first run installs the agent's `installCommand`.
-- Sign in: Claude with `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in the [secrets file](/configuration/machine#secrets-file). [Codex](/addons/codex#isolated-runtimes), [Grok](/addons/grok#isolated-runtimes), [OpenCode](/addons/opencode#isolated-runtimes) and [pi](/addons/pi#isolated-runtimes) share the host login or take their page's key; Kimi Code shares `credentials/` or takes `KIMI_MODEL_API_KEY` plus `KIMI_MODEL_NAME`.
+- Sign in: Claude with `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in the [secrets file](/configuration/machine#secrets-file). [Codex](/addons/codex#isolated-runtimes), [Grok](/addons/grok#isolated-runtimes), [OpenCode](/addons/opencode#isolated-runtimes) and [pi](/addons/pi#isolated-runtimes) share the host login, plus keys their page names; Kimi Code shares `credentials/` or takes `KIMI_MODEL_API_KEY` plus `KIMI_MODEL_NAME`.
 
 ## Options
 

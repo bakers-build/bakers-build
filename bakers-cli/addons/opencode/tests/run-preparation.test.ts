@@ -5,6 +5,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -68,15 +69,26 @@ it('shares the host login file and the transcript storage, never copies', () => 
       expect(write.startsWith(`${read}/`)).toBe(false);
 });
 
-it('lets a run or host API key win over the stored login', () => {
-  const run = prepare({ ANTHROPIC_API_KEY: 'run' }, {});
-  expect(run.bindPaths).toBeUndefined();
-  expect(run.env.ANTHROPIC_API_KEY).toBeUndefined();
-  rmSync(homePath, { recursive: true });
-  mkdirSync(homePath);
-  const host = prepare({}, { OPENAI_API_KEY: 'host' });
-  expect(host.bindPaths).toBeUndefined();
-  expect(host.env.OPENAI_API_KEY).toBe('host');
+it('passes a provider key beside the shared login, as a host run gets both', () => {
+  // A shell key for one provider must not sign out another provider's login.
+  const out = prepare({}, { OPENAI_API_KEY: 'host' });
+  expect(out.env.OPENAI_API_KEY).toBe('host');
+  expect(out.bindPaths).toHaveLength(1);
+});
+
+it('follows symlinked config files and folders', () => {
+  const dotfiles = join(root, 'dotfiles');
+  mkdirSync(join(dotfiles, 'command'), { recursive: true });
+  writeFileSync(join(dotfiles, 'opencode.jsonc'), '{}');
+  symlinkSync(
+    join(dotfiles, 'opencode.jsonc'),
+    join(configDir, 'opencode.jsonc'),
+  );
+  symlinkSync(join(dotfiles, 'command'), join(configDir, 'command'));
+  const out = prepare();
+  const config = join(homePath, '.config', 'opencode');
+  expect(lstatSync(join(config, 'opencode.jsonc')).isFile()).toBe(true);
+  expect(out.readPaths).toContain(join(configDir, 'command'));
 });
 
 it('starts without a login when neither a key nor a login file exists', () => {

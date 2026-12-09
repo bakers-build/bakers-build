@@ -48,7 +48,9 @@ export function prepareKimiRun(
     if (!context.env[key] && hostEnv[key]) env[key] = hostEnv[key] as string;
   const bindPaths: RunBind[] = [];
   const credentials = join(source, 'credentials');
-  const keyed = context.env.KIMI_MODEL_API_KEY || env.KIMI_MODEL_API_KEY;
+  // Kimi Code builds an env provider only from a key and a model name together.
+  const given = { ...env, ...context.env };
+  const keyed = given.KIMI_MODEL_API_KEY && given.KIMI_MODEL_NAME;
   if (!keyed && existsSync(credentials)) {
     // Each login file is shared, never copied: a refresh in one copy rotates
     // the token and logs every other copy out.

@@ -69,7 +69,10 @@ it('shares each host login file, never a copy', () => {
 });
 
 it('lets a run or host API key win over the stored login', () => {
-  const run = prepare({ KIMI_MODEL_API_KEY: 'run' });
+  const run = prepare({
+    KIMI_MODEL_API_KEY: 'run',
+    KIMI_MODEL_NAME: 'kimi-k2',
+  });
   expect(run.bindPaths).toBeUndefined();
   rmSync(homePath, { recursive: true });
   mkdirSync(homePath);
@@ -82,6 +85,11 @@ it('lets a run or host API key win over the stored login', () => {
     KIMI_MODEL_API_KEY: 'host',
     KIMI_MODEL_NAME: 'kimi-k2',
   });
+});
+
+it('keeps the login when a key comes without the model name it needs', () => {
+  const out = prepare({}, { KIMI_MODEL_API_KEY: 'host' });
+  expect(out.bindPaths).toHaveLength(1);
 });
 
 it('KimiAgent.prepareRun prepares from its home, with the secrets it declares', () => {

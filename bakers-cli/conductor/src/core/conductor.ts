@@ -1923,6 +1923,16 @@ export class Conductor {
     // The tick's gate may be stale by now; spawn nothing that cannot start.
     const [unavailable] = await sandboxFailures([chosen]);
     if (unavailable) throw new Error(unavailable);
+    // Checked before any provisioning and held: only a runner restart (new addon or option) can change it.
+    const unable = runtimeAgentFailure(
+      this.runtimePlugin(run.runUuid),
+      chosen.agent,
+    );
+    if (unable)
+      throw new DispatchBlocked(
+        `agent ${chosen.alias ?? chosen.id}: ${unable}`,
+        () => false,
+      );
     const baseRef = t.baseBranch ? `origin/${t.baseBranch}` : undefined;
     // Resolve the run env once (per-ticket env_vars + core BAKERS_* vars) and
     // inject it into BOTH the lifecycle hooks AND the agent run
@@ -2182,16 +2192,6 @@ export class Conductor {
       id: run.runId,
       ticket: { uuid: t.uuid, identifier: t.identifier, worktreePath: ws.path },
     };
-    // Held, not re-claimed each cycle: only a runner restart (new addon or option) can change it.
-    const unable = runtimeAgentFailure(
-      this.runtimePlugin(run.runUuid),
-      chosen.agent,
-    );
-    if (unable)
-      throw new DispatchBlocked(
-        `agent ${chosen.alias ?? chosen.id}: ${unable}`,
-        () => false,
-      );
     const runtimeContext = await runtime.prepareRun?.(runtimeRun, agentInfo);
     if (runtimeContext?.env) Object.assign(env, runtimeContext.env);
     const preparation = runtimeContext

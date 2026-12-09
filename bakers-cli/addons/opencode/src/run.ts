@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readdirSync,
   realpathSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -43,20 +44,23 @@ export function prepareOpencodeRun(
   if (existsSync(configDir)) {
     const config = join(context.homePath, '.config', 'opencode');
     mkdirSync(config, { recursive: true });
-    for (const entry of readdirSync(configDir, { withFileTypes: true })) {
-      const path = join(configDir, entry.name);
-      if (entry.isDirectory()) {
-        symlinkSync(path, join(config, entry.name));
+    for (const name of readdirSync(configDir)) {
+      const path = join(configDir, name);
+      // stat follows symlinks: dotfile managers link config into place.
+      const kind = statSync(path, { throwIfNoEntry: false });
+      if (kind?.isDirectory()) {
+        symlinkSync(path, join(config, name));
         readPaths.push(path);
-      } else if (entry.isFile()) copyFileSync(path, join(config, entry.name));
+      } else if (kind?.isFile()) copyFileSync(path, join(config, name));
     }
   }
   const env: Record<string, string> = {};
   for (const key of OPENCODE_SECRET_ENV)
     if (!context.env[key] && hostEnv[key]) env[key] = hostEnv[key] as string;
   const bindPaths: RunBind[] = [];
-  const keyed = OPENCODE_SECRET_ENV.some((key) => context.env[key] || env[key]);
-  if (!keyed && existsSync(join(dataDir, 'auth.json'))) {
+  // Keys travel beside the login, as on the host: auth.json holds one login per
+  // provider, and a shell key for one provider must not sign out another.
+  if (existsSync(join(dataDir, 'auth.json'))) {
     // The run shares the host's login file, never a copy: a refresh in one
     // copy rotates the token and logs every other copy out.
     const login = join(data, 'auth.json');

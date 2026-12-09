@@ -512,6 +512,8 @@ describe('runtime slot — launch wrapping', () => {
     await s.run(async () => {
       expect(prepared).toBe(false);
       expect(s.executor.started).toHaveLength(0);
+      // Refused before any provisioning: no worktree work, no plugin install.
+      expect(s.logs.some((line) => line.msg === 'plugins')).toBe(false);
       expect(s.remote.calls.markFailed).toEqual([
         {
           runUuid: 'r-uuid',

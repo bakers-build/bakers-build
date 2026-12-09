@@ -1,10 +1,10 @@
 import {
   copyFileSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   readdirSync,
   realpathSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -42,7 +42,9 @@ export function preparePiRun(
   if (existsSync(source))
     for (const name of readdirSync(source)) {
       const path = join(source, name);
-      if (name === 'sessions' || !lstatSync(path).isDirectory()) continue;
+      // stat follows symlinks: dotfile managers link folders into place.
+      const kind = statSync(path, { throwIfNoEntry: false });
+      if (name === 'sessions' || !kind?.isDirectory()) continue;
       symlinkSync(path, join(home, name));
       readPaths.push(path);
     }
@@ -50,9 +52,9 @@ export function preparePiRun(
   for (const key of PI_SECRET_ENV)
     if (!context.env[key] && hostEnv[key]) env[key] = hostEnv[key] as string;
   const bindPaths: RunBind[] = [];
-  // pi prefers auth.json over a key in the env, so a key means no login file.
-  const keyed = PI_SECRET_ENV.some((key) => context.env[key] || env[key]);
-  if (!keyed && existsSync(join(source, 'auth.json'))) {
+  // Keys travel beside the login, as on the host: auth.json holds one login per
+  // provider, and a shell key for one provider must not sign out another.
+  if (existsSync(join(source, 'auth.json'))) {
     // The run shares the host's login file, never a copy: a refresh in one
     // copy rotates the token and logs every other copy out.
     const login = join(home, 'auth.json');
