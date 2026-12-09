@@ -1,6 +1,7 @@
 # bakers.build Addon
 
-Addon definitions run by conductors and the cards in the ticket's extension points. The module is the responsible
+Addon definitions run by conductors and the cards in the ticket's extension
+points. The module is the responsible
 [inbox](../bb_inbox/README.md) handler for every `<addon>.<key>`
 message id (contract 2: one addon registers `messages`, each message's
 handler returns exactly `{ markdown }`). Contract 1 (`actions`,
@@ -21,7 +22,8 @@ registrations against it are rejected and their rows removed.
 ## Contract
 
 `schemas/addon-definition.v2.schema.json` is the addon envelope (`name`,
-`version`, `contract`, `label`, the `messages` map, optional `slots`). `AddonContractValidator`
+`version`, `contract`, `label`, the `messages` map, optional `slots`).
+`AddonContractValidator`
 checks it on register and delegates each message to the inbox's
 `MessageContractValidator` (errors under `messages.<key>.`); the message
 schemas and the payload and result validation live in
