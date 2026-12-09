@@ -60,7 +60,7 @@ final class StatusChanged extends ActivityKindBase {
   /**
    * {@inheritdoc}
    *
-   * A sentence with the workflow's label: "moved this to Working".
+   * A sentence with the workflow's labels: "moved this from Plan to Working".
    *
    * @SuppressWarnings("PHPMD.UnusedFormalParameter")
    */
@@ -68,7 +68,7 @@ final class StatusChanged extends ActivityKindBase {
     return [
       new FeedMessage(
         'status',
-        (string) new TranslatableMarkup('moved this to @state', ['@state' => $this->stateLabel($activity, 'new_state')]),
+        (string) new TranslatableMarkup('moved this from @from to @to', ['@from' => $this->stateLabel($activity, 'previous_state'), '@to' => $this->stateLabel($activity, 'new_state')]),
         role: 'human',
         duration: TRUE,
       ),
