@@ -18,9 +18,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * Extends the contrib fulltext filter: free text behaves exactly as before,
  * and only the lines that are references — an identifier, a bare ticket
  * number, an origin short reference, an origin URL — become exact
- * conditions, which a fulltext query over `title` cannot answer. The grammar
- * lives in the resolver service, which the JSON:API `filter[search]`
- * parameter shares.
+ * conditions, which a fulltext query over `title` and `description` cannot
+ * answer. The grammar lives in the resolver service, which the JSON:API
+ * `filter[search]` parameter shares.
  */
 #[ViewsFilter('bb_ticket_search')]
 class BbTicketSearch extends SearchApiFulltext {
