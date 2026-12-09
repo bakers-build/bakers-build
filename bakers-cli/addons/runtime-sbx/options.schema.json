@@ -24,6 +24,10 @@
       "minimum": 1,
       "description": "CPUs per sandbox (sbx create --cpus); default: sbx's."
     },
+    "image": {
+      "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/image",
+      "description": "The template image each ticket's sandbox is created from (sbx create -t); it brings what the project needs inside, e.g. DDEV and Node. Default: sbx's claude kit."
+    },
     "shared": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/shared"
     }

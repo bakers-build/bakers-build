@@ -17,6 +17,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, posix, sep } from 'node:path';
 import type { RunClone } from './run-clone.js';
+import { shellQuote } from './shell.js';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, {
@@ -210,23 +211,38 @@ const SANDBOX_GIT = [
   'protocol.file.allow=always',
 ];
 
-/** Push parent refs or commits to the run's sandbox; a run without one is left alone. */
-export function pushToSandbox(
+/**
+ * The command the run's sandbox runs to fetch the target tips and the hand-off
+ * commit from its origin, the parent. Nothing is pushed: a sandbox's Git
+ * daemon refuses pushes. The hand-off commit gets the record's sync ref in the
+ * parent, so the parent advertises it. A run without a sandbox gets none.
+ */
+function sandboxFetch(
   record: RunClone,
-  refspecs: readonly string[],
-): void {
-  if (!record.sandboxRemote || refspecs.length === 0) return;
-  git(
-    record.parentGitDir,
-    `--git-dir=${record.parentGitDir}`,
-    ...SANDBOX_GIT,
-    'push',
-    '--quiet',
-    '--no-verify',
-    '--force',
-    record.sandboxRemote,
-    ...refspecs,
-  );
+  tips: readonly { branch: string; ref: string }[],
+  commits: readonly string[],
+): string | undefined {
+  if (!record.sandboxRemote) return undefined;
+  const sync = record.sandboxSyncRef;
+  if (commits.length > 1 || (commits.length > 0 && !sync))
+    throw new Error(
+      'isolated Git: a sandbox takes one hand-off commit, through its sync ref',
+    );
+  if (sync && commits[0])
+    git(
+      record.parentGitDir,
+      `--git-dir=${record.parentGitDir}`,
+      'update-ref',
+      sync,
+      commits[0],
+    );
+  const refspecs = [
+    ...tips.map(({ branch, ref }) => `+${ref}:refs/remotes/origin/${branch}`),
+    ...(sync && commits[0] ? [`+${sync}:refs/bakers/sync/head`] : []),
+  ];
+  return ['git', 'fetch', '-q', '--no-tags', 'origin', ...refspecs]
+    .map(shellQuote)
+    .join(' ');
 }
 
 /**
@@ -263,10 +279,13 @@ export function runCloneTip(record: RunClone): string {
 }
 
 /** The parent's tip of a branch as the run sees it under `origin/`. */
-function parentOrigin(record: RunClone, branch: string): string | undefined {
+function parentOrigin(
+  record: RunClone,
+  branch: string,
+): { ref: string; tip: string } | undefined {
   for (const ref of [`refs/remotes/origin/${branch}`, `refs/heads/${branch}`]) {
     try {
-      return git(
+      const tip = git(
         record.parentGitDir,
         `--git-dir=${record.parentGitDir}`,
         'rev-parse',
@@ -274,6 +293,7 @@ function parentOrigin(record: RunClone, branch: string): string | undefined {
         '--quiet',
         `${ref}^{commit}`,
       );
+      return { ref, tip };
     } catch {
       // Try the next spelling.
     }
@@ -307,21 +327,22 @@ function writeRunRef(record: RunClone, ref: string, tip: string): void {
  * Give the run the parent's current `origin/<branch>` refs (default: its
  * target) and the objects of `commits`, which get no ref: objects as one new
  * pack, each ref as a plain file. Nothing here runs Git inside the run's directory.
+ * Returns the fetch a sandbox run must run for the same refs (see {@link sandboxFetch}).
  */
 export function refreshRunTarget(
   record: RunClone,
   branches: readonly string[] = record.target ? [record.target] : [],
   commits: readonly string[] = [],
-): void {
+): string | undefined {
   const tips = branches.flatMap((branch) => {
     git(record.parentGitDir, 'check-ref-format', `refs/heads/${branch}`);
-    const tip = parentOrigin(record, branch);
-    return tip ? [{ branch, tip }] : [];
+    const origin = parentOrigin(record, branch);
+    return origin ? [{ branch, ...origin }] : [];
   });
   if (commits.some((commit) => !HASH.test(commit)))
     throw new Error('isolated Git: hand-off requires full commit hashes');
   const wanted = [...tips.map(({ tip }) => tip), ...commits];
-  if (wanted.length === 0) return;
+  if (wanted.length === 0) return undefined;
   // pack-objects renames its pack from the parent's objects dir; /tmp may be another filesystem (EXDEV).
   const scratch = mkdtempSync(join(record.parentGitDir, 'bb-target-refresh-'));
   try {
@@ -357,10 +378,7 @@ export function refreshRunTarget(
     }
     for (const { branch, tip } of tips)
       writeRunRef(record, `refs/remotes/origin/${branch}`, tip);
-    pushToSandbox(record, [
-      ...tips.map(({ branch, tip }) => `${tip}:refs/remotes/origin/${branch}`),
-      ...commits.map((commit) => `${commit}:refs/bakers/sync/${commit}`),
-    ]);
+    return sandboxFetch(record, tips, commits);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
