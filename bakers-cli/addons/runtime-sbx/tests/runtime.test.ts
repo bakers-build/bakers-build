@@ -388,7 +388,13 @@ it('passes the model credential by name into the agent exec only', async () => {
 /** A codex launch: no modelApi; addon-codex's prepareRun puts its API key into the run env. */
 const codex = (
   env: Record<string, string> = { CODEX_API_KEY: 'sk-codex' },
-): Partial<RuntimeLaunch> => ({ modelApi: undefined, secrets: {}, env });
+): Partial<RuntimeLaunch> => ({
+  modelApi: undefined,
+  secrets: {},
+  env,
+  // addon-codex's transcripts directory: a mount a claude sandbox never had.
+  writePaths: [join(root, 'codex-home', 'sessions')],
+});
 
 it('creates the sandbox with the codex workload for a codex run', async () => {
   await start(runtime(), 'run-1', 'codex', codex());

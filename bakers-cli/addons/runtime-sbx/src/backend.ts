@@ -168,6 +168,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     const listed = (await sbx(['ls'])).stdout.split(/\s+/).includes(name);
     const known = readState(name);
     if (known && listed) {
+      // Another agent's mounts differ too: let wrap name the workload, the real reason.
+      if ((known.workload ?? 'claude') !== workload) return known;
       const missing = mounts.filter((m) => !known.mounts.includes(m));
       if (missing.length)
         throw new Error(
