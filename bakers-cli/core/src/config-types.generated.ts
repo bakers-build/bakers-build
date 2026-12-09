@@ -252,6 +252,10 @@ export interface MachineConfig {
     select?: (...args: never[]) => unknown;
     /** Let a runtime:<alias> label choose a runtime that does not isolate. Default false. */
     allow_unsandboxed?: boolean;
+    /** Command tools that run on the host instead of where the runtime places them, by key: a hook name, provision_up, provision_exec.<key>, link.<key> or an addon command tool. Machine config only. */
+    placement?: {
+      [key: string]: "host";
+    };
   };
   /** Addons this machine uses. */
   addons?: Array<string | {

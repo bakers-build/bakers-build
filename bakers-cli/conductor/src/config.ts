@@ -697,6 +697,11 @@ async function loadEngineConfig(
     throw new Error(`${configPath}: default export must be an object`);
   }
   assertSchemaVersion(configPath, raw);
+  // A project cannot weaken isolation: only the machine moves a command to the host.
+  if (isRecord(raw.runtime) && raw.runtime.placement !== undefined)
+    throw new Error(
+      `${configPath}: runtime.placement may only be set in the machine config (${machineContextPath()})`,
+    );
   // The same schema config check applies.
   assertValidConfig('project', raw, configPath);
   const config = raw as RawConfig;
@@ -835,9 +840,29 @@ async function loadEngineConfig(
     ConductorFileConfig['runtime_env_command']
   > = new Map();
   // A miss for an isolating worktree (a restart) refuses: the next dispatch restores it.
+  const placement = machineCtx.runtime?.placement ?? {};
+  const commandKeys = [
+    ...HOOK_SLOTS,
+    ...(config.hooks?.provision_up !== undefined ? ['provision_up'] : []),
+    ...Object.keys(config.hooks?.provision_exec ?? {}).map(
+      (key) => `provision_exec.${key}`,
+    ),
+    ...Object.keys(config.hooks?.links ?? {}).map((key) => `link.${key}`),
+    ...discovered.addonTools.flatMap((addon) =>
+      Object.entries(addon.tools.tools)
+        .filter(([, def]) => def.kind === 'command')
+        .map(([name]) => name),
+    ),
+  ];
+  for (const key of Object.keys(placement))
+    if (!commandKeys.includes(key))
+      throw new Error(
+        `${machineContextPath()}: runtime.placement: unknown command ${key}; one of ${commandKeys.join(', ')}`,
+      );
   const commands = commandRunner({
     envCommand: (worktreePath) => runtimeEnvCommand.get(worktreePath),
     isolates,
+    placement,
   });
   const toolSets = [
     ...discovered.addonTools,
