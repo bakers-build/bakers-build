@@ -121,7 +121,7 @@ final class BbTicketReviewerPanelSource extends SourcePluginBase implements Cont
     $links = $ticket->get('links')->access('view') ? $ticket->get('links')->getValue() : [];
     $found = NULL;
     foreach ($links as $link) {
-      // As BbTicketResultSource: a GitHub pull request or a GitLab merge request.
+      // As BbTicketResultSource: a GitHub pull or a GitLab merge request.
       if (preg_match('#/(pull|merge_requests)/\d+#', (string) ($link['uri'] ?? '')) === 1) {
         $found = ['uri' => (string) $link['uri'], 'title' => (string) ($link['title'] ?: $link['uri'])];
       }

@@ -141,7 +141,7 @@ final class ReviewActivityTest extends KernelTestBase {
   /**
    * A ticket created ready to test requests the reviewers named on it.
    */
-  public function testReviewersOfATicketCreatedReadyAreRequested(): void {
+  public function testReviewersOfTicketCreatedReadyAreRequested(): void {
     $ticket = $this->ticket([$this->people['reviewer']->id()], TRUE);
     self::assertCount(1, $this->rows($ticket, 'created'));
     $rows = $this->rows($ticket, 'review_requested');

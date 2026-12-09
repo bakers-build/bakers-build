@@ -71,7 +71,7 @@ final class ReviewRequested extends ActivityKindBase {
       $feed,
       new MailMessage(
         $this->t('Ready for you to test: @title', ['@title' => $ticket->label()], $options),
-        $this->t('Test it with the instructions on the Testing tab: @url', ['@url' => ReadyToTestLabel::testingUrl($ticket, TRUE)], $options),
+        $this->t('Test it with the instructions on the Testing tab: @url', ['@url' => ReadyToTestLabel::testingUrl($ticket, ['absolute' => TRUE])], $options),
       ),
     ];
   }

@@ -7,6 +7,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Plugin\UiPatterns\Source\BbTicketReviewerPanelSource;
 use Drupal\ui_patterns\SourcePluginBase;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -69,10 +70,12 @@ final class TicketReviewerPanelTest extends KernelTestBase {
    * The reviewer sees the due test, the merge request, Testing and the rule.
    */
   public function testTheReviewerSeesWhatIsDueAndHowToAnswer(): void {
-    $ticket = $this->ticket(['links' => [
-      ['uri' => 'https://github.com/acme/shop/pull/7', 'title' => 'PR 7'],
-      ['uri' => 'https://github.com/acme/shop/pull/9', 'title' => 'PR 9'],
-    ]]);
+    $ticket = $this->ticket([
+      'links' => [
+        ['uri' => 'https://github.com/acme/shop/pull/7', 'title' => 'PR 7'],
+        ['uri' => 'https://github.com/acme/shop/pull/9', 'title' => 'PR 9'],
+      ],
+    ]);
     $html = $this->panel($ticket, $this->reviewer);
 
     self::assertStringContainsString('Test the result.', $html);
@@ -99,7 +102,7 @@ final class TicketReviewerPanelTest extends KernelTestBase {
   /**
    * Someone who is not a listed reviewer sees no panel.
    */
-  public function testANonReviewerSeesNothing(): void {
+  public function testNonReviewerSeesNothing(): void {
     self::assertStringNotContainsString('Your review', $this->panel($this->ticket(), $this->assignee));
   }
 
@@ -135,6 +138,7 @@ final class TicketReviewerPanelTest extends KernelTestBase {
       'bb_ticket_reviewer_panel',
       SourcePluginBase::buildConfiguration('content', $definition, [], []),
     );
+    self::assertInstanceOf(BbTicketReviewerPanelSource::class, $source);
     $source->setContextValue('entity', $ticket);
     $build = $source->getPropValue();
     return (string) $this->container->get('renderer')->renderInIsolation($build);

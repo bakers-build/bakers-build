@@ -7,6 +7,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\bb_core\Ticket\ReadyToTestLabel;
 use Drupal\search_api\Entity\Index;
@@ -217,6 +218,7 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
 
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
     $reviewed = current($storage->loadByProperties(['title' => 'Somebody else and open']));
+    self::assertInstanceOf(BbTicketInterface::class, $reviewed);
     self::assertTrue($this->container->get(ReadyToTestLabel::class)->add($reviewed));
     $reviewed->save();
     Index::load('bb_tickets')->indexItems();

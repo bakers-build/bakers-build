@@ -41,10 +41,15 @@ final class ReadyToTestLabel {
 
   /**
    * The ticket's Testing tab, where a reviewer finds what to test.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket.
+   * @param array<string, mixed> $options
+   *   URL options, such as absolute.
    */
-  public static function testingUrl(BbTicketInterface $ticket, bool $absolute = FALSE): string {
+  public static function testingUrl(BbTicketInterface $ticket, array $options = []): string {
     // The tab's view route sits directly below the ticket's own address.
-    return $ticket->toUrl('canonical', ['absolute' => $absolute])->toString() . '/testing';
+    return $ticket->toUrl('canonical', $options)->toString() . '/testing';
   }
 
   /**

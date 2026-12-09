@@ -24,7 +24,7 @@ final class ActivityMailReviewTest extends ActivityMailKernelTestBase {
    * Being added is not the moment: a reviewer is usually named long before
    * there is anything to test. One who did not tick it gets nothing.
    */
-  public function testAReviewerGetsOneMailWhenTheTicketIsReadyToTest(): void {
+  public function testReviewerGetsOneMailWhenTheTicketIsReadyToTest(): void {
     $reviewer = $this->recipient('a', 'reviewer-a');
     $silent = $this->recipient('a', 'silent-a');
     $this->tick($reviewer, ['review_requested']);
