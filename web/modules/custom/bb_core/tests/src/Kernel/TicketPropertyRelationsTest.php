@@ -159,6 +159,26 @@ final class TicketPropertyRelationsTest extends KernelTestBase {
   }
 
   /**
+   * Picked Parent and Blocked by link to the tickets the editor may view.
+   */
+  public function testPickedRelationsLinkViewableTickets(): void {
+    $host = $this->load('host');
+    $host->set('parent_id', $this->tickets['b1'])->set('blocked_by', [$this->tickets['closed'], $this->tickets['c1']])->save();
+    $cells = $this->propertyCells($this->load('host'));
+
+    self::assertSame($this->load('b1')->toUrl()->toString(), $cells['Parent']['selected'][0]['url'] ?? NULL);
+    $urls = array_column($cells['Blocked by']['selected'], 'url', 'value');
+    self::assertSame([$this->tickets['closed'] => $this->load('closed')->toUrl()->toString()], $urls);
+  }
+
+  /**
+   * Parent shows its value as a chip beside the trigger, like Blocked by.
+   */
+  public function testParentIsChipPicker(): void {
+    self::assertTrue($this->propertyCells($this->load('host'))['Parent']['selected_chips']);
+  }
+
+  /**
    * The field errors the property form's relation rule reports.
    *
    * @param array<string, mixed> $values
