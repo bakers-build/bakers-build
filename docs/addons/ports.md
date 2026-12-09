@@ -19,9 +19,9 @@ The `bakers ports` commands ship with the CLI. The addon entry adds the **Share 
    ],
    ```
 
-   It may also go in the project's `.bakers/project.config.js`; with both, a machine setting replaces the project's setting of the same name as a whole, `transport` included, and only `services` merge by key ([merge rules](/addons/ports-services#options)). This merge across both files is deprecated: it still applies and warns at every load. Restart the runner after a change.
+   It may also go in the project's `.bakers/project.config.js`; with both, a machine setting replaces the project's setting of the same name as a whole, `transport` included, and only `services` merge by key ([merge rules](/addons/ports-services#options)). This merge is deprecated and warns at every load. Restart the runner after a change.
 
-The runner registers the addon; a **Share tunnels** message then appears in the message card of every ticket it works, in the web UI and in `bakers ui`. Anyone who may read the ticket may send it.
+The runner registers the addon; a **Share tunnels** message then appears directly below **Reviews** and on the **Testing** tab of every ticket it works, also in `bakers ui`. Anyone who may read the ticket may send it.
 
 ## Options
 
@@ -33,7 +33,7 @@ Without a ports entry with `transport.use`, tunnel commands refuse with `bakers 
 
 ## Check it works
 
-Start the intended service in the ticket worktree first. **Share tunnels** invokes the same `ports_up` tool an agent can call and returns URLs or an error. It does not start the service.
+Start the intended service in the ticket worktree first. **Share tunnels** invokes the same `ports_up` tool an agent can call and returns URLs or an error.
 
 ::: details Per CLI
 ```sh
@@ -51,9 +51,10 @@ bakers ports reap                         # machine-wide reconciliation
 ## Good to know
 
 - Only claimed services get a tunnel: host processes by [`services`](/addons/ports-services), runtime services by `claimers`. A service key comes from `list`, never a raw port; `up` alone shares every eligible one.
-- In `bakers ui`, select the Overview message card to send **Share tunnels**.
+- In `bakers ui`, select the message card on Overview or Testing to send **Share tunnels**.
 - Reap is no message: run `bakers ports reap` or wire the [`after_done` hook](/provision/add-lifecycle-hooks#clean-up-a-preview), so a finished ticket leaves no tunnel behind.
 - A public URL is reachable from the internet while the tunnel lives.
+- A [link](/configuration/project/links) to a shared service's origin opens through its tunnel.
 
 ::: tip Ask your AI
 "Add the ports addon with a transport to my machine file's addons, then run the checks."

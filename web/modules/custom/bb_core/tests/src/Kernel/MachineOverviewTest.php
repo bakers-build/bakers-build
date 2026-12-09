@@ -163,12 +163,15 @@ final class MachineOverviewTest extends KernelTestBase {
   }
 
   /**
-   * Settings offer Delete in a danger zone to who may delete, not the owner.
+   * Settings offer Delete in a danger zone to the owner and the admin only.
    */
   public function testSettingsOfferDeleteOnlyToWhoMayDelete(): void {
     $builder = $this->container->get('entity.form_builder');
-    $this->actAs($this->accounts['lead']);
+    $this->actAs($this->accounts['contributor']);
     self::assertArrayNotHasKey('danger_zone', $builder->getForm($this->labelled, 'settings'));
+    $this->actAs($this->accounts['lead']);
+    $form = $builder->getForm($this->labelled, 'settings');
+    self::assertSame('Delete machine', (string) ($form['danger_zone']['#props']['title'] ?? ''));
     $this->actAs($this->createAccount('machine-admin', ['administer bakers']));
     $form = $builder->getForm($this->labelled, 'settings');
     self::assertSame('Delete machine', (string) ($form['danger_zone']['#props']['title'] ?? ''));

@@ -1,0 +1,11 @@
+uuid: 07515f4e-4bc7-44d3-b9ad-4387b472dc6a
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_comment.summary_band
+label: 'Summary band'
+description: 'A summary as a compact band: two clamped lines with the author beside them.'
+targetEntityType: bb_comment
+cache: true

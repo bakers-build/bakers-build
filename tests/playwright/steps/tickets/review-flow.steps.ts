@@ -125,6 +125,32 @@ When('I change my draft review to {string} and submit it', async ({ page }, body
   await fillAndPress(page, body, 'Submit review');
 });
 
+When('I start editing my draft review and type {string}', async ({ page }, body: string) => {
+  await page.locator('[data-bakers-review="draft"]').getByRole('link', { name: 'Edit draft', exact: true }).click();
+  await expect(dialog(page)).toBeVisible();
+  await dialog(page).locator('textarea[name="body[0][value]"]').fill(body);
+});
+
+When(/^I close the review dialog (by its close control|with Escape)$/, async ({ page }, how: string) => {
+  if (how === 'with Escape') await page.keyboard.press('Escape');
+  else await dialog(page).locator('[data-dialog-close]').click();
+});
+
+Then('the Reviews block lists no review', async ({ page }) => {
+  await page.reload();
+  await expect(reviewsBlock(page)).toBeVisible();
+  await expect(reviewsBlock(page).locator('[data-bakers-review]')).toHaveCount(0);
+});
+
+Then('my draft review still reads {string}', async ({ page }, body: string) => {
+  const stored = php([
+    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}");`,
+    '$r = \\Drupal::entityTypeManager()->getStorage("bb_comment")->loadByProperties(["bundle" => "review", "ticket_id" => $t->id()]);',
+    'print count($r) === 1 ? trim((string) current($r)->get("body")->value) : "REVIEWS:" . count($r);',
+  ].join(' ')).split('\n').pop();
+  expect(stored).toBe(body);
+});
+
 Then('the review dialog is closed', async ({ page }) => {
   await expect(dialog(page)).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`${subject(page).url}$`));

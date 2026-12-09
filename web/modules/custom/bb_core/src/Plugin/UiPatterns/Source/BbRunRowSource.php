@@ -211,7 +211,7 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
     if ($detail === NULL) {
       return [];
     }
-    $full = $run->failureLine();
+    $full = $run->getFailureLine();
     return ['detail' => $detail] + ($full !== NULL && $full !== $detail ? ['detail_title' => $full] : []);
   }
 

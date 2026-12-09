@@ -72,7 +72,7 @@ final class BbRouteEntity extends ArgumentDefaultPluginBase implements Cacheable
     $form['field'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Reference field'),
-      '#description' => $this->t('Optional: return the target id of this field instead of the entity id.'),
+      '#description' => $this->t('Optional: return the target id or value of this field instead of the entity id.'),
       '#default_value' => $this->options['field'],
     ];
   }
@@ -89,7 +89,11 @@ final class BbRouteEntity extends ArgumentDefaultPluginBase implements Cacheable
     if ($field === '') {
       return $entity->id();
     }
-    return $entity->hasField($field) ? $entity->get($field)->target_id : NULL;
+    if (!$entity->hasField($field)) {
+      return NULL;
+    }
+    $item = $entity->get($field);
+    return $item->target_id ?? $item->value;
   }
 
   /**

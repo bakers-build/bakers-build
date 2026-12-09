@@ -1,0 +1,11 @@
+uuid: de6a4961-6572-45c7-acd8-08448694dcba
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_activity
+id: bb_activity.in_ticket
+label: "In ticket"
+description: "One line per activity on its ticket's Activity tab: no ticket, clock time."
+targetEntityType: bb_activity
+cache: true

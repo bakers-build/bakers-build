@@ -8,7 +8,8 @@
  * Drupal's own `options` list pass straight through, so the control keeps
  * working while the look comes from the component. The listings' "Sort by"
  * dropdown is the first consumer: a native select sizes itself to its longest
- * option, and the component keeps it inside a narrow column.
+ * option, and the component keeps it inside a narrow column. `#bb_size: lg`
+ * is the listing bar's 44 px sort.
  *
  * @see web/themes/custom/bb_theme/components/form_select/form_select.twig
  */
@@ -22,4 +23,5 @@
   attributes: attributes,
   options: bb_options,
   disabled: attributes.offsetExists('disabled'),
+  size: element['#bb_size']|default('default'),
 }, with_context = false) }}

@@ -238,6 +238,8 @@ describe('production ticket content', () => {
       expect(frame).not.toContain('Click to count');
       expect(frame).not.toContain('Native screen experiment');
       await tui.press('\t');
+      expect(tui.frame()).toContain('[Testing]');
+      await tui.press('\t');
       expect(tui.frame()).toContain('[Runs]');
       expect(tui.frame()).toContain(IDENTIFIER);
       await tui.press('q');
@@ -837,6 +839,8 @@ describe('native edit save and cancel keep expansion', () => {
       await tui.renderOnce();
       expect(tui.frame()).toContain('[Runs]');
       await tui.press('\x1b[Z');
+      expect(tui.frame()).toContain('[Testing]');
+      await tui.press('\x1b[Z');
       expect(tui.frame()).toContain('[Overview]');
       expect(tui.frame()).toContain('description line 10');
     } finally {
@@ -851,11 +855,13 @@ describe('built-in tabs, contributed tab, reload and exit', () => {
     register('test/extra', (api) => api.add(ExtraTabScreen));
     const tui = await boot(140, 24);
     try {
-      const tabs = ['[Overview]', '[Runs]', '[Extra]'];
+      const tabs = ['[Overview]', '[Testing]', '[Runs]', '[Extra]'];
       for (const label of tabs) {
         expect(tui.frame()).toContain(label.replace('[', '').replace(']', ''));
       }
       expect(tui.frame()).toContain('[Overview]');
+      await tui.press('\t');
+      expect(tui.frame()).toContain('[Testing]');
       await tui.press('\t');
       expect(tui.frame()).toContain('[Runs]');
       await tui.press('\t');

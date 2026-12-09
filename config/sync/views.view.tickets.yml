@@ -305,6 +305,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         bb_closed_rows:
           id: bb_closed_rows
@@ -1555,6 +1556,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         bb_closed_rows:
           id: bb_closed_rows
@@ -3028,6 +3030,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         bb_closed_rows:
           id: bb_closed_rows
@@ -3917,6 +3920,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         bb_closed_rows:
           id: bb_closed_rows

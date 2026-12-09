@@ -328,6 +328,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         facets_state:
           id: facets_state
@@ -632,6 +633,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         facets_state:
           id: facets_state
@@ -996,6 +998,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         facets_state:
           id: facets_state
@@ -1321,6 +1324,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         facets_state:
           id: facets_state
@@ -1811,6 +1815,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         facets_state:
           id: facets_state
@@ -2135,6 +2140,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         facets_state:
           id: facets_state
@@ -2489,6 +2495,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         facets_state:
           id: facets_state
@@ -2843,6 +2850,7 @@ display:
           parse_mode: terms
           min_length: null
           fields:
+            - description
             - title
         facets_state:
           id: facets_state

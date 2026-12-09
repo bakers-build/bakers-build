@@ -1,0 +1,24 @@
+component: bb_theme:option_list
+name: With avatars
+props:
+  name: assignee
+  multiple: false
+  clearable: true
+  clear_label: No assignee
+  options:
+    - value: '1'
+      label: Christian Wiedemann
+      avatar: https://picsum.photos/seed/bb-507/40/40
+      initials: CW
+      color: running
+      selected: true
+    - value: '4'
+      label: Ada Lovelace
+      initials: AL
+      color: lease
+      selected: false
+    - value: '5'
+      label: Alan Mathison Turing
+      initials: AT
+      color: attention
+      selected: false

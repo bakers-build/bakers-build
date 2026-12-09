@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Form;
 
+use Drupal\Component\Utility\Unicode;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
@@ -175,10 +176,11 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
         $element[$field]['#printed'] = TRUE;
         continue;
       }
+      $shown = $rows[$field]['cells']['value'] ?? [];
       // The control shows every value: the read-only chips after the first go.
       $rows[$field]['cells'] = array_filter($rows[$field]['cells'], static fn (string $cell): bool => !str_starts_with($cell, 'value_'), ARRAY_FILTER_USE_KEY);
       $rows[$field]['cells']['value'] = $typed
-        ? ['kind' => 'rendered', 'markup' => $this->inlineInput($element[$field], $statuses[$field] ?? NULL)]
+        ? ['kind' => 'rendered', 'markup' => $this->inlineInput($element[$field], $statuses[$field] ?? NULL, $shown)]
         : $this->pickerCell($widget, $entity, $field, $element[$field], $statuses[$field] ?? NULL);
       $element[$field]['#printed'] = TRUE;
     }
@@ -282,7 +284,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    */
   private function pickerCell(PickerWidgetInterface $widget, BbTicketInterface $entity, string $field, array $element, ?array $status): array {
     $picker = $widget->pickerElement($entity->get($field));
-    $props = $picker['#props'];
+    $props = $field === 'ticket_type' ? self::capitalised($picker['#props']) : $picker['#props'];
     return [
       'kind' => 'picker',
       'name' => $field,
@@ -311,17 +313,47 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
   }
 
   /**
+   * The type picker's labels capitalised.
+   *
+   * Type names are lower-case API values ("feature"); people read "Feature".
+   *
+   * @param array<string, mixed> $props
+   *   The picker's props.
+   *
+   * @return array<string, mixed>
+   *   The props with capitalised option and value labels.
+   */
+  private static function capitalised(array $props): array {
+    $upper = static fn (mixed $label): mixed => is_string($label) ? Unicode::ucfirst($label) : $label;
+    foreach (['options', 'selected'] as $key) {
+      foreach ($props[$key] ?? [] as $index => $row) {
+        $props[$key][$index]['label'] = $upper($row['label'] ?? '');
+      }
+    }
+    // Only what the picker set: an added empty value_labels hides value_label.
+    foreach (['value_labels', 'value_label'] as $key) {
+      if (isset($props[$key])) {
+        $props[$key] = is_array($props[$key]) ? array_map($upper, $props[$key]) : $upper($props[$key]);
+      }
+    }
+    return $props;
+  }
+
+  /**
    * A typed widget as its row's value: the row's label names it.
    *
    * @param array<string, mixed> $widget
    *   The processed widget of a single-value field.
    * @param array{status: string, invalid: bool}|null $status
    *   What the last write did to the field.
+   * @param array<string, mixed> $shown
+   *   The read-only value cell the input shows as click-to-edit text ("4 h",
+   *   or a faint "None").
    *
    * @return array<string, mixed>
    *   A copy of the widget that saves on change and says how that went.
    */
-  private function inlineInput(array $widget, ?array $status): array {
+  private function inlineInput(array $widget, ?array $status, array $shown): array {
     // A second layout after a refused save copies the already hidden original.
     $widget['#printed'] = FALSE;
     $input = &$widget['widget'][0]['value'];
@@ -332,7 +364,21 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     $input['#autosave'] = $this->autosaves();
     $input['#status'] = $status['status'] ?? '';
     $input['#invalid'] = $status['invalid'] ?? FALSE;
-    return $widget;
+    // A refusal keeps the bare input so its reason shows at the field.
+    if (!empty($input['#invalid'])) {
+      return $widget;
+    }
+    return [
+      '#type' => 'component',
+      '#component' => 'bb_theme:inline_edit',
+      '#props' => [
+        'label' => (string) ($input['#title'] ?? ''),
+        'name' => (string) ($input['#name'] ?? ''),
+        // A faint cell is the empty "None"; the component says it itself.
+        'display_value' => ($shown['emphasis'] ?? '') === 'faint' ? '' : (string) ($shown['value'] ?? ''),
+      ],
+      '#slots' => ['input' => $widget],
+    ];
   }
 
   /**

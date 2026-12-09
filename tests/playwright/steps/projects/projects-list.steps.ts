@@ -347,3 +347,9 @@ Then('the list edge has not moved since the last frame check', async ({ page }) 
   }
   expect(await tableLeft(page), 'The listing list moved sideways').toBe(lastTableLeft);
 });
+
+Then('the {string} list shows {string} and not {string}', async ({ page }, name: string, shown: string, hidden: string) => {
+  const rows = listingRows(page, listingOf(name));
+  await expect(rows.filter({ hasText: hidden })).toHaveCount(0, { timeout: 20000 });
+  await expect(rows.filter({ hasText: shown })).not.toHaveCount(0);
+});

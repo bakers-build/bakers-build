@@ -85,6 +85,39 @@ export default {
           'Stops this worktree site and drops its reuse marker; the next provision_up reinstalls. Use when the database is behind the code.',
       },
     },
+    // The `link(key, args?)` agent tool, the ticket's Links form and its
+    // `<ticket url>/link/<key>?<args>` entry point: each key prints a fresh URL
+    // for this worktree, its args arriving as BAKERS_LINK_* variables. The
+    // personas are docs/bakers/testing.md › Test users, without `site-admin`.
+    links: {
+      login: {
+        command: 'bash .bakers/provision.sh link login',
+        description: 'Log in as a test persona',
+        secret: true,
+        args: {
+          user: {
+            description: 'Test persona',
+            enum: {
+              'north-lead': 'Northside lead',
+              'north-contributor': 'Northside contributor',
+              'north-member': 'Northside member',
+              'north-guest': 'Northside guest',
+              'south-lead': 'Southside lead',
+              'south-contributor': 'Southside contributor',
+              'south-member': 'Southside member',
+              'south-guest': 'Southside guest',
+              'both-bakeries': 'Member of both bakeries',
+              'no-bakery': 'No bakery',
+            },
+          },
+          path: { description: 'Page to open after login', pattern: '^/', optional: true },
+        },
+      },
+      preview: {
+        command: 'bash .bakers/provision.sh link preview',
+        description: 'Open the site',
+      },
+    },
   },
   // Under an isolating runtime a run sees these read-only and cannot change
   // them in a commit: the host runs code only from here. A change to one is

@@ -23,6 +23,7 @@ import {
   matchDelimiter,
   normalizeEntry,
   readMachineContext,
+  resolveCliVersion,
   resolveConductorSlots,
   resolveModuleEslintStyle,
   scanTopLevelProperties,
@@ -42,6 +43,7 @@ import {
 import { validateMarketplaces } from './plugins/agent-home.js';
 import type { HookListener, HookName } from './plugins/executor.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
+import { linksInbox, linkTools, resolveLinkWith } from './plugins/links.js';
 import { type LoadedInbox, loadInbox } from './plugins/message.js';
 import type {
   AgentCandidate,
@@ -370,7 +372,11 @@ function validateHookListeners(value: unknown): HookListener[] {
   for (const [index, listener] of value.entries()) {
     if (!isRecord(listener))
       throw new Error(`hooks[${index}] must be a listener object`);
-    for (const slot of [...HOOK_SLOTS, 'before_conductor_start']) {
+    for (const slot of [
+      ...HOOK_SLOTS,
+      'before_conductor_start',
+      'resolve_link',
+    ]) {
       if (listener[slot] !== undefined && typeof listener[slot] !== 'function')
         throw new Error(`hooks[${index}].${slot} must be a function`);
     }
@@ -821,23 +827,29 @@ async function loadEngineConfig(
   // Tools load first so inbox bindings can be checked against them.
   const provisioning = provisionRuns();
   const runtimeIsolation = new Map<string, boolean>();
+  // A run dispatched before a restart is not in the map; an isolating
+  // run always has a run clone, a host run never.
+  const isolates = (worktreePath: string) =>
+    runtimeIsolation.get(worktreePath) ??
+    loadRunClone(worktreePath) !== undefined;
   const runtimeHostCommand: NonNullable<
     ConductorFileConfig['runtime_host_command']
   > = new Map();
+  // shortcut: a run dispatched before a restart provisions on the host; persist the runtime per worktree once that matters.
+  const hostCommand = (worktreePath: string, command: string) =>
+    runtimeHostCommand.get(worktreePath)?.(worktreePath, command);
   const toolSets = [
     ...discovered.addonTools,
     ...provisionTools(config.hooks?.provision_up, provisioning, {
       ...(config.hooks?.provision_exec
         ? { exec: config.hooks.provision_exec }
         : {}),
-      // A run dispatched before a restart is not in the map; an isolating
-      // run always has a run clone, a host run never.
-      isolates: (worktreePath) =>
-        runtimeIsolation.get(worktreePath) ??
-        loadRunClone(worktreePath) !== undefined,
-      // shortcut: a run dispatched before a restart provisions on the host; persist the runtime per worktree once that matters.
-      hostCommand: (worktreePath, command) =>
-        runtimeHostCommand.get(worktreePath)?.(worktreePath, command),
+      isolates,
+      hostCommand,
+    }),
+    ...linkTools(config.hooks?.links ?? {}, resolveLinkWith(hookListeners), {
+      isolates,
+      hostCommand,
     }),
   ];
   let agentCatalog: AgentCatalog | undefined;
@@ -859,8 +871,22 @@ async function loadEngineConfig(
       .filter(([, names]) => names.length > 0),
     ...(envRead.size ? [['config', [...envRead].sort()] as const] : []),
   ]);
+  const links = config.hooks?.links ?? {};
   const inboxAddons = await loadInboxAddons(
-    discovered.addonInbox,
+    Object.keys(links).length
+      ? [
+          ...discovered.addonInbox,
+          linksInbox(
+            links,
+            resolveCliVersion(),
+            resolveLinkWith(hookListeners),
+            {
+              isolates,
+              hostCommand,
+            },
+          ),
+        ]
+      : discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),
   );
 

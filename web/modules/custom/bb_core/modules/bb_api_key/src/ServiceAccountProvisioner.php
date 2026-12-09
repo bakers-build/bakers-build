@@ -19,7 +19,8 @@ use Drupal\user\UserInterface;
  *
  * A workspace administrator manages every service account of the
  * workspace. A service account carrying the admin-set provisioner flag
- * manages only the bots it created, and only in teams it owns. The flag and
+ * manages only the bots it created, in any team of the workspace it is bound
+ * to, and reads and updates that workspace's team projects. The flag and
  * the creator are immutable (`ServiceAccountHooks::userPresave()`), and
  * `ServiceAccountManager::create()` lets only an administrator set the flag,
  * so a bot never provisions further bots.
@@ -79,7 +80,7 @@ final class ServiceAccountProvisioner {
     if ($bot !== NULL && $this->creatorId($bot) !== (int) $user->id()) {
       return FALSE;
     }
-    return $team === NULL || $this->ownsInBoundWorkspace($user, $team);
+    return $team === NULL || $this->inBoundWorkspace($user, $team);
   }
 
   /**
@@ -91,6 +92,22 @@ final class ServiceAccountProvisioner {
   public function ownsGroup(AccountInterface $actor, BbGroupInterface $group): bool {
     $user = $this->activeProvisioner($actor);
     return $user !== NULL && $this->ownsInBoundWorkspace($user, $group);
+  }
+
+  /**
+   * Whether the actor is an active provisioner bound to this team's workspace.
+   */
+  public function managesTeam(AccountInterface $actor, BbTeamInterface $team): bool {
+    $user = $this->activeProvisioner($actor);
+    return $user !== NULL && $this->inBoundWorkspace($user, $team);
+  }
+
+  /**
+   * The workspace an active provisioner is bound to, or NULL for others.
+   */
+  public function boundWorkspaceIdOf(AccountInterface $actor): ?int {
+    $user = $this->activeProvisioner($actor);
+    return $user === NULL ? NULL : $this->boundWorkspaceId($user);
   }
 
   /**
@@ -125,7 +142,14 @@ final class ServiceAccountProvisioner {
    */
   private function ownsInBoundWorkspace(UserInterface $user, ContentEntityInterface $entity): bool {
     return (int) $entity->get('owner_user_id')->target_id === (int) $user->id()
-      && (int) $entity->get('workspace_id')->target_id === $this->boundWorkspaceId($user);
+      && $this->inBoundWorkspace($user, $entity);
+  }
+
+  /**
+   * Whether a team or group lies in the service account's bound workspace.
+   */
+  private function inBoundWorkspace(UserInterface $user, ContentEntityInterface $entity): bool {
+    return (int) $entity->get('workspace_id')->target_id === $this->boundWorkspaceId($user);
   }
 
   /**

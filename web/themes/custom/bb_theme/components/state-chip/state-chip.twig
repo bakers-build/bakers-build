@@ -1,20 +1,19 @@
-{# Neutral state chip: a 16px progress ring (r=6, circumference ~37.7) and the
-   state name. The ring's arc length is the only per-state difference. #}
+{# Neutral state chip: one distinct 14px glyph per state, drawn in currentColor,
+   and the state name. A ring (r=6) frames the progress states, a pie (r=3.5)
+   fills a quarter, half or three quarters; done and cancelled are a filled disc
+   whose mark is stroked in the chip colour (surface-2) so it reads knocked out. #}
 {% set ring_state = state ?: variant %}
-{% set arcs = { plan: '9.42 37.7', working: '18.85 37.7', review: '28.27 37.7' } %}
+{% set pies = { plan: 'M7 7V3.5A3.5 3.5 0 0 1 10.5 7Z', working: 'M7 7V3.5A3.5 3.5 0 0 1 7 10.5Z', review: 'M7 7V3.5A3.5 3.5 0 1 1 3.5 7Z' } %}
 <span{{ (attributes ?: create_attribute()).addClass(['inline-flex', 'items-center', 'gap-1.5', 'rounded-full', 'bg-surface-2', 'py-1', 'pl-2', 'pr-3', 'text-body-strong', 'text-text', 'whitespace-nowrap']).setAttribute('data-state', ring_state) }}>
-  <svg class="size-4 shrink-0 text-text-light" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+  <svg class="size-3.5 shrink-0 text-text-light" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
     {% if ring_state == 'qualification' %}
-      <circle cx="8" cy="8" r="6" stroke-dasharray="2 2"/>
-    {% elseif ring_state == 'done' %}
-      <circle cx="8" cy="8" r="6"/>
-      <path d="M5.5 8.2l1.7 1.7 3.3-3.4" stroke-linecap="round" stroke-linejoin="round"/>
-    {% elseif ring_state == 'cancelled' %}
-      <circle cx="8" cy="8" r="6" opacity="0.5"/>
-      <path d="M6 6l4 4M10 6l-4 4" stroke-linecap="round" opacity="0.7"/>
+      <circle cx="7" cy="7" r="6" stroke-dasharray="2.36 2.36"/>
+    {% elseif ring_state in ['done', 'cancelled'] %}
+      <circle cx="7" cy="7" r="6.75" fill="currentColor" stroke="none"/>
+      <path class="stroke-surface-2" d="{{ ring_state == 'done' ? 'M4.4 7.2l1.8 1.8 3.4-3.6' : 'M5 5l4 4M9 5l-4 4' }}" stroke-linecap="round" stroke-linejoin="round"/>
     {% else %}
-      <circle cx="8" cy="8" r="6" opacity="0.3"/>
-      <circle cx="8" cy="8" r="6" stroke-width="2" stroke-dasharray="{{ arcs[ring_state]|default(arcs.working) }}" transform="rotate(-90 8 8)"/>
+      <circle cx="7" cy="7" r="6"/>
+      <path d="{{ pies[ring_state]|default(pies.working) }}" fill="currentColor" stroke="none"/>
     {% endif %}
   </svg>
   <span>{{ label }}</span>

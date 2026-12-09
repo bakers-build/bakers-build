@@ -11,6 +11,7 @@ import {
   InboxRuntime,
   runInbox,
 } from '../../src/core/inbox-runtime.js';
+import { linksInbox } from '../../src/plugins/links.js';
 import { type LoadedInbox, loadInbox } from '../../src/plugins/message.js';
 import type { InboxMessage } from '../../src/plugins/remote.js';
 import { loadTools, type ToolRequest } from '../../src/plugins/tools.js';
@@ -106,6 +107,31 @@ describe('InboxRuntime', () => {
     );
     await rt.register('node-1');
     expect(remote.registeredAddons[0]).toMatchObject({ name: 'demo', icon });
+  });
+
+  it('sends slots only when declared', async () => {
+    const make = async (slots?: { slot: string; weight?: number }[]) =>
+      loadInbox({
+        name: 'demo',
+        version: '0.3.0',
+        inbox: {
+          contract: 2,
+          ...(slots ? { slots } : {}),
+          messages: { ping: { label: 'Ping' } },
+          handlers: async () => ({ ping: async () => ({ markdown: '' }) }),
+        },
+      });
+    const rt = new InboxRuntime(
+      [await make([{ slot: 'A', weight: 1 }]), await make()],
+      remote,
+      spyLogger().log,
+      async () => ({}),
+    );
+    await rt.register('node-1');
+    expect(remote.registeredAddons[0]?.slots).toEqual([
+      { slot: 'A', weight: 1 },
+    ]);
+    expect(remote.registeredAddons[1]).not.toHaveProperty('slots');
   });
 
   it('runs the handler and returns its markdown', async () => {
@@ -335,5 +361,84 @@ describe('runInbox', () => {
     await q.drain();
     expect(remote.results.map((r) => r.status)).toEqual(['running', 'done']);
     expect(remote.results.at(-1)?.result).toEqual({ markdown: 'done m-1' });
+  });
+});
+
+describe('links inbox', () => {
+  const links = {
+    login: {
+      command: 'echo https://site.test/uli?token=SECRET',
+      description: 'One-time login',
+      secret: true,
+      args: { user: { enum: { lead: 'Lead' } } },
+    },
+    broken: { command: 'exit 3', description: 'Broken' },
+    odd: { command: 'echo https://t.test/a', description: 'Log [in] \\ now' },
+  };
+  const make = async (resolve: Parameters<typeof linksInbox>[2]) => {
+    const rt = new InboxRuntime(
+      [await loadInbox(linksInbox(links, '1.2.3', resolve))],
+      remote,
+      spyLogger().log,
+      async () => ({}),
+    );
+    return rt;
+  };
+
+  it('registers labelled, update-only messages without the command', async () => {
+    const rt = await make(async () => undefined);
+    await rt.register('node-1');
+    const reg = remote.registeredAddons[0];
+    expect(reg).toMatchObject({ name: 'links', version: '1.2.3' });
+    expect(JSON.stringify(reg)).not.toMatch(/command|SECRET|echo/);
+    expect(reg.messages.login).toMatchObject({
+      label: 'One-time login',
+      access: 'update',
+      input: { properties: { user: { enumLabels: { lead: 'Lead' } } } },
+    });
+  });
+
+  it('answers with a markdown link, noting a local-only URL', async () => {
+    const rt = await make(async () => undefined);
+    const outcome = await rt.handle(
+      message('m-1', 'links.login', { payload: { user: 'lead' } }),
+    );
+    expect(outcome).toEqual({
+      status: 'done',
+      result: {
+        markdown:
+          '[One-time login](<https://site.test/uli?token=SECRET>)\n\n_local only — no tunnel runs_',
+      },
+    });
+  });
+
+  it('answers without the note when shared', async () => {
+    const rt = await make(async () => ({
+      url: 'https://t.test/x',
+      shared: true,
+    }));
+    const outcome = await rt.handle(
+      message('m-1', 'links.login', { payload: { user: 'lead' } }),
+    );
+    expect(outcome.result.markdown).toBe(
+      '[One-time login](<https://t.test/x>)',
+    );
+  });
+
+  it('escapes the label and wraps the URL so brackets and parentheses survive', async () => {
+    const rt = await make(async () => ({
+      url: 'https://t.test/a(b)?x=1',
+      shared: true,
+    }));
+    const outcome = await rt.handle(message('m-1', 'links.odd', {}));
+    expect(outcome.result.markdown).toBe(
+      '[Log \\[in\\] \\\\ now](<https://t.test/a(b)?x=1>)',
+    );
+  });
+
+  it('fails the message when the link fails', async () => {
+    const rt = await make(async () => undefined);
+    const outcome = await rt.handle(message('m-1', 'links.broken'));
+    expect(outcome.status).toBe('failed');
   });
 });

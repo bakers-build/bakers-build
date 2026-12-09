@@ -71,9 +71,11 @@
     <div class="px-group xl:px-gutter pt-group">{{ breadcrumb_content }}</div>
   {% endif %}
   <div class="flex items-center justify-between gap-group min-h-11 px-group xl:px-gutter {{ breadcrumb_content|trim is not empty ? 'pb-group pt-inline' : 'py-group' }}">
-    <div class="flex items-center gap-stack min-w-0">
+    {#- EDITING (BAKERS-520): the heading is a labelled field across the header's
+        width, the label at item-title size rather than the page title's. -#}
+    <div class="flex items-center gap-stack min-w-0 {{ editing ? 'flex-1' : '' }}">
       <div class="shrink-0 empty:hidden">{% block leading %}{{ leading }}{% endblock %}</div>
-    <div class="flex flex-col min-w-0">
+    <div class="flex flex-col min-w-0 {{ editing ? 'flex-1' : '' }}">
       {#- THE EDITABLE HEADING USED TO NEED HOVER/FOCUS STYLING TO LOOK EDITABLE,
           AND NO LONGER DOES (BB-420 Task 31). `text_line` was borderless by
           contract — that is the widget grammar, and it is right inside a create
@@ -90,7 +92,7 @@
           is judged to want one. #}
       {%- set editable_classes = 'min-w-0' %}
       {%- if editable or title %}
-        <h1 class="text-page-title font-display text-title {{ editable ? editable_classes : 'max-md:wrap-break-word md:line-clamp-2' }}"{% if not editable %} title="{{ title }}"{% endif %}>{{ editable ? heading_content : title }}</h1>
+        <h1 class="{{ editing and editable ? 'text-item-title' : 'text-page-title font-display' }} text-title {{ editable ? editable_classes : 'max-md:wrap-break-word md:line-clamp-2' }}"{% if not editable %} title="{{ title }}"{% endif %}>{{ editable ? heading_content : title }}</h1>
       {% endif %}
       {%- if description or has_subline %}
         {#- One page header per page: the fixed id lets an htmx swap refresh the line out of band. #}

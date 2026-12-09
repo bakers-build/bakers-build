@@ -41,6 +41,8 @@ final class PageDescriptionRouteSubscriber extends RouteSubscriberBase {
     'view.conductors.user_list' => 'The runners owned by this account, in every workspace.',
     'view.machines.user_list' => 'The machines owned by this account, in every workspace.',
     'view.groups.workspace_list' => 'The groups of this workspace; a group grants no permissions of its own.',
+    'view.projects.group_projects_page' => 'The projects of this group.',
+    'view.projects.team_projects_page' => 'The projects of this team.',
     'view.projects.workspace_list' => 'The projects of this workspace.',
     'view.runs.project_runs' => "The runs of this project's tickets.",
     'view.runs.team_runs' => "The runs of this team's tickets.",

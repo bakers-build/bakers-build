@@ -10,4 +10,4 @@
   attributes: attributes,
   active: is_active|default(false),
   link: link|merge({'#options': link['#options']|default({})|merge({'set_active_class': false})}),
-}, with_context = false) }}
+}|merge(link['#options']['bb_count'] is defined ? { count: link['#options']['bb_count'] ~ '' } : {}), with_context = false) }}

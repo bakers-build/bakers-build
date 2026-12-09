@@ -242,6 +242,10 @@ describe('ticket tab behaviour before the screen-per-tab migration', () => {
       Description
       Keep the current surface stable.
 
+      Acceptance criteria · Grace · just now
+      Second comment.
+      With another line.
+
       Runs
       2 runs · newest coding (—), just now
       RUN TICKET STATE PHASE AGENT STARTED

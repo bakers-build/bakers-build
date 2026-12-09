@@ -1,0 +1,13 @@
+uuid: 594b3067-eda3-4821-912b-ca49941ae873
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_ticket.inspector
+label: Inspector
+description: >-
+  The ticket's inspector rail alone, beside the Comments, Runs and Activity
+  tabs.
+targetEntityType: bb_ticket
+cache: true

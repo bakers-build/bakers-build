@@ -155,7 +155,7 @@ describe('slot keys', () => {
     );
   });
 
-  it('gives runtime-sbx its host allowlist and sandbox size', () => {
+  it('gives runtime-sbx its host allowlist, sandbox size and image', () => {
     const validate = runtimeValidator('runtime-sbx');
     expect(
       validate({
@@ -166,7 +166,8 @@ describe('slot keys', () => {
       }),
     ).toBe(true);
     expect(validate({ allowHosts: ['https://x'] })).toBe(false);
-    expect(validate({ image: 'php:8.3' })).toBe(false);
+    expect(validate({ image: 'ghcr.io/acme/sbx:1' })).toBe(true);
+    expect(validate({ image: '' })).toBe(false);
   });
 });
 
@@ -196,6 +197,46 @@ describe('hooks.provision_exec', () => {
     ])
       expect(() => assertValidConfig('project', withExec(bad), 'c')).toThrow(
         /provision_exec/,
+      );
+  });
+});
+
+describe('hooks.links', () => {
+  it('accepts described commands with args and rejects anything else', () => {
+    const withLinks = (links: unknown) => ({ ...project, hooks: { links } });
+    expect(() =>
+      assertValidConfig(
+        'project',
+        withLinks({
+          login: {
+            command: 'bash .bakers/provision.sh link login',
+            description: 'One-time login',
+            secret: true,
+            args: {
+              user: { enum: { lead: 'Lead' } },
+              path: { description: 'Path', pattern: '^/', optional: true },
+            },
+          },
+          preview: { command: 'x', description: 'Preview' },
+        }),
+        'c',
+      ),
+    ).not.toThrow();
+    for (const bad of [
+      { Login: { command: 'x', description: 'd' } },
+      { login: { command: 'x' } },
+      { login: { command: '', description: 'd' } },
+      { login: { command: 'x', description: 'd', secret: 'yes' } },
+      { login: { command: 'x', description: 'd', args: { User: {} } } },
+      { login: { command: 'x', description: 'd', args: { u: { enum: [] } } } },
+      {
+        login: { command: 'x', description: 'd', args: { u: { enum: {} } } },
+      },
+      { login: { command: 'x', description: 'd', args: { u: { type: 's' } } } },
+      { login: { command: 'x', description: 'd', shell: true } },
+    ])
+      expect(() => assertValidConfig('project', withLinks(bad), 'c')).toThrow(
+        /links/,
       );
   });
 });

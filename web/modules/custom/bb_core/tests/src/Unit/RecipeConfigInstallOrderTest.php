@@ -160,12 +160,14 @@ final class RecipeConfigInstallOrderTest extends UnitTestCase {
   private const DISPLAYS_REACHING_TICKET_LABELS = [
     'core.entity_view_display.bb_comment.bb_comment.full',
     'core.entity_view_display.bb_comment.review.full',
+    'core.entity_view_display.bb_comment.bb_comment.summary_band',
     'core.entity_view_display.bb_comment.bb_comment.teaser',
     'core.entity_view_display.bb_comment.review.teaser',
     'core.entity_view_display.bb_run.bb_run.full',
     'core.entity_view_display.bb_run.bb_run.overlay',
     'core.entity_view_display.bb_run.bb_run.teaser',
     'core.entity_view_display.bb_ticket.bb_ticket.full',
+    'core.entity_view_display.bb_ticket.bb_ticket.inspector',
     // A template's term fields target the term bundles, as a ticket's do.
     'core.entity_form_display.bb_ticket_template.bb_ticket_template.default',
     'core.entity_view_display.bb_ticket_template.bb_ticket_template.default',

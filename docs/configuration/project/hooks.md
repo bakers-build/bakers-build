@@ -120,6 +120,30 @@ hooks: {
 
 Prefer one fixed key per command. A key that runs any argument list in a site container hands the run a shell there, for example root through `sudo` in a DDEV web container. The command runs on the host like `provision_up`, with the same environment and limit.
 
+## Links
+
+`hooks.links` maps keys to commands that print a URL for the ticket's worktree, such as a one-time login. Agents, the ticket's *Links* form and its entry point open them; see [Links](/configuration/project/links). An excerpt of this repository's own links:
+
+```js
+hooks: {
+  links: {
+    login: {
+      command: 'bash .bakers/provision.sh link login',
+      description: 'Log in as a test persona',
+      secret: true,
+      args: {
+        user: {
+          description: 'Test persona',
+          enum: { 'north-lead': 'Northside lead', 'north-guest': 'Northside guest', 'no-bakery': 'No bakery' },
+        },
+        path: { description: 'Page to open after login', pattern: '^/', optional: true },
+      },
+    },
+    preview: { command: 'bash .bakers/provision.sh link preview', description: 'Open the site' },
+  },
+},
+```
+
 ## Verify
 
 Run `bakers config check --scope project`, then execute the selected preparation command twice in a disposable worktree and observe one ticket dispatch. Confirm the expected files/services, readiness, and cleanup of that worktree only. The config check alone does not execute commands or prove their safety.

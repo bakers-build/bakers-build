@@ -1,0 +1,7 @@
+component: bb_theme:tab
+name: Counted
+props:
+  label: Comments
+  url: '?tab=comments'
+  active: false
+  count: '3'

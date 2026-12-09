@@ -34,7 +34,9 @@ final class ViewPlacementConfigTest extends UnitTestCase {
     return [
       'ticket reviews' => ['bb_ticket.bb_ticket.full', 'ticket_comments', 'reviews', 'bb_comment', 'review_entry'],
       'ticket deployments' => ['bb_ticket.bb_ticket.full', 'ticket_relations', 'deployments', 'bb_ticket', 'chip'],
-      'run latest summary' => ['bb_run.bb_run.full', 'ticket_comments', 'run_latest_summary', 'bb_comment', 'teaser'],
+      'run latest summary' => [
+        'bb_run.bb_run.full', 'ticket_comments', 'run_latest_summary', 'bb_comment', 'summary_band',
+      ],
       'comment previous' => [
         'bb_comment.bb_comment.full', 'ticket_comments', 'previous', 'bb_comment', 'context_previous',
       ],
@@ -46,6 +48,8 @@ final class ViewPlacementConfigTest extends UnitTestCase {
       'project activities' => ['bb_project.bb_project.full', 'activities', 'project', 'bb_activity', 'compact'],
       'team activities' => ['bb_team.bb_team.full', 'activities', 'team', 'bb_activity', 'full'],
       'group activities' => ['bb_group.bb_group.full', 'activities', 'group', 'bb_activity', 'full'],
+      'group projects' => ['bb_group.bb_group.full', 'projects', 'group_projects', 'bb_project', 'list_item'],
+      'team projects' => ['bb_team.bb_team.full', 'projects', 'team_projects', 'bb_project', 'list_item'],
       'run activity' => ['bb_run.bb_run.full', 'activities', 'run_latest', 'bb_activity', 'full'],
       'project needs attention' => [
         'bb_project.bb_project.full', 'project_overview', 'attention', 'bb_ticket', 'attention_item',

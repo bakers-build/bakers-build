@@ -34,8 +34,11 @@ final class BbRows extends StylePluginBase {
 
   /**
    * {@inheritdoc}
+   *
+   * A grouped set renders under a ruled heading, such as the day of a
+   * timeline; without a grouping field the rows stay one set.
    */
-  protected $usesGrouping = FALSE;
+  protected $usesGrouping = TRUE;
 
   /**
    * {@inheritdoc}

@@ -38,6 +38,37 @@ third_party_settings:
                             source_id: select
                             source:
                               value: sm
+                        slots:
+                          heading:
+                            sources:
+                              -
+                                source_id: token
+                                source:
+                                  value: Projects
+                                node_id: team_projects_heading
+                          content:
+                            sources:
+                              -
+                                source_id: block
+                                source:
+                                  plugin_id: 'views_block:projects-team_projects'
+                                node_id: team_projects_list
+                    node_id: team_projects
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:zone'
+                        variant_id: null
+                        props:
+                          inset:
+                            source_id: select
+                            source:
+                              value: none
+                          gap:
+                            source_id: select
+                            source:
+                              value: sm
                           attributes:
                             source_id: attributes
                             source:
@@ -130,40 +161,6 @@ third_party_settings:
                                                 entity: entity
                                             node_id: team_identity_form
                                 node_id: team_identity
-                              -
-                                source_id: component
-                                source:
-                                  component:
-                                    component_id: 'bb_theme:zone'
-                                    variant_id: null
-                                    props:
-                                      inset:
-                                        source_id: select
-                                        source:
-                                          value: none
-                                      gap:
-                                        source_id: select
-                                        source:
-                                          value: sm
-                                    slots:
-                                      heading:
-                                        sources:
-                                          -
-                                            source_id: token
-                                            source:
-                                              value: Projects
-                                            node_id: team_projects_heading
-                                      content:
-                                        sources:
-                                          -
-                                            source_id: 'field_formatter:bb_team:bb_team:projects'
-                                            source:
-                                              type: entity_reference_label
-                                              settings:
-                                                link: true
-                                              third_party_settings: {  }
-                                            node_id: team_projects_value
-                                node_id: team_projects
                     node_id: team_inspector
         node_id: team_canvas
 id: bb_team.bb_team.full

@@ -24,6 +24,43 @@ function demo(handlers: Record<string, InboxMessageHandler>): DiscoveredInbox {
 }
 
 describe('loadInbox', () => {
+  const withSlots = (slots: unknown) => {
+    const found = demo({ ping: ok });
+    found.inbox = { ...found.inbox, slots } as typeof found.inbox;
+    return found;
+  };
+
+  it('keeps slots', async () => {
+    const loaded = await loadInbox(
+      withSlots([
+        { slot: 'TICKET_OVERVIEW_SIDEBAR', weight: 2 },
+        { slot: 'X' },
+      ]),
+    );
+    expect(loaded.slots).toEqual([
+      { slot: 'TICKET_OVERVIEW_SIDEBAR', weight: 2 },
+      { slot: 'X' },
+    ]);
+  });
+
+  it('rejects a non-integer slot weight', async () => {
+    await expect(
+      loadInbox(withSlots([{ slot: 'A', weight: 1.5 }])),
+    ).rejects.toThrow(/addon demo: slots\.0/);
+  });
+
+  it('rejects an empty slot name', async () => {
+    await expect(loadInbox(withSlots([{ slot: '' }]))).rejects.toThrow(
+      /slots\.0/,
+    );
+  });
+
+  it('accepts an unknown slot name', async () => {
+    await expect(
+      loadInbox(withSlots([{ slot: 'FUTURE_SLOT' }])),
+    ).resolves.toBeDefined();
+  });
+
   it('merges name/version/label and resolves handlers', async () => {
     const loaded = await loadInbox(demo({ ping: ok }));
     expect(loaded).toMatchObject({

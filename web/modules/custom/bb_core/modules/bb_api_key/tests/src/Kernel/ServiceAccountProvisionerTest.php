@@ -70,13 +70,16 @@ final class ServiceAccountProvisionerTest extends ProvisionerToolTestBase {
     $second = $this->team('Second crew', $this->provisioner);
     Og::createMembership($second, $bot)->save();
     self::assertNotNull(Og::getMembership($second, $bot));
+    Og::createMembership($this->foreignTeam, $bot)->save();
+    self::assertNotNull(Og::getMembership($this->foreignTeam, $bot));
 
+    $southTeam = $this->otherWorkspaceTeam();
     try {
-      Og::createMembership($this->foreignTeam, $bot)->save();
-      self::fail('A bot joined a team its creator does not own.');
+      Og::createMembership($southTeam, $bot)->save();
+      self::fail('A bot joined a team outside its creator\'s workspace.');
     }
     catch (EntityStorageException $error) {
-      self::assertStringContainsString('workspace administrator may add it to a team', $error->getMessage());
+      self::assertStringContainsString('only join a team inside its own workspace', $error->getMessage());
     }
     $adminMade = $this->serviceAccount('automation', $this->foreignTeam);
     $this->expectException(EntityStorageException::class);

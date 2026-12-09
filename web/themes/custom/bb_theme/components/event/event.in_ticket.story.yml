@@ -1,0 +1,12 @@
+component: bb_theme:event
+name: In ticket
+props:
+  compact: true
+  author_name: Christian Wiedemann
+  author_initials: CW
+  author_color: attention
+  statement: claimed
+  detail: at coding
+  timestamp: '15:50'
+  datetime: '2026-11-10T15:50:00Z'
+  timestamp_title: Tue, 10 Nov 2026, 15:50 UTC
