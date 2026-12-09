@@ -2286,7 +2286,7 @@ describe('slot catalogs for runtime, executor and workspace', () => {
     expect(cfg.runtime?.isolates).toBe(true);
   });
 
-  it('reads isolation from the run clone for a worktree this process did not dispatch', async () => {
+  it('refuses a run clone command after a restart, runs a host worktree command on the host', async () => {
     writeMachine('');
     vi.stubEnv('XDG_CACHE_HOME', mkdtempSync(join(tmpdir(), 'bakers-cache-')));
     const cfg = await load(
@@ -2312,10 +2312,13 @@ describe('slot catalogs for runtime, executor and workspace', () => {
         )
       )?.text;
     };
-    // After a restart the map is empty; the default `preset` isolates, but a
-    // run on the non-isolating `system` entry has no run clone.
+    // After a restart the map is empty: a run on the non-isolating `system`
+    // entry has no run clone and runs on the host; a run clone's runtime is
+    // unknown, so its commands refuse instead of falling back to the host.
     expect(await isolates(false)).toBe('exit 0\n0\n');
-    expect(await isolates(true)).toBe('exit 0\n1\n');
+    await expect(isolates(true)).rejects.toThrow(
+      /unknown since the runner restarted; the next dispatch restores it/,
+    );
   });
 
   it('falls back to the built-in system runtime when none is configured', async () => {

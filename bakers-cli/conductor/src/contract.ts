@@ -138,6 +138,7 @@ export type {
   UncleanTicket,
 } from './plugins/remote.js';
 export { ConductorTakeoverRequired } from './plugins/remote.js';
+export type { CommandRunOptions, EnvCommand } from './plugins/commands.js';
 export {
   type BbRuntime,
   hostRuntime,

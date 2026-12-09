@@ -58,11 +58,11 @@ import {
 } from './plugins/preset.js';
 import type { Ticket } from './plugins/remote.js';
 import { hostRuntime, type RuntimePlugin } from './plugins/runtime.js';
+import { commandRunner } from './plugins/commands.js';
 import type { SlotCatalog, SlotName } from './plugins/slot-catalog.js';
 import {
   type AgentCatalog,
   loadTools,
-  provisionRuns,
   provisionTools,
 } from './plugins/tools.js';
 import type {
@@ -825,32 +825,34 @@ async function loadEngineConfig(
   const hookListeners = validateHookListeners(discovered.hooks);
   // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
   // Tools load first so inbox bindings can be checked against them.
-  const provisioning = provisionRuns();
   const runtimeIsolation = new Map<string, boolean>();
   // A run dispatched before a restart is not in the map; an isolating
   // run always has a run clone, a host run never.
   const isolates = (worktreePath: string) =>
     runtimeIsolation.get(worktreePath) ??
     loadRunClone(worktreePath) !== undefined;
-  const runtimeHostCommand: NonNullable<
-    ConductorFileConfig['runtime_host_command']
+  const runtimeEnvCommand: NonNullable<
+    ConductorFileConfig['runtime_env_command']
   > = new Map();
-  // shortcut: a run dispatched before a restart provisions on the host; persist the runtime per worktree once that matters.
-  const hostCommand = (worktreePath: string, command: string) =>
-    runtimeHostCommand.get(worktreePath)?.(worktreePath, command);
+  // A miss for an isolating worktree (a restart) refuses: the next dispatch restores it.
+  const commands = commandRunner({
+    envCommand: (worktreePath) => runtimeEnvCommand.get(worktreePath),
+    isolates,
+  });
   const toolSets = [
     ...discovered.addonTools,
-    ...provisionTools(config.hooks?.provision_up, provisioning, {
-      ...(config.hooks?.provision_exec
+    ...provisionTools(
+      config.hooks?.provision_up,
+      commands,
+      config.hooks?.provision_exec
         ? { exec: config.hooks.provision_exec }
-        : {}),
-      isolates,
-      hostCommand,
-    }),
-    ...linkTools(config.hooks?.links ?? {}, resolveLinkWith(hookListeners), {
-      isolates,
-      hostCommand,
-    }),
+        : {},
+    ),
+    ...linkTools(
+      config.hooks?.links ?? {},
+      resolveLinkWith(hookListeners),
+      commands,
+    ),
   ];
   let agentCatalog: AgentCatalog | undefined;
   const tools =
@@ -880,10 +882,7 @@ async function loadEngineConfig(
             links,
             resolveCliVersion(),
             resolveLinkWith(hookListeners),
-            {
-              isolates,
-              hostCommand,
-            },
+            commands,
           ),
         ]
       : discovered.addonInbox,
@@ -1139,7 +1138,7 @@ async function loadEngineConfig(
       ? { allow_unsandboxed: true }
       : {}),
     runtime_isolation: runtimeIsolation,
-    runtime_host_command: runtimeHostCommand,
+    runtime_env_command: runtimeEnvCommand,
     ...(typeof config.select_agent === 'function'
       ? {
           selectAgent: config.select_agent as NonNullable<
@@ -1154,7 +1153,7 @@ async function loadEngineConfig(
     hookListeners,
     ...(inboxAddons.length > 0 ? { inboxAddons } : {}),
     ...(tools !== undefined ? { tools } : {}),
-    ...(config.hooks?.provision_up !== undefined ? { provisioning } : {}),
+    commands,
     bakers,
     ...identityOf(machineCtx, project, variant),
     ...(machineCtx.connection_url !== undefined

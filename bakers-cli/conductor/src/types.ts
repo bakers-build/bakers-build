@@ -19,11 +19,11 @@ import type {
   WorkspacePlugin,
 } from './plugins/plugins.js';
 import type { Ticket } from './plugins/remote.js';
+import type { CommandRunner, EnvCommand } from './plugins/commands.js';
 import type { RuntimePlugin } from './plugins/runtime.js';
 import type { SlotCatalog } from './plugins/slot-catalog.js';
 import type {
   ProvisionHook,
-  ProvisionRuns,
   ToolRegistry,
 } from './plugins/tools.js';
 
@@ -163,11 +163,11 @@ export interface ConductorFileConfig extends ConductorSettings {
   allow_unsandboxed?: boolean;
   /** Whether the run in a worktree isolates, by worktree path; provision tools read it. */
   runtime_isolation?: Map<string, boolean>;
-  /** The dispatched runtime's `hostCommand` per worktree, read by the provisioning tools. */
-  runtime_host_command?: Map<
-    string,
-    (worktreePath: string, command: string) => string | undefined
-  >;
+  /**
+   * The dispatched runtime's `envCommand` per worktree, `null` for a runtime without
+   * one; kept until the ticket's teardown. The command runner reads it.
+   */
+  runtime_env_command?: Map<string, EnvCommand | null>;
   /** Replaces the shipped label/default resolution for this project. */
   selectAgent?: (candidates: ResolvedAgent[], ticket: Ticket) => ResolvedAgent;
   workspace: WorkspacePlugin;
@@ -190,8 +190,8 @@ export interface ConductorFileConfig extends ConductorSettings {
   inboxAddons?: LoadedInbox[];
   /** Agent tools from the conductor `addons[]` `tools` exports. Absent means none. */
   tools?: ToolRegistry;
-  /** The `provision_up` runs, stopped at ticket end and conductor stop. Absent without the hook. */
-  provisioning?: Pick<ProvisionRuns, 'stop'>;
+  /** The one path of every command (hooks, provision, links, command tools); its joined runs stop at ticket end and conductor stop. */
+  commands?: CommandRunner;
   /** dropsh-layer plugins (auth etc.); separate from the bakers.build slots. */
   plugins?: DropSHPlugin[];
 }

@@ -28,6 +28,7 @@ import type {
   RuntimeLaunch,
   RuntimePlugin,
   RuntimeRun,
+  EnvCommand,
   SpawnRunInput,
   WorktreeTeardown,
 } from '@bakers-build/conductor/contract';
@@ -574,27 +575,32 @@ describe('runtime slot — launch wrapping', () => {
     expect(rec.cleanups).toEqual([{ uuid: 'r-uuid', id: 7 }]);
   });
 
-  it("registers the runtime's host command for the run's worktree", async () => {
+  it("registers the runtime's envCommand for the run's worktree", async () => {
     const s = setup(
       recordingRuntime(
         [],
         { wraps: [], cleanups: [] },
         {
-          hostCommand: (worktreePath, command) =>
-            `inside ${worktreePath} ${command}`,
+          envCommand: (worktreePath, command, names) =>
+            `inside ${worktreePath} ${command} ${names.join(',')}`,
         },
       ),
     );
-    const commands = new Map<
-      string,
-      (worktreePath: string, command: string) => string | undefined
-    >();
-    (s.config as { runtime_host_command?: unknown }).runtime_host_command =
-      commands;
+    const commands = new Map<string, EnvCommand | null>();
+    s.config.runtime_env_command = commands;
     await s.run();
-    expect(commands.get(worktree)?.(worktree, 'up')).toBe(
-      `inside ${worktree} up`,
+    expect(commands.get(worktree)?.(worktree, 'up', ['A'])).toBe(
+      `inside ${worktree} up A`,
     );
+  });
+
+  it('registers null for a runtime without envCommand, so its commands run on the host', async () => {
+    const s = setup(recordingRuntime([], { wraps: [], cleanups: [] }));
+    const commands = new Map<string, EnvCommand | null>();
+    s.config.runtime_env_command = commands;
+    await s.run();
+    expect(commands.has(worktree)).toBe(true);
+    expect(commands.get(worktree)).toBeNull();
   });
 
   it('fails the dispatch when wrap throws', async () => {

@@ -562,7 +562,7 @@ export class Conductor {
   async stopTools(): Promise<void> {
     // Server first, so no new provision_up starts a run after the stop.
     await this.toolServer?.stop();
-    await this.config.provisioning?.stop();
+    await this.config.commands?.stop();
     await this.remote.siteTools?.close();
     this.toolServer = undefined;
   }
@@ -934,7 +934,6 @@ export class Conductor {
       this.runRuntimes.delete(r.runUuid);
       if (r.worktreePath) {
         this.config.runtime_isolation?.delete(r.worktreePath);
-        this.config.runtime_host_command?.delete(r.worktreePath);
       }
       this.signalUi(r.worktreePath);
       this.logger.info(
@@ -1488,7 +1487,7 @@ export class Conductor {
       // hide a real provisioning failure.
       if (t.worktreePath) {
         // A provisioning outlives its run, never its ticket: end it before teardown.
-        await this.config.provisioning?.stop(t.worktreePath);
+        await this.config.commands?.stop(t.worktreePath);
         if (existsSync(t.worktreePath)) {
           await this.recordMrChanges(t);
           // BB-599: listeners get the ticket's current context; the shell
@@ -1645,7 +1644,10 @@ export class Conductor {
           }
         }
       }
-      if (t.worktreePath) await this.removeRuntimeTicket(t);
+      if (t.worktreePath) {
+        await this.removeRuntimeTicket(t);
+        this.config.runtime_env_command?.delete(t.worktreePath);
+      }
       // Teardown verified locally or the worktree was already absent: flag it
       // cleaned so it drops off the work list.
       await this.remote.markTicketCleanedUp(t.ticketUuid);
@@ -1785,7 +1787,7 @@ export class Conductor {
       this.runRuntimes.delete(run.runUuid);
       if (at.worktree) {
         this.config.runtime_isolation?.delete(at.worktree);
-        this.config.runtime_host_command?.delete(at.worktree);
+        this.config.runtime_env_command?.delete(at.worktree);
       }
       if (isDispatchBlocked(err)) {
         this.heldTickets.set(run.ticketUuid, err);
@@ -2174,11 +2176,11 @@ export class Conductor {
     };
     const isolates = this.runtimePlugin(run.runUuid).isolates === true;
     this.config.runtime_isolation?.set(ws.path, isolates);
-    if (runtime.hostCommand)
-      this.config.runtime_host_command?.set(
-        ws.path,
-        runtime.hostCommand.bind(runtime),
-      );
+    // Kept past the run: after_run, after_done and operator links of the ticket still run there.
+    this.config.runtime_env_command?.set(
+      ws.path,
+      runtime.envCommand?.bind(runtime) ?? null,
+    );
     const runtimeRun = {
       uuid: run.runUuid,
       id: run.runId,

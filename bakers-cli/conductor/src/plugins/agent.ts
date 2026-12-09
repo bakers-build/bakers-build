@@ -1,6 +1,6 @@
 import type { MarketplaceDeclaration } from './agent-home.js';
 import type { SandboxHost, SandboxPreflight } from './sandbox-preflight.js';
-import { PROVISION_TIMEOUT_MS } from './tools.js';
+import { PROVISION_TIMEOUT_MS } from './commands.js';
 
 /**
  * Per-agent effort footprint parsed from that agent's run transcript
