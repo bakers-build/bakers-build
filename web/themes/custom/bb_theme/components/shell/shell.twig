@@ -1,10 +1,9 @@
 {# The bakers.build application shell. It is declared ONCE — in
    `designbook/design-system/design-system.scenes.yml` — and every screen scene
    inherits it with `scene: "design-system:shell"`, filling nothing but
-   `content`. The rail and the status bar therefore exist in exactly one place:
-   a collapsible navigation rail beside a main column that stacks the screen
-   content and the status bar, with the overlay layer last so a dialog stacks
-   above everything. BB-503 removed the header/top bar entirely; identity
+   `content`. The rail therefore exists in exactly one place: a collapsible
+   navigation rail beside a main column that holds the screen content, with
+   the overlay layer last so a dialog stacks above everything. BB-503 removed the header/top bar entirely; identity
    moved into the rail and splits across it — the workspace switcher
    (`bb_theme:account_switcher`) at the head, the signed-in account as a
    plain `bb_theme:person` avatar at the foot.
@@ -43,9 +42,6 @@
   {% endif %}
   <div class="flex flex-col flex-1 min-w-0">
     <main class="flex-1 min-w-0">{% block content %}{% if content %}{{ content }}{% endif %}{% endblock %}</main>
-    {% if footer %}
-      <footer class="shrink-0">{% block footer %}{{ footer }}{% endblock %}</footer>
-    {% endif %}
   </div>
   {#- An open dialog in the overlay lays a scrim over the page that takes the clicks, so nothing behind it navigates away. #}
   <div id="bakers-overlay" hx-target="this" class="has-open:fixed has-open:inset-0 has-open:z-999 has-open:bg-text/30">{% block overlay %}{% if overlay %}{{ overlay }}{% endif %}{% endblock %}</div>

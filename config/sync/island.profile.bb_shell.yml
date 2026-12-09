@@ -231,18 +231,6 @@ placements:
       also_placements:
         - shell_page_header
     data: {  }
-  shell_status_bar:
-    plugin_id: ui_patterns_component
-    slot: footer
-    weight: 3
-    enabled: true
-    configuration:
-      component:
-        component_id: 'bb_theme:status_bar'
-        variant_id: null
-        props: {  }
-        slots: {  }
-    data: {  }
 weight: -10
 condition_operator: and
 conditions:
