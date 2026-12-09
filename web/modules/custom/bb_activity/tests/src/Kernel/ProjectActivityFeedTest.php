@@ -152,13 +152,13 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $ticket->getState()->applyTransitionById('qualify');
     $ticket->save();
 
-    $row = $this->row($this->renderMode('full'), 'qualification → plan');
+    $row = $this->row($this->renderMode('full'), 'moved this to Plan');
     self::assertStringContainsString('href="' . $ticket->toUrl()->toString() . '"', $row);
     self::assertStringContainsString('>' . $ticket->getIdentifier() . '<', $row);
     self::assertStringContainsString('<time', $row);
     self::assertStringNotContainsString('data-tag=', $row);
     self::assertStringNotContainsString('>human<', $row);
-    self::assertStringContainsString('data-tag="status"', $this->row($this->fullRows(), 'qualification → plan'));
+    self::assertStringContainsString('data-tag="status"', $this->row($this->fullRows(), 'moved this to Plan'));
   }
 
   /**
@@ -228,7 +228,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
 
     $html = $this->fullRows();
     $link = '<a href="' . $ticket->toUrl()->toString() . '" class="font-semibold">' . $ticket->getIdentifier() . '</a>';
-    self::assertStringContainsString($link . ' qualification → plan', $html);
+    self::assertStringContainsString($link . ' moved this to Plan', $html);
     self::assertStringContainsString($link . ' created (Plan/Work/Review, qualification)', $html);
     self::assertStringContainsString('data-tag="status"', $html);
     self::assertStringContainsString('>human<', $html);
@@ -260,7 +260,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $ticket->save();
 
     $html = $this->fullRows();
-    self::assertStringContainsString('plan → working', $html);
+    self::assertStringContainsString('moved this to Working', $html);
     self::assertStringContainsString('claude-opus-5-5', $html);
     self::assertStringContainsString('>agent<', $html);
     self::assertStringContainsString('overview-conductor · 14 min', $html);
@@ -300,14 +300,14 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $this->setCurrentUser($member);
     self::assertFalse($run->access('view'));
 
-    $row = $this->row($this->fullRows(), 'plan → working');
+    $row = $this->row($this->fullRows(), 'moved this to Working');
     self::assertStringContainsString('>agent<', $row);
     self::assertStringNotContainsString('>human<', $row);
     self::assertStringNotContainsString('Run</a>', $row);
     self::assertStringNotContainsString('claude-opus-5-5', $row);
 
     $run->delete();
-    $row = $this->row($this->fullRows(), 'plan → working');
+    $row = $this->row($this->fullRows(), 'moved this to Working');
     self::assertStringContainsString('>agent<', $row);
     self::assertStringNotContainsString('Run</a>', $row);
   }
@@ -326,7 +326,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $ticket->getState()->applyTransitionById('to_working');
     $ticket->save();
 
-    $row = $this->row($this->fullRows(), 'plan → working');
+    $row = $this->row($this->fullRows(), 'moved this to Working');
     self::assertStringContainsString('claude-opus-5-5', $row);
     self::assertStringContainsString('claude-code · harness-conductor', $row);
   }

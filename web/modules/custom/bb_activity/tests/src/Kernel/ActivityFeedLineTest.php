@@ -122,7 +122,7 @@ final class ActivityFeedLineTest extends KernelTestBase {
       'conductor_id' => $this->conductor->id(),
     ]);
     self::assertSame('status', $props['tag']);
-    self::assertSame('working → review', $props['statement']);
+    self::assertSame('moved this to Review', $props['statement']);
     self::assertSame('agent', $props['role']);
     self::assertContains('feed-node', $props['facts']);
     self::assertContains($this->interval(125), $props['facts']);
@@ -135,7 +135,7 @@ final class ActivityFeedLineTest extends KernelTestBase {
   public function testStatusRowWithoutRunIsHuman(): void {
     $props = $this->line(['kind' => 'status_changed', 'previous_state' => 'qualification', 'new_state' => 'plan']);
     self::assertSame('human', $props['role']);
-    self::assertSame('qualification → plan', $props['statement']);
+    self::assertSame('moved this to Plan', $props['statement']);
     self::assertArrayNotHasKey('facts', $props);
   }
 
