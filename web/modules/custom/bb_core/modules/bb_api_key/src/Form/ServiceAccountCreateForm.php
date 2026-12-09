@@ -199,7 +199,7 @@ final class ServiceAccountCreateForm extends WrappedDialogFormBase {
     $form['provisioner'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('May provision service accounts'),
-      '#description' => $this->t('Lets this account create service accounts in teams it owns, add them to those teams and manage their keys through the bakers tools. Cannot be changed later.'),
+      '#description' => $this->t('Lets this account create service accounts in every team of this workspace, add them to those teams, read and update the team projects of this workspace and manage the keys through the bakers tools. Cannot be changed later.'),
       '#default_value' => FALSE,
       '#picker_region' => 'lines',
     ];

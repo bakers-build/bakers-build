@@ -16,7 +16,7 @@ use Drupal\tool\TypedData\InputDefinition;
 #[Tool(
   id: 'bakers_team_member_add',
   label: new TranslatableMarkup('Add service account to team'),
-  description: new TranslatableMarkup('Adds a service account to a team as member or reporter, or changes its rank in that team. A provisioner service account may add the accounts it created to teams it owns.'),
+  description: new TranslatableMarkup('Adds a service account to a team as member or reporter, or changes its rank in that team. A provisioner service account may add the accounts it created to the teams of its workspace.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   // Any workspace rank has it; ServiceAccountProvisioner::mayManage() rules.
