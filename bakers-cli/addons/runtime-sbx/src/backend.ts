@@ -128,6 +128,9 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           .flatMap((f) => readState(basename(f, '.json')) ?? [])
       : [];
   const serverOf = (uuid: string) => `${prefix}run-${uuid}`;
+  /** Host-only: the sandbox a run's server is loaded in; cleanup gets no ticket from the conductor. */
+  const loadedFile = (server: string) =>
+    join(deps.cachePath, `${server}.loaded`);
   /** The parent ref the sandbox fetches the ticket branch from; nothing is pushed into it. */
   const syncRef = (name: string) => `refs/bakers/sync/${name}`;
   let tools: URL | undefined;
@@ -355,6 +358,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           'Authorization: Bearer ${token}',
         ]);
         await sbx(['mcp', 'load', server, '--sandbox', name]);
+        writeFileSync(loadedFile(server), name, { mode: 0o600 });
       }
       const env: Record<string, string> = {};
       for (const [k, value] of Object.entries(launch.env))
@@ -392,8 +396,15 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       if (!/^[A-Za-z0-9-]+$/.test(run.uuid)) return;
       const server = serverOf(run.uuid);
       // A removed server stays loaded in a running gateway; the next run's tools would collide.
-      const unload = run.ticket
-        ? [['mcp', 'unload', server, '--sandbox', nameOf(run)]]
+      let loadedIn: string | undefined;
+      try {
+        loadedIn = readFileSync(loadedFile(server), 'utf8');
+      } catch {
+        // Never loaded: nothing to unload, nothing to warn about.
+      }
+      rmSync(loadedFile(server), { force: true });
+      const unload = loadedIn
+        ? [['mcp', 'unload', server, '--sandbox', loadedIn]]
         : [];
       for (const args of [
         ...unload,

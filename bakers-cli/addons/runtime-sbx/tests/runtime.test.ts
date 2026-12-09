@@ -352,23 +352,39 @@ it('registers the tool server per run through the gateway and keeps the run toke
     TOKEN,
   );
 
-  calls = [];
-  await rt.cleanup(runOf('run-1'));
-  // The running gateway keeps a removed server loaded, so it is unloaded first.
-  const cleanup = [
-    ['mcp', 'unload', server, '--sandbox', name],
-    ['mcp', 'rm', '--force', server],
-    ['secret', 'rm', '--force', `mcp:${server}:token`],
+  await start(rt, 'run-2');
+  const cleanup = (s: string) => [
+    ['mcp', 'unload', s, '--sandbox', name],
+    ['mcp', 'rm', '--force', s],
+    ['secret', 'rm', '--force', `mcp:${s}:token`],
   ];
-  expect(calls.map((c) => c.args)).toEqual(cleanup);
+  calls = [];
+  // As the conductor calls it: the run's uuid and id, no ticket.
+  await rt.cleanup({ uuid: 'run-1', id: 1 });
+  // The running gateway keeps a removed server loaded, so it is unloaded first.
+  expect(calls.map((c) => c.args)).toEqual(cleanup(server));
+  expect(warnings).toHaveLength(0);
 
   // A failing call is logged, and the rest still runs.
   calls = [];
   failCleanup = true;
-  await rt.cleanup(runOf('run-1'));
-  expect(calls.map((c) => c.args)).toEqual(cleanup);
+  await rt.cleanup({ uuid: 'run-2', id: 2 });
+  expect(calls.map((c) => c.args)).toEqual(
+    cleanup(server.replace('run-1', 'run-2')),
+  );
   expect(warnings).toHaveLength(3);
   expect(JSON.stringify(warnings[0])).toContain('needs --force');
+});
+
+it('unloads nothing for a run whose tool server was never loaded', async () => {
+  const rt = runtime();
+  // No conductor token: the dispatch never reached `mcp load`.
+  await start(rt, 'run-1', 'claude', { env: { BAKERS_CONDUCTOR_TOKEN: '' } });
+  expect(sbx('mcp')).toHaveLength(0);
+  calls = [];
+  await rt.cleanup({ uuid: 'run-1', id: 1 });
+  expect(sbx('mcp').map((c) => c.args[1])).toEqual(['rm']);
+  expect(warnings).toHaveLength(0);
 });
 
 it('passes the model credential by name into the agent exec only', async () => {
