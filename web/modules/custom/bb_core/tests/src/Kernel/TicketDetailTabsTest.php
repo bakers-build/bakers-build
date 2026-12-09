@@ -202,7 +202,7 @@ final class TicketDetailTabsTest extends KernelTestBase {
     $view->execute();
     $view->filter['bb_segment']->postExecute($view->result);
     $ids = array_values(array_map(static fn ($row): string => (string) $row->_entity->id(), $view->result));
-    $items = $view->exposed_widgets[$identifier]['#slots']['content']['#props']['items'];
+    $items = $view->exposed_widgets[$identifier]['#slots']['content']['segments']['#props']['items'];
     $this->container->get('request_stack')->pop();
     return [$ids, $items];
   }

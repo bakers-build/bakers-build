@@ -86,11 +86,13 @@ final class BbSegment extends FilterPluginBase {
       '#props' => ['inset' => 'none', 'gap' => 'sm', 'columns' => 1, 'direction' => 'row'],
       '#slots' => [
         'content' => [
-          '#type' => 'component',
-          '#component' => 'bb_theme:segmented_control',
-          '#props' => [
-            'label' => (string) $this->options['label'],
-            'items' => $this->items(NULL),
+          'segments' => [
+            '#type' => 'component',
+            '#component' => 'bb_theme:segmented_control',
+            '#props' => [
+              'label' => (string) $this->options['label'],
+              'items' => $this->items(NULL),
+            ],
           ],
         ],
       ],
@@ -99,7 +101,7 @@ final class BbSegment extends FilterPluginBase {
     if ($this->options['order_menu']) {
       // One toolbar row: the segments left, the labelled sort right.
       $form[$identifier]['#props']['direction'] = 'split';
-      $form[$identifier]['#slots']['content'] = [$form[$identifier]['#slots']['content'], $this->orderMenu()];
+      $form[$identifier]['#slots']['content']['order'] = $this->orderMenu();
     }
     $exposed = array_filter(
       $this->displayHandler->getHandlers('filter') + $this->displayHandler->getHandlers('sort'),
@@ -180,7 +182,7 @@ final class BbSegment extends FilterPluginBase {
     finally {
       self::$counting = FALSE;
     }
-    $this->view->exposed_widgets[$identifier]['#slots']['content']['#props']['items'] = $this->items($tally);
+    $this->view->exposed_widgets[$identifier]['#slots']['content']['segments']['#props']['items'] = $this->items($tally);
   }
 
   /**
