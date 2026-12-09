@@ -31,7 +31,9 @@ function checkout(variants: Record<string, string> = { conductor: 'bakers' }) {
     writeFileSync(
       join(
         bakersDir,
-        stem === 'conductor' ? 'project.config.js' : `project.${stem}.config.js`,
+        stem === 'conductor'
+          ? 'project.config.js'
+          : `project.${stem}.config.js`,
       ),
       `export default { project: { name: '${project}' } };\n`,
     );
@@ -39,10 +41,7 @@ function checkout(variants: Record<string, string> = { conductor: 'bakers' }) {
 }
 
 /** A `bb_conductor` record of this machine, as the server returns it. */
-const record = (
-  workspaceRoot: string,
-  over: Record<string, unknown> = {},
-) => ({
+const record = (workspaceRoot: string, over: Record<string, unknown> = {}) => ({
   id: 'c1',
   type: 'bb_conductor--bb_conductor',
   attributes: {
@@ -114,8 +113,8 @@ const keys = (screen: ProjectOverviewScreen, context: ScreenContext) =>
 const text = (screen: ProjectOverviewScreen, context: ScreenContext) =>
   renderTree(screen.present(context).body).join('\n');
 
-describe('project overview — this checkout’s runner (BAKERS-525)', () => {
-  it('a never-started runner shows its status and offers start (AC-1)', async () => {
+describe('project overview — this checkout’s runner', () => {
+  it('a never-started runner shows its status and offers start', async () => {
     const { bakersDir } = checkout();
     const { context } = harness({ bakersDir });
     const screen = await open(context);
@@ -125,7 +124,7 @@ describe('project overview — this checkout’s runner (BAKERS-525)', () => {
     expect(keys(screen, context)).not.toContain('x');
   });
 
-  it('start runs in this checkout without a record, then reloads (AC-2/AC-5/AC-7)', async () => {
+  it('start runs in this checkout without a record, then reloads', async () => {
     const { root, bakersDir } = checkout();
     const { context, start, reads } = harness({ bakersDir });
     const screen = await open(context);
@@ -144,7 +143,7 @@ describe('project overview — this checkout’s runner (BAKERS-525)', () => {
     expect(screen.present(context).toast).toBe('starting conductor');
   });
 
-  it('an online runner offers stop, and stop signals its pid (AC-3)', async () => {
+  it('an online runner offers stop, and stop signals its pid', async () => {
     const { root, bakersDir } = checkout();
     const { context, start, stop } = harness({
       bakersDir,
@@ -171,7 +170,7 @@ describe('project overview — this checkout’s runner (BAKERS-525)', () => {
     expect(screen.present(context).toast).toBe('conductor is not running');
   });
 
-  it('another project or no checkout shows no runner section (AC-1)', async () => {
+  it('another project or no checkout shows no runner section', async () => {
     for (const bakersDir of [
       checkout({ conductor: 'other' }).bakersDir,
       undefined,
@@ -193,6 +192,27 @@ describe('project overview — this checkout’s runner (BAKERS-525)', () => {
       'Runner status unavailable: network down',
     );
     expect(keys(screen, context)).not.toContain('s');
+  });
+
+  it('with several variants, s first asks which one', async () => {
+    const { bakersDir } = checkout({ conductor: 'bakers', review: 'bakers' });
+    const { context, start } = harness({ bakersDir });
+    const screen = await open(context);
+    expect(screen.handleInput('s', context)).toBe(false);
+    const action = screen.actionForInput('s');
+    expect(action).toMatchObject({
+      type: 'navigate',
+      routeId: 'conductor.runner-variant-picker',
+      result: { action: 'start' },
+    });
+    expect(start).not.toHaveBeenCalled();
+    screen.receiveResult(
+      { type: 'runner-variant-picked', action: 'start', stem: 'review' },
+      context,
+    );
+    await settle();
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(start.mock.calls[0]?.[0].conductorName).toBe('review');
   });
 
   it('s pressed twice while starting spawns once', async () => {

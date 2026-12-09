@@ -11,12 +11,17 @@ import type { RouteMetadata } from '../../../Routing/route.js';
 import { AsyncScreen } from '../../../Screen/async-screen.js';
 import type { FullScreenChrome } from '../../../Screen/full-screen.js';
 import { runRowAction } from '../../../Screen/row-action.js';
-import type { ScreenContext } from '../../../Screen/screen.js';
+import type { ScreenAction, ScreenContext } from '../../../Screen/screen.js';
 import {
   type CheckoutRunner,
   readCheckoutRunners,
 } from '../../conductor/Data/checkout-runners.js';
 import { createConductorProcessHost } from '../../conductor/Data/process.js';
+import {
+  RunnerVariantPickerScreen,
+  type RunnerVariantPicked,
+  type RunnerVariantRequest,
+} from '../../conductor/Screen/runner-variant-picker.js';
 import {
   loadProjectWorkload,
   type ProjectWorkContext,
@@ -157,6 +162,30 @@ export class ProjectOverviewScreen extends AsyncScreen<ProjectOverview> {
     if (runners.length !== 1 || !runners[0]) return false;
     this.act(input === 's' ? 'start' : 'stop', runners[0], context);
     return true;
+  }
+
+  /** Several variants: ask which one first (AC-4). */
+  actionForInput(input: string): ScreenAction | undefined {
+    const runners = this.runners();
+    if ((input !== 's' && input !== 'x') || runners.length < 2)
+      return undefined;
+    const request: RunnerVariantRequest = {
+      action: input === 's' ? 'start' : 'stop',
+      runners,
+    };
+    return {
+      type: 'navigate',
+      routeId: RunnerVariantPickerScreen.route.id,
+      params: {},
+      result: request,
+    };
+  }
+
+  receiveResult(result: unknown, context: ScreenContext): void {
+    const picked = result as RunnerVariantPicked | undefined;
+    if (picked?.type !== 'runner-variant-picked') return;
+    const runner = this.runners().find((r) => r.stem === picked.stem);
+    if (runner) this.act(picked.action, runner, context);
   }
 
   /** The runner detail's start and stop, on this checkout's runner. */

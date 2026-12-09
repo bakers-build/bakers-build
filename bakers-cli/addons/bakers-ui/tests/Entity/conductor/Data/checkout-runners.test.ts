@@ -17,7 +17,8 @@ function checkout(
 ): { root: string; bakersDir: string } {
   const root = mkdtempSync(join(tmpdir(), 'checkout-runners-'));
   if (git === 'dir') mkdirSync(join(root, '.git'));
-  else writeFileSync(join(root, '.git'), 'gitdir: /elsewhere/.git/worktrees/x\n');
+  else
+    writeFileSync(join(root, '.git'), 'gitdir: /elsewhere/.git/worktrees/x\n');
   const bakersDir = join(root, '.bakers');
   mkdirSync(bakersDir);
   writeFileSync(join(bakersDir, 'vite.config.js'), 'export default {};\n');
@@ -67,25 +68,25 @@ const read = (
     listPage: listPage as never,
   });
 
-describe('readCheckoutRunners (BAKERS-525)', () => {
-  it('outside a checkout reads nothing (AC-1)', async () => {
+describe('readCheckoutRunners', () => {
+  it('outside a checkout reads nothing', async () => {
     const listPage = pages([]);
     expect(await read(undefined, listPage)).toEqual([]);
     expect(listPage).not.toHaveBeenCalled();
   });
 
-  it('a linked git worktree offers no runner (AC-6)', async () => {
+  it('a linked git worktree offers no runner', async () => {
     const { root, bakersDir } = checkout({ conductor: 'bakers' }, 'file');
     expect(isLinkedWorktree(root)).toBe(true);
     expect(await read(bakersDir, pages([]))).toEqual([]);
   });
 
-  it('a config naming another project is not listed (AC-1)', async () => {
+  it('a config naming another project is not listed', async () => {
     const { bakersDir } = checkout({ conductor: 'other' });
     expect(await read(bakersDir, pages([]))).toEqual([]);
   });
 
-  it('no record reads never started (AC-1/AC-2)', async () => {
+  it('no record reads never started', async () => {
     const { bakersDir } = checkout();
     const listPage = pages([]);
     expect(await read(bakersDir, listPage)).toEqual([
@@ -114,7 +115,7 @@ describe('readCheckoutRunners (BAKERS-525)', () => {
     ]);
   });
 
-  it('two variants, a record for one: the other reads never started (AC-4)', async () => {
+  it('two variants, a record for one: the other reads never started', async () => {
     const { root, bakersDir } = checkout({
       conductor: 'bakers',
       review: 'bakers',
