@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Run;
 
+use Drupal\bb_core\Time\BbDate;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\StringTranslation\PluralTranslatableMarkup;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -83,6 +84,37 @@ final readonly class RunSummary {
       'suffix_datetime' => $this->time['#props']['datetime'] ?? '',
       'suffix_title' => $this->time['#props']['title'] ?? '',
     ];
+  }
+
+  /**
+   * The newest run alone, as the ticket header reads it.
+   *
+   * "Run running · 12 min" while it runs, else "Run failed · 2 hours ago".
+   *
+   * @param \Drupal\bb_core\Time\BbDate $date
+   *   Formats the running duration.
+   * @param int $now
+   *   The request time.
+   *
+   * @return array<string, mixed>
+   *   The `bb_theme:badge` render array; empty without runs.
+   */
+  public function buildLatest(BbDate $date, int $now): array {
+    if ($this->count === 0 || $this->latestState === NULL) {
+      return [];
+    }
+    $running = $this->latestState === 'running';
+    $build = $this->build();
+    $build['#props'] = [
+      'label' => (string) new TranslatableMarkup('Run @state', ['@state' => $this->latestState]),
+      'suffix' => $running ? $date->duration(max(0, $now - (int) $this->latestAt)) : $build['#props']['suffix'],
+    ] + $build['#props'];
+    if ($running) {
+      // The duration counts minutes.
+      $build['#cache']['max-age'] = 60;
+      unset($build['#props']['suffix_datetime'], $build['#props']['suffix_title']);
+    }
+    return $build;
   }
 
   /**

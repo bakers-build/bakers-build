@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
+use Drupal\Component\Utility\Unicode;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
@@ -179,8 +180,8 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    * The sub-line's parts in order.
    *
    * The state badge, the environments the ticket was deployed to, the stall
-   * badge when the ticket is still, the runs summary badge when it has runs,
-   * then creator and age. Assignee, runner and type are inspector rows.
+   * badge when the ticket is still, the type, the newest run when it has runs,
+   * then creator and age. Assignee and runner are inspector rows.
    *
    * @return list<string|array<string, mixed>>
    *   Plain-text parts, badges as `bb_theme:badge` and the creator's age as a
@@ -203,12 +204,16 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
         ] + TicketStallReason::badge($stall, $ticket->getFrozenAt()),
       ];
     }
+    $type = $ticket->get('ticket_type')->entity;
+    if ($type !== NULL) {
+      $parts[] = Unicode::ucfirst((string) $type->label());
+    }
     $runs = \Drupal::service('bb_core.ticket_run_summary')->forTicket($ticket->id());
-    if ($runs !== NULL && $runs->count > 0) {
-      // The run state qualifies the state pill: a dot and plain text.
-      $summary = $runs->build();
-      $summary['#props'] = ['dot' => TRUE, 'plain' => TRUE, 'icon' => ''] + $summary['#props'];
-      $parts[] = $summary;
+    $latest = $runs?->buildLatest(\Drupal::service(BbDate::class), \Drupal::time()->getRequestTime()) ?? [];
+    if ($latest !== []) {
+      // The newest run qualifies the state pill: a dot and plain text.
+      $latest['#props'] = ['dot' => TRUE, 'plain' => TRUE, 'icon' => ''] + $latest['#props'];
+      $parts[] = $latest;
     }
     $owner = $ticket->get('owner_user_id')->entity;
     if ($owner instanceof AccountInterface) {

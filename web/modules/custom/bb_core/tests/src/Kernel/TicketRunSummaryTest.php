@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\bb_core\Time\BbDate;
 use Drupal\Core\Database\Database;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -52,6 +53,25 @@ final class TicketRunSummaryTest extends KernelTestBase {
     // Each fixture ticket sits in its own workspace; `administer bakers`
     // reads across them without a membership in each.
     $this->setUpCurrentUser(['name' => 'run-reader'], ['administer bakers']);
+  }
+
+  /**
+   * The header reads the newest run alone: a running one with its duration.
+   */
+  public function testLatestReadsTheRunningRunWithItsDuration(): void {
+    $now = $this->now();
+    $ticket = $this->ticketWithRun('done', $now - 7200);
+    $this->addRun($ticket, 'running', $now - 720);
+
+    $latest = $this->summaryOf($ticket)->buildLatest($this->container->get(BbDate::class), $now);
+    self::assertSame('Run running', $latest['#props']['label']);
+    self::assertSame('12 min', $latest['#props']['suffix']);
+    self::assertSame(60, $latest['#cache']['max-age']);
+
+    $this->addRun($ticket, 'failed', $now - 60);
+    $latest = $this->summaryOf($ticket)->buildLatest($this->container->get(BbDate::class), $now);
+    self::assertSame('Run failed', $latest['#props']['label']);
+    self::assertSame('1 minute ago', $latest['#props']['suffix']);
   }
 
   /**
