@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Form;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbTicketInterface;
 
 /**
@@ -27,6 +28,10 @@ final class BbTicketInlineForm extends BbContentEntityFormBase {
    */
   public function form(array $form, FormStateInterface $form_state): array {
     $form = parent::form($form, $form_state);
+    // Loaded into the page by htmx, saved by a native round trip: the address
+    // without htmx's transport keys, and no boosted submit.
+    $form['#action'] = Url::fromRoute('entity.bb_ticket.inline_form', $this->entity->toUrl()->getRouteParameters())->toString();
+    $form['#attributes']['data-hx-boost'] = 'false';
     $form['acceptance'] = [
       '#type' => 'textarea',
       '#title' => $this->t('Acceptance criteria'),
