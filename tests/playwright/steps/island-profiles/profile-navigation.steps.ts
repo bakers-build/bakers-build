@@ -2,36 +2,33 @@ import { When, Then } from '../../bdd.fixtures';
 import { expect, type Page, type Request } from '@playwright/test';
 import { markDocument } from '../../support/shell';
 
-// The shell places content/footer inside its main column; each slot remains the
+// The shell places its content inside its main column; each slot remains the
 // direct parent of its placement after the dialog layout change. BB-503
-// removed the header region entirely, so there are three placed regions rather
-// than four and `.shell__header` no longer exists to select.
+// removed the header region and the status bar went later, so there are three
+// placed islands: sidebar, page header and content.
 //
-// The content and footer regions render as `<main>`/`<footer>` respectively
-// (see `shell.twig`), so those two are addressed by tag. Task 9/10's rebuild
-// (BB-504) deleted every BEM class from `shell.twig`, including
+// The content region renders as `<main>` (see `shell.twig`). Task 9/10's
+// rebuild (BB-504) deleted every BEM class from `shell.twig`, including
 // `.shell__sidebar` — the sidebar wrapper is now a bare, unmarked `<div
 // class="shrink-0">` with no semantic tag or `data-component-id` of its own.
 // It is still structurally distinguishable, though: it is the only element
 // directly under the shell root whose OWN direct child is the placed island —
 // the main-column wrapper also sits directly under the root, but the island
-// sits inside ITS `<main>`/`<footer>` child, one level deeper.
+// sits inside ITS `<main>` child, one level deeper.
 const shellPlacements = [
   '[data-component-id="bb_theme:shell"] > div > [id^="island-profile_"]',
   '[id$="-shell_page_header"]',
   '[id$="-shell_content_island"]',
-  '[data-component-id="bb_theme:shell"] footer > [id^="island-profile_"]',
 ].join(', ');
-const SHELL_PLACEMENT_COUNT = 4;
+const SHELL_PLACEMENT_COUNT = 3;
 
 // Per-slot selector used to re-check a single replaced region below. Keyed by
 // the same slot name the `slot` derivation below now reads off the parent's
-// tag (`main`/`footer`) or, for the unmarked sidebar wrapper, off elimination.
+// tag (`main`) or, for the unmarked sidebar wrapper, off elimination.
 const shellSlotSelector: Record<string, string> = {
   sidebar: '[data-component-id="bb_theme:shell"] > div:has(> [id^="island-profile_"])',
   header: '[id$="-shell_page_header"]',
   content: '[id$="-shell_content_island"]',
-  footer: '[data-component-id="bb_theme:shell"] footer',
 };
 const navigationRequests = new WeakMap<Page, { types: string[]; listener: (request: Request) => void }>();
 
@@ -56,7 +53,6 @@ When('I remember the shell placements', async ({ page }) => {
         if (id.endsWith('-shell_content_island')) return 'content';
         const tag = node.parentElement!.tagName;
         if (tag === 'MAIN') return 'content';
-        if (tag === 'FOOTER') return 'footer';
         return 'sidebar';
       })(),
       node,
@@ -78,7 +74,7 @@ Then('exactly the shell placements {string} were replaced in one request', async
     return nodes.filter(({ id, node }) => document.getElementById(id) !== node)
       .map(({ slot }) => slot).sort();
   })).toEqual(expectedReplaced);
-  // Exact equality above also asserts that the footer retained node identity;
+  // Exact equality above asserts which placements were replaced;
   // count and attachment distinguish replacement from accidental removal.
   await expect(page.locator(shellPlacements)).toHaveCount(SHELL_PLACEMENT_COUNT);
   for (const id of expectedReplaced) {
