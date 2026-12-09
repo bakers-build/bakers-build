@@ -58,15 +58,25 @@ When('the runner of the throwaway machine {string} goes offline', async ({ page 
   php(`foreach (\\Drupal::entityTypeManager()->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "${throwaway(page, name).host}"]) as $c) { $c->set("status", "offline")->save(); }`);
 });
 
-let removeStatus = 0;
+// The first answer of the opened address, before any redirect is followed.
+const answers = new WeakMap<Page, { status: number; location: string }>();
 
 When('I open {string} of the throwaway machine {string}', async ({ page }, operation: string, name: string) => {
   const response = await page.goto(`${throwaway(page, name).url}/${operation}`);
-  removeStatus = response?.status() ?? 0;
+  let request = response?.request();
+  while (request?.redirectedFrom()) request = request.redirectedFrom()!;
+  const first = await request?.response();
+  answers.set(page, { status: first?.status() ?? 0, location: (await first?.headerValue('location')) ?? '' });
 });
 
-Then('the address answers {int}', async ({}, status: number) => {
-  expect(removeStatus).toBe(status);
+Then('the address answers {int}', async ({ page }, status: number) => {
+  expect(answers.get(page)?.status).toBe(status);
+});
+
+Then('the address redirects to sign-in', async ({ page }) => {
+  const answer = answers.get(page);
+  expect(answer?.status).toBe(302);
+  expect(answer?.location).toContain('/user/login');
 });
 
 Then('the confirmation names the runner of {string} as in use', async ({ page }, name: string) => {

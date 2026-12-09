@@ -36,3 +36,15 @@ Feature: Owners delete or disable machines they no longer use
       | north-lead  | delete    |
       | north-lead  | disable   |
       | north-guest | delete    |
+      | north-guest | disable   |
+
+  Scenario Outline: An anonymous visitor is sent to sign in instead of removing the machine
+    Given "north-contributor" owns a throwaway machine "retire anonymous" with an offline runner
+    And I am logged in as "Anonymous"
+    When I open "<operation>" of the throwaway machine "retire anonymous"
+    Then the address redirects to sign-in
+
+    Examples:
+      | operation |
+      | delete    |
+      | disable   |
