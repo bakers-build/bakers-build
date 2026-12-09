@@ -396,6 +396,24 @@ it('creates the sandbox with the codex workload for a codex run', async () => {
   expect(args).not.toContain('claude');
 });
 
+it('passes the codex API key by name into the agent exec only', async () => {
+  const { wrapped } = await start(runtime(), 'run-1', 'codex', codex());
+  expect(wrapped.command).toContain('-e CODEX_API_KEY ');
+  expect(wrapped.command).not.toContain('sk-codex');
+  expect(wrapped.env.CODEX_API_KEY).toBe('sk-codex');
+});
+
+it('holds a codex run without an API key, naming both keys', async () => {
+  // A ChatGPT login alone: addon-codex binds the host's auth.json instead of a key.
+  const err = await start(runtime(), 'run-1', 'codex', {
+    ...codex({}),
+    bindPaths: [{ source: '/host/.codex/auth.json', target: '/run/auth.json' }],
+  }).catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(/CODEX_API_KEY or OPENAI_API_KEY/);
+  expect(sbx('create')).toHaveLength(0);
+});
+
 it('refuses an agent without an sbx workload, naming the supported ones', async () => {
   await expect(start(runtime(), 'run-1', 'grok')).rejects.toThrow(
     /agent grok has no sbx workload; supported: claude, codex/,

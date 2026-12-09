@@ -70,9 +70,13 @@ const GATEWAY_URL = 'http://mcp-gateway.docker.internal/mcp';
  * The sbx workload each agent harness runs as; sbx picks it once, at `sbx create`.
  * unverified (sbx 0.51): the `codex` workload name, taken from `sbx run codex`.
  */
-const WORKLOADS: Record<string, { workload: string }> = {
+const WORKLOADS: Record<
+  string,
+  { workload: string; keys?: readonly string[] }
+> = {
   claude: { workload: 'claude' },
-  codex: { workload: 'codex' },
+  // Mirrors CODEX_SECRET_ENV in addon-codex, without depending on that package.
+  codex: { workload: 'codex', keys: ['CODEX_API_KEY', 'OPENAI_API_KEY'] },
 };
 /** How long a ticket whose sandbox could not be set up is held before it is claimed again. */
 const HOLD_MS = 5 * 60_000;
@@ -281,6 +285,12 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       const home = homeOf(launch.run);
       if (launch.homePath !== home)
         throw new Error('runtime-sbx: private run home was not prepared');
+      if (agent.keys && !agent.keys.some((k) => launch.env[k]))
+        // Env files are read at start: like a missing Claude credential, never released.
+        throw new DispatchBlocked(
+          `runtime-sbx: set ${agent.keys.join(' or ')} in the runner environment; a ChatGPT login (auth.json) cannot reach a sandbox`,
+          () => false,
+        );
       if (launch.bindPaths?.length)
         throw new Error(
           `runtime-sbx: the run needs ${launch.bindPaths.map((b) => b.target).join(', ')} bound from the host; a sandbox takes its credential from the env`,
