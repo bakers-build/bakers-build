@@ -325,6 +325,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       const created = state.workload ?? 'claude';
       if (created !== agent.workload) {
         // sbx picks the workload only at create; removing the sandbox would lose its state.
+        // Re-check on retry: the operator may have run `sbx rm` meanwhile.
+        ready.delete(name);
         const until = Date.now() + HOLD_MS;
         throw new DispatchBlocked(
           `runtime-sbx: sandbox ${name} runs the ${created} workload, this run needs ${agent.workload}; remove it with \`sbx rm ${name}\` to recreate it`,

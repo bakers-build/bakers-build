@@ -439,6 +439,18 @@ it('holds a ticket whose sandbox runs another workload, naming sbx rm', async ()
   expect(sbx('create')).toHaveLength(1);
 });
 
+it('recreates the sandbox with the new workload once it was removed after a hold', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  await start(rt, 'run-2', 'codex', codex()).catch(() => {});
+  // The operator follows the hold's advice by hand.
+  sandboxes.delete(name);
+  await start(rt, 'run-3', 'codex', codex());
+  expect(sbx('create')).toHaveLength(2);
+  expect(sbx('create').at(-1)?.args).toContain('codex');
+});
+
 it('treats a recorded sandbox without a workload as claude', async () => {
   await start(runtime(), 'run-1');
   const name = [...sandboxes][0] as string;
