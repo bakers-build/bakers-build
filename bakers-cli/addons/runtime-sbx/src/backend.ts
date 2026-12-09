@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -18,7 +19,6 @@ import {
   type ConductorLogger,
   DispatchBlocked,
   loadRunClone,
-  pushToSandbox,
   saveRunClone,
   shellQuote,
 } from '@bakers-build/core';
@@ -30,6 +30,8 @@ export interface SbxOptions {
   memory?: string;
   /** `sbx create --cpus`. */
   cpus?: number;
+  /** `sbx create -t`: the template image; it brings what the project needs inside. */
+  image?: string;
   /** Run clones borrow the parent's objects (`git clone --shared`). */
   shared?: boolean;
 }
@@ -44,8 +46,8 @@ export interface SbxDeps {
   logger: ConductorLogger;
   /** Ticket directories (mounted into their sandbox) and the host-only state files. */
   cachePath: string;
-  /** `bootstrap.sh`: run once per sandbox as root. */
-  bootstrap: string;
+  /** The host CLI build the launch command runs from; mounted read-only. */
+  cliRoot: string;
 }
 
 /** What the host keeps per ticket, outside the directory its sandbox mounts. */
@@ -58,8 +60,10 @@ interface TicketState {
   mounts: string[];
 }
 
-// unverified (sbx 0.51, no sbx in the run sandbox): the gateway URL inside a `--static-mcp` sandbox, as the run-isolation probe read it.
+// The gateway URL inside a `--static-mcp` sandbox (`MCP_GATEWAY_URL`, confirmed with sbx 0.51).
 const GATEWAY_URL = 'http://mcp-gateway.docker.internal/mcp';
+/** How long a ticket whose sandbox could not be set up is held before it is claimed again. */
+const HOLD_MS = 5 * 60_000;
 /** Host values that mean nothing inside the sandbox; the sbx client on the host needs its own. */
 const HOST_ONLY = (key: string) =>
   key === 'PATH' ||
@@ -104,6 +108,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           .flatMap((f) => readState(basename(f, '.json')) ?? [])
       : [];
   const serverOf = (uuid: string) => `${prefix}run-${uuid}`;
+  /** The parent ref the sandbox fetches the ticket branch from; nothing is pushed into it. */
+  const syncRef = (name: string) => `refs/bakers/sync/${name}`;
   let tools: URL | undefined;
   const ready = new Map<string, Promise<TicketState>>();
 
@@ -121,7 +127,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     return credentials;
   };
 
-  /** The ticket's sandbox: created, bootstrapped and recorded once, then reused. */
+  /** The ticket's sandbox: created and recorded once, then reused. */
   const ensureSandbox = async (
     name: string,
     launch: RuntimeLaunch,
@@ -133,6 +139,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     // Everything the run home links to: the agent's transcripts (rw) and plugins (ro).
     const mounts = [
       ticketDir(name),
+      `${deps.cliRoot}:ro`,
       ...(launch.writePaths ?? []),
       ...(launch.readPaths ?? [])
         .filter((path) => !within(resolve(path), resolve(ws)))
@@ -149,38 +156,30 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         );
       return known;
     }
-    // A half-made sandbox (a failed bootstrap) starts over.
+    // A half-made sandbox (a failed policy or remote step) starts over.
     if (listed) await sbx(['rm', '-f', name]);
     if (basename(clone.parentGitDir) !== '.git')
       throw new Error('runtime-sbx: the parent repository has no work tree');
     const checkout = dirname(clone.parentGitDir);
     mkdirSync(join(ticketDir(name), 'runs'), { recursive: true, mode: 0o700 });
     deps.logger.info({ sandbox: name }, 'creating the ticket sandbox');
-    // unverified (sbx 0.51): extra workspaces mount at their host path, `:ro` read-only; the clone inside sits at the host path.
+    // sbx 0.51: extra workspaces mount at their host path, `:ro` read-only; the clone inside sits at the host path, its origin is the parent.
     await sbx([
       'create',
       '--clone',
       '--static-mcp',
+      'none',
       '--name',
       name,
       ...(options.memory ? ['-m', options.memory] : []),
       ...(options.cpus ? ['--cpus', String(options.cpus)] : []),
+      ...(options.image ? ['-t', options.image] : []),
       'claude',
       checkout,
       ...mounts,
     ]);
     for (const host of options.allowHosts ?? [])
       await sbx(['policy', 'allow', 'network', '--sandbox', name, host]);
-    // unverified (sbx 0.51): `exec -u root` runs as root.
-    await sbx(['exec', '-i', '-u', 'root', name, 'sh', '-s'], deps.bootstrap);
-    await sbx([
-      'exec',
-      name,
-      'ddev',
-      'config',
-      'global',
-      '--router-bind-all-interfaces=true',
-    ]);
     // `--clone` registers the sandbox's Git daemon as a remote of the parent.
     const remote = (
       await deps.exec('git', [
@@ -205,8 +204,18 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       throw new Error('runtime-sbx: the workspace provides no run clone');
     const synced = { ...record, sandboxRemote: state.remote };
     saveRunClone(synced);
-    // unverified (sbx 0.51): the `--clone` daemon accepts pushes; fallback: a bundle piped through `sbx exec -i`.
-    pushToSandbox(synced, [`${record.expected}:refs/bakers/sync/head`]);
+    // The `--clone` daemon refuses pushes: the sandbox fetches the tip from its read-only origin, the parent.
+    execFileSync(
+      'git',
+      [
+        '--git-dir',
+        record.parentGitDir,
+        'update-ref',
+        syncRef(state.name),
+        record.expected,
+      ],
+      { stdio: 'pipe' },
+    );
     await sbx([
       'exec',
       state.name,
@@ -214,6 +223,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       '-c',
       [
         'set -e',
+        'git -C "$3" fetch -q --no-tags origin "+$4:refs/bakers/sync/head"',
         'if git -C "$3" worktree list --porcelain | grep -qxF "worktree $1"; then',
         '  git -C "$1" checkout -q -f -B "$2" refs/bakers/sync/head && git -C "$1" clean -ffdq',
         'else',
@@ -224,6 +234,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       ws,
       record.branch,
       state.checkout,
+      syncRef(state.name),
     ]);
   };
 
@@ -257,7 +268,12 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           name,
           ensureSandbox(name, launch).catch((err) => {
             ready.delete(name);
-            throw err;
+            // Held, not reclaimed at once: an immediate retry fails the same way.
+            const until = Date.now() + HOLD_MS;
+            throw new DispatchBlocked(
+              err instanceof Error ? err.message : String(err),
+              () => Date.now() >= until,
+            );
           }),
         );
       const state = await ready.get(name);
@@ -279,7 +295,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           '--header',
           'Authorization: Bearer ${token}',
         ]);
-        await sbx(['mcp', 'load']);
+        await sbx(['mcp', 'load', server, '--sandbox', name]);
       }
       const env: Record<string, string> = {};
       for (const [k, value] of Object.entries(launch.env))
@@ -287,7 +303,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       Object.assign(env, credentials);
       // The gateway sets the real header; the agent's config still expands the name.
       if (token) env.BAKERS_CONDUCTOR_TOKEN = 'sbx-gateway';
-      // unverified (sbx 0.51): `exec -e KEY` takes the value from the client's env, so values never reach argv.
+      // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
       const command = [
         'sbx',
         'exec',
@@ -316,11 +332,21 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     async cleanup(run) {
       if (!/^[A-Za-z0-9-]+$/.test(run.uuid)) return;
       const server = serverOf(run.uuid);
+      // A removed server stays loaded in a running gateway; the next run's tools would collide.
+      const unload = run.ticket
+        ? [['mcp', 'unload', server, '--sandbox', nameOf(run)]]
+        : [];
       for (const args of [
-        ['mcp', 'rm', server],
-        ['secret', 'rm', `mcp:${server}:token`],
+        ...unload,
+        ['mcp', 'rm', '--force', server],
+        ['secret', 'rm', '--force', `mcp:${server}:token`],
       ])
-        await sbx(args).catch(() => undefined);
+        await sbx(args).catch((err: unknown) =>
+          deps.logger.warn(
+            { server, err: String(err) },
+            `runtime-sbx: sbx ${args.slice(0, 2).join(' ')} failed`,
+          ),
+        );
       for (const { name } of states())
         rmSync(join(ticketDir(name), 'runs', run.uuid), {
           recursive: true,
@@ -332,6 +358,25 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         if (state.worktreePath !== worktreePath) continue;
         ready.delete(state.name);
         await sbx(['rm', '-f', state.name]);
+        try {
+          execFileSync(
+            'git',
+            [
+              '--git-dir',
+              join(state.checkout, '.git'),
+              'update-ref',
+              '-d',
+              syncRef(state.name),
+            ],
+            { stdio: 'pipe' },
+          );
+        } catch (err) {
+          // A parent checkout that is gone has no ref left to remove.
+          deps.logger.warn(
+            { sandbox: state.name, err: String(err) },
+            'runtime-sbx: could not remove the sync ref',
+          );
+        }
         rmSync(ticketDir(state.name), { recursive: true, force: true });
         rmSync(stateFile(state.name), { force: true });
       }

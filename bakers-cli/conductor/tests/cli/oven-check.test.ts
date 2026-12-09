@@ -136,6 +136,32 @@ describe('bakers conductor check / start sandbox report', () => {
     ]);
   });
 
+  it.each([
+    [{ ok: true } as SandboxPreflight, 'runtime sbx: ok', undefined],
+    [
+      {
+        ok: false,
+        cause: 'sbx ls failed: not logged in',
+        fix: 'run `sbx login`',
+      } as SandboxPreflight,
+      'runtime unavailable: sbx: sbx ls failed: not logged in — run `sbx login`',
+      1,
+    ],
+  ])('check runs the runtime preflight (%o)', async (result, line, exitCode) => {
+    await run(['check'], [agent('claude', { ok: true })], fakeSpawn(), {
+      kind: 'runtime',
+      id: 'sbx',
+      isolates: true,
+      requiredModules: [],
+      preflight: async () => result,
+      createRuntime: async () => {
+        throw new Error('not needed');
+      },
+    });
+    expect(out).toEqual([...SLOTS, line, 'claude: sandbox ok']);
+    expect(process.exitCode).toBe(exitCode);
+  });
+
   it('check prints a slot value and a sandbox cause env() returned as env(NAME)', async () => {
     await configExport(
       ({ env }: { env: (name: string) => string }) => env('CHECK_IMAGE'),
