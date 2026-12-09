@@ -85,21 +85,18 @@ final class BbTicketResultSource extends SourcePluginBase implements ContainerFa
           $runs['failed'] > 0 ? (string) $this->t('@count failed', ['@count' => $runs['failed']]) : '',
           $runs['seconds'] > 0 ? $this->date->effort($runs['seconds']) : '',
         ])),
-        'bb_run.state',
       ),
       $this->tile(
         (string) $this->t('AI usage'),
         self::tokens($runs['tokens']),
         (string) $this->t('tokens'),
         '',
-        'bb_run.tokens',
       ),
       $this->tile(
         (string) $this->t('Time'),
         $this->effort($ticket, 'time_logged'),
         '',
         ($estimate = $this->effort($ticket, 'time_estimate')) === '—' ? '' : (string) $this->t('of @estimate estimate', ['@estimate' => $estimate]),
-        'bb_ticket.time_logged',
       ),
     ];
     $content = [
@@ -188,7 +185,7 @@ final class BbTicketResultSource extends SourcePluginBase implements ContainerFa
    * @return array<string, mixed>
    *   The `bb_theme:stat-tile` render array.
    */
-  private function tile(string $label, string $value, string $unit, string $detail, string $source): array {
+  private function tile(string $label, string $value, string $unit, string $detail): array {
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:stat-tile',
@@ -197,7 +194,6 @@ final class BbTicketResultSource extends SourcePluginBase implements ContainerFa
         'value' => $value,
         'unit' => $unit,
         'detail' => $detail,
-        'source' => $source,
         'size' => 'kpi',
       ],
     ];

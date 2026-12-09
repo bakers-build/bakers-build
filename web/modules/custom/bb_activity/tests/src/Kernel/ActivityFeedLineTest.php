@@ -106,7 +106,7 @@ final class ActivityFeedLineTest extends KernelTestBase {
   public function testCreatedRowNamesWorkflowAndFirstState(): void {
     $props = $this->line(['kind' => 'created', 'new_state' => 'qualification']);
     self::assertSame('created', $props['tag']);
-    self::assertSame('created (Plan/Work/Review, qualification)', $props['statement']);
+    self::assertSame('created (Plan/Work/Review, Qualification)', $props['statement']);
     self::assertArrayNotHasKey('role', $props);
   }
 
@@ -152,7 +152,7 @@ final class ActivityFeedLineTest extends KernelTestBase {
       'conductor_id' => $this->conductor->id(),
     ]);
     self::assertSame('started', $props['tag']);
-    self::assertSame('started work in working', $props['statement']);
+    self::assertSame('started work in Working', $props['statement']);
     self::assertSame('agent', $props['role']);
     self::assertSame(['feed-node'], $props['facts']);
   }
@@ -169,7 +169,7 @@ final class ActivityFeedLineTest extends KernelTestBase {
       'conductor_id' => $this->conductor->id(),
     ]);
     self::assertSame('cancelled', $props['tag']);
-    self::assertSame('run cancelled in working', $props['statement']);
+    self::assertSame('run cancelled in Working', $props['statement']);
     self::assertContains($this->interval(125), $props['facts']);
   }
 
@@ -189,7 +189,7 @@ final class ActivityFeedLineTest extends KernelTestBase {
       'conductor_id' => $this->conductor->id(),
     ]);
     self::assertSame('failed', $props['tag']);
-    self::assertSame('run failed in working', $props['statement']);
+    self::assertSame('run failed in Working', $props['statement']);
   }
 
   /**

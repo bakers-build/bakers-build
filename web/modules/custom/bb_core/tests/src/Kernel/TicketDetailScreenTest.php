@@ -1383,6 +1383,19 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * Collapsed, the Code group reads "branch · base".
+   */
+  public function testTheCodeGroupSummarisesBranchAndBase(): void {
+    $this->enrichTheTicket();
+    $rows = $this->container->get('bb_core.ticket_inspector_rows');
+    $built = $rows->build($this->ticket);
+    $base = (string) $this->ticket->get('base_branch')->value;
+    self::assertNotSame('', $base);
+    self::assertSame('feat/bb-142-detail · ' . $base, $rows->groupSummary('code', $built));
+    self::assertSame('feat/bb-142-detail · ' . $base, $rows->groupBlock('code', $built)['#props']['summary']);
+  }
+
+  /**
    * Created by names the creator with the ticket's age.
    */
   public function testCreatedByCarriesTheTicketsAge(): void {

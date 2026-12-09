@@ -229,7 +229,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $html = $this->fullRows();
     $link = '<a href="' . $ticket->toUrl()->toString() . '" class="font-semibold">' . $ticket->getIdentifier() . '</a>';
     self::assertStringContainsString($link . ' moved this from Qualification to Plan', $html);
-    self::assertStringContainsString($link . ' created (Plan/Work/Review, qualification)', $html);
+    self::assertStringContainsString($link . ' created (Plan/Work/Review, Qualification)', $html);
     self::assertStringContainsString('data-tag="status"', $html);
     self::assertStringContainsString('>human<', $html);
     self::assertStringNotContainsString('Shipped search', $html);
@@ -338,7 +338,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $this->workTicket('Fresh ticket');
 
     $row = $this->row($this->fullRows(), 'created');
-    self::assertStringContainsString('created (Plan/Work/Review, qualification)', $row);
+    self::assertStringContainsString('created (Plan/Work/Review, Qualification)', $row);
     self::assertStringNotContainsString('>agent<', $row);
     self::assertStringNotContainsString('>human<', $row);
   }
@@ -355,8 +355,8 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $this->createRun($ticket, $conductor, 'plan', 'claimed', [])->setRunState('cancelled')->save();
 
     $html = $this->fullRows();
-    self::assertStringContainsString('data-tag="expired"', $this->row($html, 'run expired in plan'));
-    self::assertStringContainsString('data-tag="cancelled"', $this->row($html, 'run cancelled in plan'));
+    self::assertStringContainsString('data-tag="expired"', $this->row($html, 'run expired in Plan'));
+    self::assertStringContainsString('data-tag="cancelled"', $this->row($html, 'run cancelled in Plan'));
   }
 
   /**
@@ -372,7 +372,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
 
     $html = $this->fullRows();
     self::assertStringContainsString('data-tag="failed"', $html);
-    self::assertStringContainsString('run failed in plan', $html);
+    self::assertStringContainsString('run failed in Plan', $html);
     self::assertStringContainsString('<code>setup: worktree missing</code>', $html);
     self::assertStringNotContainsString('stack line', $html);
   }
@@ -394,7 +394,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
       'workflow' => 'bb_work',
     ])->save();
 
-    $row = $this->row($this->fullRows(), 'started work in plan');
+    $row = $this->row($this->fullRows(), 'started work in Plan');
     self::assertStringContainsString('data-tag="started"', $row);
     self::assertStringContainsString('legacy-conductor', $row);
     self::assertStringNotContainsString('>agent<', $row);

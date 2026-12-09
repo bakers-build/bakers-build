@@ -24,7 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'bb_ticket_property_group',
   label: new TranslatableMarkup('[bakers.build] Ticket property group'),
   description: new TranslatableMarkup('A read-only block of the ticket Properties rail.'),
-  prop_types: ['slot'],
+  prop_types: ['slot', 'string'],
   context_definitions: [
     'entity' => new EntityContextDefinition('entity:bb_ticket', label: new TranslatableMarkup('Ticket'), required: TRUE),
   ],
@@ -64,6 +64,7 @@ final class BbTicketPropertyGroupSource extends SourcePluginBase implements Cont
         'block' => $this->t('Collapsible block'),
         'label' => $this->t('Label'),
         'rows' => $this->t('Rows'),
+        'summary' => $this->t('Summary'),
       ],
       '#default_value' => $this->getSetting('part') ?? 'block',
     ];
@@ -80,6 +81,10 @@ final class BbTicketPropertyGroupSource extends SourcePluginBase implements Cont
       return [];
     }
     $rows = $this->inspectorRows->build($ticket);
+    if (($this->getSetting('part') ?? '') === 'summary') {
+      // A string prop; the sibling rows part carries the same cacheability.
+      return $this->inspectorRows->groupSummary($group, $rows);
+    }
     $build = match ($this->getSetting('part') ?? 'block') {
       'label' => $this->inspectorRows->groupLabel($group),
       'rows' => $this->inspectorRows->groupRows($group, $rows),

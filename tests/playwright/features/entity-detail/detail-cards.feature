@@ -108,23 +108,23 @@ Feature: Entity detail pages show read-only cards; Settings edit
     Given a run of the second conductor failed at "plan"
     And the ticket is assigned to the second conductor
     When I refresh the Activities
-    Then the Activities list the ticket "run failed in plan"
+    Then the Activities list the ticket "run failed in Plan"
     And the document was not reloaded
-    And the Activities do not list the ticket "started work in plan"
+    And the Activities do not list the ticket "started work in Plan"
     And the Activities do not list the ticket "moved this from Qualification to Plan"
     When I open the second conductor detail page
-    Then the Activities list the ticket "run failed in plan"
-    And the Activities do not list the ticket "started work in plan"
+    Then the Activities list the ticket "run failed in Plan"
+    And the Activities do not list the ticket "started work in Plan"
     And the Activities do not list the ticket "moved this from Qualification to Plan"
     When I open the machine detail page
-    Then the Activities list the ticket "started work in plan"
-    And the Activities do not list the ticket "run failed in plan"
+    Then the Activities list the ticket "started work in Plan"
+    And the Activities do not list the ticket "run failed in Plan"
     And the Activities do not list the ticket "moved this from Qualification to Plan"
     When I open the conductor detail page
-    Then the Activities list the ticket "started work in plan"
-    And the Activities do not list the ticket "run failed in plan"
+    Then the Activities list the ticket "started work in Plan"
+    And the Activities do not list the ticket "run failed in Plan"
     And the Activities do not list the ticket "moved this from Qualification to Plan"
     When I open the project detail page
-    Then the Activities list the ticket "started work in plan"
-    And the Activities list the ticket "run failed in plan"
+    Then the Activities list the ticket "started work in Plan"
+    And the Activities list the ticket "run failed in Plan"
     And the Activities list the ticket "moved this from Qualification to Plan"

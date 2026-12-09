@@ -22,7 +22,7 @@
   <button type="button" hidden x-ref="trigger" x-bind:hidden="editing" x-on:click="open()"
     class="inline-flex items-center min-h-7 max-w-full px-inline-xs -mx-inline-xs rounded-sm text-left cursor-text hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
     <span class="sr-only">{{ 'Edit'|t }} {{ label }}: </span>
-    <span x-ref="text" class="truncate {{ shown is empty ? 'text-text-faint' : 'text-text' }}">{{ shown is empty ? empty_label|default('None') : shown }}</span>
+    <span x-ref="text" class="{{ shown is empty ? 'shrink-0 text-text-faint' : 'truncate text-text' }}">{{ shown is empty ? empty_label|default('None') : shown }}</span>
   </button>
   <span class="inline-flex min-w-0" x-bind:hidden="!editing">
   {%- if slotted %}{{ input }}{% else %}

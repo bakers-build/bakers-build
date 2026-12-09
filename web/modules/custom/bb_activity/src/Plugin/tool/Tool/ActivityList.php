@@ -99,7 +99,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           'message' => new OutputDefinition(
             data_type: 'string',
             label: new TranslatableMarkup('Message'),
-            description: new TranslatableMarkup('The feed statement, e.g. "started work in implementation".'),
+            description: new TranslatableMarkup('The feed statement, e.g. "started work in Working".'),
             nullable: TRUE,
           ),
         ],

@@ -196,6 +196,28 @@ final class TicketInspectorRows extends InspectorRows {
   }
 
   /**
+   * A collapsed group's summary: Code reads "branch · base".
+   *
+   * @param string $group
+   *   A key of self::GROUPS.
+   * @param array<string, array<string, mixed>> $rows
+   *   The `list` items keyed by field.
+   *
+   * @return string
+   *   The summary, empty when nothing is set.
+   */
+  public function groupSummary(string $group, array $rows): string {
+    if ($group !== 'code') {
+      return $this->summary([self::GROUPS[$group]], $rows);
+    }
+    $values = array_map(
+      fn(string $field): string => isset($rows[$field]) && !$this->isEmpty($rows[$field]) ? (string) ($rows[$field]['cells']['value']['value'] ?? '') : '',
+      ['branch_name', 'base_branch'],
+    );
+    return implode(' · ', array_filter($values));
+  }
+
+  /**
    * One read-only block of the rail, without its empty rows.
    *
    * Every block is open; collapsed by the reader, its header summarises how
@@ -217,7 +239,7 @@ final class TicketInspectorRows extends InspectorRows {
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:collapsible',
-      '#props' => ['open' => TRUE, 'tone' => 'inspector', 'summary' => $this->summary([self::GROUPS[$group]], $rows)],
+      '#props' => ['open' => TRUE, 'tone' => 'inspector', 'summary' => $this->groupSummary($group, $rows)],
       '#slots' => [
         'label' => $this->groupLabel($group),
         'content' => $list,

@@ -291,6 +291,13 @@ third_party_settings:
                                         source_id: select
                                         source:
                                           value: inspector
+                                      summary:
+                                        source_id: bb_ticket_property_group
+                                        source:
+                                          group: code
+                                          part: summary
+                                          context_mapping:
+                                            entity: entity
                                     slots:
                                       label:
                                         sources:
@@ -333,6 +340,12 @@ third_party_settings:
                                         source_id: select
                                         source:
                                           value: inspector
+                                      summary:
+                                        source_id: bb_track_ticket_billing
+                                        source:
+                                          part: summary
+                                          context_mapping:
+                                            entity: entity
                                     slots:
                                       label:
                                         sources:
