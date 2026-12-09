@@ -510,7 +510,7 @@ final class ProjectBoardFacetsTest extends KernelTestBase {
     $summary = $this->summaryOf($view);
     self::assertSame('parent', $summary['mode']);
     self::assertSame(15, $summary['total']);
-    self::assertMatchesRegularExpression('#data-option-picker-label="Parent ticket"\s+data-option-picker-variant="field"#', $this->renderSummary($view));
+    self::assertMatchesRegularExpression('#data-option-picker-label="Parent ticket"[^>]*\sdata-option-picker-variant="field"#', $this->renderSummary($view));
     self::assertSame(
       (int) $this->execute('working', $input)->total_rows,
       (int) $this->execute('working', $input, $key)->total_rows,

@@ -5,8 +5,11 @@ import {
   type SignalOutcome,
   signalVerifiedProcess,
 } from '@bakers-build/core';
+import { waitUntil } from '../../../lib/wait.js';
 import type { DropshClient } from '../../../types.js';
 import { fetchConductorLastSeen } from './conductors.js';
+import { loadConductorDetail } from './detail.js';
+import type { ConductorStatus } from './liveness.js';
 
 /** What a cockpit action reports back to its row. */
 export interface ConductorActionResult {
@@ -55,10 +58,15 @@ export interface ConductorProcessDeps {
     client: DropshClient,
     id: string,
   ) => Promise<number | undefined>;
+  /** How `stop` learns that the runner went offline; `undefined` when unreadable. */
+  fetchStatus?: (
+    client: DropshClient,
+    id: string,
+  ) => Promise<ConductorStatus | undefined>;
   sleep?: (ms: number) => Promise<void>;
-  /** Bounded poll budget; small defaults so a real failure resolves quickly. */
-  heartbeatPollAttempts?: number;
-  heartbeatPollIntervalMs?: number;
+  /** Bounded poll budget of start and stop: the first read at once, then one per interval. */
+  pollAttempts?: number;
+  pollIntervalMs?: number;
 }
 
 export interface ConductorProcessHost {
@@ -77,10 +85,21 @@ export interface ConductorProcessHost {
     id?: string | undefined;
     priorLastSeen?: number | undefined;
     client?: DropshClient | undefined;
+    /** `false` ends the wait for the heartbeat quietly. */
+    stillWanted?: (() => boolean) | undefined;
   }): Promise<ConductorActionResult>;
+  /**
+   * With `id` and `client`, resolves only once the record is no longer
+   * online: the signal merely asks the runner to exit, and it writes its own
+   * offline as it does.
+   */
   stop(input: {
     pid: number | undefined;
     hostKey: string | undefined;
+    id?: string | undefined;
+    client?: DropshClient | undefined;
+    /** `false` ends the wait for offline quietly. */
+    stillWanted?: (() => boolean) | undefined;
   }): Promise<ConductorActionResult>;
   /**
    * THIS machine's own `host_key` (BB-450 B10) — the same value `start`/
@@ -104,6 +123,20 @@ export async function defaultThisHostKey(): Promise<string> {
   return ctx.machine_id ?? '';
 }
 
+/** The record's derived status, read the way the overview reads it. */
+async function defaultFetchStatus(
+  client: DropshClient,
+  id: string,
+): Promise<ConductorStatus | undefined> {
+  try {
+    return (
+      await loadConductorDetail(client, id, Math.floor(Date.now() / 1000))
+    ).status;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Start and stop a conductor from the cockpit.
  *
@@ -123,10 +156,16 @@ export function createConductorProcessHost(
   const signal = deps.signal ?? signalVerifiedProcess;
   const thisHostKey = deps.thisHostKey ?? defaultThisHostKey;
   const fetchLastSeen = deps.fetchLastSeen ?? fetchConductorLastSeen;
-  const sleep =
-    deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const heartbeatPollAttempts = deps.heartbeatPollAttempts ?? 5;
-  const heartbeatPollIntervalMs = deps.heartbeatPollIntervalMs ?? 1000;
+  const fetchStatus = deps.fetchStatus ?? defaultFetchStatus;
+  const poll = {
+    // Ten seconds after the first read.
+    attempts: deps.pollAttempts ?? 11,
+    intervalMs: deps.pollIntervalMs ?? 1000,
+    sleep: deps.sleep,
+  };
+  const budgetSeconds = Math.round(
+    ((poll.attempts - 1) * poll.intervalMs) / 1000,
+  );
 
   return {
     thisHostKey,
@@ -137,6 +176,7 @@ export function createConductorProcessHost(
       id,
       priorLastSeen,
       client,
+      stillWanted,
     }) {
       // BB-450 review B5: the only gate this used to have was `isLocal` — a
       // filesystem check on `workspaceRoot`, which answers "does this path
@@ -183,23 +223,26 @@ export function createConductorProcessHost(
         // the operator this succeeded, the same distinction the CLI's own
         // `waitForFreshHeartbeat` makes.
         if (id && client) {
-          for (let attempt = 0; attempt < heartbeatPollAttempts; attempt += 1) {
-            await sleep(heartbeatPollIntervalMs);
-            const lastSeen = await fetchLastSeen(client, id);
-            if (
-              lastSeen !== undefined &&
-              (priorLastSeen === undefined || lastSeen > priorLastSeen)
-            ) {
-              return {
-                ok: true,
-                message: `starting ${conductorName ?? 'conductor'} in ${workspaceRoot}`,
-              };
-            }
-          }
-          return {
-            ok: false,
-            message: `${conductorName ?? 'conductor'} did not come online — spawned in ${workspaceRoot} but no fresh heartbeat arrived`,
-          };
+          const outcome = await waitUntil(
+            async () => {
+              const lastSeen = await fetchLastSeen(client, id);
+              return (
+                lastSeen !== undefined &&
+                (priorLastSeen === undefined || lastSeen > priorLastSeen)
+              );
+            },
+            { ...poll, stillWanted },
+          );
+          if (outcome === 'reached')
+            return {
+              ok: true,
+              message: `${conductorName ?? 'conductor'} is online`,
+            };
+          if (outcome === 'timeout')
+            return {
+              ok: false,
+              message: `${conductorName ?? 'conductor'} did not come online within ${budgetSeconds} s — spawned in ${workspaceRoot} but no fresh heartbeat arrived`,
+            };
         }
         return {
           ok: true,
@@ -213,19 +256,33 @@ export function createConductorProcessHost(
       }
     },
 
-    async stop({ pid, hostKey }) {
+    async stop({ pid, hostKey, id, client, stillWanted }) {
       const outcome = signal({
         pid,
         hostKey,
         thisHostKey: await thisHostKey(),
         signal: 'SIGTERM',
       });
-      return outcome.ok
-        ? {
-            ok: true,
-            message: `stopped pid ${outcome.pid}; it writes its own offline as it exits`,
-          }
-        : { ok: false, message: outcome.message };
+      if (!outcome.ok) return { ok: false, message: outcome.message };
+      const watched =
+        id && client
+          ? await waitUntil(
+              async () => (await fetchStatus(client, id)) !== 'online',
+              { ...poll, stillWanted },
+            )
+          : undefined;
+      if (watched === 'timeout')
+        return {
+          ok: false,
+          message: `pid ${outcome.pid} got SIGTERM but the runner did not go offline within ${budgetSeconds} s`,
+        };
+      return {
+        ok: true,
+        message:
+          watched === 'reached'
+            ? `stopped pid ${outcome.pid}; the runner is offline`
+            : `stopped pid ${outcome.pid}; it writes its own offline as it exits`,
+      };
     },
   };
 }
