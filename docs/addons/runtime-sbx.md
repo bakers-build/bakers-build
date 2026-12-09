@@ -12,7 +12,8 @@
   // A Drupal setup needs these hosts beyond the sbx policy preset.
   with: { allowHosts: ['ftp.drupal.org', 'packages.drupal.org', 'git.drupalcode.org', 'registry.npmjs.org'] },
   // Optional: sbx mixin kits instead of, or on top of, a template image.
-  // with: { kits: ['docker.io/sbx/playwright', '/srv/sbx-kits/ddev'], kitArgs: { version: '1.61' } },
+  // Claude's launch needs `node` inside: add a Node kit next to the DDEV kit.
+  // with: { kits: ['docker.io/sbx/playwright', '/srv/sbx-kits/ddev', '/srv/sbx-kits/node'], kitArgs: { version: '1.61' } },
 }
 ```
 
@@ -28,7 +29,7 @@
 - A workspace with run clones: [Git workspace](/addons/workspace-git#isolated-runs) or
   [herdr](/addons/herdr#isolated-runs).
 
-`bakers runner check` probes sbx and names each fix.
+`bakers runner check` probes sbx and each listed `claude` sandbox for `node`, and names each fix.
 
 ## Options
 
@@ -41,16 +42,21 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 - **Per ticket:** the first run creates the sandbox with `sbx create --clone` and the agent's
   workload (`claude` or `codex`; other agents are refused), plus `image` (`-t`) and `kits` if set.
   Later runs reuse it until `sbx rm <name>`; removing the ticket's worktree removes it.
-- **Nothing is installed:** DDEV, Node and the rest come from `image`, `kits` or `provision_up`.
+- **Nothing is installed:** DDEV, Node and the rest come from `image`, `kits` or `provision_up`;
+  the `shell` kit has no Node. Claude's launch runs `node`: without it the ticket is held, naming a
+  Node kit and `sbx rm <name>`.
 - **Holds:** a failed setup, kit builds included, holds the ticket 5 minutes with sbx's error; so
-  does an agent needing another workload than the sandbox's, naming `sbx rm <name>`.
+  does an agent needing another workload than the sandbox's, or a sandbox whose mounts or `kits`
+  differ from the configuration, naming `sbx rm <name>`.
 - **Runs:** the agent starts with `sbx exec` in the ticket's worktree inside, at the host's branch
-  tip, fetched from its read-only `origin`; uncommitted work does not carry over.
+  tip, fetched from the parent's read-only mount `/run/sandbox/source` (the clone's `origin` is
+  the forge, which the sandbox cannot reach); uncommitted work does not carry over.
 - **Provisioning:** `provision_up` and `provision_exec` run inside the sandbox.
 - **Commits:** the host fetches them from the sandbox's Git remote, checks them and pushes with
   `forge_push`; nothing is pushed from or into the sandbox. The forge tools return a `git fetch`
-  from `origin` to run inside.
-- **Run token:** stays on the host; tools go through the sbx MCP gateway.
+  from that mount to run inside.
+- **Run token:** stays on the host; tools go through the sbx MCP gateway, one server per run,
+  unloaded from the sandbox when the run ends.
 - **Model credential:** in the agent's environment, as with the
   [Docker runtime](/addons/runtime-docker) outside allowlist mode.
 
@@ -62,4 +68,4 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 - After a runner restart, provisioning runs on the host until the ticket's next run.
 
 Unverified: the `codex` workload on sbx 0.51, the commit transfer back and `forge_push`, the
-`origin` fetch inside, `-t` and `--kit` with `--clone`, and macOS.
+fetch from `/run/sandbox/source` after `forge_update_branch`, `-t` and `--kit` with `--clone`, and macOS.
