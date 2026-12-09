@@ -95,6 +95,66 @@ describe('bakers conductor check / start sandbox report', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  const runtime = (over: Partial<RuntimePlugin> = {}): RuntimePlugin => ({
+    kind: 'runtime',
+    id: 'docker',
+    isolates: true,
+    requiredModules: [],
+    createRuntime: async () => {
+      throw new Error('check must not create the runtime');
+    },
+    ...over,
+  });
+  const prepared = (resolved: ResolvedAgent): ResolvedAgent => ({
+    ...resolved,
+    agent: {
+      ...resolved.agent,
+      prepareRun: () => ({ env: {}, readPaths: [], writePaths: [] }),
+    },
+  });
+
+  it('check names an agent the runtime cannot start and exits 1', async () => {
+    await run(
+      ['check'],
+      [prepared(agent('codex', { ok: true }))],
+      fakeSpawn(),
+      runtime({
+        agentFailure: (a) =>
+          `runtime-docker: agent ${a.id} has no installCommand; configure an image`,
+      }),
+    );
+    expect(out).toEqual([
+      ...SLOTS,
+      'codex: runtime-docker: agent codex has no installCommand; configure an image',
+    ]);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('check names an agent without prepareRun under an isolating runtime', async () => {
+    await run(
+      ['check'],
+      [{ ...agent('codex', { ok: true }), alias: 'codex-opus' }],
+      fakeSpawn(),
+      runtime(),
+    );
+    expect(out).toEqual([
+      ...SLOTS,
+      'codex-opus: the runtime isolates runs, but the agent has no prepareRun to prepare its login and configuration',
+    ]);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('check passes an agent the isolating runtime can start', async () => {
+    await run(
+      ['check'],
+      [prepared(agent('codex', { ok: true }))],
+      fakeSpawn(),
+      runtime({ agentFailure: () => undefined }),
+    );
+    expect(out).toEqual([...SLOTS, 'codex: sandbox ok']);
+    expect(process.exitCode).toBeUndefined();
+  });
+
   it.each([
     'check',
     'start',
@@ -102,7 +162,7 @@ describe('bakers conductor check / start sandbox report', () => {
     const spawner = fakeSpawn();
     await run(
       command === 'check' ? ['check'] : ['start', '--no-update-check'],
-      [agent('claude', { ok: true })],
+      [prepared(agent('claude', { ok: true }))],
       spawner,
       {
         kind: 'runtime',
