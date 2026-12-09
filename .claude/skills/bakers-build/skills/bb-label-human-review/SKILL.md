@@ -27,4 +27,5 @@ An unplanned risky change ends the run as a technical problem
 | review | publishes the verdict; `Not OK` that coding can fix transitions to `working`; `OK` stops with one question that names the confirming person and asks them to confirm the verdict and authorize the merge |
 
 The confirming person's confirmation and merge authorization in a comment newer than the verdict pass
-`verdict` and `merge`; then merge under the frame.
+`verdict` and `merge`; then merge under the frame. A submitted review only publishes findings and passes
+neither.

@@ -56,6 +56,10 @@ Add `support-note` to a small ticket. **Verify:** the log shows the skill loaded
 
 [Agent labels and routes](/agents/configure-and-select-agents) choose who runs the work. [Project rules](/skills-and-workflows/workflow-file) can separately mirror progress labels to a GitLab origin.
 
+## The ready-to-test status label
+
+bakers.build adds `ready-to-test` when an agent publishes a testing instruction and removes it on any state change except into review. It tells reviewers the ticket is ready for them: **My work → Review requests** lists their tickets, and the **Review requested** mail goes out when the label is added. No `bb-label-ready-to-test` skill exists or is needed. See [Accept results](/skills-and-workflows/accept-results).
+
 ## Runtime labels
 
 `runtime:<alias>` (optionally `runtime:<alias>@<state>`) picks the machine's runtime for the ticket, like an agent label. A label that chooses a runtime without isolation is ignored unless the machine sets `allow_unsandboxed`; an unknown alias fails the run. See [Slot catalogs](/configuration/slot-catalogs).
