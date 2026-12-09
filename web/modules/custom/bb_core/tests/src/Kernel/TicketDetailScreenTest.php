@@ -691,6 +691,52 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * The Type row shows the ticket's type, capitalised.
+   */
+  public function testTypeRowShowsTheCapitalisedType(): void {
+    $type = $this->container->get('entity_type.manager')->getStorage('bb_term')->create([
+      'vid' => 'type',
+      'name' => 'feature',
+      'workspace_id' => $this->workspace->id(),
+    ]);
+    $type->save();
+    $this->ticket->set('ticket_type', $type->id())->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
+
+    self::assertSame(['Feature'], array_map('strval', $this->pickerCell($form, 'ticket_type')['value_labels']));
+  }
+
+  /**
+   * A document leads with "Latest spec · author · age" and an Open full link.
+   */
+  public function testDocumentMetaNamesKindAuthorAndAge(): void {
+    $reader = $this->createUser(['administer bakers']);
+    self::assertInstanceOf(UserInterface::class, $reader);
+    $this->container->get('current_user')->setAccount($reader);
+    $comment = $this->container->get('entity_type.manager')->getStorage('bb_comment')->create([
+      'ticket_id' => $this->ticket->id(),
+      'author' => $reader->id(),
+      'type' => 'spec',
+      'body' => ['value' => 'The spec.', 'format' => 'bb_rich'],
+    ]);
+    $comment->save();
+    $definition = $this->container->get('plugin.manager.ui_patterns_prop_type')->getDefinition('slot')['schema'];
+    $source = $this->container->get('plugin.manager.ui_patterns_source')->createInstance(
+      'bb_comment_document_meta',
+      SourcePluginBase::buildConfiguration('content', $definition, [], []),
+    );
+    self::assertInstanceOf(SourcePluginBase::class, $source);
+    $source->setContextValue('entity', $comment);
+
+    $build = $source->getPropValue();
+
+    self::assertStringStartsWith('Latest spec · ', $build['#props']['description']);
+    self::assertStringContainsString((string) $comment->get('author_name')->value, $build['#props']['description']);
+    self::assertSame('Open full', $build['#slots']['actions']['#props']['links'][0]['title']);
+  }
+
+  /**
    * Typed hours are saved in seconds and the row says so; empty clears.
    */
   public function testEstimateSavesTypedHoursAndClears(): void {

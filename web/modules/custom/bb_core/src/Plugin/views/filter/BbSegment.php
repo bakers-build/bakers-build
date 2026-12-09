@@ -97,7 +97,9 @@ final class BbSegment extends FilterPluginBase {
       '#cache' => ['contexts' => ['url.path', 'url.query_args']],
     ];
     if ($this->options['order_menu']) {
-      $form[$identifier]['#slots']['actions'] = $this->orderMenu();
+      // One toolbar row: the segments left, the labelled sort right.
+      $form[$identifier]['#props']['direction'] = 'split';
+      $form[$identifier]['#slots']['content'] = [$form[$identifier]['#slots']['content'], $this->orderMenu()];
     }
     $exposed = array_filter(
       $this->displayHandler->getHandlers('filter') + $this->displayHandler->getHandlers('sort'),
@@ -282,11 +284,13 @@ final class BbSegment extends FilterPluginBase {
   private function orderMenu(): array {
     $newest = (string) new TranslatableMarkup('Newest first');
     $oldest = (string) new TranslatableMarkup('Oldest first');
+    $label = BbOrder::oldestFirst($this->view->getRequest()->query->get(BbOrder::PARAMETER)) ? $oldest : $newest;
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:action_menu',
       '#props' => [
-        'label' => BbOrder::oldestFirst($this->view->getRequest()->query->get(BbOrder::PARAMETER)) ? $oldest : $newest,
+        'label' => $label,
+        'trigger_label' => $label,
         'items' => [
           ['label' => $newest, 'url' => $this->url([BbOrder::PARAMETER => NULL])],
           ['label' => $oldest, 'url' => $this->url([BbOrder::PARAMETER => 'oldest'])],

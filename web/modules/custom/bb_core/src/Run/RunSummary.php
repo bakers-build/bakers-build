@@ -107,7 +107,7 @@ final readonly class RunSummary {
     $build = $this->build();
     $build['#props'] = [
       'label' => (string) new TranslatableMarkup('Run @state', ['@state' => $this->latestState]),
-      'suffix' => $running ? $date->duration(max(0, $now - (int) $this->latestAt)) : $build['#props']['suffix'],
+      'suffix' => $running ? $date->effort($now - (int) $this->latestAt) : $build['#props']['suffix'],
     ] + $build['#props'];
     if ($running) {
       // The duration counts minutes.

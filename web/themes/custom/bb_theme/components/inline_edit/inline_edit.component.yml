@@ -53,6 +53,13 @@ props:
       title: Editing
       description: Render in edit mode (story/no-JS state).
       default: false
+slots:
+  input:
+    title: Input
+    description: >-
+      A form's own input to use instead of the built-in one (a Drupal widget
+      with its autosave). Its native change on blur submits; `name`, `value`
+      and `type` are then unused.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

@@ -286,7 +286,11 @@ third_party_settings:
                                       open:
                                         source_id: checkbox
                                         source:
-                                          value: false
+                                          value: true
+                                      tone:
+                                        source_id: select
+                                        source:
+                                          value: inspector
                                     slots:
                                       label:
                                         sources:
@@ -324,7 +328,11 @@ third_party_settings:
                                       open:
                                         source_id: checkbox
                                         source:
-                                          value: false
+                                          value: true
+                                      tone:
+                                        source_id: select
+                                        source:
+                                          value: inspector
                                     slots:
                                       label:
                                         sources:

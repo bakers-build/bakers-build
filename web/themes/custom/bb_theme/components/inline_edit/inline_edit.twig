@@ -6,23 +6,30 @@
    value as text: the button (named "Edit <label>: <value>") opens the input, Enter or
    blur submits the surrounding form when the value changed (or dispatches a
    bubbling `change` when there is no form), Escape restores the value and
-   returns focus to the button. #}
+   returns focus to the button.
+
+   The `input` slot takes a form's own input instead (Drupal's autosaving
+   Estimate): its native change on blur saves, so commit only blurs it. #}
 {% set input_id = 'inline-edit-' ~ random() %}
 {% set shown = display_value|default(value) %}
-<div{{ (attributes ?: create_attribute()).addClass(['inline-flex', 'items-center', 'min-h-7', 'min-w-0', 'max-w-full']) }} data-inline-edit
-  x-data="{ editing: {{ editing ? 'true' : 'false' }}, initial: '', open() { this.initial = this.$refs.input.value; this.editing = true; this.$nextTick(() => this.$refs.input.select()) }, cancel() { this.$refs.input.value = this.initial; this.editing = false; this.$nextTick(() => this.$refs.trigger.focus()) }, commit() { if (!this.editing) return; this.editing = false; const input = this.$refs.input; if (input.value === this.initial) return; if (input.form) { input.form.requestSubmit(); return } this.$refs.text.textContent = input.value.trim() || this.$el.dataset.emptyLabel; input.dispatchEvent(new Event('change', { bubbles: true })) } }"
-  x-init="initial = $refs.input.value"
+{% set slotted = input|default('')|render|trim is not empty %}
+<div{{ (attributes ?: create_attribute()).addClass(['inline-flex', 'w-full', 'items-center', 'min-h-7', 'min-w-0', 'max-w-full']) }} data-inline-edit
+  x-data="{ editing: {{ editing ? 'true' : 'false' }}, initial: '', field() { return this.$el.querySelector('input:not([type=hidden])') }, open() { this.initial = this.field().value; this.editing = true; this.$nextTick(() => this.field().select()) }, cancel() { this.field().value = this.initial; this.editing = false; this.$nextTick(() => this.$refs.trigger.focus()) }, commit() { if (!this.editing) return; this.editing = false; const input = this.field(); if ({{ slotted ? 'true' : 'false' }}) { input.blur(); return } if (input.value === this.initial) return; if (input.form) { input.form.requestSubmit(); return } this.$refs.text.textContent = input.value.trim() || this.$el.dataset.emptyLabel; input.dispatchEvent(new Event('change', { bubbles: true })) } }"
+  x-init="initial = field().value"
+  x-on:keydown.enter.prevent="commit()" x-on:keydown.escape.prevent="cancel()" x-on:focusout="$event.target === field() && commit()"
   data-empty-label="{{ empty_label|default('None') }}">
-  <label for="{{ input_id }}" class="sr-only">{{ label }}</label>
+  {%- if not slotted %}<label for="{{ input_id }}" class="sr-only">{{ label }}</label>{% endif %}
   <button type="button" hidden x-ref="trigger" x-bind:hidden="editing" x-on:click="open()"
     class="inline-flex items-center min-h-7 max-w-full px-inline-xs -mx-inline-xs rounded-sm text-left cursor-text hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
     <span class="sr-only">{{ 'Edit'|t }} {{ label }}: </span>
     <span x-ref="text" class="truncate {{ shown is empty ? 'text-text-faint' : 'text-text' }}">{{ shown is empty ? empty_label|default('None') : shown }}</span>
   </button>
-  <input x-ref="input" id="{{ input_id }}" type="text" name="{{ name }}"
+  <span class="inline-flex min-w-0" x-bind:hidden="!editing">
+  {%- if slotted %}{{ input }}{% else %}
+  <input id="{{ input_id }}" type="text" name="{{ name }}"
     {%- if value is not empty %} value="{{ value }}"{% endif %}
     {%- if placeholder %} placeholder="{{ placeholder }}"{% endif %}
     {%- if type|default('text') == 'duration' %} autocomplete="off" size="6"{% endif %}
-    x-bind:hidden="!editing" x-on:keydown.enter.prevent="commit()" x-on:keydown.escape.prevent="cancel()" x-on:blur="commit()"
     class="h-7 min-w-0 {{ type|default('text') == 'duration' ? 'w-24' : 'w-full' }} px-inline bg-surface border border-control-border rounded-sm text-text focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" />
+  {%- endif %}</span>
 </div>

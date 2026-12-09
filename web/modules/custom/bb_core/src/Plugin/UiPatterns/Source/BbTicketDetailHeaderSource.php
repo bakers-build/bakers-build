@@ -180,7 +180,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
    * The sub-line's parts in order.
    *
    * The state badge, the environments the ticket was deployed to, the stall
-   * badge when the ticket is still, the type, the newest run when it has runs,
+   * badge when the ticket is still, the newest run when it has runs, the type,
    * then creator and age. Assignee and runner are inspector rows.
    *
    * @return list<string|array<string, mixed>>
@@ -204,16 +204,16 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
         ] + TicketStallReason::badge($stall, $ticket->getFrozenAt()),
       ];
     }
-    $type = $ticket->get('ticket_type')->entity;
-    if ($type !== NULL) {
-      $parts[] = Unicode::ucfirst((string) $type->label());
-    }
     $runs = \Drupal::service('bb_core.ticket_run_summary')->forTicket($ticket->id());
     $latest = $runs?->buildLatest(\Drupal::service(BbDate::class), \Drupal::time()->getRequestTime()) ?? [];
     if ($latest !== []) {
       // The newest run qualifies the state pill: a dot and plain text.
-      $latest['#props'] = ['dot' => TRUE, 'plain' => TRUE, 'icon' => ''] + $latest['#props'];
+      $latest['#props'] = ['dot' => TRUE, 'plain' => TRUE, 'icon' => '', 'run' => TRUE] + $latest['#props'];
       $parts[] = $latest;
+    }
+    $type = $ticket->get('ticket_type')->entity;
+    if ($type !== NULL) {
+      $parts[] = Unicode::ucfirst((string) $type->label());
     }
     $owner = $ticket->get('owner_user_id')->entity;
     if ($owner instanceof AccountInterface) {

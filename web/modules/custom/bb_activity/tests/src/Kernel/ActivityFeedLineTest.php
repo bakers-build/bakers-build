@@ -136,6 +136,8 @@ final class ActivityFeedLineTest extends KernelTestBase {
     $props = $this->line(['kind' => 'status_changed', 'previous_state' => 'qualification', 'new_state' => 'plan']);
     self::assertSame('human', $props['role']);
     self::assertSame('moved this from Qualification to Plan', $props['statement']);
+    $props = $this->line(['kind' => 'status_changed', 'previous_state' => '', 'new_state' => 'working']);
+    self::assertSame('moved this to Working', $props['statement']);
     self::assertArrayNotHasKey('facts', $props);
   }
 

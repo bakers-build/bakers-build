@@ -176,10 +176,11 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
         $element[$field]['#printed'] = TRUE;
         continue;
       }
+      $shown = $rows[$field]['cells']['value'] ?? [];
       // The control shows every value: the read-only chips after the first go.
       $rows[$field]['cells'] = array_filter($rows[$field]['cells'], static fn (string $cell): bool => !str_starts_with($cell, 'value_'), ARRAY_FILTER_USE_KEY);
       $rows[$field]['cells']['value'] = $typed
-        ? ['kind' => 'rendered', 'markup' => $this->inlineInput($element[$field], $statuses[$field] ?? NULL)]
+        ? ['kind' => 'rendered', 'markup' => $this->inlineInput($element[$field], $statuses[$field] ?? NULL, $shown, $widget instanceof DurationWidget)]
         : $this->pickerCell($widget, $entity, $field, $element[$field], $statuses[$field] ?? NULL);
       $element[$field]['#printed'] = TRUE;
     }
@@ -329,9 +330,11 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
         $props[$key][$index]['label'] = $upper($row['label'] ?? '');
       }
     }
-    $props['value_labels'] = array_map($upper, $props['value_labels'] ?? []);
-    if (isset($props['value_label'])) {
-      $props['value_label'] = $upper($props['value_label']);
+    // Only what the picker set: an added empty value_labels hides value_label.
+    foreach (['value_labels', 'value_label'] as $key) {
+      if (isset($props[$key])) {
+        $props[$key] = is_array($props[$key]) ? array_map($upper, $props[$key]) : $upper($props[$key]);
+      }
     }
     return $props;
   }
@@ -343,11 +346,16 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    *   The processed widget of a single-value field.
    * @param array{status: string, invalid: bool}|null $status
    *   What the last write did to the field.
+   * @param array<string, mixed>|null $shown
+   *   The read-only value cell: given, the input is click-to-edit text
+   *   showing it ("4 h", or a faint "None").
+   * @param bool $duration
+   *   Whether the input takes a duration.
    *
    * @return array<string, mixed>
    *   A copy of the widget that saves on change and says how that went.
    */
-  private function inlineInput(array $widget, ?array $status): array {
+  private function inlineInput(array $widget, ?array $status, ?array $shown = NULL, bool $duration = FALSE): array {
     // A second layout after a refused save copies the already hidden original.
     $widget['#printed'] = FALSE;
     $input = &$widget['widget'][0]['value'];
@@ -358,7 +366,22 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     $input['#autosave'] = $this->autosaves();
     $input['#status'] = $status['status'] ?? '';
     $input['#invalid'] = $status['invalid'] ?? FALSE;
-    return $widget;
+    if ($shown === NULL || !empty($input['#invalid'])) {
+      return $widget;
+    }
+    $empty = ($shown['emphasis'] ?? '') === 'faint';
+    return [
+      '#type' => 'component',
+      '#component' => 'bb_theme:inline_edit',
+      '#props' => [
+        'label' => (string) ($input['#title'] ?? ''),
+        'name' => (string) ($input['#name'] ?? ''),
+        'type' => $duration ? 'duration' : 'text',
+        'display_value' => $empty ? '' : (string) ($shown['value'] ?? ''),
+        'empty_label' => $empty ? (string) ($shown['value'] ?? '') : (string) $this->t('None'),
+      ],
+      '#slots' => ['input' => $widget],
+    ];
   }
 
   /**

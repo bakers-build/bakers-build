@@ -91,7 +91,8 @@ final class TicketInspectorRows extends InspectorRows {
       return $this->relationRow($label, $entity, $field);
     }
     $value = match ($field) {
-      'priority' => $this->text($entity->getPriority() === NULL ? '' : 'P' . $entity->getPriority()),
+      // The label the editable picker shows: "Medium", not "P2".
+      'priority' => $this->text((string) ($entity->getFieldDefinition('priority')->getSetting('allowed_values')[$entity->getPriority()] ?? '')),
       'time_estimate', 'time_logged' => $this->duration($entity, $field),
       'origin' => $this->text((string) $entity->get('origin')->value),
       'branch_name', 'base_branch' => $this->mono((string) $entity->get($field)->value),
@@ -318,6 +319,15 @@ final class TicketInspectorRows extends InspectorRows {
         ],
       ],
     );
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * The ticket inspector says "None" where the v3 frames do (gap 19).
+   */
+  protected function dash(): array {
+    return ['kind' => 'text', 'value' => (string) new TranslatableMarkup('None'), 'emphasis' => 'faint'];
   }
 
   /**
