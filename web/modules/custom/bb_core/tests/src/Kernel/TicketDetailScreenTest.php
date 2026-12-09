@@ -849,7 +849,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * An unset estimate reads as a dash; Effort holds the spent time only.
+   * An unset estimate reads as a faint None; Effort holds the spent time only.
    */
   public function testUnsetEstimateReadsDashAndEffortHoldsSpentOnly(): void {
     $estimate = NULL;
@@ -858,7 +858,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
         $estimate = $item['cells']['value'];
       }
     }
-    self::assertSame(['kind' => 'text', 'value' => '—', 'emphasis' => 'faint'], $estimate);
+    self::assertSame(['kind' => 'text', 'value' => 'None', 'emphasis' => 'faint'], $estimate);
 
     $this->ticket->set('time_estimate', 23400)->save();
     $rows = $this->container->get('bb_core.ticket_inspector_rows');
@@ -1402,7 +1402,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * An EMPTY reference row degrades to a faint dash rather than a blank mono.
+   * An EMPTY reference row degrades to a faint None rather than a blank mono.
    *
    * The scene's long-handoff variant is where this is visible: the same four
    * rows that are `mono` on a filled ticket render as faint `text` em-dashes on
@@ -1416,7 +1416,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
     foreach (['Parent', 'Blocked by', 'Referenced', 'Environments'] as $row) {
       self::assertSame('text', $kinds[$row]['kind'], sprintf('%s degrades to text.', $row));
-      self::assertSame('—', $kinds[$row]['value']);
+      self::assertSame('None', $kinds[$row]['value']);
       self::assertSame('faint', $kinds[$row]['emphasis']);
     }
   }
