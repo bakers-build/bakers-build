@@ -15,9 +15,24 @@ In a sandbox the agent may not run `docker`, `git push` or open a preview. So it
 
 Addons add more, for example the [DDEV](/addons/ddev#agent-tools) and [Agents](/addons/agents) addons.
 
+## Where tools run
+
+There are two kinds of runner tools, and the kind decides where they run:
+
+| Kind | Examples | Runs |
+|---|---|---|
+| **Command tool**: a fixed shell command, with `args` only where configured | [lifecycle hooks](/configuration/project/hooks), `provision_up`, `provision_exec`, links, `ddev_status`, `ddev_start` | Where the run's runtime places it: inside the ticket's sandbox under `runtime-sbx`; on the host under a runtime without `envCommand` |
+| **Code tool**: a JavaScript handler in the runner | forge, `bakers_*`, ports, agents | Always on the host, so credentials and pushes stay there |
+
+Hooks get the 30-minute limit of `provision_up`. Under `runtime-sbx` the shell part of `after_create` and `before_run` runs once the sandbox is ready, after the addon listeners, just before the agent starts. A dispatch's clean checkout removes untracked files the project does not ignore, so ignore what a hook must keep, such as `.ddev/config.worktree.yaml`.
+
+Switching runtimes stays a one-line `runtime.default` change: project config, `WORKFLOW.md` and skills stay the same. Under an isolating runtime a command tool never falls back to the host. Before the first dispatch creates the ticket's environment, or after a runner restart, before the next dispatch tells the runner the worktree's runtime again, the call fails.
+
+Only the [machine config](/configuration/machine) may move a command tool back to the host, by key: `runtime: { placement: { 'provision_exec.deploy': 'host' } }`. A key is a hook name, `provision_up`, `provision_exec.<key>`, `link.<key>` or an addon command tool's name; the value is always `host`. An unknown key stops the runner at start, and so does `runtime.placement` in a project config: a project cannot weaken isolation.
+
 ## Caution
 
-Tools run with your rights, outside the sandbox. Configure only commands you trust, and prefer fixed `provision_exec` keys without `args`.
+Code tools, and command tools on the host, run with your rights, outside the sandbox. Configure only commands you trust, and prefer fixed `provision_exec` keys without `args`.
 
 <span id="where-tools-come-from"></span><span id="call-tools-from-an-agent"></span>
 
