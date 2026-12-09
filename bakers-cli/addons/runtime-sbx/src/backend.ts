@@ -66,6 +66,14 @@ interface TicketState {
 
 // The gateway URL inside a `--static-mcp` sandbox (`MCP_GATEWAY_URL`, confirmed with sbx 0.51).
 const GATEWAY_URL = 'http://mcp-gateway.docker.internal/mcp';
+/**
+ * The sbx workload each agent harness runs as; sbx picks it once, at `sbx create`.
+ * unverified (sbx 0.51): the `codex` workload name, taken from `sbx run codex`.
+ */
+const WORKLOADS: Record<string, { workload: string }> = {
+  claude: { workload: 'claude' },
+  codex: { workload: 'codex' },
+};
 /** How long a ticket whose sandbox could not be set up is held before it is claimed again. */
 const HOLD_MS = 5 * 60_000;
 /** Host values that mean nothing inside the sandbox; the sbx client on the host needs its own. */
@@ -135,6 +143,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   const ensureSandbox = async (
     name: string,
     launch: RuntimeLaunch,
+    workload: string,
   ): Promise<TicketState> => {
     const ws = launch.workspacePath;
     const clone = loadRunClone(ws);
@@ -183,7 +192,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         '--kit-arg',
         `${n}=${v}`,
       ]),
-      'claude',
+      workload,
       checkout,
       ...mounts,
     ]);
@@ -263,9 +272,10 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       return GATEWAY_URL;
     },
     async wrap(launch) {
-      if (launch.harness !== 'claude')
+      const agent = WORKLOADS[launch.harness];
+      if (!agent)
         throw new Error(
-          'runtime-sbx: only the claude agent runs in an sbx sandbox',
+          `runtime-sbx: agent ${launch.harness} has no sbx workload; supported: ${Object.keys(WORKLOADS).join(', ')}`,
         );
       const name = nameOf(launch.run);
       const home = homeOf(launch.run);
@@ -279,7 +289,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       if (!ready.has(name))
         ready.set(
           name,
-          ensureSandbox(name, launch).catch((err) => {
+          ensureSandbox(name, launch, agent.workload).catch((err) => {
             ready.delete(name);
             // Held, not reclaimed at once: an immediate retry fails the same way.
             const until = Date.now() + HOLD_MS;

@@ -121,9 +121,15 @@ const modelApi = {
 };
 
 /** One run's start, as the conductor drives it: prepareRun, toolsUrl, wrap. */
-async function start(rt: BbRuntime, uuid: string, harness = 'claude') {
+async function start(
+  rt: BbRuntime,
+  uuid: string,
+  harness = 'claude',
+  overrides: Partial<RuntimeLaunch> = {},
+) {
   const run = runOf(uuid);
-  const prepared = await rt.prepareRun?.(run, { ...agent, modelApi });
+  const { env: extraEnv, ...info } = overrides;
+  const prepared = await rt.prepareRun?.(run, { ...agent, modelApi, ...info });
   const url = rt.toolsUrl?.('http://127.0.0.1:4711/');
   const launch: RuntimeLaunch = {
     command: 'claude --go',
@@ -134,6 +140,7 @@ async function start(rt: BbRuntime, uuid: string, harness = 'claude') {
       BAKERS_CONDUCTOR_URL: url as string,
       BAKERS_CONDUCTOR_TOKEN: TOKEN,
       ...prepared?.env,
+      ...extraEnv,
     },
     workspacePath: workspace,
     run,
@@ -143,6 +150,7 @@ async function start(rt: BbRuntime, uuid: string, harness = 'claude') {
     ...(prepared ? { homePath: prepared.homePath } : {}),
     readPaths: [join(workspace, '.bakers')],
     writePaths: [],
+    ...info,
   };
   return { prepared, url, wrapped: await rt.wrap(launch) };
 }
@@ -376,8 +384,21 @@ it('passes the model credential by name into the agent exec only', async () => {
   expect(JSON.stringify(sbx('create'))).not.toContain('oauth-secret');
 });
 
-it('refuses an agent other than claude, naming the runtime', async () => {
-  await expect(start(runtime(), 'run-1', 'codex')).rejects.toThrow(
-    'runtime-sbx: only the claude agent runs in an sbx sandbox',
+/** A codex launch: no modelApi; addon-codex's prepareRun puts its API key into the run env. */
+const codex = (
+  env: Record<string, string> = { CODEX_API_KEY: 'sk-codex' },
+): Partial<RuntimeLaunch> => ({ modelApi: undefined, secrets: {}, env });
+
+it('creates the sandbox with the codex workload for a codex run', async () => {
+  await start(runtime(), 'run-1', 'codex', codex());
+  const args = sbx('create')[0]?.args ?? [];
+  expect(args[args.indexOf(parent) - 1]).toBe('codex');
+  expect(args).not.toContain('claude');
+});
+
+it('refuses an agent without an sbx workload, naming the supported ones', async () => {
+  await expect(start(runtime(), 'run-1', 'grok')).rejects.toThrow(
+    /agent grok has no sbx workload; supported: claude, codex/,
   );
+  expect(sbx('create')).toHaveLength(0);
 });
