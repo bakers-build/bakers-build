@@ -6,7 +6,9 @@ namespace Drupal\bb_addon\Island;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\bb_addon\AddonOverlayUrls;
 use Drupal\bb_addon\AddonRepository;
+use Drupal\bb_addon\AddonSlots;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\island\IslandContextProviderInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -27,6 +29,20 @@ final class AddonsIslandHost implements IslandContextProviderInterface {
    */
   public const DIALOG_PANEL = 'addon_panel_dialog';
 
+  /**
+   * The same panel in the Testing tab's card, with its own DOM ids.
+   */
+  public const TESTING_PANEL = 'addon_panel_testing';
+
+  /**
+   * The panel placement of each card: `dialog`, or the slot it renders.
+   */
+  public const PLACEMENTS = [
+    AddonSlots::OVERVIEW_SIDEBAR => self::PANEL,
+    AddonSlots::TESTING_SIDEBAR => self::TESTING_PANEL,
+    AddonOverlayUrls::DIALOG => self::DIALOG_PANEL,
+  ];
+
   public function __construct(
     private readonly RouteMatchInterface $routeMatch,
     private readonly RequestStack $requestStack,
@@ -45,14 +61,21 @@ final class AddonsIslandHost implements IslandContextProviderInterface {
    * {@inheritdoc}
    */
   public function getIslandIds(): array {
-    return [self::PANEL, self::DIALOG_PANEL];
+    return array_values(self::PLACEMENTS);
   }
 
   /**
-   * The dialog placement renders the same panel plugin.
+   * Every placement renders the same panel plugin.
    */
   public function getIslandPluginId(string $island_id): string {
-    return $island_id === self::DIALOG_PANEL ? self::PANEL : $island_id;
+    return in_array($island_id, self::PLACEMENTS, TRUE) ? self::PANEL : $island_id;
+  }
+
+  /**
+   * The DOM id suffix of a placement: empty for the Overview.
+   */
+  public static function idSuffix(string $island_id): string {
+    return [self::DIALOG_PANEL => '-dialog', self::TESTING_PANEL => '-testing'][$island_id] ?? '';
   }
 
   /**

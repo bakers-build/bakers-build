@@ -101,30 +101,47 @@ final class AddonMessageForm extends IslandFormBase {
       '#type' => 'actions',
       'submit' => ['#type' => 'submit', '#value' => $message['label'] ?? $key],
     ];
-    if (($form_state->getBuildInfo()['args'][0]['island_id'] ?? '') === AddonsIslandHost::DIALOG_PANEL) {
+    if (AddonsIslandHost::idSuffix($form_state->getBuildInfo()['args'][0]['island_id'] ?? '') !== '') {
       $form['#after_build'][] = [static::class, 'suffixIds'];
     }
     return $form;
   }
 
   /**
-   * Suffixes every element id in the dialog copy.
+   * Suffixes every element id in the dialog or Testing copy.
    *
    * The inline card below Reviews stays on the page while the dialog is open,
    * so ids, label targets and focus must not repeat.
    *
    * @param array<string, mixed> $element
+   *   The built form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state, naming the island placement.
+   *
+   * @return array<string, mixed>
+   *   The form with suffixed ids.
+   */
+  public static function suffixIds(array $element, FormStateInterface $form_state): array {
+    return self::suffix($element, AddonsIslandHost::idSuffix($form_state->getBuildInfo()['args'][0]['island_id'] ?? ''));
+  }
+
+  /**
+   * Appends the suffix to the element's id and its children's, recursively.
+   *
+   * @param array<string, mixed> $element
    *   The built form or one of its elements.
+   * @param string $suffix
+   *   The suffix.
    *
    * @return array<string, mixed>
    *   The element with suffixed ids.
    */
-  public static function suffixIds(array $element): array {
+  private static function suffix(array $element, string $suffix): array {
     if (isset($element['#id'])) {
-      $element['#id'] .= '-dialog';
+      $element['#id'] .= $suffix;
     }
     foreach (Element::children($element) as $child) {
-      $element[$child] = self::suffixIds($element[$child]);
+      $element[$child] = self::suffix($element[$child], $suffix);
     }
     return $element;
   }

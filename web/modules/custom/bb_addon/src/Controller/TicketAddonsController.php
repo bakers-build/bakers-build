@@ -10,6 +10,7 @@ use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Template\Attribute;
 use Drupal\bb_addon\AddonOverlayUrls;
 use Drupal\bb_addon\AddonRepository;
+use Drupal\bb_addon\AddonSlots;
 use Drupal\bb_addon\Island\AddonsIslandHost;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\island\IslandInterface;
@@ -22,8 +23,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * The ticket's Addons card: a tab per addon, then the selected panel.
  *
- * Inline directly below Reviews in the ticket detail's right column, and a
- * second copy in the More → Addons dialog (`placement=dialog`), which gets its
+ * One card per extension point (slot) showing the addons declaring it, e.g.
+ * below Reviews for the Overview slot, and a copy with every addon in the
+ * More → Addons dialog (`placement=dialog`). Each non-Overview card gets its
  * own DOM ids. No "Addons" wording in the rendered card. A tab switch
  * re-fetches this same card as a fragment and swaps it whole, so the active
  * tab and the panel update together.
@@ -64,7 +66,10 @@ final class TicketAddonsController implements ContainerInjectionInterface {
   }
 
   /**
-   * Renders the card.
+   * Renders the card for the request's `placement`.
+   *
+   * `placement` is `dialog` (every addon) or a slot name; absent or unknown
+   * means the Overview slot, today's inline card.
    *
    * @param \Drupal\bb_core\Entity\BbTicketInterface $bb_ticket
    *   The ticket.
@@ -72,10 +77,31 @@ final class TicketAddonsController implements ContainerInjectionInterface {
    *   The selected addon; empty for the first.
    *
    * @return array<string, mixed>
-   *   The render array, or empty when the ticket's conductor runs no addon.
+   *   The render array, or empty when the placement shows no addon.
    */
   public function overlay(BbTicketInterface $bb_ticket, string $addon_name = ''): array {
+    $placement = (string) $this->requestStack->getCurrentRequest()?->query->get('placement');
+    return $this->card($bb_ticket, isset(AddonsIslandHost::PLACEMENTS[$placement]) ? $placement : AddonSlots::OVERVIEW_SIDEBAR, $addon_name);
+  }
+
+  /**
+   * Renders the card of one placement.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $bb_ticket
+   *   The ticket.
+   * @param string $placement
+   *   The placement: `dialog` or a slot, a key of AddonsIslandHost::PLACEMENTS.
+   * @param string $addon_name
+   *   The selected addon; empty for the first.
+   *
+   * @return array<string, mixed>
+   *   The render array, or empty when the placement shows no addon.
+   */
+  public function card(BbTicketInterface $bb_ticket, string $placement, string $addon_name = ''): array {
     $addons = $this->repository->forTicket($bb_ticket);
+    if ($placement !== AddonOverlayUrls::DIALOG) {
+      $addons = AddonSlots::inSlot($addons, $placement);
+    }
     if ($addons === []) {
       return ['#cache' => ['max-age' => 0]];
     }
@@ -85,13 +111,13 @@ final class TicketAddonsController implements ContainerInjectionInterface {
     }
     // shortcut: the inline card can be stale after a dialog send; add an htmx
     // event if reviewers report it.
-    $dialog = $this->requestStack->getCurrentRequest()?->query->get('placement') === AddonOverlayUrls::DIALOG;
-    $cardId = $dialog ? self::CARD_ID . '-dialog' : self::CARD_ID;
-    $tabs = $this->tabs($bb_ticket, $addons, $current, $cardId, $dialog);
+    $panelId = AddonsIslandHost::PLACEMENTS[$placement];
+    $cardId = self::CARD_ID . AddonsIslandHost::idSuffix($panelId);
+    $tabs = $this->tabs($bb_ticket, $addons, $current, $cardId, $placement);
     $island = $this->islandManager->createInstance(AddonsIslandHost::PANEL, [
       'contexts' => [
         'host' => $this->host,
-        'placement_id' => $dialog ? AddonsIslandHost::DIALOG_PANEL : AddonsIslandHost::PANEL,
+        'placement_id' => $panelId,
       ],
     ]);
     assert($island instanceof IslandInterface);
@@ -120,23 +146,21 @@ final class TicketAddonsController implements ContainerInjectionInterface {
    * @param \Drupal\bb_core\Entity\BbTicketInterface $bb_ticket
    *   The ticket.
    * @param array<string, \Drupal\bb_addon\Entity\BbAddonInterface> $addons
-   *   The ticket's addons, keyed by name.
+   *   The card's addons, keyed by name.
    * @param string $current
    *   The selected addon's name.
    * @param string $cardId
    *   The DOM id of the card the tabs swap.
-   * @param bool $dialog
-   *   Whether the card is the dialog copy.
+   * @param string $placement
+   *   The placement: `dialog` or the slot the card renders.
    *
    * @return array<string, mixed>
    *   The `tabs` component.
    */
-  private function tabs(BbTicketInterface $bb_ticket, array $addons, string $current, string $cardId, bool $dialog): array {
+  private function tabs(BbTicketInterface $bb_ticket, array $addons, string $current, string $cardId, string $placement): array {
     $items = [];
     foreach ($addons as $name => $addon) {
-      $url = $dialog
-        ? AddonOverlayUrls::dialogOverlay($bb_ticket, $name)
-        : AddonOverlayUrls::overlay($bb_ticket, $name);
+      $url = AddonOverlayUrls::slotOverlay($bb_ticket, $placement, $name);
       $items[] = [
         '#type' => 'link',
         '#title' => $addon->label(),

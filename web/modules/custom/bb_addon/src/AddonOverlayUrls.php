@@ -32,7 +32,17 @@ final class AddonOverlayUrls {
    * never the inline one below Reviews.
    */
   public static function dialogOverlay(BbTicketInterface $ticket, string $addon = ''): Url {
-    return self::overlay($ticket, $addon)->setOption('query', ['placement' => self::DIALOG]);
+    return self::slotOverlay($ticket, self::DIALOG, $addon);
+  }
+
+  /**
+   * The overlay for the card of one slot (or `dialog`).
+   *
+   * The Overview card keeps today's URL without `placement`.
+   */
+  public static function slotOverlay(BbTicketInterface $ticket, string $slot, string $addon = ''): Url {
+    $url = self::overlay($ticket, $addon);
+    return $slot === AddonSlots::OVERVIEW_SIDEBAR ? $url : $url->setOption('query', ['placement' => $slot]);
   }
 
   /**

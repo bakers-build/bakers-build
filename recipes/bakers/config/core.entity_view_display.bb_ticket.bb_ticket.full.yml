@@ -230,6 +230,7 @@ third_party_settings:
                               -
                                 source_id: bb_ticket_addons
                                 source:
+                                  slot: TICKET_OVERVIEW_SIDEBAR
                                   context_mapping:
                                     entity: entity
                                 node_id: ticket_addons_card
