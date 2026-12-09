@@ -112,6 +112,24 @@ abstract class ProvisionerToolTestBase extends BakersToolTestBase {
   }
 
   /**
+   * Creates a team the lead owns in a new workspace, out of the provisioner's.
+   */
+  protected function otherWorkspaceTeam(): BbTeamInterface {
+    $current = $this->container->get('current_user')->getAccount();
+    $this->setCurrentUser($this->lead);
+    $south = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->create([
+      'name' => 'Southside',
+      'slug' => 'southside',
+      'owner_user_id' => $this->lead->id(),
+    ]);
+    assert($south instanceof BbWorkspaceInterface);
+    $south->save();
+    $team = $this->team('South crew', $this->lead, $south);
+    $this->setCurrentUser($current);
+    return $team;
+  }
+
+  /**
    * Creates a contributor service account as the lead, the admin form's path.
    */
   protected function serviceAccount(string $name, BbTeamInterface $team, bool $provisioner = FALSE): UserInterface {

@@ -17,7 +17,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_service_account_create',
   label: new TranslatableMarkup('Create service account'),
-  description: new TranslatableMarkup("Creates a service account (bot) in a team's workspace, makes it a member of that team and issues its first API key. A provisioner service account may do this in teams it owns. The secret is returned only here."),
+  description: new TranslatableMarkup("Creates a service account (bot) in a team's workspace, makes it a member of that team and issues its first API key. A provisioner service account may do this in the teams of its workspace. The secret is returned only here."),
   operation: ToolOperation::Write,
   destructive: FALSE,
   // Any workspace rank has it; ServiceAccountProvisioner::mayManage() rules.
