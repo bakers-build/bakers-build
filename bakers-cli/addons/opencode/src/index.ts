@@ -74,8 +74,13 @@ async function listJson(dir: string, prefix: string): Promise<string[]> {
   }
 }
 
+/** Installs the CLI as `opencode` in an isolated run image (runtime-docker, runtime-microsandbox). */
+export const opencodeInstallCommand =
+  'npm install -g opencode-ai@latest';
+
 export class OpencodeAgent implements BbAgent {
   readonly id = 'opencode';
+  readonly installCommand = opencodeInstallCommand;
   readonly herdrAgent = 'opencode';
   readonly launchWarnings?: readonly string[];
   private readonly args: string[];

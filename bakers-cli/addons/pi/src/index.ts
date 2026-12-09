@@ -181,8 +181,13 @@ function piSecurity(options: PiAgentOptions): {
   return { extensions: [...extensions], runEnvPolicy, report };
 }
 
+/** Installs the CLI as `pi` in an isolated run image (runtime-docker, runtime-microsandbox). */
+export const piInstallCommand =
+  'npm install -g @earendil-works/pi-coding-agent@latest';
+
 export class PiAgent implements BbAgent {
   readonly id = 'pi';
+  readonly installCommand = piInstallCommand;
   readonly herdrAgent = 'pi';
   readonly runEnvPolicy: RunEnvPolicy;
   readonly security: SecurityReport;

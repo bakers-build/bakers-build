@@ -21,8 +21,13 @@ const KIMI_KNOWN: readonly KnownOptionSpec[] = [
   { kind: 'model', flags: ['--model', '-m'] },
 ];
 
+/** Installs the CLI as `kimi` in an isolated run image (runtime-docker, runtime-microsandbox). */
+export const kimiInstallCommand =
+  'npm install -g @moonshot-ai/kimi-code@latest';
+
 export class KimiAgent implements BbAgent {
   readonly id = 'kimi';
+  readonly installCommand = kimiInstallCommand;
   readonly herdrAgent = 'kimi';
   readonly launchWarnings?: readonly string[];
   private readonly args: string[];
