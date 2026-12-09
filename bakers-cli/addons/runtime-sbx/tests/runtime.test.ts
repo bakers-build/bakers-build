@@ -213,6 +213,44 @@ it('creates the sandbox from the configured image', async () => {
   ]);
 });
 
+it('adds the configured kits after the image, in listed order', async () => {
+  await start(
+    runtime({
+      image: 'ghcr.io/acme/sbx:1',
+      kits: ['docker.io/sbx/playwright', '/srv/kits/ddev'],
+    }),
+    'run-1',
+  );
+  const args = sbx('create')[0]?.args as string[];
+  expect(args.slice(args.indexOf('-t'), args.indexOf('claude'))).toEqual([
+    '-t',
+    'ghcr.io/acme/sbx:1',
+    '--kit',
+    'docker.io/sbx/playwright',
+    '--kit',
+    '/srv/kits/ddev',
+  ]);
+});
+
+it('passes each kit argument as name=value after the kits', async () => {
+  await start(
+    runtime({
+      kits: ['docker.io/sbx/playwright'],
+      kitArgs: { version: '1.61', mode: 'ci' },
+    }),
+    'run-1',
+  );
+  const args = sbx('create')[0]?.args as string[];
+  expect(args.slice(args.indexOf('--kit'), args.indexOf('claude'))).toEqual([
+    '--kit',
+    'docker.io/sbx/playwright',
+    '--kit-arg',
+    'version=1.61',
+    '--kit-arg',
+    'mode=ci',
+  ]);
+});
+
 it('holds the ticket for five minutes when the sandbox cannot be created', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   try {
