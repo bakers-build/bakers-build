@@ -194,6 +194,8 @@ final class BbTicketResultSource extends SourcePluginBase implements ContainerFa
         'value' => $value,
         'unit' => $unit,
         'detail' => $detail,
+        // Required by the tile; a ticket's Result names no field path.
+        'source' => '',
         'size' => 'kpi',
       ],
     ];

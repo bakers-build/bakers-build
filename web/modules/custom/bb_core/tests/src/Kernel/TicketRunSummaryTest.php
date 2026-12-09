@@ -105,7 +105,7 @@ final class TicketRunSummaryTest extends KernelTestBase {
     self::assertSame(['2', '1.6 M', '—'], [$tiles[0]['value'], $tiles[1]['value'], $tiles[2]['value']]);
     self::assertSame('1 failed · 2 h', $tiles[0]['detail']);
     self::assertSame('of 4 h estimate', $tiles[2]['detail']);
-    self::assertSame([], array_column($tiles, 'source'), 'No tile prints a field path.');
+    self::assertSame(['', '', ''], array_column($tiles, 'source'), 'No tile prints a field path.');
   }
 
   /**
