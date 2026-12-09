@@ -26,6 +26,7 @@ import {
   pressHandler,
   type StyledLine,
 } from '../../../../lib/vnode.js';
+import { type AddonSlot, addonsInSlot } from '../../addon-slots.js';
 import type { TicketAddons } from '../../Data/addons.js';
 import {
   DETAILS_KEY,
@@ -432,24 +433,28 @@ const sidebarCard = (
  */
 export const ADDONS_KEY = 'addons-card';
 
-/** Whether the preview has at least one message worth a keyboard stop. */
-export const hasAddonsMessages = (preview: TicketAddons): boolean =>
-  preview.addons.some((addon) => addon.messages.length > 0);
+/** Whether the slot's add-ons have at least one message worth a keyboard stop. */
+export const hasAddonsMessages = (
+  preview: TicketAddons,
+  slot: AddonSlot,
+): boolean =>
+  addonsInSlot(preview.addons, slot).some((addon) => addon.messages.length > 0);
 
 /**
- * The ticket's conductor-run messages (BB-661): one pressable line per
+ * The conductor-run messages of the add-ons in one slot (BB-661): one pressable line per
  * message, opening the full send/poll screen, and the requester's own latest
  * answer as a one-line preview. Nothing here ever reads "addon".
  */
-const addonsCard = (
+export const addonsCard = (
   id: string,
   preview: TicketAddons,
+  slot: AddonSlot,
   onOpen: (() => void) | undefined,
   selected: boolean,
 ): VNode | null => {
   if (preview.addons.length === 0) return null;
   const lines: VNode[] = [];
-  for (const addon of preview.addons) {
+  for (const addon of addonsInSlot(preview.addons, slot)) {
     for (const message of addon.messages) {
       lines.push(
         paragraphNode({
@@ -524,6 +529,7 @@ export function TicketContent(props: TicketContentProps): VNode {
     ? addonsCard(
         `${id}-addons`,
         props.addonsPreview,
+        'TICKET_OVERVIEW_SIDEBAR',
         props.onOpenAddons,
         props.selectedKey === ADDONS_KEY,
       )

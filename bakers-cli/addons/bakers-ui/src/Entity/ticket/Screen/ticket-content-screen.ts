@@ -256,7 +256,10 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
    */
   private selectableKeys(context: ScreenContext): readonly string[] {
     const keys = this.syncModel(context).selectableKeys;
-    if (this.addonsPreview && hasAddonsMessages(this.addonsPreview)) {
+    if (
+      this.addonsPreview &&
+      hasAddonsMessages(this.addonsPreview, 'TICKET_OVERVIEW_SIDEBAR')
+    ) {
       return [...keys, ADDONS_KEY];
     }
     return keys;
@@ -371,6 +374,10 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
   private cancellable(): boolean {
     return !!this.document && isTicketCancellable(this.document);
   }
+  /** Every add-on, slotted or not, opens from here, like More → Addons on the web. */
+  private hasAddons(): boolean {
+    return (this.addonsPreview?.addons.length ?? 0) > 0;
+  }
   /** The dialog asks the site which runs to restart; a closed or frozen ticket has none. */
   private restartable(): boolean {
     return this.cancellable() && !this.isFrozen();
@@ -380,6 +387,7 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
     if (input === 'e') return 'edit-assignment';
     if (input === 'x' && this.cancellable()) return 'cancel-ticket';
     if (input === 'r' && this.restartable()) return 'restart-runs';
+    if (input === 'a' && this.hasAddons()) return 'open-addons';
     return undefined;
   }
   actionForInput(
@@ -389,6 +397,12 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
     const command = this.commandForInput(input);
     if (command === 'edit-assignment')
       return ticketEditAction(context, this.document);
+    if (command === 'open-addons')
+      return {
+        type: 'navigate',
+        routeId: 'ticket.addons',
+        params: { ticketId: context.params?.ticketId ?? '' },
+      };
     if (command === 'cancel-ticket' && this.document)
       return confirmNavigation(cancelTicketRequest(this.document));
     if (command === 'restart-runs' && this.document)
@@ -490,6 +504,7 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
       ...(this.restartable()
         ? [actionItem('detail-restart', 'r', 'restart runs')]
         : []),
+      ...(this.hasAddons() ? [actionItem('detail-addons', 'a', 'addons')] : []),
       ...ticketCopyActions(),
       ...(selectable > 0
         ? [actionItem('detail-enter', 'Enter/Space', 'expand')]

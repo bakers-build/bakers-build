@@ -238,8 +238,23 @@ describe('TicketDetailScreen inline addons card (BB-661)', () => {
 
   it('reaches the inline card by keyboard and opens the full screen on Enter', async () => {
     const navigate = vi.fn();
+    const [addon] = addonsDoc.data.attributes.addons;
+    const slotted = {
+      data: {
+        ...addonsDoc.data,
+        attributes: {
+          ...addonsDoc.data.attributes,
+          addons: [
+            {
+              ...addon,
+              slots: [{ slot: 'TICKET_OVERVIEW_SIDEBAR', weight: 0 }],
+            },
+          ],
+        },
+      },
+    };
     const client = fakeClient({
-      documents: { 'bakers/addons/ticket/': addonsDoc },
+      documents: { 'bakers/addons/ticket/': slotted },
     });
     const screen = new TicketDetailScreen();
     const ctx: ScreenContext = {
@@ -258,6 +273,30 @@ describe('TicketDetailScreen inline addons card (BB-661)', () => {
     expect(navigate).toHaveBeenCalledWith('ticket.addons', {
       ticketId: 'ticket-1',
     });
+  });
+
+  it('a opens the addons screen', async () => {
+    const client = fakeClient({
+      documents: { 'bakers/addons/ticket/': addonsDoc },
+    });
+    const screen = new TicketDetailScreen();
+    const ctx: ScreenContext = { ...context(), services: { client } };
+    screen.enter(ctx);
+    expect(screen.commandForInput('a')).toBeUndefined();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // An older server sends no `slots`: the add-on sits in no slot.
+    expect(contentOf(screen, ctx).addonsPreview?.addons[0]?.slots).toEqual([]);
+    expect(screen.commandForInput('a')).toBe('open-addons');
+    expect(screen.actionForInput('a', ctx)).toEqual({
+      type: 'navigate',
+      routeId: 'ticket.addons',
+      params: { ticketId: 'ticket-1' },
+    });
+    expect(
+      screen.present(ctx).actions?.find((a) => a.id === 'detail-addons'),
+    ).toMatchObject({ key: 'a', label: 'addons' });
   });
 
   it('does not reject when the addons preview fetch fails', async () => {

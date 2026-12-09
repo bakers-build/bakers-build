@@ -5,6 +5,7 @@ import {
   ticketContentModel,
   ticketContentRowId,
 } from '../../../../../src/Entity/ticket/Component/ticket-content/model.js';
+import type { TicketAddon } from '../../../../../src/Entity/ticket/Data/addons.js';
 import { FOREGROUND, FOREGROUND_ACTIVE } from '../../../../../src/lib/vnode.js';
 import type { TicketDetailDocument } from '../../../../../src/types.js';
 import { childrenOf, nodeById, renderTree } from '../../../../render-tree.js';
@@ -213,4 +214,46 @@ it('draws the Documents heading like the other zone headlines', () => {
   expect(documents.text).toBe('* Documents');
   expect(documents.fg).toBe(description.fg);
   expect(documents.attributes).toEqual(description.attributes);
+});
+
+it('overview card omits an add-on without slots', () => {
+  const message = (label: string) => ({
+    key: 'go',
+    label,
+    input: null,
+    access: 'view',
+    access_ok: true,
+  });
+  const addon = (name: string, slots: TicketAddon['slots']): TicketAddon => ({
+    id: name,
+    name,
+    version: '1',
+    contract: 2,
+    label: name,
+    messages: [message(`Send ${name}`)],
+    latest: null,
+    slots,
+  });
+  const text = renderTree(
+    TicketContent({
+      id: 'ticket-content',
+      model: ticketContentModel(doc, undefined, 0),
+      expandedKeys: new Set(),
+      select: noop,
+      toggle: noop,
+      terminalColumns: 80,
+      onDocumentTab: noop,
+      addonsPreview: {
+        conductor: null,
+        addons: [
+          addon('ports', [{ slot: 'TICKET_OVERVIEW_SIDEBAR', weight: 0 }]),
+          addon('legacy', []),
+          addon('tester', [{ slot: 'TICKET_TESTING_SIDEBAR', weight: 0 }]),
+        ],
+      },
+    }),
+  ).join('\n');
+  expect(text).toContain('Send ports');
+  expect(text).not.toContain('Send legacy');
+  expect(text).not.toContain('Send tester');
 });
