@@ -64,6 +64,8 @@ interface TicketState {
   mounts: string[];
   /** The sbx workload it was created with; absent for sandboxes made before workloads varied (claude). */
   workload?: string;
+  /** The `kits` it was created with; absent for sandboxes made before kits were recorded. */
+  kits?: string[];
 }
 
 // The gateway URL inside a `--static-mcp` sandbox (`MCP_GATEWAY_URL`, confirmed with sbx 0.51).
@@ -180,6 +182,11 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         throw new Error(
           `runtime-sbx: sandbox ${name} lacks ${missing.join(', ')}; remove it with \`sbx rm ${name}\` to recreate it`,
         );
+      const kits = JSON.stringify(options.kits ?? []);
+      if (JSON.stringify(known.kits ?? []) !== kits)
+        throw new Error(
+          `runtime-sbx: sandbox ${name} was created with kits ${JSON.stringify(known.kits ?? [])}, configured ${kits}; remove it with \`sbx rm ${name}\` to recreate it`,
+        );
       return known;
     }
     // A half-made sandbox (a failed policy or remote step) starts over.
@@ -230,6 +237,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       remote,
       mounts,
       workload,
+      kits: options.kits ?? [],
     };
     writeFileSync(stateFile(name), JSON.stringify(state), { mode: 0o600 });
     return state;

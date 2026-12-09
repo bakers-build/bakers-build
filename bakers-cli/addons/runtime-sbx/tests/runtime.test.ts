@@ -494,3 +494,39 @@ it('refuses an agent without an sbx workload, naming the supported ones', async 
   );
   expect(sbx('create')).toHaveLength(0);
 });
+
+it('reuses a sandbox created with the configured kits', async () => {
+  const kits = ['/srv/kits/ddev', '/srv/kits/node'];
+  await start(runtime({ kits }), 'run-1');
+  await start(runtime({ kits }), 'run-2');
+  expect(sbx('create')).toHaveLength(1);
+});
+
+it('refuses a sandbox whose kits differ from the configured ones, naming sbx rm', async () => {
+  await start(runtime({ kits: ['/srv/kits/ddev'] }), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const err = await start(
+    runtime({ kits: ['/srv/kits/ddev', '/srv/kits/node'] }),
+    'run-2',
+  ).catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain(
+    `remove it with \`sbx rm ${name}\``,
+  );
+  expect(sbx('create')).toHaveLength(1);
+  expect(sbx('rm')).toHaveLength(0);
+});
+
+it('refuses a recorded sandbox without kits once kits are configured', async () => {
+  await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const file = join(root, 'cache', `${name}.json`);
+  const { kits: _, ...legacy } = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify(legacy));
+  const err = await start(
+    runtime({ kits: ['/srv/kits/node'] }),
+    'run-2',
+  ).catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(/kits .*sbx rm/);
+});
