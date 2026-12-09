@@ -26,8 +26,10 @@
     empty field would turn the whole screen into a 500 (BB-414). `|trim`
     because a processed field ends in a newline that is not content. #}
 {% set has_table = '<table' in (body ~ '') %}
+{#- shortcut: `measure: wide` snaps 680px to max-w-2xl (672px); add a container token if the exact measure matters. #}
 {% set prose_classes = [
-  'min-w-0 max-w-full text-prose text-text break-words [&_:is(p,ul,ol,blockquote)]:max-w-prose',
+  'min-w-0 max-w-full text-prose text-text break-words',
+  measure|default('prose') == 'wide' ? 'max-w-2xl' : '[&_:is(p,ul,ol,blockquote)]:max-w-prose',
   '[&>*]:my-inline [&>:is(h1,h2,h3,h4)]:mt-group',
   '[&>:first-child]:mt-0 [&>:last-child]:mb-0',
   '[&_:is(h1,h2,h3,h4)]:text-title [&_h1]:text-section-title [&_h1]:pb-inline-xs [&_h1]:border-b [&_h1]:border-border [&_h2]:text-section-title [&_h3]:text-item-title [&_h4]:text-eyebrow [&_h4]:uppercase [&_h4]:text-text-light',
@@ -55,9 +57,9 @@
   x-data="{ expanded: false, overflows: false }"
   x-id="['rich-text-body']"
   x-init="$nextTick(() => { overflows = $refs.body.scrollHeight > $refs.body.clientHeight })">
-  <div class="rich-text self-stretch {{ prose_classes }}" x-ref="body" :id="$id('rich-text-body')" :class="expanded ? '' : '{{ clamp_lines|default(5) == 2 ? 'line-clamp-2' : 'line-clamp-5' }}'">{{ body }}</div>
+  <div class="rich-text self-stretch {{ prose_classes }}" x-ref="body" :id="$id('rich-text-body')" :class="expanded ? '' : '{{ {2: 'line-clamp-2', 3: 'line-clamp-3'}[clamp_lines|default(5)]|default('line-clamp-5') }}'">{{ body }}</div>
   <button type="button" hidden aria-expanded="false"
-    class="p-0 max-md:min-h-touch max-md:min-w-touch bg-transparent border-0 text-meta text-link cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+    class="p-0 max-md:min-h-touch max-md:min-w-touch bg-transparent border-0 text-meta text-link cursor-pointer underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
     :hidden="!overflows"
     :aria-expanded="expanded ? 'true' : 'false'"
     :aria-controls="$id('rich-text-body')"

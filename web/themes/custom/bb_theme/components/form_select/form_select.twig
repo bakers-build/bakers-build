@@ -9,10 +9,13 @@
    presenter forwards it unchanged.
 
    `max-w-full` + `min-w-0` are the point: a native select sizes itself to its
-   longest option, and in a narrow column that pushed the document sideways. #}
+   longest option, and in a narrow column that pushed the document sideways.
+
+   `size: lg` is the 44 px sort select of the ticket list bar (BAKERS-520). #}
+{% set lg = size|default("default") == "lg" %}
 <select{{ (attributes ?: create_attribute()).addClass([
-    'w-full', 'min-w-0', 'max-w-full', 'h-[38px]', 'max-md:min-h-touch', 'px-[11px]', 'bg-app', 'border', 'border-control-border',
-    'rounded-sm', 'text-text', 'text-body', 'truncate', 'focus:border-primary',
+    'w-full', 'min-w-0', 'max-w-full', lg ? 'h-11' : 'h-[38px]', 'max-md:min-h-touch', 'px-[11px]', 'bg-surface', 'border', 'border-control-border',
+    lg ? 'rounded-md' : 'rounded-sm', 'text-text', lg ? 'text-15' : 'text-body', 'truncate', 'focus:border-primary',
     'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring',
   ]) }}
   {%- if id %} id="{{ id }}"{% endif %}

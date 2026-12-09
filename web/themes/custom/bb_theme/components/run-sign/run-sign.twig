@@ -1,13 +1,13 @@
 {# Run sign: a 40px status cell with a dot. `running` pulses (Tailwind's
    `animate-ping` halo; hidden under prefers-reduced-motion, so the dot stays
-   static), `attention` is a static red dot. The caller omits the component when
+   static), `attention` is a static red dot. Dots use the run tokens (run-running, run-attention). The caller omits the component when
    there is nothing to sign. #}
 {% set kind = tone == 'attention' or variant == 'attention' ? 'attention' : 'running' %}
 <span{{ (attributes ?: create_attribute()).addClass(['relative', 'inline-flex', 'size-10', 'shrink-0', 'items-center', 'justify-center']).setAttribute('role', 'img').setAttribute('aria-label', label).setAttribute('title', label).setAttribute('data-run-sign', kind) }}>
   {% if kind == 'attention' %}
-    <span class="block size-2.5 rounded-full bg-state-unassigned"></span>
+    <span class="block size-2.5 rounded-full bg-run-attention"></span>
   {% else %}
-    <span class="absolute size-2.5 rounded-full bg-state-running opacity-50 animate-ping motion-reduce:hidden" aria-hidden="true"></span>
-    <span class="relative block size-2 rounded-full bg-state-running"></span>
+    <span class="absolute size-2.5 rounded-full bg-run-running opacity-50 animate-ping motion-reduce:hidden" aria-hidden="true"></span>
+    <span class="relative block size-2 rounded-full bg-run-running"></span>
   {% endif %}
 </span>

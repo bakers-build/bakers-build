@@ -32169,7 +32169,7 @@ placed block.
 ### Step: write-component
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:story-image-node-renderer, ctx:region-properties, ctx:referenced-content-view-mode, ctx:presenter-composition, ctx:markup-derivation, ctx:local-image-assets, ctx:icon-sprite, ctx:component-contract-index, ctx:token-backed-utilities, ctx:region-properties-2, ctx:font-availability, ctx:component-styling, ctx:component-source, ctx:navigation, ctx:slot-rendering, ctx:sdc-components, ctx:region-properties-3, ctx:reference-field-semantics, ctx:layout-constraints, ctx:js-behavior, ctx:static-assets, ctx:section, ctx:pager, ctx:page, ctx:navigation-2, ctx:logo, ctx:link, ctx:js-behavior-2, ctx:icon, ctx:header, ctx:grid, ctx:form, ctx:footer, ctx:container, ctx:component-template, ctx:button]
 
-- [ ] write-component — table (title wraps, 76px rows, neutral run header)
+- [x] write-component — table (title wraps, 76px rows, neutral run header)
 
   Instruction: task:write-component
 
@@ -32726,9 +32726,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — table--ticket_list
+- [x] create-variant-story — table--ticket_list
 
   Instruction: task:create-variant-story
 
@@ -33266,9 +33266,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — table--run_detail
+- [x] create-variant-story — table--run_detail
 
   Instruction: task:create-variant-story
 
@@ -33806,9 +33806,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — filters (44px bar, no band)
+- [x] write-component — filters (44px bar, no band)
 
   Instruction: task:write-component
 
@@ -33955,9 +33955,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — filters--bar
+- [x] create-variant-story — filters--bar
 
   Instruction: task:create-variant-story
 
@@ -34085,9 +34085,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — form_input (lg size, leading icon, surface bg)
+- [x] write-component — form_input (lg size, leading icon, surface bg)
 
   Instruction: task:write-component
 
@@ -34208,9 +34208,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — form_input--search_lg
+- [x] create-variant-story — form_input--search_lg
 
   Instruction: task:create-variant-story
 
@@ -34312,9 +34312,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — form_select (lg size, surface bg)
+- [x] write-component — form_select (lg size, surface bg)
 
   Instruction: task:write-component
 
@@ -34443,9 +34443,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — form_select--lg
+- [x] create-variant-story — form_select--lg
 
   Instruction: task:create-variant-story
 
@@ -34555,9 +34555,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — state-chip (one icon per state)
+- [x] write-component — state-chip (one icon per state)
 
   Instruction: task:write-component
 
@@ -34660,9 +34660,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — run-sign (run tokens)
+- [x] write-component — run-sign (run tokens)
 
   Instruction: task:write-component
 
@@ -34749,9 +34749,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — nav (current vs trail)
+- [x] write-component — nav (current vs trail)
 
   Instruction: task:write-component
 
@@ -34939,9 +34939,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — nav--current_in_trail
+- [x] create-variant-story — nav--current_in_trail
 
   Instruction: task:create-variant-story
 
@@ -35110,9 +35110,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — sidebar (collapsed toggle below mark)
+- [x] write-component — sidebar (collapsed toggle below mark)
 
   Instruction: task:write-component
 
@@ -35203,9 +35203,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — sidebar--collapsed
+- [x] create-variant-story — sidebar--collapsed
 
   Instruction: task:create-variant-story
 
@@ -35277,9 +35277,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — rich-text (3-line clamp, 680px measure)
+- [x] write-component — rich-text (3-line clamp, 680px measure)
 
   Instruction: task:write-component
 
@@ -35381,9 +35381,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — rich-text--clamped_wide
+- [x] create-variant-story — rich-text--clamped_wide
 
   Instruction: task:create-variant-story
 
@@ -35466,9 +35466,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — collapsible (right chevron, summary)
+- [x] write-component — collapsible (right chevron, summary)
 
   Instruction: task:write-component
 
@@ -35565,9 +35565,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — collapsible--collapsed_summary
+- [x] create-variant-story — collapsible--collapsed_summary
 
   Instruction: task:create-variant-story
 
@@ -35645,9 +35645,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — link-group (heading label, underlined links)
+- [x] write-component — link-group (heading label, underlined links)
 
   Instruction: task:write-component
 
@@ -35774,9 +35774,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — option_picker (None empty, white panel)
+- [x] write-component — option_picker (None empty, white panel)
 
   Instruction: task:write-component
 
@@ -35994,9 +35994,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — option_picker--empty_none
+- [x] create-variant-story — option_picker--empty_none
 
   Instruction: task:create-variant-story
 
@@ -36195,9 +36195,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — option_list (avatars in rows)
+- [x] write-component — option_list (avatars in rows)
 
   Instruction: task:write-component
 
@@ -36402,9 +36402,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — option_list--with_avatars
+- [x] create-variant-story — option_list--with_avatars
 
   Instruction: task:create-variant-story
 
@@ -36590,9 +36590,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — action_menu (labelled trigger, white panel)
+- [x] write-component — action_menu (labelled trigger, white panel)
 
   Instruction: task:write-component
 
@@ -36707,9 +36707,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — action_menu--labelled_trigger
+- [x] create-variant-story — action_menu--labelled_trigger
 
   Instruction: task:create-variant-story
 
@@ -36805,9 +36805,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — badge (pulse, outline)
+- [x] write-component — badge (pulse, outline)
 
   Instruction: task:write-component
 
@@ -36973,9 +36973,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — badge--running_pulse
+- [x] create-variant-story — badge--running_pulse
 
   Instruction: task:create-variant-story
 
@@ -37122,9 +37122,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — badge--outline
+- [x] create-variant-story — badge--outline
 
   Instruction: task:create-variant-story
 
@@ -37271,9 +37271,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — event (dot marker)
+- [x] write-component — event (dot marker)
 
   Instruction: task:write-component
 
@@ -37465,9 +37465,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — event--compact_dot
+- [x] create-variant-story — event--compact_dot
 
   Instruction: task:create-variant-story
 
@@ -37640,9 +37640,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — zone (divider heading)
+- [x] write-component — zone (divider heading)
 
   Instruction: task:write-component
 
@@ -37796,9 +37796,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — zone--divider
+- [x] create-variant-story — zone--divider
 
   Instruction: task:create-variant-story
 
@@ -37933,9 +37933,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — inspector (inspector type tokens)
+- [x] write-component — inspector (inspector type tokens)
 
   Instruction: task:write-component
 
@@ -38019,9 +38019,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — inline_edit (new click-to-edit field)
+- [x] write-component — inline_edit (new click-to-edit field)
 
   Instruction: task:write-component
 
@@ -38133,9 +38133,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — inline_edit--default
+- [x] create-variant-story — inline_edit--default
 
   Instruction: task:create-variant-story
 
@@ -38228,9 +38228,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — inline_edit--editing
+- [x] create-variant-story — inline_edit--editing
 
   Instruction: task:create-variant-story
 
@@ -38323,7 +38323,7 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 ### Step: refresh-components
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:component-contract-index, ctx:sdc-components]

@@ -79,6 +79,16 @@
   'wait': 'text-state-unassigned',
   'critical': 'text-state-unassigned',
 } %}
+{#- OUTLINE (BAKERS-520) is the run status chip: no fill, a 1 px border in the
+    tone colour, the label in the tone ink so it keeps text contrast. #}
+{% set outline_map = {
+  'running': 'border border-run-running text-state-running-ink',
+  'attention': 'border border-state-attention-mark text-state-attention-ink',
+  'wait': 'border border-run-attention text-state-unassigned-ink',
+  'critical': 'border border-run-attention text-state-unassigned-ink',
+  'lease': 'border border-state-lease text-state-lease-ink'
+} %}
+{% set is_outline = appearance == 'outline' %}
 {% set is_lg = size == 'lg' and not plain %}
 {% set badge_classes = [
   'inline-flex', 'align-middle', 'max-w-full', 'min-w-0', 'overflow-x-clip', '*:min-w-0', 'items-center', 'gap-inline-xs', 'md:whitespace-nowrap',
@@ -86,9 +96,9 @@
 {% if plain %}
   {% set badge_classes = badge_classes|merge(['min-h-5', 'md:h-5', 'text-body', plain_map[tone_key]|default('text-text')]) %}
 {% elseif is_lg %}
-  {% set badge_classes = badge_classes|merge(['min-h-7', 'md:h-7', 'px-inline', 'rounded-full', 'text-item-title', outlined ? 'border border-border text-text' : tint_map[tone_key]|default('bg-surface-2 text-text')]) %}
+  {% set badge_classes = badge_classes|merge(['min-h-7', 'md:h-7', 'px-inline', 'rounded-full', 'text-item-title', outlined ? 'border border-border text-text' : (is_outline ? 'bg-transparent ' ~ outline_map[tone_key]|default('border border-border text-text') : tint_map[tone_key]|default('bg-surface-2 text-text'))]) %}
 {% else %}
-  {% set badge_classes = badge_classes|merge(['min-h-5', 'md:h-5', 'px-inline', 'rounded-sm', 'text-badge', tint_map[tone_key]|default(quiet)]) %}
+  {% set badge_classes = badge_classes|merge(['min-h-5', 'md:h-5', 'px-inline', 'rounded-sm', 'text-badge', is_outline ? 'bg-transparent ' ~ outline_map[tone_key]|default('border border-border text-text-light') : tint_map[tone_key]|default(quiet)]) %}
 {% endif %}
 {% if mono %}{% set badge_classes = badge_classes|merge(['font-mono', 'max-md:wrap-anywhere']) %}{% endif %}
 {% if mine and mine_map[tone_key] is defined %}{% set badge_classes = badge_classes|merge([mine_map[tone_key]]) %}{% endif %}
@@ -101,7 +111,8 @@
     (no conductor, no runs) leaves its cell empty rather than an unlabelled pill. #}
 {%- if label is not empty -%}
 <span{{ (attributes ?: create_attribute()).addClass(badge_classes) }} data-badge{% if list_item %} role="listitem"{% endif %}>
-  {%- if dot %}<span class="inline-block shrink-0 w-2 h-2 rounded-full {{ dot_map[tone_key]|default('bg-state-offline') }}" aria-hidden="true"></span>{% endif %}
+  {%- if pulse %}<span class="relative inline-flex shrink-0 w-2 h-2" aria-hidden="true"><span class="absolute inset-0 rounded-full bg-run-running opacity-50 animate-ping motion-reduce:hidden"></span><span class="relative w-2 h-2 rounded-full bg-run-running"></span></span>
+  {%- elseif dot %}<span class="inline-block shrink-0 w-2 h-2 rounded-full {{ dot_map[tone_key]|default('bg-state-offline') }}" aria-hidden="true"></span>{% endif %}
   {%- if icon %}{{ include('bb_theme:icon', { name: icon, size: is_lg ? 'sm' : 'xs' }, with_context = false) }}{% endif %}
   <span data-badge-label>{{ label }}</span>
   {#- Plain: the suffix continues the label's own line after a middot. #}

@@ -125,7 +125,13 @@
 {% set shows_actions = actions_content|striptags(visible_tags)|trim is not empty %}
 {% if shows_content or shows_actions or description %}
 <section{{ (attributes ?: create_attribute()).addClass(zone_classes) }}>
-  {% if heading_content|trim is not empty or description or actions_content|trim is not empty %}
+  {#- DIVIDER (BAKERS-520): a day-group label on a hairline, no actions row. #}
+  {% if heading_style|default('section') == 'divider' and heading_content|trim is not empty %}
+    <div class="flex items-center gap-stack">
+      <h2 data-zone-heading class="m-0 shrink-0 text-12 font-medium text-text-faint">{{ heading_content }}</h2>
+      <span class="flex-1 border-t border-border-2" aria-hidden="true"></span>
+    </div>
+  {% elseif heading_content|trim is not empty or description or actions_content|trim is not empty %}
     <div class="flex flex-col items-start gap-stack sm:flex-row sm:items-center">
       {#- THE SUB-LINE IS A PROP, NOT MARKUP IN THE HEADING SLOT. Ten block headers
           in the delivered scenes carry one, and with no prop for it they were

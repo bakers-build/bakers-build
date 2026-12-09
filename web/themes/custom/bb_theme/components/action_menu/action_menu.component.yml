@@ -65,6 +65,12 @@ props:
         Render the panel disclosed (stories; a no-JS reader toggles it
         natively).
       default: false
+    trigger_label:
+      type: string
+      title: Trigger label
+      description: >-
+        When set, the trigger is a labelled button with a trailing chevron (e.g.
+        "Newest first") instead of the "…" icon button.
   additionalProperties: false
 thirdPartySettings:
   sdcStorybook:

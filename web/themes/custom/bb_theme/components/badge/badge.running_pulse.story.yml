@@ -1,0 +1,6 @@
+component: bb_theme:badge
+name: Running (pulse)
+props:
+  label: Running
+  tone: running
+  pulse: true

@@ -99,7 +99,8 @@
    grammar permits them, and nothing here fakes them. #}
 {% set picker_id = id|default('bakers-option-picker') %}
 {% set panel = panel_id|default(picker_id ~ '__panel') %}
-{% set is_inline = variant|default('field') == 'inline' %}
+{#- `empty_none` is the inline picker shown with nothing set (BAKERS-520). -#}
+{% set is_inline = variant|default('field') in ['inline', 'empty_none'] %}
 {#- The selected labels as a LIST, which is what C18's `+N` counts and what C19 puts in the title.
     `value_labels` is the multi form; `value_label` stays supported for a single value, so every
     caller written before this change keeps rendering exactly as it did — a caller that hands over a
@@ -108,6 +109,8 @@
 {% set value_list = value_labels|default(value_label is not empty ? [value_label] : []) %}
 {% set has_value = value_list is not empty %}
 {% set field_name = label|default('') %}
+{#- BAKERS-520: an empty value reads as `empty_label`, never as the field name or a dash. #}
+{% set none_label = empty_label|default('None') %}
 {% set all_values = value_list|join(', ') %}
 {#- HOW MANY VALUES, counted over the list's KEYS and never with `|length` on the list itself. That is
     a measured constraint rather than a preference. In the Storybook renderer (Twing in the browser)
@@ -209,6 +212,7 @@
 <div{{ (attributes ?: create_attribute()).addClass([is_row ? 'block w-full' : 'relative', use_chips ? 'inline-flex flex-wrap items-center gap-1.5' : (is_facet and not is_compact ? 'block w-full' : (is_inline ? 'inline-block max-w-full' : 'inline-block'))]) }}
   data-option-picker
   data-option-picker-label="{{ field_name }}"
+  data-option-picker-empty-label="{{ none_label }}"
   {%- if use_chips %} data-option-picker-selected-chips{% endif %}
   {#- Which variant this is, for the disclosure handler: the inline variant
       never writes a hidden input (see above), and `name` alone cannot say so
@@ -282,6 +286,7 @@
     : trigger_classes %}
   {%- if use_chips %}
   {#- `contents`: the chips flow in the picker's own row, one gap between every chip and the plus. #}
+  <span data-option-picker-chips-empty class="text-meta text-text-faint" {%- if chip_items is not empty %} hidden{% endif %}>{{ none_label }}</span>
   <span data-option-picker-chips class="contents" {%- if chip_items is empty %} hidden{% endif %}>
     {%- for item in chip_items %}
     {%- set markup = markups[item.value]|default(null) %}
@@ -333,7 +338,7 @@
     <span data-picker-part="value" class="min-w-0 truncate {{ mono ? 'font-mono' : '' }} {{ value_bound }}">{{ value_markup|default(first_value) }}</span>
     {%- if value_count > 1 %}<span data-picker-part="more" class="shrink-0 text-text-light">+{{ value_count - 1 }}</span>{% endif %}
     {%- elseif not has_value and not use_chips and (is_inline or is_facet or field_name is empty) %}
-    <span data-picker-part="value" class="min-w-0 truncate text-text-light {{ value_bound }}">{{ is_facet ? 'Any' : (field_name is not empty ? field_name : '—') }}</span>
+    <span data-picker-part="value" class="min-w-0 truncate {{ is_facet ? 'text-text-light' : 'text-text-faint' }} {{ value_bound }}">{{ is_facet ? 'Any' : none_label }}</span>
     {%- endif %}
     {% if is_facet %}<span class="flex flex-1 justify-end">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
     {% if use_chips %}<span data-picker-part="add" class="shrink-0" aria-hidden="true">{{ include('bb_theme:icon', { name: 'plus', size: 'sm' }, with_context = false) }}</span>{% elseif is_inline or (chevron|default(false) and not is_facet) %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
@@ -349,9 +354,9 @@
     {%- if shown_state %}{{ include('bb_theme:save-status', { state: shown_state }|merge(status ? { label: status } : {}), with_context = false) }}{% endif -%}
   </span>
   {%- endif %}
-  {#- Variant alignment is the no-JS default; the behavior fits open menus to the viewport. #}
+  {#- The panel opens downward from the trigger's start (BAKERS-520); the behavior keeps it on screen. #}
   <div id="{{ panel }}"
-    data-picker-part="panel" class="{{ is_row ? 'absolute inset-0 z-10 overflow-y-auto bg-surface-2 rounded-sm p-1.5' : 'absolute top-full mt-1.5 ' ~ (is_inline ? 'right-0' : 'left-0') ~ ' z-30 w-max min-w-66 max-w-90 max-h-70 overflow-y-auto bg-surface-2 border border-border rounded-sm p-1.5 shadow-shadow-2' }}"
+    data-picker-part="panel" class="{{ is_row ? 'absolute inset-0 z-10 overflow-y-auto bg-surface-2 rounded-sm p-1.5' : 'absolute top-full mt-1.5 left-0 z-30 w-max min-w-66 max-w-90 max-h-70 overflow-y-auto bg-surface border border-border rounded-md p-1.5 shadow-shadow-3' }}"
     data-option-picker-panel
     x-ref="panel"
     :hidden="!open"

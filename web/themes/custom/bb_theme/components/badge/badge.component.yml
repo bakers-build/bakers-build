@@ -179,6 +179,23 @@ props:
         retires them. This is the prop that exists only until a container owns
         its own items, and the container now does.
       default: false
+    pulse:
+      type: boolean
+      title: Pulse
+      description: >-
+        The dot pulses like run-sign (running runs), drawn in the run-running
+        colour; static under prefers-reduced-motion. Implies the dot.
+      default: false
+    appearance:
+      type: string
+      title: Appearance
+      description: >-
+        `outline`: transparent fill, 1 px border in the tone colour (run status
+        chips). `soft` keeps the tint.
+      enum:
+        - soft
+        - outline
+      default: soft
   required:
     - label
 thirdPartySettings:

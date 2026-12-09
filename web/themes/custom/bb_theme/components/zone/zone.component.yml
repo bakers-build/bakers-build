@@ -184,6 +184,16 @@ props:
         answer for a caller that has no container to reach for, and because
         removing it is a change to `zone`, which this listing work does not
         touch.
+    heading_style:
+      type: string
+      title: Heading style
+      description: >-
+        `divider`: the heading is a small 12 px meta label on a hairline (day
+        groups such as "Today"); `section` keeps the current heading.
+      enum:
+        - section
+        - divider
+      default: section
 slots:
   heading:
     title: Heading

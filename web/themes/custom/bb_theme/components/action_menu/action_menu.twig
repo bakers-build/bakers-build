@@ -13,12 +13,18 @@
   @click="$event.target.closest('[role=menuitem]') && ($el.open = false)"
   @keydown.escape="$el.open = false; $el.querySelector('summary').focus()"
   {%- if open %} open{% endif %}>
-  <summary class="inline-grid place-items-center size-control max-md:min-h-touch max-md:min-w-touch list-none rounded-sm border border-border bg-surface text-text cursor-pointer transition-colors duration-fast hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-    aria-label="{{ label }}"
+  {#- `trigger_label` (BAKERS-520): a labelled button with a trailing chevron,
+      e.g. a sort menu; its accessible name keeps the visible text. -#}
+  <summary class="{{ trigger_label ? 'inline-flex items-center gap-inline-xs h-control px-inline' : 'inline-grid place-items-center size-control' }} max-md:min-h-touch max-md:min-w-touch list-none rounded-sm border border-border bg-surface text-text {{ trigger_label ? 'text-meta' : '' }} cursor-pointer transition-colors duration-fast hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+    aria-label="{{ trigger_label ? label ~ ': ' ~ trigger_label : label }}"
     aria-haspopup="menu">
-    {{- include('bb_theme:icon', { name: 'more-horizontal', size: 'sm' }, with_context = false) -}}
+    {%- if trigger_label -%}
+      {{ trigger_label }}<span class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>
+    {%- else -%}
+      {{- include('bb_theme:icon', { name: 'more-horizontal', size: 'sm' }, with_context = false) -}}
+    {%- endif -%}
   </summary>
-  <ul class="absolute right-0 top-full z-10 min-w-40 m-0 list-none p-inline-xs rounded-sm bg-surface-2 border border-border text-body" role="menu">
+  <ul class="absolute right-0 top-full z-10 min-w-40 m-0 list-none p-inline-xs rounded-sm bg-surface border border-border shadow-shadow-3 text-body" role="menu">
     {% for item in items|default([]) %}
       {% set danger = item.tone|default('default') == 'danger' %}
       {% if danger and not loop.first and items[loop.index0 - 1].tone|default('default') != 'danger' %}

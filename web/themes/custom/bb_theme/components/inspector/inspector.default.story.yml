@@ -2,6 +2,11 @@ component: bb_theme:inspector
 name: Default
 slots:
   rows:
+    - type: element
+      tag: h2
+      value: Properties
+      attributes:
+        class: m-0 text-inspector-heading text-text
     - type: component
       component: bb_theme:list
       props:

@@ -9,6 +9,9 @@ description: >-
   and passes the real Drupal `attributes` straight through. `options` is the
   shape Drupal's `form_select_options()` gives `select.html.twig`: `{ value,
   label, selected }` entries and `{ type: optgroup, label, options }` groups.
+
+  BAKERS-520 delta: New `size` prop (`lg` = 44 px, 15 px text, chevron 16 px);
+  background `bg-surface` with `border-border-strong`.
 provider: bb_theme
 props:
   type: object
@@ -64,6 +67,16 @@ props:
     disabled:
       type: boolean
       title: Disabled
+    size:
+      type: string
+      title: Size
+      description: >-
+        `lg` is 44 px high with 15 px text (filter bar sort); default keeps the
+        current height.
+      enum:
+        - default
+        - lg
+      default: default
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true
