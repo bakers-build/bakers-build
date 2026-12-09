@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   type AgentFootprint,
   type AgentPlugin,
+  type AgentRunContext,
   type AgentRunIdentity,
   type BbAgent,
   type KnownOptionSpec,
@@ -18,6 +19,7 @@ import {
 } from '@bakers-build/conductor/contract';
 import { shellQuote } from '@bakers-build/core';
 import { parsePiTranscript } from './footprint.js';
+import { PI_SECRET_ENV, preparePiRun } from './run.js';
 
 export { parsePiTranscript } from './footprint.js';
 
@@ -189,6 +191,7 @@ export class PiAgent implements BbAgent {
   readonly id = 'pi';
   readonly installCommand = piInstallCommand;
   readonly herdrAgent = 'pi';
+  readonly secretEnv = PI_SECRET_ENV;
   readonly runEnvPolicy: RunEnvPolicy;
   readonly security: SecurityReport;
   private readonly args: string[];
@@ -217,6 +220,10 @@ export class PiAgent implements BbAgent {
       cli.effort ?? validateOptionalString(options.thinking, 'thinking');
     this.approve = validateOptionalBoolean(options.approve, 'approve') === true;
     this.overrides = cli.overrides;
+  }
+
+  prepareRun(context: AgentRunContext) {
+    return preparePiRun(context, join(this.home, '.pi', 'agent'));
   }
 
   launchCommand(prompt: string, run?: AgentRunIdentity): string {
@@ -304,6 +311,7 @@ export function piAgent(options: PiAgentOptions = {}): AgentPlugin {
     kind: 'agent',
     id: 'pi',
     requiredModules: [],
+    secretEnv: agent.secretEnv,
     permissions: agent.security,
     async createAgent() {
       return agent;

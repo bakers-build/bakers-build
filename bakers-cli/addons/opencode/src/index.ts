@@ -1,9 +1,10 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   type AgentFootprint,
   type AgentPlugin,
+  type AgentRunContext,
   type AgentRunIdentity,
   type BbAgent,
   type KnownOptionSpec,
@@ -16,6 +17,7 @@ import {
 } from '@bakers-build/conductor/contract';
 import { shellQuote } from '@bakers-build/core';
 import { parseOpencodeTranscript } from './footprint.js';
+import { OPENCODE_SECRET_ENV, prepareOpencodeRun } from './run.js';
 
 export { parseOpencodeTranscript } from './footprint.js';
 
@@ -50,6 +52,12 @@ export function defaultOpencodeStorageRoot(): string {
   return join(dataHome, 'opencode', 'storage');
 }
 
+/** opencode's config dir: `${XDG_CONFIG_HOME:-~/.config}/opencode`. */
+export function defaultOpencodeConfigDir(): string {
+  const configHome = process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
+  return join(configHome, 'opencode');
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -75,13 +83,13 @@ async function listJson(dir: string, prefix: string): Promise<string[]> {
 }
 
 /** Installs the CLI as `opencode` in an isolated run image (runtime-docker, runtime-microsandbox). */
-export const opencodeInstallCommand =
-  'npm install -g opencode-ai@latest';
+export const opencodeInstallCommand = 'npm install -g opencode-ai@latest';
 
 export class OpencodeAgent implements BbAgent {
   readonly id = 'opencode';
   readonly installCommand = opencodeInstallCommand;
   readonly herdrAgent = 'opencode';
+  readonly secretEnv = OPENCODE_SECRET_ENV;
   readonly launchWarnings?: readonly string[];
   private readonly args: string[];
   private readonly model: string | undefined;
@@ -92,6 +100,7 @@ export class OpencodeAgent implements BbAgent {
   constructor(
     options: OpencodeAgentOptions = {},
     private readonly storageRoot: string = defaultOpencodeStorageRoot(),
+    private readonly configDir: string = defaultOpencodeConfigDir(),
   ) {
     // OpenCode has no OS sandbox, so its default is system, not the shared sandbox.
     this.security = resolveSecurityOptions(
@@ -120,6 +129,14 @@ export class OpencodeAgent implements BbAgent {
     if (cli.effort !== undefined) {
       this.launchWarnings = ['effort is unsupported and ignored'];
     }
+  }
+
+  prepareRun(context: AgentRunContext) {
+    return prepareOpencodeRun(
+      context,
+      dirname(this.storageRoot),
+      this.configDir,
+    );
   }
 
   launchCommand(prompt: string, _run?: AgentRunIdentity): string {
@@ -238,6 +255,7 @@ export function opencodeAgent(options: OpencodeAgentOptions = {}): AgentPlugin {
     kind: 'agent',
     id: 'opencode',
     requiredModules: [],
+    secretEnv: agent.secretEnv,
     permissions: agent.security.report,
     async createAgent() {
       return agent;

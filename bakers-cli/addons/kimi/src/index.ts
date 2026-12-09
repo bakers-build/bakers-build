@@ -1,6 +1,9 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import {
   type AgentFootprint,
   type AgentPlugin,
+  type AgentRunContext,
   type AgentRunIdentity,
   type BbAgent,
   emptyAgentFootprint,
@@ -8,6 +11,7 @@ import {
   resolveAgentCliOptions,
 } from '@bakers-build/conductor/contract';
 import { shellQuote } from '@bakers-build/core';
+import { KIMI_SECRET_ENV, prepareKimiRun } from './run.js';
 
 export interface KimiAgentOptions {
   model?: string;
@@ -29,12 +33,16 @@ export class KimiAgent implements BbAgent {
   readonly id = 'kimi';
   readonly installCommand = kimiInstallCommand;
   readonly herdrAgent = 'kimi';
+  readonly secretEnv = KIMI_SECRET_ENV;
   readonly launchWarnings?: readonly string[];
   private readonly args: string[];
   private readonly model: string | undefined;
   private readonly overrides: { model: boolean; effort: boolean };
 
-  constructor(options: KimiAgentOptions = {}) {
+  constructor(
+    options: KimiAgentOptions = {},
+    private readonly home: string = homedir(),
+  ) {
     const cli = resolveAgentCliOptions(options, KIMI_RESERVED, KIMI_KNOWN);
     this.args = cli.args;
     this.model = cli.model;
@@ -42,6 +50,10 @@ export class KimiAgent implements BbAgent {
     if (cli.effort !== undefined) {
       this.launchWarnings = ['effort is unsupported and ignored'];
     }
+  }
+
+  prepareRun(context: AgentRunContext) {
+    return prepareKimiRun(context, join(this.home, '.kimi-code'));
   }
 
   launchCommand(prompt: string, _run?: AgentRunIdentity): string {
@@ -84,6 +96,7 @@ export function kimiAgent(options: KimiAgentOptions = {}): AgentPlugin {
     kind: 'agent',
     id: 'kimi',
     requiredModules: [],
+    secretEnv: agent.secretEnv,
     async createAgent() {
       return agent;
     },
