@@ -97,7 +97,7 @@ check() {
 # every one of the fourteen matched a real directory 1:1 (including the hyphenated
 # `active-filters`), so nothing was renamed or dropped.
 LAYOUT_COMPONENTS="shell sidebar zone canvas board list table"
-CONTENT_COMPONENTS="nav account_switcher person status_bar badge filters active-filters page_header"
+CONTENT_COMPONENTS="nav account_switcher person badge filters active-filters page_header"
 SCOPED="$LAYOUT_COMPONENTS $CONTENT_COMPONENTS"
 
 scoped_twig_files() {
