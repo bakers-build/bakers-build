@@ -101,9 +101,14 @@
     rather than with the field's label. It wraps only when the row cannot fit:
     the first cell's basis is the point below which it would rather move the
     later cells onto a new line than shrink further, and `max-w-full` keeps a
-    wrapped cell (a select sized to its longest option) inside the row. #}
+    wrapped cell (a select sized to its longest option) inside the row.
+    `split` (BAKERS-520) is a toolbar row: a filter left, a sort right. `band` is
+    one bordered strip of equal cells with hairlines between them (grouped stat
+    tiles), on the wide 672px measure. #}
 {% set content_classes = {
   'row': ['flex', 'flex-row', 'flex-wrap', 'items-start', gap_class],
+  'split': ['flex', 'flex-row', 'flex-wrap', 'items-center', 'justify-between', gap_class],
+  'band': ['grid', 'grid-cols-1', 'sm:grid-flow-col', 'sm:auto-cols-fr', 'divide-y', 'sm:divide-y-0', 'sm:divide-x', 'divide-border', 'border', 'border-border', 'rounded-md', 'bg-surface', 'max-w-2xl', 'overflow-hidden'],
   'fill': ['flex', 'flex-row', 'flex-wrap', 'items-end', gap_class, '*:first:flex-1', '*:first:basis-40', '*:first:min-w-0', '*:not-first:shrink-0', '*:not-first:max-w-full', '*:not-first:whitespace-nowrap'],
 }[direction|default('column')] ?? ['grid', col_map[columns|default(1)]|default('grid-cols-1'), gap_class]|merge(centered ? ['justify-items-center'] : []) %}
 {% set heading_content %}{% block heading %}{{ heading }}{% endblock %}{% endset %}
@@ -141,7 +146,7 @@
           treatment `page_header` gives the screen's sub-line, and it stays out of
           the heading. No `truncate`: a block sub-line is a sentence and wraps. #}
       {% if heading_content|trim is not empty or description %}
-        <div class="flex flex-col min-w-0">
+        <div class="flex min-w-0 {{ description_inline ? 'flex-wrap items-baseline gap-x-stack' : 'flex-col' }}">
           {% if heading_content|trim is not empty %}
             <h2 data-zone-heading class="m-0 min-w-0 text-title {{ heading_size|default('section') == 'display' ? 'text-page-title font-display' : 'text-section-title' }}">{{ heading_content }}</h2>
           {% endif %}

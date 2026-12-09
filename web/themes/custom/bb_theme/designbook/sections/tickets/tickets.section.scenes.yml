@@ -857,16 +857,6 @@ scenes:
                             as: span
                             size: meta
                             tone: light
-                  - component: bb_theme:active-filters
-                    props:
-                      label: Chosen facets
-                      facets:
-                        - field: State
-                          values:
-                            - Working
-                            - Review
-                            - Plan
-                          remove_url: '?'
                   - entity: view.tickets
                     view_mode: default
                     record: 1
@@ -1723,6 +1713,7 @@ scenes:
                             label: Run running
                             tone: running
                             dot: true
+                            run: true
                             plain: true
                             suffix: 12 min
                         - component: bb_theme:text
@@ -1777,7 +1768,8 @@ scenes:
                               reuses the existing comment event and property row
                               components and keeps the inspector on the
                               right.</p>
-                            clamp: false
+                            clamp: true
+                            clamp_lines: 3
                             label: Description
                             measure: wide
                   - component: bb_theme:zone
@@ -1786,12 +1778,15 @@ scenes:
                       gap: sm
                       columns: 1
                       description: from qualification · 3 days ago
+                      description_inline: true
                     slots:
                       heading: Acceptance criteria
                       content:
                         - component: bb_theme:list
                           props:
                             layout: plain
+                            label_width: auto
+                            value_weight: regular
                             items:
                               - cells:
                                   label:
@@ -2169,8 +2164,22 @@ scenes:
                                           value: Blocked by
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: None
+                                          kind: picker
+                                          label: Blocked by
+                                          picker_id: meta-blocked-by
+                                          bare: true
+                                          multiple: true
+                                          selected_chips: true
+                                          value_labels: []
+                                          selected: []
+                                          options:
+                                            - value: '1'
+                                              label: BB-118
+                                              selected: false
+                                            - value: '2'
+                                              label: BB-120
+                                              selected: false
+                                          empty_label: None
                                     - cells:
                                         label:
                                           kind: text
@@ -2190,39 +2199,88 @@ scenes:
                           slots:
                             label: Related
                             content:
-                              - component: bb_theme:link-group
+                              - component: bb_theme:text
                                 props:
-                                  label: Sub-tickets
-                                  links:
+                                  text: Sub-tickets
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-143
-                                      title: >-
-                                        BB-143 · Sample data for all ticket
-                                        states · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-143
+                                        title:
+                                          kind: text
+                                          value: Sample data for all ticket states
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-144
-                                      title: >-
-                                        BB-144 · State-flow bar in view mode ·
-                                        Review
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-144
+                                        title:
+                                          kind: text
+                                          value: State-flow bar in view mode
+                                        state:
+                                          kind: text
+                                          value: Review
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-147
-                                      title: >-
-                                        BB-147 · Comment timeline component ·
-                                        Working
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-147
+                                        title:
+                                          kind: text
+                                          value: Comment timeline component
+                                        state:
+                                          kind: text
+                                          value: Working
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-148
-                                      title: >-
-                                        BB-148 · Reference chips for relations ·
-                                        Plan
-                                      kind: doc
-                              - component: bb_theme:link-group
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-148
+                                        title:
+                                          kind: text
+                                          value: Reference chips for relations
+                                        state:
+                                          kind: text
+                                          value: Plan
+                                          emphasis: faint
+                              - component: bb_theme:text
                                 props:
-                                  label: Referenced
-                                  links:
+                                  text: Referenced
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-098
-                                      title: >-
-                                        BB-098 · Designbook scene for the ticket
-                                        list · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-098
+                                        title:
+                                          kind: text
+                                          value: Designbook scene for the ticket list
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                         - component: bb_theme:collapsible
                           props:
                             open: true
@@ -2257,8 +2315,10 @@ scenes:
                                           value: Environments
                                           emphasis: faint
                                         value:
-                                          kind: text
+                                          kind: link
                                           value: bb-142.ddev.site
+                                          url: https://bb-142.ddev.site
+                                          external: true
                                     - cells:
                                         label:
                                           kind: text
@@ -2378,6 +2438,7 @@ scenes:
                             label: Run running
                             tone: running
                             dot: true
+                            run: true
                             plain: true
                             suffix: 12 min
                         - component: bb_theme:text
@@ -2415,18 +2476,8 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      direction: row
+                      direction: split
                     slots:
-                      actions:
-                        - component: bb_theme:action_menu
-                          props:
-                            label: Newest first
-                            items:
-                              - label: Newest first
-                                url: '?sort=newest'
-                              - label: Oldest first
-                                url: '?sort=oldest'
-                            trigger_label: Newest first
                       content:
                         - component: bb_theme:segmented_control
                           props:
@@ -2441,12 +2492,20 @@ scenes:
                               - label: Agents 2
                                 url: '?filter=agents'
                                 active: false
+                        - component: bb_theme:action_menu
+                          props:
+                            label: Sort
+                            items:
+                              - label: Newest first
+                                url: '?sort=newest'
+                              - label: Oldest first
+                                url: '?sort=oldest'
+                            trigger_label: Newest first
                   - component: bb_theme:zone
                     props:
                       inset: none
                       gap: md
                       columns: 1
-                      rule: true
                       heading_style: divider
                     slots:
                       heading: Today
@@ -2456,7 +2515,7 @@ scenes:
                             author_name: Maya Lindqvist
                             author_initials: ML
                             author_color: running
-                            role: human
+                            plain: true
                             timestamp: 3 min ago
                             body: >-
                               Looks good so far — can we also cover the empty
@@ -2466,7 +2525,7 @@ scenes:
                             author_name: Working agent
                             author_initials: '>_'
                             author_color: lease
-                            role: agent
+                            plain: true
                             tag: Agent
                             timestamp: 25 min ago
                             body: >-
@@ -2477,7 +2536,6 @@ scenes:
                       inset: none
                       gap: md
                       columns: 1
-                      rule: true
                       heading_style: divider
                     slots:
                       heading: 1 Dec
@@ -2487,7 +2545,7 @@ scenes:
                             author_name: Plan agent
                             author_initials: '>_'
                             author_color: lease
-                            role: agent
+                            plain: true
                             tag: Agent
                             timestamp: 3 days ago
                             body: >-
@@ -2784,8 +2842,22 @@ scenes:
                                           value: Blocked by
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: None
+                                          kind: picker
+                                          label: Blocked by
+                                          picker_id: meta-blocked-by
+                                          bare: true
+                                          multiple: true
+                                          selected_chips: true
+                                          value_labels: []
+                                          selected: []
+                                          options:
+                                            - value: '1'
+                                              label: BB-118
+                                              selected: false
+                                            - value: '2'
+                                              label: BB-120
+                                              selected: false
+                                          empty_label: None
                                     - cells:
                                         label:
                                           kind: text
@@ -2805,39 +2877,88 @@ scenes:
                           slots:
                             label: Related
                             content:
-                              - component: bb_theme:link-group
+                              - component: bb_theme:text
                                 props:
-                                  label: Sub-tickets
-                                  links:
+                                  text: Sub-tickets
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-143
-                                      title: >-
-                                        BB-143 · Sample data for all ticket
-                                        states · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-143
+                                        title:
+                                          kind: text
+                                          value: Sample data for all ticket states
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-144
-                                      title: >-
-                                        BB-144 · State-flow bar in view mode ·
-                                        Review
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-144
+                                        title:
+                                          kind: text
+                                          value: State-flow bar in view mode
+                                        state:
+                                          kind: text
+                                          value: Review
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-147
-                                      title: >-
-                                        BB-147 · Comment timeline component ·
-                                        Working
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-147
+                                        title:
+                                          kind: text
+                                          value: Comment timeline component
+                                        state:
+                                          kind: text
+                                          value: Working
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-148
-                                      title: >-
-                                        BB-148 · Reference chips for relations ·
-                                        Plan
-                                      kind: doc
-                              - component: bb_theme:link-group
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-148
+                                        title:
+                                          kind: text
+                                          value: Reference chips for relations
+                                        state:
+                                          kind: text
+                                          value: Plan
+                                          emphasis: faint
+                              - component: bb_theme:text
                                 props:
-                                  label: Referenced
-                                  links:
+                                  text: Referenced
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-098
-                                      title: >-
-                                        BB-098 · Designbook scene for the ticket
-                                        list · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-098
+                                        title:
+                                          kind: text
+                                          value: Designbook scene for the ticket list
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                         - component: bb_theme:collapsible
                           props:
                             open: false
@@ -2872,8 +2993,10 @@ scenes:
                                           value: Environments
                                           emphasis: faint
                                         value:
-                                          kind: text
+                                          kind: link
                                           value: bb-142.ddev.site
+                                          url: https://bb-142.ddev.site
+                                          external: true
                                     - cells:
                                         label:
                                           kind: text
@@ -2994,6 +3117,7 @@ scenes:
                             label: Run running
                             tone: running
                             dot: true
+                            run: true
                             plain: true
                             suffix: 12 min
                         - component: bb_theme:text
@@ -3031,18 +3155,8 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      direction: row
+                      direction: split
                     slots:
-                      actions:
-                        - component: bb_theme:action_menu
-                          props:
-                            label: Newest first
-                            items:
-                              - label: Newest first
-                                url: '?sort=newest'
-                              - label: Oldest first
-                                url: '?sort=oldest'
-                            trigger_label: Newest first
                       content:
                         - component: bb_theme:segmented_control
                           props:
@@ -3060,6 +3174,15 @@ scenes:
                               - label: Done 1
                                 url: '?filter=done'
                                 active: false
+                        - component: bb_theme:action_menu
+                          props:
+                            label: Sort
+                            items:
+                              - label: Newest first
+                                url: '?sort=newest'
+                              - label: Oldest first
+                                url: '?sort=oldest'
+                            trigger_label: Newest first
                   - component: bb_theme:table
                     props:
                       row_height: lg
@@ -3521,8 +3644,22 @@ scenes:
                                           value: Blocked by
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: None
+                                          kind: picker
+                                          label: Blocked by
+                                          picker_id: meta-blocked-by
+                                          bare: true
+                                          multiple: true
+                                          selected_chips: true
+                                          value_labels: []
+                                          selected: []
+                                          options:
+                                            - value: '1'
+                                              label: BB-118
+                                              selected: false
+                                            - value: '2'
+                                              label: BB-120
+                                              selected: false
+                                          empty_label: None
                                     - cells:
                                         label:
                                           kind: text
@@ -3542,39 +3679,88 @@ scenes:
                           slots:
                             label: Related
                             content:
-                              - component: bb_theme:link-group
+                              - component: bb_theme:text
                                 props:
-                                  label: Sub-tickets
-                                  links:
+                                  text: Sub-tickets
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-143
-                                      title: >-
-                                        BB-143 · Sample data for all ticket
-                                        states · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-143
+                                        title:
+                                          kind: text
+                                          value: Sample data for all ticket states
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-144
-                                      title: >-
-                                        BB-144 · State-flow bar in view mode ·
-                                        Review
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-144
+                                        title:
+                                          kind: text
+                                          value: State-flow bar in view mode
+                                        state:
+                                          kind: text
+                                          value: Review
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-147
-                                      title: >-
-                                        BB-147 · Comment timeline component ·
-                                        Working
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-147
+                                        title:
+                                          kind: text
+                                          value: Comment timeline component
+                                        state:
+                                          kind: text
+                                          value: Working
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-148
-                                      title: >-
-                                        BB-148 · Reference chips for relations ·
-                                        Plan
-                                      kind: doc
-                              - component: bb_theme:link-group
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-148
+                                        title:
+                                          kind: text
+                                          value: Reference chips for relations
+                                        state:
+                                          kind: text
+                                          value: Plan
+                                          emphasis: faint
+                              - component: bb_theme:text
                                 props:
-                                  label: Referenced
-                                  links:
+                                  text: Referenced
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-098
-                                      title: >-
-                                        BB-098 · Designbook scene for the ticket
-                                        list · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-098
+                                        title:
+                                          kind: text
+                                          value: Designbook scene for the ticket list
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                         - component: bb_theme:collapsible
                           props:
                             open: false
@@ -3609,8 +3795,10 @@ scenes:
                                           value: Environments
                                           emphasis: faint
                                         value:
-                                          kind: text
+                                          kind: link
                                           value: bb-142.ddev.site
+                                          url: https://bb-142.ddev.site
+                                          external: true
                                     - cells:
                                         label:
                                           kind: text
@@ -3732,6 +3920,7 @@ scenes:
                             label: Run running
                             tone: running
                             dot: true
+                            run: true
                             plain: true
                             suffix: 12 min
                         - component: bb_theme:text
@@ -3769,18 +3958,8 @@ scenes:
                       inset: none
                       gap: sm
                       columns: 1
-                      direction: row
+                      direction: split
                     slots:
-                      actions:
-                        - component: bb_theme:action_menu
-                          props:
-                            label: Newest first
-                            items:
-                              - label: Newest first
-                                url: '?sort=newest'
-                              - label: Oldest first
-                                url: '?sort=oldest'
-                            trigger_label: Newest first
                       content:
                         - component: bb_theme:segmented_control
                           props:
@@ -3795,12 +3974,21 @@ scenes:
                               - label: Assignment 2
                                 url: '?filter=assignment'
                                 active: false
+                        - component: bb_theme:action_menu
+                          props:
+                            label: Sort
+                            items:
+                              - label: Newest first
+                                url: '?sort=newest'
+                              - label: Oldest first
+                                url: '?sort=oldest'
+                            trigger_label: Newest first
                   - component: bb_theme:zone
                     props:
                       inset: none
                       gap: md
                       columns: 1
-                      rule: true
+                      heading_style: divider
                     slots:
                       heading: Today
                       content:
@@ -3827,7 +4015,7 @@ scenes:
                       inset: none
                       gap: md
                       columns: 1
-                      rule: true
+                      heading_style: divider
                     slots:
                       heading: 1 Dec
                       content:
@@ -3854,7 +4042,7 @@ scenes:
                       inset: none
                       gap: md
                       columns: 1
-                      rule: true
+                      heading_style: divider
                     slots:
                       heading: 28 Nov
                       content:
@@ -4194,8 +4382,22 @@ scenes:
                                           value: Blocked by
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: None
+                                          kind: picker
+                                          label: Blocked by
+                                          picker_id: meta-blocked-by
+                                          bare: true
+                                          multiple: true
+                                          selected_chips: true
+                                          value_labels: []
+                                          selected: []
+                                          options:
+                                            - value: '1'
+                                              label: BB-118
+                                              selected: false
+                                            - value: '2'
+                                              label: BB-120
+                                              selected: false
+                                          empty_label: None
                                     - cells:
                                         label:
                                           kind: text
@@ -4215,39 +4417,88 @@ scenes:
                           slots:
                             label: Related
                             content:
-                              - component: bb_theme:link-group
+                              - component: bb_theme:text
                                 props:
-                                  label: Sub-tickets
-                                  links:
+                                  text: Sub-tickets
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-143
-                                      title: >-
-                                        BB-143 · Sample data for all ticket
-                                        states · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-143
+                                        title:
+                                          kind: text
+                                          value: Sample data for all ticket states
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-144
-                                      title: >-
-                                        BB-144 · State-flow bar in view mode ·
-                                        Review
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-144
+                                        title:
+                                          kind: text
+                                          value: State-flow bar in view mode
+                                        state:
+                                          kind: text
+                                          value: Review
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-147
-                                      title: >-
-                                        BB-147 · Comment timeline component ·
-                                        Working
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-147
+                                        title:
+                                          kind: text
+                                          value: Comment timeline component
+                                        state:
+                                          kind: text
+                                          value: Working
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-148
-                                      title: >-
-                                        BB-148 · Reference chips for relations ·
-                                        Plan
-                                      kind: doc
-                              - component: bb_theme:link-group
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-148
+                                        title:
+                                          kind: text
+                                          value: Reference chips for relations
+                                        state:
+                                          kind: text
+                                          value: Plan
+                                          emphasis: faint
+                              - component: bb_theme:text
                                 props:
-                                  label: Referenced
-                                  links:
+                                  text: Referenced
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-098
-                                      title: >-
-                                        BB-098 · Designbook scene for the ticket
-                                        list · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-098
+                                        title:
+                                          kind: text
+                                          value: Designbook scene for the ticket list
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                         - component: bb_theme:collapsible
                           props:
                             open: false
@@ -4282,8 +4533,10 @@ scenes:
                                           value: Environments
                                           emphasis: faint
                                         value:
-                                          kind: text
+                                          kind: link
                                           value: bb-142.ddev.site
+                                          url: https://bb-142.ddev.site
+                                          external: true
                                     - cells:
                                         label:
                                           kind: text
@@ -4345,7 +4598,8 @@ scenes:
               slots:
                 header:
                   - component: bb_theme:page_header
-                    props: {}
+                    props:
+                      editing: true
                     slots:
                       breadcrumb:
                         - component: bb_theme:breadcrumb
@@ -4392,6 +4646,7 @@ scenes:
                               - component: bb_theme:form_input
                                 props:
                                   name: title
+                                  size: lg
                                   id: ticket-title
                                   value: >-
                                     Add designbook entity view-mode for
@@ -4433,24 +4688,20 @@ scenes:
                       gap: sm
                       columns: 1
                       description: from qualification · 3 days ago
+                      description_inline: true
                     slots:
                       heading: Acceptance criteria
                       content:
-                        - component: bb_theme:form_textarea
+                        - component: bb_theme:form_rich_text
                           props:
                             id: ticket-acceptance
                             name: acceptance
                             rows: 6
-                            value: >-
-                              AC1 The full view mode renders the state flow for
-                              every ticket state.
-
-                              AC2 Comments render as a timeline with author,
-                              kind and time.
-
-                              AC3 Parent and blockers render as reference chips.
-
-                              AC4 Sample data covers all six ticket states.
+                            value: |-
+                              - AC1 The full view mode renders the state flow for every ticket state.
+                              - AC2 Comments render as a timeline with author, kind and time.
+                              - AC3 Parent and blockers render as reference chips.
+                              - AC4 Sample data covers all six ticket states.
                   - component: bb_theme:zone
                     props:
                       inset: none
@@ -4823,8 +5074,22 @@ scenes:
                                           value: Blocked by
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: None
+                                          kind: picker
+                                          label: Blocked by
+                                          picker_id: meta-blocked-by
+                                          bare: true
+                                          multiple: true
+                                          selected_chips: true
+                                          value_labels: []
+                                          selected: []
+                                          options:
+                                            - value: '1'
+                                              label: BB-118
+                                              selected: false
+                                            - value: '2'
+                                              label: BB-120
+                                              selected: false
+                                          empty_label: None
                                     - cells:
                                         label:
                                           kind: text
@@ -4844,39 +5109,88 @@ scenes:
                           slots:
                             label: Related
                             content:
-                              - component: bb_theme:link-group
+                              - component: bb_theme:text
                                 props:
-                                  label: Sub-tickets
-                                  links:
+                                  text: Sub-tickets
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-143
-                                      title: >-
-                                        BB-143 · Sample data for all ticket
-                                        states · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-143
+                                        title:
+                                          kind: text
+                                          value: Sample data for all ticket states
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-144
-                                      title: >-
-                                        BB-144 · State-flow bar in view mode ·
-                                        Review
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-144
+                                        title:
+                                          kind: text
+                                          value: State-flow bar in view mode
+                                        state:
+                                          kind: text
+                                          value: Review
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-147
-                                      title: >-
-                                        BB-147 · Comment timeline component ·
-                                        Working
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-147
+                                        title:
+                                          kind: text
+                                          value: Comment timeline component
+                                        state:
+                                          kind: text
+                                          value: Working
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-148
-                                      title: >-
-                                        BB-148 · Reference chips for relations ·
-                                        Plan
-                                      kind: doc
-                              - component: bb_theme:link-group
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-148
+                                        title:
+                                          kind: text
+                                          value: Reference chips for relations
+                                        state:
+                                          kind: text
+                                          value: Plan
+                                          emphasis: faint
+                              - component: bb_theme:text
                                 props:
-                                  label: Referenced
-                                  links:
+                                  text: Referenced
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-098
-                                      title: >-
-                                        BB-098 · Designbook scene for the ticket
-                                        list · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-098
+                                        title:
+                                          kind: text
+                                          value: Designbook scene for the ticket list
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                         - component: bb_theme:collapsible
                           props:
                             open: false
@@ -4911,8 +5225,10 @@ scenes:
                                           value: Environments
                                           emphasis: faint
                                         value:
-                                          kind: text
+                                          kind: link
                                           value: bb-142.ddev.site
+                                          url: https://bb-142.ddev.site
+                                          external: true
                                     - cells:
                                         label:
                                           kind: text
@@ -5033,6 +5349,7 @@ scenes:
                             label: Run running
                             tone: running
                             dot: true
+                            run: true
                             plain: true
                             suffix: 12 min
                         - component: bb_theme:text
@@ -5087,7 +5404,8 @@ scenes:
                               reuses the existing comment event and property row
                               components and keeps the inspector on the
                               right.</p>
-                            clamp: false
+                            clamp: true
+                            clamp_lines: 3
                             label: Description
                             measure: wide
                   - component: bb_theme:zone
@@ -5096,12 +5414,15 @@ scenes:
                       gap: sm
                       columns: 1
                       description: from qualification · 3 days ago
+                      description_inline: true
                     slots:
                       heading: Acceptance criteria
                       content:
                         - component: bb_theme:list
                           props:
                             layout: plain
+                            label_width: auto
+                            value_weight: regular
                             items:
                               - cells:
                                   label:
@@ -5479,8 +5800,22 @@ scenes:
                                           value: Blocked by
                                           emphasis: faint
                                         value:
-                                          kind: text
-                                          value: None
+                                          kind: picker
+                                          label: Blocked by
+                                          picker_id: meta-blocked-by
+                                          bare: true
+                                          multiple: true
+                                          selected_chips: true
+                                          value_labels: []
+                                          selected: []
+                                          options:
+                                            - value: '1'
+                                              label: BB-118
+                                              selected: false
+                                            - value: '2'
+                                              label: BB-120
+                                              selected: false
+                                          empty_label: None
                                     - cells:
                                         label:
                                           kind: text
@@ -5500,39 +5835,88 @@ scenes:
                           slots:
                             label: Related
                             content:
-                              - component: bb_theme:link-group
+                              - component: bb_theme:text
                                 props:
-                                  label: Sub-tickets
-                                  links:
+                                  text: Sub-tickets
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-143
-                                      title: >-
-                                        BB-143 · Sample data for all ticket
-                                        states · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-143
+                                        title:
+                                          kind: text
+                                          value: Sample data for all ticket states
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-144
-                                      title: >-
-                                        BB-144 · State-flow bar in view mode ·
-                                        Review
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-144
+                                        title:
+                                          kind: text
+                                          value: State-flow bar in view mode
+                                        state:
+                                          kind: text
+                                          value: Review
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-147
-                                      title: >-
-                                        BB-147 · Comment timeline component ·
-                                        Working
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-147
+                                        title:
+                                          kind: text
+                                          value: Comment timeline component
+                                        state:
+                                          kind: text
+                                          value: Working
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-148
-                                      title: >-
-                                        BB-148 · Reference chips for relations ·
-                                        Plan
-                                      kind: doc
-                              - component: bb_theme:link-group
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-148
+                                        title:
+                                          kind: text
+                                          value: Reference chips for relations
+                                        state:
+                                          kind: text
+                                          value: Plan
+                                          emphasis: faint
+                              - component: bb_theme:text
                                 props:
-                                  label: Referenced
-                                  links:
+                                  text: Referenced
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-098
-                                      title: >-
-                                        BB-098 · Designbook scene for the ticket
-                                        list · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-098
+                                        title:
+                                          kind: text
+                                          value: Designbook scene for the ticket list
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                         - component: bb_theme:collapsible
                           props:
                             open: false
@@ -5567,8 +5951,10 @@ scenes:
                                           value: Environments
                                           emphasis: faint
                                         value:
-                                          kind: text
+                                          kind: link
                                           value: bb-142.ddev.site
+                                          url: https://bb-142.ddev.site
+                                          external: true
                                     - cells:
                                         label:
                                           kind: text
@@ -7080,7 +7466,8 @@ scenes:
                           props:
                             inset: none
                             gap: none
-                            columns: 3
+                            columns: 1
+                            direction: band
                           slots:
                             content:
                               - component: bb_theme:stat-tile
@@ -7090,6 +7477,7 @@ scenes:
                                   unit: runs
                                   detail: 1 failed · 1 h 54 min
                                   size: kpi
+                                  grouped: true
                               - component: bb_theme:stat-tile
                                 props:
                                   label: AI usage
@@ -7097,6 +7485,7 @@ scenes:
                                   unit: tokens
                                   detail: over 5 days
                                   size: kpi
+                                  grouped: true
                               - component: bb_theme:stat-tile
                                 props:
                                   label: Time
@@ -7104,6 +7493,7 @@ scenes:
                                   unit: ''
                                   detail: of 4 h estimate
                                   size: kpi
+                                  grouped: true
                         - component: bb_theme:rich-text
                           props:
                             body: >-
@@ -7133,7 +7523,8 @@ scenes:
                               reuses the existing comment event and property row
                               components and keeps the inspector on the
                               right.</p>
-                            clamp: false
+                            clamp: true
+                            clamp_lines: 3
                             label: Description
                             measure: wide
                   - component: bb_theme:zone
@@ -7142,12 +7533,15 @@ scenes:
                       gap: sm
                       columns: 1
                       description: from qualification · 3 days ago
+                      description_inline: true
                     slots:
                       heading: Acceptance criteria
                       content:
                         - component: bb_theme:list
                           props:
                             layout: plain
+                            label_width: auto
+                            value_weight: regular
                             items:
                               - cells:
                                   label:
@@ -7366,6 +7760,7 @@ scenes:
                                         value:
                                           kind: text
                                           value: None
+                                          emphasis: faint
                                     - cells:
                                         label:
                                           kind: text
@@ -7385,39 +7780,88 @@ scenes:
                           slots:
                             label: Related
                             content:
-                              - component: bb_theme:link-group
+                              - component: bb_theme:text
                                 props:
-                                  label: Sub-tickets
-                                  links:
+                                  text: Sub-tickets
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-143
-                                      title: >-
-                                        BB-143 · Sample data for all ticket
-                                        states · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-143
+                                        title:
+                                          kind: text
+                                          value: Sample data for all ticket states
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-144
-                                      title: >-
-                                        BB-144 · State-flow bar in view mode ·
-                                        Review
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-144
+                                        title:
+                                          kind: text
+                                          value: State-flow bar in view mode
+                                        state:
+                                          kind: text
+                                          value: Review
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-147
-                                      title: >-
-                                        BB-147 · Comment timeline component ·
-                                        Working
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-147
+                                        title:
+                                          kind: text
+                                          value: Comment timeline component
+                                        state:
+                                          kind: text
+                                          value: Working
+                                          emphasis: faint
                                     - url: /bakers/ticket/BB-148
-                                      title: >-
-                                        BB-148 · Reference chips for relations ·
-                                        Plan
-                                      kind: doc
-                              - component: bb_theme:link-group
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-148
+                                        title:
+                                          kind: text
+                                          value: Reference chips for relations
+                                        state:
+                                          kind: text
+                                          value: Plan
+                                          emphasis: faint
+                              - component: bb_theme:text
                                 props:
-                                  label: Referenced
-                                  links:
+                                  text: Referenced
+                                  as: p
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: auto
+                                  items:
                                     - url: /bakers/ticket/BB-098
-                                      title: >-
-                                        BB-098 · Designbook scene for the ticket
-                                        list · Done
-                                      kind: doc
+                                      cells:
+                                        id:
+                                          kind: mono
+                                          value: BB-098
+                                        title:
+                                          kind: text
+                                          value: Designbook scene for the ticket list
+                                        state:
+                                          kind: text
+                                          value: Done
+                                          emphasis: faint
                         - component: bb_theme:collapsible
                           props:
                             open: false
@@ -7452,8 +7896,10 @@ scenes:
                                           value: Environments
                                           emphasis: faint
                                         value:
-                                          kind: text
+                                          kind: link
                                           value: bb-142.ddev.site
+                                          url: https://bb-142.ddev.site
+                                          external: true
                                     - cells:
                                         label:
                                           kind: text

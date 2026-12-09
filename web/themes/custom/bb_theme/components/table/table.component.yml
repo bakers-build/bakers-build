@@ -880,6 +880,21 @@ props:
                   description: >-
                     A `badge` cell: passes `outlined` to the badge, for the
                     frozen and blocked flag chips.
+                appearance:
+                  type: string
+                  enum:
+                    - soft
+                    - outline
+                  title: Badge appearance
+                  description: >-
+                    A `badge` cell: passes `appearance` to the badge; `outline`
+                    is the neutral run status chip of a runs table.
+                pulse:
+                  type: boolean
+                  title: Badge pulse
+                  description: >-
+                    A `badge` cell: passes `pulse` to the badge, the pulsing
+                    dot of a running run.
                 placeholder:
                   type: boolean
                   title: Placeholder avatar

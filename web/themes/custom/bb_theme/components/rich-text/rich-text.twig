@@ -26,10 +26,11 @@
     empty field would turn the whole screen into a 500 (BB-414). `|trim`
     because a processed field ends in a newline that is not content. #}
 {% set has_table = '<table' in (body ~ '') %}
-{#- shortcut: `measure: wide` snaps 680px to max-w-2xl (672px); add a container token if the exact measure matters. #}
+{#- shortcut: `measure: wide` snaps 680px to max-w-2xl (672px); add a container token if the exact measure matters.
+    One max-width only: `max-w-full` beside `max-w-2xl` won and let a wide body run 816px. #}
 {% set prose_classes = [
-  'min-w-0 max-w-full text-prose text-text break-words',
-  measure|default('prose') == 'wide' ? 'max-w-2xl' : '[&_:is(p,ul,ol,blockquote)]:max-w-prose',
+  'min-w-0 text-prose text-text break-words',
+  measure|default('prose') == 'wide' ? 'max-w-2xl' : 'max-w-full [&_:is(p,ul,ol,blockquote)]:max-w-prose',
   '[&>*]:my-inline [&>:is(h1,h2,h3,h4)]:mt-group',
   '[&>:first-child]:mt-0 [&>:last-child]:mb-0',
   '[&_:is(h1,h2,h3,h4)]:text-title [&_h1]:text-section-title [&_h1]:pb-inline-xs [&_h1]:border-b [&_h1]:border-border [&_h2]:text-section-title [&_h3]:text-item-title [&_h4]:text-eyebrow [&_h4]:uppercase [&_h4]:text-text-light',

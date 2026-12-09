@@ -83,6 +83,7 @@
                 label: Working
               - kind: badge
                 label: Blocked
+                icon: minus-circle
                 outlined: true
         assignee:
           kind: stack
@@ -92,8 +93,9 @@
                 initials: CW
                 color: attention
                 size: md
-            - - kind: mono
-                value: cw · framework
+            - - kind: text
+                value: srv01-bakers
+                mono: true
                 emphasis: faint
         changed:
           kind: time
@@ -173,12 +175,13 @@
                 initials: MV
                 color: lease
                 size: md
-            - - kind: mono
-                value: mvd · shop
+            - - kind: text
+                value: srv01-bakers
+                mono: true
                 emphasis: faint
               - kind: text
                 value: · stalled 8 h
-                emphasis: critical
+                tone: attention
         changed:
           kind: time
           label: 3 days ago
@@ -215,12 +218,13 @@
                 initials: SG
                 color: unassigned
                 size: md
-            - - kind: mono
-                value: cw · framework
+            - - kind: text
+                value: srv02-bakers-busy
+                mono: true
                 emphasis: faint
               - kind: text
                 value: · failed
-                emphasis: critical
+                tone: attention
         changed:
           kind: time
           label: 3 days ago
@@ -257,12 +261,13 @@
                 initials: BA
                 color: offline
                 size: md
-            - - kind: mono
-                value: nws-ci · shop
+            - - kind: text
+                value: srv03-bakers
+                mono: true
                 emphasis: faint
               - kind: text
                 value: · offline
-                emphasis: critical
+                tone: attention
         changed:
           kind: time
           label: 5 days ago
@@ -461,6 +466,7 @@
                 label: Working
               - kind: badge
                 label: Blocked
+                icon: minus-circle
                 outlined: true
         assignee:
           kind: stack
@@ -470,8 +476,9 @@
                 initials: CW
                 color: attention
                 size: md
-            - - kind: mono
-                value: cw · framework
+            - - kind: text
+                value: srv01-bakers
+                mono: true
                 emphasis: faint
         changed:
           kind: time
@@ -551,12 +558,13 @@
                 initials: MV
                 color: lease
                 size: md
-            - - kind: mono
-                value: mvd · shop
+            - - kind: text
+                value: srv01-bakers
+                mono: true
                 emphasis: faint
               - kind: text
                 value: · stalled 8 h
-                emphasis: critical
+                tone: attention
         changed:
           kind: time
           label: 3 days ago
@@ -593,12 +601,13 @@
                 initials: SG
                 color: unassigned
                 size: md
-            - - kind: mono
-                value: cw · framework
+            - - kind: text
+                value: srv02-bakers-busy
+                mono: true
                 emphasis: faint
               - kind: text
                 value: · failed
-                emphasis: critical
+                tone: attention
         changed:
           kind: time
           label: 3 days ago
@@ -635,12 +644,13 @@
                 initials: BA
                 color: offline
                 size: md
-            - - kind: mono
-                value: nws-ci · shop
+            - - kind: text
+                value: srv03-bakers
+                mono: true
                 emphasis: faint
               - kind: text
                 value: · offline
-                emphasis: critical
+                tone: attention
         changed:
           kind: time
           label: 5 days ago

@@ -5,7 +5,7 @@
    libraryOverrides: the collapse keeps working with JavaScript disabled
    entirely (D2, R1). The chevron rotates through a pure CSS ancestor
    selector (`details[open] &`), never a script. BAKERS-520: the chevron sits
-   at the right end and turns 180° when open; an optional `summary` shows
+   at the right end, pointing right while closed and down when open; an optional `summary` shows
    right-aligned while closed; `tone: inspector` sets the inspector heading.
 
    Empty content renders nothing — no <details>, summary or label — using
@@ -18,7 +18,7 @@
   <summary class="collapsible__summary flex items-center max-md:min-h-touch gap-[6px] cursor-pointer list-none {{ tone|default('default') == 'inspector' ? 'text-inspector-heading' : 'text-body-strong' }} text-text select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
     <span class="min-w-0 flex-1">{% block label %}{{ label }}{% endblock %}</span>
     {% if summary %}<span class="shrink-0 truncate text-body text-text-light [details[open]_&]:hidden">{{ summary }}</span>{% endif %}
-    <span class="collapsible__chevron inline-flex shrink-0 transition-transform duration-150 [details[open]_&]:rotate-180">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>
+    <span class="collapsible__chevron inline-flex shrink-0 transition-transform duration-150 -rotate-90 [details[open]_&]:rotate-0">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>
   </summary>
   <div class="collapsible__content pt-inline">{{ content_content }}</div>
 </details>

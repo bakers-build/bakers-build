@@ -13,9 +13,9 @@
   @click="$event.target.closest('[role=menuitem]') && ($el.open = false)"
   @keydown.escape="$el.open = false; $el.querySelector('summary').focus()"
   {%- if open %} open{% endif %}>
-  {#- `trigger_label` (BAKERS-520): a labelled button with a trailing chevron,
-      e.g. a sort menu; its accessible name keeps the visible text. -#}
-  <summary class="{{ trigger_label ? 'inline-flex items-center gap-inline-xs h-control px-inline' : 'inline-grid place-items-center size-control' }} max-md:min-h-touch max-md:min-w-touch list-none rounded-sm border border-border bg-surface text-text {{ trigger_label ? 'text-meta' : '' }} cursor-pointer transition-colors duration-fast hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+  {#- `trigger_label` (BAKERS-520): a text trigger with a trailing chevron and no
+      border, e.g. a sort menu; its accessible name keeps the visible text. -#}
+  <summary class="{{ trigger_label ? 'inline-flex items-center gap-inline-xs h-control px-inline border border-transparent text-body-strong' : 'inline-grid place-items-center size-control border border-border bg-surface' }} max-md:min-h-touch max-md:min-w-touch list-none rounded-sm text-text cursor-pointer transition-colors duration-fast hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
     aria-label="{{ trigger_label ? label ~ ': ' ~ trigger_label : label }}"
     aria-haspopup="menu">
     {%- if trigger_label -%}

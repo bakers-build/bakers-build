@@ -190,6 +190,8 @@
       mono: c.mono|default(false),
       mine: c.mine|default(false),
       outlined: c.outlined|default(false),
+      appearance: c.appearance|default('soft'),
+      pulse: c.pulse|default(false),
     }|merge(c.outlined|default(false) ? { size: 'lg' } : {}), with_context = false) }}
     {%- if c.url is defined and c.url is not empty %}</a>{% endif -%}
   {%- elseif c.kind == 'person' -%}
@@ -523,11 +525,15 @@
     height. #}
 {#- `lg` is the listing row of the ticket list (BAKERS-466): a two-line row
     padded to about 76px, 32px at the table's outer edges, its title line at
-    15/22 semibold and its meta lines at body size, so no text in it is below
+    16/22 semibold and its meta lines at body size, so no text in it is below
     13px. BAKERS-520: the title column takes the remaining width and wraps,
     clamped to two lines; State, Assignee and Updated keep fixed widths, so the
-    table fits its container instead of scrolling. #}
-{% set row_height_map = { 'default': 'h-row py-stack', 'md': 'h-row-md py-0', 'lg': 'h-row py-3 [&_[data-table-stack]>span~span]:text-body [&_[data-table-stack]>span:first-child>a]:text-inspector-heading' } %}
+    table fits its container instead of scrolling. The title column takes no
+    width of its own: a 100 % column squeezes every other one to its min-content,
+    which wrapped the chips and the times. The fixed widths are the ticket
+    list's (it leads with the run sign); any other listing sizes to its content.
+    Non-title stack lines do not wrap, so a state chip and its flag share a line. #}
+{% set row_height_map = { 'default': 'h-row py-stack', 'md': 'h-row-md py-0', 'lg': 'h-row py-3 [&_[data-table-stack]>span~span]:text-body [&_[data-table-stack]>span:first-child>a]:text-section-title' } %}
 {% set listing = row_height == 'lg' %}
 {#- A listing that leads with a narrow status column (the run sign) keeps it at
     44 px (the sign's own 40 px box, 4 px in) and starts the next column 8 px
@@ -535,7 +541,7 @@
 {% set lead_fit = listing and (columns|first).fit|default(false) %}
 {% set lead_pad = lead_fit ? { 1: 'w-11 pl-1 pr-0', 2: 'pl-2 pr-stack' } : {} %}
 {% set title_index = listing ? (lead_fit ? 2 : 1) : 0 %}
-{% set listing_width = listing ? { (title_index): 'w-full', (title_index + 1): 'w-55', (title_index + 2): 'w-70', (columns|length): 'w-30' } : {} %}
+{% set listing_width = lead_fit ? { (title_index + 1): 'w-55', (title_index + 2): 'w-70', (columns|length): 'w-30' } : {} %}
 {% set title_cell = 'whitespace-normal min-w-0 [&_[data-table-stack]>span:first-child_a]:line-clamp-2' %}
 {#- `run_detail`: a run history under a ticket, its header row neutral like a
     listing's and its failure line one truncated line (BAKERS-520). #}
@@ -619,7 +625,7 @@
           {#- A row-header column names its row for assistive technology and
               stays at the left edge while the table scrolls sideways. #}
           {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
-          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle {{ loop.index == title_index ? title_cell : 'whitespace-nowrap' }} {{ row.detail ? '' : 'border-b border-border-2' }} {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? (listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header) : stack_value }} {{ stack_cell }}">
+          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle {{ loop.index == title_index ? title_cell : 'whitespace-nowrap' ~ (listing ? ' md:[&_[data-table-stack]>span]:flex-nowrap md:[&_span]:whitespace-nowrap' : '') }} {{ row.detail ? '' : 'border-b border-border-2' }} {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? (listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header) : stack_value }} {{ stack_cell }}">
             {%- if loop.first and not listing %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
             {%- if column.row_header and row.depth is defined -%}
               {#- A TREE ROW: indented one step per level, its disclosure a plain

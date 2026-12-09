@@ -286,7 +286,8 @@
     : trigger_classes %}
   {%- if use_chips %}
   {#- `contents`: the chips flow in the picker's own row, one gap between every chip and the plus. #}
-  <span data-option-picker-chips-empty class="text-meta text-text-faint" {%- if chip_items is not empty %} hidden{% endif %}>{{ none_label }}</span>
+  {#- BAKERS-520: the empty value reads like a value, at body size and regular weight, faint. #}
+  <span data-option-picker-chips-empty class="text-body font-normal text-text-faint" {%- if chip_items is not empty %} hidden{% endif %}>{{ none_label }}</span>
   <span data-option-picker-chips class="contents" {%- if chip_items is empty %} hidden{% endif %}>
     {%- for item in chip_items %}
     {%- set markup = markups[item.value]|default(null) %}
@@ -338,7 +339,7 @@
     <span data-picker-part="value" class="min-w-0 truncate {{ mono ? 'font-mono' : '' }} {{ value_bound }}">{{ value_markup|default(first_value) }}</span>
     {%- if value_count > 1 %}<span data-picker-part="more" class="shrink-0 text-text-light">+{{ value_count - 1 }}</span>{% endif %}
     {%- elseif not has_value and not use_chips and (is_inline or is_facet or field_name is empty) %}
-    <span data-picker-part="value" class="min-w-0 truncate {{ is_facet ? 'text-text-light' : 'text-text-faint' }} {{ value_bound }}">{{ is_facet ? 'Any' : none_label }}</span>
+    <span data-picker-part="value" class="min-w-0 truncate font-normal {{ is_facet ? 'text-text-light' : 'text-text-faint' }} {{ value_bound }}">{{ is_facet ? 'Any' : none_label }}</span>
     {%- endif %}
     {% if is_facet %}<span class="flex flex-1 justify-end">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
     {% if use_chips %}<span data-picker-part="add" class="shrink-0" aria-hidden="true">{{ include('bb_theme:icon', { name: 'plus', size: 'sm' }, with_context = false) }}</span>{% elseif is_inline or (chevron|default(false) and not is_facet) %}<span data-picker-part="chevron" class="shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>{% endif %}
@@ -348,9 +349,10 @@
   {#- Saving and Saved float beside the field and take no room, so the row never
       jumps; a refusal stays in the flow, its reason has to be read.
       The last write, drawn by save-status at this field; the form's autosave behaviour
-      fills the same place with "Saving…" while a pick is in flight. -#}
+      fills the same place with "Saving…" while a pick is in flight. A refusal takes
+      its own line and wraps inside the value column (BAKERS-520). -#}
   {% set shown_state = save_state ?: (status ? (refused ? 'refused' : 'saved') : '') %}
-  <span id="{{ picker_id }}__status" data-picker-part="status" class="empty:hidden relative inline-flex align-middle {{ use_chips ? '' : '*:ml-inline' }} *:data-[state=saving]:absolute *:data-[state=saved]:absolute *:left-0 *:top-1/2 *:-translate-y-1/2 *:data-[state=refused]:translate-y-0 *:whitespace-nowrap">
+  <span id="{{ picker_id }}__status" data-picker-part="status" class="empty:hidden relative inline-flex align-middle {{ use_chips ? '' : '*:ml-inline' }} *:data-[state=saving]:absolute *:data-[state=saved]:absolute *:left-0 *:top-1/2 *:-translate-y-1/2 *:data-[state=refused]:translate-y-0 *:whitespace-nowrap *:data-[state=refused]:whitespace-normal has-data-[state=refused]:basis-full has-data-[state=refused]:min-w-0">
     {%- if shown_state %}{{ include('bb_theme:save-status', { state: shown_state }|merge(status ? { label: status } : {}), with_context = false) }}{% endif -%}
   </span>
   {%- endif %}

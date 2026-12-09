@@ -152,9 +152,9 @@ props:
       default: false
       title: Plain list entry
       description: >-
-        A comment list entry as the design draws it: no kind rail, the avatar at
-        the top, the kind as an outlined badge and the time right after the
-        author. Other feeds keep the railed entry.
+        A comment list entry as the design draws it: no kind rail and no role
+        chip, the avatar at the top, the kind as an outline badge and the time
+        right after the author. Other feeds keep the railed entry.
     url:
       type: string
       title: Entry URL

@@ -1,18 +1,24 @@
 (
   $fields := $;
+  /* BAKERS-520: one faint meta line "Latest <kind> · <author> · <age>" beside an
+     underlined "Open full"; the age is the created field's display companion. */
+  $age := $fields.created_formatted ? $fields.created_formatted : $fields.created;
   [
     {
       "component": "bb_theme:zone",
       "props": {
         "inset": "none",
         "gap": "sm",
-        "direction": "row",
-        "columns": 1
+        "columns": 1,
+        "description": $join(["Latest " & $fields.type, $fields.author_name, $age][$], " · ")
       },
       "slots": {
-        "heading": "Latest",
-        "content": [{ "component": "bb_theme:text", "props": { "as": "span", "size": "meta", "tone": "faint", "text": $fields.type } }, { "component": "bb_theme:text", "props": { "as": "span", "size": "meta", "tone": "faint", "text": $fields.author_name } }, { "component": "bb_theme:text", "props": { "as": "span", "size": "meta", "tone": "faint", "text": $fields.created } }],
-        "actions": { "component": "bb_theme:text", "props": { "as": "span", "size": "meta", "tone": "default", "text": "Open full", "href": $fields.comment_links } }
+        "actions": {
+          "component": "bb_theme:link-group",
+          "props": {
+            "links": [{ "url": $fields.comment_links[0].url, "title": "Open full", "target": "_self", "kind": "doc" }]
+          }
+        }
       }
     },
     {

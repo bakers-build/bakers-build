@@ -69,8 +69,8 @@ props:
       type: string
       title: Trigger label
       description: >-
-        When set, the trigger is a labelled button with a trailing chevron (e.g.
-        "Newest first") instead of the "…" icon button.
+        When set, the trigger is a borderless text trigger with a trailing
+        chevron (e.g. "Newest first") instead of the "…" icon button.
   additionalProperties: false
 thirdPartySettings:
   sdcStorybook:

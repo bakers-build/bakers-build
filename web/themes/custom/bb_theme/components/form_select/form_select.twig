@@ -11,10 +11,14 @@
    `max-w-full` + `min-w-0` are the point: a native select sizes itself to its
    longest option, and in a narrow column that pushed the document sideways.
 
-   `size: lg` is the 44 px sort select of the ticket list bar (BAKERS-520). #}
+   `size: lg` is the 44 px sort select of the ticket list bar (BAKERS-520): the
+   native arrow is replaced by a 16 px chevron icon over the right padding. It
+   stays a real <select>, so it works without JavaScript and keeps the platform
+   picker; the icon ignores the pointer, so a click on it opens the select. #}
 {% set lg = size|default("default") == "lg" %}
+{%- if lg %}<span class="relative block w-full min-w-0 max-w-full">{% endif %}
 <select{{ (attributes ?: create_attribute()).addClass([
-    'w-full', 'min-w-0', 'max-w-full', lg ? 'h-11' : 'h-[38px]', 'max-md:min-h-touch', 'px-[11px]', 'bg-surface', 'border', 'border-control-border',
+    'w-full', 'min-w-0', 'max-w-full', lg ? 'h-11' : 'h-[38px]', 'max-md:min-h-touch', lg ? 'appearance-none pl-3.5 pr-10' : 'px-[11px]', 'bg-surface', 'border', 'border-control-border',
     lg ? 'rounded-md' : 'rounded-sm', 'text-text', lg ? 'text-15' : 'text-body', 'truncate', 'focus:border-primary',
     'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring',
   ]) }}
@@ -35,3 +39,4 @@
     {%- endif %}
   {%- endfor %}
 </select>
+{%- if lg %}<span class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-text" aria-hidden="true">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'md' }, with_context = false) }}</span></span>{% endif %}
