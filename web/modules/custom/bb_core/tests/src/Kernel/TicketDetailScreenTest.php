@@ -1482,7 +1482,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The screen leads its tab row with Overview, then Comments and Runs.
+   * The screen leads its tab row with Overview, then Testing, Comments, Runs.
    *
    * Measured on the render path rather than on the handler list: the row is
    * drawn by `local_tasks_block` from whatever the local-task manager answers
@@ -1492,11 +1492,12 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertSame(
       [
         'entity.bb_ticket.canonical',
+        'view.ticket_testing.testing',
         'view.ticket_comments.comments',
         'view.ticket_runs.runs',
       ],
       $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]),
-      'The ticket screen leads with Overview, then Comments and Runs.',
+      'The ticket screen leads with Overview, then Testing, Comments and Runs.',
     );
   }
 
@@ -2441,6 +2442,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       // Runs and documents are these views.
       'views.view.ticket_runs' => $recipe,
       'views.view.ticket_comments' => $recipe,
+      'views.view.ticket_testing' => $recipe,
       // Sub-tickets and deployments are the ticket_relations view.
       'core.entity_view_mode.bb_ticket.list_item_compact' => $module . '/config/optional',
       'core.entity_view_display.bb_ticket.bb_ticket.list_item_compact' => $recipe,
