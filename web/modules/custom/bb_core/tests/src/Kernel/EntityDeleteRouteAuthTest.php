@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Web delete routes accept a browser session only, never a bearer token.
  *
- * Basic auth and OAuth2 are non-global providers, so a route that does not
- * list them in `_auth` rejects such a request with 403.
+ * Basic auth is a non-global provider, so a route that does not list it in
+ * `_auth` rejects such a request with 403. OAuth2 is global: only a route
+ * whose `_auth` leaves it out refuses a bearer.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -27,6 +30,7 @@ final class EntityDeleteRouteAuthTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'link', 'text', 'filter', 'views', 'bb_core',
+    'serialization', 'path_alias', 'consumers', 'simple_oauth',
   ];
 
   /**
@@ -49,6 +53,29 @@ final class EntityDeleteRouteAuthTest extends KernelTestBase {
     self::assertContains('bb_term', $checked);
     self::assertContains('bb_invite', $checked);
     self::assertContains('bb_project', $checked);
+  }
+
+  /**
+   * The machine delete and disable forms refuse a bearer token.
+   *
+   * Core's authentication subscriber answers 403 when the request's provider
+   * does not apply to the route.
+   */
+  public function testMachineRemovalRoutesRefuseBearer(): void {
+    $this->container->get('router.builder')->rebuild();
+    $routes = $this->container->get('router.route_provider');
+    $authentication = $this->container->get('authentication');
+    foreach (['delete' => 'entity.bb_machine.delete_form', 'disable' => 'entity.bb_machine.disable_form'] as $operation => $name) {
+      $route = $routes->getRouteByName($name);
+      $bearer = Request::create("/user/2/machine/1/$operation");
+      $bearer->headers->set('Authorization', 'Bearer token');
+      $bearer->attributes->set(RouteObjectInterface::ROUTE_OBJECT, $route);
+      self::assertFalse($authentication->appliesToRoutedRequest($bearer, TRUE), "$operation refuses a bearer");
+      $cookie = Request::create("/user/2/machine/1/$operation");
+      $cookie->cookies->set($this->container->get('session_configuration')->getOptions($cookie)['name'], 'session');
+      $cookie->attributes->set(RouteObjectInterface::ROUTE_OBJECT, $route);
+      self::assertTrue($authentication->appliesToRoutedRequest($cookie, TRUE), "$operation accepts the session cookie");
+    }
   }
 
 }
