@@ -455,7 +455,7 @@ final class TicketsViewConfigTest extends KernelTestBase {
       self::assertFalse((bool) reset($hidden)['exposed']);
 
       $expected_processors = [
-        'assignee' => ['uid_to_username_callback'],
+        'assignee' => ['bb_user_label'],
         'owner' => ['uid_to_username_callback'],
         'group' => ['translate_entity'],
         'label' => ['translate_entity'],

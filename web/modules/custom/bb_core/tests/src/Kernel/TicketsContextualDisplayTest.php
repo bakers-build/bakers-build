@@ -292,25 +292,53 @@ final class TicketsContextualDisplayTest extends KernelTestBase {
       'team_tickets' => [(string) $this->teamA->id()],
       default => [],
     };
-    $assignee = $this->executeDisplay($display, $arguments)->filter['facets_assignee_user_id'];
-    self::assertInstanceOf(FacetsFilter::class, $assignee);
-    $unassigned = NULL;
-    foreach ($assignee->facet_results as $result) {
-      if ((string) $result->getDisplayValue() === 'Unassigned') {
-        $unassigned = $result;
-      }
-    }
-    self::assertNotNull($unassigned, 'The Assignee filter offers Unassigned.');
-    // The value the picker submits for the missing row, as contrib builds it.
-    $none = '!(' . implode(',', $unassigned->getMissingFilters()) . ')';
+    [$none, $count] = $this->unassigned($display, $arguments, []);
 
     $rows = $this->ticketIds($display, $arguments, ['assignee' => [$none]]);
     self::assertSame([$a], $rows);
-    self::assertCount($unassigned->getCount(), $rows, 'The count equals the rows.');
+    self::assertCount($count, $rows, 'The count equals the rows.');
     $either = ['assignee' => [$none, (string) $this->reader->id()]];
     self::assertSame([$a, $review], $this->ticketIds($display, $arguments, $either));
     self::assertSame([$a], $this->ticketIds($display, $arguments, ['assignee' => [$none], 'state' => [$state]]));
     self::assertSame([], $this->ticketIds($display, $arguments, ['assignee' => [$none], 'state' => ['review']]));
+
+    // Where every listed ticket is unassigned, the row still selects them.
+    [$only] = $this->unassigned($display, $arguments, ['state' => [$state]]);
+    self::assertSame([$a], $this->ticketIds($display, $arguments, ['assignee' => [$only], 'state' => [$state]]));
+
+    // Unassigned and a person can be picked together.
+    self::assertSame(1, preg_match('#<input type="checkbox" name="assignee\[\]"#', $this->rendered($display, $arguments)), 'The Assignee filter is multi-select.');
+    // The chip names the choice, not the value it submits.
+    $chip = $this->rendered($display, $arguments, ['assignee' => [$none]]);
+    self::assertTrue(str_contains($chip, '<span data-part="values">Unassigned</span>'), 'The chip reads Unassigned.');
+    self::assertFalse(str_contains($chip, '<span data-part="values">!'), 'The chip shows no raw value.');
+  }
+
+  /**
+   * The value the Unassigned row submits, as contrib builds it, and its count.
+   *
+   * @param string $display
+   *   The display id.
+   * @param array<int, string> $arguments
+   *   The route-owned contextual argument.
+   * @param array<string, mixed> $input
+   *   The other exposed filters.
+   *
+   * @return array{string, int}
+   *   The submitted value and the row's count.
+   */
+  private function unassigned(string $display, array $arguments, array $input): array {
+    $assignee = $this->executeDisplay($display, $arguments, $input)->filter['facets_assignee_user_id'];
+    self::assertInstanceOf(FacetsFilter::class, $assignee);
+    foreach ($assignee->facet_results as $result) {
+      if ((string) $result->getDisplayValue() === 'Unassigned') {
+        // FacetsFilter::getExposedOptionValue().
+        $filters = $result->getMissingFilters();
+        $value = $filters === [] ? (string) $result->getRawValue() : '!(' . implode(',', $filters) . ')';
+        return [$value, (int) $result->getCount()];
+      }
+    }
+    self::fail('The Assignee filter offers no Unassigned row.');
   }
 
   /**
