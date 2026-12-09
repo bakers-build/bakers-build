@@ -8,6 +8,7 @@ use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\bb_core\Field\MachineAvailabilityItemList;
 use Drupal\bb_core\Field\MachineLastRunItemList;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\entity\EntityPermissionProvider;
@@ -19,6 +20,7 @@ use Drupal\user\EntityOwnerInterface;
 use Drupal\user\EntityOwnerTrait;
 use Drupal\views\EntityViewsData;
 use Drupal\bb_core\Form\BbEntityDetailCardForm;
+use Drupal\bb_core\Form\BbMachineDisableForm;
 use Drupal\bb_core\Form\BbMachineForm;
 use Drupal\bb_core\Form\BbRestartRunsForm;
 
@@ -52,6 +54,7 @@ use Drupal\bb_core\Form\BbRestartRunsForm;
       'settings' => BbMachineForm::class,
       'delete' => BbContentEntityDeleteForm::class,
       'restart' => BbRestartRunsForm::class,
+      'disable' => BbMachineDisableForm::class,
     ],
     // The canonical route pins the `full` entity view whose Display Builder
     // tree composes the Overview and its cards.
@@ -64,6 +67,7 @@ use Drupal\bb_core\Form\BbRestartRunsForm;
   links: [
     'canonical' => '/user/{user}/machine/{bb_machine}',
     'delete-form' => '/user/{user}/machine/{bb_machine}/delete',
+    'disable-form' => '/user/{user}/machine/{bb_machine}/disable',
   ],
   admin_permission: 'administer bakers',
   base_table: 'bb_machine',
@@ -129,6 +133,13 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setLabel(new TranslatableMarkup('Last run'))
       ->setComputed(TRUE)
       ->setClass(MachineLastRunItemList::class)
+      ->setInternal(TRUE);
+    // The listing row's badge once the owner disabled every runner.
+    $fields['availability'] = BaseFieldDefinition::create('list_string')
+      ->setLabel(new TranslatableMarkup('Availability'))
+      ->setSetting('allowed_values', ['disabled' => 'Disabled'])
+      ->setComputed(TRUE)
+      ->setClass(MachineAvailabilityItemList::class)
       ->setInternal(TRUE);
 
     return $fields;

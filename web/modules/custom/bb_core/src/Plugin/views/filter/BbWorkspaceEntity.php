@@ -12,13 +12,15 @@ use Drupal\views\Plugin\views\filter\InOperator;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Filters by project, offering only the viewable projects of one workspace.
+ * Filters by an entity, offering only the viewable ones of one workspace.
  *
  * The workspace is the View's first argument (its slug), so a select never
- * lists another workspace's projects, and InOperator refuses any other id.
+ * lists another workspace's entities, and InOperator refuses any other id.
+ * The views data names the entity type (`target_entity_type`) and the field
+ * path to its workspace (`workspace_field`).
  */
-#[ViewsFilter('bb_workspace_project')]
-final class BbWorkspaceProject extends InOperator {
+#[ViewsFilter('bb_workspace_entity')]
+final class BbWorkspaceEntity extends InOperator {
 
   /**
    * The entity type manager.
@@ -52,14 +54,14 @@ final class BbWorkspaceProject extends InOperator {
     if (!$workspace instanceof BbWorkspaceInterface) {
       return $this->valueOptions;
     }
-    $storage = $this->entityTypeManager->getStorage('bb_project');
+    $storage = $this->entityTypeManager->getStorage($this->definition['target_entity_type']);
     $ids = $storage->getQuery()
       ->accessCheck(TRUE)
-      ->condition('group_id.entity:bb_group.workspace_id', $workspace->id())
+      ->condition($this->definition['workspace_field'] ?? 'workspace_id', $workspace->id())
       ->sort('name')
       ->execute();
-    foreach ($storage->loadMultiple($ids) as $id => $project) {
-      $this->valueOptions[$id] = (string) $project->label();
+    foreach ($storage->loadMultiple($ids) as $id => $entity) {
+      $this->valueOptions[$id] = (string) $entity->label();
     }
     return $this->valueOptions;
   }

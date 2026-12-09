@@ -561,8 +561,20 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
         `rejected: project ${block(slot)}.${key} = ${JSON.stringify(value)} (not in ${block(slot)}.allow)`,
       ),
     );
-  const warning = runtimeSandboxWarning(config.runtime?.id);
+  const runtime = config.runtime;
+  const warning = runtimeSandboxWarning(runtime?.id, !!runtime?.preflight);
   if (warning) console.warn(`warning: ${warning}`);
+  const checked = runtime && (await runtime.preflight?.());
+  if (checked) {
+    console.log(
+      hideEnvValues(
+        checked.ok
+          ? `runtime ${runtime.id}: ok`
+          : `runtime unavailable: ${runtime.id}: ${checked.cause} — ${checked.fix}`,
+      ),
+    );
+    if (!checked.ok) process.exitCode = 1;
+  }
   for (const agent of deps.agents ?? (await selectAgents(config))) {
     const [failure] = await sandboxFailures([agent]);
     console.log(
@@ -1404,7 +1416,10 @@ async function cmdStartBody(
   if (!(await ensureAuthenticated(config, logger))) return;
   // The loop withholds claims while this fails; say so before it starts.
   // Best-effort: an agent config the loop cannot load fails there, as before.
-  const warning = runtimeSandboxWarning(config.runtime?.id);
+  const warning = runtimeSandboxWarning(
+    config.runtime?.id,
+    !!config.runtime?.preflight,
+  );
   if (warning) console.warn(`warning: ${warning}`);
   try {
     for (const line of await sandboxFailures(

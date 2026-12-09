@@ -16,9 +16,13 @@ export interface SandboxHost {
   run(cmd: string, args: string[]): Promise<{ ok: boolean; stderr: string }>;
 }
 
-export function runtimeSandboxWarning(runtime = 'host'): string | undefined {
+export function runtimeSandboxWarning(
+  runtime = 'host',
+  /** The runtime declares its own preflight. */
+  checked = false,
+): string | undefined {
   // runtime-docker probes its agent with a run's mounts before the first launch.
-  if (runtime === 'host' || runtime === 'docker') return;
+  if (checked || runtime === 'host' || runtime === 'docker') return;
   return `Sandbox preflight checks the host only; runtime ${runtime} is not checked. Sandbox tools and namespace support must be available inside the runtime; permissions remain unchanged.`;
 }
 

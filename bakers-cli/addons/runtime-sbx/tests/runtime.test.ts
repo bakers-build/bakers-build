@@ -13,8 +13,12 @@ import type {
   RuntimeLaunch,
   RuntimeRun,
 } from '@bakers-build/conductor/contract';
-import { createRunClone, loadRunClone } from '@bakers-build/core';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import {
+  createRunClone,
+  isDispatchBlocked,
+  loadRunClone,
+} from '@bakers-build/core';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { type SbxDeps, sbxRuntime } from '../src/backend.js';
 
 const TOKEN = 'run-token-0123456789';
@@ -32,6 +36,9 @@ let calls: Array<{
   input?: string;
 }>;
 let sandboxes: Set<string>;
+let failCreate: boolean;
+let failCleanup: boolean;
+let warnings: unknown[][];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'bb-runtime-sbx-'));
@@ -58,6 +65,9 @@ beforeEach(() => {
   git(root, 'clone', '-q', '--bare', parent, daemon);
   calls = [];
   sandboxes = new Set();
+  failCreate = false;
+  failCleanup = false;
+  warnings = [];
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -65,6 +75,10 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...opts });
   if (file === 'git') return { stdout: `${daemon}\n` };
   if (args[0] === 'ls') return { stdout: [...sandboxes].join('\n') };
+  if (args[0] === 'create' && failCreate)
+    throw new Error('sbx create failed: error: unknown agent');
+  if (failCleanup && ['mcp', 'secret'].includes(args[0] as string))
+    throw new Error(`sbx ${args[0]} failed: needs --force`);
   if (args[0] === 'create')
     sandboxes.add(args[args.indexOf('--name') + 1] as string);
   if (args[0] === 'rm') sandboxes.delete(args.at(-1) as string);
@@ -76,9 +90,16 @@ const runtime = (options = {}) =>
     { allowHosts: ['ftp.drupal.org', 'registry.npmjs.org'], ...options },
     {
       exec,
-      logger: { debug() {}, info() {}, warn() {}, error() {} },
+      logger: {
+        debug() {},
+        info() {},
+        warn: (...args: unknown[]) => {
+          warnings.push(args);
+        },
+        error() {},
+      },
       cachePath: join(root, 'cache'),
-      bootstrap: '#!/bin/sh\necho install ddev\n',
+      cliRoot: join(root, 'cli'),
     },
   );
 
@@ -134,21 +155,24 @@ it('creates one sandbox per ticket and reuses it for the next run', async () => 
   const first = await start(rt, 'run-1');
   await start(rt, 'run-2');
   expect(sbx('create')).toHaveLength(1);
-  expect(sbx('create')[0]?.args).toEqual(
-    expect.arrayContaining([
-      '--clone',
-      '--name',
-      expect.stringMatching(/-bb-7$/),
-      'claude',
-      parent,
-    ]),
-  );
-  // The claude kit, cloning the parent checkout.
-  expect(sbx('create')[0]?.args.slice(-3, -1)).toEqual(['claude', parent]);
-  // The run home lives in the ticket's directory, which the sandbox mounts.
-  expect(sbx('create')[0]?.args.at(-1)).toBe(
+  const name = [...sandboxes][0] as string;
+  expect(name).toMatch(/-bb-7$/);
+  // sbx 0.51: `--static-mcp` takes a value; bare, it swallowed `--name`.
+  expect(sbx('create')[0]?.args).toEqual([
+    'create',
+    '--clone',
+    '--static-mcp',
+    'none',
+    '--name',
+    name,
+    // The claude kit, cloning the parent checkout.
+    'claude',
+    parent,
+    // The run home lives in the ticket's directory, which the sandbox mounts.
     join(first.prepared?.homePath as string, '../..'),
-  );
+    // The launch command runs the host CLI build (claude-trust.mjs).
+    `${join(root, 'cli')}:ro`,
+  ]);
   // A fresh runtime (a conductor restart) also reuses it.
   await start(runtime(), 'run-3');
   expect(sbx('create')).toHaveLength(1);
@@ -164,26 +188,83 @@ it('removes the sandbox and its ticket files when the ticket is removed', async 
   expect(rt.hostCommand?.(workspace, 'up')).toBeUndefined();
 });
 
-it('bootstraps a new sandbox once, as root, and allows the configured hosts', async () => {
+it('sets nothing up inside the sandbox and allows the configured hosts', async () => {
   const rt = runtime();
   await start(rt, 'run-1');
   await start(rt, 'run-2');
   const name = [...sandboxes][0] as string;
-  const bootstraps = calls.filter((c) => c.input?.includes('install ddev'));
-  expect(bootstraps).toHaveLength(1);
-  expect(bootstraps[0]?.args).toEqual([
-    'exec',
-    '-i',
-    '-u',
-    'root',
-    name,
-    'sh',
-    '-s',
-  ]);
+  // The image or the project's own provisioning brings the tools: no root exec, no DDEV.
+  expect(sbx('exec').map((c) => c.args)).not.toContainEqual(
+    expect.arrayContaining(['root']),
+  );
+  expect(JSON.stringify(calls)).not.toContain('ddev');
   expect(sbx('policy').map((c) => c.args)).toEqual([
     ['policy', 'allow', 'network', '--sandbox', name, 'ftp.drupal.org'],
     ['policy', 'allow', 'network', '--sandbox', name, 'registry.npmjs.org'],
   ]);
+});
+
+it('creates the sandbox from the configured image', async () => {
+  await start(runtime({ image: 'ghcr.io/acme/sbx:1' }), 'run-1');
+  const args = sbx('create')[0]?.args as string[];
+  expect(args.slice(args.indexOf('-t'), args.indexOf('claude'))).toEqual([
+    '-t',
+    'ghcr.io/acme/sbx:1',
+  ]);
+});
+
+it('adds the configured kits after the image, in listed order', async () => {
+  await start(
+    runtime({
+      image: 'ghcr.io/acme/sbx:1',
+      kits: ['docker.io/sbx/playwright', '/srv/kits/ddev'],
+    }),
+    'run-1',
+  );
+  const args = sbx('create')[0]?.args as string[];
+  expect(args.slice(args.indexOf('-t'), args.indexOf('claude'))).toEqual([
+    '-t',
+    'ghcr.io/acme/sbx:1',
+    '--kit',
+    'docker.io/sbx/playwright',
+    '--kit',
+    '/srv/kits/ddev',
+  ]);
+});
+
+it('passes each kit argument as name=value after the kits', async () => {
+  await start(
+    runtime({
+      kits: ['docker.io/sbx/playwright'],
+      kitArgs: { version: '1.61', mode: 'ci' },
+    }),
+    'run-1',
+  );
+  const args = sbx('create')[0]?.args as string[];
+  expect(args.slice(args.indexOf('--kit'), args.indexOf('claude'))).toEqual([
+    '--kit',
+    'docker.io/sbx/playwright',
+    '--kit-arg',
+    'version=1.61',
+    '--kit-arg',
+    'mode=ci',
+  ]);
+});
+
+it('holds the ticket for five minutes when the sandbox cannot be created', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    failCreate = true;
+    const err = await start(runtime(), 'run-1').catch((e: unknown) => e);
+    expect(isDispatchBlocked(err)).toBe(true);
+    expect((err as Error).message).toContain('unknown agent');
+    if (!isDispatchBlocked(err)) return;
+    expect(await err.recheck()).toBe(false);
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    expect(await err.recheck()).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('runs provisioning commands inside the ticket sandbox, arguments forwarded', async () => {
@@ -198,13 +279,30 @@ it('runs provisioning commands inside the ticket sandbox, arguments forwarded', 
   expect(rt.hostCommand?.(join(root, 'other'), 'up')).toBeUndefined();
 });
 
-it('hands the run clone the sandbox remote and the ticket branch to the sandbox', async () => {
-  await start(runtime(), 'run-1');
+it('hands the run clone the sandbox remote and lets the sandbox fetch the ticket branch', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
   const record = loadRunClone(workspace);
   expect(record?.sandboxRemote).toBe(daemon);
-  expect(git(daemon, 'rev-parse', 'refs/bakers/sync/head')).toBe(
+  expect(record?.sandboxSyncRef).toBe(`refs/bakers/sync/${name}`);
+  // Nothing is pushed into the sandbox's Git daemon, which refuses pushes.
+  expect(() =>
+    git(daemon, 'rev-parse', '--verify', '-q', 'refs/bakers/sync/head'),
+  ).toThrow();
+  // The parent offers the tip; the sandbox fetches it from its read-only origin.
+  expect(git(parent, 'rev-parse', `refs/bakers/sync/${name}`)).toBe(
     record?.expected,
   );
+  const sync = sbx('exec')[0]?.args as string[];
+  expect(sync.join(' ')).toContain(
+    'fetch -q --no-tags origin "+$4:refs/bakers/sync/head"',
+  );
+  expect(sync.at(-1)).toBe(`refs/bakers/sync/${name}`);
+  await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
+  expect(() =>
+    git(parent, 'rev-parse', '--verify', '-q', `refs/bakers/sync/${name}`),
+  ).toThrow();
 });
 
 it('registers the tool server per run through the gateway and keeps the run token out', async () => {
@@ -212,6 +310,7 @@ it('registers the tool server per run through the gateway and keeps the run toke
   const { url, wrapped } = await start(rt, 'run-1');
   expect(url).toBe('http://mcp-gateway.docker.internal/mcp');
   const server = sbx('mcp')[0]?.args[2] as string;
+  const name = [...sandboxes][0] as string;
   expect(sbx('mcp').map((c) => c.args)).toEqual([
     [
       'mcp',
@@ -224,7 +323,7 @@ it('registers the tool server per run through the gateway and keeps the run toke
       '--header',
       'Authorization: Bearer ${token}',
     ],
-    ['mcp', 'load'],
+    ['mcp', 'load', server, '--sandbox', name],
   ]);
   expect(sbx('secret')).toEqual([
     {
@@ -240,11 +339,22 @@ it('registers the tool server per run through the gateway and keeps the run toke
   );
 
   calls = [];
-  await rt.cleanup({ uuid: 'run-1', id: 1 });
-  expect(calls.map((c) => c.args)).toEqual([
-    ['mcp', 'rm', server],
-    ['secret', 'rm', `mcp:${server}:token`],
-  ]);
+  await rt.cleanup(runOf('run-1'));
+  // The running gateway keeps a removed server loaded, so it is unloaded first.
+  const cleanup = [
+    ['mcp', 'unload', server, '--sandbox', name],
+    ['mcp', 'rm', '--force', server],
+    ['secret', 'rm', '--force', `mcp:${server}:token`],
+  ];
+  expect(calls.map((c) => c.args)).toEqual(cleanup);
+
+  // A failing call is logged, and the rest still runs.
+  calls = [];
+  failCleanup = true;
+  await rt.cleanup(runOf('run-1'));
+  expect(calls.map((c) => c.args)).toEqual(cleanup);
+  expect(warnings).toHaveLength(3);
+  expect(JSON.stringify(warnings[0])).toContain('needs --force');
 });
 
 it('passes the model credential by name into the agent exec only', async () => {
