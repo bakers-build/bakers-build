@@ -14,6 +14,7 @@ const comment = (
   created: string,
   body: string,
   internal = 1,
+  status?: boolean,
 ) => ({
   type: 'bb_comment--bb_comment',
   id,
@@ -22,6 +23,7 @@ const comment = (
     created,
     body: { value: body },
     drupal_internal__id: internal,
+    ...(status === undefined ? {} : { status }),
   },
 });
 
@@ -56,10 +58,10 @@ const addon = (name: string, slot: string): TicketAddon => ({
   slots: [{ slot, weight: 0 }],
 });
 
-const bodyOf = async (
+const open = async (
   comments: ReturnType<typeof comment>[],
   addons: TicketAddon[] = [],
-): Promise<string> => {
+) => {
   const context: ScreenContext = {
     sessionGeneration: 1,
     requestDraw: vi.fn(),
@@ -81,6 +83,14 @@ const bodyOf = async (
   const screen = new TicketTestingScreen();
   screen.enter(context);
   await new Promise((resolve) => setTimeout(resolve, 0));
+  return { screen, context };
+};
+
+const bodyOf = async (
+  comments: ReturnType<typeof comment>[],
+  addons: TicketAddon[] = [],
+): Promise<string> => {
+  const { screen, context } = await open(comments, addons);
   return renderTree(screen.present(context).body).join('\n');
 };
 
@@ -149,5 +159,59 @@ describe('TicketTestingScreen', () => {
     );
     expect(text).toContain('Send tester');
     expect(text).not.toContain('Send ports');
+  });
+
+  it('skips an unpublished instruction', async () => {
+    const text = await bodyOf([
+      comment(
+        'a',
+        'testing_instruction',
+        '2026-01-01T00:00:00+00:00',
+        'published steps',
+        1,
+        true,
+      ),
+      comment(
+        'b',
+        'testing_instruction',
+        '2026-02-01T00:00:00+00:00',
+        'draft steps',
+        2,
+        false,
+      ),
+    ]);
+    expect(text).toContain('published steps');
+    expect(text).not.toContain('draft steps');
+  });
+
+  it('the higher drupal_internal__id wins a created tie', async () => {
+    const at = '2026-01-01T00:00:00+00:00';
+    const text = await bodyOf([
+      comment('a', 'testing_instruction', at, 'lower id', 1),
+      comment('b', 'testing_instruction', at, 'higher id', 2),
+    ]);
+    expect(text).toContain('higher id');
+    expect(text).not.toContain('lower id');
+  });
+
+  it('a opens the add-ons, and the footer says so, only with card content', async () => {
+    const withCard = await open(
+      [],
+      [addon('tester', 'TICKET_TESTING_SIDEBAR')],
+    );
+    expect(withCard.screen.commandForInput('a')).toBe('open-addons');
+    expect(withCard.screen.actionForInput('a', withCard.context)).toEqual({
+      type: 'navigate',
+      routeId: 'ticket.addons',
+      params: { ticketId: 'ticket-1' },
+    });
+    expect(
+      JSON.stringify(withCard.screen.present(withCard.context).actions),
+    ).toContain('detail-addons');
+    const without = await open([], [addon('ports', 'TICKET_OVERVIEW_SIDEBAR')]);
+    expect(without.screen.commandForInput('a')).toBeUndefined();
+    expect(
+      JSON.stringify(without.screen.present(without.context).actions),
+    ).not.toContain('detail-addons');
   });
 });

@@ -8,9 +8,12 @@ import { textNode } from '../../../lib/vnode.js';
 import type { RouteMetadata } from '../../../Routing/route.js';
 import { AsyncScreen } from '../../../Screen/async-screen.js';
 import type { FullScreenChrome } from '../../../Screen/full-screen.js';
-import type { ScreenContext } from '../../../Screen/screen.js';
+import type { ScreenAction, ScreenContext } from '../../../Screen/screen.js';
 import type { TicketDetailDocument } from '../../../types.js';
-import { addonsCard } from '../Component/ticket-content/index.js';
+import {
+  addonsCard,
+  hasAddonsMessages,
+} from '../Component/ticket-content/index.js';
 import {
   commentItems,
   ticketHeaderTree,
@@ -106,11 +109,40 @@ export class TicketTestingScreen extends AsyncScreen<TicketDetailDocument> {
     return ['Loading testing…'];
   }
 
-  /** Comments come newest first, so the first match is the newest. */
+  /** Comments come newest first, so the first published match is the newest. */
   private instruction(document: TicketDetailDocument) {
-    return commentItems(document).find(
-      (item) => item.type === 'testing_instruction',
+    // The API also returns the author's own unpublished comments.
+    const drafts = new Set(
+      (document.included ?? [])
+        .filter((resource) => resource.attributes?.status === false)
+        .map((resource) => resource.id),
     );
+    return commentItems(document).find(
+      (item) => item.type === 'testing_instruction' && !drafts.has(item.id),
+    );
+  }
+
+  private hasCard(): boolean {
+    return (
+      !!this.addons && hasAddonsMessages(this.addons, 'TICKET_TESTING_SIDEBAR')
+    );
+  }
+  commandForInput(input: string): string | undefined {
+    return input === 'a' && this.state === 'ready' && this.hasCard()
+      ? 'open-addons'
+      : undefined;
+  }
+  actionForInput(
+    input: string,
+    context: ScreenContext,
+  ): ScreenAction | undefined {
+    return this.commandForInput(input) === 'open-addons'
+      ? {
+          type: 'navigate',
+          routeId: 'ticket.addons',
+          params: { ticketId: context.params?.ticketId ?? '' },
+        }
+      : undefined;
   }
 
   protected renderReady(
@@ -144,7 +176,6 @@ export class TicketTestingScreen extends AsyncScreen<TicketDetailDocument> {
         ? MarkdownLines({
             id: 'ticket-testing-body',
             lines: item.bodyLines,
-            width: 'auto',
           })
         : textNode({ id: 'ticket-testing-empty', content: EMPTY }),
       ...(card ? [card] : []),
@@ -162,7 +193,14 @@ export class TicketTestingScreen extends AsyncScreen<TicketDetailDocument> {
     };
   }
   protected actions(): readonly ActionItem[] {
-    return this.document ? [actionItem('detail-tab', 'Tab', 'section')] : [];
+    return this.document
+      ? [
+          actionItem('detail-tab', 'Tab', 'section'),
+          ...(this.hasCard()
+            ? [actionItem('detail-addons', 'a', 'addons')]
+            : []),
+        ]
+      : [];
   }
   // The pipe already prints every comment; this tab adds nothing to it.
   renderNonInteractive(context: ScreenContext): string[] {
