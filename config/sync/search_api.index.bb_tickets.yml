@@ -75,6 +75,14 @@ field_settings:
     dependencies:
       module:
         - bb_core
+  description:
+    label: Description
+    datasource_id: 'entity:bb_ticket'
+    property_path: description
+    type: text
+    dependencies:
+      module:
+        - bb_core
   deployment_identifiers:
     label: 'Deployment identifiers'
     property_path: deployment_identifiers
