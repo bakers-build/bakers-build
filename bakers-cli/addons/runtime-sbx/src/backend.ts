@@ -62,6 +62,8 @@ interface TicketState {
   checkout: string;
   remote: string;
   mounts: string[];
+  /** The sbx workload it was created with; absent for sandboxes made before workloads varied (claude). */
+  workload?: string;
 }
 
 // The gateway URL inside a `--static-mcp` sandbox (`MCP_GATEWAY_URL`, confirmed with sbx 0.51).
@@ -214,7 +216,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     ).stdout.trim();
     if (!remote)
       throw new Error(`runtime-sbx: sbx registered no Git remote for ${name}`);
-    const state = { name, worktreePath: ws, checkout, remote, mounts };
+    const state = { name, worktreePath: ws, checkout, remote, mounts, workload };
     writeFileSync(stateFile(name), JSON.stringify(state), { mode: 0o600 });
     return state;
   };
@@ -311,6 +313,15 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         );
       const state = await ready.get(name);
       if (!state) throw new Error(`runtime-sbx: sandbox ${name} is not ready`);
+      const created = state.workload ?? 'claude';
+      if (created !== agent.workload) {
+        // sbx picks the workload only at create; removing the sandbox would lose its state.
+        const until = Date.now() + HOLD_MS;
+        throw new DispatchBlocked(
+          `runtime-sbx: sandbox ${name} runs the ${created} workload, this run needs ${agent.workload}; remove it with \`sbx rm ${name}\` to recreate it`,
+          () => Date.now() >= until,
+        );
+      }
       await syncBranch(state, launch.workspacePath);
       const token = launch.env.BAKERS_CONDUCTOR_TOKEN;
       if (tools && token) {

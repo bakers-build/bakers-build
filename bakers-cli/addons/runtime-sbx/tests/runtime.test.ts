@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -412,6 +413,40 @@ it('holds a codex run without an API key, naming both keys', async () => {
   expect(isDispatchBlocked(err)).toBe(true);
   expect((err as Error).message).toMatch(/CODEX_API_KEY or OPENAI_API_KEY/);
   expect(sbx('create')).toHaveLength(0);
+});
+
+it('holds a ticket whose sandbox runs another workload, naming sbx rm', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  const err = await start(rt, 'run-2', 'codex', codex()).catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain(
+    `runs the claude workload, this run needs codex; remove it with \`sbx rm ${name}\``,
+  );
+  expect(sbx('create')).toHaveLength(1);
+  expect(sbx('rm')).toHaveLength(0);
+  // The sandbox stays usable for its own agent.
+  await start(rt, 'run-3');
+  expect(sbx('create')).toHaveLength(1);
+});
+
+it('treats a recorded sandbox without a workload as claude', async () => {
+  await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const file = join(root, 'cache', `${name}.json`);
+  const { workload, ...legacy } = JSON.parse(readFileSync(file, 'utf8'));
+  expect(workload).toBe('claude');
+  writeFileSync(file, JSON.stringify(legacy));
+  await start(runtime(), 'run-2');
+  expect(sbx('create')).toHaveLength(1);
+  const err = await start(runtime(), 'run-3', 'codex', codex()).catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain('runs the claude workload');
 });
 
 it('refuses an agent without an sbx workload, naming the supported ones', async () => {
