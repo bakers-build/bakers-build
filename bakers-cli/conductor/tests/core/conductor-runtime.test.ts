@@ -648,6 +648,51 @@ describe('runtime slot — launch wrapping', () => {
     ).toBeFalsy();
   });
 
+  it("replaces an earlier runtime's envCommand before the first hook of a dispatch", async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }),
+    );
+    const commands = new Map<string, EnvCommand | null>([
+      [worktree, (_, command) => `stale ${command}`],
+    ]);
+    s.config.runtime_env_command = commands;
+    const seen: Array<EnvCommand | null | undefined> = [];
+    s.executor.runHook = async (name: HookName) => {
+      if (name === 'after_create') seen.push(commands.get(worktree));
+      return { hook: name, ran: true, ok: true };
+    };
+    await s.run();
+    expect(seen).toEqual([null]);
+  });
+
+  describe('a worktree the runner has not dispatched since a restart', () => {
+    it('finds the catalog runtime whose envCommand knows the worktree, and keeps it', async () => {
+      const s = setup(
+        recordingRuntime(
+          [],
+          { wraps: [], cleanups: [] },
+          {
+            envCommand: (wt, command) => {
+              if (wt !== worktree) throw new Error(`no sandbox for ${wt}`);
+              return `inside ${command}`;
+            },
+          },
+        ),
+      );
+      const commands = new Map<string, EnvCommand | null>();
+      s.config.runtime_env_command = commands;
+      const found = await s.conductor.findEnvCommand(worktree);
+      expect(found?.(worktree, 'up', [])).toBe('inside up');
+      expect(commands.get(worktree)).toBe(found);
+      expect(await s.conductor.findEnvCommand('/elsewhere')).toBeUndefined();
+    });
+
+    it('runs on the host when no catalog runtime has an envCommand, even an isolating one', async () => {
+      const s = setup(recordingRuntime([], { wraps: [], cleanups: [] }));
+      expect(await s.conductor.findEnvCommand(worktree)).toBeNull();
+    });
+  });
+
   it('registers null for a runtime without envCommand, so its commands run on the host', async () => {
     const s = setup(recordingRuntime([], { wraps: [], cleanups: [] }));
     const commands = new Map<string, EnvCommand | null>();

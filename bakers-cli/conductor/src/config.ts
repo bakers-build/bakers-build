@@ -839,7 +839,9 @@ async function loadEngineConfig(
   const runtimeEnvCommand: NonNullable<
     ConductorFileConfig['runtime_env_command']
   > = new Map();
-  // A miss for an isolating worktree (a restart) refuses: the next dispatch restores it.
+  const runtimeEnvProbe: NonNullable<ConductorFileConfig['runtime_env_probe']> =
+    {};
+  // A miss (a restart) asks the catalog's runtimes; none knowing an isolating worktree refuses.
   const placement = machineCtx.runtime?.placement ?? {};
   const commandKeys = [
     ...HOOK_SLOTS,
@@ -860,7 +862,10 @@ async function loadEngineConfig(
         `${machineContextPath()}: runtime.placement: unknown command ${key}; one of ${commandKeys.join(', ')}`,
       );
   const commands = commandRunner({
-    envCommand: (worktreePath) => runtimeEnvCommand.get(worktreePath),
+    envCommand: (worktreePath) =>
+      runtimeEnvCommand.has(worktreePath)
+        ? runtimeEnvCommand.get(worktreePath)
+        : runtimeEnvProbe.find?.(worktreePath),
     isolates,
     placement,
   });
@@ -1166,6 +1171,7 @@ async function loadEngineConfig(
       : {}),
     runtime_isolation: runtimeIsolation,
     runtime_env_command: runtimeEnvCommand,
+    runtime_env_probe: runtimeEnvProbe,
     ...(typeof config.select_agent === 'function'
       ? {
           selectAgent: config.select_agent as NonNullable<

@@ -111,3 +111,21 @@ describe('commandRunner', () => {
     expect(result.output).toContain('(killed: SIGTERM)');
   });
 });
+
+describe('commandRunner with an asynchronous runtime lookup', () => {
+  it('places a command by the looked-up runtime, on the host for null', async () => {
+    const dir = await tempDir();
+    const wrapped = commandRunner({
+      envCommand: async () => marking,
+      isolates: true,
+    });
+    expect((await wrapped.run('after_done', dir, 'echo d')).output).toMatch(
+      /^MARK /,
+    );
+    const host = commandRunner({
+      envCommand: async () => null,
+      isolates: true,
+    });
+    expect((await host.run('after_done', dir, 'echo d')).output).toBe('d\n');
+  });
+});

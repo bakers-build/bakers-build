@@ -165,6 +165,10 @@ export interface ConductorFileConfig extends ConductorSettings {
    * one; kept until the ticket's teardown. The command runner reads it.
    */
   runtime_env_command?: Map<string, EnvCommand | null>;
+  /** Set by the runner: finds the runtime of a worktree it has not dispatched (a restart). */
+  runtime_env_probe?: {
+    find?: (worktreePath: string) => Promise<EnvCommand | null | undefined>;
+  };
   /** Replaces the shipped label/default resolution for this project. */
   selectAgent?: (candidates: ResolvedAgent[], ticket: Ticket) => ResolvedAgent;
   workspace: WorkspacePlugin;

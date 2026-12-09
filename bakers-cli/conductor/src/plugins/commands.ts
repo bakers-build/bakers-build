@@ -26,7 +26,9 @@ export interface CommandRunnerOptions {
    * The worktree's dispatched runtime: its `envCommand`, `null` when that
    * runtime has none (the host), `undefined` when no dispatch is known.
    */
-  envCommand?: (worktreePath: string) => EnvCommand | null | undefined;
+  envCommand?: (
+    worktreePath: string,
+  ) => EnvCommand | null | undefined | Promise<EnvCommand | null | undefined>;
   /** Machine `runtime.placement`: command keys that run on the host unwrapped. */
   placement?: Readonly<Record<string, 'host'>>;
   /** Whether the run's runtime isolates, or how to read it per worktree; exported to every command. */
@@ -61,14 +63,14 @@ export function commandRunner(opts: CommandRunnerOptions = {}): CommandRunner {
     string,
     { worktreePath: string; abort: AbortController; done: Promise<ShellResult> }
   >();
-  const placed = (
+  const placed = async (
     key: string,
     worktreePath: string,
     command: string,
     envNames: readonly string[],
-  ): string => {
+  ): Promise<string> => {
     if (opts.placement?.[key] === 'host' || !opts.envCommand) return command;
-    const wrap = opts.envCommand(worktreePath);
+    const wrap = await opts.envCommand(worktreePath);
     if (wrap) return wrap(worktreePath, command, envNames);
     // A run clone outlives a runner restart; its runtime does not: never fall back to the host.
     if (wrap === undefined && isolatesAt(worktreePath, opts.isolates))
@@ -78,33 +80,28 @@ export function commandRunner(opts: CommandRunnerOptions = {}): CommandRunner {
     return command;
   };
   return {
-    async run(key, worktreePath, command, options = {}) {
+    run(key, worktreePath, command, options = {}) {
       const env = { ...envFor(worktreePath, opts.isolates), ...options.env };
-      const wrapped = placed(key, worktreePath, command, Object.keys(env));
       const timeoutMs =
         options.timeoutMs ?? opts.timeoutMs ?? PROVISION_TIMEOUT_MS;
       const args = options.args ?? [];
-      if (!options.join)
-        return shell(
-          wrapped,
+      const start = async (signal: AbortSignal) =>
+        shell(
+          await placed(key, worktreePath, command, Object.keys(env)),
           worktreePath,
-          options.signal ?? new AbortController().signal,
+          signal,
           timeoutMs,
           env,
           args,
         );
-      const id = JSON.stringify([worktreePath, wrapped, args]);
+      if (!options.join)
+        return start(options.signal ?? new AbortController().signal);
+      // Registered before placement resolves, so stop() reaches a run still being placed.
+      const id = JSON.stringify([worktreePath, key, command, args]);
       const current = running.get(id);
       if (current) return current.done;
       const abort = new AbortController();
-      const done = shell(
-        wrapped,
-        worktreePath,
-        abort.signal,
-        timeoutMs,
-        env,
-        args,
-      );
+      const done = start(abort.signal);
       running.set(id, { worktreePath, abort, done });
       const forget = () => running.delete(id);
       done.then(forget, forget);
@@ -171,7 +168,8 @@ export function shell(
     };
     // Armed until 'close', not 'exit': a child of sh can hold the output open after sh exits.
     const timer = setTimeout(kill, timeoutMs);
-    signal.addEventListener('abort', kill, { once: true });
+    if (signal.aborted) kill();
+    else signal.addEventListener('abort', kill, { once: true });
     let output = '';
     const collect = (chunk: Buffer) => {
       output = (output + chunk.toString('utf8')).slice(-OUTPUT_CAP);

@@ -28,6 +28,7 @@ import {
   type RunEnvPolicy,
 } from '../plugins/agent.js';
 import { homeKey, homePath } from '../plugins/agent-home.js';
+import type { EnvCommand } from '../plugins/commands.js';
 import type {
   BbExecutor,
   HookListenerContext,
@@ -360,6 +361,9 @@ export class Conductor {
     private readonly envFiles: EnvFiles = {},
   ) {
     this.tunnel = config.tunnel === true;
+    if (config.runtime_env_probe)
+      config.runtime_env_probe.find = (worktreePath) =>
+        this.findEnvCommand(worktreePath);
     // A config built without the loader: its one runtime beside the host.
     const runtime = config.runtime;
     this.runtimes = config.catalogs?.runtime ?? {
@@ -495,6 +499,33 @@ export class Conductor {
     return this.slots.instance('runtime', alias, () =>
       plugin.createRuntime(this.config, { logger: this.logger }),
     );
+  }
+
+  /**
+   * The runtime of a worktree this process has not dispatched (a restart): the
+   * catalog runtime whose `envCommand` knows it, kept for the next call.
+   * `null` when no runtime has `envCommand` (every command runs on the host);
+   * `undefined` when none knows it, so an isolating worktree's command refuses.
+   */
+  async findEnvCommand(
+    worktreePath: string,
+  ): Promise<EnvCommand | null | undefined> {
+    let placing = false;
+    for (const alias of Object.keys(this.runtimes.entries)) {
+      const runtime = await this.runtimeFor(alias).catch(() => undefined);
+      if (!runtime?.envCommand) continue;
+      placing = true;
+      try {
+        // Throws while the runtime has no environment for this worktree.
+        runtime.envCommand(worktreePath, 'true', []);
+      } catch {
+        continue;
+      }
+      const found = runtime.envCommand.bind(runtime);
+      this.config.runtime_env_command?.set(worktreePath, found);
+      return found;
+    }
+    return placing ? undefined : null;
   }
 
   /** The run's runtime entry; the default for a run this process did not dispatch. */
@@ -2041,6 +2072,16 @@ export class Conductor {
     const bootstrapped =
       !ws.created && hasSucceededAfterCreate(bootstrapStateFile, ws.path);
     const runtime = await this.runtimeFor(runtimeChoice.alias);
+    // Before the first hook, so this dispatch's hooks never run in an earlier runtime;
+    // kept past the run: after_run, after_done and operator links still run there.
+    this.config.runtime_isolation?.set(
+      ws.path,
+      this.runtimePlugin(run.runUuid).isolates === true,
+    );
+    this.config.runtime_env_command?.set(
+      ws.path,
+      runtime.envCommand?.bind(runtime) ?? null,
+    );
     // Under a runtime with `envCommand` the shell hooks run in the environment
     // `wrap` ensures (a sandbox): their shell part waits until after `wrap`; the
     // listeners stay here, so their env edits still reach the launch.
@@ -2195,12 +2236,6 @@ export class Conductor {
       secrets,
     };
     const isolates = this.runtimePlugin(run.runUuid).isolates === true;
-    this.config.runtime_isolation?.set(ws.path, isolates);
-    // Kept past the run: after_run, after_done and operator links of the ticket still run there.
-    this.config.runtime_env_command?.set(
-      ws.path,
-      runtime.envCommand?.bind(runtime) ?? null,
-    );
     const runtimeRun = {
       uuid: run.runUuid,
       id: run.runId,
