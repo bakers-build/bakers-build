@@ -23,10 +23,16 @@ cw (2026-12-09) wants a broader solution:
   - `TICKET_TESTING_SIDEBAR`: beside the testing instruction on the Testing tab.
 
   Each name means the same spot on the web and in `bakers ui`.
-- **G2 Add-ons declare their places.** An add-on definition gets an optional `slots` list of
-  extension point names, for the whole add-on (all its messages). bakers.build renders the add-on's
-  card (messages plus the viewer's own newest answer, exactly as today) in each declared place. With
-  no `slots`, the add-on appears only in More → Addons, as on `next` today.
+- **G2 Add-ons declare their places.** An add-on definition gets an optional `slots` list.
+  - Each entry is `{ slot: <extension point name>, weight?: <integer, default 0> }`, for example
+    `slots: [{ slot: 'TICKET_TESTING_SIDEBAR', weight: 10 }, { slot: 'TICKET_OVERVIEW_SIDEBAR' }]`.
+  - One add-on may declare several entry points (decided by cw, 2026-12-09). Each slot appears at most
+    once per add-on; a duplicate is ignored after the first.
+  - Within one place, add-ons are ordered by weight ascending, then by label (decided by cw: "weight
+    to arrange the order"). The same order holds on web and in `bakers ui`.
+  - An entry covers the whole add-on (all its messages). bakers.build renders the add-on's card
+    (messages plus the viewer's own newest answer, exactly as today) in each declared place.
+  - With no `slots`, the add-on appears only in More → Addons, as on `next` today.
 - **G3 Ports declares both places** (decided by me, not by cw, because cw did not pick).
   This keeps qualification AC1: Share tunnels sits below Reviews.
 - **G4 Testing tab.** The ticket gets a **Testing** tab on the web and in `bakers ui`, always present.
@@ -83,7 +89,7 @@ cw (2026-12-09) wants a broader solution:
 - **Contract stays 2.** `slots` is optional and additive in
   `web/modules/custom/bb_addon/schemas/addon-definition.v2.schema.json`, which has
   `additionalProperties: false`, so the schema must list it.
-  - The schema types `slots` as an array of strings. It does not enumerate the names.
+  - The schema types `slots` as an array of `{slot: string, weight?: integer}` objects. It does not enumerate the names.
   - The server **ignores** slot names it does not know: it stores them, but no place renders them.
   - It never rejects the add-on for them. A rejection would drop it from every place, because
     `AddonsRegisterResource::leaveOtherVersions()` removes the conductor from the add-on's previous
@@ -111,7 +117,7 @@ cw (2026-12-09) wants a broader solution:
   - It has a contextual ticket filter, the newest `testing_instruction` comment and empty text.
   - Its layout comes from Display Builder. No custom controller only to render it, and no new island.
 - **The web slot** is the existing `bb_ticket_addons` UI Patterns source with a new setting, the
-  slot name. It renders only add-ons whose `slots` contain that name and nothing when there are none.
+  slot name. It renders only add-ons whose `slots` contain that name, in weight order, and nothing when there are none.
   The PR #449 row in `core.entity_view_display.bb_ticket.bb_ticket.full.yml` becomes this source with
   `TICKET_OVERVIEW_SIDEBAR`. Config changes go in both homes (`config/sync/**` and the recipe).
 - **DOM ids.** Each card copy on a page keeps ids unique and swaps only itself. PR #449 did this for
@@ -142,7 +148,7 @@ cw (2026-12-09) wants a broader solution:
 - Add-ons attach themselves through extension points, Storybook-style, named like
   `TICKET_TESTING_SIDEBAR` (session 2026-12-09).
 - The same logic in the TUI (session 2026-12-09). This adds to the qualification, which had the TUI out of scope.
-- Per-add-on `slots`, contract stays 2, undeclared add-ons only in More → Addons, two starting
+- Per-add-on `slots` with several entry points and a weight each (session 2026-12-09), contract stays 2, undeclared add-ons only in More → Addons, two starting
   slots, the agent step in the working reference ("okay lets go" to the listed defaults, 2026-12-09).
 - Review gate unchanged. Split with BAKERS-508/510 as in 1f7f8cd4.
 
@@ -165,6 +171,8 @@ cw (2026-12-09) wants a broader solution:
   - the slot filter;
   - an unknown slot name being ignored while the add-on still registers;
   - an old definition without `slots`;
+  - ordering by weight, then label, with several add-ons in one place;
+  - one add-on in two places;
   - the Testing tab with and without an instruction;
   - the TUI tab;
   - the name-list contract.
