@@ -31,6 +31,7 @@ import type { Preset } from '@bakers-build/conductor/contract';
 export const inbox: Preset['inbox'] = {
   contract: 2,
   label: 'Worktree',
+  slots: [{ slot: 'TICKET_OVERVIEW_SIDEBAR' }],
   messages: {
     is_dirty: {
       label: 'Is dirty?',
@@ -51,8 +52,15 @@ These are separate entry points: an agent can call a tool directly; a person can
 
 ## Where it shows up
 
-- **Web:** the ticket's message card in the right column. Multiple addons appear as tabs; each message has a button or input form. Switching tabs does not send a request.
-- **Terminal:** the ticket's Overview pane has a message card. Select it with `↓`/`j`, then `Enter` to open the send/poll screen. `←`/`→` selects the addon; `Esc` returns.
+`slots` names the extension points the addon renders in; declare several to show in several:
+
+- `TICKET_OVERVIEW_SIDEBAR`: the Overview right column, directly below Reviews; in `bakers ui`, the Overview pane after Reviews.
+- `TICKET_TESTING_SIDEBAR`: beside the testing instruction on the Testing tab, web and `bakers ui`.
+
+Within a slot, addons sort by `weight` (integer, default 0, lowest first), then by label ignoring case. A slot named twice counts once, the first entry wins. An unknown name is stored and ignored, never rejected. Without `slots` the addon shows only in **More → Addons** on the web and under key `a` in `bakers ui`.
+
+- **Web:** a message card per extension point. Multiple addons appear as tabs; each message has a button or input form. Switching tabs does not send a request.
+- **Terminal:** select the message card with `↓`/`j`, then `Enter` to open the send/poll screen. `←`/`→` selects the addon; `Esc` returns. `a` opens every addon.
 
 The visible result belongs to the signed-in requester. It does not show another person's newest request.
 
@@ -62,6 +70,7 @@ The visible result belongs to the signed-in requester. It does not show another 
 |---|---|
 | `contract` | Required literal `2`. |
 | `label`, `icon` | Optional display label and inline SVG (at most 8,192 characters). |
+| `slots` | Optional `[{ slot, weight? }]`; see [Where it shows up](#where-it-shows-up). Needs a server that knows `slots`: an older one rejects the addon, so update the server no later than the `bakers` release whose addons declare slots. |
 | `messages` | Map from message key to definition: required `label`, optional `access` and `input`. |
 | `access` | `update` by default; `view` allows someone who can read the ticket. |
 | `handlers(options)` | Optional async factory receiving the addon's `with`; returns handlers keyed by message. |

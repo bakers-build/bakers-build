@@ -17,9 +17,9 @@ These steps are for the human reviewer.
 
 1. **Get assigned.** Ask someone who can edit the ticket to add you under **Properties → Reviewers**. You can then choose **Write a review** in **Reviews**. Skip this step if you are already listed. Assignment grants no workspace access or ticket-edit permission.
 
-2. **Open the result.** Read the latest `summary` comment. Follow its preview, document or merge-request link; note the version being checked. Use the supplied test account when needed. Ask for any missing link, login or test instructions.
+2. **Open the result.** Open the ticket's **Testing** tab (`/<workspace>/ticket/<id>/testing`, between Overview and Comments; in `bakers ui` between Overview and Runs). It shows the agent's newest testing instruction: what changed, the steps, a login link per test account and the preview link. "Nothing to test yet." means the agent has not written one. Read the latest `summary` comment for the merge-request link; note the version being checked. Ask for any missing link, login or test instructions.
 
-   With Ports, **Share tunnels** in the card directly below **Reviews** on the ticket page requests preview links. The operator must first start the service and configure the tunnel; [Ports](/addons/ports) explains setup. Reviewer assignment starts neither. A tunnel link may be public; the application can still require a login.
+   With Ports, **Share tunnels** beside the instruction on the Testing tab, or directly below **Reviews** on Overview, requests preview links. The operator must first start the service and configure the tunnel; [Ports](/addons/ports) explains setup. Reviewer assignment starts neither. A tunnel link may be public; the application can still require a login.
 
 3. **Try the task.** Follow the summary's walkthrough and compare the result with each acceptance criterion, including requested error and access checks. For documentation, read the pages and follow their links. Check the recorded test results too; name anything you could not verify.
 

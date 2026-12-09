@@ -1,7 +1,6 @@
 # bakers.build Addon
 
-Addon definitions run by conductors and the ticket's inline addons card. The
-module is the responsible
+Addon definitions run by conductors and the cards in the ticket's extension points. The module is the responsible
 [inbox](../bb_inbox/README.md) handler for every `<addon>.<key>`
 message id (contract 2: one addon registers `messages`, each message's
 handler returns exactly `{ markdown }`). Contract 1 (`actions`,
@@ -22,7 +21,7 @@ registrations against it are rejected and their rows removed.
 ## Contract
 
 `schemas/addon-definition.v2.schema.json` is the addon envelope (`name`,
-`version`, `contract`, `label`, the `messages` map). `AddonContractValidator`
+`version`, `contract`, `label`, the `messages` map, optional `slots`). `AddonContractValidator`
 checks it on register and delegates each message to the inbox's
 `MessageContractValidator` (errors under `messages.<key>.`); the message
 schemas and the payload and result validation live in
@@ -39,14 +38,27 @@ their PHP validation methods are retired along with it.
 | `POST /jsonapi/bakers/addons` | conductor owner | `{conductor_id, addons}`; per addon accepted (UUID) or rejected (reason); 422 when all were rejected |
 | `GET /jsonapi/bakers/addons/ticket/{ticket}` | ticket viewer | the read model `bakers ui` renders |
 
-## The ticket addons card
+## Extension points
 
-`BbTicketAddonsSource` (UI Patterns source `bb_ticket_addons`) renders a
-card in the ticket detail's right column, directly below the Reviews block,
-whenever the ticket's conductor runs at least one addon. A reviewer starts at
-Reviews and finds the messages there, without a menu. Without an addon the row
-renders nothing: no heading, no empty card. The card carries no "Addons"
-wording. `TicketAddonsController` builds
+An addon declares where it renders with `slots: [{slot, weight?}]` (weight an
+integer, default 0). `AddonSlots` holds the names, kept equal to
+`bakers-cli/addons/bakers-ui/src/Entity/ticket/addon-slots.ts` by a contract
+test:
+
+- `TICKET_OVERVIEW_SIDEBAR`: the Overview right column, directly below the
+  Reviews block. A reviewer starts at Reviews and finds the messages there.
+- `TICKET_TESTING_SIDEBAR`: beside the testing instruction on the Testing tab
+  (`testing_sidebar` view display).
+
+`AddonSlots::declared()` keeps the first of a duplicate slot and stores
+unknown names without rejecting them; `AddonSlots::inSlot()` orders a slot by
+weight, then label case-insensitively. An addon without `slots` shows only in
+More → Addons.
+
+`BbTicketAddonsSource` (UI Patterns source `bb_ticket_addons`, setting
+`slot`) renders one card per slot. Without an addon in the slot it renders
+nothing: no heading, no empty card. The card carries no "Addons" wording.
+`TicketAddonsController` builds
 the card: a tab per addon (its `label`) when there is more than one, and the
 `addon_panel` island (`AddonsIslandHost`, host `ticket_addons`) for the
 selected addon. The panel is rendered by `AddonMessagePanelRenderer`: each
@@ -62,13 +74,12 @@ every 3 seconds (a tab switch re-fetches the whole card as a fragment, via
 messages out.
 
 **Addons** in the ticket header's More menu (`TicketAddonsAction`) opens a
-second copy of the card in `#bakers-overlay`. Its URLs carry
-`placement=dialog`, and the controller then renders the card id
-`bakers-addons-card-dialog`, the island placement `addon_panel_dialog` and
-form element ids with a `-dialog` suffix. The inline card keeps
-`bakers-addons-card` and `addon_panel`, so a tab switch, poll or send reaches
-only the copy it came from. The inline card shows a send made in the dialog
-after the next page load.
+card with every addon in `#bakers-overlay`. Its URLs carry
+`placement=dialog`. Each copy has its own ids: the card id
+`bakers-addons-card` with the suffix `-testing` or `-dialog`, the island
+placement `addon_panel`, `addon_panel_testing` or `addon_panel_dialog`, and
+the same suffix on form element ids. A tab switch, poll or send reaches only
+the copy it came from; the other copies show it after the next page load.
 
 ## The addon overview
 
