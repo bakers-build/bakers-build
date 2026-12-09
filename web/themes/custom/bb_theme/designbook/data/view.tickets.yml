@@ -73,7 +73,7 @@
             - - kind: mono
                 value: BB-142
               - kind: text
-                value: created 5 days ago by Christian Wiedemann
+                value: · created 5 days ago by Christian Wiedemann
                 emphasis: faint
         state:
           kind: stack
@@ -83,6 +83,7 @@
                 label: Working
               - kind: badge
                 label: Blocked
+                icon: minus-circle
                 outlined: true
         assignee:
           kind: stack
@@ -93,7 +94,8 @@
                 color: attention
                 size: md
             - - kind: text
-                value: cw · framework
+                value: srv01-bakers
+                mono: true
                 emphasis: faint
         changed:
           kind: time
@@ -114,7 +116,7 @@
             - - kind: mono
                 value: BB-145
               - kind: text
-                value: created 2 weeks ago by Christian Wiedemann
+                value: · created 2 weeks ago by Christian Wiedemann
                 emphasis: faint
         state:
           kind: stack
@@ -157,7 +159,7 @@
             - - kind: mono
                 value: NWS-80
               - kind: text
-                value: created 3 weeks ago by Marieke van Dijk
+                value: · created 3 weeks ago by Marieke van Dijk
                 emphasis: faint
         state:
           kind: stack
@@ -174,11 +176,12 @@
                 color: lease
                 size: md
             - - kind: text
-                value: mvd · shop
+                value: srv01-bakers
+                mono: true
                 emphasis: faint
               - kind: text
-                value: stalled 8 h
-                emphasis: critical
+                value: · stalled 8 h
+                tone: attention
         changed:
           kind: time
           label: 3 days ago
@@ -199,7 +202,7 @@
             - - kind: mono
                 value: BB-146
               - kind: text
-                value: created 2 weeks ago by bakers.build agent
+                value: · created 2 weeks ago by bakers.build agent
                 emphasis: faint
         state:
           kind: stack
@@ -216,11 +219,12 @@
                 color: unassigned
                 size: md
             - - kind: text
-                value: cw · framework
+                value: srv02-bakers-busy
+                mono: true
                 emphasis: faint
               - kind: text
-                value: failed
-                emphasis: critical
+                value: · failed
+                tone: attention
         changed:
           kind: time
           label: 3 days ago
@@ -241,7 +245,7 @@
             - - kind: mono
                 value: NWS-81
               - kind: text
-                value: created 3 weeks ago by Marieke van Dijk
+                value: · created 3 weeks ago by Marieke van Dijk
                 emphasis: faint
         state:
           kind: stack
@@ -258,11 +262,12 @@
                 color: offline
                 size: md
             - - kind: text
-                value: nws-ci · shop
+                value: srv03-bakers
+                mono: true
                 emphasis: faint
               - kind: text
-                value: offline
-                emphasis: critical
+                value: · offline
+                tone: attention
         changed:
           kind: time
           label: 5 days ago
@@ -282,7 +287,7 @@
             - - kind: mono
                 value: NWS-82
               - kind: text
-                value: created 1 week ago by Marieke van Dijk
+                value: · created 1 week ago by Marieke van Dijk
                 emphasis: faint
         state:
           kind: stack
@@ -320,7 +325,7 @@
             - - kind: mono
                 value: BB-105
               - kind: text
-                value: created 7 weeks ago by Sven Gruber
+                value: · created 7 weeks ago by Sven Gruber
                 emphasis: faint
         state:
           kind: stack
@@ -358,7 +363,7 @@
             - - kind: mono
                 value: BB-118
               - kind: text
-                value: created 5 weeks ago by Christian Wiedemann
+                value: · created 5 weeks ago by Christian Wiedemann
                 emphasis: faint
         state:
           kind: stack
@@ -451,7 +456,7 @@
             - - kind: mono
                 value: BB-142
               - kind: text
-                value: created 5 days ago by Christian Wiedemann
+                value: · created 5 days ago by Christian Wiedemann
                 emphasis: faint
         state:
           kind: stack
@@ -461,6 +466,7 @@
                 label: Working
               - kind: badge
                 label: Blocked
+                icon: minus-circle
                 outlined: true
         assignee:
           kind: stack
@@ -471,7 +477,8 @@
                 color: attention
                 size: md
             - - kind: text
-                value: cw · framework
+                value: srv01-bakers
+                mono: true
                 emphasis: faint
         changed:
           kind: time
@@ -492,7 +499,7 @@
             - - kind: mono
                 value: BB-145
               - kind: text
-                value: created 2 weeks ago by Christian Wiedemann
+                value: · created 2 weeks ago by Christian Wiedemann
                 emphasis: faint
         state:
           kind: stack
@@ -535,7 +542,7 @@
             - - kind: mono
                 value: NWS-80
               - kind: text
-                value: created 3 weeks ago by Marieke van Dijk
+                value: · created 3 weeks ago by Marieke van Dijk
                 emphasis: faint
         state:
           kind: stack
@@ -552,11 +559,12 @@
                 color: lease
                 size: md
             - - kind: text
-                value: mvd · shop
+                value: srv01-bakers
+                mono: true
                 emphasis: faint
               - kind: text
-                value: stalled 8 h
-                emphasis: critical
+                value: · stalled 8 h
+                tone: attention
         changed:
           kind: time
           label: 3 days ago
@@ -577,7 +585,7 @@
             - - kind: mono
                 value: BB-146
               - kind: text
-                value: created 2 weeks ago by bakers.build agent
+                value: · created 2 weeks ago by bakers.build agent
                 emphasis: faint
         state:
           kind: stack
@@ -594,11 +602,12 @@
                 color: unassigned
                 size: md
             - - kind: text
-                value: cw · framework
+                value: srv02-bakers-busy
+                mono: true
                 emphasis: faint
               - kind: text
-                value: failed
-                emphasis: critical
+                value: · failed
+                tone: attention
         changed:
           kind: time
           label: 3 days ago
@@ -619,7 +628,7 @@
             - - kind: mono
                 value: NWS-81
               - kind: text
-                value: created 3 weeks ago by Marieke van Dijk
+                value: · created 3 weeks ago by Marieke van Dijk
                 emphasis: faint
         state:
           kind: stack
@@ -636,11 +645,12 @@
                 color: offline
                 size: md
             - - kind: text
-                value: nws-ci · shop
+                value: srv03-bakers
+                mono: true
                 emphasis: faint
               - kind: text
-                value: offline
-                emphasis: critical
+                value: · offline
+                tone: attention
         changed:
           kind: time
           label: 5 days ago
@@ -660,7 +670,7 @@
             - - kind: mono
                 value: BB-105
               - kind: text
-                value: created 7 weeks ago by Sven Gruber
+                value: · created 7 weeks ago by Sven Gruber
                 emphasis: faint
         state:
           kind: stack
@@ -698,7 +708,7 @@
             - - kind: mono
                 value: BB-118
               - kind: text
-                value: created 5 weeks ago by Christian Wiedemann
+                value: · created 5 weeks ago by Christian Wiedemann
                 emphasis: faint
         state:
           kind: stack

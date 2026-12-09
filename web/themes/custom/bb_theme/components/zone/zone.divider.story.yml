@@ -1,0 +1,30 @@
+component: bb_theme:zone
+name: Divider heading
+props:
+  heading_style: divider
+  inset: sm
+  gap: sm
+slots:
+  heading:
+    - type: element
+      tag: span
+      value: Today
+  content:
+    - type: component
+      component: bb_theme:event
+      props:
+        compact: true
+        marker: dot
+        author_name: Christian Wiedemann
+        author_initials: CW
+        statement: moved this to Working
+        timestamp: 2h ago
+    - type: component
+      component: bb_theme:event
+      props:
+        compact: true
+        marker: dot
+        author_name: Ada Agent
+        author_initials: AA
+        statement: started a run
+        timestamp: 3h ago

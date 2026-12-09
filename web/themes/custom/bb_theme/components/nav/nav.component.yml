@@ -75,9 +75,9 @@ props:
             title: Mark
             description: >-
               An initials mark rendered through `person` in place of the icon.
-              What distinguishes a team or favorite project row from an
-              icon-led entry, in the collapsed rail too. `picture` replaces the
-              initials with the entity image, contained; empty keeps them.
+              What distinguishes a team or favorite project row from an icon-led
+              entry, in the collapsed rail too. `picture` replaces the initials
+              with the entity image, contained; empty keeps them.
             properties:
               initials:
                 type: string
@@ -139,12 +139,20 @@ props:
           below:
             type: array
             title: Children
+          current:
+            type: boolean
+            title: Current page
+            description: >-
+              The item is the current page itself: a white (`bg-surface`) box
+              with a 1 px border, radius-md, medium weight,
+              `aria-current="page"`. Only one item per nav is current; an
+              `in_active_trail` ancestor only gets medium weight.
     expanded:
       type: boolean
       title: Sub-navigation disclosed
       description: >-
-        Coarse default for every disclosure. Defaults to false; an entry in
-        the active trail is disclosed regardless, and a per-entry open wins over
+        Coarse default for every disclosure. Defaults to false; an entry in the
+        active trail is disclosed regardless, and a per-entry open wins over
         both.
     id:
       type: string
@@ -157,6 +165,9 @@ variants:
   main:
     title: Main
     description: The navigation with the Settings sub-navigation closed.
+  current_in_trail:
+    title: Current in trail
+    description: Projects › project › Tickets where only Tickets is current.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

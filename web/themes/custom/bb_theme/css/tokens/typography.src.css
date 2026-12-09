@@ -10,6 +10,15 @@
   --text-item-title: var(--text-14);
   --text-item-title--font-weight: var(--font-weight-semibold);
   --text-item-title--line-height: var(--leading-20);
+  --text-inspector-body: var(--text-14);
+  --text-inspector-body--font-weight: var(--font-weight-regular);
+  --text-inspector-body--line-height: var(--leading-20);
+  --text-inspector-body-strong: var(--text-14);
+  --text-inspector-body-strong--font-weight: var(--font-weight-medium);
+  --text-inspector-body-strong--line-height: var(--leading-20);
+  --text-inspector-heading: var(--text-15);
+  --text-inspector-heading--font-weight: var(--font-weight-semibold);
+  --text-inspector-heading--line-height: var(--leading-22);
   --text-body-strong: var(--text-13);
   --text-body-strong--font-weight: var(--font-weight-medium);
   --text-body-strong--line-height: var(--leading-20);

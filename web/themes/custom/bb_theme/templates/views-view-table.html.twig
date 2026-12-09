@@ -249,4 +249,4 @@
 {{ include('bb_theme:table', {
   columns: bb_listing ? [{ 'key': 'run', 'label': '', 'fit': true }]|merge(bb_columns) : bb_columns,
   rows: component_rows,
-}|merge(bb_listing ? { row_height: 'lg' } : {}), with_context = false) }}
+}|merge(bb_listing ? { row_height: 'lg' } : {})|merge(view.id == 'ticket_runs' ? { variant: 'run_detail' } : {}), with_context = false) }}

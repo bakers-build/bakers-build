@@ -58,6 +58,17 @@ description: >-
   unchanged. PHONE TOUCH DELTA (AC-15): the `rendered` cell touch rule addresses
   only direct-child links (`[&>a]`), so the prose selectors stay with rich-text
   and a nested formatter markup keeps its own layout; md and up are unchanged.
+
+  BAKERS-520 delta: Listing `lg` rows: the row_header (title) cell wraps and is
+  clamped to 2 lines (`line-clamp-2`, `whitespace-normal`, `min-w-0`), never
+  `whitespace-nowrap`; other listing cells may stay nowrap. The table fits its
+  container: no horizontal scroll at a 1321 px content width (table-layout with
+  a flexible title column, fixed State/Assignee/Updated widths). `lg` row height
+  76 px (`py-3`, title 15/22 semibold + one 13 px meta line). Runner sub-line:
+  mono runner name, then " · " and the status in `text-run-attention`
+  (stalled/offline/failed). `run_detail` variant: header row neutral
+  (`bg-transparent`, bottom hairline, meta-coloured 13 px labels, no `bg-app`);
+  the detail (failure) line is one line, `truncate`, full text in `title`.
 provider: bb_theme
 props:
   type: object
@@ -869,6 +880,21 @@ props:
                   description: >-
                     A `badge` cell: passes `outlined` to the badge, for the
                     frozen and blocked flag chips.
+                appearance:
+                  type: string
+                  enum:
+                    - soft
+                    - outline
+                  title: Badge appearance
+                  description: >-
+                    A `badge` cell: passes `appearance` to the badge; `outline`
+                    is the neutral run status chip of a runs table.
+                pulse:
+                  type: boolean
+                  title: Badge pulse
+                  description: >-
+                    A `badge` cell: passes `pulse` to the badge, the pulsing
+                    dot of a running run.
                 placeholder:
                   type: boolean
                   title: Placeholder avatar
@@ -876,6 +902,17 @@ props:
                     A `person` cell: the dashed empty avatar of an unassigned
                     ticket.
   additionalProperties: false
+variants:
+  ticket_list:
+    title: Ticket list
+    description: >-
+      Four-column ticket listing with a long wrapping title, 76 px rows and
+      runner status line.
+  run_detail:
+    title: Run detail
+    description: >-
+      Run history table with a neutral header row and one-line truncated failure
+      text.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

@@ -1,5 +1,6 @@
 component: bb_theme:table
 name: Ticket list
+variant: ticket_list
 props:
   row_height: lg
   columns:
@@ -21,7 +22,10 @@ props:
           kind: stack
           lines:
             - - kind: link
-                value: Rebuild the ticket list after the Figma proposal
+                value: >-
+                  Rebuild the ticket list after the Figma proposal so long
+                  titles wrap onto a second line instead of pushing the State,
+                  Assignee and Updated columns out of the table
                 url: '#'
             - - kind: text
                 value: BB-142 · created 5 days ago by admin
@@ -43,6 +47,7 @@ props:
             - - kind: text
                 value: cw-framework
                 emphasis: faint
+                mono: true
         updated:
           kind: time
           label: 2 min ago
@@ -78,9 +83,13 @@ props:
             - - kind: text
                 value: cw-framework
                 emphasis: faint
+                mono: true
+              - kind: text
+                value: ·
+                emphasis: faint
               - kind: text
                 value: stalled 8 h
-                emphasis: critical
+                tone: attention
         updated:
           kind: time
           label: 8 h ago
@@ -116,9 +125,13 @@ props:
             - - kind: text
                 value: cw-macbook
                 emphasis: faint
+                mono: true
+              - kind: text
+                value: ·
+                emphasis: faint
               - kind: text
                 value: failed
-                emphasis: critical
+                tone: attention
         updated:
           kind: time
           label: 3 h ago
@@ -154,9 +167,13 @@ props:
             - - kind: text
                 value: build-02
                 emphasis: faint
+                mono: true
+              - kind: text
+                value: ·
+                emphasis: faint
               - kind: text
                 value: offline
-                emphasis: critical
+                tone: attention
         updated:
           kind: time
           label: 1 day ago

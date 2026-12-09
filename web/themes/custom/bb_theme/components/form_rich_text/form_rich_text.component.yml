@@ -12,7 +12,9 @@ description: >-
   JavaScript the custom element never upgrades and the toolbar is hidden
   (`markdown-toolbar:not(:defined)`), leaving the plain textarea. Distinct from
   rich-text, which displays already-processed HTML, and from form_textarea, the
-  plain box.
+  plain box. The buttons sit in groups (block format, inline marks, lists, link
+  and code) on the input surface, and a footer button switches to plain text
+  editing by hiding the toolbar (Alpine; hidden without JavaScript).
 provider: bb_theme
 props:
   type: object

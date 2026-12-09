@@ -1,0 +1,11 @@
+component: bb_theme:action_menu
+name: Labelled trigger
+props:
+  label: Sort tickets
+  trigger_label: Newest first
+  open: true
+  items:
+    - label: Newest first
+      url: '?sort=newest'
+    - label: Oldest first
+      url: '?sort=oldest'

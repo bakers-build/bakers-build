@@ -42,6 +42,10 @@ final class BbRunStateBadgeFormatter extends FormatterBase {
           'label' => (string) ($item->getLabel() ?? $state),
           'tone' => $tone,
           'dot' => TRUE,
+          // The neutral run chip; only its dot carries the tone, and pulses
+          // while the run runs.
+          'appearance' => 'outline',
+          'pulse' => $state === 'running',
         ],
       ];
     }

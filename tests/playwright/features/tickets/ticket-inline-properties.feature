@@ -37,7 +37,7 @@ Feature: Ticket properties save each pick on their own
       | Assignee | north-member | Unassigned  |
       | Priority | High    | No priority |
       | Labels   | bug     | No labels   |
-      | Type     | chore   | No type     |
+      | Type     | Chore   | No type     |
 
   Scenario: Saving another property preserves earlier inline changes
     When I select inline "Priority" option "High"
@@ -158,7 +158,7 @@ Feature: Ticket properties save each pick on their own
     Given another editor sets the estimate of "BB-142" to 23400 seconds
     And I am logged in as the account "north-guest"
     When I visit the ticket "BB-142"
-    Then the Properties show the estimate "6h 30m" without an input
+    Then the Properties show the estimate "6 h 30 min" without an input
 
   # The origin writes run on BB-146: ticket-detail.feature reads BB-142's origin
   # from another worker at the same time.
@@ -208,5 +208,5 @@ Feature: Ticket properties save each pick on their own
     And the disposable ticket has the estimate 23400 seconds and the origin "https://github.com/acme/app/issues/7"
     And I am logged in as the account "north-guest"
     And I visit the disposable ticket
-    Then the Properties show the estimate "6h 30m" without an input
+    Then the Properties show the estimate "6 h 30 min" without an input
     And the Properties show the origin "https://github.com/acme/app/issues/7" without an input

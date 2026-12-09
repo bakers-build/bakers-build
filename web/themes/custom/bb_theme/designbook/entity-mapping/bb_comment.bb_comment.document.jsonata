@@ -1,13 +1,24 @@
 (
   $fields := $;
+  /* BAKERS-520: one faint meta line "Latest <kind> · <author> · <age>" beside an
+     underlined "Open full"; the age is the created field's display companion. */
+  $age := $fields.created_formatted ? $fields.created_formatted : $fields.created;
   [
     {
-      "component": "bb_theme:text",
+      "component": "bb_theme:zone",
       "props": {
-        "as": "span",
-        "size": "meta",
-        "tone": "faint",
-        "text": $fields.author_name
+        "inset": "none",
+        "gap": "sm",
+        "columns": 1,
+        "description": $join(["Latest " & $fields.type, $fields.author_name, $age][$], " · ")
+      },
+      "slots": {
+        "actions": {
+          "component": "bb_theme:link-group",
+          "props": {
+            "links": [{ "url": $fields.comment_links[0].url, "title": "Open full", "target": "_self", "kind": "doc" }]
+          }
+        }
       }
     },
     {

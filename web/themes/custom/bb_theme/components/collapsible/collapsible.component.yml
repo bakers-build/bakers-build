@@ -25,6 +25,22 @@ props:
         Whether the collapsible starts open. Rendered with `{% if open %}`
         gating the `open` attribute, so the closed state still renders correctly
         when the prop is false or absent.
+    summary:
+      type: string
+      title: Summary
+      description: >-
+        Short value summary shown right-aligned in the header while collapsed
+        (e.g. "BB-120 · 1 blocker"). Hidden when open.
+    tone:
+      type: string
+      title: Tone
+      description: >-
+        `inspector` renders the label in `text-inspector-heading` (15 px
+        semibold).
+      enum:
+        - default
+        - inspector
+      default: default
 slots:
   label:
     title: Label
@@ -36,6 +52,10 @@ slots:
     description: >-
       The collapsible content, hidden until it is opened. When it is empty the
       component renders nothing, using `zone`'s emptiness test.
+variants:
+  collapsed_summary:
+    title: Collapsed with summary
+    description: Inspector group collapsed with a right-hand summary and right chevron.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

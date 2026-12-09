@@ -6,6 +6,10 @@ group: Form
 description: >-
   Lean text-based input element; the input type is set via the type prop.
   `compact` makes it the 32 px field of a one-row toolbar.
+
+  BAKERS-520 delta: New `size: lg` = 44 px high, 15 px text, radius-md; optional
+  leading `icon` (20 px, meta colour, 14 px inset). Background `bg-surface`
+  (white) instead of beige for every size, with `border-border-strong` border.
 provider: bb_theme
 props:
   type: object
@@ -16,11 +20,13 @@ props:
         - default
         - sm
         - xs
+        - lg
       title: Size
       description: >-
         `default` is the 38px form field; `sm` is the control height (28px), for
         an input inside a dense table row such as a timesheet cell; `xs` is the
-        24px line of an inspector property row, level with its pickers.
+        24px line of an inspector property row, level with its pickers; `lg` is
+        the 44px search field of a listing bar (15px text, radius-md).
     type:
       type: string
       title: HTML input type
@@ -55,6 +61,12 @@ props:
       description: >-
         The 32 px field of a one-row toolbar, such as the Board filter bar
         search (BAKERS-55). Left out, the field keeps its 38 px form height.
+    icon:
+      type: string
+      title: Leading icon
+      description: >-
+        Icon sprite name rendered inside the field at the start (e.g. `search`);
+        the input gets left padding for it. Empty: no icon.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

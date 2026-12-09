@@ -9,6 +9,7 @@ use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Session\AccountProxyInterface;
+use Drupal\Core\Url;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\bb_core\Entity\BbConductorInterface;
@@ -190,6 +191,32 @@ final class EntityEditAccessTest extends KernelTestBase {
     self::assertTrue($machine->access('update', $admin), 'instance admin keeps host authority');
     self::assertFalse($machine->access('delete', $workspaceOwner), 'the workspace owner does not delete a machine they do not own');
     self::assertTrue($machine->access('delete', $admin), 'instance admin keeps machine delete');
+  }
+
+  /**
+   * The in-place editor answers the ticket's editors and refuses a guest.
+   */
+  public function testInlineTicketEditorIsDeniedToGuest(): void {
+    foreach (['bb_ticket', 'bb_run', 'bb_comment'] as $type) {
+      $this->installEntitySchema($type);
+    }
+    $this->container->get('router.builder')->rebuild();
+    $home = $this->createWorkspaceChain('inline');
+    $lead = $this->createAccount('inline-lead');
+    $guest = $this->createAccount('inline-guest');
+    $this->addMembership($home['workspace'], $lead, ['lead']);
+    $this->addMembership($home['workspace'], $guest, ['guest']);
+    $ticket = $this->createEntity('bb_ticket', [
+      'title' => 'Inline',
+      'workflow' => 'bb_work',
+      'project_id' => $home['project']->id(),
+    ]);
+    $inline = Url::fromRoute('entity.bb_ticket.inline_form', $ticket->toUrl()->getRouteParameters());
+
+    self::assertStringEndsWith('/edit/inline', $inline->getInternalPath());
+    self::assertTrue($inline->access($lead), 'a workspace lead edits the ticket in place');
+    self::assertFalse($inline->access($guest), 'a guest gets no in-place editor');
+    self::assertFalse($ticket->access('update', $guest), 'nor may a guest save the ticket at all');
   }
 
   /**

@@ -32,6 +32,11 @@ final class ListingToolbarHooks {
   private const ELEMENTS = ['title', 'sort_bef_combine'];
 
   /**
+   * The leading icon of a toolbar element, by key.
+   */
+  private const ICONS = ['title' => 'search'];
+
+  /**
    * Pager extras of a listing, keyed by pager element: range and page size.
    *
    * The Display Builder pager source renders the pager inside the view's own
@@ -71,6 +76,9 @@ final class ListingToolbarHooks {
       $element['#attributes']['form'] = $form_id;
       // Toolbar order is search, then sort, whatever weight the form gave.
       $element['#weight'] = count($toolbar);
+      // The bar's 44 px controls; the search leads with its icon.
+      $element['#bb_size'] = 'lg';
+      $element['#bb_icon'] = self::ICONS[$key] ?? '';
       // Views sets exposed labels in the exposed form's own preprocess, which
       // a moved element no longer passes through.
       foreach ($exposed['#info'] ?? [] as $info) {
