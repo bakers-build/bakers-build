@@ -304,9 +304,11 @@ final class TicketsContextualDisplayTest extends KernelTestBase {
     // The value the picker submits for the missing row, as contrib builds it.
     $none = '!(' . implode(',', $unassigned->getMissingFilters()) . ')';
 
-    self::assertSame([$a], $this->ticketIds($display, $arguments, ['assignee' => [$none]]));
-    self::assertSame($unassigned->getCount(), count($this->ticketIds($display, $arguments, ['assignee' => [$none]])), 'The count equals the rows.');
-    self::assertSame([$a, $review], $this->ticketIds($display, $arguments, ['assignee' => [$none, (string) $this->reader->id()]]));
+    $rows = $this->ticketIds($display, $arguments, ['assignee' => [$none]]);
+    self::assertSame([$a], $rows);
+    self::assertCount($unassigned->getCount(), $rows, 'The count equals the rows.');
+    $either = ['assignee' => [$none, (string) $this->reader->id()]];
+    self::assertSame([$a, $review], $this->ticketIds($display, $arguments, $either));
     self::assertSame([$a], $this->ticketIds($display, $arguments, ['assignee' => [$none], 'state' => [$state]]));
     self::assertSame([], $this->ticketIds($display, $arguments, ['assignee' => [$none], 'state' => ['review']]));
   }
