@@ -30,7 +30,7 @@ final class ReadyToTestLabel {
   /**
    * Whether the ticket carries the label.
    */
-  public function has(BbTicketInterface $ticket): bool {
+  public static function has(BbTicketInterface $ticket): bool {
     foreach ($ticket->get('labels')->referencedEntities() as $term) {
       if ($term->get('key')->value === BbTerm::keyOf(self::NAME)) {
         return TRUE;
@@ -44,7 +44,7 @@ final class ReadyToTestLabel {
    */
   public function add(BbTicketInterface $ticket): bool {
     $workspace = $this->workspaceResolver->resolve($ticket);
-    if ($workspace === NULL || $this->has($ticket)) {
+    if ($workspace === NULL || self::has($ticket)) {
       return FALSE;
     }
     $storage = $this->entityTypeManager->getStorage('bb_term');

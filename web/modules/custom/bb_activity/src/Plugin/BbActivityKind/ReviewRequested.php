@@ -13,11 +13,15 @@ use Drupal\bb_activity\Activity\MailMessage;
 use Drupal\bb_activity\Attribute\BbActivityKind;
 use Drupal\bb_activity\Entity\BbActivity;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Ticket\ReadyToTestLabel;
 
 /**
- * Accounts were added to a ticket's Reviewers, on create or on update.
+ * A ticket's reviewers are asked to test it.
  *
- * One row per save lists every account added by it; removals record nothing.
+ * When the ticket gains the `ready-to-test` label, one row lists every
+ * reviewer; while it has the label, one row per save lists the reviewers
+ * added by it. Reviewers added before the ticket is ready, and removals,
+ * record nothing.
  */
 #[BbActivityKind(
   id: ReviewRequested::ID,
@@ -30,7 +34,7 @@ use Drupal\bb_core\Entity\BbTicketInterface;
   ],
   mail: TRUE,
   mail_label: new TranslatableMarkup('Review requested'),
-  mail_description: new TranslatableMarkup('Someone asks you for a review.'),
+  mail_description: new TranslatableMarkup('A ticket you review is ready for you to test.'),
 )]
 final class ReviewRequested extends ActivityKindBase {
 
@@ -41,9 +45,12 @@ final class ReviewRequested extends ActivityKindBase {
    */
   public function record(): ?BbActivity {
     $ticket = $this->contextEntity();
+    if (!ReadyToTestLabel::has($ticket)) {
+      return NULL;
+    }
     $original = $this->getContextValue('original');
-    // An insert has no stored predecessor: every reviewer is new.
-    $added = $original instanceof BbTicketInterface
+    // Every reviewer is new to a ticket that just became ready.
+    $added = $original instanceof BbTicketInterface && ReadyToTestLabel::has($original)
       ? array_values(array_diff(self::reviewers($ticket), self::reviewers($original)))
       : self::reviewers($ticket);
     return $added === [] ? NULL : $this->save($ticket, ['accounts' => $added]);
@@ -54,9 +61,21 @@ final class ReviewRequested extends ActivityKindBase {
    */
   public function messages(BbActivity $activity, AccountInterface $reader, string $langcode): array {
     $names = $this->accountNames($activity, $reader);
+    $feed = new FeedMessage('review', 'requested a review' . ($names !== [] ? ' from ' . implode(', ', $names) : ''), role: 'human');
+    $ticket = $activity->get('ticket_id')->entity;
+    if (!$ticket instanceof BbTicketInterface) {
+      return [$feed];
+    }
+    $options = ['langcode' => $langcode];
     return [
-      new FeedMessage('review', 'requested a review' . ($names !== [] ? ' from ' . implode(', ', $names) : ''), role: 'human'),
-      new MailMessage($this->t('Your review was requested', [], ['langcode' => $langcode])),
+      $feed,
+      new MailMessage(
+        $this->t('Ready for you to test: @title', ['@title' => $ticket->label()], $options),
+        // The Testing tab sits below the ticket's own address.
+        $this->t('Test it with the instructions on the Testing tab: @url', [
+          '@url' => $ticket->toUrl('canonical', ['absolute' => TRUE])->toString() . '/testing',
+        ], $options),
+      ),
     ];
   }
 
