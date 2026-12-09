@@ -1,3 +1,4 @@
+import { dirname } from 'node:path';
 import type { VNode } from '@opentui/core';
 import { actionItem } from '../../../Component/footer-actions/index.js';
 import {
@@ -9,7 +10,13 @@ import { columnNode } from '../../../lib/vnode.js';
 import type { RouteMetadata } from '../../../Routing/route.js';
 import { AsyncScreen } from '../../../Screen/async-screen.js';
 import type { FullScreenChrome } from '../../../Screen/full-screen.js';
+import { runRowAction } from '../../../Screen/row-action.js';
 import type { ScreenContext } from '../../../Screen/screen.js';
+import {
+  type CheckoutRunner,
+  readCheckoutRunners,
+} from '../../conductor/Data/checkout-runners.js';
+import { createConductorProcessHost } from '../../conductor/Data/process.js';
 import {
   loadProjectWorkload,
   type ProjectWorkContext,
@@ -23,13 +30,27 @@ const contextLines = (project: ProjectWorkContext): string[] => [
   ...(project.repository ? [`Repository: ${project.repository}`] : []),
 ];
 
+/** This checkout's runners, or why they could not be read. */
+type CheckoutRunners = CheckoutRunner[] | { error: string };
+
+export type ProjectOverview = ProjectWorkloadResult & {
+  runners: CheckoutRunners;
+};
+
+const runnerLines = (runners: CheckoutRunners): string[] =>
+  'error' in runners
+    ? [`Runner status unavailable: ${runners.error}`]
+    : runners.map((runner) => `${runner.stem}: ${runner.status}`);
+
 /**
  * The project landing tab: project context and a current-work summary.
  *
  * The per-ticket lists live on the Tickets tab; this overview carries only the
- * project's identity and the open/running/waiting/unassigned counts.
+ * project's identity and the open/running/waiting/unassigned counts. Opened in
+ * a checkout of this project, it also shows and starts or stops that
+ * checkout's runner, registered or not.
  */
-export class ProjectOverviewScreen extends AsyncScreen<ProjectWorkloadResult> {
+export class ProjectOverviewScreen extends AsyncScreen<ProjectOverview> {
   readonly frameId = 'project-overview';
   static readonly route = {
     id: 'project.overview',
@@ -38,24 +59,43 @@ export class ProjectOverviewScreen extends AsyncScreen<ProjectWorkloadResult> {
     fallback: { routeId: 'projects' },
   } satisfies RouteMetadata;
   readonly id = ProjectOverviewScreen.route.id;
+  private readonly busyIds = new Set<string>();
 
-  reload(context: ScreenContext): void {
-    this.retry(context);
+  reload(context: ScreenContext): Promise<void> {
+    return this.retry(context);
   }
 
-  protected load(context: ScreenContext): Promise<ProjectWorkloadResult> {
-    if (!context.services)
-      throw new Error('Project Overview requires services');
+  protected async load(context: ScreenContext): Promise<ProjectOverview> {
+    const services = context.services;
+    if (!services) throw new Error('Project Overview requires services');
     const projectId = context.project?.id ?? context.params?.projectId;
     if (!projectId) throw new Error('Project Overview requires projectId');
-    return loadProjectWorkload(context.services.client, projectId);
+    const result = await loadProjectWorkload(services.client, projectId);
+    if (!services.bakersDir) return { ...result, runners: [] };
+    const host = services.conductorProcess ?? createConductorProcessHost();
+    // A failed runner read must not take the overview down with it.
+    try {
+      const runners = await readCheckoutRunners({
+        bakersDir: services.bakersDir,
+        projectId,
+        projectName: result.project.name,
+        client: services.client,
+        thisHostKey: await host.thisHostKey(),
+        now: context.nowSeconds?.() ?? Math.floor(Date.now() / 1000),
+      });
+      return { ...result, runners };
+    } catch (caught) {
+      const error = caught instanceof Error ? caught.message : String(caught);
+      return { ...result, runners: { error } };
+    }
   }
 
   protected renderLoading(): string[] {
     return ['Loading project overview…'];
   }
 
-  protected renderReady(result: ProjectWorkloadResult): VNode {
+  protected renderReady(result: ProjectOverview): VNode {
+    const runners = runnerLines(result.runners);
     const rows = [
       ...sectionRows([
         { heading: 'Project', lines: contextLines(result.project) },
@@ -71,6 +111,9 @@ export class ProjectOverviewScreen extends AsyncScreen<ProjectWorkloadResult> {
           ]),
         },
       ]),
+      ...(runners.length > 0
+        ? sectionRows([{ heading: 'Runner on this machine', lines: runners }])
+        : []),
     ].map((row) => sectionRowNode('project-overview', row));
     return columnNode('project-overview', ...rows);
   }
@@ -89,7 +132,83 @@ export class ProjectOverviewScreen extends AsyncScreen<ProjectWorkloadResult> {
     };
   }
 
+  private runners(): CheckoutRunner[] {
+    const runners = this.readyValue?.runners;
+    return runners && !('error' in runners) ? runners : [];
+  }
+
   protected actions() {
-    return [actionItem('project-overview-tab', 'Tab', 'tabs')];
+    const runners = this.runners();
+    return [
+      actionItem('project-overview-tab', 'Tab', 'tabs'),
+      ...(runners.some((r) => r.status !== 'online')
+        ? [actionItem('project-runner-start', 's', 'start runner')]
+        : []),
+      ...(runners.some((r) => r.status === 'online')
+        ? [actionItem('project-runner-stop', 'x', 'stop runner')]
+        : []),
+    ];
+  }
+
+  override handleInput(input: string, context: ScreenContext): boolean {
+    if (super.handleInput(input, context)) return true;
+    if (input !== 's' && input !== 'x') return false;
+    const runners = this.runners();
+    if (runners.length !== 1 || !runners[0]) return false;
+    this.act(input === 's' ? 'start' : 'stop', runners[0], context);
+    return true;
+  }
+
+  /** The runner detail's start and stop, on this checkout's runner. */
+  private act(
+    action: 'start' | 'stop',
+    runner: CheckoutRunner,
+    context: ScreenContext,
+  ): void {
+    const { stem, record } = runner;
+    const services = context.services;
+    const bakersDir = services?.bakersDir;
+    if (!services || !bakersDir) return;
+    const refusal =
+      action === 'start' && runner.status === 'online'
+        ? `${stem} is already online`
+        : action === 'stop' && runner.status !== 'online'
+          ? `${stem} is not running`
+          : undefined;
+    if (refusal) {
+      this.toast = refusal;
+      context.requestDraw();
+      return;
+    }
+    const host = services.conductorProcess ?? createConductorProcessHost();
+    runRowAction({
+      rowId: stem,
+      busy: this.busyIds,
+      context,
+      perform: async () =>
+        action === 'start'
+          ? host.start({
+              workspaceRoot: dirname(bakersDir),
+              conductorName: stem,
+              hostKey: await host.thisHostKey(),
+              id: record?.id,
+              priorLastSeen: record?.lastSeen || undefined,
+              client: services.client,
+            })
+          : host.stop({ pid: record?.lastPid, hostKey: record?.hostKey }),
+      refresh: (ctx) => this.reload(ctx),
+      setStatus: (status) => {
+        this.toast = status;
+      },
+      captureLifecycle: () => this.captureLifecycle(context),
+      lifecycleIsCurrent: (guard, ctx) => this.lifecycleIsCurrent(guard, ctx),
+      statusIsCurrent: (guard, ctx) => this.actionStillCurrent(guard, ctx),
+      failPrefix: `${action} failed`,
+    });
+  }
+
+  override reset(): void {
+    this.busyIds.clear();
+    super.reset();
   }
 }
