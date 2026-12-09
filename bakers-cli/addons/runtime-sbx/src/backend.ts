@@ -216,7 +216,14 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     ).stdout.trim();
     if (!remote)
       throw new Error(`runtime-sbx: sbx registered no Git remote for ${name}`);
-    const state = { name, worktreePath: ws, checkout, remote, mounts, workload };
+    const state = {
+      name,
+      worktreePath: ws,
+      checkout,
+      remote,
+      mounts,
+      workload,
+    };
     writeFileSync(stateFile(name), JSON.stringify(state), { mode: 0o600 });
     return state;
   };
