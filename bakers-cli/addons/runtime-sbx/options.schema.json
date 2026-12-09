@@ -26,7 +26,26 @@
     },
     "image": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/image",
-      "description": "The template image each ticket's sandbox is created from (sbx create -t); it brings what the project needs inside, e.g. DDEV and Node. Default: sbx's claude kit."
+      "description": "One prebuilt template image each new ticket sandbox is created from (sbx create -t); it brings what the project needs inside, e.g. DDEV and Node, and must be loaded on every host. Default: sbx's claude kit. Use kits to compose tools instead."
+    },
+    "kits": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Mixin kits layered on the claude kit of each new ticket sandbox, one sbx create --kit each, in order; experimental in sbx 0.51. Unlike image, they combine and need no image built and loaded per host. A reference is an OCI image (e.g. docker.io/sbx/playwright), a Git reference or an absolute local directory; mixins must match the claude kit's spec version (v3). sbx's settings kit.allowedSources (default docker.io/, dhi.io/), kit.allowLocalKits and kit.requireSignature decide which it accepts."
+    },
+    "kitArgs": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9_.-]+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "description": "The value of the kit argument named by the key."
+      },
+      "description": "Arguments the kits declare, one sbx create --kit-arg name=value each."
     },
     "shared": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/shared"
