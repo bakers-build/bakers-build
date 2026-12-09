@@ -386,7 +386,9 @@ DELETED_ALLOWLIST=''
 # which no badge variant draws; both Data Display (kebab-case). `pager`, the
 # list's range, pages and page size, which core's pager markup cannot carry;
 # Navigation (single word). 77 + 3 = 80.
-TARGET_COMPONENT_COUNT=80
+# 81, BAKERS-520: `inline_edit`, click-to-edit text or duration for inspector
+# values (Estimate); Form (snake_case). 80 + 1 = 81.
+TARGET_COMPONENT_COUNT=81
 
 # The three containers and the props that make them containers (D2).
 CONTAINER_COMPONENTS='table list form'
@@ -418,7 +420,7 @@ DISPLAY_GROUPS='Data Display|Media'
 # `chip_field` joins as a widget of the invite and add-member dialogs: it
 # wraps a `form_textarea` or `form_select` and appears in no filter or inline
 # edit.
-FORM_COMPONENTS='chip_field form form_check form_field form_input form_label form_rich_text form_select form_textarea image_crop property_pill'
+FORM_COMPONENTS='chip_field form form_check form_field form_input form_label form_rich_text form_select form_textarea image_crop inline_edit property_pill'
 
 # A `<tr>` open tag. The trailing guard is "anything that is not a name character", because the tag
 # is written `<tr{{ attributes }}` in this theme — a space/`>` guard would match none of the five row

@@ -201,6 +201,12 @@ props:
             description: >-
               A mono key column before the label, e.g. a ticket key; part of the
               label, so the picker search matches it too.
+          avatar:
+            type: string
+            title: Avatar URL
+            description: >-
+              Optional 20 px avatar image before the label; falls back to
+              initials/color.
     bulk_actions:
       type: boolean
       title: Bulk actions

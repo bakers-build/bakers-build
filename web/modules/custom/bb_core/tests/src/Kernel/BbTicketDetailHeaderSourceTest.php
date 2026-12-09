@@ -161,14 +161,13 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   }
 
   /**
-   * The ticket's type is no sub-line badge: it is the rail's editable row.
+   * The status line names the ticket's type as text, capitalised.
    */
-  public function testSublineLeavesTheTypeToTheRail(): void {
+  public function testSublineNamesTheTypeCapitalised(): void {
     $term = $this->container->get('entity_type.manager')->getStorage('bb_term')
-      ->create(['vid' => 'type', 'name' => 'Feature']);
+      ->create(['vid' => 'type', 'name' => 'feature']);
     $term->save();
     $ticket = $this->createTicket(['ticket_type' => $term->id()]);
-    $type = 'Feature';
 
     $badges = array_values(array_filter(
       BbTicketDetailHeaderSource::sublineElement($ticket),
@@ -176,8 +175,8 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
         && ($part['#component'] ?? '') === 'bb_theme:badge',
     ));
 
-    self::assertCount(0, array_filter($badges, static fn (array $badge): bool => $badge['#props']['label'] === $type));
-    self::assertStringNotContainsString($type, $this->headerDescription($ticket));
+    self::assertCount(0, array_filter($badges, static fn (array $badge): bool => $badge['#props']['label'] === 'Feature'), 'a text part, not a badge');
+    self::assertStringContainsString(' · Feature', BbTicketDetailHeaderSource::subline($ticket));
   }
 
   /**

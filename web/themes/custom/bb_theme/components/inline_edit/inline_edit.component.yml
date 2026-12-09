@@ -1,0 +1,65 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Inline edit
+status: experimental
+group: Form
+description: >-
+  Text that turns into a field on click (inspector Estimate). View: the value as
+  text (or `empty_label`); click/Enter opens the input with the value; Enter or
+  blur submits the surrounding form, Escape restores. Without JS the input
+  renders directly. BAKERS-520 gap 20.
+props:
+  type: object
+  additionalProperties: false
+  required:
+    - label
+    - name
+  properties:
+    label:
+      type: string
+      title: Label
+      description: Accessible field label.
+    value:
+      type: string
+      title: Value
+      description: Raw input value.
+    display_value:
+      type: string
+      title: Display value
+      description: Formatted value shown in view mode, e.g. "4 h".
+    name:
+      type: string
+      title: Name
+      description: Form element name.
+    type:
+      type: string
+      title: Type
+      description: Input kind.
+      enum:
+        - text
+        - duration
+      default: text
+    placeholder:
+      type: string
+      title: Placeholder
+      description: Input placeholder.
+    empty_label:
+      type: string
+      title: Empty label
+      description: Shown when there is no value.
+      default: None
+    editing:
+      type: boolean
+      title: Editing
+      description: Render in edit mode (story/no-JS state).
+      default: false
+slots:
+  input:
+    title: Input
+    description: >-
+      A form's own input to use instead of the built-in one (a Drupal widget
+      with its autosave). Its native change on blur submits; `name`, `value`
+      and `type` are then unused.
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true

@@ -3,8 +3,9 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
   The ticket page offers no workflow step: AI agents move the ticket. A person
   freezes or unfreezes the ticket, cancels it from the Properties footer, opens
   one run from its Run history row (a row is only a link) to cancel or retry it
-  on the run's page, each confirmed in a dialog, and reaches the few
-  exception fields through Edit. A closed ticket is read-only. Every
+  on the run's page, each confirmed in a dialog, edits title, description and
+  acceptance criteria in place through Edit and reaches the environment
+  variables through More settings. A closed ticket is read-only. Every
   scenario works on its own disposable ticket so the seeded fixtures stay
   untouched.
 
@@ -105,25 +106,39 @@ Feature: A person intervenes on the ticket page while agents drive the workflow
     And the run page offers no "Log"
 
   # Every other property is edited in place; Edit holds the text fields only.
-  Scenario: Edit opens the text fields in the overlay and saves back to the ticket
+  Scenario: Edit opens title, description and acceptance criteria in place and saves back to the ticket
     Given a disposable "bb_work" ticket in state "plan"
     When I visit the disposable ticket
     And I open "Edit"
-    Then the dialog offers only title, description and env vars
-    When I write "Edited in the overlay" in the "Title" field
-    And I choose "Save" in the dialog
-    Then the ticket headline ends with "Edited in the overlay"
+    Then the main column offers only title, description and acceptance criteria
+    And no dialog is open
+    When I write "Edited in place" in the "Title" field
+    And I save the in-place editor
+    Then the ticket headline ends with "Edited in place"
 
   @nojs
-  Scenario: Without JavaScript Edit is the Settings page inside the app
+  Scenario: Without JavaScript Edit is the in-place editor as a page inside the app
     Given a disposable "bb_work" ticket in state "plan"
     When I visit the disposable ticket
     And I open "Edit"
-    Then the Settings screen renders inside the app shell
-    And the Settings screen offers only title, description and env vars
-    When I open "Back to ticket"
+    Then the in-place editor renders inside the app shell
+    And the main column offers only title, description and acceptance criteria
+    When I open "Cancel"
     And I open "Edit"
-    Then the Settings screen renders inside the app shell
+    Then the in-place editor renders inside the app shell
+
+  Scenario: More settings keeps the environment variables in the overlay
+    Given a disposable "bb_work" ticket in state "plan"
+    When I visit the disposable ticket
+    And I open "More settings"
+    Then the dialog offers only title, description and env vars
+
+  Scenario: A guest gets no in-place editor and a forged one is refused
+    Given I am signed in as "north-guest"
+    And a disposable "bb_work" ticket in state "plan"
+    When I visit the disposable ticket
+    Then the ticket page offers no intervention
+    And the in-place editor of the disposable ticket answers 403 to a read and to a save
 
   @nojs
   Scenario: Cancel ticket works without JavaScript as a page

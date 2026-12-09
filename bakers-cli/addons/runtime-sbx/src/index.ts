@@ -1,8 +1,13 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { accessSync, constants, readFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
-import type { RuntimePlugin } from '@bakers-build/conductor/contract';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type {
+  RuntimePlugin,
+  SandboxPreflight,
+} from '@bakers-build/conductor/contract';
+import { cliRootOf } from '@bakers-build/core';
 import { type SbxDeps, type SbxOptions, sbxRuntime } from './backend.js';
 
 export { type SbxDeps, type SbxOptions, sbxRuntime } from './backend.js';
@@ -11,27 +16,81 @@ export interface PreflightDeps {
   platform: NodeJS.Platform;
   /** True when `/dev/kvm` is readable and writable for this user. */
   kvmAccess(): boolean;
-  /** `sbx version` output; throws when sbx is missing. */
-  sbxVersion(): string;
+  /** Runs `sbx <args>` and returns its output; throws when it fails. */
+  sbx(args: string[]): string;
 }
 
-/** Refuses to start, with a named reason, on a host where every run would fail. */
-export function preflight(deps: PreflightDeps): void {
-  const fail = (why: string): never => {
-    throw new Error(`runtime-sbx: ${why}`);
-  };
+/** Whether runs can start here: Linux with KVM, sbx installed, its daemon up and logged in. */
+export function preflight(deps: PreflightDeps): SandboxPreflight {
   // shortcut: Linux only; macOS and Windows 11 run sbx too, add them once measured (decision follow-up 5).
   if (deps.platform !== 'linux')
-    fail(`requires Linux with KVM (this host is ${deps.platform})`);
+    return {
+      ok: false,
+      cause: `requires Linux with KVM (this host is ${deps.platform})`,
+      fix: 'run the runner on a Linux host with KVM, or choose another runtime',
+    };
   if (!deps.kvmAccess())
-    fail('/dev/kvm is not readable and writable; add this user to group kvm');
+    return {
+      ok: false,
+      cause: '/dev/kvm is not readable and writable',
+      fix: 'add this user to group kvm',
+    };
   try {
-    deps.sbxVersion();
+    deps.sbx(['version']);
   } catch (err) {
-    fail(
-      `install sbx, run \`sbx login\` with a Docker account and \`sbx daemon start\` (${String(err)})`,
-    );
+    return {
+      ok: false,
+      cause: `sbx version failed: ${errorText(err)}`,
+      fix: 'install sbx (Docker Sandboxes)',
+    };
   }
+  try {
+    deps.sbx(['ls']);
+  } catch (err) {
+    return {
+      ok: false,
+      cause: `sbx ls failed: ${errorText(err)}`,
+      fix: 'run `sbx login` with a Docker account and `sbx daemon start --detach`; on a headless Linux host unlock the GNOME keyring first: printf %s "$PASSWORD" | gnome-keyring-daemon --replace --unlock',
+    };
+  }
+  return { ok: true };
+}
+
+const errorText = (err: unknown) =>
+  err instanceof Error ? err.message : String(err);
+
+const hostPreflight = () =>
+  preflight({
+    platform: process.platform,
+    kvmAccess: () => {
+      try {
+        accessSync('/dev/kvm', constants.R_OK | constants.W_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    sbx: (args) => {
+      try {
+        return execFileSync('sbx', args, {
+          timeout: 15000,
+          stdio: 'pipe',
+        }).toString();
+      } catch (err) {
+        const stderr = String(
+          (err as { stderr?: unknown }).stderr ?? '',
+        ).trim();
+        throw new Error(stderr.split('\n').pop() || errorText(err));
+      }
+    },
+  });
+
+/** The nearest directory at or above `file` holding a package.json. */
+function packageOf(file: string): string {
+  let dir = dirname(realpathSync(file));
+  while (!existsSync(join(dir, 'package.json')) && dirname(dir) !== dir)
+    dir = dirname(dir);
+  return dir;
 }
 
 const exec: SbxDeps['exec'] = (file, args, opts) =>
@@ -58,23 +117,11 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
     isolates: true,
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     requiredModules: [],
+    preflight: async () => hostPreflight(),
     createRuntime: async (_config, { logger }) => {
-      preflight({
-        platform: process.platform,
-        kvmAccess: () => {
-          try {
-            accessSync('/dev/kvm', constants.R_OK | constants.W_OK);
-            return true;
-          } catch {
-            return false;
-          }
-        },
-        sbxVersion: () =>
-          execFileSync('sbx', ['version'], {
-            timeout: 15000,
-            stdio: 'pipe',
-          }).toString(),
-      });
+      const checked = hostPreflight();
+      if (!checked.ok)
+        throw new Error(`runtime-sbx: ${checked.cause} — ${checked.fix}`);
       return sbxRuntime(options, {
         exec,
         logger,
@@ -82,14 +129,14 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
           process.env.XDG_CACHE_HOME || join(homedir(), '.cache'),
           'bakers/runtime-sbx',
         ),
-        bootstrap: readFileSync(
-          new URL(
-            import.meta.url.includes('/dist/')
-              ? '../../bootstrap.sh'
-              : '../bootstrap.sh',
-            import.meta.url,
+        cliRoot: cliRootOf(
+          packageOf(fileURLToPath(import.meta.url)),
+          packageOf(
+            fileURLToPath(
+              import.meta.resolve('@bakers-build/conductor/contract'),
+            ),
           ),
-          'utf8',
+          realpathSync(homedir()),
         ),
       });
     },

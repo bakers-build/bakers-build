@@ -66,6 +66,8 @@ use Drupal\user\EntityOwnerTrait;
       'restart' => \Drupal\bb_core\Form\BbRestartRunsForm::class,
       // Ticket Settings: the edit route renders this in the app shell.
       'settings' => BbTicketForm::class,
+      // Title, description and acceptance criteria, edited in place.
+      'inline' => \Drupal\bb_core\Form\BbTicketInlineForm::class,
       'delete' => BbContentEntityDeleteForm::class,
       // The create dialog. The operation selects the `create` form mode
       // (`ContentEntityForm::init()`); `add` stays the admin form.

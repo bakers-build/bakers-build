@@ -33,12 +33,12 @@
    view.
 
    `layout: bar` IS THE SEARCH TOOLBAR above the rows (BB-592): not an aside,
-   no heading and no collapse, the same surface as the panel, and its controls in
+   no heading, no collapse and no surface band (BAKERS-520: it sits on the page
+   background), and its controls in
    ONE row — the first (the search) grows and wraps onto its own line before it
    would overflow, the later ones (the sort) keep their own width capped at the
-   row. The row is 36px at compact density: its controls take the control-size
-   token instead of a form's own height, inside an `inline-xs` inset and no
-   border, and their labels stay only for screen readers. Its fields live
+   row. Its controls are 44px high (`h-11`) whatever height the field asks for,
+   12px apart, and their labels stay only for screen readers. Its fields live
    OUTSIDE the exposed <form> (bound by the HTML `form` attribute), so BEF's
    autosubmit, which watches only the form's own elements,
    never sees them; the bar submits their form itself: a select on `change`, a
@@ -78,15 +78,15 @@
 {% set opener_attr = opener_id ? { id: opener_id } : {} %}
 {% if layout|default('panel') == 'bar' %}
 {#- With `sheet_for` the bar is the phone row above a panel whose own opener is
-    off: below `lg` it drops its surface and adds a "Filters · N" opener for
+    off: below `lg` it adds a "Filters · N" opener for
     that panel's dialog. The opener comes AFTER the controls in the DOM so the
     `*:first` rules still reach the search; order alone moves it to the front
     and the search onto its own row. From `lg` up the bar is unchanged. -#}
 <div{{ (attributes ?: create_attribute()).addClass([
-    'flex', 'flex-row', 'flex-wrap', 'items-center', 'gap-inline',
+    'flex', 'flex-row', 'flex-wrap', 'items-center', 'gap-stack',
     '*:first:flex-1', '*:first:basis-40', '*:first:min-w-0', '*:not-first:shrink-0', '*:not-first:max-w-full',
-    '[&_label]:sr-only', '[&_input]:h-control', '[&_select]:h-control',
-  ]|merge(sheet_for ? ['lg:p-inline-xs', 'lg:bg-app', 'lg:rounded-sm', 'max-lg:*:first:order-last', 'max-lg:*:first:basis-full'] : ['p-inline-xs', 'bg-app', 'rounded-sm'])) }} role="search"
+    '[&_label]:sr-only', '[&_input]:h-11', '[&_select]:h-11',
+  ]|merge(sheet_for ? ['max-lg:*:first:order-last', 'max-lg:*:first:basis-full'] : [])) }} role="search"
   {%- if label %} aria-label="{{ label }}"{% endif %}
   {{ send_attributes }}>
   {{- filters_controls -}}

@@ -47,14 +47,13 @@ final class TicketDocuments {
    *   Label per comment type.
    */
   public static function labels(): array {
-    // The newest handoff summary first: it states where the ticket stands;
-    // then the acceptance index it is measured against.
+    // The handoffs in the order a ticket produces them. Acceptance criteria
+    // are a section of their own above, the summary is the header band's.
     return [
-      'summary' => new TranslatableMarkup('Summary'),
-      'acceptance' => new TranslatableMarkup('Acceptance'),
       'spec' => new TranslatableMarkup('Spec'),
       'plan' => new TranslatableMarkup('Plan'),
       'test' => new TranslatableMarkup('Test plan'),
+      'review' => new TranslatableMarkup('Review'),
     ];
   }
 

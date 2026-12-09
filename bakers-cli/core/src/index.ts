@@ -173,7 +173,6 @@ export {
 } from './core/host-commands.js';
 export {
   changedProtectedPaths,
-  pushToSandbox,
   refreshRunTarget,
   runCloneTip,
   transferIsolatedCommit,

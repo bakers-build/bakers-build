@@ -10,6 +10,10 @@
 {% set tile_classes = kpi
   ? ['stat-tile', 'flex', 'flex-col', 'gap-1.5', 'p-group', 'bg-surface', 'border', 'border-border-2', 'rounded-sm', 'min-w-0']
   : ['stat-tile', 'flex', 'flex-col', 'gap-inline-xs', 'px-stack', 'py-stack', 'bg-surface-2', 'border', 'border-border-2', 'rounded-sm', 'min-w-[120px]'] %}
+{#- GROUPED (BAKERS-520): one tile of a band that draws the border and the dividers. -#}
+{% if grouped|default(false) %}
+  {% set tile_classes = tile_classes|filter(c => c not in ['border', 'border-border-2', 'rounded-sm', 'bg-surface', 'bg-surface-2']) %}
+{% endif %}
 {# The accessible name says what the tile shows, comparison included: "42 Closed tickets, vs. Q3 2026: 37, +14 %". #}
 {% set tile_name = value ~ ' ' ~ label ~ (comparison ? ', ' ~ comparison.label ~ ': ' ~ comparison.value ~ ', ' ~ comparison.delta : '') %}
 {# Shared by the info and the exact-value disclosure: shown while hovered or focused, dismissed with

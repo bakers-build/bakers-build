@@ -155,7 +155,7 @@ describe('slot keys', () => {
     );
   });
 
-  it('gives runtime-sbx its host allowlist and sandbox size', () => {
+  it('gives runtime-sbx its host allowlist, sandbox size and image', () => {
     const validate = runtimeValidator('runtime-sbx');
     expect(
       validate({
@@ -166,7 +166,8 @@ describe('slot keys', () => {
       }),
     ).toBe(true);
     expect(validate({ allowHosts: ['https://x'] })).toBe(false);
-    expect(validate({ image: 'php:8.3' })).toBe(false);
+    expect(validate({ image: 'ghcr.io/acme/sbx:1' })).toBe(true);
+    expect(validate({ image: '' })).toBe(false);
   });
 });
 

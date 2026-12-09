@@ -38,6 +38,8 @@
     --color-state-attention: var(--color-butter);
     --color-state-attention-mark: var(--color-butter);
     --color-state-running: var(--color-lime);
+    --color-run-running: #3CCB6A;
+    --color-run-attention: #F05A5C;
     --color-state-unassigned: #E8644E;
     --color-state-lease: #D28A50;
     --color-state-offline: #8E7B62;

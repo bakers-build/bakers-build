@@ -9,6 +9,7 @@ use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Session\AccountProxyInterface;
+use Drupal\Core\Url;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\bb_core\Entity\BbConductorInterface;
@@ -78,7 +79,7 @@ final class EntityEditAccessTest extends KernelTestBase {
   }
 
   /**
-   * A machine owner with a workspace rank may update; a peer may not.
+   * A machine owner with a workspace rank may update and delete; others not.
    */
   public function testMachineOwnerCanUpdatePeerCannot(): void {
     $home = $this->createWorkspaceChain('home');
@@ -97,7 +98,10 @@ final class EntityEditAccessTest extends KernelTestBase {
     self::assertFalse($machine->access('update', $peer), 'a peer must not update a machine they do not own');
     self::assertFalse($machine->access('update', $lead), 'an ordinary non-owning lead must not update another user\'s machine');
     self::assertFalse($machine->access('update', $foreignLead), 'a foreign lead must not update a machine in another workspace');
-    self::assertFalse($machine->access('delete', $owner), 'create/delete grants on machines stay unchanged');
+    self::assertTrue($machine->access('delete', $owner), 'the owner must delete their own machine');
+    self::assertFalse($machine->access('delete', $peer), 'a peer must not delete a machine they do not own');
+    self::assertFalse($machine->access('delete', $lead), 'a lead of the same workspace must not delete another user\'s machine');
+    self::assertFalse($machine->access('delete', $foreignLead), 'a foreign lead must not delete a machine in another workspace');
   }
 
   /**
@@ -116,6 +120,7 @@ final class EntityEditAccessTest extends KernelTestBase {
     $bareMachine = $this->createMachine($home['workspace'], (int) $bare->id());
     self::assertTrue($bareMachine->access('view', $bare), 'the owner may view without a rank');
     self::assertFalse($bareMachine->access('update', $bare), 'the owner may not update without the permission');
+    self::assertFalse($bareMachine->access('delete', $bare), 'the owner may not delete without the permission');
 
     $handler = $this->container->get('entity_type.manager')
       ->getAccessControlHandler('bb_machine');
@@ -123,6 +128,10 @@ final class EntityEditAccessTest extends KernelTestBase {
     self::assertFalse(
       $machine->access('update', $without),
       'an owner token without update own bb_machine must not PATCH',
+    );
+    self::assertFalse(
+      $machine->access('delete', $without),
+      'an owner token without delete own bb_machine must not delete',
     );
     $handler->resetCache();
     $with = $this->delegatedSessionAccount($owner, ['update own bb_machine']);
@@ -180,6 +189,34 @@ final class EntityEditAccessTest extends KernelTestBase {
     self::assertTrue($workspace->access('update', $workspaceOwner), 'the workspace owner keeps workspace update');
     self::assertFalse($machine->access('update', $workspaceOwner), 'the workspace owner does not update a machine they do not own');
     self::assertTrue($machine->access('update', $admin), 'instance admin keeps host authority');
+    self::assertFalse($machine->access('delete', $workspaceOwner), 'the workspace owner does not delete a machine they do not own');
+    self::assertTrue($machine->access('delete', $admin), 'instance admin keeps machine delete');
+  }
+
+  /**
+   * The in-place editor answers the ticket's editors and refuses a guest.
+   */
+  public function testInlineTicketEditorIsDeniedToGuest(): void {
+    foreach (['bb_ticket', 'bb_run', 'bb_comment'] as $type) {
+      $this->installEntitySchema($type);
+    }
+    $this->container->get('router.builder')->rebuild();
+    $home = $this->createWorkspaceChain('inline');
+    $lead = $this->createAccount('inline-lead');
+    $guest = $this->createAccount('inline-guest');
+    $this->addMembership($home['workspace'], $lead, ['lead']);
+    $this->addMembership($home['workspace'], $guest, ['guest']);
+    $ticket = $this->createEntity('bb_ticket', [
+      'title' => 'Inline',
+      'workflow' => 'bb_work',
+      'project_id' => $home['project']->id(),
+    ]);
+    $inline = Url::fromRoute('entity.bb_ticket.inline_form', $ticket->toUrl()->getRouteParameters());
+
+    self::assertStringEndsWith('/edit/inline', $inline->getInternalPath());
+    self::assertTrue($inline->access($lead), 'a workspace lead edits the ticket in place');
+    self::assertFalse($inline->access($guest), 'a guest gets no in-place editor');
+    self::assertFalse($ticket->access('update', $guest), 'nor may a guest save the ticket at all');
   }
 
   /**
