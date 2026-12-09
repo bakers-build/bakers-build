@@ -60,6 +60,11 @@ final class TicketFacetSearch {
    */
   private const LIMIT = 50;
 
+  /**
+   * The assignee value of a ticket without an assignee.
+   */
+  public const UNASSIGNED = 'none';
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly EntityFieldManagerInterface $entityFieldManager,
@@ -95,8 +100,18 @@ final class TicketFacetSearch {
       throw new \InvalidArgumentException('The ticket index is not available; search with query or branch_name.');
     }
     $query = $index->query();
-    foreach ($this->conditions($filters, $account) as [$field, $value, $operator]) {
-      $query->addCondition($field, $value, $operator);
+    foreach ($this->conditions($filters, $account) as [$field, $value, $operator, $orMissing]) {
+      if (!$orMissing) {
+        $query->addCondition($field, $value, $operator);
+        continue;
+      }
+      // A ticket without a value, or with one of the given values.
+      $group = $query->createConditionGroup('OR');
+      $group->addCondition($field, NULL);
+      if ($value !== []) {
+        $group->addCondition($field, $value, $operator);
+      }
+      $query->addConditionGroup($group);
     }
     if ($projectId !== NULL) {
       $query->addCondition('project_id', $projectId);
@@ -106,7 +121,7 @@ final class TicketFacetSearch {
         'field' => self::NAMES[$facet][0],
         'limit' => 0,
         'min_count' => 1,
-        'missing' => FALSE,
+        'missing' => $facet === 'assignee',
         'operator' => 'and',
       ], array_combine($facets, $facets)));
     }
@@ -136,14 +151,20 @@ final class TicketFacetSearch {
     $buckets = [];
     foreach ($facets as $facet) {
       $counts = [];
+      $missing = 0;
       foreach ($raw[$facet] ?? [] as $row) {
         $value = trim((string) $row['filter'], '"');
+        // The backend names the tickets without a value '!'.
+        if ($value === '!') {
+          $missing = (int) $row['count'];
+          continue;
+        }
         // An empty attention is indexed as '', and needs no bucket.
         if ($value !== '') {
           $counts[$value] = (int) $row['count'];
         }
       }
-      $buckets[$facet] = $this->buckets($facet, $counts);
+      $buckets[$facet] = $this->buckets($facet, $counts, $missing);
     }
     return ['ids' => $ids, 'total' => (int) $results->getResultCount(), 'facets' => $buckets];
   }
@@ -156,8 +177,9 @@ final class TicketFacetSearch {
    * @param \Drupal\Core\Session\AccountInterface $account
    *   The account behind the conductor read check.
    *
-   * @return list<array{string, mixed, string}>
-   *   Field, value and operator per condition.
+   * @return list<array{string, mixed, string, bool}>
+   *   Field, value, operator and whether a ticket without a value matches
+   *   too, per condition.
    */
   private function conditions(array $filters, AccountInterface $account): array {
     $conditions = [];
@@ -165,7 +187,7 @@ final class TicketFacetSearch {
       if ($key === 'closed' || $key === 'frozen') {
         // The database backend stores booleans as 0 and 1.
         $conditions[] = is_bool($value)
-          ? [$key, (int) $value, '=']
+          ? [$key, (int) $value, '=', FALSE]
           : throw new \InvalidArgumentException(sprintf('%s takes true or false.', $key));
         continue;
       }
@@ -174,13 +196,15 @@ final class TicketFacetSearch {
       }
       [$field, $kind] = self::NAMES[$key];
       $values = $this->list($key, $value);
-      $ids = match ($kind) {
+      $orMissing = $key === 'assignee' && in_array(self::UNASSIGNED, $values, TRUE);
+      $values = array_values(array_diff($values, $orMissing ? [self::UNASSIGNED] : []));
+      $ids = $values === [] ? [] : match ($kind) {
         'parent' => $values,
         'options' => $this->known($key, $values, array_map('strval', array_keys($this->options($key)))),
         'bb_conductor' => $this->conductorIds($values, $account),
         default => $this->entityIds($key, $kind, $values),
       };
-      $conditions[] = [$field, $ids, 'IN'];
+      $conditions[] = [$field, $ids, 'IN', $orMissing];
     }
     return $conditions;
   }
@@ -298,11 +322,13 @@ final class TicketFacetSearch {
    *   The facet name.
    * @param array<string, int> $counts
    *   Ticket counts by indexed value.
+   * @param int $missing
+   *   Tickets without a value; only assignee counts them.
    *
    * @return list<array<string, mixed>>
    *   One bucket per value.
    */
-  private function buckets(string $facet, array $counts): array {
+  private function buckets(string $facet, array $counts, int $missing): array {
     $kind = self::NAMES[$facet][1];
     $buckets = match ($kind) {
       'bb_conductor' => $this->conductorBuckets($counts),
@@ -310,6 +336,9 @@ final class TicketFacetSearch {
       'parent' => $this->labelBuckets(TicketParentLabelProcessor::labels($this->entityTypeManager, array_map('strval', array_keys($counts))), $counts),
       default => $this->entityBuckets($kind, $counts),
     };
+    if ($missing > 0) {
+      $buckets[] = ['value' => self::UNASSIGNED, 'label' => 'Unassigned', 'count' => $missing];
+    }
     usort($buckets, static fn (array $a, array $b): int => [$b['count'], $a['label']] <=> [$a['count'], $b['label']]);
     return $buckets;
   }
