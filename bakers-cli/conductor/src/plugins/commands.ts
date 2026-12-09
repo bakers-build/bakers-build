@@ -33,16 +33,16 @@ export interface CommandRunnerOptions {
   placement?: Readonly<Record<string, 'host'>>;
   /** Whether the run's runtime isolates, or how to read it per worktree; exported to every command. */
   isolates?: boolean | ((worktreePath: string) => boolean);
-  timeoutMs?: number;
+  timeoutMs?: number | undefined;
 }
 
 export interface CommandRunOptions {
   /** Positional parameters (`"$@"`), never shell text. */
-  args?: readonly string[];
+  args?: readonly string[] | undefined;
   /** Merged over the conductor's env; forwarded into the runtime by name only. */
   env?: Record<string, string>;
   signal?: AbortSignal;
-  timeoutMs?: number;
+  timeoutMs?: number | undefined;
   /** Join a running identical call of the worktree; the call's signal is then ignored. */
   join?: boolean;
 }

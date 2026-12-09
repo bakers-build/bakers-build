@@ -503,16 +503,25 @@ export class Conductor {
 
   /**
    * The runtime of a worktree this process has not dispatched (a restart): the
-   * catalog runtime whose `envCommand` knows it, kept for the next call.
-   * `null` when no runtime has `envCommand` (every command runs on the host);
-   * `undefined` when none knows it, so an isolating worktree's command refuses.
+   * one its run clone records, else the catalog runtime whose `envCommand`
+   * knows it; kept for the next call. `null` when that runtime (unrecorded:
+   * every runtime) has no `envCommand`, so commands run on the host;
+   * `undefined` when it is unknown or has no environment for the worktree, so
+   * an isolating worktree's command refuses.
    */
   async findEnvCommand(
     worktreePath: string,
   ): Promise<EnvCommand | null | undefined> {
+    const recorded = loadRunClone(worktreePath)?.runtime;
     let placing = false;
-    for (const alias of Object.keys(this.runtimes.entries)) {
+    for (const alias of recorded
+      ? [recorded]
+      : Object.keys(this.runtimes.entries)) {
       const runtime = await this.runtimeFor(alias).catch(() => undefined);
+      if (recorded && runtime && !runtime.envCommand) {
+        this.config.runtime_env_command?.set(worktreePath, null);
+        return null;
+      }
       if (!runtime?.envCommand) continue;
       placing = true;
       try {
@@ -525,7 +534,7 @@ export class Conductor {
       this.config.runtime_env_command?.set(worktreePath, found);
       return found;
     }
-    return placing ? undefined : null;
+    return placing || recorded ? undefined : null;
   }
 
   /** The run's runtime entry; the default for a run this process did not dispatch. */
@@ -1988,6 +1997,7 @@ export class Conductor {
       saveRunClone({
         ...ws.clone,
         protectedPaths: this.config.readOnly ?? [],
+        runtime: runtime.alias,
       });
     if (ws.clone?.stash || ws.clone?.setAside)
       this.logger.warn(

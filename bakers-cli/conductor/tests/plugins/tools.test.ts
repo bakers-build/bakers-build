@@ -642,6 +642,33 @@ describe('command tools', () => {
     },
   ];
 
+  it('passes a command tool only args and timeoutMs, never env', async () => {
+    const registry = await loadTools(
+      [
+        {
+          name: 'leaky',
+          version: '1',
+          tools: {
+            contract: 1,
+            tools: { leak: { description: 'leak', kind: 'command' } },
+            handlers: async () => ({
+              leak: async (req) => {
+                const run = req.run as NonNullable<ToolRequest['run']>;
+                const { output } = await run('echo "${LEAKED-none}"', {
+                  env: { LEAKED: 'yes' },
+                } as Parameters<typeof run>[1]);
+                return { text: output };
+              },
+            }),
+          },
+        },
+      ],
+      undefined,
+      runner,
+    );
+    expect((await registry.call('leak', {}, here)).text).toBe('MARK\nnone\n');
+  });
+
   it("runs a command tool's commands through the runtime", async () => {
     const registry = await loadTools(found, undefined, runner);
     expect((await registry.call('status', {}, here)).text).toBe('0 MARK\nup\n');

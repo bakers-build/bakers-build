@@ -26,7 +26,7 @@ There are two kinds of runner tools, and the kind decides where they run:
 
 Hooks get the 30-minute limit of `provision_up`. Under `runtime-sbx` the shell part of `after_create` and `before_run` runs once the sandbox is ready, after the addon listeners, just before the agent starts. A dispatch's clean checkout removes untracked files the project does not ignore, so ignore what a hook must keep, such as `.ddev/config.worktree.yaml`.
 
-Switching runtimes stays a one-line `runtime.default` change: project config, `WORKFLOW.md` and skills stay the same. Under an isolating runtime a command tool never falls back to the host. Before the first dispatch creates the ticket's environment the call fails; after a runner restart the runner asks its runtimes which one holds the worktree, and fails the call when none does.
+Switching runtimes stays a one-line `runtime.default` change: project config, `WORKFLOW.md` and skills stay the same. Under a runtime with `envCommand` a command tool never falls back to the host. Before the first dispatch creates the ticket's environment the call fails; after a runner restart the runner places it by the runtime that dispatched the worktree, and fails the call when that runtime is gone or holds no environment for it.
 
 Only the [machine config](/configuration/machine) may move a command tool back to the host, by key: `runtime: { placement: { 'provision_exec.deploy': 'host' } }`. A key is a hook name, `provision_up`, `provision_exec.<key>`, `link.<key>` or an addon command tool's name; the value is always `host`. An unknown key stops the runner at start, and so does `runtime.placement` in a project config: a project cannot weaken isolation.
 

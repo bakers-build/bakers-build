@@ -351,9 +351,11 @@ export async function loadTools(
         // The tool name is its placement key.
         ...(entry.def.kind === 'command'
           ? {
+              // Picked, not spread: an addon must not reach env or join.
               run: (command: string, opts: CommandRunOptions = {}) =>
                 runner.run(name, binding.worktreePath, command, {
-                  ...opts,
+                  args: opts.args,
+                  timeoutMs: opts.timeoutMs,
                   signal,
                 }),
             }

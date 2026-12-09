@@ -41,6 +41,7 @@ import {
   envsDir,
   loadRunClone,
   runCloneGitDir,
+  saveRunClone,
   secretsFilePath,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -685,6 +686,52 @@ describe('runtime slot — launch wrapping', () => {
       expect(found?.(worktree, 'up', [])).toBe('inside up');
       expect(commands.get(worktree)).toBe(found);
       expect(await s.conductor.findEnvCommand('/elsewhere')).toBeUndefined();
+    });
+
+    const dispatchedBy = (runtime: string) =>
+      saveRunClone({
+        ...createRunClone({ parent, workspace: worktree, branch: BRANCH }),
+        runtime,
+      });
+
+    it('records the dispatching runtime in the run clone', async () => {
+      const s = setup(recordingRuntime([], { wraps: [], cleanups: [] }));
+      await s.run();
+      expect(loadRunClone(worktree)?.runtime).toBe('recording');
+    });
+
+    it("runs on the host when the worktree's own runtime has no envCommand, though another catalog runtime has one", async () => {
+      const s = setup(
+        recordingRuntime(
+          [],
+          { wraps: [], cleanups: [] },
+          {
+            envCommand: () => {
+              throw new Error('no sandbox');
+            },
+          },
+        ),
+      );
+      dispatchedBy('system');
+      expect(await s.conductor.findEnvCommand(worktree)).toBeNull();
+    });
+
+    it("refuses when the worktree's own runtime is gone from the catalog or has no environment for it", async () => {
+      const s = setup(
+        recordingRuntime(
+          [],
+          { wraps: [], cleanups: [] },
+          {
+            envCommand: () => {
+              throw new Error('no sandbox');
+            },
+          },
+        ),
+      );
+      dispatchedBy('removed');
+      expect(await s.conductor.findEnvCommand(worktree)).toBeUndefined();
+      dispatchedBy('recording');
+      expect(await s.conductor.findEnvCommand(worktree)).toBeUndefined();
     });
 
     it('runs on the host when no catalog runtime has an envCommand, even an isolating one', async () => {
