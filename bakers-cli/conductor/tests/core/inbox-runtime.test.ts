@@ -109,6 +109,31 @@ describe('InboxRuntime', () => {
     expect(remote.registeredAddons[0]).toMatchObject({ name: 'demo', icon });
   });
 
+  it('sends slots only when declared', async () => {
+    const make = async (slots?: { slot: string; weight?: number }[]) =>
+      loadInbox({
+        name: 'demo',
+        version: '0.3.0',
+        inbox: {
+          contract: 2,
+          ...(slots ? { slots } : {}),
+          messages: { ping: { label: 'Ping' } },
+          handlers: async () => ({ ping: async () => ({ markdown: '' }) }),
+        },
+      });
+    const rt = new InboxRuntime(
+      [await make([{ slot: 'A', weight: 1 }]), await make()],
+      remote,
+      spyLogger().log,
+      async () => ({}),
+    );
+    await rt.register('node-1');
+    expect(remote.registeredAddons[0]?.slots).toEqual([
+      { slot: 'A', weight: 1 },
+    ]);
+    expect(remote.registeredAddons[1]).not.toHaveProperty('slots');
+  });
+
   it('runs the handler and returns its markdown', async () => {
     const demo = await demoInbox({
       ping: async (req) => ({ markdown: `hi ${(req as { id: string }).id}` }),

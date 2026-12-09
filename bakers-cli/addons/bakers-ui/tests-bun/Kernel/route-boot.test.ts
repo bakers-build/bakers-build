@@ -1857,11 +1857,12 @@ const COL_TOP_PROJECTS = 18;
 const COL_ROOT_MY_WORK = 6;
 const COL_ROOT_CONDUCTORS = 30;
 // The ticket bar's own columns: `[Overview]` at 2..11, the join at 12..13,
-// ` Runs ` at 14..19 — Planning and History went into the Overview page.
+// ` Testing ` at 14..22, the join at 23..24, ` Runs ` at 25..30 — Planning and
+// History went into the Overview page.
 const COL_DETAIL_OVERVIEW = 6;
-const COL_DETAIL_RUNS = 16;
-/** The ticket bar ends with ` Runs ` at column 19, so this is its last one. */
-const COL_DETAIL_RUNS_LAST = 19;
+const COL_DETAIL_RUNS = 27;
+/** The ticket bar ends with ` Runs ` at column 30, so this is its last one. */
+const COL_DETAIL_RUNS_LAST = 30;
 /**
  * Past the last label on EITHER bar — the bar's own empty space. The root bar
  * is ~47 columns wide and the ticket bar is 41 after BB-516 removed the
@@ -1979,12 +1980,13 @@ describe('BB-241 — the ticket bar is clickable (AC-12)', () => {
     const byClick = styledFrame(clicked);
     await quit(clicked);
 
-    // `\t` from Overview lands on Runs too — the frame is the whole of that state.
+    // `\t` from Overview over Testing lands on Runs too — the frame is the whole of that state.
     const keyed = await bootTty({
       screen: 'ticket',
       ticketId: TICKET_WITH_COMMENTS,
       view: 'full',
     });
+    await keyed.press('\t');
     await keyed.press('\t');
     expect(styledFrame(keyed), 'the click and `Tab` converge').toBe(byClick);
 
@@ -2428,18 +2430,18 @@ describe('a truncated tab bar publishes no span the user cannot see (AC-11)', ()
   //
   // AC-11's invariant is unchanged and holds for the same structural reason it
   // holds for the other two levels: a column that is not rendered is not part of
-  // any node, so it cannot be hit. The ticket bar is 19 columns since Planning
+  // any node, so it cannot be hit. The ticket bar is 30 columns since Planning
   // and History joined the Overview page, so no supported width cuts it: what
   // is left to pin is that the columns past it stay inert.
   it('the ticket bar: at the width floor the columns past it are inert', async () => {
-    // Width 35: column 36 is off screen, column 25 is past ` Runs `.
+    // Width 35: column 36 is off screen, column 33 is past ` Runs `.
     const tui = await bootTty(
       { screen: 'ticket', ticketId: TICKET, view: 'full' },
       {},
       35,
     );
     await click(tui, TICKET_BAR_ROW, 36);
-    await click(tui, TICKET_BAR_ROW, COL_DETAIL_RUNS_LAST + 6);
+    await click(tui, TICKET_BAR_ROW, COL_DETAIL_RUNS_LAST + 3);
     expect(frameOf(tui)).toContain('[Overview]');
 
     await quit(tui);
@@ -2447,7 +2449,7 @@ describe('a truncated tab bar publishes no span the user cannot see (AC-11)', ()
 
   it('the ticket bar: a VISIBLE tab on a narrow terminal still works', async () => {
     // A narrow terminal must not make the bar inert. At width 40, ` Runs `
-    // (terminal columns 14..19) is fully rendered; its last column still works.
+    // (terminal columns 25..30) is fully rendered; its last column still works.
     const tui = await bootTty(
       { screen: 'ticket', ticketId: TICKET, view: 'full' },
       {},

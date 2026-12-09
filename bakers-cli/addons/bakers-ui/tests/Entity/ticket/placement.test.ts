@@ -23,7 +23,13 @@ describe('ticket detail placement', () => {
       'Runs',
       'Documents',
     ]);
-    expect(web.inspector).toEqual(['Reviews', 'Properties', 'Code', 'Billing']);
+    expect(web.inspector).toEqual([
+      'Reviews',
+      'TICKET_OVERVIEW_SIDEBAR',
+      'Properties',
+      'Code',
+      'Billing',
+    ]);
     expect(web.documents).toEqual(['Spec', 'Plan', 'Test plan', 'Review']);
     expect(web.properties?.slice(0, 3)).toEqual([
       'assignee_user_id',

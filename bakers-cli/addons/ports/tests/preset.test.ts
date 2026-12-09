@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { hooks, inbox, tools } from '../src/preset.js';
 
 describe('ports inbox', () => {
+  it('declares the overview and testing sidebars', () => {
+    expect(inbox?.slots).toEqual([
+      { slot: 'TICKET_OVERVIEW_SIDEBAR' },
+      { slot: 'TICKET_TESTING_SIDEBAR' },
+    ]);
+  });
+
   it('answers Share tunnels through the ports_up tool', () => {
     expect(inbox?.messages.tunnel).toEqual({
       label: 'Share tunnels',

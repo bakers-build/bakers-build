@@ -126,7 +126,7 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     When I visit the ticket "BB-142"
     Then every report row names its source before its counts
 
-  # The ticket screen carries its Overview, Comments, Runs and Activity tabs
+  # The ticket screen carries its Overview, Testing, Comments, Runs and Activity tabs
   # (features/tickets/ticket-detail-tabs.feature walks them).
   Scenario: The ticket screen has a tab row
     When I visit the ticket "BB-142"

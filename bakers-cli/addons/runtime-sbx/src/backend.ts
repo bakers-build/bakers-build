@@ -62,10 +62,24 @@ interface TicketState {
   checkout: string;
   remote: string;
   mounts: string[];
+  /** The sbx workload it was created with; absent for sandboxes made before workloads varied (claude). */
+  workload?: string;
 }
 
 // The gateway URL inside a `--static-mcp` sandbox (`MCP_GATEWAY_URL`, confirmed with sbx 0.51).
 const GATEWAY_URL = 'http://mcp-gateway.docker.internal/mcp';
+/**
+ * The sbx workload each agent harness runs as; sbx picks it once, at `sbx create`.
+ * unverified (sbx 0.51): the `codex` workload name, taken from `sbx run codex`.
+ */
+const WORKLOADS: Record<
+  string,
+  { workload: string; keys?: readonly string[] }
+> = {
+  claude: { workload: 'claude' },
+  // Mirrors CODEX_SECRET_ENV in addon-codex, without depending on that package.
+  codex: { workload: 'codex', keys: ['CODEX_API_KEY', 'OPENAI_API_KEY'] },
+};
 /** How long a ticket whose sandbox could not be set up is held before it is claimed again. */
 const HOLD_MS = 5 * 60_000;
 /** Host values that mean nothing inside the sandbox; the sbx client on the host needs its own. */
@@ -135,6 +149,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   const ensureSandbox = async (
     name: string,
     launch: RuntimeLaunch,
+    workload: string,
   ): Promise<TicketState> => {
     const ws = launch.workspacePath;
     const clone = loadRunClone(ws);
@@ -153,6 +168,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     const listed = (await sbx(['ls'])).stdout.split(/\s+/).includes(name);
     const known = readState(name);
     if (known && listed) {
+      // Another agent's mounts differ too: let wrap name the workload, the real reason.
+      if ((known.workload ?? 'claude') !== workload) return known;
       const missing = mounts.filter((m) => !known.mounts.includes(m));
       if (missing.length)
         throw new Error(
@@ -183,7 +200,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         '--kit-arg',
         `${n}=${v}`,
       ]),
-      'claude',
+      workload,
       checkout,
       ...mounts,
     ]);
@@ -201,7 +218,14 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     ).stdout.trim();
     if (!remote)
       throw new Error(`runtime-sbx: sbx registered no Git remote for ${name}`);
-    const state = { name, worktreePath: ws, checkout, remote, mounts };
+    const state = {
+      name,
+      worktreePath: ws,
+      checkout,
+      remote,
+      mounts,
+      workload,
+    };
     writeFileSync(stateFile(name), JSON.stringify(state), { mode: 0o600 });
     return state;
   };
@@ -263,14 +287,21 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       return GATEWAY_URL;
     },
     async wrap(launch) {
-      if (launch.harness !== 'claude')
+      const agent = WORKLOADS[launch.harness];
+      if (!agent)
         throw new Error(
-          'runtime-sbx: only the claude agent runs in an sbx sandbox',
+          `runtime-sbx: agent ${launch.harness} has no sbx workload; supported: ${Object.keys(WORKLOADS).join(', ')}`,
         );
       const name = nameOf(launch.run);
       const home = homeOf(launch.run);
       if (launch.homePath !== home)
         throw new Error('runtime-sbx: private run home was not prepared');
+      if (agent.keys && !agent.keys.some((k) => launch.env[k]))
+        // Env files are read at start: like a missing Claude credential, never released.
+        throw new DispatchBlocked(
+          `runtime-sbx: set ${agent.keys.join(' or ')} in the runner environment; a ChatGPT login (auth.json) cannot reach a sandbox`,
+          () => false,
+        );
       if (launch.bindPaths?.length)
         throw new Error(
           `runtime-sbx: the run needs ${launch.bindPaths.map((b) => b.target).join(', ')} bound from the host; a sandbox takes its credential from the env`,
@@ -279,7 +310,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       if (!ready.has(name))
         ready.set(
           name,
-          ensureSandbox(name, launch).catch((err) => {
+          ensureSandbox(name, launch, agent.workload).catch((err) => {
             ready.delete(name);
             // Held, not reclaimed at once: an immediate retry fails the same way.
             const until = Date.now() + HOLD_MS;
@@ -291,6 +322,17 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         );
       const state = await ready.get(name);
       if (!state) throw new Error(`runtime-sbx: sandbox ${name} is not ready`);
+      const created = state.workload ?? 'claude';
+      if (created !== agent.workload) {
+        // sbx picks the workload only at create; removing the sandbox would lose its state.
+        // Re-check on retry: the operator may have run `sbx rm` meanwhile.
+        ready.delete(name);
+        const until = Date.now() + HOLD_MS;
+        throw new DispatchBlocked(
+          `runtime-sbx: sandbox ${name} runs the ${created} workload, this run needs ${agent.workload}; remove it with \`sbx rm ${name}\` to recreate it`,
+          () => Date.now() >= until,
+        );
+      }
       await syncBranch(state, launch.workspacePath);
       const token = launch.env.BAKERS_CONDUCTOR_TOKEN;
       if (tools && token) {

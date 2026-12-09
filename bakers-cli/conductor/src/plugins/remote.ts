@@ -1,4 +1,5 @@
 import type { MessageDefinition, MessageResult } from '@bakers-build/message';
+import type { AddonSlotEntry } from './message.js';
 
 /** A contract-2 addon's wire registration shape (BB-661). */
 export interface AddonDefinitionV2 {
@@ -7,6 +8,7 @@ export interface AddonDefinitionV2 {
   contract: 2;
   label?: string;
   icon?: string;
+  slots?: AddonSlotEntry[];
   messages: Record<string, MessageDefinition>;
 }
 

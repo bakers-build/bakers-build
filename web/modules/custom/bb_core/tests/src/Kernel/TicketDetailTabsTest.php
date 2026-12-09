@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Routing\Route;
 
 /**
- * The ticket's Comments and Runs tabs: the segment links and the tab counts.
+ * The ticket's tabs: their order, the segment links and the tab counts.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -39,7 +39,7 @@ final class TicketDetailTabsTest extends KernelTestBase {
     'better_exposed_filters', 'ui_patterns', 'ui_patterns_views',
     'ui_patterns_field', 'ui_patterns_field_formatters',
     'display_builder', 'display_builder_views', 'display_builder_entity_view',
-    'bb_core',
+    'bb_core', 'bb_activity',
   ];
 
   /**
@@ -70,7 +70,7 @@ final class TicketDetailTabsTest extends KernelTestBase {
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
       'bb_project', 'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_run',
-      'bb_comment',
+      'bb_comment', 'bb_activity',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -106,6 +106,21 @@ final class TicketDetailTabsTest extends KernelTestBase {
     $this->installShippedView('views.view.ticket_runs');
     $this->installShippedView('views.view.ticket_comments');
     $this->container->get('account_switcher')->switchTo($this->member);
+  }
+
+  /**
+   * The ticket's tabs read Overview, Testing, Comments, Runs, Activity.
+   */
+  public function testTabOrder(): void {
+    $tabs = array_filter(
+      $this->container->get('plugin.manager.menu.local_task')->getDefinitions(),
+      static fn (array $task): bool => $task['base_route'] === 'entity.bb_ticket.canonical',
+    );
+    uasort($tabs, static fn (array $a, array $b): int => $a['weight'] <=> $b['weight']);
+    self::assertSame(
+      ['Overview', 'Testing', 'Comments', 'Runs', 'Activity'],
+      array_values(array_map(static fn (array $task): string => (string) $task['title'], $tabs)),
+    );
   }
 
   /**

@@ -73,7 +73,7 @@ final class ProjectBoardFilterBarTest extends KernelTestBase {
     $bar = $match[0];
     foreach (['State', 'Priority'] as $field) {
       self::assertMatchesRegularExpression(
-        '#data-option-picker\s+data-option-picker-label="' . $field . '"\s+data-option-picker-variant="field"#',
+        '#data-option-picker\s+data-option-picker-label="' . $field . '"[^>]*\sdata-option-picker-variant="field"#',
         $bar,
         "$field is a pill.",
       );

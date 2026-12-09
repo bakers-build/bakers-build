@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -121,9 +122,15 @@ const modelApi = {
 };
 
 /** One run's start, as the conductor drives it: prepareRun, toolsUrl, wrap. */
-async function start(rt: BbRuntime, uuid: string, harness = 'claude') {
+async function start(
+  rt: BbRuntime,
+  uuid: string,
+  harness = 'claude',
+  overrides: Partial<RuntimeLaunch> = {},
+) {
   const run = runOf(uuid);
-  const prepared = await rt.prepareRun?.(run, { ...agent, modelApi });
+  const { env: extraEnv, ...info } = overrides;
+  const prepared = await rt.prepareRun?.(run, { ...agent, modelApi, ...info });
   const url = rt.toolsUrl?.('http://127.0.0.1:4711/');
   const launch: RuntimeLaunch = {
     command: 'claude --go',
@@ -134,6 +141,7 @@ async function start(rt: BbRuntime, uuid: string, harness = 'claude') {
       BAKERS_CONDUCTOR_URL: url as string,
       BAKERS_CONDUCTOR_TOKEN: TOKEN,
       ...prepared?.env,
+      ...extraEnv,
     },
     workspacePath: workspace,
     run,
@@ -143,6 +151,7 @@ async function start(rt: BbRuntime, uuid: string, harness = 'claude') {
     ...(prepared ? { homePath: prepared.homePath } : {}),
     readPaths: [join(workspace, '.bakers')],
     writePaths: [],
+    ...info,
   };
   return { prepared, url, wrapped: await rt.wrap(launch) };
 }
@@ -376,8 +385,91 @@ it('passes the model credential by name into the agent exec only', async () => {
   expect(JSON.stringify(sbx('create'))).not.toContain('oauth-secret');
 });
 
-it('refuses an agent other than claude, naming the runtime', async () => {
-  await expect(start(runtime(), 'run-1', 'codex')).rejects.toThrow(
-    'runtime-sbx: only the claude agent runs in an sbx sandbox',
+/** A codex launch: no modelApi; addon-codex's prepareRun puts its API key into the run env. */
+const codex = (
+  env: Record<string, string> = { CODEX_API_KEY: 'sk-codex' },
+): Partial<RuntimeLaunch> => ({
+  modelApi: undefined,
+  secrets: {},
+  env,
+  // addon-codex's transcripts directory: a mount a claude sandbox never had.
+  writePaths: [join(root, 'codex-home', 'sessions')],
+});
+
+it('creates the sandbox with the codex workload for a codex run', async () => {
+  await start(runtime(), 'run-1', 'codex', codex());
+  const args = sbx('create')[0]?.args ?? [];
+  expect(args[args.indexOf(parent) - 1]).toBe('codex');
+  expect(args).not.toContain('claude');
+});
+
+it('passes the codex API key by name into the agent exec only', async () => {
+  const { wrapped } = await start(runtime(), 'run-1', 'codex', codex());
+  expect(wrapped.command).toContain('-e CODEX_API_KEY ');
+  expect(wrapped.command).not.toContain('sk-codex');
+  expect(wrapped.env.CODEX_API_KEY).toBe('sk-codex');
+});
+
+it('holds a codex run without an API key, naming both keys', async () => {
+  // A ChatGPT login alone: addon-codex binds the host's auth.json instead of a key.
+  const err = await start(runtime(), 'run-1', 'codex', {
+    ...codex({}),
+    bindPaths: [{ source: '/host/.codex/auth.json', target: '/run/auth.json' }],
+  }).catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(/CODEX_API_KEY or OPENAI_API_KEY/);
+  expect(sbx('create')).toHaveLength(0);
+});
+
+it('holds a ticket whose sandbox runs another workload, naming sbx rm', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  const err = await start(rt, 'run-2', 'codex', codex()).catch(
+    (e: unknown) => e,
   );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain(
+    `runs the claude workload, this run needs codex; remove it with \`sbx rm ${name}\``,
+  );
+  expect(sbx('create')).toHaveLength(1);
+  expect(sbx('rm')).toHaveLength(0);
+  // The sandbox stays usable for its own agent.
+  await start(rt, 'run-3');
+  expect(sbx('create')).toHaveLength(1);
+});
+
+it('recreates the sandbox with the new workload once it was removed after a hold', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  await start(rt, 'run-2', 'codex', codex()).catch(() => {});
+  // The operator follows the hold's advice by hand.
+  sandboxes.delete(name);
+  await start(rt, 'run-3', 'codex', codex());
+  expect(sbx('create')).toHaveLength(2);
+  expect(sbx('create').at(-1)?.args).toContain('codex');
+});
+
+it('treats a recorded sandbox without a workload as claude', async () => {
+  await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const file = join(root, 'cache', `${name}.json`);
+  const { workload, ...legacy } = JSON.parse(readFileSync(file, 'utf8'));
+  expect(workload).toBe('claude');
+  writeFileSync(file, JSON.stringify(legacy));
+  await start(runtime(), 'run-2');
+  expect(sbx('create')).toHaveLength(1);
+  const err = await start(runtime(), 'run-3', 'codex', codex()).catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain('runs the claude workload');
+});
+
+it('refuses an agent without an sbx workload, naming the supported ones', async () => {
+  await expect(start(runtime(), 'run-1', 'grok')).rejects.toThrow(
+    /agent grok has no sbx workload; supported: claude, codex/,
+  );
+  expect(sbx('create')).toHaveLength(0);
 });
