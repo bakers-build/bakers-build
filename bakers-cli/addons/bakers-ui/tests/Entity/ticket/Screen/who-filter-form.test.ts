@@ -115,3 +115,49 @@ describe('WhoFilterScreen — Tab/Shift+Tab (BB-309)', () => {
     expect(back).not.toHaveBeenCalled();
   });
 });
+
+describe('WhoFilterScreen — Unassigned', () => {
+  async function openPicker(params: ScreenContext['params'] = {}) {
+    const client = fakeClient({ documents: doc });
+    const back = vi.fn(() => true);
+    const screen = new WhoFilterScreen();
+    const ctx = context({
+      services: { client } as ScreenContext['services'],
+      project: PROJECT,
+      params,
+      back,
+    });
+    screen.enter(ctx);
+    await tick();
+    return { client, back, screen, ctx };
+  }
+
+  it('the assignee picker opens with Unassigned and asks the server nothing', async () => {
+    const { client, screen, ctx } = await openPicker();
+    expect(frameOf(screen, ctx)).toContain('›Unassigned');
+    expect(client.requests).toHaveLength(0);
+  });
+
+  it('Enter on Unassigned sets the who criterion for tickets without an assignee', async () => {
+    const { back, screen, ctx } = await openPicker();
+    screen.handleInput('enter', ctx);
+    expect(back).toHaveBeenCalledWith({
+      type: 'who-filter-set',
+      who: { id: 'none', label: 'Unassigned' },
+    });
+  });
+
+  it('typing narrows Unassigned away like any other option', async () => {
+    const { screen, ctx } = await openPicker();
+    for (const char of 'cw') screen.handleInput(char, ctx);
+    await tick();
+    const frame = frameOf(screen, ctx);
+    expect(frame).not.toContain('Unassigned');
+    expect(frame).toContain('cwiedemann');
+  });
+
+  it('the owner picker offers no Unassigned: every ticket has an owner', async () => {
+    const { screen, ctx } = await openPicker({ filterTarget: 'owner' });
+    expect(frameOf(screen, ctx)).not.toContain('Unassigned');
+  });
+});
