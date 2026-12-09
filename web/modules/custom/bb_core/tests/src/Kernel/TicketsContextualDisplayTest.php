@@ -275,6 +275,57 @@ final class TicketsContextualDisplayTest extends KernelTestBase {
   }
 
   /**
+   * Every list's Assignee filter offers Unassigned, ORed with people.
+   *
+   * One display per case: facets keeps per-request state, and a request
+   * renders one list.
+   */
+  #[DataProvider('assigneeDisplays')]
+  public function testAssigneeFilterOffersUnassigned(string $display): void {
+    $this->ticketAReview->set('assignee_user_id', $this->reader->id())->save();
+    $this->backfillTicketIndex();
+    $a = (int) $this->ticketA->id();
+    $review = (int) $this->ticketAReview->id();
+    $state = (string) $this->ticketA->get('state')->value;
+    $arguments = match ($display) {
+      'project_tickets' => [(string) $this->projectA->id()],
+      'team_tickets' => [(string) $this->teamA->id()],
+      default => [],
+    };
+    $assignee = $this->executeDisplay($display, $arguments)->filter['facets_assignee_user_id'];
+    self::assertInstanceOf(FacetsFilter::class, $assignee);
+    $unassigned = NULL;
+    foreach ($assignee->facet_results as $result) {
+      if ((string) $result->getDisplayValue() === 'Unassigned') {
+        $unassigned = $result;
+      }
+    }
+    self::assertNotNull($unassigned, 'The Assignee filter offers Unassigned.');
+    // The value the picker submits for the missing row, as contrib builds it.
+    $none = '!(' . implode(',', $unassigned->getMissingFilters()) . ')';
+
+    self::assertSame([$a], $this->ticketIds($display, $arguments, ['assignee' => [$none]]));
+    self::assertSame($unassigned->getCount(), count($this->ticketIds($display, $arguments, ['assignee' => [$none]])), 'The count equals the rows.');
+    self::assertSame([$a, $review], $this->ticketIds($display, $arguments, ['assignee' => [$none, (string) $this->reader->id()]]));
+    self::assertSame([$a], $this->ticketIds($display, $arguments, ['assignee' => [$none], 'state' => [$state]]));
+    self::assertSame([], $this->ticketIds($display, $arguments, ['assignee' => [$none], 'state' => ['review']]));
+  }
+
+  /**
+   * The displays that expose the Assignee filter.
+   *
+   * @return array<string, array{string}>
+   *   One display id per case.
+   */
+  public static function assigneeDisplays(): array {
+    return [
+      'All tickets' => ['page_1'],
+      'Project tickets' => ['project_tickets'],
+      'Team tickets' => ['team_tickets'],
+    ];
+  }
+
+  /**
    * Ticket project mutations change both contextual listings after indexing.
    */
   public function testTicketProjectMutationUpdatesContext(): void {
