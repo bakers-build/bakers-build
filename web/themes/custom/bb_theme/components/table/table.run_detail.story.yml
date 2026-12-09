@@ -24,7 +24,7 @@ props:
         PHPStan level 6: 3 errors in BbTicketRunTrailSource.php — Method
         Drupal\bb_core\Trail\BbTicketRunTrailSource::entries() return type has
         no value type specified in iterable type array; Parameter $run of method
-        ::label() has no type; Access to an undefined property $conductor.
+        ::label() has no type; Access to an undefined property $runner.
       cells:
         step:
           kind: stack

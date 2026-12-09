@@ -83,7 +83,7 @@
     `*:first` rules still reach the search; order alone moves it to the front
     and the search onto its own row. From `lg` up the bar is unchanged. -#}
 <div{{ (attributes ?: create_attribute()).addClass([
-    'flex', 'flex-row', 'flex-wrap', 'items-center', 'gap-3',
+    'flex', 'flex-row', 'flex-wrap', 'items-center', 'gap-stack',
     '*:first:flex-1', '*:first:basis-40', '*:first:min-w-0', '*:not-first:shrink-0', '*:not-first:max-w-full',
     '[&_label]:sr-only', '[&_input]:h-11', '[&_select]:h-11',
   ]|merge(sheet_for ? ['max-lg:*:first:order-last', 'max-lg:*:first:basis-full'] : [])) }} role="search"

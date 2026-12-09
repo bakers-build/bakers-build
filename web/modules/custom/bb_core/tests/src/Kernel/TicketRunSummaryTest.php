@@ -80,7 +80,7 @@ final class TicketRunSummaryTest extends KernelTestBase {
   /**
    * A closed ticket's Result counts its runs, failures, time and tokens.
    */
-  public function testResultOfAClosedTicket(): void {
+  public function testResultOfClosedTicket(): void {
     $now = $this->now();
     $ticket = $this->ticketWithRun('done', $now - 7200);
     $this->addRun($ticket, 'failed', $now - 3600);

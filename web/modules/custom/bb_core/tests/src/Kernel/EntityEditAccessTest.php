@@ -196,7 +196,7 @@ final class EntityEditAccessTest extends KernelTestBase {
   /**
    * The in-place editor answers the ticket's editors and refuses a guest.
    */
-  public function testInlineTicketEditorIsDeniedToAGuest(): void {
+  public function testInlineTicketEditorIsDeniedToGuest(): void {
     foreach (['bb_ticket', 'bb_run', 'bb_comment'] as $type) {
       $this->installEntitySchema($type);
     }

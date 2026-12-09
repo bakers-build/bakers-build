@@ -17,7 +17,7 @@
     'input', 'w-full', compact|default(false) ? 'h-8' : height, 'max-md:min-h-touch',
     icon ? 'pl-10' : (size == 'xs' ? 'pl-1.5' : 'pl-[11px]'), size == 'xs' ? 'pr-1.5' : (size == 'lg' ? 'pr-3.5' : 'pr-[11px]'),
     'bg-surface', 'border', 'border-control-border',
-    size == 'xs' ? 'rounded-xs' : (size == 'lg' ? 'rounded-md' : 'rounded-sm'), 'text-text', size == 'lg' ? 'text-15 font-normal' : 'text-body', 'focus:border-primary',
+    size == 'xs' ? 'rounded-xs' : (size == 'lg' ? 'rounded-md' : 'rounded-sm'), 'text-text', size == 'lg' ? 'text-label' : 'text-body', 'focus:border-primary',
     'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring',
   ]) }}
   {%- if type %} type="{{ type }}"{% endif %}

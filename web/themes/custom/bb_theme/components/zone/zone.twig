@@ -133,7 +133,7 @@
   {#- DIVIDER (BAKERS-520): a day-group label on a hairline, no actions row. #}
   {% if heading_style|default('section') == 'divider' and heading_content|trim is not empty %}
     <div class="flex items-center gap-stack">
-      <h2 data-zone-heading class="m-0 shrink-0 text-12 font-medium text-text-faint">{{ heading_content }}</h2>
+      <h2 data-zone-heading class="m-0 shrink-0 text-body font-medium text-text-faint">{{ heading_content }}</h2>
       <span class="flex-1 border-t border-border-2" aria-hidden="true"></span>
     </div>
   {% elseif heading_content|trim is not empty or description or actions_content|trim is not empty %}
@@ -146,7 +146,7 @@
           treatment `page_header` gives the screen's sub-line, and it stays out of
           the heading. No `truncate`: a block sub-line is a sentence and wraps. #}
       {% if heading_content|trim is not empty or description %}
-        <div class="flex min-w-0 {{ description_inline ? 'flex-wrap items-baseline gap-x-stack' : 'flex-col' }}">
+        <div class="flex min-w-0 {{ description_inline ? 'flex-wrap items-baseline gap-stack' : 'flex-col' }}">
           {% if heading_content|trim is not empty %}
             <h2 data-zone-heading class="m-0 min-w-0 text-title {{ heading_size|default('section') == 'display' ? 'text-page-title font-display' : 'text-section-title' }}">{{ heading_content }}</h2>
           {% endif %}

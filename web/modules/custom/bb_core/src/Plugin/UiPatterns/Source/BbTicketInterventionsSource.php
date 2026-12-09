@@ -164,7 +164,6 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
     ];
   }
 
-
   /**
    * More settings for an editor, then Copy link for every reader.
    *
@@ -193,7 +192,6 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
     ];
     return $items;
   }
-
 
   /**
    * The ticket page's local actions the visitor may open, as menu items.
