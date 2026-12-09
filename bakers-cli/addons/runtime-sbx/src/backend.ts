@@ -436,10 +436,16 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         rmSync(stateFile(state.name), { force: true });
       }
     },
-    hostCommand(worktreePath, command) {
+    envCommand(worktreePath, command, envNames) {
       const state = states().find((s) => s.worktreePath === worktreePath);
-      if (!state) return undefined;
-      return `sbx exec -w ${shellQuote(worktreePath)} -e BAKERS_WORKTREE_PATH -e BAKERS_RUNTIME_ISOLATES ${shellQuote(state.name)} sh -c ${shellQuote(command)} sh "$@"`;
+      // Never a silent host fallback: the sandbox comes with the first dispatch's wrap.
+      if (!state)
+        throw new Error(`runtime-sbx: no sandbox for ${worktreePath} yet`);
+      // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
+      const names = envNames.map((name) =>
+        /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : shellQuote(name),
+      );
+      return `sbx exec -w ${shellQuote(worktreePath)}${names.map((n) => ` -e ${n}`).join('')} ${shellQuote(state.name)} sh -c ${shellQuote(command)} sh "$@"`;
     },
   };
 }

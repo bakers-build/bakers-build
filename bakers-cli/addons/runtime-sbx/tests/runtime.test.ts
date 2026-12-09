@@ -194,7 +194,9 @@ it('removes the sandbox and its ticket files when the ticket is removed', async 
   await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
   expect(sbx('rm').map((c) => c.args)).toEqual([['rm', '-f', name]]);
   expect(existsSync(prepared?.homePath as string)).toBe(false);
-  expect(rt.hostCommand?.(workspace, 'up')).toBeUndefined();
+  expect(() => rt.envCommand?.(workspace, 'up', [])).toThrow(
+    `runtime-sbx: no sandbox for ${workspace} yet`,
+  );
 });
 
 it('sets nothing up inside the sandbox and allows the configured hosts', async () => {
@@ -276,16 +278,49 @@ it('holds the ticket for five minutes when the sandbox cannot be created', async
   }
 });
 
-it('runs provisioning commands inside the ticket sandbox, arguments forwarded', async () => {
+it('runs command tools inside the ticket sandbox, env forwarded by name', async () => {
   const rt = runtime();
   await start(rt, 'run-1');
   const name = [...sandboxes][0] as string;
-  expect(
-    rt.hostCommand?.(workspace, "bash .bakers/provision.sh 'recipe-test'"),
-  ).toBe(
-    `sbx exec -w '${workspace}' -e BAKERS_WORKTREE_PATH -e BAKERS_RUNTIME_ISOLATES '${name}' sh -c 'bash .bakers/provision.sh '\\''recipe-test'\\''' sh "$@"`,
+  const base = ['BAKERS_WORKTREE_PATH', 'BAKERS_RUNTIME_ISOLATES'];
+  // ddev_start, an addon command tool
+  expect(rt.envCommand?.(workspace, 'ddev start', base)).toBe(
+    `sbx exec -w '${workspace}' -e BAKERS_WORKTREE_PATH -e BAKERS_RUNTIME_ISOLATES '${name}' sh -c 'ddev start' sh "$@"`,
   );
-  expect(rt.hostCommand?.(join(root, 'other'), 'up')).toBeUndefined();
+  // an after_create hook with the run env's DB_URL
+  expect(
+    rt.envCommand?.(workspace, 'bash .bakers/after-create.sh', [
+      ...base,
+      'DB_URL',
+    ]),
+  ).toBe(
+    `sbx exec -w '${workspace}' -e BAKERS_WORKTREE_PATH -e BAKERS_RUNTIME_ISOLATES -e DB_URL '${name}' sh -c 'bash .bakers/after-create.sh' sh "$@"`,
+  );
+  expect(() => rt.envCommand?.(join(root, 'other'), 'up', [])).toThrow(
+    'runtime-sbx: no sandbox for',
+  );
+});
+
+it('hands sbx exec the command and each argument as separate words', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  const bin = join(root, 'fake-bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'sbx'), '#!/bin/sh\nprintf "<%s>" "$@"\n', {
+    mode: 0o755,
+  });
+  const command = `bash .bakers/provision.sh 'recipe-test' -- "$@"`;
+  const wrapped = rt.envCommand?.(workspace, command, [
+    'BAKERS_WORKTREE_PATH',
+  ]) as string;
+  const argv = execFileSync('sh', ['-c', wrapped, 'sh', 'a b', "it's"], {
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    encoding: 'utf8',
+  });
+  expect(argv).toBe(
+    `<exec><-w><${workspace}><-e><BAKERS_WORKTREE_PATH><${name}><sh><-c><${command}><sh><a b><it's>`,
+  );
 });
 
 it('hands the run clone the sandbox remote and lets the sandbox fetch the ticket branch', async () => {
