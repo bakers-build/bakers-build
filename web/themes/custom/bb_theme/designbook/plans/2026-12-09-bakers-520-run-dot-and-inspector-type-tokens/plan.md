@@ -885,7 +885,7 @@ When the design reference uses a wider wrapper than the default token set provid
 ### Step: create-tokens
 Context: [ctx:cli-surface, ctx:extract-mapping, ctx:css-naming, ctx:section, ctx:grid, ctx:container]
 
-- [ ] create-tokens — run dot colours and inspector type
+- [x] create-tokens — run dot colours and inspector type
 
   Instruction: task:create-tokens
 
@@ -920,5 +920,5 @@ Context: [ctx:cli-surface, ctx:extract-mapping, ctx:css-naming, ctx:section, ctx
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
