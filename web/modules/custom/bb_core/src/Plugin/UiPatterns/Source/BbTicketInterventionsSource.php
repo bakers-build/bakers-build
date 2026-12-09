@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
 use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Menu\LocalActionManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
@@ -46,11 +47,17 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
   protected LocalActionManagerInterface $localActions;
 
   /**
+   * Loads the ticket's active runs.
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->localActions = $container->get('plugin.manager.menu.local_action');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
     return $instance;
   }
 
@@ -64,12 +71,28 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
       return $build;
     }
     $items = [];
+    $review = Url::fromRoute('entity.bb_comment.review_add', $ticket->toUrl()->getRouteParameters());
+    if ($review->access()) {
+      $items[] = ['label' => (string) $this->t('Write review'), 'url' => $review->toString()];
+    }
     if (TicketInterventions::mayRestartTicket($ticket)) {
       $items[] = [
         'label' => (string) $this->t('Restart runs'),
         'url' => BbRestartRunsForm::confirmationUrl($ticket, FALSE)->toString(),
         'attributes' => BbRestartRunsForm::dialogAttributes($ticket)->toArray(),
       ];
+    }
+    $active = TicketInterventions::activeRuns($ticket, $this->entityTypeManager);
+    krsort($active);
+    foreach ($active as $run) {
+      if (TicketInterventions::mayCancelActiveRun($run, $ticket)) {
+        $items[] = $this->dialogItem(
+          (string) $this->t('Cancel run'),
+          TicketInterventions::confirmationUrl($ticket, $run, FALSE),
+          TicketInterventions::confirmationUrl($ticket, $run, TRUE),
+        );
+        break;
+      }
     }
     if (TicketInterventions::mayUnfreeze($ticket)) {
       $items[] = $this->dialogItem(
@@ -87,8 +110,26 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
     }
     $cache = new CacheableMetadata();
     array_push($items, ...$this->localActionItems($cache));
-    if (TicketInterventions::mayCancelTicket($ticket)) {
+    $settings = $ticket->toUrl('edit-form');
+    if ($ticket->get('title')->access('edit') && $settings->access()) {
+      // Environment variables and the rarer fields; title, description and
+      // acceptance criteria are edited in place.
       $items[] = $this->dialogItem(
+        (string) $this->t('More settings'),
+        $settings,
+        $ticket->toUrl('edit-form', ['query' => ['destination' => $ticket->toUrl()->toString(), '_wrapper_format' => 'island_dialog']]),
+      );
+    }
+    $items[] = [
+      'label' => (string) $this->t('Copy link'),
+      'url' => $ticket->toUrl('canonical', ['absolute' => TRUE])->toString(),
+      // Without JavaScript the link opens the ticket itself.
+      'attributes' => ['x-on:click.prevent' => 'navigator.clipboard.writeText($el.href)'],
+    ];
+    if (TicketInterventions::mayCancelTicket($ticket)) {
+      $items[] = [
+        'tone' => 'danger',
+      ] + $this->dialogItem(
         (string) $this->t('Cancel ticket'),
         TicketInterventions::confirmationUrl($ticket, NULL, FALSE),
         TicketInterventions::confirmationUrl($ticket, NULL, TRUE),
