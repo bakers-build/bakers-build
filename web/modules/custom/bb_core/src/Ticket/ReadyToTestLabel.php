@@ -40,6 +40,14 @@ final class ReadyToTestLabel {
   }
 
   /**
+   * The ticket's Testing tab, where a reviewer finds what to test.
+   */
+  public static function testingUrl(BbTicketInterface $ticket, bool $absolute = FALSE): string {
+    // The tab's view route sits directly below the ticket's own address.
+    return $ticket->toUrl('canonical', ['absolute' => $absolute])->toString() . '/testing';
+  }
+
+  /**
    * Adds the label to the unsaved ticket; FALSE when it had it or has no home.
    */
   public function add(BbTicketInterface $ticket): bool {
