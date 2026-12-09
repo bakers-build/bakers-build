@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_ticket.testing_sidebar
+label: 'Testing sidebar'
+description: "The rail beside the ticket's Testing tab: the add-ons of the testing extension point."
+targetEntityType: bb_ticket
+cache: true

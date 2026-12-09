@@ -7,6 +7,7 @@ namespace Drupal\bb_core\Form;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Htmx\Htmx;
+use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -69,6 +70,18 @@ final class BbReviewCommentForm extends BbContentEntityFormBase {
    */
   protected function actions(array $form, FormStateInterface $form_state): array {
     $actions = parent::actions($form, $form_state);
+    // The dialog's close control and Escape close only towards this link.
+    $actions['cancel'] = [
+      '#type' => 'component',
+      '#component' => 'bb_theme:button',
+      '#props' => [
+        'variant' => 'ghost',
+        'label' => (string) $this->t('Cancel'),
+        'href' => $this->returnUrl()->toString(),
+        'attributes' => new Attribute(['data-dialog-cancel' => 'data-dialog-cancel']),
+      ],
+      '#weight' => -10,
+    ];
     $comment = $this->reviewComment();
     $state = (string) $comment->get('review_state')->value;
     if ($state === '' || $state === 'draft') {

@@ -162,7 +162,7 @@ final class BbComment extends BbContentEntityBase implements BbCommentInterface,
       ->setLabel(new TranslatableMarkup('Type'))
       ->setRequired(TRUE)
       ->setDefaultValue('comment')
-      ->setDescription(new TranslatableMarkup('Free text. Conventional values: comment, qualification, spec, plan, debug_diagnose, summary, acceptance, scenario, test.'))
+      ->setDescription(new TranslatableMarkup('Free text. Conventional values: comment, qualification, spec, plan, debug_diagnose, summary, acceptance, scenario, test, testing_instruction.'))
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 3])
       ->setDisplayConfigurable('view', TRUE)

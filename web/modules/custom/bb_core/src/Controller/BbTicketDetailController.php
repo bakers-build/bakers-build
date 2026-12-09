@@ -19,6 +19,7 @@ final class BbTicketDetailController extends ControllerBase {
    */
   public const PAGE_ROUTES = [
     'entity.bb_ticket.canonical',
+    'view.ticket_testing.testing',
     'view.ticket_comments.comments',
     'view.ticket_runs.runs',
     'view.activities.ticket',

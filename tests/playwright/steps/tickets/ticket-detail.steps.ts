@@ -660,7 +660,7 @@ Then('every report row names its source before its counts', async ({ page }) => 
 });
 
 // ---------------------------------------------------------------------------
-// The ticket tabs: Overview, Comments, Runs, Activity. A tab label may carry a
+// The ticket tabs: Overview, Testing, Comments, Runs, Activity. A tab label may carry a
 // count ("Comments 3"); the steps name a tab by its label alone.
 // ---------------------------------------------------------------------------
 

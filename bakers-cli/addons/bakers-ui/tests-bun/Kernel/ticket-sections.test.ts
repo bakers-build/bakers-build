@@ -237,6 +237,8 @@ const columnOf = (index: number): number => {
 };
 
 const TAB = '\t';
+/** Tab presses from Overview to Runs, read off the registry. */
+const TABS_TO_RUNS = ticketTabs.findIndex((tab) => tab.id === 'runs');
 
 describe('A1 — the ticket detail draws one bar, and it is the top one', () => {
   it('the bar row carries the sections and the box has two content rows', async () => {
@@ -321,7 +323,7 @@ describe('A4 — per-section state survives the walk', () => {
 
   it('the selection on Runs is the kernel’s to move, and it opens that run', async () => {
     const tui = await boot(TICKET_ROUTE);
-    for (let i = 0; i < 3; i += 1) await tui.press(TAB); // -> Runs
+    for (let i = 0; i < TABS_TO_RUNS; i += 1) await tui.press(TAB); // -> Runs
     expect(drawnRows(tui)[BAR_INDEX], 'on Runs').toBe(ticketBar('runs'));
     await tui.press('\x1b[B'); // select the older run
     await tui.press('\r');
@@ -334,10 +336,10 @@ describe('A4 — per-section state survives the walk', () => {
   // Each route instance retains its own cursor across sibling visits (D1).
   it('the Runs route retains its selected row across sibling tabs', async () => {
     const tui = await boot(TICKET_ROUTE);
-    for (let i = 0; i < 3; i += 1) await tui.press(TAB); // -> Runs
+    for (let i = 0; i < TABS_TO_RUNS; i += 1) await tui.press(TAB); // -> Runs
     await tui.press('\x1b[B'); // select the older run
     await tui.press(TAB); // -> Overview (wraps; the Addons tab is retired, BB-661)
-    for (let i = 0; i < 3; i += 1) await tui.press(TAB); // -> Runs again
+    for (let i = 0; i < TABS_TO_RUNS; i += 1) await tui.press(TAB); // -> Runs again
     await tui.press('\r');
     expect(
       drawnRows(tui).join('\n'),

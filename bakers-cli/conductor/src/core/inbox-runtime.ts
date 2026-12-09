@@ -60,6 +60,7 @@ export class InboxRuntime {
         messages: a.messages,
         ...(a.label !== undefined ? { label: a.label } : {}),
         ...(a.icon !== undefined ? { icon: a.icon } : {}),
+        ...(a.slots !== undefined ? { slots: a.slots } : {}),
       })),
     );
     this.registeredOk = true;

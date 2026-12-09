@@ -23,11 +23,12 @@
   running (`sbx daemon start --detach`) and a policy preset set (`sbx policy init balanced`).
 - Headless Linux: sbx keeps its login in the GNOME keyring; unlock it first with
   `printf %s "$PASSWORD" | gnome-keyring-daemon --replace --unlock`.
-- `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in `~/.bakers/envs/runtime/.bakers-sbx.env`.
+- Claude's `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`, or Codex's `CODEX_API_KEY` or
+  `OPENAI_API_KEY` (no ChatGPT login), in `~/.bakers/envs/runtime/.bakers-sbx.env`.
 - A workspace with run clones: [Git workspace](/addons/workspace-git#isolated-runs) or
   [herdr](/addons/herdr#isolated-runs).
 
-`bakers runner check` probes `sbx version` and `sbx ls` and names each fix.
+`bakers runner check` probes sbx and names each fix.
 
 ## Options
 
@@ -37,31 +38,28 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 
 ## How it works
 
-- **Per ticket:** the first run creates the sandbox with `sbx create --clone` from the `claude` kit,
-  or from `image` (`sbx create -t`), plus `kits`. Later runs reuse it unchanged; `sbx rm <name>`
-  lets the next run recreate it with new options. Removing the ticket's worktree removes it.
-- **Nothing is installed:** DDEV, Node and the rest come from `image`, `kits` or the project's own
-  provisioning (`provision_up`).
-- **Setup failures:** the runner holds the ticket 5 minutes with sbx's error, kit builds
-  included.
+- **Per ticket:** the first run creates the sandbox with `sbx create --clone` and the agent's
+  workload (`claude` or `codex`; other agents are refused), plus `image` (`-t`) and `kits` if set.
+  Later runs reuse it until `sbx rm <name>`; removing the ticket's worktree removes it.
+- **Nothing is installed:** DDEV, Node and the rest come from `image`, `kits` or `provision_up`.
+- **Holds:** a failed setup, kit builds included, holds the ticket 5 minutes with sbx's error; so
+  does an agent needing another workload than the sandbox's, naming `sbx rm <name>`.
 - **Runs:** the agent starts with `sbx exec` in the ticket's worktree inside, at the host's branch
   tip, fetched from its read-only `origin`; uncommitted work does not carry over.
 - **Provisioning:** `provision_up` and `provision_exec` run inside the sandbox.
-- **Commits:** the host fetches them from the sandbox's Git remote, checks them like any run's
-  commits and pushes with `forge_push`. Nothing pushes from inside, and nothing is pushed into
-  the sandbox: `forge_fetch`, `forge_push` and `forge_update_branch` return a `git fetch` from
-  `origin` for the agent to run inside.
+- **Commits:** the host fetches them from the sandbox's Git remote, checks them and pushes with
+  `forge_push`; nothing is pushed from or into the sandbox. The forge tools return a `git fetch`
+  from `origin` to run inside.
 - **Run token:** stays on the host; tools go through the sbx MCP gateway.
-- **Model credential:** passed into the agent's environment, as the
-  [Docker runtime](/addons/runtime-docker) does outside allowlist mode.
+- **Model credential:** in the agent's environment, as with the
+  [Docker runtime](/addons/runtime-docker) outside allowlist mode.
 
 ## Limits
 
 - A ticket's first `ddev start` takes about 6 minutes.
 - A sandbox keeps 4.5–5.4 GiB after a Drupal setup: about 10 tickets fit a 60 GiB host.
-- Claude only; the model credential is inside.
 - `bakers ports up` cannot see its services; publish them with `sbx ports <sandbox> --publish 443`.
 - After a runner restart, provisioning runs on the host until the ticket's next run.
 
-Unverified: the commit transfer back and `forge_push`, the `origin` fetch inside, `-t` and
-`--kit` with `--clone`, and macOS.
+Unverified: the `codex` workload on sbx 0.51, the commit transfer back and `forge_push`, the
+`origin` fetch inside, `-t` and `--kit` with `--clone`, and macOS.

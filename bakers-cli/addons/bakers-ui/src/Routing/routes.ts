@@ -28,6 +28,7 @@ import {
 } from '../Entity/ticket/Screen/ticket-addons.js';
 import { TicketDetailScreen } from '../Entity/ticket/Screen/ticket-detail.js';
 import { TicketRunsScreen } from '../Entity/ticket/Screen/ticket-runs.js';
+import { TicketTestingScreen } from '../Entity/ticket/Screen/ticket-testing.js';
 import { TicketsScreen } from '../Entity/ticket/Screen/tickets.js';
 import { WorkspaceMemberTicketsScreen } from '../Entity/ticket/Screen/user-tickets.js';
 import { WhoFilterScreen } from '../Entity/ticket/Screen/who-filter-form.js';
@@ -95,6 +96,7 @@ const BUILT_IN: readonly ScreenClass[] = [
   RunsScreen,
   ProjectConductorsScreen,
   TicketDetailScreen,
+  TicketTestingScreen,
   TicketRunsScreen,
   TicketAddonsScreen,
   AddonActionFormScreen,
