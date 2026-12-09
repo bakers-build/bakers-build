@@ -2,12 +2,17 @@
   $fields := $;
   [
     {
-      "component": "bb_theme:text",
+      "component": "bb_theme:zone",
       "props": {
-        "as": "span",
-        "size": "meta",
-        "tone": "faint",
-        "text": $fields.author_name
+        "inset": "none",
+        "gap": "sm",
+        "direction": "row",
+        "columns": 1
+      },
+      "slots": {
+        "heading": "Latest",
+        "content": [{ "component": "bb_theme:text", "props": { "as": "span", "size": "meta", "tone": "faint", "text": $fields.type } }, { "component": "bb_theme:text", "props": { "as": "span", "size": "meta", "tone": "faint", "text": $fields.author_name } }, { "component": "bb_theme:text", "props": { "as": "span", "size": "meta", "tone": "faint", "text": $fields.created } }],
+        "actions": { "component": "bb_theme:text", "props": { "as": "span", "size": "meta", "tone": "default", "text": "Open full", "href": $fields.comment_links } }
       }
     },
     {

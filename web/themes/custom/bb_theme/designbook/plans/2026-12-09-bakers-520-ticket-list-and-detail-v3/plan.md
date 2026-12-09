@@ -38328,7 +38328,7 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
 ### Step: refresh-components
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:component-contract-index, ctx:sdc-components]
 
-- [ ] refresh-components — ticket list and detail components
+- [x] refresh-components — ticket list and detail components
 
   Instruction: task:refresh-components
 
@@ -38409,12 +38409,12 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 ### Step: create-sample-data
 Context: [ctx:cli-surface, ctx:match-reference-entity, ctx:component-tree, ctx:story-image-node-renderer, ctx:local-image-assets, ctx:entity-reference-rendering, ctx:link-2, ctx:image, ctx:formatted-text, ctx:sample-records]
 
-- [ ] create-sample-data — view.tickets meta and runner lines
+- [x] create-sample-data — view.tickets meta and runner lines
 
   Instruction: task:create-sample-data
 
@@ -42002,9 +42002,9 @@ Context: [ctx:cli-surface, ctx:match-reference-entity, ctx:component-tree, ctx:s
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-sample-data — bb_term.type capitalised labels
+- [x] create-sample-data — bb_term.type capitalised labels
 
   Instruction: task:create-sample-data
 
@@ -45007,9 +45007,9 @@ Context: [ctx:cli-surface, ctx:match-reference-entity, ctx:component-tree, ctx:s
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-sample-data — view.ticket_comments documents row shows the latest spec
+- [x] create-sample-data — view.ticket_comments documents row shows the latest spec
 
   Instruction: task:create-sample-data
 
@@ -48005,12 +48005,12 @@ Context: [ctx:cli-surface, ctx:match-reference-entity, ctx:component-tree, ctx:s
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 ### Step: map-entity
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:scenes-constraints, ctx:referenced-content-view-mode, ctx:presenter-composition, ctx:local-image-assets, ctx:entity-reference-rendering, ctx:inline-image, ctx:image-fields, ctx:formatted-companion, ctx:field-cardinality, ctx:design-only-field, ctx:ui-patterns, ctx:theme, ctx:pager-2, ctx:list-binding, ctx:layout-builder, ctx:form-display, ctx:entity-binding, ctx:canvas]
 
-- [ ] map-entity--design-screen — bb_comment.bb_comment.document — "Latest <kind> · <author> · <age>" meta row with an "Open full" link
+- [x] map-entity--design-screen — bb_comment.bb_comment.document — "Latest <kind> · <author> · <age>" meta row with an "Open full" link
 
   Instruction: task:map-entity--design-screen
 
@@ -48092,7 +48092,7 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 ### Step: write-scene
 Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-component-boundary, ctx:story-image-node-renderer, ctx:shell-scene-constraints, ctx:screen-scene-constraints, ctx:scenes-constraints, ctx:referenced-content-view-mode, ctx:presenter-composition, ctx:markup-derivation, ctx:local-image-assets, ctx:icon-sprite, ctx:entity-reference-rendering, ctx:component-contract-index, ctx:token-backed-utilities, ctx:scenes-constraints-2, ctx:font-availability, ctx:component-styling, ctx:component-source, ctx:navigation, ctx:scenes-constraints-3, ctx:theme-surfaces, ctx:media-image-styles, ctx:form-modes, ctx:field-type-constraints, ctx:drupal-views, ctx:drupal-config, ctx:block-decision, ctx:slot-rendering, ctx:layout-constraints, ctx:js-behavior, ctx:image_style, ctx:static-assets, ctx:view, ctx:taxonomy_term, ctx:node, ctx:media, ctx:field-types, ctx:block_plugin, ctx:section, ctx:pager, ctx:page, ctx:navigation-2, ctx:logo, ctx:link, ctx:js-behavior-2, ctx:icon, ctx:header, ctx:grid, ctx:form, ctx:footer, ctx:container, ctx:button]
