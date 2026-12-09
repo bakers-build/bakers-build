@@ -1,0 +1,54 @@
+component: bb_theme:sidebar
+name: Collapsed
+variant: collapsed
+slots:
+  workspace:
+    - type: component
+      component: bb_theme:account_switcher
+      props:
+        workspace_label: keytec
+        workspace_initials: KT
+        workspace_color: running
+        multiple: true
+  navigation:
+    - type: component
+      component: bb_theme:nav
+      props:
+        items:
+          - title: My work
+            url: /bakers/work
+            icon: ticket
+            in_active_trail: false
+            below: []
+          - title: Projects
+            url: /bakers/project
+            icon: project
+            in_active_trail: true
+            current: true
+            below: []
+          - title: Teams
+            heading: true
+            icon: team
+            open: true
+            action:
+              icon: plus
+              label: New team
+            below:
+              - title: Team A
+                url: /bakers/team/team-a
+                in_active_trail: false
+                mark:
+                  initials: TA
+                  color: running
+              - title: Team B
+                url: /bakers/team/team-b
+                in_active_trail: false
+                mark:
+                  initials: TB
+                  color: lease
+          - title: Settings
+            url: /bakers/settings
+            icon: settings
+            in_active_trail: false
+            below: []
+        expanded: true

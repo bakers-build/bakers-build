@@ -40,7 +40,10 @@ description: >-
   candidates. The open state is aria-expanded on the trigger plus hidden on the
   panel, both rendered from the open prop, so the states are readable with
   JavaScript disabled. Which fields may be inline-edited at all is decided in
-  designbook/design-system/action-pattern.md.
+  designbook/design-system/action-pattern.md. BAKERS-520: an empty value shows
+  empty_label ("None") in the meta colour instead of the field label or a dash;
+  the panel is the white surface with the shadow-3 elevation, and an inline
+  picker's panel opens downward from the trigger's start without flipping.
 provider: bb_theme
 libraryOverrides:
   dependencies:
@@ -119,10 +122,10 @@ props:
       title: Trailing chevron
       description: >-
         A field pill ends in a chevron instead of starting with an icon: the
-        filter row of a listing (BAKERS-466), where every pill reads
-        "State ⌄". Ignored by the facet variant, which has its own, and by the
-        inline variant, which always has one. Such a pill with a value is drawn
-        filled, so a narrowed list reads as narrowed at a glance.
+        filter row of a listing (BAKERS-466), where every pill reads "State ⌄".
+        Ignored by the facet variant, which has its own, and by the inline
+        variant, which always has one. Such a pill with a value is drawn filled,
+        so a narrowed list reads as narrowed at a glance.
       default: false
     mono:
       type: boolean
@@ -265,6 +268,13 @@ props:
       description: >-
         Explicit id for the panel, which the trigger points its aria-controls
         at.
+    empty_label:
+      type: string
+      title: Empty label
+      description: >-
+        Text shown as the value when nothing is selected, also before the "+" of
+        selected_chips. Default "None".
+      default: None
 slots:
   options:
     title: Options
@@ -296,6 +306,9 @@ variants:
       back control naming the field. For a stack of filters behind one pill
       ("More filters", BAKERS-466): the list drills in instead of opening a
       popover on a popover.
+  empty_none:
+    title: Empty (None)
+    description: Inline picker with no value showing "None".
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

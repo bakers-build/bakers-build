@@ -1,0 +1,686 @@
+Scene "ticket-list" (screen) sections/tickets/tickets.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (geändert)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (geändert)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot actions
+      │     │     │  └─ bb_theme:button (wiederverwendet)
+      │     │     │     └─ slot icon
+      │     │     │        └─ bb_theme:icon (wiederverwendet)
+      │     │     └─ slot tabs
+      │     │        └─ bb_theme:tabs (wiederverwendet)
+      │     └─ slot main
+      │        ├─ bb_theme:filters (geändert)
+      │        │  └─ slot controls
+      │        │     ├─ bb_theme:zone (geändert)
+      │        │     │  └─ slot content
+      │        │     │     ├─ bb_theme:form_label (wiederverwendet)
+      │        │     │     │  └─ slot title
+      │        │     │     └─ bb_theme:form_input (geändert)
+      │        │     └─ bb_theme:zone (geändert)
+      │        │        └─ slot content
+      │        │           ├─ bb_theme:form_label (wiederverwendet)
+      │        │           │  └─ slot title
+      │        │           └─ bb_theme:form_select (geändert)
+      │        ├─ bb_theme:filters (geändert)
+      │        │  ├─ slot controls
+      │        │  │  ├─ bb_theme:segmented_control (wiederverwendet)
+      │        │  │  ├─ bb_theme:option_picker (geändert)
+      │        │  │  │  └─ slot options
+      │        │  │  │     └─ bb_theme:option_list (geändert)
+      │        │  │  ├─ bb_theme:option_picker (geändert)
+      │        │  │  │  └─ slot options
+      │        │  │  │     └─ bb_theme:option_list (geändert)
+      │        │  │  ├─ bb_theme:option_picker (geändert)
+      │        │  │  │  └─ slot options
+      │        │  │  │     └─ bb_theme:option_list (geändert)
+      │        │  │  ├─ bb_theme:option_picker (geändert)
+      │        │  │  │  └─ slot options
+      │        │  │  │     └─ bb_theme:option_list (geändert)
+      │        │  │  └─ bb_theme:option_picker (geändert)
+      │        │  │     └─ slot options
+      │        │  │        ├─ bb_theme:option_picker (geändert)
+      │        │  │        │  └─ slot options
+      │        │  │        │     └─ bb_theme:option_list (geändert)
+      │        │  │        ├─ bb_theme:option_picker (geändert)
+      │        │  │        │  └─ slot options
+      │        │  │        │     └─ bb_theme:option_list (geändert)
+      │        │  │        ├─ bb_theme:option_picker (geändert)
+      │        │  │        │  └─ slot options
+      │        │  │        │     └─ bb_theme:option_list (geändert)
+      │        │  │        ├─ bb_theme:option_picker (geändert)
+      │        │  │        │  └─ slot options
+      │        │  │        │     └─ bb_theme:option_list (geändert)
+      │        │  │        ├─ bb_theme:option_picker (geändert)
+      │        │  │        │  └─ slot options
+      │        │  │        │     └─ bb_theme:option_list (geändert)
+      │        │  │        └─ bb_theme:option_picker (geändert)
+      │        │  │           └─ slot options
+      │        │  │              └─ bb_theme:option_list (geändert)
+      │        │  └─ slot actions
+      │        │     └─ bb_theme:text (wiederverwendet)
+      │        ├─ bb_theme:active-filters (wiederverwendet)
+      │        ├─ view.tickets [default] record 1 → bb_theme:table (geändert)
+      │        │  └─ bb_theme:table (geändert)
+      │        │     ├─ prop columns ← table_columns
+      │        │     └─ prop rows ← table_rows
+      │        └─ bb_theme:pager (wiederverwendet)
+      │           ├─ slot range
+      │           │  └─ bb_theme:collection-position (wiederverwendet)
+      │           └─ slot per_page
+      │              └─ bb_theme:option_picker (geändert)
+      │                 └─ slot options
+      │                    └─ bb_theme:option_list (geändert)
+      ├─ slot footer
+      │  └─ bb_theme:status_bar (wiederverwendet)
+      │     └─ slot refresh
+      │        └─ bb_theme:badge (geändert)
+      └─ slot overlay
+Scene "ticket-detail" (screen) sections/tickets/tickets.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (geändert)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (geändert)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot breadcrumb
+      │     │     │  └─ bb_theme:breadcrumb (wiederverwendet)
+      │     │     ├─ slot actions
+      │     │     │  ├─ bb_theme:button (wiederverwendet)
+      │     │     │  │  └─ slot icon
+      │     │     │  │     └─ bb_theme:icon (wiederverwendet)
+      │     │     │  └─ bb_theme:action_menu (geändert)
+      │     │     ├─ slot subline
+      │     │     │  ├─ bb_theme:badge (geändert)
+      │     │     │  ├─ bb_theme:badge (geändert)
+      │     │     │  ├─ bb_theme:text (wiederverwendet)
+      │     │     │  └─ bb_theme:text (wiederverwendet)
+      │     │     └─ slot tabs
+      │     │        └─ bb_theme:tabs (wiederverwendet)
+      │     ├─ slot main
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:rich-text (geändert)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:list (wiederverwendet)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:trail (wiederverwendet)
+      │     │  └─ bb_theme:zone (geändert)
+      │     │     ├─ slot heading
+      │     │     ├─ slot actions
+      │     │     │  └─ bb_theme:segmented_control (wiederverwendet)
+      │     │     └─ slot content
+      │     │        └─ view.ticket_comments [documents] record 0 → bb_theme:zone (geändert)
+      │     │           └─ bb_theme:zone (geändert)
+      │     │              └─ slot content ← documents_rows
+      │     └─ slot inspector
+      │        └─ bb_theme:inspector (geändert)
+      │           └─ slot rows
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:link-group (geändert)
+      │              │     └─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (geändert)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      ├─ slot footer
+      │  └─ bb_theme:status_bar (wiederverwendet)
+      │     └─ slot refresh
+      │        └─ bb_theme:badge (geändert)
+      └─ slot overlay
+Scene "ticket-detail (comments)" (screen) sections/tickets/tickets.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (geändert)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (geändert)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot breadcrumb
+      │     │     │  └─ bb_theme:breadcrumb (wiederverwendet)
+      │     │     ├─ slot actions
+      │     │     │  ├─ bb_theme:button (wiederverwendet)
+      │     │     │  │  └─ slot icon
+      │     │     │  │     └─ bb_theme:icon (wiederverwendet)
+      │     │     │  └─ bb_theme:action_menu (geändert)
+      │     │     ├─ slot subline
+      │     │     │  ├─ bb_theme:badge (geändert)
+      │     │     │  ├─ bb_theme:badge (geändert)
+      │     │     │  ├─ bb_theme:text (wiederverwendet)
+      │     │     │  └─ bb_theme:text (wiederverwendet)
+      │     │     └─ slot tabs
+      │     │        └─ bb_theme:tabs (wiederverwendet)
+      │     ├─ slot main
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot actions
+      │     │  │  │  └─ bb_theme:action_menu (geändert)
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:segmented_control (wiederverwendet)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     ├─ bb_theme:event (geändert)
+      │     │  │     └─ bb_theme:event (geändert)
+      │     │  └─ bb_theme:zone (geändert)
+      │     │     ├─ slot heading
+      │     │     └─ slot content
+      │     │        └─ bb_theme:event (geändert)
+      │     └─ slot inspector
+      │        └─ bb_theme:inspector (geändert)
+      │           └─ slot rows
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:link-group (geändert)
+      │              │     └─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (geändert)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      ├─ slot footer
+      │  └─ bb_theme:status_bar (wiederverwendet)
+      │     └─ slot refresh
+      │        └─ bb_theme:badge (geändert)
+      └─ slot overlay
+Scene "ticket-detail (runs)" (screen) sections/tickets/tickets.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (geändert)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (geändert)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot breadcrumb
+      │     │     │  └─ bb_theme:breadcrumb (wiederverwendet)
+      │     │     ├─ slot actions
+      │     │     │  ├─ bb_theme:button (wiederverwendet)
+      │     │     │  │  └─ slot icon
+      │     │     │  │     └─ bb_theme:icon (wiederverwendet)
+      │     │     │  └─ bb_theme:action_menu (geändert)
+      │     │     ├─ slot subline
+      │     │     │  ├─ bb_theme:badge (geändert)
+      │     │     │  ├─ bb_theme:badge (geändert)
+      │     │     │  ├─ bb_theme:text (wiederverwendet)
+      │     │     │  └─ bb_theme:text (wiederverwendet)
+      │     │     └─ slot tabs
+      │     │        └─ bb_theme:tabs (wiederverwendet)
+      │     ├─ slot main
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot actions
+      │     │  │  │  └─ bb_theme:action_menu (geändert)
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:segmented_control (wiederverwendet)
+      │     │  └─ bb_theme:table (geändert)
+      │     └─ slot inspector
+      │        └─ bb_theme:inspector (geändert)
+      │           └─ slot rows
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:link-group (geändert)
+      │              │     └─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (geändert)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      ├─ slot footer
+      │  └─ bb_theme:status_bar (wiederverwendet)
+      │     └─ slot refresh
+      │        └─ bb_theme:badge (geändert)
+      └─ slot overlay
+Scene "ticket-detail (activity)" (screen) sections/tickets/tickets.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (geändert)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (geändert)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot breadcrumb
+      │     │     │  └─ bb_theme:breadcrumb (wiederverwendet)
+      │     │     ├─ slot actions
+      │     │     │  ├─ bb_theme:button (wiederverwendet)
+      │     │     │  │  └─ slot icon
+      │     │     │  │     └─ bb_theme:icon (wiederverwendet)
+      │     │     │  └─ bb_theme:action_menu (geändert)
+      │     │     ├─ slot subline
+      │     │     │  ├─ bb_theme:badge (geändert)
+      │     │     │  ├─ bb_theme:badge (geändert)
+      │     │     │  ├─ bb_theme:text (wiederverwendet)
+      │     │     │  └─ bb_theme:text (wiederverwendet)
+      │     │     └─ slot tabs
+      │     │        └─ bb_theme:tabs (wiederverwendet)
+      │     ├─ slot main
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot actions
+      │     │  │  │  └─ bb_theme:action_menu (geändert)
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:segmented_control (wiederverwendet)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     ├─ bb_theme:event (geändert)
+      │     │  │     └─ bb_theme:event (geändert)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     ├─ bb_theme:event (geändert)
+      │     │  │     └─ bb_theme:event (geändert)
+      │     │  └─ bb_theme:zone (geändert)
+      │     │     ├─ slot heading
+      │     │     └─ slot content
+      │     │        ├─ bb_theme:event (geändert)
+      │     │        ├─ bb_theme:event (geändert)
+      │     │        ├─ bb_theme:event (geändert)
+      │     │        ├─ bb_theme:event (geändert)
+      │     │        └─ bb_theme:event (geändert)
+      │     └─ slot inspector
+      │        └─ bb_theme:inspector (geändert)
+      │           └─ slot rows
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:link-group (geändert)
+      │              │     └─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (geändert)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      ├─ slot footer
+      │  └─ bb_theme:status_bar (wiederverwendet)
+      │     └─ slot refresh
+      │        └─ bb_theme:badge (geändert)
+      └─ slot overlay
+Scene "ticket-detail (editing)" (screen) sections/tickets/tickets.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (geändert)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (geändert)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot breadcrumb
+      │     │     │  └─ bb_theme:breadcrumb (wiederverwendet)
+      │     │     ├─ slot actions
+      │     │     │  └─ bb_theme:action_menu (geändert)
+      │     │     └─ slot heading
+      │     │        └─ bb_theme:form_field (wiederverwendet)
+      │     │           ├─ slot label
+      │     │           └─ slot children
+      │     │              └─ bb_theme:form_input (geändert)
+      │     ├─ slot main
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:form_rich_text (wiederverwendet)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:form_textarea (wiederverwendet)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  └─ slot content
+      │     │  │     ├─ bb_theme:button (wiederverwendet)
+      │     │  │     ├─ bb_theme:button (wiederverwendet)
+      │     │  │     └─ bb_theme:text (wiederverwendet)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:trail (wiederverwendet)
+      │     │  └─ bb_theme:zone (geändert)
+      │     │     ├─ slot heading
+      │     │     ├─ slot actions
+      │     │     │  └─ bb_theme:segmented_control (wiederverwendet)
+      │     │     └─ slot content
+      │     │        └─ view.ticket_comments [documents] record 0 → bb_theme:zone (geändert)
+      │     │           └─ bb_theme:zone (geändert)
+      │     │              └─ slot content ← documents_rows
+      │     └─ slot inspector
+      │        └─ bb_theme:inspector (geändert)
+      │           └─ slot rows
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:link-group (geändert)
+      │              │     └─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (geändert)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      ├─ slot footer
+      │  └─ bb_theme:status_bar (wiederverwendet)
+      │     └─ slot refresh
+      │        └─ bb_theme:badge (geändert)
+      └─ slot overlay
+Scene "ticket-detail (more-menu)" (screen) sections/tickets/tickets.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (geändert)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (geändert)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot breadcrumb
+      │     │     │  └─ bb_theme:breadcrumb (wiederverwendet)
+      │     │     ├─ slot actions
+      │     │     │  ├─ bb_theme:button (wiederverwendet)
+      │     │     │  │  └─ slot icon
+      │     │     │  │     └─ bb_theme:icon (wiederverwendet)
+      │     │     │  └─ bb_theme:action_menu (geändert)
+      │     │     ├─ slot subline
+      │     │     │  ├─ bb_theme:badge (geändert)
+      │     │     │  ├─ bb_theme:badge (geändert)
+      │     │     │  ├─ bb_theme:text (wiederverwendet)
+      │     │     │  └─ bb_theme:text (wiederverwendet)
+      │     │     └─ slot tabs
+      │     │        └─ bb_theme:tabs (wiederverwendet)
+      │     ├─ slot main
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:rich-text (geändert)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:list (wiederverwendet)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:trail (wiederverwendet)
+      │     │  └─ bb_theme:zone (geändert)
+      │     │     ├─ slot heading
+      │     │     ├─ slot actions
+      │     │     │  └─ bb_theme:segmented_control (wiederverwendet)
+      │     │     └─ slot content
+      │     │        └─ view.ticket_comments [documents] record 0 → bb_theme:zone (geändert)
+      │     │           └─ bb_theme:zone (geändert)
+      │     │              └─ slot content ← documents_rows
+      │     └─ slot inspector
+      │        └─ bb_theme:inspector (geändert)
+      │           └─ slot rows
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:link-group (geändert)
+      │              │     └─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (geändert)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      ├─ slot footer
+      │  └─ bb_theme:status_bar (wiederverwendet)
+      │     └─ slot refresh
+      │        └─ bb_theme:badge (geändert)
+      └─ slot overlay
+Scene "ticket-detail (closed)" (screen) sections/tickets/tickets.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (geändert)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (geändert)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot breadcrumb
+      │     │     │  └─ bb_theme:breadcrumb (wiederverwendet)
+      │     │     ├─ slot actions
+      │     │     │  └─ bb_theme:action_menu (geändert)
+      │     │     ├─ slot subline
+      │     │     │  ├─ bb_theme:badge (geändert)
+      │     │     │  ├─ bb_theme:text (wiederverwendet)
+      │     │     │  ├─ bb_theme:text (wiederverwendet)
+      │     │     │  └─ bb_theme:text (wiederverwendet)
+      │     │     └─ slot tabs
+      │     │        └─ bb_theme:tabs (wiederverwendet)
+      │     ├─ slot main
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     ├─ bb_theme:zone (geändert)
+      │     │  │     │  └─ slot content
+      │     │  │     │     ├─ bb_theme:stat-tile (wiederverwendet)
+      │     │  │     │     ├─ bb_theme:stat-tile (wiederverwendet)
+      │     │  │     │     └─ bb_theme:stat-tile (wiederverwendet)
+      │     │  │     └─ bb_theme:rich-text (geändert)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:rich-text (geändert)
+      │     │  ├─ bb_theme:zone (geändert)
+      │     │  │  ├─ slot heading
+      │     │  │  └─ slot content
+      │     │  │     └─ bb_theme:list (wiederverwendet)
+      │     │  └─ bb_theme:zone (geändert)
+      │     │     ├─ slot heading
+      │     │     ├─ slot actions
+      │     │     │  └─ bb_theme:segmented_control (wiederverwendet)
+      │     │     └─ slot content
+      │     │        └─ view.ticket_comments [documents] record 0 → bb_theme:zone (geändert)
+      │     │           └─ bb_theme:zone (geändert)
+      │     │              └─ slot content ← documents_rows
+      │     └─ slot inspector
+      │        └─ bb_theme:inspector (geändert)
+      │           └─ slot rows
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     ├─ bb_theme:list (wiederverwendet)
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:zone (geändert)
+      │              │  ├─ slot heading
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     ├─ bb_theme:link-group (geändert)
+      │              │     └─ bb_theme:link-group (geändert)
+      │              ├─ bb_theme:collapsible (geändert)
+      │              │  ├─ slot label
+      │              │  └─ slot content
+      │              │     └─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (geändert)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      ├─ slot footer
+      │  └─ bb_theme:status_bar (wiederverwendet)
+      │     └─ slot refresh
+      │        └─ bb_theme:badge (geändert)
+      └─ slot overlay

@@ -277,7 +277,7 @@ final class ConductorActivityFeedTest extends KernelTestBase {
     self::assertNotFalse($newer_at);
     self::assertNotFalse($older_at);
     self::assertTrue($hidden_at < $newer_at && $newer_at < $older_at, 'Newest first.');
-    self::assertSame(3, substr_count($html, 'started work in working'), 'One row per readable entry.');
+    self::assertSame(3, substr_count($html, 'started work in Working'), 'One row per readable entry.');
 
     // A lead of the home workspace only cannot read the other's ticket.
     $home_lead = $this->createAccount('home-lead', []);
@@ -287,14 +287,14 @@ final class ConductorActivityFeedTest extends KernelTestBase {
     self::assertStringContainsString($this->row($newer), $html);
     self::assertStringContainsString($this->row($older), $html);
     self::assertStringNotContainsString($this->row($hidden), $html);
-    self::assertSame(2, substr_count($html, 'started work in working'), 'The unreadable entry has no row.');
+    self::assertSame(2, substr_count($html, 'started work in Working'), 'The unreadable entry has no row.');
   }
 
   /**
    * How an event row names its ticket.
    */
   private function row(BbTicketInterface $ticket): string {
-    return '>' . $ticket->getIdentifier() . '</a> started work in working';
+    return '>' . $ticket->getIdentifier() . '</a> started work in Working';
   }
 
   /**

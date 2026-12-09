@@ -16,6 +16,7 @@ use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Controller\BbTicketDetailController;
+use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -281,7 +282,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertStringNotContainsString('data-option-picker-name="priority"', $html);
     $previous = -1;
     // The form is the property block, in its groups.
-    foreach (['Assignee', 'Reviewers', 'Runner', 'Labels', 'Priority', 'Parent'] as $label) {
+    foreach (['Assignee', 'Reviewers', 'Priority', 'Labels', 'Runner', 'Parent'] as $label) {
       $position = strpos($html, $label);
       self::assertIsInt($position);
       self::assertGreaterThan($previous, $position);
@@ -680,13 +681,61 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
-    // People, execution, then effort; relations are their own block.
+    // People, classification, execution, then effort; relations are their own
+    // block.
     $lists = $form['inspector']['properties']['#slots']['content'];
-    self::assertSame('Estimate', (string) $lists[2]['#props']['items'][0]['cells']['label']['value']);
+    self::assertSame('Estimate', (string) $lists[3]['#props']['items'][0]['cells']['label']['value']);
     self::assertSame('rendered', $this->estimateCell($form)['kind']);
     $input = $this->estimateInput((string) $this->container->get('renderer')->renderInIsolation($form));
     self::assertNotNull($input, 'The row carries the estimate input.');
     self::assertSame('6:30', $input->getAttribute('value'));
+  }
+
+  /**
+   * The Type row shows the ticket's type, capitalised.
+   */
+  public function testTypeRowShowsTheCapitalisedType(): void {
+    $type = $this->container->get('entity_type.manager')->getStorage('bb_term')->create([
+      'vid' => 'type',
+      'name' => 'feature',
+      'workspace_id' => $this->workspace->id(),
+    ]);
+    $type->save();
+    $this->ticket->set('ticket_type', $type->id())->save();
+    $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
+    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
+
+    self::assertSame(['Feature'], array_map('strval', $this->pickerCell($form, 'ticket_type')['value_labels']));
+  }
+
+  /**
+   * A document leads with "Latest spec · author · age" and an Open full link.
+   */
+  public function testDocumentMetaNamesKindAuthorAndAge(): void {
+    $reader = $this->createUser(['administer bakers']);
+    self::assertInstanceOf(UserInterface::class, $reader);
+    $this->container->get('current_user')->setAccount($reader);
+    $comment = $this->container->get('entity_type.manager')->getStorage('bb_comment')->create([
+      'ticket_id' => $this->ticket->id(),
+      'author' => $reader->id(),
+      'type' => 'spec',
+      'body' => ['value' => 'The spec.', 'format' => 'bb_rich'],
+    ]);
+    self::assertInstanceOf(BbCommentInterface::class, $comment);
+    $comment->save();
+    $definition = $this->container->get('plugin.manager.ui_patterns_prop_type')->getDefinition('slot')['schema'];
+    $source = $this->container->get('plugin.manager.ui_patterns_source')->createInstance(
+      'bb_comment_document_meta',
+      SourcePluginBase::buildConfiguration('content', $definition, [], []),
+    );
+    self::assertInstanceOf(SourcePluginBase::class, $source);
+    $source->setContextValue('entity', $comment);
+
+    $build = $source->getPropValue();
+
+    self::assertStringStartsWith('Latest spec · ', $build['#props']['description']);
+    self::assertStringContainsString((string) $comment->get('author_name')->value, $build['#props']['description']);
+    self::assertSame('Open full', $build['#slots']['actions']['#props']['links'][0]['title']);
   }
 
   /**
@@ -791,7 +840,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
-    self::assertSame(['kind' => 'text', 'value' => '6h 30m'], $this->estimateCell($form));
+    self::assertSame(['kind' => 'text', 'value' => '6 h 30 min'], $this->estimateCell($form));
     self::assertNull($this->estimateInput((string) $this->container->get('renderer')->renderInIsolation($form)));
 
     $opening = $this->openForm($this->ticket, 'property');
@@ -800,7 +849,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * An unset estimate reads as a dash; Effort holds the spent time only.
+   * An unset estimate reads as a faint None; Effort holds the spent time only.
    */
   public function testUnsetEstimateReadsDashAndEffortHoldsSpentOnly(): void {
     $estimate = NULL;
@@ -809,7 +858,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
         $estimate = $item['cells']['value'];
       }
     }
-    self::assertSame(['kind' => 'text', 'value' => '—', 'emphasis' => 'faint'], $estimate);
+    self::assertSame(['kind' => 'text', 'value' => 'None', 'emphasis' => 'faint'], $estimate);
 
     $this->ticket->set('time_estimate', 23400)->save();
     $rows = $this->container->get('bb_core.ticket_inspector_rows');
@@ -1091,14 +1140,15 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The canvas main holds three zones and no comment list.
+   * The canvas main holds four zones and no comment list.
    *
-   * Description, Runs and Documents.
+   * Description, Acceptance criteria, Runs and Documents; a closed ticket's
+   * Result leads them.
    */
   public function testTheCanvasMainContainsTheTicketBody(): void {
     $main = $this->canvasSlots()['main'];
 
-    self::assertCount(3, $this->findComponents($main, 'bb_theme:zone'));
+    self::assertCount(4, $this->findComponents($main, 'bb_theme:zone'));
     self::assertCount(0, $this->findComponents($main, 'bb_theme:collapsible'));
   }
 
@@ -1153,7 +1203,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertSame('bb_theme:link-group', $links['#component']);
     self::assertSame('Links', $links['#props']['label']);
     self::assertCount(7, $links['#props']['links']);
-    self::assertFalse($form['inspector']['relations']['#slots']['content']['#props']['open'], 'Relations is collapsed.');
+    self::assertTrue($form['inspector']['relations']['#slots']['content']['#props']['open'], 'Relations is open.');
   }
 
   /**
@@ -1333,6 +1383,19 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * Collapsed, the Code group reads "branch · base".
+   */
+  public function testTheCodeGroupSummarisesBranchAndBase(): void {
+    $this->enrichTheTicket();
+    $rows = $this->container->get('bb_core.ticket_inspector_rows');
+    $built = $rows->build($this->ticket);
+    $base = (string) $this->ticket->get('base_branch')->value;
+    self::assertNotSame('', $base);
+    self::assertSame('feat/bb-142-detail · ' . $base, $rows->groupSummary('code', $built));
+    self::assertSame('feat/bb-142-detail · ' . $base, $rows->groupBlock('code', $built)['#props']['summary']);
+  }
+
+  /**
    * Created by names the creator with the ticket's age.
    */
   public function testCreatedByCarriesTheTicketsAge(): void {
@@ -1352,7 +1415,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * An EMPTY reference row degrades to a faint dash rather than a blank mono.
+   * An EMPTY reference row degrades to a faint None rather than a blank mono.
    *
    * The scene's long-handoff variant is where this is visible: the same four
    * rows that are `mono` on a filled ticket render as faint `text` em-dashes on
@@ -1366,7 +1429,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
     foreach (['Parent', 'Blocked by', 'Referenced', 'Environments'] as $row) {
       self::assertSame('text', $kinds[$row]['kind'], sprintf('%s degrades to text.', $row));
-      self::assertSame('—', $kinds[$row]['value']);
+      self::assertSame('None', $kinds[$row]['value']);
       self::assertSame('faint', $kinds[$row]['emphasis']);
     }
   }
@@ -1543,7 +1606,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertMatchesRegularExpression('#data-hx-get="[^"]*/ticket/[^"/]+/action\?[^"]*_wrapper_format=island_dialog#', $actions, 'Cancel ticket opens its confirmation dialog.');
     // Edit needs the edit route's access, which this fixture does not grant;
     // the browser suite asserts it.
-    self::assertSame(['Freeze ticket', 'Cancel ticket'], $this->headerActionLabels($actions));
+    // Copy link is for every reader; Cancel ticket ends the menu, in red.
+    self::assertSame(['Freeze ticket', 'Copy link', 'Cancel ticket'], $this->headerActionLabels($actions));
+    self::assertStringContainsString('text-state-unassigned-ink', $actions, 'Cancel ticket is the danger item.');
     self::assertStringNotContainsString('bb_transition_', $html);
     self::assertDoesNotMatchRegularExpression('#\+ \d+ empty#', $html, 'Empty rows are left out, not counted.');
     self::assertStringNotContainsString('state_machine_buttons', $html);
@@ -1563,7 +1628,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     }
     $html = $this->renderScreen();
     self::assertStringNotContainsString('data-option-picker-name', $html, 'No property renders as a picker.');
-    self::assertSame([], $this->headerActionLabels($this->headerActions()), 'No Edit, Cancel or freeze.');
+    self::assertSame(['Copy link'], $this->headerActionLabels($this->headerActions()), 'No Edit, Cancel or freeze; the link stays copyable.');
     self::assertStringContainsString('Assignee', $html);
 
     $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
@@ -1671,7 +1736,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $this->enrichTheTicket();
     $rows = $rows_service->build($this->ticket);
     $relations = $rows_service->groupBlock('relations', $rows);
-    self::assertFalse($relations['#props']['open'], 'Relations are collapsed.');
+    self::assertTrue($relations['#props']['open'], 'Relations are open.');
     $chips = [];
     foreach ($relations['#slots']['content']['#props']['items'] as $item) {
       foreach ($item['cells'] as $key => $cell) {
@@ -1713,13 +1778,13 @@ final class TicketDetailScreenTest extends KernelTestBase {
     }
     $storage->resetCache();
     $rows = $this->container->get('bb_core.ticket_inspector_rows')->build($this->ticket);
-    self::assertSame('3h 0m', $rows['time_logged']['cells']['value']['value'], 'Voided entries are not counted; other people\'s are.');
+    self::assertSame('3 h', $rows['time_logged']['cells']['value']['value'], 'Voided entries are not counted; other people\'s are.');
   }
 
   /**
    * Documents offer the summary first, then the acceptance index; no review.
    */
-  public function testDocumentsLeadWithTheSummary(): void {
+  public function testDocumentsFollowTheHandoffOrder(): void {
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_comment');
     foreach (['plan', 'acceptance', 'review', 'comment', 'summary'] as $type) {
       $storage->create([
@@ -1731,8 +1796,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
     }
 
     $documents = $this->container->get('bb_core.ticket_documents');
-    self::assertSame(['summary', 'acceptance', 'plan'], $documents->kinds($this->ticket->id()));
-    self::assertSame('summary', $documents->active($this->ticket->id()));
+    // Acceptance criteria and the summary have places of their own.
+    self::assertSame(['plan', 'review'], $documents->kinds($this->ticket->id()));
+    self::assertSame('plan', $documents->active($this->ticket->id()));
   }
 
   /**
@@ -1760,16 +1826,16 @@ final class TicketDetailScreenTest extends KernelTestBase {
     };
     $comment('plan', 1700000000);
     $newer_plan = $comment('plan', 1700000060);
-    $acceptance = $comment('acceptance', 1700000000);
-    $comment('review', 1700000000);
+    $comment('acceptance', 1700000000);
+    $review = $comment('review', 1700000000);
     $comment('comment', 1700000000);
-    $summary = $comment('summary', 1700000000);
+    $comment('summary', 1700000000);
     $comment('spec', 1700000000, FALSE);
 
     $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->loadUnchanged($this->ticket->id());
     self::assertInstanceOf(BbTicketInterface::class, $ticket);
     $shown = array_map('intval', array_column($ticket->get('documents')->getValue(), 'target_id'));
-    self::assertSame([$summary, $acceptance, $newer_plan], $shown, 'Summary, acceptance, then the newer plan.');
+    self::assertSame([$newer_plan, $review], $shown, 'The newer plan, then the review; the unpublished spec is left out.');
   }
 
   /**
@@ -1811,13 +1877,13 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The collapsed Relations block also holds the sub-tickets view.
+   * The Relations block also holds the sub-tickets view.
    */
   public function testRelationsHoldTheSubTicketsView(): void {
     $this->enrichTheTicket();
     $html = $this->renderScreen();
-    // The label is the summary's plain text, after its chevron.
-    preg_match('#Relations\s*</summary>(.*?)</details>#s', $html, $match);
+    // The label is the summary's plain text, before its chevron.
+    preg_match('#Relations.*?</summary>(.*?)</details>#s', $html, $match);
     $relations = $match[1] ?? NULL;
 
     self::assertIsString($relations, 'The Relations block renders.');
@@ -1875,9 +1941,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
   public function testTicketWithoutDescriptionRendersWithoutTheAboutZone(): void {
     $before = $this->renderScreen();
     self::assertSame(
-      ['Description', 'Runs'],
+      ['Description', 'Runs', 'Properties'],
       $this->zoneHeadings($before),
-      'The control: Description and Runs saying it has no runs yet; the property block has no heading.',
+      'The control: Description and Runs saying it has no runs yet, then the property block.',
     );
 
     $this->ticket->set('description', NULL);
@@ -1892,7 +1958,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'The screen is the whole screen, not a fragment that survived.',
     );
     self::assertSame(
-      ['Runs'],
+      ['Runs', 'Properties'],
       $this->zoneHeadings($html),
       'No description, no Description zone; the others keep their headings.',
     );
@@ -1947,12 +2013,13 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The runs summary sits on the Runs heading row.
+   * The Runs heading row repeats no run summary: the header line names it.
    */
-  public function testRunsSummarySitsOnTheRunsHeading(): void {
+  public function testRunsHeadingRepeatsNoRunSummary(): void {
     $this->giveTheTicketItsRuns();
     $this->container->get('cache.render')->deleteAll();
-    self::assertMatchesRegularExpression('/^3 runs · last running \d+ seconds? ago$/', $this->runsSummary($this->renderScreen()));
+    $row = (new Crawler($this->renderScreen()))->filterXPath('//h2[@data-zone-heading][normalize-space(.)="Runs"]/../following-sibling::div[1]');
+    self::assertCount(0, $row->filter('[data-badge-label]'));
   }
 
   /**
@@ -2610,15 +2677,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
       $ids[] = $conductor->id();
     }
     $this->ticket->set('conductor_id', $ids[0])->save();
-  }
-
-  /**
-   * The runs summary on the Runs heading row, as one sentence.
-   */
-  private function runsSummary(string $html): string {
-    $heading = (new Crawler($html))->filterXPath('//h2[@data-zone-heading][normalize-space(.)="Runs"]/../following-sibling::div[1]');
-    self::assertCount(1, $heading, 'The Runs heading row carries one summary.');
-    return trim($heading->filter('[data-badge-label]')->text() . ' ' . ($heading->filter('time')->count() ? $heading->filter('time')->text() : ''));
   }
 
   /**

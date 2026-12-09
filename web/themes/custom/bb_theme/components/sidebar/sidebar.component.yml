@@ -29,6 +29,10 @@ slots:
   actions:
     title: Actions
     description: Optional actions at the foot of the rail.
+variants:
+  collapsed:
+    title: Collapsed
+    description: 'Collapsed rail: workspace mark, toggle beneath it, icon-only nav.'
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

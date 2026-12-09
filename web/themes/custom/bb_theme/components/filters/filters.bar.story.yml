@@ -25,6 +25,9 @@ slots:
               id: story-search-title
               name: title
               value: ''
+              size: lg
+              icon: search
+              placeholder: Search tickets
     - type: component
       component: bb_theme:zone
       props:
@@ -43,6 +46,7 @@ slots:
             props:
               id: story-sort
               name: sort_bef_combine
+              size: lg
               options:
                 - value: changed_DESC
                   label: Updated, newest first

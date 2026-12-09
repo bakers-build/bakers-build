@@ -86,6 +86,16 @@ props:
         because the label beside it already says what the colour means — which
         is what the old bare dot could not do.
       default: false
+    run:
+      type: boolean
+      title: Run status dot
+      description: >-
+        The dot states a RUN's status rather than a ticket's: `running` draws in
+        the `run-running` colour and `wait`/`critical` (failed) in
+        `run-attention`, the colours the run list uses. `appearance: outline`
+        (a run status chip) implies it. Off, the dot keeps the ticket-state
+        colours.
+      default: false
     icon:
       type: string
       title: Icon name
@@ -179,6 +189,24 @@ props:
         retires them. This is the prop that exists only until a container owns
         its own items, and the container now does.
       default: false
+    pulse:
+      type: boolean
+      title: Pulse
+      description: >-
+        The dot pulses like run-sign (running runs), drawn in the run-running
+        colour; static under prefers-reduced-motion. Implies the dot.
+      default: false
+    appearance:
+      type: string
+      title: Appearance
+      description: >-
+        `outline`: the neutral run status chip (surface-2, full radius, text
+        colour, 28 px), shaped like the state chip; only the dot (a run dot) or
+        the icon carries the tone. `soft` keeps the tint.
+      enum:
+        - soft
+        - outline
+      default: soft
   required:
     - label
 thirdPartySettings:

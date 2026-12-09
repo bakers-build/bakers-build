@@ -4,12 +4,13 @@ name: State chip
 status: stable
 group: Data Display
 description: >-
-  The neutral state chip of a ticket: a 16 px progress ring and the state name,
-  on surface-2 with a full radius. The ring alone tells the states apart, with
-  no per-state colour: qualification a dashed ring, plan a quarter, working a
-  half, review three quarters, done a full ring with a check, cancelled a muted
-  circle with an X. The chip shows only the state; frozen and blocked are
-  separate outlined badges next to it.
+  The neutral state chip of a ticket: a 14 px state icon in currentColor and the
+  state name, on surface-2 with a full radius. The icon alone tells the states
+  apart, with no per-state colour: qualification a dashed ring, plan a ring with
+  a filled quarter pie, working a half pie, review a three-quarter pie, done a
+  filled disc with a check knocked out, cancelled a filled disc with an x
+  knocked out. The chip shows only the state; frozen and blocked are separate
+  outlined badges next to it.
 provider: bb_theme
 props:
   type: object
