@@ -566,3 +566,14 @@ it('does not probe for node when the launch does not run it', async () => {
     sbx('exec').filter((c) => c.args.at(-1) === 'command -v node'),
   ).toHaveLength(0);
 });
+
+it('does not probe a codex sandbox for node when the prompt names node', async () => {
+  noNode = true;
+  await start(runtime(), 'run-1', 'codex', {
+    ...codex(),
+    command: "codex exec 'fix node access'",
+  });
+  expect(
+    sbx('exec').filter((c) => c.args.at(-1) === 'command -v node'),
+  ).toHaveLength(0);
+});

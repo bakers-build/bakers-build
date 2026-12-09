@@ -364,7 +364,12 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         );
       }
       // The image and kits bring the tools; addon-claude's launch runs its wrappers with `node`.
-      if (NEEDS_NODE.test(launch.command) && !withNode.has(name)) {
+      // Only claude: the regex also matches a prompt that names node (as preflight decides by workload).
+      if (
+        agent.workload === 'claude' &&
+        NEEDS_NODE.test(launch.command) &&
+        !withNode.has(name)
+      ) {
         const found = await sbx(nodeProbe(name)).then(
           () => true,
           () => false,
