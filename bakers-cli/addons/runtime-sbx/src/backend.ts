@@ -93,6 +93,19 @@ const HOST_ONLY = (key: string) =>
   key === 'TMPDIR' ||
   key.startsWith('XDG_');
 
+/** A launch that runs `node` as a command word needs it inside the sandbox. */
+export const NEEDS_NODE = /(^|\s)node\s/;
+/** `sbx exec` arguments that fail when the sandbox has no `node`. */
+export const nodeProbe = (name: string) => [
+  'exec',
+  name,
+  'sh',
+  '-c',
+  'command -v node',
+];
+export const noNodeCause = (name: string) =>
+  `sandbox ${name} has no node, which the agent launch needs; add a Node kit to kits and remove it with \`sbx rm ${name}\``;
+
 const shortHash = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 8);
 const within = (path: string, root: string) =>
@@ -137,6 +150,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   const syncRef = (name: string) => `refs/bakers/sync/${name}`;
   let tools: URL | undefined;
   const ready = new Map<string, Promise<TicketState>>();
+  /** Sandboxes found to have `node`; a missing one is probed again on the next claim. */
+  const withNode = new Set<string>();
 
   const credentialsFor = (agent: AgentRuntimeInfo) => {
     const source = agent.secrets ?? {};
@@ -347,6 +362,21 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           `runtime-sbx: sandbox ${name} runs the ${created} workload, this run needs ${agent.workload}; remove it with \`sbx rm ${name}\` to recreate it`,
           () => Date.now() >= until,
         );
+      }
+      // The image and kits bring the tools; addon-claude's launch runs its wrappers with `node`.
+      if (NEEDS_NODE.test(launch.command) && !withNode.has(name)) {
+        const found = await sbx(nodeProbe(name)).then(
+          () => true,
+          () => false,
+        );
+        if (!found) {
+          const until = Date.now() + HOLD_MS;
+          throw new DispatchBlocked(
+            `runtime-sbx: ${noNodeCause(name)}`,
+            () => Date.now() >= until,
+          );
+        }
+        withNode.add(name);
       }
       await syncBranch(state, launch.workspacePath);
       const token = launch.env.BAKERS_CONDUCTOR_TOKEN;

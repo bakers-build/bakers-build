@@ -39,6 +39,7 @@ let calls: Array<{
 let sandboxes: Set<string>;
 let failCreate: boolean;
 let failCleanup: boolean;
+let noNode: boolean;
 let warnings: unknown[][];
 
 beforeEach(() => {
@@ -68,6 +69,7 @@ beforeEach(() => {
   sandboxes = new Set();
   failCreate = false;
   failCleanup = false;
+  noNode = false;
   warnings = [];
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -76,6 +78,8 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...opts });
   if (file === 'git') return { stdout: `${daemon}\n` };
   if (args[0] === 'ls') return { stdout: [...sandboxes].join('\n') };
+  if (noNode && args.at(-1) === 'command -v node')
+    throw new Error('sbx exec failed: exit status 1');
   if (args[0] === 'create' && failCreate)
     throw new Error('sbx create failed: error: unknown agent');
   if (failCleanup && ['mcp', 'secret'].includes(args[0] as string))
@@ -510,9 +514,7 @@ it('refuses a sandbox whose kits differ from the configured ones, naming sbx rm'
     'run-2',
   ).catch((e: unknown) => e);
   expect(isDispatchBlocked(err)).toBe(true);
-  expect((err as Error).message).toContain(
-    `remove it with \`sbx rm ${name}\``,
-  );
+  expect((err as Error).message).toContain(`remove it with \`sbx rm ${name}\``);
   expect(sbx('create')).toHaveLength(1);
   expect(sbx('rm')).toHaveLength(0);
 });
@@ -523,10 +525,44 @@ it('refuses a recorded sandbox without kits once kits are configured', async () 
   const file = join(root, 'cache', `${name}.json`);
   const { kits: _, ...legacy } = JSON.parse(readFileSync(file, 'utf8'));
   writeFileSync(file, JSON.stringify(legacy));
-  const err = await start(
-    runtime({ kits: ['/srv/kits/node'] }),
-    'run-2',
-  ).catch((e: unknown) => e);
+  const err = await start(runtime({ kits: ['/srv/kits/node'] }), 'run-2').catch(
+    (e: unknown) => e,
+  );
   expect(isDispatchBlocked(err)).toBe(true);
   expect((err as Error).message).toMatch(/kits .*sbx rm/);
+});
+
+/** addon-claude's launch: claude-trust.mjs through the sandbox's `node`. */
+const nodeLaunch = { command: "node '/cli/claude-trust.mjs' && claude --go" };
+
+it('holds a run whose launch needs node when the sandbox has none, naming a Node kit and sbx rm', async () => {
+  noNode = true;
+  const rt = runtime();
+  const err = await start(rt, 'run-1', 'claude', nodeLaunch).catch(
+    (e: unknown) => e,
+  );
+  const name = [...sandboxes][0] as string;
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toBe(
+    `runtime-sbx: sandbox ${name} has no node, which the agent launch needs; add a Node kit to kits and remove it with \`sbx rm ${name}\``,
+  );
+  expect(sbx('mcp')).toHaveLength(0);
+});
+
+it('probes the sandbox for node once and wraps the launch when it has it', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1', 'claude', nodeLaunch);
+  await start(rt, 'run-2', 'claude', nodeLaunch);
+  const probes = sbx('exec').filter((c) => c.args.at(-1) === 'command -v node');
+  expect(probes.map((c) => c.args)).toEqual([
+    ['exec', [...sandboxes][0], 'sh', '-c', 'command -v node'],
+  ]);
+});
+
+it('does not probe for node when the launch does not run it', async () => {
+  noNode = true;
+  await start(runtime(), 'run-1');
+  expect(
+    sbx('exec').filter((c) => c.args.at(-1) === 'command -v node'),
+  ).toHaveLength(0);
 });

@@ -65,3 +65,34 @@ it('reports a host without Linux, KVM access, sbx or a usable daemon, with a fix
 it('offers that check to `bakers runner check`', () => {
   expect(runtimes!([], {})[0]?.preflight).toBeTypeOf('function');
 });
+
+it('fails the check for a listed agent sandbox without node, naming it', () => {
+  const probed: string[] = [];
+  const host = {
+    platform: 'linux' as NodeJS.Platform,
+    kvmAccess: () => true,
+    sandboxes: () => ['bb-1-yf-6', 'bb-1-gone'],
+    sbx: (args: string[]) => {
+      if (args[0] === 'ls') return 'NAME\nbb-1-yf-6\n';
+      if (args[0] === 'exec') {
+        probed.push(args[1] as string);
+        throw new Error('exit status 1');
+      }
+      return '';
+    },
+  };
+  expect(preflight(host)).toEqual({
+    ok: false,
+    cause:
+      'sandbox bb-1-yf-6 has no node, which the agent launch needs; add a Node kit to kits and remove it with `sbx rm bb-1-yf-6`',
+    fix: expect.stringMatching(/Node kit/),
+  });
+  // A recorded sandbox sbx no longer lists is not probed.
+  expect(probed).toEqual(['bb-1-yf-6']);
+  expect(
+    preflight({
+      ...host,
+      sbx: (args) => (args[0] === 'ls' ? 'bb-1-yf-6' : ''),
+    }),
+  ).toEqual({ ok: true });
+});
