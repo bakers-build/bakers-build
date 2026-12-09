@@ -39,7 +39,8 @@ const LOOSE_DEFINITION = {
   },
 };
 
-/** The synthetic `links` addon the conductor registers: one message per link key. */
+/** The synthetic `links` addon the conductor registers: one message per link key,
+ * no extension point, so it shows only in the Addons dialog. */
 const LINKS_DEFINITION = {
   name: 'links',
   version: VERSION,
@@ -62,7 +63,6 @@ const LINKS_DEFINITION = {
       },
     },
   },
-  slots: [{ slot: 'TICKET_OVERVIEW_SIDEBAR' }],
 };
 
 const DEFINITIONS: Record<string, typeof PORTS_DEFINITION | typeof LINKS_DEFINITION | typeof LOOSE_DEFINITION> = {
@@ -221,13 +221,36 @@ When("I open the ticket's Addons", async ({ page }) => {
   await showPorts(page);
 });
 
-When('I open the {string} tab of the addons card', async ({ page }, name: string) => {
-  // A card of one addon draws no tab row: it already shows that addon.
+/** The labels of the add-ons the current card copy shows, as the server picks them. */
+function cardMembers(page: Page): string[] {
+  const { ticket } = subject(page);
+  const copy = copyOf.get(page);
+  const placement = copy === 'dialog' ? 'dialog' : copy === 'testing' ? 'TICKET_TESTING_SIDEBAR' : 'TICKET_OVERVIEW_SIDEBAR';
+  const out = php([
+    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${ticket}");`,
+    '$a = \\Drupal::service("bb_addon.repository")->forTicket($t);',
+    `if ("${placement}" !== "dialog") { $a = \\Drupal\\bb_addon\\AddonSlots::inSlot($a, "${placement}"); }`,
+    'print json_encode(array_values(array_map(fn ($x) => $x->label(), $a)));',
+  ].join(' '));
+  return JSON.parse(out.split('\n').pop()!);
+}
+
+/** Shows the named add-on in the card; fails when the card does not hold it. */
+async function openAddon(page: Page, name: string): Promise<void> {
   const tab = card(page).getByRole('link', { name, exact: true });
-  if ((await tab.count()) === 0) return;
+  if ((await tab.count()) === 0) {
+    // No such tab: only a card of exactly this one add-on (no tab row) passes.
+    expect(cardMembers(page)).toEqual([name]);
+    await expect(card(page)).toBeVisible();
+    return;
+  }
   await tab.click();
   // The card is swapped whole; the new panel marks its tab as the current one.
   await expect(card(page).getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
+}
+
+When('I open the {string} tab of the addons card', async ({ page }, name: string) => {
+  await openAddon(page, name);
 });
 
 Then('the addons card has no {string} field and no {string} button', async ({ page }, field: string, name: string) => {
@@ -294,8 +317,6 @@ Then('the addons card shows {string}', async ({ page }, text: string) => {
 });
 
 Then('the addons card offers {string} from the {string} addon', async ({ page }, message: string, addon: string) => {
-  // A card of one addon draws no tab row; with several, pick the addon's tab.
-  const tab = card(page).getByRole('link', { name: addon, exact: true });
-  if ((await tab.count()) > 0) await tab.click();
+  await openAddon(page, addon);
   await expect(card(page).getByRole('link', { name: message, exact: true })).toBeVisible();
 });
