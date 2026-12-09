@@ -192,25 +192,23 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
   /**
    * Edit, for a visitor who may edit the ticket; a closed one is frozen.
    *
+   * Title, description and acceptance criteria are edited in place: the
+   * editor replaces the main column. Without JavaScript it is its own page.
+   *
    * @return array<string, mixed>
    *   The button, or empty.
    */
   private function editButton(BbTicketInterface $ticket): array {
-    $edit = $ticket->toUrl('edit-form');
-    if (!$ticket->get('title')->access('edit') || !$edit->access()) {
+    $inline = Url::fromRoute('entity.bb_ticket.inline_form', $ticket->toUrl()->getRouteParameters());
+    if (!$ticket->get('title')->access('edit') || !$inline->access()) {
       return [];
     }
-    // The text fields open in the overlay; the page is the no-JS target.
-    $item = $this->dialogItem(
-      (string) $this->t('Edit'),
-      $edit,
-      $ticket->toUrl('edit-form', [
-        'query' => [
-          'destination' => $ticket->toUrl()->toString(),
-          '_wrapper_format' => 'island_dialog',
-        ],
-      ]),
-    );
+    $main = '[data-canvas-region="main"]';
+    $item = [
+      'label' => (string) $this->t('Edit'),
+      'url' => $inline->toString(),
+      'attributes' => (new Htmx())->get($inline)->target($main)->select($main)->swap('outerHTML')->getAttributes()->toArray(),
+    ];
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:button',
