@@ -1,7 +1,10 @@
 {# Bottom bar of the shell, filling the page `footer` slot. Deliberately not
    called `footer` and without a navigation slot: it is a status surface, not a
    site footer. The refresh slot sits on the left; its wrapper is OUTSIDE the
-   {% block %} so filling the slot replaces the content, never the wrapper. #}
+   {% block %} so filling the slot replaces the content, never the wrapper.
+   Without a label or refresh the bar renders nothing, so the shell draws no
+   empty strip below its content. #}
+{% if label or refresh %}
 <div{{ (attributes ?: create_attribute()).addClass([
     'flex', 'min-w-0', 'overflow-hidden', 'items-center', 'gap-inline', 'h-control', 'px-stack',
     'bg-app', 'border-t', 'border-border', 'text-meta', 'text-text-light',
@@ -12,3 +15,4 @@
   {%- if label %}<span class="min-w-0 truncate">{{ label }}</span>{% endif %}
   <span class="flex items-center justify-start flex-1 min-w-0 overflow-hidden">{% block refresh %}{% if refresh %}{{ refresh }}{% endif %}{% endblock %}</span>
 </div>
+{% endif %}
