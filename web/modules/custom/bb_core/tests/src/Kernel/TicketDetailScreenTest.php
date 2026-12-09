@@ -16,6 +16,7 @@ use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Controller\BbTicketDetailController;
+use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -720,6 +721,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'type' => 'spec',
       'body' => ['value' => 'The spec.', 'format' => 'bb_rich'],
     ]);
+    self::assertInstanceOf(BbCommentInterface::class, $comment);
     $comment->save();
     $definition = $this->container->get('plugin.manager.ui_patterns_prop_type')->getDefinition('slot')['schema'];
     $source = $this->container->get('plugin.manager.ui_patterns_source')->createInstance(

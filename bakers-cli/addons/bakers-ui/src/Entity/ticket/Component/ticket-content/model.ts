@@ -377,7 +377,8 @@ const documentEntries = (
     if (item === undefined) return [];
     const { type } = item;
     const label =
-      TICKET_DOCUMENTS.find((kind) => kind.type === type)?.label ?? type;
+      TICKET_DOCUMENTS.find((kind) => kind.type === type)?.label ??
+      type.charAt(0).toUpperCase() + type.slice(1);
     return [
       described(
         `document:${type}`,
@@ -416,7 +417,8 @@ export function ticketContentModel(
         .filter((item) => item.type === 'acceptance')
         .reduce<CommentItem | undefined>(
           (newest, item) =>
-            newest === undefined || (item.created ?? '') > (newest.created ?? '')
+            newest === undefined ||
+            (item.created ?? '') > (newest.created ?? '')
               ? item
               : newest,
           undefined,

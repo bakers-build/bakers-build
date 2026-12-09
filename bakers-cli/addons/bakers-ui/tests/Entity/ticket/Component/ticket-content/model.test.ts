@@ -170,7 +170,11 @@ describe('the main area follows the web canvas', () => {
       docs('s', 'r', 'p1'),
     );
     const entries = zone(doc, 'Documents');
-    expect(entries.map((entry) => entry.title)).toEqual(['Spec', 'Review', 'Plan']);
+    expect(entries.map((entry) => entry.title)).toEqual([
+      'Spec',
+      'Review',
+      'Plan',
+    ]);
     expect(texts(entries[2]?.expanded)).toEqual(['plan old']);
   });
 

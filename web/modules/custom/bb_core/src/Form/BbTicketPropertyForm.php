@@ -180,7 +180,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
       // The control shows every value: the read-only chips after the first go.
       $rows[$field]['cells'] = array_filter($rows[$field]['cells'], static fn (string $cell): bool => !str_starts_with($cell, 'value_'), ARRAY_FILTER_USE_KEY);
       $rows[$field]['cells']['value'] = $typed
-        ? ['kind' => 'rendered', 'markup' => $this->inlineInput($element[$field], $statuses[$field] ?? NULL, $shown, $widget instanceof DurationWidget)]
+        ? ['kind' => 'rendered', 'markup' => $this->inlineInput($element[$field], $statuses[$field] ?? NULL, $shown)]
         : $this->pickerCell($widget, $entity, $field, $element[$field], $statuses[$field] ?? NULL);
       $element[$field]['#printed'] = TRUE;
     }
@@ -346,16 +346,14 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    *   The processed widget of a single-value field.
    * @param array{status: string, invalid: bool}|null $status
    *   What the last write did to the field.
-   * @param array<string, mixed>|null $shown
-   *   The read-only value cell: given, the input is click-to-edit text
-   *   showing it ("4 h", or a faint "None").
-   * @param bool $duration
-   *   Whether the input takes a duration.
+   * @param array<string, mixed> $shown
+   *   The read-only value cell the input shows as click-to-edit text ("4 h",
+   *   or a faint "None").
    *
    * @return array<string, mixed>
    *   A copy of the widget that saves on change and says how that went.
    */
-  private function inlineInput(array $widget, ?array $status, ?array $shown = NULL, bool $duration = FALSE): array {
+  private function inlineInput(array $widget, ?array $status, array $shown): array {
     // A second layout after a refused save copies the already hidden original.
     $widget['#printed'] = FALSE;
     $input = &$widget['widget'][0]['value'];
@@ -366,19 +364,18 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     $input['#autosave'] = $this->autosaves();
     $input['#status'] = $status['status'] ?? '';
     $input['#invalid'] = $status['invalid'] ?? FALSE;
-    if ($shown === NULL || !empty($input['#invalid'])) {
+    // A refusal keeps the bare input so its reason shows at the field.
+    if (!empty($input['#invalid'])) {
       return $widget;
     }
-    $empty = ($shown['emphasis'] ?? '') === 'faint';
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:inline_edit',
       '#props' => [
         'label' => (string) ($input['#title'] ?? ''),
         'name' => (string) ($input['#name'] ?? ''),
-        'type' => $duration ? 'duration' : 'text',
-        'display_value' => $empty ? '' : (string) ($shown['value'] ?? ''),
-        'empty_label' => $empty ? (string) ($shown['value'] ?? '') : (string) $this->t('None'),
+        // A faint cell is the empty "None"; the component says it itself.
+        'display_value' => ($shown['emphasis'] ?? '') === 'faint' ? '' : (string) ($shown['value'] ?? ''),
       ],
       '#slots' => ['input' => $widget],
     ];

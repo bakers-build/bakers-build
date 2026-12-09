@@ -379,7 +379,8 @@ final class BbMenuSource extends MenuSource {
       return [$ticket->getProjectId(), TRUE];
     }
     $project = $this->routeMatch->getParameter('bb_project');
-    return [$project instanceof BbProjectInterface ? (int) $project->id() : NULL, $route === 'view.tickets.project_tickets'];
+    $id = $project instanceof BbProjectInterface ? (int) $project->id() : NULL;
+    return [$id, $route === 'view.tickets.project_tickets'];
   }
 
   /**
