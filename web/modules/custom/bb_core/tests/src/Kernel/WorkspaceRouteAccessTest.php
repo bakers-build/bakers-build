@@ -357,7 +357,7 @@ final class WorkspaceRouteAccessTest extends KernelTestBase {
    */
   public function testProductDeleteRoutesKeepDeleteAccess(): void {
     $owner = $this->createAccount('owner', [
-      'delete any bb_workspace', 'delete any bb_conductor', 'delete any bb_machine',
+      'delete any bb_workspace', 'delete any bb_conductor', 'delete own bb_machine',
     ]);
     $this->addMembership($this->home, $owner);
     $guest = $this->createAccount('guest', []);
