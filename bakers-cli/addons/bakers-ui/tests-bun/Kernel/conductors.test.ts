@@ -11,7 +11,7 @@ import type {
   RendererServices,
   Resource,
 } from '../../src/types.js';
-import { bootTui, settle } from '../tui-harness.js';
+import { bootTui, followingRunner, settle } from '../tui-harness.js';
 
 /**
  * The Conductors screen, driven through the kernel's real key handling.
@@ -534,14 +534,13 @@ describe('the Conductors screen', () => {
     // read, and the real default would touch this machine's actual
     // `~/.bakers/machine.config.js`.
     const host = opts.host ?? fakeHost();
-
     // The geometry the fake TTY used, kept so every column-sensitive
     // assertion below reads the same frame it always did.
     const tui = await bootTui({
       services,
       columns: 140,
       rows: 44,
-      tui: { conductorProcess: host },
+      tui: { conductorProcess: followingRunner(host, docs) },
     });
     // Boot lands on My work. From there the product order is Projects →
     // Machines; a machine opens its detail, whose second tab is Conductors.

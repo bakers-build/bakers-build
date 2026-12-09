@@ -11,7 +11,7 @@ import type {
   Resource,
 } from '../../src/types.js';
 import { fakeClient, queryStringOf } from '../../tests/test-support.js';
-import { bootTui, settle } from '../tui-harness.js';
+import { bootTui, followingRunner, settle } from '../tui-harness.js';
 
 /**
  * The project-scoped Conductors tab (BB-450 D13), driven through the
@@ -178,7 +178,10 @@ describe('the project-scoped Conductors tab', () => {
       services,
       columns: 140,
       rows: 44,
-      tui: { route: PROJECT_ROUTE, conductorProcess: host },
+      tui: {
+        route: PROJECT_ROUTE,
+        conductorProcess: followingRunner(host, docs),
+      },
     });
     // Project route lands on Overview (BB-256 D12); one Tab per step of
     // the registry order reaches: tickets(1) → runs(2) → conductors(3).
