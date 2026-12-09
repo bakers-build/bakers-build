@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Ticket;
 
+use Drupal\Component\Utility\Unicode;
 use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\EnvVars;
@@ -94,6 +96,7 @@ final class TicketInspectorRows extends InspectorRows {
       'origin' => $this->text((string) $entity->get('origin')->value),
       'branch_name', 'base_branch' => $this->mono((string) $entity->get($field)->value),
       'stall_reason' => $this->stall($entity),
+      'ticket_type' => $this->text(Unicode::ucfirst($this->labelsOf($entity, $field))),
       default => $this->text($this->labelsOf($entity, $field)),
     };
     return $this->row($label, $value);
@@ -120,10 +123,11 @@ final class TicketInspectorRows extends InspectorRows {
   public const array PROPERTY_BLOCKS = [
     'properties' => [
       ['assignee_user_id', 'reviewers'],
-      ['conductor_id', 'ticket_type', 'recipe', 'labels', 'priority'],
+      ['ticket_type', 'priority', 'labels'],
+      ['conductor_id', 'recipe'],
       ['time_estimate', 'time_logged'],
     ],
-    // Collapsed, below the Links group.
+    // Open, below the Links group.
     'relations' => [
       ['parent_id', 'blocked_by', 'origin'],
     ],
@@ -136,7 +140,7 @@ final class TicketInspectorRows extends InspectorRows {
    *   The `list` items keyed by field, as build() returns them; editable
    *   fields may already carry picker cells.
    * @param string $heading
-   *   Unused: the block has no heading.
+   *   The first block's heading.
    *
    * @return array<string, mixed>
    *   A `zone` keyed `properties` and a collapsed `collapsible` keyed
@@ -159,23 +163,42 @@ final class TicketInspectorRows extends InspectorRows {
       $blocks[$block] = $block === 'relations' ? [
         '#type' => 'component',
         '#component' => 'bb_theme:collapsible',
-        '#props' => ['open' => FALSE],
+        '#props' => ['open' => TRUE, 'tone' => 'inspector', 'summary' => $this->summary($groups, $rows)],
         '#slots' => ['label' => ['#plain_text' => 'Relations'], 'content' => $lists],
       ] : [
         '#type' => 'component',
         '#component' => 'bb_theme:zone',
         '#props' => ['inset' => 'none', 'gap' => 'md', 'columns' => 1],
-        '#slots' => ['content' => $lists],
+        '#slots' => ['heading' => ['#plain_text' => $heading], 'content' => $lists],
       ];
     }
     return $blocks;
   }
 
   /**
+   * A collapsed block's summary: how many of its rows are filled.
+   *
+   * @param array<int, array<int, string>> $groups
+   *   The block's field groups.
+   * @param array<string, array<string, mixed>> $rows
+   *   The `list` items keyed by field.
+   *
+   * @return string
+   *   E.g. "2 set", empty when nothing is.
+   */
+  private function summary(array $groups, array $rows): string {
+    $filled = count(array_filter(
+      array_intersect_key($rows, array_flip(array_merge(...$groups))),
+      fn(array $row): bool => !$this->isEmpty($row),
+    ));
+    return $filled === 0 ? '' : (string) new TranslatableMarkup('@count set', ['@count' => $filled]);
+  }
+
+  /**
    * One read-only block of the rail, without its empty rows.
    *
-   * Effort stays open; Code and Relations are collapsed and summarised in
-   * their label. A block with no filled row renders nothing.
+   * Every block is open; collapsed by the reader, its header summarises how
+   * many rows it holds. A block with no filled row renders nothing.
    *
    * @param string $group
    *   A key of self::GROUPS.
@@ -193,7 +216,7 @@ final class TicketInspectorRows extends InspectorRows {
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:collapsible',
-      '#props' => ['open' => $group === 'effort'],
+      '#props' => ['open' => TRUE, 'tone' => 'inspector', 'summary' => $this->summary([self::GROUPS[$group]], $rows)],
       '#slots' => [
         'label' => $this->groupLabel($group),
         'content' => $list,
@@ -298,7 +321,7 @@ final class TicketInspectorRows extends InspectorRows {
   }
 
   /**
-   * A time field in seconds as a product duration — `4h 0m`, `45 min`.
+   * A time field in seconds as effort — `4 h`, `45 min`.
    *
    * Both fields are stored in SECONDS and are agent-proposed and
    * human-confirmed, so the rail reads them rather than deriving them from run
@@ -312,7 +335,7 @@ final class TicketInspectorRows extends InspectorRows {
     if ($seconds === NULL || $seconds === '') {
       return $this->dash();
     }
-    return $this->text($this->date->duration((int) $seconds));
+    return $this->text($this->date->effort((int) $seconds));
   }
 
   /**
