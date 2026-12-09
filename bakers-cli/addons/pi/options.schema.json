@@ -5,10 +5,7 @@
   "$ref": "https://bakers.build/schema/harness-options.schema.json",
   "properties": {
     "permissions": {
-      "enum": [
-        "system",
-        "custom"
-      ]
+      "enum": ["system", "custom"]
     },
     "sandbox": false,
     "config": {
@@ -24,9 +21,7 @@
           "description": "pi extensions the run loads."
         }
       },
-      "required": [
-        "extensions"
-      ],
+      "required": ["extensions"],
       "additionalProperties": false
     },
     "provider": {
