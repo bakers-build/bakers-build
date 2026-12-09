@@ -2362,13 +2362,9 @@ scenes:
     group: Screens
     section: tickets
     docs: >-
-      The Testing tab: the newest published testing instruction, the one the
-      working agent leaves for whoever tries the change, as a single comment
-      row. Beside it, in place of the properties inspector, the Overview's
-      Reviews block and below it the Ports card a tester uses to share the
-      preview (the add-ons that declare the Testing extension point,
-      TICKET_TESTING_SIDEBAR). The tag is the comment type as
-      the live page prints it.
+      The Testing tab: the newest testing instruction as a single comment
+      row. The inspector holds Reviews and, below it, the Ports add-on card
+      (TICKET_TESTING_SIDEBAR) with Share tunnels.
     items:
       - scene: design-system:shell
         with:
@@ -2411,6 +2407,8 @@ scenes:
                             items:
                               - label: Write review
                                 url: '#review'
+                              - label: Restart run
+                                url: '#restart'
                               - label: Cancel run
                                 url: '#cancel-run'
                               - label: Freeze ticket
@@ -2436,6 +2434,7 @@ scenes:
                             label: Run running
                             tone: running
                             dot: true
+                            run: true
                             plain: true
                             suffix: 12 min
                         - component: bb_theme:text
@@ -2532,9 +2531,8 @@ scenes:
     group: Screens
     section: tickets
     docs: >-
-      The Testing tab before the agent has written an instruction: the main
-      region says Nothing to test yet. Reviews and the Ports card stay beside
-      it, so a reviewer can still review and share the preview.
+      The Testing tab before any testing instruction: the main region says
+      Nothing to test yet. Reviews and the Ports card stay in the inspector.
     items:
       - scene: design-system:shell
         with:
@@ -2577,6 +2575,8 @@ scenes:
                             items:
                               - label: Write review
                                 url: '#review'
+                              - label: Restart run
+                                url: '#restart'
                               - label: Cancel run
                                 url: '#cancel-run'
                               - label: Freeze ticket
@@ -2602,6 +2602,7 @@ scenes:
                             label: Run running
                             tone: running
                             dot: true
+                            run: true
                             plain: true
                             suffix: 12 min
                         - component: bb_theme:text
@@ -7014,7 +7015,8 @@ scenes:
     docs: >-
       A ticket in Review with one submitted review: the sub-line says 1 review
       awaiting acceptance, and a Review to decide card leads the overview with
-      Accept, Reject and Open review.
+      Accept, Reject and Open review. The inspector starts with Reviews and,
+      directly below, the Ports card with Share tunnels and the last answer.
     items:
       - scene: design-system:shell
         with:
@@ -7268,6 +7270,47 @@ scenes:
                       surface: true
                     slots:
                       rows:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Reviews
+                            content:
+                              - component: bb_theme:text
+                                props:
+                                  text: Jonas Weber · submitted · today, 09:55
+                                  as: span
+                                  size: meta
+                                  tone: faint
+                            actions:
+                              - component: bb_theme:button
+                                props:
+                                  label: Write a review
+                                  variant: neutral
+                                  type: button
+                        - component: bb_theme:surface_card
+                          slots:
+                            content:
+                              - component: bb_theme:button
+                                props:
+                                  label: Share tunnels
+                                  type: button
+                                  variant: neutral
+                              - component: bb_theme:text
+                                props:
+                                  text: Your last request · Share tunnels · done · 09:40
+                                  as: span
+                                  size: meta
+                                  tone: faint
+                              - component: bb_theme:text
+                                props:
+                                  text: https://bb-142.trycloudflare.com
+                                  as: span
+                                  size: body
+                                  tone: default
+                                  href: https://bb-142.trycloudflare.com
                         - component: bb_theme:zone
                           props:
                             heading_size: section
