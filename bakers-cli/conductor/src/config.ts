@@ -41,6 +41,7 @@ import {
   validateSharedSecurity,
 } from './plugins/agent-args.js';
 import { validateMarketplaces } from './plugins/agent-home.js';
+import { commandRunner } from './plugins/commands.js';
 import type { HookListener, HookName } from './plugins/executor.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
 import { linksInbox, linkTools, resolveLinkWith } from './plugins/links.js';
@@ -58,7 +59,6 @@ import {
 } from './plugins/preset.js';
 import type { Ticket } from './plugins/remote.js';
 import { hostRuntime, type RuntimePlugin } from './plugins/runtime.js';
-import { commandRunner } from './plugins/commands.js';
 import type { SlotCatalog, SlotName } from './plugins/slot-catalog.js';
 import {
   type AgentCatalog,

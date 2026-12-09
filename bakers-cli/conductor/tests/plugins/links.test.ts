@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validateMessageDefinition } from '@bakers-build/message';
 import { describe, expect, it, vi } from 'vitest';
+import { commandRunner, type EnvCommand } from '../../src/plugins/commands.js';
 import {
   LINK_TIMEOUT_MS,
   linkInput,
@@ -10,7 +11,6 @@ import {
   resolveLinkWith,
   runLink,
 } from '../../src/plugins/links.js';
-import { commandRunner, type EnvCommand } from '../../src/plugins/commands.js';
 import { loadTools } from '../../src/plugins/tools.js';
 import type { LinkDefinition } from '../../src/types.js';
 

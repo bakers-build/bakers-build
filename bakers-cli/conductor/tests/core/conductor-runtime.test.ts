@@ -24,12 +24,12 @@ import type {
   BbWorkspace,
   ConductorFileConfig,
   EnsuredWorkspace,
+  EnvCommand,
   HookName,
   HookResult,
   RuntimeLaunch,
   RuntimePlugin,
   RuntimeRun,
-  EnvCommand,
   SpawnRunInput,
   WorktreeTeardown,
 } from '@bakers-build/conductor/contract';

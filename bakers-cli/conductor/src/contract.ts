@@ -65,6 +65,7 @@ export {
   type MarketplaceDeclaration,
   validateMarketplaces,
 } from './plugins/agent-home.js';
+export type { CommandRunOptions, EnvCommand } from './plugins/commands.js';
 export type {
   BbExecutor,
   ConductorStartContext,
@@ -138,7 +139,6 @@ export type {
   UncleanTicket,
 } from './plugins/remote.js';
 export { ConductorTakeoverRequired } from './plugins/remote.js';
-export type { CommandRunOptions, EnvCommand } from './plugins/commands.js';
 export {
   type BbRuntime,
   hostRuntime,

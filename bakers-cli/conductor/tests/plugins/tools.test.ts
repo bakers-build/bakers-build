@@ -2,6 +2,7 @@ import { mkdtemp, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { commandRunner } from '../../src/plugins/commands.js';
 import {
   type DiscoveredTools,
   loadTools,
@@ -9,7 +10,6 @@ import {
   type ToolHandler,
   type ToolRequest,
 } from '../../src/plugins/tools.js';
-import { commandRunner } from '../../src/plugins/commands.js';
 
 function addon(
   name: string,

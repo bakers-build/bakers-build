@@ -4,9 +4,9 @@
 
 import { type MessageInput, validateArgs } from '@bakers-build/message';
 import type { LinkDefinition } from '../types.js';
+import { type CommandRunner, commandRunner } from './commands.js';
 import type { HookListener } from './executor.js';
 import type { DiscoveredInbox } from './message.js';
-import { type CommandRunner, commandRunner } from './commands.js';
 import type { DiscoveredTools } from './tools.js';
 
 export const LINK_TIMEOUT_MS = 25_000;

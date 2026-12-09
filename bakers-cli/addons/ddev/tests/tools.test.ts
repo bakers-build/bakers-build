@@ -100,7 +100,10 @@ describe('ddev tools', () => {
     ['ddev_start', {}],
   ])('%s refuses a project other than the worktree, message unchanged', async (tool) => {
     const described = describeJson('/projects/main');
-    const { tools, calls, req } = fake({ exitCode: 0, output: 'ran' }, described);
+    const { tools, calls, req } = fake(
+      { exitCode: 0, output: 'ran' },
+      described,
+    );
     await expect(tools[tool](req())).rejects.toThrow(
       `DDEV resolves the project at /projects/main, not this worktree (/work/bb-7); run bash .bakers/scripts/worktree-post.sh in the worktree to register it.\n${described}`,
     );

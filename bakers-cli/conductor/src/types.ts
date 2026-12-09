@@ -9,6 +9,7 @@ import type { DropSHPlugin } from 'dropsh/plugin';
 import type { ResolvedBbProjectContext } from './bakers-project-context.js';
 import type { BbProjectSelection } from './cli/project-context.js';
 import type { MarketplaceDeclaration } from './plugins/agent-home.js';
+import type { CommandRunner, EnvCommand } from './plugins/commands.js';
 import type { HookListener } from './plugins/executor.js';
 import type { LoadedInbox } from './plugins/message.js';
 import type {
@@ -19,7 +20,6 @@ import type {
   WorkspacePlugin,
 } from './plugins/plugins.js';
 import type { Ticket } from './plugins/remote.js';
-import type { CommandRunner, EnvCommand } from './plugins/commands.js';
 import type { RuntimePlugin } from './plugins/runtime.js';
 import type { SlotCatalog } from './plugins/slot-catalog.js';
 import type { ProvisionHook, ToolRegistry } from './plugins/tools.js';

@@ -2323,10 +2323,7 @@ describe('slot catalogs for runtime, executor and workspace', () => {
 
   describe('runtime.placement', () => {
     const exec = `hooks: { provision_exec: { deploy: 'sh .bakers/deploy.sh', show: 'sh .bakers/show.sh' } },`;
-    const call = async (
-      cfg: Awaited<ReturnType<typeof load>>,
-      key: string,
-    ) => {
+    const call = async (cfg: Awaited<ReturnType<typeof load>>, key: string) => {
       const ws = mkdtempSync(join(tmpdir(), 'bakers-placement-'));
       mkdirSync(join(ws, '.bakers'));
       for (const name of ['deploy', 'show'])
@@ -2338,7 +2335,9 @@ describe('slot catalogs for runtime, executor and workspace', () => {
     };
 
     it('runs a command the machine config places on the host unwrapped, the others through the runtime', async () => {
-      writeMachine(`runtime: { placement: { 'provision_exec.deploy': 'host' } },`);
+      writeMachine(
+        `runtime: { placement: { 'provision_exec.deploy': 'host' } },`,
+      );
       const cfg = await load(exec);
       expect(await call(cfg, 'deploy')).toBe('exit 0\ndeploy\n');
       expect(await call(cfg, 'show')).toBe('exit 0\nMARK\nshow\n');
@@ -2347,14 +2346,18 @@ describe('slot catalogs for runtime, executor and workspace', () => {
     it('refuses runtime.placement in the project config, naming the machine config', async () => {
       const dir = writeMachine('');
       await expect(
-        load(`${exec} runtime: { placement: { 'provision_exec.deploy': 'host' } },`),
+        load(
+          `${exec} runtime: { placement: { 'provision_exec.deploy': 'host' } },`,
+        ),
       ).rejects.toThrow(
         `runtime.placement may only be set in the machine config (${join(dir, 'machine.config.js')})`,
       );
     });
 
     it('refuses an unknown placement key', async () => {
-      writeMachine(`runtime: { placement: { 'provision_exec.nope': 'host' } },`);
+      writeMachine(
+        `runtime: { placement: { 'provision_exec.nope': 'host' } },`,
+      );
       await expect(load(exec)).rejects.toThrow(
         /runtime\.placement: unknown command provision_exec\.nope/,
       );

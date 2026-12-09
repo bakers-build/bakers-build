@@ -4,8 +4,8 @@
 
 import type { ConductorLogger } from '@bakers-build/core';
 import type { ConductorFileConfig } from '../types.js';
-import type { EnvCommand } from './commands.js';
 import type { AgentRuntimeInfo, RunBind } from './agent.js';
+import type { EnvCommand } from './commands.js';
 import type { SandboxPreflight } from './sandbox-preflight.js';
 
 /** The run a launch belongs to. */

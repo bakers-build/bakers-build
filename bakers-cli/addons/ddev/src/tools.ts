@@ -38,7 +38,7 @@ const real = (path: string) => {
 export function ddevTools(): Record<string, Handler> {
   const ddev = async (req: Request, args: string, timeoutMs = TIMEOUT_MS) => {
     if (!req.run)
-      throw new Error('ddev tools need the conductor command runner');
+      throw new Error('ddev tools run only through the runner command runner');
     const { exitCode, output } = await req.run(`ddev ${args}`, { timeoutMs });
     const text = `exit ${exitCode}\n${tail(output)}`;
     if (exitCode !== 0) throw new Error(text);
