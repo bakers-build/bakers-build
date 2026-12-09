@@ -33,6 +33,8 @@ a run clone: the [Git workspace](/addons/workspace-git#isolated-runs) or
 
 The run image is the [Docker runtime](/addons/runtime-docker)'s image plus `socat` and `setpriv`,
 built locally and moved with `docker save` and `msb load`; nothing is pulled from a registry.
+It installs the agent from its addon's `installCommand`, which every agent addon has. Each agent
+signs in as listed under the Docker runtime's [Before the first run](/addons/runtime-docker#before-the-first-run).
 
 Each run gets a VM `bb-run-<conductor>-<run>` and a private home. The VM mounts the run clone read-write at
 the worktree path, with the run's Git directory as `.git`, the home read-write, and the CLI build,

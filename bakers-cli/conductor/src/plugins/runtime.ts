@@ -4,7 +4,7 @@
 
 import type { ConductorLogger } from '@bakers-build/core';
 import type { ConductorFileConfig } from '../types.js';
-import type { AgentRuntimeInfo, RunBind } from './agent.js';
+import type { AgentRuntimeInfo, BbAgent, RunBind } from './agent.js';
 import type { SandboxPreflight } from './sandbox-preflight.js';
 
 /** The run a launch belongs to. */
@@ -74,12 +74,30 @@ export interface RuntimePlugin {
   /** Run clones borrow the parent's objects (`git clone --shared`); undefined = the workspace decides. */
   readonly shared?: boolean;
   readonly requiredModules: string[];
+  /** Why this runtime cannot start `agent`, or undefined; asked before a dispatch and by `bakers runner check`. */
+  agentFailure?(agent: {
+    id: string;
+    installCommand?: string;
+  }): string | undefined;
   /** Whether runs can start on this machine; `bakers runner check` reports it. */
   preflight?(): Promise<SandboxPreflight>;
   createRuntime(
     config: ConductorFileConfig,
     deps: { logger: ConductorLogger },
   ): Promise<BbRuntime>;
+}
+
+/** Why `agent` cannot start under `plugin`, or undefined; shared by dispatch and `bakers runner check`. */
+export function runtimeAgentFailure(
+  plugin: RuntimePlugin,
+  agent: Pick<BbAgent, 'id' | 'installCommand' | 'prepareRun'>,
+): string | undefined {
+  const failure = plugin.agentFailure?.(agent);
+  if (failure) return failure;
+  // Without it the run starts in an empty private home and cannot sign in.
+  if (plugin.isolates && !agent.prepareRun)
+    return 'the runtime isolates runs, but the agent has no prepareRun to prepare its login and configuration';
+  return undefined;
 }
 
 /** The default: runs start on the host exactly as the executor launches them. */

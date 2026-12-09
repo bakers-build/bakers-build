@@ -78,7 +78,7 @@ check() {
 
 # --- Inventories --------------------------------------------------------------------------------
 
-# The target set (D9, D11–D15). `sidebar`, `status_bar`, `dialog` and `tabs` keep their names and
+# The target set (D9, D11–D15). `sidebar`, `dialog` and `tabs` keep their names and
 # are NOT asserted here. They used to be covered by the BB-330 suite, which BB-378 deleted along
 # with the other legacy web-UI contracts; the Storybook build is now what proves they still render,
 # and nothing file-level asserts their contracts. Named so the gap is visible rather than assumed.

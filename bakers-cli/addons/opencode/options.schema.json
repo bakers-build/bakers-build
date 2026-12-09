@@ -5,10 +5,7 @@
   "$ref": "https://bakers.build/schema/harness-options.schema.json",
   "properties": {
     "permissions": {
-      "enum": [
-        "system",
-        "yolo"
-      ]
+      "enum": ["system", "yolo"]
     },
     "sandbox": false,
     "config": false,

@@ -13,8 +13,8 @@ starting each run in a container at host paths. Machine scope:
 
 ## Before the first run
 
-- `image` ([slot key](/configuration/slot-catalogs#slot-keys)) supplies an installed agent; otherwise the first run builds one from `installCommand`.
-- Set the agent credential in the [secrets file](/configuration/machine#secrets-file): Claude uses `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. A container cannot use the host login.
+- `image` ([slot key](/configuration/slot-catalogs#slot-keys)) supplies an installed agent; otherwise the first run installs the agent's `installCommand`.
+- Sign in: Claude with `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in the [secrets file](/configuration/machine#secrets-file). [Codex](/addons/codex#isolated-runtimes), [Grok](/addons/grok#isolated-runtimes), [OpenCode](/addons/opencode#isolated-runtimes) and [pi](/addons/pi#isolated-runtimes) share the host login, plus keys their page names; Kimi Code shares `credentials/` or takes `KIMI_MODEL_API_KEY` plus `KIMI_MODEL_NAME`.
 
 ## Options
 
@@ -37,8 +37,7 @@ Container `bb-run-<run uuid>`, under your uid, mounts:
 - the bakers CLI package, read-only, never the global `node_modules`; a root containing your home
   refuses to start;
 - `$XDG_CACHE_HOME/bakers/runtime/<run uuid>` at its host path;
-- the read/write paths from neutral agent preparation: Claude plugins read-only and the worktree transcript directory writable. Docker has no Claude-specific adapter;
-- with `network: host` and no API credential, the host's Claude login file, read-write inside the run home, so a token refresh reaches the host and every other run.
+- the agent's own preparation: plugins read-only, its transcript folder writable, and its host login file read-write in the run home (Claude: only with `network: host` and no API credential), so a token refresh reaches every run.
 
 No `~/.ssh`, `~/.bakers` or Docker socket. Secrets use `-e KEY`, never values in argv.
 
