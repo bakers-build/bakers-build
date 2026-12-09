@@ -22,10 +22,7 @@ import type { Ticket } from './plugins/remote.js';
 import type { CommandRunner, EnvCommand } from './plugins/commands.js';
 import type { RuntimePlugin } from './plugins/runtime.js';
 import type { SlotCatalog } from './plugins/slot-catalog.js';
-import type {
-  ProvisionHook,
-  ToolRegistry,
-} from './plugins/tools.js';
+import type { ProvisionHook, ToolRegistry } from './plugins/tools.js';
 
 /** Normalized single conductor. */
 export interface ConductorSettings {

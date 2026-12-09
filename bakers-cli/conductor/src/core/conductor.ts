@@ -352,6 +352,7 @@ export class Conductor {
     private readonly runHook: HookRunner = shellHookRunner(
       config.hooks,
       logger,
+      config.commands,
     ),
     /** Re-reads machine.config.js per run; absent, `config.tunnel` stays. */
     private readonly readMachine?: () => Promise<Partial<MachineContext>>,
@@ -1169,9 +1170,10 @@ export class Conductor {
     ticketRef: string,
     ctx: HookListenerContext | undefined,
     shellEnv: Record<string, string> | undefined,
+    parts: { listeners?: boolean; shell?: boolean } = {},
   ): Promise<HookResult> {
     const failed: string[] = [];
-    if (ctx) {
+    if (ctx && parts.listeners !== false) {
       const env = ctx.env;
       for (const [index, listener] of this.listeners.entries()) {
         const fn = listener[name];
@@ -1202,12 +1204,15 @@ export class Conductor {
       }
     }
     // Host scripts take the worktree from here: a run clone has no Git to ask.
-    const shell = await this.runHook(
-      name,
-      cwd,
-      { ticket: ticketRef },
-      { ...shellEnv, BAKERS_WORKTREE_PATH: cwd },
-    );
+    const shell: HookResult =
+      parts.shell === false
+        ? { hook: name, ran: false, ok: true }
+        : await this.runHook(
+            name,
+            cwd,
+            { ticket: ticketRef },
+            { ...shellEnv, BAKERS_WORKTREE_PATH: cwd },
+          );
     if (failed.length === 0) return shell;
     const error = `hook listener failed: ${failed.join(', ')}`;
     return {
@@ -2035,30 +2040,44 @@ export class Conductor {
     const bootstrapStateFile = bootstrapStateFileOf(this.config);
     const bootstrapped =
       !ws.created && hasSucceededAfterCreate(bootstrapStateFile, ws.path);
-    const provisioning = bootstrapped
-      ? { ok: true, ran: false, hook: 'after_create' as HookName }
-      : await this.runSlot('after_create', ws.path, t.identifier, ctx, env);
-    if (!bootstrapped) {
+    const runtime = await this.runtimeFor(runtimeChoice.alias);
+    // Under a runtime with `envCommand` the shell hooks run in the environment
+    // `wrap` ensures (a sandbox): their shell part waits until after `wrap`; the
+    // listeners stay here, so their env edits still reach the launch.
+    const deferShell = runtime.envCommand !== undefined;
+    const early = deferShell ? { shell: false } : {};
+    const settleAfterCreate = (provisioning: HookResult) => {
       recordAfterCreateOutcome(bootstrapStateFile, ws.path, provisioning.ok);
-    }
-    // AC-6: an agent is never dispatched into a worktree whose bootstrap failed
-    // without that being visible. Dispatch is NOT withheld — runHook's
-    // never-throw contract exists so a hook cannot wedge a run, and withholding
-    // would re-introduce that wedge — so the failure is recorded against the run
-    // instead (ticket + run + hook + workspace + err) and the run proceeds.
-    // Boundedness stays with the existing circuit breaker.
-    if (!provisioning.ok) {
-      this.logger.error(
-        {
-          hook: provisioning.hook,
-          ticket: t.identifier,
-          run: run.runUuid,
-          workspace: ws.path,
-          err: provisioning.error,
-        },
-        'lifecycle hook failed',
-      );
-    }
+      // AC-6: an agent is never dispatched into a worktree whose bootstrap failed
+      // without that being visible. Dispatch is NOT withheld — runHook's
+      // never-throw contract exists so a hook cannot wedge a run, and withholding
+      // would re-introduce that wedge — so the failure is recorded against the run
+      // instead (ticket + run + hook + workspace + err) and the run proceeds.
+      // Boundedness stays with the existing circuit breaker.
+      if (!provisioning.ok) {
+        this.logger.error(
+          {
+            hook: provisioning.hook,
+            ticket: t.identifier,
+            run: run.runUuid,
+            workspace: ws.path,
+            err: provisioning.error,
+          },
+          'lifecycle hook failed',
+        );
+      }
+    };
+    const listened = bootstrapped
+      ? undefined
+      : await this.runSlot(
+          'after_create',
+          ws.path,
+          t.identifier,
+          ctx,
+          env,
+          early,
+        );
+    if (listened && !deferShell) settleAfterCreate(listened);
     // BB-237: open the fresh worktree in the executor HERE — after `after_create`,
     // before the run starts. The layout's startup command names the bakers CLI
     // that `after_create` builds; applied inside `workspace.ensure()` (where it
@@ -2079,7 +2098,9 @@ export class Conductor {
         title: t.title,
       });
     }
-    await this.runSlot('before_run', ws.path, t.identifier, ctx, env);
+    await this.runSlot('before_run', ws.path, t.identifier, ctx, env, early);
+    // The deferred shell hooks get the env as the listeners left it, not the launch's additions.
+    const hookEnv = { ...env };
     // Clear a leftover tab for THIS run id in a reused workspace before
     // starting it (BB-183): run-scoped so a still-open sibling run's tab is
     // never killed. A fresh dispatch has no matching tab yet → a quiet no-op;
@@ -2087,7 +2108,6 @@ export class Conductor {
     // re-creates it. Sibling prior-state run tabs are left to the worktree reap.
     await this.executor.cleanupRun(t.branchName, run.runId);
     await this.cleanupRuntime(run.runUuid, run.runId);
-    const runtime = await this.runtimeFor(runtimeChoice.alias);
     let prompt = ws.instructions
       ? renderPrompt(this.config.prompt, {
           identifier: t.identifier,
@@ -2288,6 +2308,31 @@ export class Conductor {
         : {}),
       ...(isolates && !runtimeContext ? { readPaths: protectedPaths } : {}),
     });
+    if (deferShell) {
+      if (listened) {
+        const shell = await this.runSlot(
+          'after_create',
+          ws.path,
+          t.identifier,
+          ctx,
+          hookEnv,
+          { listeners: false },
+        );
+        settleAfterCreate(
+          listened.ok
+            ? shell
+            : {
+                ...listened,
+                ...(shell.ok
+                  ? {}
+                  : { error: `${shell.error}; ${listened.error}` }),
+              },
+        );
+      }
+      await this.runSlot('before_run', ws.path, t.identifier, ctx, hookEnv, {
+        listeners: false,
+      });
+    }
     await this.executor.startRun({
       ticket: {
         uuid: t.uuid,

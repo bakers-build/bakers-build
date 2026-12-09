@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -592,6 +593,59 @@ describe('runtime slot — launch wrapping', () => {
     expect(commands.get(worktree)?.(worktree, 'up', ['A'])).toBe(
       `inside ${worktree} up A`,
     );
+  });
+
+  /** Records the shell hooks of a dispatch into the order; `fail` names hooks that report ok: false. */
+  const recordHooks = (s: ReturnType<typeof setup>, fail: HookName[] = []) => {
+    s.executor.runHook = async (name: HookName) => {
+      if (name !== 'after_run') s.order.push(name);
+      return { hook: name, ran: true, ok: !fail.includes(name) };
+    };
+  };
+  const envCommand = (_: string, command: string) => command;
+
+  it('runs after_create and before_run shell hooks after wrap under an envCommand runtime, so the sandbox exists', async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }, { envCommand }),
+    );
+    recordHooks(s);
+    await s.run();
+    expect(s.order).toEqual([
+      'cleanupRun',
+      'cleanup',
+      'wrap',
+      'after_create',
+      'before_run',
+      'startRun',
+    ]);
+  });
+
+  it('keeps the shell hooks before wrap under a runtime without envCommand', async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }),
+    );
+    recordHooks(s);
+    await s.run();
+    expect(s.order).toEqual([
+      'after_create',
+      'before_run',
+      'cleanupRun',
+      'cleanup',
+      'wrap',
+      'startRun',
+    ]);
+  });
+
+  it('records after_create as failed when its deferred shell part fails, so the next dispatch runs it again', async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }, { envCommand }),
+    );
+    recordHooks(s, ['after_create']);
+    await s.run();
+    const state = join(CHECKOUT, 'conductor.bootstrapped.json');
+    expect(
+      existsSync(state) && JSON.parse(readFileSync(state, 'utf8'))[worktree],
+    ).toBeFalsy();
   });
 
   it('registers null for a runtime without envCommand, so its commands run on the host', async () => {

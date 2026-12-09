@@ -97,7 +97,14 @@ export function commandRunner(opts: CommandRunnerOptions = {}): CommandRunner {
       const current = running.get(id);
       if (current) return current.done;
       const abort = new AbortController();
-      const done = shell(wrapped, worktreePath, abort.signal, timeoutMs, env, args);
+      const done = shell(
+        wrapped,
+        worktreePath,
+        abort.signal,
+        timeoutMs,
+        env,
+        args,
+      );
       running.set(id, { worktreePath, abort, done });
       const forget = () => running.delete(id);
       done.then(forget, forget);

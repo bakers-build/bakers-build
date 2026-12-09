@@ -432,7 +432,9 @@ describe('provision_exec', () => {
     isolates = false,
   ) =>
     loadTools(
-      provisionTools(undefined, commandRunner({ isolates }), { exec: commands }),
+      provisionTools(undefined, commandRunner({ isolates }), {
+        exec: commands,
+      }),
     );
 
   it('runs the configured command with the arguments as literal argv after --', async () => {
@@ -526,7 +528,9 @@ describe('provision_exec', () => {
     const show = 'echo "$BAKERS_WORKTREE_PATH $BAKERS_RUNTIME_ISOLATES"';
     for (const isolates of [true, false]) {
       const registry = await loadTools(
-        provisionTools({ up: show }, commandRunner({ isolates }), { exec: { show } }),
+        provisionTools({ up: show }, commandRunner({ isolates }), {
+          exec: { show },
+        }),
       );
       const expected = `exit 0\n${dir} ${isolates ? 1 : 0}\n`;
       const binding = { worktreePath: dir };
@@ -624,9 +628,9 @@ describe('command tools', () => {
         handlers: async () => ({
           status: async (req) => {
             seen.push(req);
-            const { exitCode, output } = await (req.run as NonNullable<
-              ToolRequest['run']
-            >)('echo "$1"', { args: ['up'] });
+            const { exitCode, output } = await (
+              req.run as NonNullable<ToolRequest['run']>
+            )('echo "$1"', { args: ['up'] });
             return { text: `${exitCode} ${output}` };
           },
           summary: async (req) => {
@@ -640,9 +644,7 @@ describe('command tools', () => {
 
   it("runs a command tool's commands through the runtime", async () => {
     const registry = await loadTools(found, undefined, runner);
-    expect((await registry.call('status', {}, here)).text).toBe(
-      '0 MARK\nup\n',
-    );
+    expect((await registry.call('status', {}, here)).text).toBe('0 MARK\nup\n');
   });
 
   it('gives a code tool no command runner, while its call into a command tool still wraps', async () => {

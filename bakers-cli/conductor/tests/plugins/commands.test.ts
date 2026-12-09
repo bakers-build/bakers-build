@@ -62,9 +62,9 @@ describe('commandRunner', () => {
 
   it('runs on the host when the runtime has no envCommand', async () => {
     const runner = commandRunner({ envCommand: () => null, isolates: true });
-    expect((await runner.run('after_create', await tempDir(), 'echo h')).output).toBe(
-      'h\n',
-    );
+    expect(
+      (await runner.run('after_create', await tempDir(), 'echo h')).output,
+    ).toBe('h\n');
   });
 
   it('refuses an isolating worktree whose runtime is unknown since a restart', async () => {

@@ -844,9 +844,7 @@ async function loadEngineConfig(
     ...provisionTools(
       config.hooks?.provision_up,
       commands,
-      config.hooks?.provision_exec
-        ? { exec: config.hooks.provision_exec }
-        : {},
+      config.hooks?.provision_exec ? { exec: config.hooks.provision_exec } : {},
     ),
     ...linkTools(
       config.hooks?.links ?? {},
@@ -860,13 +858,13 @@ async function loadEngineConfig(
       ? await loadTools(
           toolSets,
           {
-          agentCatalog: () => {
-            if (!agentCatalog)
-              throw new Error('agent catalog is not resolved yet');
-            return agentCatalog;
-          },
-          // Read at call time: a bad env file fails the call, not every config load.
-          addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
+            agentCatalog: () => {
+              if (!agentCatalog)
+                throw new Error('agent catalog is not resolved yet');
+              return agentCatalog;
+            },
+            // Read at call time: a bad env file fails the call, not every config load.
+            addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
           },
           commands,
         )
