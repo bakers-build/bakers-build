@@ -173,6 +173,25 @@ final class TicketSearchFilterTest extends KernelTestBase {
   }
 
   /**
+   * An IS NULL filter on the assignee lists the tickets without one.
+   *
+   * The path `bakers ui` sends for its Unassigned choice. `assignee_user_id.id`
+   * joins the user and so never matches a missing one.
+   */
+  public function testAssigneeIsNullListsUnassigned(): void {
+    $unassigned = $this->ticket('nobody holds it', '');
+    $this->ticket('held', '')->set('assignee_user_id', $this->reader->id())->save();
+    $fixture = $this->fixture('a', 'bb_ticket');
+    self::assertTrue($fixture->get('assignee_user_id')->isEmpty());
+    $expected = [$unassigned->uuid(), $fixture->uuid()];
+    sort($expected);
+
+    self::assertSame($expected, $this->uuids([
+      'a' => ['condition' => ['path' => 'assignee_user_id.meta.drupal_internal__target_id', 'operator' => 'IS NULL']],
+    ]));
+  }
+
+  /**
    * An unresolvable reference answers 400 with the resolver's message.
    */
   public function testUnknownAliasAnswersWithItsMessage(): void {

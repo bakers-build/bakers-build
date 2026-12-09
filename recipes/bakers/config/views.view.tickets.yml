@@ -367,7 +367,7 @@ display:
             identifier: assignee
             required: false
             remember: false
-            multiple: false
+            multiple: true
             remember_roles:
               authenticated: authenticated
           is_grouped: false
@@ -388,14 +388,14 @@ display:
             query_operator: or
             hard_limit: 0
             min_count: 1
-            missing: false
-            missing_label: null
+            missing: true
+            missing_label: Unassigned
             show_numbers: false
             show_only_one_result: false
             depends_on_exposed_filter: ''
             processor_configs:
-              uid_to_username_callback:
-                processor_id: uid_to_username_callback
+              bb_user_label:
+                processor_id: bb_user_label
                 weights:
                   build: 5
                 settings: {  }
@@ -3366,14 +3366,14 @@ display:
             query_operator: or
             hard_limit: 0
             min_count: 1
-            missing: false
-            missing_label: null
+            missing: true
+            missing_label: Unassigned
             show_numbers: false
             show_only_one_result: false
             depends_on_exposed_filter: ''
             processor_configs:
-              uid_to_username_callback:
-                processor_id: uid_to_username_callback
+              bb_user_label:
+                processor_id: bb_user_label
                 weights:
                   build: 5
                 settings: {  }
@@ -4374,14 +4374,14 @@ display:
             query_operator: or
             hard_limit: 0
             min_count: 1
-            missing: false
-            missing_label: null
+            missing: true
+            missing_label: Unassigned
             show_numbers: false
             show_only_one_result: false
             depends_on_exposed_filter: ''
             processor_configs:
-              uid_to_username_callback:
-                processor_id: uid_to_username_callback
+              bb_user_label:
+                processor_id: bb_user_label
                 weights:
                   build: 5
                 settings: {  }
