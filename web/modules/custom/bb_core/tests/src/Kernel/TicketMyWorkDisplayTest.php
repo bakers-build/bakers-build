@@ -202,6 +202,23 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
   }
 
   /**
+   * Review requests lists the open tickets that name me as a reviewer.
+   */
+  public function testReviewRequestsListsOnlyMyOpenReviews(): void {
+    self::assertSame(
+      '/_workspace/{bb_workspace}/tickets/review-requests',
+      $this->container->get('router.route_provider')->getRouteByName('view.tickets.review_requests')->getPath(),
+    );
+    $html = $this->screen('review_requests');
+    self::assertSame(1, substr_count($html, 'data-table-row'), 'One open ticket names me as a reviewer.');
+    self::assertStringContainsString('Somebody else and open', $html);
+    self::assertFalse(
+      (bool) ($this->options('review_requests')['filters']['bb_reviewer_is_current_user']['exposed'] ?? TRUE),
+      'The reviewer scope is not a removable chip.',
+    );
+  }
+
+  /**
    * The full list shows all four once the closed control is set to All.
    *
    * BB-490 gave `page_1`, like every other listing, `bb_closed_rows`,
@@ -321,11 +338,12 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
       self::assertStringNotContainsString('data-canvas-region="filters"', $html);
       // my_work has no Team filter (the list is not team-scoped, and Team is
       // on the full listing) and no Assignee filter (the current-user
-      // predicate fixes it). page_1 exposes both through the same picker.
+      // predicate fixes it). page_1 exposes both, and a Reviewer picker for its
+      // reviewed rows, through the same picker.
       // Both offer the Parent picker, plus the "More filters" pill; a facet
       // with no option and no chosen value offers no picker, and a list that
       // fits one page has no pager to hold the page-size picker (BAKERS-466).
-      $pickers = $display_id === 'page_1' ? 8 : 7;
+      $pickers = $display_id === 'page_1' ? 9 : 7;
       self::assertSame(
         $pickers,
         substr_count($html, 'data-option-picker-trigger'),
@@ -519,18 +537,21 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
       'group_id' => $group->id(),
     ]);
 
+    // The last column lists the reviewers: Review requests shows only the
+    // open ticket I review.
     foreach ([
-      ['Mine and open', 'coding', $this->me->id()],
-      ['Mine and done', 'done', $this->me->id()],
-      ['Somebody else and open', 'coding', $other->id()],
-      ['Nobody and open', 'review', NULL],
-    ] as [$title, $state, $assignee]) {
+      ['Mine and open', 'coding', $this->me->id(), []],
+      ['Mine and done', 'done', $this->me->id(), [$this->me->id()]],
+      ['Somebody else and open', 'coding', $other->id(), [$this->me->id()]],
+      ['Nobody and open', 'review', NULL, [$other->id()]],
+    ] as [$title, $state, $assignee, $reviewers]) {
       $values = [
         'title' => $title,
         'state' => $state,
         'workflow' => 'bb_work',
         'priority' => 2,
         'project_id' => $project->id(),
+        'reviewers' => $reviewers,
       ];
       if ($assignee !== NULL) {
         $values['assignee_user_id'] = $assignee;
