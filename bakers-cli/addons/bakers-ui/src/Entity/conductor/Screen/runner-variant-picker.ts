@@ -113,9 +113,16 @@ export class RunnerVariantPickerScreen extends AsyncModalScreen<
     return true;
   }
 
+  /** Each open is a new request: a ready screen would otherwise keep the last one. */
+  override leave(): void {
+    this.reset();
+    super.leave();
+  }
+
   override reset(): void {
     this.selected = 0;
     this.action = undefined;
+    this.request = undefined;
     super.reset();
   }
 }

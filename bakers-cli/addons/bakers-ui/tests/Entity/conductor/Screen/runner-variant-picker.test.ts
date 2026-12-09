@@ -36,6 +36,32 @@ describe('runner variant picker', () => {
     expect(text).toContain('offline');
   });
 
+  it('reopened with another request, it acts on the new one', async () => {
+    const screen = new RunnerVariantPickerScreen();
+    screen.enter(context);
+    await tick();
+    screen.handleInput('j', context);
+    screen.leave();
+    const stopContext: ScreenContext = {
+      ...context,
+      contexts: ContextBag.empty().set(runnerVariantRequestContext, {
+        action: 'stop',
+        runners,
+      }),
+    };
+    screen.enter(stopContext);
+    await tick();
+    expect(screen.handleInput('enter', stopContext)).toBe(true);
+    expect(screen.takeAction()).toEqual({
+      type: 'back',
+      result: {
+        type: 'runner-variant-picked',
+        action: 'stop',
+        stem: 'conductor',
+      },
+    });
+  });
+
   it('Enter on the second row returns its stem and the action', async () => {
     const screen = new RunnerVariantPickerScreen();
     screen.enter(context);
