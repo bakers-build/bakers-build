@@ -54,6 +54,7 @@ import {
   type BbRuntime,
   hostRuntime,
   type RuntimePlugin,
+  runtimeAgentFailure,
 } from '../plugins/runtime.js';
 import {
   runtimeSandboxWarning,
@@ -2181,10 +2182,15 @@ export class Conductor {
       id: run.runId,
       ticket: { uuid: t.uuid, identifier: t.identifier, worktreePath: ws.path },
     };
-    // Without it the run starts in an empty private home and cannot sign in.
-    if (isolates && !chosen.agent.prepareRun)
-      throw new Error(
-        `agent ${chosen.alias ?? chosen.id}: the runtime isolates runs, but the agent has no prepareRun to prepare its login and configuration`,
+    // Held, not re-claimed each cycle: only a runner restart (new addon or option) can change it.
+    const unable = runtimeAgentFailure(
+      this.runtimePlugin(run.runUuid),
+      chosen.agent,
+    );
+    if (unable)
+      throw new DispatchBlocked(
+        `agent ${chosen.alias ?? chosen.id}: ${unable}`,
+        () => false,
       );
     const runtimeContext = await runtime.prepareRun?.(runtimeRun, agentInfo);
     if (runtimeContext?.env) Object.assign(env, runtimeContext.env);
