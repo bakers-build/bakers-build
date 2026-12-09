@@ -63,7 +63,7 @@ final class TicketFacetSearch {
   /**
    * The assignee value of a ticket without an assignee.
    */
-  public const UNASSIGNED = 'none';
+  private const UNASSIGNED = 'none';
 
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,

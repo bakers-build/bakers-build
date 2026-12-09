@@ -315,6 +315,30 @@ final class TicketsContextualDisplayTest extends KernelTestBase {
   }
 
   /**
+   * A picked Unassigned value keeps meaning "no assignee" when filters change.
+   *
+   * The submitted value lists the people offered when it was picked; a person
+   * offered only later must not slip through.
+   */
+  public function testUnassignedStaysUnassignedWhenOtherFiltersChange(): void {
+    $state = (string) $this->ticketA->get('state')->value;
+    $this->ticketAReview->set('assignee_user_id', $this->reader->id())->save();
+    $other = $this->createAccount('context-other', []);
+    $this->createEntity('bb_ticket', [
+      'title' => 'ticket-a-other',
+      'workflow' => 'bb_work',
+      'state' => $state,
+      'project_id' => $this->projectA->id(),
+      'assignee_user_id' => $other->id(),
+    ]);
+    $this->backfillTicketIndex();
+
+    [$none] = $this->unassigned('page_1', [], ['state' => [$state]]);
+    self::assertStringContainsString((string) $other->id(), $none, 'The picked value lists the other person.');
+    self::assertSame([], $this->ticketIds('page_1', [], ['assignee' => [$none], 'state' => ['review']]));
+  }
+
+  /**
    * The value the Unassigned row submits, as contrib builds it, and its count.
    *
    * @param string $display
