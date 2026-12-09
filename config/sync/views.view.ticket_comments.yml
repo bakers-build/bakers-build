@@ -1343,7 +1343,16 @@ display:
             default_group: All
             default_group_multiple: {  }
             group_items: {  }
-          positions: {  }
+          positions:
+            -
+              key: people
+              label: People
+              values:
+                - comment
+            -
+              key: agents
+              label: Agents
+              values: {  }
           order_menu: true
           label: 'Comment filter'
       filter_groups:

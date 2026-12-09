@@ -109,27 +109,31 @@ final class TicketDetailTabsTest extends KernelTestBase {
   }
 
   /**
-   * Picking a comment kind lists only that kind; each count equals its rows.
+   * People lists what people wrote, Agents every handoff; counts equal rows.
    */
-  public function testCommentKindNarrowsAndCountsEqualRows(): void {
+  public function testCommentAuthorsNarrowAndCountsEqualRows(): void {
     $spec = $this->comment('spec', 1000);
     $spec_newer = $this->comment('spec', 3000);
     $plan = $this->comment('plan', 2000);
+    $said = $this->comment('comment', 2500);
     $this->comment('spec', 4000, 0);
     $this->comment('spec', 5000, 1, $this->other);
 
     [$ids, $items] = $this->tab('ticket_comments', 'comments', 'kind', []);
-    self::assertSame([$spec_newer->id(), $plan->id(), $spec->id()], $ids, 'All lists every published comment, newest first.');
-    self::assertSame(['All 3', 'Plan 1', 'Spec 2'], self::counted($items));
+    self::assertSame([$spec_newer->id(), $said->id(), $plan->id(), $spec->id()], $ids, 'All lists every published comment, newest first.');
+    self::assertSame(['All 4', 'People 1', 'Agents 3'], self::counted($items));
     self::assertTrue($items[0]['active']);
 
-    [$ids, $items] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'spec']);
-    self::assertSame([$spec_newer->id(), $spec->id()], $ids);
-    self::assertSame(['All 3', 'Plan 1', 'Spec 2'], self::counted($items), 'Counts do not shrink with the picked kind.');
+    [$ids, $items] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'agents']);
+    self::assertSame([$spec_newer->id(), $plan->id(), $spec->id()], $ids, 'Agents is every kind People does not name.');
+    self::assertSame(['All 4', 'People 1', 'Agents 3'], self::counted($items), 'Counts do not shrink with the picked position.');
     self::assertSame([FALSE, FALSE, TRUE], array_column($items, 'active'));
 
-    [$ids] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'spec', 'order' => 'oldest']);
-    self::assertSame([$spec->id(), $spec_newer->id()], $ids, 'Oldest first flips the order.');
+    [$ids] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'people']);
+    self::assertSame([$said->id()], $ids);
+
+    [$ids] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'agents', 'order' => 'oldest']);
+    self::assertSame([$spec->id(), $plan->id(), $spec_newer->id()], $ids, 'Oldest first flips the order.');
   }
 
   /**
