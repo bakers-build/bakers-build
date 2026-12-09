@@ -3,10 +3,6 @@ import {
   createTestRenderer,
   type TestRendererSetup,
 } from '@opentui/core/testing';
-import type {
-  ConductorActionResult,
-  ConductorProcessHost,
-} from '../src/Entity/conductor/Data/process.js';
 import { runTicketTui } from '../src/Kernel/tui-kernel.js';
 import type { RendererServices, TuiOptions } from '../src/types.js';
 
@@ -152,27 +148,5 @@ export async function bootTui(options: BootOptions): Promise<BootedTui> {
     stop: async (): Promise<void> => {
       setup.renderer.destroy();
     },
-  };
-}
-
-/**
- * Wraps a fake runner host so the fake records follow a successful start or
- * stop, like a real runner's own status write; the runner overview re-reads
- * until they do.
- */
-export function followingRunner(
-  host: ConductorProcessHost,
-  docs: readonly { attributes: { status?: unknown } }[],
-): ConductorProcessHost {
-  const follow =
-    (status: string) =>
-    (result: ConductorActionResult): ConductorActionResult => {
-      if (result.ok) for (const doc of docs) doc.attributes.status = status;
-      return result;
-    };
-  return {
-    start: (input) => host.start(input).then(follow('online')),
-    stop: (input) => host.stop(input).then(follow('offline')),
-    thisHostKey: () => host.thisHostKey(),
   };
 }

@@ -19,9 +19,6 @@ import { OwnerIdentity } from '../Data/own-rows.js';
 import { createConductorProcessHost } from '../Data/process.js';
 import { restartRunsRequest } from './restart-runs.js';
 
-/** After start or stop, the status is re-read at once, then every second for this long. */
-const SETTLE_SECONDS = 10;
-
 /** `bakers.build conductor — <label>` — the tab bar title every tab of the scope shares. */
 export function conductorTitle(
   detail: Pick<ConductorDetail, 'label'> | undefined,
@@ -206,9 +203,8 @@ export class ConductorOverviewScreen extends AsyncScreen<ConductorDetail> {
   /**
    * BB-450 review B6 — every outcome is stated in the footer: the refusals
    * (foreign conductor, already online on a fresh read), the host's message,
-   * and a failure as `<action> failed: <reason>`. The status re-reads until
-   * the runner reaches its new state, since stop only signals and the runner
-   * writes its own `offline` later.
+   * and a failure as `<action> failed: <reason>`. The host resolves only once
+   * the runner reached its new state, so the closing reload shows it.
    */
   private act(action: 'start' | 'stop', context: ScreenContext): void {
     const detail = this.readyValue;
@@ -217,75 +213,46 @@ export class ConductorOverviewScreen extends AsyncScreen<ConductorDetail> {
     const host =
       context.services?.conductorProcess ?? createConductorProcessHost();
     const guard = this.captureLifecycle(context);
+    const watch = {
+      id: detail.id,
+      client: context.services?.client,
+      stillWanted: () => this.actionStillCurrent(guard, context),
+    };
     runRowAction({
       rowId: detail.id,
       busy: this.busyIds,
       context,
       perform: async () => {
-        if (action === 'stop') {
-          const stopped = await host.stop({
-            pid: detail.lastPid,
-            hostKey: detail.hostKey,
-          });
-          if (!stopped.ok) throw new Error(stopped.message);
-          await this.awaitStatus(
-            context,
-            guard,
-            (status) => status !== 'online',
-            `${detail.label} did not go offline within ${SETTLE_SECONDS} s`,
-          );
-          return stopped;
-        }
-        await this.reload(context);
+        if (action === 'start') await this.reload(context);
         const fresh = this.readyValue ?? detail;
-        if (fresh.status === 'online')
+        if (action === 'start' && fresh.status === 'online')
           return { message: `${fresh.label} is already online` };
-        const started = await host.start({
-          workspaceRoot: fresh.workspaceRoot,
-          conductorName: fresh.conductorName,
-          hostKey: fresh.hostKey,
-          id: fresh.id,
-          priorLastSeen: fresh.lastSeen || undefined,
-          client: context.services?.client,
-        });
-        if (!started.ok) throw new Error(started.message);
-        await this.awaitStatus(
-          context,
-          guard,
-          (status) => status === 'online',
-          `${fresh.label} did not come online within ${SETTLE_SECONDS} s`,
-        );
-        return started;
+        const result =
+          action === 'start'
+            ? await host.start({
+                ...watch,
+                workspaceRoot: fresh.workspaceRoot,
+                conductorName: fresh.conductorName,
+                hostKey: fresh.hostKey,
+                priorLastSeen: fresh.lastSeen || undefined,
+              })
+            : await host.stop({
+                ...watch,
+                pid: fresh.lastPid,
+                hostKey: fresh.hostKey,
+              });
+        if (!result.ok) throw new Error(result.message);
+        return result;
       },
       refresh: (ctx) => this.reload(ctx),
       setStatus: (status) => {
         this.toast = status;
       },
       captureLifecycle: () => this.captureLifecycle(context),
-      // The wait's own re-reads move `generation`; only leaving ends the action.
+      // The fresh read before a start moves `generation`; only leaving ends the action.
       lifecycleIsCurrent: (guard, ctx) => this.actionStillCurrent(guard, ctx),
       failPrefix: `${action} failed`,
     });
-  }
-
-  /**
-   * Re-read at once, then once a second until `reached`, for at most
-   * {@link SETTLE_SECONDS}; leaving the screen ends the wait quietly.
-   */
-  private async awaitStatus(
-    context: ScreenContext,
-    guard: ReturnType<ConductorOverviewScreen['captureLifecycle']>,
-    reached: (status: ConductorDetail['status'] | undefined) => boolean,
-    timeout: string,
-  ): Promise<void> {
-    for (let second = 0; second <= SETTLE_SECONDS; second++) {
-      if (second > 0)
-        await new Promise((resolve) => setTimeout(resolve, 1_000));
-      if (!this.actionStillCurrent(guard, context)) return;
-      await this.reload(context);
-      if (reached(this.readyValue?.status)) return;
-    }
-    if (this.actionStillCurrent(guard, context)) throw new Error(timeout);
   }
 
   renderNonInteractive(context: ScreenContext): string[] {

@@ -1,29 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ConductorActionResult } from '../../../../src/Entity/conductor/Data/process.js';
+import { createConductorProcessHost } from '../../../../src/Entity/conductor/Data/process.js';
 import { ConductorOverviewScreen } from '../../../../src/Entity/conductor/Screen/conductor-overview.js';
 import type { ScreenContext } from '../../../../src/Screen/screen.js';
 import type { DropshClient } from '../../../../src/types.js';
 
 const NOW = 1_800_000_000;
-const STOPPED = 'stopped pid 4242; it writes its own offline as it exits';
+const STOPPED = 'stopped pid 4242; the runner is offline';
 
 /**
- * A runner whose status the fakes move: `stop` makes it go offline after
- * `offlineAfterReads` further reads (the runner writes `offline` itself while
- * it exits), `start` makes it online unless the test supplies its own.
+ * The overview with the real process host; only the platform is faked. The
+ * signal makes the runner go offline after `offlineAfterReads` further reads
+ * (it writes `offline` itself while it exits); the spawn makes it online
+ * with a fresh heartbeat, unless the test supplies its own.
  */
 function harness(
   options: {
     status?: 'online' | 'offline';
     offlineAfterReads?: number;
-    start?: () => Promise<ConductorActionResult>;
+    spawn?: () => Promise<void>;
   } = {},
 ) {
   const runner = {
     status: options.status ?? 'online',
+    lastSeen: NOW,
     reads: 0,
     starts: 0,
     stoppedAtRead: undefined as number | undefined,
+  };
+  const comeOnline = () => {
+    runner.status = 'online';
+    runner.lastSeen = NOW + 1;
+    runner.stoppedAtRead = undefined;
   };
   const statusNow = () => {
     if (
@@ -48,7 +55,7 @@ function harness(
             label: 'cw-framework',
             status: statusNow(),
             workspace_root: '/nowhere/.bakers',
-            last_seen: NOW,
+            last_seen: runner.lastSeen,
             lease_expires_at: NOW + 300,
             last_pid: 4242,
             conductor_name: 'conductor',
@@ -76,20 +83,18 @@ function harness(
     services: {
       client,
       baseUrl: 'http://web',
-      conductorProcess: {
-        start: async () => {
+      conductorProcess: createConductorProcessHost({
+        spawn: async () => {
           runner.starts++;
-          if (options.start) return options.start();
-          runner.status = 'online';
-          runner.stoppedAtRead = undefined;
-          return { ok: true, message: 'conductor is online' };
+          if (options.spawn) return options.spawn();
+          comeOnline();
         },
-        stop: async () => {
+        signal: () => {
           runner.stoppedAtRead = runner.reads;
-          return { ok: true, message: STOPPED };
+          return { ok: true, pid: 4242, signal: 'SIGTERM' };
         },
         thisHostKey: async () => 'test-host',
-      },
+      }),
       currentUser: 'cw',
     },
     requestDraw: () => {},
@@ -99,6 +104,7 @@ function harness(
   return {
     runner,
     context,
+    comeOnline,
     deactivate: () => {
       active = false;
     },
@@ -118,7 +124,10 @@ const toast = (screen: ConductorOverviewScreen, context: ScreenContext) =>
   screen.present(context).toast;
 
 describe('runner overview start and stop', () => {
-  beforeEach(() => vi.useFakeTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW * 1000);
+  });
   afterEach(() => vi.useRealTimers());
 
   it('T1: after x the row follows to offline without R', async () => {
@@ -136,7 +145,7 @@ describe('runner overview start and stop', () => {
     screen.handleInput('x', context);
     await vi.advanceTimersByTimeAsync(11_000);
     expect(toast(screen, context)).toBe(
-      'stop failed: cw-framework did not go offline within 10 s',
+      'stop failed: pid 4242 got SIGTERM but the runner did not go offline within 10 s',
     );
     const reads = runner.reads;
     await vi.advanceTimersByTimeAsync(10_000);
@@ -151,15 +160,17 @@ describe('runner overview start and stop', () => {
     expect(statusRow(screen, context)).toMatch(/^Status: online/);
   });
 
-  it('T4: a refused start reads as start failed', async () => {
+  it('T4: a failed start reads as start failed with its reason', async () => {
     const { context } = harness({
       status: 'offline',
-      start: async () => ({ ok: false, message: 'boom' }),
+      spawn: async () => {
+        throw new Error('boom');
+      },
     });
     const screen = await openOverview(context);
     screen.handleInput('s', context);
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(toast(screen, context)).toBe('start failed: boom');
+    expect(toast(screen, context)).toBe('start failed: could not start: boom');
   });
 
   it('T5: on, off, on works without R', async () => {
@@ -184,10 +195,10 @@ describe('runner overview start and stop', () => {
   });
 
   it('T7: s says starting at once, and the outcome stays after the closing reload', async () => {
-    let settle: (result: ConductorActionResult) => void = () => {};
-    const { context, runner } = harness({
+    let settle: () => void = () => {};
+    const { context, comeOnline } = harness({
       status: 'offline',
-      start: () =>
+      spawn: () =>
         new Promise((resolve) => {
           settle = resolve;
         }),
@@ -197,8 +208,8 @@ describe('runner overview start and stop', () => {
     expect(toast(screen, context)).toBe('starting cw-framework …');
     await vi.advanceTimersByTimeAsync(0);
     expect(toast(screen, context)).toBe('starting cw-framework …');
-    runner.status = 'online';
-    settle({ ok: true, message: 'conductor is online' });
+    comeOnline();
+    settle();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(toast(screen, context)).toBe('conductor is online');
     expect(statusRow(screen, context)).toMatch(/^Status: online/);
