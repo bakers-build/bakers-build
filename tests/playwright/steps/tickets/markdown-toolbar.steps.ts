@@ -23,7 +23,7 @@ After({ tags: '@feature:markdown-authoring' }, async () => {
   ].join(' '));
 });
 
-const BUTTONS = ['Heading', 'Bold', 'Italic', 'Code', 'Link', 'Bullet list', 'Numbered list'];
+const BUTTONS = ['Heading', 'Bold', 'Italic', 'Bullet list', 'Numbered list', 'Link', 'Code'];
 
 const unescape = (text: string): string => text.replace(/\\r/g, '\r').replace(/\\n/g, '\n');
 
