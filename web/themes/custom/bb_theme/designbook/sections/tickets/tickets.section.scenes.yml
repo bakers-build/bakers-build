@@ -60,7 +60,7 @@ description: >
     2. `canvas.main` — the body from the `full` view mode: About, Run history, and the handoff stream
        LAST, collapsed.
     3. `canvas.inspector` — the sticky trailing column of properties, four inline-editable fields
-       first. There is no tab row; tabs hide exactly what an operator scans for.
+       first. The header carries the tab row (Overview, Testing, Comments, Runs, Activity).
   - `ticket-create` — ONE surface in **four states**, not four sibling scenes:
   `ticket-create` is the
     filled one that opens from the list, and `(empty)`, `(rejected)` and `(unresolved context)` are
@@ -313,7 +313,7 @@ ui_requirements: >
   and it keeps working with JavaScript disabled entirely.
 
 
-  **UI patterns**: no tabs on the detail screen. A long handoff comment must not
+  **UI patterns**: one tab row in the detail header. A long handoff comment must not
   push the inspector
 
   out of view, which is why that rail is `position: sticky` and deliberately not
@@ -1594,7 +1594,7 @@ scenes:
       than a scroll container, and its five reversible fields come first as
       inline pickers that commit through the Save button below them.
 
-      There is no tab row anywhere on this screen.
+      The header carries the tab row: Overview, Testing, Comments, Runs, Activity.
 
       IN DRUPAL THIS SCREEN RENDERS INSIDE THE SHELL'S CONTENT ISLAND,
       island-content (BB-414). That boundary is declared by the shipped page
