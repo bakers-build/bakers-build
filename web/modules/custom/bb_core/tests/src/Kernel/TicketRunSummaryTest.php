@@ -13,6 +13,8 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Run\RunSummary;
 use Drupal\bb_core\Run\TicketRunSummary;
 use Drupal\user\UserInterface;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\bb_core\Plugin\UiPatterns\Source\BbTicketResultSource;
 use Drupal\ui_patterns\SourcePluginBase;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -84,11 +86,13 @@ final class TicketRunSummaryTest extends KernelTestBase {
     $this->addRun($ticket, 'failed', $now - 3600);
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_run');
     foreach ($storage->loadMultiple() as $run) {
+      self::assertInstanceOf(ContentEntityInterface::class, $run);
       $run->set('tokens', 800000)->set('duration_s', 3600)->save();
     }
     $definition = $this->container->get('plugin.manager.ui_patterns_prop_type')->getDefinition('slot')['schema'];
     $source = $this->container->get('plugin.manager.ui_patterns_source')
       ->createInstance('bb_ticket_result', SourcePluginBase::buildConfiguration('content', $definition, [], []));
+    self::assertInstanceOf(BbTicketResultSource::class, $source);
     $source->setContextValue('entity', $ticket);
     self::assertSame([], $source->getPropValue(), 'An open ticket has no Result.');
 

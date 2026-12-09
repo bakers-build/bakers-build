@@ -202,17 +202,30 @@ final class BbMenuSource extends MenuSource {
       if ($entry === NULL) {
         continue;
       }
-      $below_in_trail = in_array(TRUE, array_column($entry['below'], 'in_active_trail'), TRUE);
-      // A route of the link's section makes it current unless a child is the
-      // page itself.
-      if ($on_active_route && !$below_in_trail) {
-        $entry['current'] = TRUE;
-      }
-      // A parent of the current entry is in the trail, so its panel opens.
-      $entry['in_active_trail'] = $entry['current'] || $below_in_trail || $on_active_route;
-      $result[] = $entry;
+      $result[] = self::markTrail($entry, $on_active_route);
     }
     return $result;
+  }
+
+  /**
+   * Sets an item's trail from its children.
+   *
+   * A route of the link's section makes it current unless a child is the page
+   * itself; a parent of the current entry is in the trail, so its panel opens.
+   *
+   * @param array<string, mixed> $entry
+   *   The nav item.
+   * @param bool $on_active_route
+   *   Whether the current route is one of the link's `active_routes`.
+   *
+   * @return array<string, mixed>
+   *   The item.
+   */
+  private static function markTrail(array $entry, bool $on_active_route): array {
+    $below_in_trail = in_array(TRUE, array_column($entry['below'], 'in_active_trail'), TRUE);
+    $entry['current'] = $entry['current'] || ($on_active_route && !$below_in_trail);
+    $entry['in_active_trail'] = $entry['current'] || $below_in_trail || $on_active_route;
+    return $entry;
   }
 
   /**
@@ -304,15 +317,7 @@ final class BbMenuSource extends MenuSource {
     if ($ids === []) {
       return [];
     }
-    $current = $this->routeMatch->getParameter('bb_project');
-    $current_id = $current instanceof BbProjectInterface ? (int) $current->id() : NULL;
-    $on_tickets = $this->routeMatch->getRouteName() === 'view.tickets.project_tickets';
-    // A ticket is a page of its project's Tickets.
-    $ticket = $this->routeMatch->getParameter('bb_ticket');
-    if ($this->routeMatch->getRouteName() === 'entity.bb_ticket.canonical' && $ticket instanceof BbTicketInterface) {
-      $current_id = $ticket->getProjectId();
-      $on_tickets = TRUE;
-    }
+    [$current_id, $on_tickets] = $this->pageProject();
     $storage = $this->entityTypeManager->getStorage('bb_project');
     // Deleted, foreign and no longer viewable projects drop out here.
     $ids = $storage->getQuery()
@@ -357,6 +362,24 @@ final class BbMenuSource extends MenuSource {
       ];
     }
     return $items;
+  }
+
+  /**
+   * The project the page belongs to, and whether it is one of its Tickets.
+   *
+   * A ticket is a page of its project's Tickets.
+   *
+   * @return array{0: int|null, 1: bool}
+   *   The project id, NULL off a project, and whether the page is Tickets.
+   */
+  private function pageProject(): array {
+    $route = $this->routeMatch->getRouteName();
+    $ticket = $this->routeMatch->getParameter('bb_ticket');
+    if ($route === 'entity.bb_ticket.canonical' && $ticket instanceof BbTicketInterface) {
+      return [$ticket->getProjectId(), TRUE];
+    }
+    $project = $this->routeMatch->getParameter('bb_project');
+    return [$project instanceof BbProjectInterface ? (int) $project->id() : NULL, $route === 'view.tickets.project_tickets'];
   }
 
   /**

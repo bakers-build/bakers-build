@@ -76,7 +76,12 @@ final class TicketStateCellFormatter extends FormatterBase {
           ];
         }
         if ($ticket->hasOpenBlockers()) {
-          $line[] = ['kind' => 'badge', 'label' => (string) $this->t('Blocked'), 'outlined' => TRUE];
+          $line[] = [
+            'kind' => 'badge',
+            'label' => (string) $this->t('Blocked'),
+            'icon' => 'minus-circle',
+            'outlined' => TRUE,
+          ];
         }
       }
       $elements[$delta] = $this->cellElement(['kind' => 'stack', 'lines' => [$line]]);

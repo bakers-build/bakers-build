@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Form;
 
+use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 
@@ -72,6 +73,9 @@ final class BbTicketInlineForm extends BbContentEntityFormBase {
         'type' => self::ACCEPTANCE,
         'body' => ['value' => $text, 'format' => 'bb_rich'],
       ]);
+      if (!$comment instanceof ContentEntityInterface) {
+        return $result;
+      }
       // The comment's own constraints (write scope, size) decide.
       $violations = $comment->validate();
       if ($violations->count() > 0) {
@@ -98,7 +102,7 @@ final class BbTicketInlineForm extends BbContentEntityFormBase {
       ->range(0, 1)
       ->execute();
     $comment = $ids === [] ? NULL : $storage->load(reset($ids));
-    return $comment === NULL ? '' : (string) $comment->get('body')->value;
+    return $comment instanceof ContentEntityInterface ? (string) $comment->get('body')->value : '';
   }
 
   /**

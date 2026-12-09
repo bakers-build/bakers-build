@@ -1092,14 +1092,15 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The canvas main holds three zones and no comment list.
+   * The canvas main holds four zones and no comment list.
    *
-   * Description, Runs and Documents.
+   * Description, Acceptance criteria, Runs and Documents; a closed ticket's
+   * Result leads them.
    */
   public function testTheCanvasMainContainsTheTicketBody(): void {
     $main = $this->canvasSlots()['main'];
 
-    self::assertCount(3, $this->findComponents($main, 'bb_theme:zone'));
+    self::assertCount(4, $this->findComponents($main, 'bb_theme:zone'));
     self::assertCount(0, $this->findComponents($main, 'bb_theme:collapsible'));
   }
 
@@ -1951,12 +1952,13 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The runs summary sits on the Runs heading row.
+   * The Runs heading row repeats no run summary: the header line names it.
    */
-  public function testRunsSummarySitsOnTheRunsHeading(): void {
+  public function testRunsHeadingRepeatsNoRunSummary(): void {
     $this->giveTheTicketItsRuns();
     $this->container->get('cache.render')->deleteAll();
-    self::assertMatchesRegularExpression('/^3 runs · last running \d+ seconds? ago$/', $this->runsSummary($this->renderScreen()));
+    $row = (new Crawler($this->renderScreen()))->filterXPath('//h2[@data-zone-heading][normalize-space(.)="Runs"]/../following-sibling::div[1]');
+    self::assertCount(0, $row->filter('[data-badge-label]'));
   }
 
   /**
@@ -2614,15 +2616,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
       $ids[] = $conductor->id();
     }
     $this->ticket->set('conductor_id', $ids[0])->save();
-  }
-
-  /**
-   * The runs summary on the Runs heading row, as one sentence.
-   */
-  private function runsSummary(string $html): string {
-    $heading = (new Crawler($html))->filterXPath('//h2[@data-zone-heading][normalize-space(.)="Runs"]/../following-sibling::div[1]');
-    self::assertCount(1, $heading, 'The Runs heading row carries one summary.');
-    return trim($heading->filter('[data-badge-label]')->text() . ' ' . ($heading->filter('time')->count() ? $heading->filter('time')->text() : ''));
   }
 
   /**

@@ -330,7 +330,7 @@ final class TicketCellFormattersTest extends KernelTestBase {
   /**
    * A runner that needs action shows its status after the name in red.
    */
-  public function testTheRunnerLineNamesARunnerProblemInRed(): void {
+  public function testTheRunnerLineNamesRunnerProblemsInRed(): void {
     $html = $this->cell($this->ticket([
       'conductor_id' => $this->conductor()->id(),
     ]), 'conductor_id', 'bb_ticket_conductor_cell');

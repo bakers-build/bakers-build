@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\Field\FieldWidget;
 
-use Drupal\Component\Utility\Unicode;
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -353,10 +352,6 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
    */
   private function pickerProps(FieldItemListInterface $items): array {
     $options = $this->options($items);
-    if ($this->fieldDefinition->getName() === 'ticket_type') {
-      // Type names are lower-case API values ("feature"); people read "Feature".
-      $options = array_map(static fn (string $label): string => Unicode::ucfirst($label), $options);
-    }
     $hidden = [];
     // Edit forms must retain a stored value or rejected attempt the picker
     // does not offer. It shows its title only when the reader may view it.

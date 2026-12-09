@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Form;
 
+use Drupal\Component\Utility\Unicode;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
@@ -282,7 +283,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    */
   private function pickerCell(PickerWidgetInterface $widget, BbTicketInterface $entity, string $field, array $element, ?array $status): array {
     $picker = $widget->pickerElement($entity->get($field));
-    $props = $picker['#props'];
+    $props = $field === 'ticket_type' ? self::capitalised($picker['#props']) : $picker['#props'];
     return [
       'kind' => 'picker',
       'name' => $field,
@@ -308,6 +309,31 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
       'open' => FALSE,
       'autosave' => $this->autosaves(),
     ] + ($status ?? ['status' => '', 'invalid' => FALSE]);
+  }
+
+  /**
+   * The type picker's labels capitalised.
+   *
+   * Type names are lower-case API values ("feature"); people read "Feature".
+   *
+   * @param array<string, mixed> $props
+   *   The picker's props.
+   *
+   * @return array<string, mixed>
+   *   The props with capitalised option and value labels.
+   */
+  private static function capitalised(array $props): array {
+    $upper = static fn (mixed $label): mixed => is_string($label) ? Unicode::ucfirst($label) : $label;
+    foreach (['options', 'selected'] as $key) {
+      foreach ($props[$key] ?? [] as $index => $row) {
+        $props[$key][$index]['label'] = $upper($row['label'] ?? '');
+      }
+    }
+    $props['value_labels'] = array_map($upper, $props['value_labels'] ?? []);
+    if (isset($props['value_label'])) {
+      $props['value_label'] = $upper($props['value_label']);
+    }
+    return $props;
   }
 
   /**

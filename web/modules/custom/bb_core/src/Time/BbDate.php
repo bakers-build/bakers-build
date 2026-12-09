@@ -16,6 +16,11 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
  * older ones absolute ("15 Jun, 13:30"), another year as a date
  * ("15 Jun 2025"). Rendered through `bb_theme:time` as
  * `<time datetime title>`.
+ *
+ * The one formatting path for every displayed time, so its public methods
+ * are the product's time vocabulary.
+ *
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
 final class BbDate {
 

@@ -70,6 +70,48 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
     if ($ticket === NULL) {
       return $build;
     }
+    $cache = new CacheableMetadata();
+    $items = [
+      ...$this->workItems($ticket),
+      ...$this->freezeItems($ticket),
+      ...$this->localActionItems($cache),
+      ...$this->linkItems($ticket),
+    ];
+    if (TicketInterventions::mayCancelTicket($ticket)) {
+      $items[] = ['tone' => 'danger'] + $this->dialogItem(
+        (string) $this->t('Cancel ticket'),
+        TicketInterventions::confirmationUrl($ticket, NULL, FALSE),
+        TicketInterventions::confirmationUrl($ticket, NULL, TRUE),
+      );
+    }
+    $build['edit'] = $this->editButton($ticket);
+    $build['more'] = [
+      '#type' => 'component',
+      '#component' => 'bb_theme:action_menu',
+      // The dialogs' own libraries arrive too late for the first click.
+      '#attached' => ['library' => ['core/drupal.htmx']],
+      '#props' => [
+        'label' => (string) $this->t('More actions for @ticket', ['@ticket' => $ticket->getIdentifier() ?: $ticket->label()]),
+        'items' => $items,
+      ],
+    ];
+    CacheableMetadata::createFromRenderArray($build)
+      ->merge($cache)
+      ->addCacheableDependency($ticket)
+      ->addCacheContexts(['user', 'url.path'])
+      // Restart runs and Cancel run depend on the ticket's runs.
+      ->addCacheTags(['og_membership_list', 'bb_run_list'])
+      ->applyTo($build);
+    return $build;
+  }
+
+  /**
+   * Write review, Restart runs and Cancel run, each when the visitor may.
+   *
+   * @return list<array<string, mixed>>
+   *   The `action_menu` items.
+   */
+  private function workItems(BbTicketInterface $ticket): array {
     $items = [];
     $review = Url::fromRoute('entity.bb_comment.review_add', $ticket->toUrl()->getRouteParameters());
     if ($review->access()) {
@@ -94,31 +136,54 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
         break;
       }
     }
-    if (TicketInterventions::mayUnfreeze($ticket)) {
-      $items[] = $this->dialogItem(
-        (string) $this->t('Unfreeze ticket'),
-        TicketInterventions::freezeUrl($ticket, FALSE, FALSE),
-        TicketInterventions::freezeUrl($ticket, FALSE, TRUE),
-      );
+    return $items;
+  }
+
+  /**
+   * Freeze or Unfreeze, when the visitor may.
+   *
+   * @return list<array<string, mixed>>
+   *   The `action_menu` items.
+   */
+  private function freezeItems(BbTicketInterface $ticket): array {
+    $freeze = match (TRUE) {
+      TicketInterventions::mayUnfreeze($ticket) => FALSE,
+      TicketInterventions::mayFreeze($ticket) => TRUE,
+      default => NULL,
+    };
+    if ($freeze === NULL) {
+      return [];
     }
-    elseif (TicketInterventions::mayFreeze($ticket)) {
-      $items[] = $this->dialogItem(
-        (string) $this->t('Freeze ticket'),
-        TicketInterventions::freezeUrl($ticket, TRUE, FALSE),
-        TicketInterventions::freezeUrl($ticket, TRUE, TRUE),
-      );
-    }
-    $cache = new CacheableMetadata();
-    array_push($items, ...$this->localActionItems($cache));
+    $label = $freeze ? $this->t('Freeze ticket') : $this->t('Unfreeze ticket');
+    return [
+      $this->dialogItem(
+        (string) $label,
+        TicketInterventions::freezeUrl($ticket, $freeze, FALSE),
+        TicketInterventions::freezeUrl($ticket, $freeze, TRUE),
+      ),
+    ];
+  }
+
+
+  /**
+   * More settings for an editor, then Copy link for every reader.
+   *
+   * @return list<array<string, mixed>>
+   *   The `action_menu` items.
+   */
+  private function linkItems(BbTicketInterface $ticket): array {
+    $items = [];
     $settings = $ticket->toUrl('edit-form');
     if ($ticket->get('title')->access('edit') && $settings->access()) {
       // Environment variables and the rarer fields; title, description and
       // acceptance criteria are edited in place.
-      $items[] = $this->dialogItem(
-        (string) $this->t('More settings'),
-        $settings,
-        $ticket->toUrl('edit-form', ['query' => ['destination' => $ticket->toUrl()->toString(), '_wrapper_format' => 'island_dialog']]),
-      );
+      $dialog = $ticket->toUrl('edit-form', [
+        'query' => [
+          'destination' => $ticket->toUrl()->toString(),
+          '_wrapper_format' => 'island_dialog',
+        ],
+      ]);
+      $items[] = $this->dialogItem((string) $this->t('More settings'), $settings, $dialog);
     }
     $items[] = [
       'label' => (string) $this->t('Copy link'),
@@ -126,37 +191,9 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
       // Without JavaScript the link opens the ticket itself.
       'attributes' => ['x-on:click.prevent' => 'navigator.clipboard.writeText($el.href)'],
     ];
-    if (TicketInterventions::mayCancelTicket($ticket)) {
-      $items[] = [
-        'tone' => 'danger',
-      ] + $this->dialogItem(
-        (string) $this->t('Cancel ticket'),
-        TicketInterventions::confirmationUrl($ticket, NULL, FALSE),
-        TicketInterventions::confirmationUrl($ticket, NULL, TRUE),
-      );
-    }
-    $build['edit'] = $this->editButton($ticket);
-    if ($items !== []) {
-      $build['more'] = [
-        '#type' => 'component',
-        '#component' => 'bb_theme:action_menu',
-        // The dialogs' own libraries arrive too late for the first click.
-        '#attached' => ['library' => ['core/drupal.htmx']],
-        '#props' => [
-          'label' => (string) $this->t('More actions for @ticket', ['@ticket' => $ticket->getIdentifier() ?: $ticket->label()]),
-          'items' => $items,
-        ],
-      ];
-    }
-    CacheableMetadata::createFromRenderArray($build)
-      ->merge($cache)
-      ->addCacheableDependency($ticket)
-      ->addCacheContexts(['user', 'url.path'])
-      // Restart runs depends on the ticket's runs.
-      ->addCacheTags(['og_membership_list', 'bb_run_list'])
-      ->applyTo($build);
-    return $build;
+    return $items;
   }
+
 
   /**
    * The ticket page's local actions the visitor may open, as menu items.

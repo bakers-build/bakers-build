@@ -6,10 +6,12 @@ namespace Drupal\bb_core\Plugin\Field\FieldFormatter;
 
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * The conductor column: a machine's LEASE on the record.
@@ -24,6 +26,20 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
   field_types: ['entity_reference'],
 )]
 final class TicketConductorCellFormatter extends TicketReferenceCellFormatterBase {
+
+  /**
+   * Counts how long a run has been stalled.
+   */
+  protected TimeInterface $time;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->time = $container->get('datetime.time');
+    return $instance;
+  }
 
   /**
    * {@inheritdoc}
@@ -110,7 +126,7 @@ final class TicketConductorCellFormatter extends TicketReferenceCellFormatterBas
     $moved = (int) $ticket->get('health_moved')->value;
     return match ((string) $ticket->get('health_reason')->value) {
       'run_stalled' => (string) new TranslatableMarkup('stalled @count h', [
-        '@count' => intdiv(max(0, \Drupal::time()->getRequestTime() - $moved), 3600),
+        '@count' => intdiv(max(0, $this->time->getRequestTime() - $moved), 3600),
       ]),
       'conductor_offline' => (string) new TranslatableMarkup('offline'),
       'run_failed' => (string) new TranslatableMarkup('failed'),
