@@ -17,6 +17,7 @@ import {
 import type { ConductorEngineConfig, ProvisionExecCommand } from '../types.js';
 import {
   type CommandRunner,
+  type CommandRunOptions,
   commandRunner,
   type ShellResult,
 } from './commands.js';
@@ -50,6 +51,11 @@ export type ToolInput = Omit<MessageInput, 'properties'> & {
 
 export interface ToolDefinition {
   description: string;
+  /**
+   * `command`: the handler reaches processes only through `request.run`, which
+   * the worktree's runtime places. Absent: a code tool, always on the host.
+   */
+  kind?: 'command';
   /** Absent means a parameterless tool. Unknown arguments are refused. */
   input?: ToolInput;
 }
@@ -76,6 +82,11 @@ export interface ToolRequest extends ToolBinding {
   logger: ConductorLogger;
   /** Call another registered tool on the same worktree. */
   callTool(name: string, args?: Record<string, unknown>): Promise<ToolResult>;
+  /** Command tools only: runs `command` in `sh -c` for this worktree, where its runtime places it; `args` are `"$@"`. */
+  run?(
+    command: string,
+    options?: Pick<CommandRunOptions, 'args' | 'timeoutMs'>,
+  ): Promise<ShellResult>;
 }
 
 /** Throw to report a tool error; the message reaches the caller. */
@@ -268,6 +279,7 @@ const silent: ConductorLogger = {
 export async function loadTools(
   found: readonly DiscoveredTools[],
   host?: ToolHost,
+  runner: CommandRunner = commandRunner(),
 ): Promise<ToolRegistry> {
   const entries = new Map<
     string,
@@ -336,6 +348,16 @@ export async function loadTools(
         logger: options.logger ?? silent,
         callTool: (next, nextArgs) =>
           registry.call(next, nextArgs, binding, { ...options, signal }),
+        // The tool name is its placement key.
+        ...(entry.def.kind === 'command'
+          ? {
+              run: (command: string, opts: CommandRunOptions = {}) =>
+                runner.run(name, binding.worktreePath, command, {
+                  ...opts,
+                  signal,
+                }),
+            }
+          : {}),
       });
     },
   };

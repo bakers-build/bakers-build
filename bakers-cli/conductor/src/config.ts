@@ -857,7 +857,9 @@ async function loadEngineConfig(
   let agentCatalog: AgentCatalog | undefined;
   const tools =
     toolSets.length > 0
-      ? await loadTools(toolSets, {
+      ? await loadTools(
+          toolSets,
+          {
           agentCatalog: () => {
             if (!agentCatalog)
               throw new Error('agent catalog is not resolved yet');
@@ -865,7 +867,9 @@ async function loadEngineConfig(
           },
           // Read at call time: a bad env file fails the call, not every config load.
           addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
-        })
+          },
+          commands,
+        )
       : undefined;
   const addonEnvNames = Object.fromEntries([
     ...discovered.addonTools

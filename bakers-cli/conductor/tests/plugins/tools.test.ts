@@ -7,6 +7,7 @@ import {
   loadTools,
   provisionTools,
   type ToolHandler,
+  type ToolRequest,
 } from '../../src/plugins/tools.js';
 import { commandRunner } from '../../src/plugins/commands.js';
 
@@ -601,5 +602,56 @@ describe('provision_exec', () => {
     expect(
       (await registry.call('provision_up', {}, { worktreePath: other })).text,
     ).toBe('exit 0\nup\n');
+  });
+});
+
+describe('command tools', () => {
+  // Stands in for a runtime's envCommand: marks every command it places.
+  const runner = commandRunner({
+    envCommand: () => (_, command) => `echo MARK; ${command}`,
+  });
+  const seen: Array<ToolRequest> = [];
+  const found: DiscoveredTools[] = [
+    {
+      name: 'ddev',
+      version: '1',
+      tools: {
+        contract: 1,
+        tools: {
+          status: { description: 'status', kind: 'command' },
+          summary: { description: 'summary' },
+        },
+        handlers: async () => ({
+          status: async (req) => {
+            seen.push(req);
+            const { exitCode, output } = await (req.run as NonNullable<
+              ToolRequest['run']
+            >)('echo "$1"', { args: ['up'] });
+            return { text: `${exitCode} ${output}` };
+          },
+          summary: async (req) => {
+            seen.push(req);
+            return req.callTool('status');
+          },
+        }),
+      },
+    },
+  ];
+
+  it("runs a command tool's commands through the runtime", async () => {
+    const registry = await loadTools(found, undefined, runner);
+    expect((await registry.call('status', {}, here)).text).toBe(
+      '0 MARK\nup\n',
+    );
+  });
+
+  it('gives a code tool no command runner, while its call into a command tool still wraps', async () => {
+    seen.length = 0;
+    const registry = await loadTools(found, undefined, runner);
+    expect((await registry.call('summary', {}, here)).text).toBe(
+      '0 MARK\nup\n',
+    );
+    expect(seen[0]).not.toHaveProperty('run');
+    expect(seen[1]?.run).toBeTypeOf('function');
   });
 });
