@@ -50,7 +50,7 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
   private const NAMES = [
     'assignee', 'owner', 'group', 'label', 'priority', 'project', 'template',
     'team', 'state', 'parent', 'workflow', 'conductor', 'conductor_owner',
-    'attention',
+    'attention', 'reviewer',
   ];
 
   /**
@@ -429,6 +429,34 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
     $out = $this->search(['filters' => ['conductor_owner' => [$this->other->uuid()]]]);
     self::assertSame(['t3'], array_column($out['tickets'], 'title'));
     self::assertSame(1, $out['total']);
+  }
+
+  /**
+   * The reviewer filter lists a user's reviews; the facet counts readable ones.
+   */
+  public function testReviewerFilterAndFacet(): void {
+    $this->tickets['t1']->set('reviewers', [$this->actor->id()])->save();
+    $this->tickets['t4']->set('reviewers', [$this->actor->id(), $this->helper->id()])->save();
+    $this->tickets['t5']->set('reviewers', [$this->actor->id()])->save();
+    // Unreadable to the actor: in no row and no count.
+    $this->tickets['t7']->set('reviewers', [$this->other->id()])->save();
+    $this->container->get('search_api.post_request_indexing')->destruct();
+
+    $out = $this->search([
+      'filters' => ['reviewer' => [$this->actor->uuid()], 'state' => ['review'], 'closed' => FALSE],
+      'facets' => ['reviewer'],
+    ]);
+    self::assertSame(['t4', 't1'], array_column($out['tickets'], 'title'));
+    self::assertSame([
+      $this->bucket($this->actor->uuid(), 'actor', 2),
+      $this->bucket($this->helper->uuid(), 'helper', 1),
+    ], $out['facets']['reviewer']);
+    self::assertSame(0, $this->search(['filters' => ['reviewer' => [$this->other->uuid()]]])['total']);
+
+    $this->container->get('current_user')->setAccount($this->account('outsider', ['skill_user']));
+    $out = $this->search(['filters' => ['reviewer' => [$this->actor->uuid()]], 'facets' => ['reviewer']]);
+    self::assertSame(0, $out['total']);
+    self::assertSame(['reviewer' => []], $out['facets']);
   }
 
   /**
