@@ -2099,9 +2099,10 @@ scenes:
     docs: >-
       The Testing tab: the newest published testing instruction, the one the
       working agent leaves for whoever tries the change, as a single comment
-      row. Beside it, in place of the properties inspector, the Ports card a
-      tester uses to share the preview (the add-ons that declare the Testing
-      extension point, TICKET_TESTING_SIDEBAR). The tag is the comment type as
+      row. Beside it, in place of the properties inspector, the Overview's
+      Reviews block and below it the Ports card a tester uses to share the
+      preview (the add-ons that declare the Testing extension point,
+      TICKET_TESTING_SIDEBAR). The tag is the comment type as
       the live page prints it.
     items:
       - scene: design-system:shell
@@ -2221,6 +2222,26 @@ scenes:
                         choose the Testing tab.</li><li>Check that the newest
                         instruction sits beside the Ports card.</li></ol>
                 inspector:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: Reviews
+                      content:
+                        - component: bb_theme:text
+                          props:
+                            text: Jonas Weber · submitted · today, 09:55
+                            as: span
+                            size: meta
+                            tone: faint
+                      actions:
+                        - component: bb_theme:button
+                          props:
+                            label: Write a review
+                            variant: neutral
+                            type: button
                   - component: bb_theme:surface_card
                     slots:
                       content:
@@ -2247,8 +2268,8 @@ scenes:
     section: tickets
     docs: >-
       The Testing tab before the agent has written an instruction: the main
-      region says Nothing to test yet. The Ports card stays beside it, so a
-      tester can still share the preview.
+      region says Nothing to test yet. Reviews and the Ports card stay beside
+      it, so a reviewer can still review and share the preview.
     items:
       - scene: design-system:shell
         with:
@@ -2357,6 +2378,26 @@ scenes:
                       icon: inbox
                       compact: true
                 inspector:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: Reviews
+                      content:
+                        - component: bb_theme:text
+                          props:
+                            text: Jonas Weber · submitted · today, 09:55
+                            as: span
+                            size: meta
+                            tone: faint
+                      actions:
+                        - component: bb_theme:button
+                          props:
+                            label: Write a review
+                            variant: neutral
+                            type: button
                   - component: bb_theme:surface_card
                     slots:
                       content:

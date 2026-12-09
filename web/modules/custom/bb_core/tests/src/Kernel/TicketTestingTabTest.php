@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
@@ -181,6 +182,27 @@ final class TicketTestingTabTest extends KernelTestBase {
 
     $this->container->get('account_switcher')->switchTo($guest);
     self::assertSame([$instruction->id()], $this->testingIds(), 'The guest reads the instruction.');
+  }
+
+  /**
+   * The right column shows the Overview's Reviews block above the add-on card.
+   */
+  public function testSidebarShowsReviewsAboveAddonsCard(): void {
+    $display = Yaml::decode((string) file_get_contents(
+      dirname(DRUPAL_ROOT) . '/recipes/bakers/config/core.entity_view_display.bb_ticket.bb_ticket.testing_sidebar.yml',
+    ));
+    $sources = $display['third_party_settings']['display_builder']['sources'];
+    self::assertSame(['zone_reviews', 'ticket_testing_addons_card'], array_column($sources, 'node_id'), 'Reviews, then the add-on card.');
+    self::assertSame('TICKET_TESTING_SIDEBAR', $sources[1]['source']['slot']);
+
+    $zone = $sources[0]['source']['component'];
+    self::assertSame('bb_theme:zone', $zone['component_id']);
+    self::assertSame('Reviews', $zone['slots']['heading']['sources'][0]['source']['value']);
+    self::assertSame('bb_review_write', $zone['slots']['actions']['sources'][0]['source_id']);
+    self::assertSame(
+      'views_block:ticket_comments-reviews',
+      $zone['slots']['content']['sources'][0]['source']['plugin_id'],
+    );
   }
 
   /**
