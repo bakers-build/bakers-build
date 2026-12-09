@@ -18,7 +18,13 @@ describe('ticket detail placement', () => {
     // Known-good inventory at the time of writing; a web change shows up as a
     // drift below, this only proves the parser reads the right nodes.
     expect(web.canvas).toEqual(['Description', 'Runs', 'Documents']);
-    expect(web.inspector).toEqual(['Reviews', 'Properties', 'Code', 'Billing']);
+    expect(web.inspector).toEqual([
+      'Reviews',
+      'TICKET_OVERVIEW_SIDEBAR',
+      'Properties',
+      'Code',
+      'Billing',
+    ]);
     expect(web.documents).toEqual([
       'Summary',
       'Acceptance',

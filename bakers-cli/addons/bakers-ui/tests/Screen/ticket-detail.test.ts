@@ -288,6 +288,10 @@ describe('TicketDetailScreen inline addons card (BB-661)', () => {
 
     // An older server sends no `slots`: the add-on sits in no slot.
     expect(contentOf(screen, ctx).addonsPreview?.addons[0]?.slots).toEqual([]);
+    // No add-on in the Overview slot: no keyboard stop for its card.
+    expect(contentOf(screen, ctx).model.selectableKeys).not.toContain(
+      'addons-card',
+    );
     expect(screen.commandForInput('a')).toBe('open-addons');
     expect(screen.actionForInput('a', ctx)).toEqual({
       type: 'navigate',

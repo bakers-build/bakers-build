@@ -4,6 +4,7 @@
 // `tests/Entity/ticket/placement.test.ts` compares it with the web config and
 // accepts only the differences `README.md` › *Terminal deviations* names.
 import { LIST_PAGE_SIZE } from '../cycle.js';
+import type { AddonSlot } from './addon-slots.js';
 
 /** Region → its items, in display order. */
 export type Placement = Readonly<Record<string, readonly string[]>>;
@@ -25,15 +26,22 @@ export const TICKET_DOCUMENTS = [
   { type: 'test', label: 'Test plan' },
 ] as const;
 
-/** The sidebar: the web inspector's groups, then the TUI-only ones. */
+/**
+ * The sidebar: the web inspector's groups and add-on slot, then the TUI-only
+ * groups. The slot is an extension point name; its add-ons draw a card there.
+ */
 export const TICKET_INSPECTOR = [
   'Reviews',
+  'TICKET_OVERVIEW_SIDEBAR',
   'Properties',
   'Code',
   'Relations',
   'Status',
 ] as const;
-export type InspectorGroup = (typeof TICKET_INSPECTOR)[number];
+export type InspectorGroup = Exclude<
+  (typeof TICKET_INSPECTOR)[number],
+  AddonSlot
+>;
 
 /** The Properties group: the web property form's fields, with the TUI label. */
 export const TICKET_PROPERTIES = [

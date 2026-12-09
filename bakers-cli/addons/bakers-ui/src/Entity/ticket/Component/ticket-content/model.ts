@@ -330,8 +330,10 @@ const sidebarModel = (
     Relations: () => relationItems(document),
     Status: () => statusItems(byHeading, document, labels),
   };
+  // The inspector's add-on slots are drawn by the view, not modelled here.
+  const isGroup = (title: string): title is InspectorGroup => title in groups;
   return {
-    groups: TICKET_INSPECTOR.map((title) => ({
+    groups: TICKET_INSPECTOR.filter(isGroup).map((title) => ({
       title,
       items: groups[title](),
     })),

@@ -1,6 +1,9 @@
 import type { VNode } from '@opentui/core';
 import { expect, it } from 'vitest';
-import { TicketContent } from '../../../../../src/Entity/ticket/Component/ticket-content/index.js';
+import {
+  ADDONS_KEY,
+  TicketContent,
+} from '../../../../../src/Entity/ticket/Component/ticket-content/index.js';
 import {
   ticketContentModel,
   ticketContentRowId,
@@ -216,44 +219,64 @@ it('draws the Documents heading like the other zone headlines', () => {
   expect(documents.attributes).toEqual(description.attributes);
 });
 
+const addon = (name: string, slots: TicketAddon['slots']): TicketAddon => ({
+  id: name,
+  name,
+  version: '1',
+  contract: 2,
+  label: name,
+  messages: [
+    {
+      key: 'go',
+      label: `Send ${name}`,
+      input: null,
+      access: 'view',
+      access_ok: true,
+    },
+  ],
+  latest: null,
+  slots,
+});
+
+const overview = (addons: TicketAddon[]): VNode =>
+  TicketContent({
+    id: 'ticket-content',
+    model: ticketContentModel(doc, undefined, 0),
+    expandedKeys: new Set(),
+    select: noop,
+    toggle: noop,
+    terminalColumns: 80,
+    onDocumentTab: noop,
+    addonsPreview: { conductor: null, addons },
+  });
+
 it('overview card omits an add-on without slots', () => {
-  const message = (label: string) => ({
-    key: 'go',
-    label,
-    input: null,
-    access: 'view',
-    access_ok: true,
-  });
-  const addon = (name: string, slots: TicketAddon['slots']): TicketAddon => ({
-    id: name,
-    name,
-    version: '1',
-    contract: 2,
-    label: name,
-    messages: [message(`Send ${name}`)],
-    latest: null,
-    slots,
-  });
   const text = renderTree(
-    TicketContent({
-      id: 'ticket-content',
-      model: ticketContentModel(doc, undefined, 0),
-      expandedKeys: new Set(),
-      select: noop,
-      toggle: noop,
-      terminalColumns: 80,
-      onDocumentTab: noop,
-      addonsPreview: {
-        conductor: null,
-        addons: [
-          addon('ports', [{ slot: 'TICKET_OVERVIEW_SIDEBAR', weight: 0 }]),
-          addon('legacy', []),
-          addon('tester', [{ slot: 'TICKET_TESTING_SIDEBAR', weight: 0 }]),
-        ],
-      },
-    }),
+    overview([
+      addon('ports', [{ slot: 'TICKET_OVERVIEW_SIDEBAR', weight: 0 }]),
+      addon('legacy', []),
+      addon('tester', [{ slot: 'TICKET_TESTING_SIDEBAR', weight: 0 }]),
+    ]),
   ).join('\n');
   expect(text).toContain('Send ports');
   expect(text).not.toContain('Send legacy');
   expect(text).not.toContain('Send tester');
+});
+
+it('draws the overview slot where placement puts it, after Reviews', () => {
+  const text = renderTree(
+    overview([
+      addon('ports', [{ slot: 'TICKET_OVERVIEW_SIDEBAR', weight: 0 }]),
+    ]),
+  ).join('\n');
+  expect(text.indexOf('Send ports')).toBeGreaterThan(text.indexOf('Reviews'));
+  expect(text.indexOf('Send ports')).toBeLessThan(text.indexOf('Properties'));
+});
+
+it('draws nothing for the slot when no add-on declares it', () => {
+  const tree = overview([
+    addon('legacy', []),
+    addon('tester', [{ slot: 'TICKET_TESTING_SIDEBAR', weight: 0 }]),
+  ]);
+  expect(nodeById(tree, ticketContentRowId(ADDONS_KEY))).toBeUndefined();
 });
