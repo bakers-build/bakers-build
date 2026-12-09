@@ -1,14 +1,15 @@
 @feature:ticket-detail-tabs
-Feature: The ticket page carries Overview, Comments, Runs and Activity as tabs
+Feature: The ticket page carries Overview, Testing, Comments, Runs and Activity as tabs
   Each tab is its own address under the ticket; Overview is the ticket page
-  itself. Comments, Runs and Activity each list what the reader may view and
-  narrow it with a row of links that count each position, so a count always
-  equals the rows its position lists.
+  itself. Testing shows the newest testing instruction; Comments, Runs and
+  Activity each list what the reader may view and narrow it with a row of
+  links that count each position, so a count always equals the rows its
+  position lists.
 
-  Scenario: The ticket page leads with four tabs, Overview current
+  Scenario: The ticket page leads with five tabs, Overview current
     Given I am logged in as the account "north-lead"
     When I visit the ticket "BB-142"
-    Then the ticket tabs are "Overview, Comments, Runs, Activity"
+    Then the ticket tabs are "Overview, Testing, Comments, Runs, Activity"
     And the tab "Overview" is current
     And the ticket tab "Comments" shows its count apart from the label
 
@@ -21,10 +22,11 @@ Feature: The ticket page carries Overview, Comments, Runs and Activity as tabs
     And the page heading is "Add designbook entity view-mode for bb_ticket"
     And the page header's breadcrumb ends with "BB-142"
     And the page header offers "Edit" and a More menu
-    And the ticket tabs are "Overview, Comments, Runs, Activity"
+    And the ticket tabs are "Overview, Testing, Comments, Runs, Activity"
 
     Examples:
       | tab      | suffix   |
+      | Testing  | testing  |
       | Comments | comments |
       | Runs     | runs     |
       | Activity | activity |
@@ -87,7 +89,7 @@ Feature: The ticket page carries Overview, Comments, Runs and Activity as tabs
   Scenario: A guest reads every tab and is offered no edit control
     Given I am logged in as the account "north-guest"
     When I visit the ticket "BB-142" tab "comments"
-    Then the ticket tabs are "Overview, Comments, Runs, Activity"
+    Then the ticket tabs are "Overview, Testing, Comments, Runs, Activity"
     And the filter's "All" count equals the listed comments
     And the page header offers no Edit
     When I visit the ticket "BB-142" tab "runs"
@@ -102,9 +104,11 @@ Feature: The ticket page carries Overview, Comments, Runs and Activity as tabs
 
     Examples:
       | persona           | suffix   |
+      | no-bakery         | testing  |
       | no-bakery         | comments |
       | no-bakery         | runs     |
       | no-bakery         | activity |
+      | south-contributor | testing  |
       | south-contributor | comments |
       | south-contributor | runs     |
       | south-contributor | activity |

@@ -126,7 +126,7 @@ bb_core.bb_conductor.settings:
   base_route: entity.bb_conductor.canonical
   weight: 6
 
-# --- Ticket: Overview, Comments, Runs (Activity is bb_activity's) ---
+# --- Ticket: Overview, Testing, Comments, Runs (Activity is bb_activity's) ---
 # Comments and Runs count what the reader may view, with the conditions of
 # their views, so the number matches the rows the tab lists.
 
@@ -135,6 +135,12 @@ entity.bb_ticket.canonical:
   route_name: entity.bb_ticket.canonical
   base_route: entity.bb_ticket.canonical
   weight: 0
+
+view.ticket_testing.testing:
+  title: 'Testing'
+  route_name: view.ticket_testing.testing
+  base_route: entity.bb_ticket.canonical
+  weight: 1
 
 view.ticket_comments.comments:
   title: 'Comments'
@@ -145,7 +151,7 @@ view.ticket_comments.comments:
     entity_type: bb_comment
     conditions:
       status: 1
-  weight: 1
+  weight: 2
 
 view.ticket_runs.runs:
   title: 'Runs'
@@ -154,7 +160,7 @@ view.ticket_runs.runs:
   class: Drupal\bb_core\Plugin\Menu\BbTicketCountTask
   bb_count:
     entity_type: bb_run
-  weight: 2
+  weight: 3
 
 # --- Run: Overview ---
 # One product tab. Edit and delete stay on the un-nested workspace paths.

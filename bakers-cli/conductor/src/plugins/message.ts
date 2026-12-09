@@ -50,12 +50,19 @@ export interface InboxBinding {
   args?: Record<string, unknown>;
 }
 
+/** An extension point an addon shows in; unknown names are ignored by the server. */
+export interface AddonSlotEntry {
+  slot: string;
+  weight?: number;
+}
+
 /** An addon preset's `inbox` export. Each message has a handler or a binding. */
 export interface InboxMessages {
   contract: 2;
   label?: string;
   /** Inline SVG markup, at most 8192 characters; shown as an image only. */
   icon?: string;
+  slots?: AddonSlotEntry[];
   messages: Record<string, MessageDefinition>;
   /** Lazy: imported only when the conductor loads the addon. */
   handlers?: (
@@ -79,6 +86,7 @@ export interface LoadedInbox {
   version: string;
   label: string | undefined;
   icon?: string;
+  slots?: AddonSlotEntry[];
   messages: Record<string, MessageDefinition>;
   handlers: Record<string, InboxMessageHandler>;
   bindings: Record<string, InboxBinding>;
@@ -103,6 +111,16 @@ export async function loadInbox(
     const valid = validateMessageDefinition(def);
     if (!valid.ok) throw fail(`messages.${key}: ${valid.errors.join('; ')}`);
   }
+  const slots = found.inbox.slots?.map((s, i) => {
+    if (typeof s?.slot !== 'string' || s.slot === '')
+      throw fail(`slots.${i}: slot must be a non-empty string`);
+    if (s.weight !== undefined && !Number.isInteger(s.weight))
+      throw fail(`slots.${i}: weight must be an integer`);
+    return {
+      slot: s.slot,
+      ...(s.weight !== undefined ? { weight: s.weight } : {}),
+    };
+  });
   const handlers = (await found.inbox.handlers?.(options)) ?? {};
   const bindings = found.inbox.bindings ?? {};
   const declared = Object.keys(found.inbox.messages);
@@ -129,6 +147,7 @@ export async function loadInbox(
     version: found.version,
     label: found.inbox.label,
     ...(found.inbox.icon !== undefined ? { icon: found.inbox.icon } : {}),
+    ...(slots ? { slots } : {}),
     messages: found.inbox.messages,
     handlers,
     bindings,

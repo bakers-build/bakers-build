@@ -1092,12 +1092,15 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $sources = $inspector['source']['component']['slots']['rows']['sources'];
     self::assertSame(
       [
-        'zone_reviews', 'ticket_properties', 'ticket_property_group_code',
-        'ticket_billing_group',
+        'zone_reviews', 'ticket_addons_card', 'ticket_properties',
+        'ticket_property_group_code', 'ticket_billing_group',
       ],
       array_column($sources, 'node_id'),
-      'The Reviews block, the editable Properties, Links and Relations, then the read-only blocks.',
+      'The Reviews block, the add-on card, the editable Properties, Links and Relations, then the read-only blocks.',
     );
+    $card = $sources[array_search('ticket_addons_card', array_column($sources, 'node_id'), TRUE)];
+    self::assertSame('bb_ticket_addons', $card['source_id']);
+    self::assertSame(['entity' => 'entity'], $card['source']['context_mapping']);
     self::assertTrue($inspector['source']['component']['props']['surface']['source']['value'], 'The rail is a surface.');
     self::assertSame(
       ['property'],
@@ -1542,7 +1545,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The screen leads its tab row with Overview, then Comments and Runs.
+   * The screen leads its tab row with Overview, then Testing, Comments, Runs.
    *
    * Measured on the render path rather than on the handler list: the row is
    * drawn by `local_tasks_block` from whatever the local-task manager answers
@@ -1552,11 +1555,12 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertSame(
       [
         'entity.bb_ticket.canonical',
+        'view.ticket_testing.testing',
         'view.ticket_comments.comments',
         'view.ticket_runs.runs',
       ],
       $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]),
-      'The ticket screen leads with Overview, then Comments and Runs.',
+      'The ticket screen leads with Overview, then Testing, Comments and Runs.',
     );
   }
 
@@ -2505,6 +2509,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       // Runs and documents are these views.
       'views.view.ticket_runs' => $recipe,
       'views.view.ticket_comments' => $recipe,
+      'views.view.ticket_testing' => $recipe,
       // Sub-tickets and deployments are the ticket_relations view.
       'core.entity_view_mode.bb_ticket.list_item_compact' => $module . '/config/optional',
       'core.entity_view_display.bb_ticket.bb_ticket.list_item_compact' => $recipe,

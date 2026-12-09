@@ -345,6 +345,22 @@ final class AddonResourceTest extends KernelTestBase {
   }
 
   /**
+   * The read model lists declared slots with weights, first duplicate wins.
+   */
+  public function testReadModelCarriesSlots(): void {
+    $definition = self::portsDefinition();
+    $definition['slots'] = [
+      ['slot' => 'TICKET_TESTING_SIDEBAR'],
+      ['slot' => 'TICKET_TESTING_SIDEBAR', 'weight' => 9],
+    ];
+    $this->registerAddons($this->conductor, [$definition]);
+    self::assertSame(
+      [['slot' => 'TICKET_TESTING_SIDEBAR', 'weight' => 0]],
+      $this->readModel($this->guest)['addons'][0]['slots'],
+    );
+  }
+
+  /**
    * Addon rows are not readable through generic entity access.
    *
    * Rows are per definition and so per tenant; product readers check ticket

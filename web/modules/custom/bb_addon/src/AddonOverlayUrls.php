@@ -14,10 +14,35 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 final class AddonOverlayUrls {
 
   /**
+   * The query value that renders the dialog copy of the card.
+   */
+  public const DIALOG = 'dialog';
+
+  /**
    * The overlay of one addon (or the first) as a plain page.
    */
   public static function overlay(BbTicketInterface $ticket, string $addon = ''): Url {
     return Url::fromRoute('bb_addon.overlay', $ticket->toUrl()->getRouteParameters() + ['addon_name' => $addon]);
+  }
+
+  /**
+   * The overlay for the dialog copy of the card.
+   *
+   * `placement=dialog` makes its tabs, poll and sends reach the dialog card,
+   * never the inline one below Reviews.
+   */
+  public static function dialogOverlay(BbTicketInterface $ticket, string $addon = ''): Url {
+    return self::slotOverlay($ticket, self::DIALOG, $addon);
+  }
+
+  /**
+   * The overlay for the card of one slot (or `dialog`).
+   *
+   * The Overview card keeps today's URL without `placement`.
+   */
+  public static function slotOverlay(BbTicketInterface $ticket, string $slot, string $addon = ''): Url {
+    $url = self::overlay($ticket, $addon);
+    return $slot === AddonSlots::OVERVIEW_SIDEBAR ? $url : $url->setOption('query', ['placement' => $slot]);
   }
 
   /**
@@ -27,7 +52,8 @@ final class AddonOverlayUrls {
    *   The `data-hx-*` attributes.
    */
   public static function dialogAttributes(BbTicketInterface $ticket): array {
-    $url = self::overlay($ticket)->setOption('query', ['_wrapper_format' => 'island_dialog']);
+    $url = self::dialogOverlay($ticket);
+    $url->setOption('query', $url->getOption('query') + ['_wrapper_format' => 'island_dialog']);
     $attributes = (new Htmx())->get($url)->target('#bakers-overlay')->select('dialog')->swap('innerHTML')
       ->getAttributes()->toArray();
     return array_map('strval', $attributes);
@@ -46,9 +72,9 @@ final class AddonOverlayUrls {
    * @return array<string, string>
    *   The `data-hx-*` attributes.
    */
-  public static function cardAttributes(BbTicketInterface $ticket, string $addon, string $cardId): array {
+  public static function cardAttributes(Url $url, string $cardId): array {
     $selector = '#' . $cardId;
-    $attributes = (new Htmx())->get(self::overlay($ticket, $addon))
+    $attributes = (new Htmx())->get($url)
       ->onlyMainContent()->select($selector)->target($selector)->swap('outerHTML')
       ->getAttributes()->toArray();
     return array_map('strval', $attributes);

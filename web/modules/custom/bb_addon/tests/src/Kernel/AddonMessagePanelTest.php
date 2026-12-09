@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_addon\Kernel;
 
+use Drupal\Component\Utility\Html;
 use Drupal\Core\Access\AccessException;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\bb_addon\AddonSlots;
 use Drupal\bb_addon\Controller\TicketAddonsController;
 use Drupal\bb_addon\Plugin\Island\AddonPanelIsland;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_inbox\Entity\BbInboxMessageInterface;
 use Drupal\bb_inbox\Resource\InboxPendingResource;
 use Drupal\jsonapi\JsonApiResource\ResourceObject;
+use Drupal\ui_patterns\SourcePluginBase;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_inbox\Kernel\InboxWorldTrait;
 use PHPUnit\Framework\Attributes\Group;
@@ -63,6 +66,7 @@ final class AddonMessagePanelTest extends KernelTestBase {
       'version' => '1.0.0',
       'contract' => 2,
       'label' => 'Demo',
+      'slots' => [['slot' => AddonSlots::OVERVIEW_SIDEBAR]],
       'messages' => [
         'tunnel' => ['label' => 'Share tunnels', 'access' => 'view'],
       ],
@@ -147,6 +151,7 @@ final class AddonMessagePanelTest extends KernelTestBase {
       'version' => '1.0.0',
       'contract' => 2,
       'label' => 'Links',
+      'slots' => [['slot' => AddonSlots::OVERVIEW_SIDEBAR]],
       'messages' => [
         'login' => [
           'label' => 'Log in to the preview',
@@ -168,6 +173,151 @@ final class AddonMessagePanelTest extends KernelTestBase {
   }
 
   /**
+   * The dialog copy gets its own ids, so it never swaps the inline card.
+   *
+   * The inline card stays on the ticket page while More → Addons opens a
+   * second copy; tab switches, the poll and sends must reach only the copy
+   * they were built in, and no element id may exist twice.
+   */
+  public function testDialogCardUsesItsOwnIds(): void {
+    $this->storeLinksAddon();
+    $inline = new Crawler($this->renderCard('links', FALSE));
+    $dialog = new Crawler($this->renderCard('links', TRUE));
+
+    self::assertCount(1, $dialog->filter('#bakers-addons-card-dialog'));
+    $tabs = $dialog->filter('[data-hx-target]')->reduce(static fn (Crawler $tab): bool => $tab->attr('data-hx-get') !== NULL);
+    self::assertGreaterThan(0, $tabs->count());
+    foreach ($tabs as $tab) {
+      self::assertInstanceOf(\DOMElement::class, $tab);
+      self::assertSame('#bakers-addons-card-dialog', $tab->getAttribute('data-hx-target'));
+      self::assertSame('#bakers-addons-card-dialog', $tab->getAttribute('data-hx-select'));
+      self::assertStringContainsString('placement=dialog', $tab->getAttribute('data-hx-get'));
+    }
+    self::assertStringContainsString('placement=dialog', (string) $dialog->filter('form')->attr('data-hx-post'));
+    $ids = static fn (Crawler $page): array => $page->filter('[id]')->each(static fn (Crawler $node): string => (string) $node->attr('id'));
+    self::assertSame([], array_intersect($ids($inline), $ids($dialog)), 'No element id exists in both copies.');
+
+    $this->container->get('current_user')->setAccount($this->guest);
+    $this->panelIsland()->applyAction('send', $this->sendParameters('demo', 'tunnel'));
+    $poll = (new Crawler($this->renderCard('demo', TRUE)))->filter('[data-hx-trigger="every 3s"]');
+    self::assertCount(1, $poll);
+    self::assertStringContainsString('placement=dialog', (string) $poll->attr('data-hx-get'));
+    self::assertSame('#island-ticket_addons-addon_panel_dialog', $poll->attr('data-hx-target'));
+  }
+
+  /**
+   * The inline card keeps today's ids and URLs.
+   */
+  public function testInlineCardKeepsTodaysIds(): void {
+    $this->storeLinksAddon();
+    $html = $this->renderCard('links', FALSE);
+    $page = new Crawler($html);
+    self::assertCount(1, $page->filter('#bakers-addons-card'));
+    self::assertCount(1, $page->filter('#island-ticket_addons-addon_panel'));
+    self::assertStringNotContainsString('placement', $html);
+  }
+
+  /**
+   * An addon without slots shows only in the More → Addons dialog.
+   */
+  public function testAddonWithoutSlotsOnlyInDialog(): void {
+    $this->storeAddon([
+      'name' => 'loose',
+      'version' => '1.0.0',
+      'contract' => 2,
+      'label' => 'Loose',
+      'messages' => ['ping' => ['label' => 'Ping loose', 'access' => 'view']],
+    ], [$this->conductor]);
+
+    $overview = new Crawler($this->renderSource(AddonSlots::OVERVIEW_SIDEBAR));
+    self::assertCount(1, $overview->filter('#bakers-addons-card'));
+    self::assertStringNotContainsString('Loose', $overview->text());
+    self::assertSame('', trim($this->renderSource(AddonSlots::TESTING_SIDEBAR)));
+
+    $dialog = new Crawler($this->renderCard('demo', TRUE));
+    self::assertContains('Loose', $this->tabLabels($dialog, 'bakers-addons-card-dialog'));
+  }
+
+  /**
+   * Within a slot, tabs follow weight, then label case-insensitively.
+   */
+  public function testSlotOrdersByWeightThenLabel(): void {
+    foreach (['b' => [0, 'Beta'], 'a' => [0, 'alpha'], 'z' => [-1, 'Zed']] as $name => [$weight, $label]) {
+      $this->storeTestingAddon($name, $label, $weight);
+    }
+    $page = new Crawler($this->renderPlacement('', AddonSlots::TESTING_SIDEBAR));
+    self::assertSame(['Zed', 'alpha', 'Beta'], $this->tabLabels($page, 'bakers-addons-card-testing'));
+  }
+
+  /**
+   * The Testing card has its own ids, so it never swaps the Overview card.
+   */
+  public function testSlotCardsUseTheirOwnIds(): void {
+    $this->storeTestingAddon('notes', 'Notes', 0);
+    $this->storeTestingAddon('more', 'More', 0);
+    $testing = new Crawler($this->renderPlacement('notes', AddonSlots::TESTING_SIDEBAR));
+    $overview = new Crawler($this->renderCard('demo', FALSE));
+
+    self::assertCount(1, $testing->filter('#bakers-addons-card-testing'));
+    self::assertCount(1, $testing->filter('#island-ticket_addons-addon_panel_testing'));
+    $tabs = $testing->filter('a[data-hx-get][data-hx-target]');
+    self::assertCount(2, $tabs);
+    foreach ($tabs as $tab) {
+      self::assertInstanceOf(\DOMElement::class, $tab);
+      self::assertSame('#bakers-addons-card-testing', $tab->getAttribute('data-hx-target'));
+      self::assertSame('#bakers-addons-card-testing', $tab->getAttribute('data-hx-select'));
+      self::assertStringContainsString('placement=TICKET_TESTING_SIDEBAR', $tab->getAttribute('data-hx-get'));
+    }
+    self::assertCount(1, $overview->filter('#bakers-addons-card'));
+    $ids = static fn (Crawler $page): array => $page->filter('[id]')->each(static fn (Crawler $node): string => (string) $node->attr('id'));
+    self::assertSame([], array_intersect($ids($overview), $ids($testing)), 'No element id exists in both cards.');
+
+    $this->container->get('current_user')->setAccount($this->guest);
+    $this->panelIsland()->applyAction('send', $this->sendParameters('notes', 'ping'));
+    $poll = (new Crawler($this->renderPlacement('notes', AddonSlots::TESTING_SIDEBAR)))->filter('[data-hx-trigger="every 3s"]');
+    self::assertCount(1, $poll);
+    self::assertStringContainsString('placement=TICKET_TESTING_SIDEBAR', (string) $poll->attr('data-hx-get'));
+    self::assertSame('#island-ticket_addons-addon_panel_testing', $poll->attr('data-hx-target'));
+
+    // An unknown placement falls back to the Overview card.
+    self::assertCount(1, (new Crawler($this->renderPlacement('demo', 'NOT_A_SLOT')))->filter('#bakers-addons-card'));
+  }
+
+  /**
+   * An addon declaring both slots, as Ports does, renders in both cards.
+   */
+  public function testOneAddonInTwoSlots(): void {
+    $this->storeAddon([
+      'slots' => [['slot' => AddonSlots::OVERVIEW_SIDEBAR], ['slot' => AddonSlots::TESTING_SIDEBAR]],
+    ] + self::portsDefinition(), [$this->conductor]);
+    self::assertContains('Ports', $this->tabLabels(new Crawler($this->renderSource(AddonSlots::OVERVIEW_SIDEBAR)), 'bakers-addons-card'));
+    $testing = new Crawler($this->renderSource(AddonSlots::TESTING_SIDEBAR));
+    self::assertCount(1, $testing->filter('#bakers-addons-card-testing'));
+    self::assertCount(1, $testing->filter('[value="Share"]'));
+  }
+
+  /**
+   * A send from a card without tabs rebuilds the addon that card shows.
+   *
+   * The action posts to the ticket page, which names no addon; an addon in
+   * no slot that sorts first by name must not take the panel over.
+   */
+  public function testActionWithoutAddonNameKeepsTheSlotsFirstAddon(): void {
+    $this->storeAddon([
+      'name' => 'aaa',
+      'version' => '1.0.0',
+      'contract' => 2,
+      'label' => 'Aaa',
+      'messages' => ['ping' => ['label' => 'Ping', 'access' => 'view']],
+    ], [$this->conductor]);
+    $this->container->get('request_stack')->push(Request::create('/', 'GET', ['ticket' => $this->ticket->uuid()]));
+    $host = $this->container->get('bb_addon.island_host');
+    self::assertSame('demo', $host->getIslandData('addon_panel')['addon']->name());
+    self::assertSame('aaa', $host->getIslandData('addon_panel_dialog')['addon']->name());
+    $this->container->get('request_stack')->pop();
+  }
+
+  /**
    * An `update` message is not offered to, and refused for, a view-only guest.
    *
    * Replaces the deleted AddonOverlayTest's guest-vs-Reap coverage for
@@ -181,6 +331,7 @@ final class AddonMessagePanelTest extends KernelTestBase {
       'version' => '1.0.0',
       'contract' => 2,
       'label' => 'Gate',
+      'slots' => [['slot' => AddonSlots::OVERVIEW_SIDEBAR]],
       'messages' => ['reap' => ['label' => 'Reap tunnels', 'access' => 'update']],
     ], [$this->conductor]);
     $anonymous = new AnonymousUserSession();
@@ -299,6 +450,93 @@ final class AddonMessagePanelTest extends KernelTestBase {
     $this->container->get('current_user')->setAccount($account);
     $build = TicketAddonsController::create($this->container)->overlay($this->reloadTicket(), $addon);
     return (string) $this->container->get('renderer')->renderInIsolation($build);
+  }
+
+  /**
+   * Stores a second addon whose message takes input, so it renders a form.
+   */
+  private function storeLinksAddon(): void {
+    $this->storeAddon([
+      'name' => 'links',
+      'version' => '1.0.0',
+      'contract' => 2,
+      'label' => 'Links',
+      'slots' => [['slot' => AddonSlots::OVERVIEW_SIDEBAR]],
+      'messages' => [
+        'login' => [
+          'label' => 'Log in to the preview',
+          'access' => 'view',
+          'input' => ['type' => 'object', 'properties' => ['user' => ['type' => 'string', 'enum' => ['lead']]]],
+        ],
+      ],
+    ], [$this->conductor]);
+  }
+
+  /**
+   * Renders the card as its own htmx request, inline or for the dialog.
+   */
+  private function renderCard(string $addon, bool $dialog): string {
+    return $this->renderPlacement($addon, $dialog ? 'dialog' : NULL);
+  }
+
+  /**
+   * Renders the card as its own htmx request for a placement, none for today's.
+   */
+  private function renderPlacement(string $addon, ?string $placement): string {
+    $request = Request::create('/bakers/ticket/bb-1/addons/' . $addon, 'GET', [
+      '_wrapper_format' => 'drupal_htmx',
+      'ajax_page_state' => ['theme' => 'bb_theme'],
+    ] + ($placement === NULL ? [] : ['placement' => $placement]));
+    $request->setSession(new Session(new MockArraySessionStorage()));
+    $this->container->get('request_stack')->push($request);
+    // Each copy is its own page request; ids must not be deduplicated across.
+    Html::resetSeenIds();
+    try {
+      return $this->renderOverlay($this->guest, $addon);
+    }
+    finally {
+      $this->container->get('request_stack')->pop();
+    }
+  }
+
+  /**
+   * Renders the ticket addons source for one slot, as the ticket page does.
+   */
+  private function renderSource(string $slot): string {
+    $this->container->get('current_user')->setAccount($this->guest);
+    $schema = $this->container->get('plugin.manager.ui_patterns_prop_type')->getDefinition('slot')['schema'];
+    $source = $this->container->get('plugin.manager.ui_patterns_source')
+      ->createInstance('bb_ticket_addons', SourcePluginBase::buildConfiguration('slot', $schema, ['source' => ['slot' => $slot]], []));
+    self::assertInstanceOf(SourcePluginBase::class, $source);
+    $source->setContextValue('entity', $this->reloadTicket());
+    $build = $source->getPropValue();
+    self::assertIsArray($build);
+    Html::resetSeenIds();
+    return (string) $this->container->get('renderer')->renderInIsolation($build);
+  }
+
+  /**
+   * Stores a parameterless addon in the Testing slot.
+   */
+  private function storeTestingAddon(string $name, string $label, int $weight): void {
+    $this->storeAddon([
+      'name' => $name,
+      'version' => '1.0.0',
+      'contract' => 2,
+      'label' => $label,
+      'slots' => [['slot' => AddonSlots::TESTING_SIDEBAR, 'weight' => $weight]],
+      'messages' => ['ping' => ['label' => 'Ping ' . $label, 'access' => 'view']],
+    ], [$this->conductor]);
+  }
+
+  /**
+   * The tab labels of the card with the given id, in order.
+   *
+   * @return array<string>
+   *   The labels.
+   */
+  private function tabLabels(Crawler $page, string $cardId): array {
+    return $page->filter('a[data-hx-target="#' . $cardId . '"]')->each(static fn (Crawler $tab): string => trim($tab->text()));
   }
 
   /**

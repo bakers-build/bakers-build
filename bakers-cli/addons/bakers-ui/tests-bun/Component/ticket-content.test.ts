@@ -200,6 +200,8 @@ describe('TicketContent', () => {
       label: 'Ports',
       messages: [message],
       latest,
+      // In the Overview slot: an add-on there with no answer still draws its card.
+      slots: [{ slot: 'TICKET_OVERVIEW_SIDEBAR', weight: 0 }],
     });
     const paintWith = (preview: TicketAddons) =>
       paint(

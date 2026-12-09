@@ -26,6 +26,10 @@ export const commands: BbPreset['commands'] = (acc) => [
 export const inbox: Preset['inbox'] = {
   contract: 2,
   label: 'Ports',
+  slots: [
+    { slot: 'TICKET_OVERVIEW_SIDEBAR' },
+    { slot: 'TICKET_TESTING_SIDEBAR' },
+  ],
   messages: {
     tunnel: { label: 'Share tunnels', access: 'view' },
   },

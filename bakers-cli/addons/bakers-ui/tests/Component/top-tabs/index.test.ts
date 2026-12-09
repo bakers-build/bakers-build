@@ -9,7 +9,7 @@ const routes = buildRoutes();
 it.each([
   ['root', 'projects', ' My work   [Projects]   Machines '],
   ['project', 'tickets', ' Overview   [Tickets]   Runs    Runners '],
-  ['ticket', 'runs', ' Overview   [Runs]'],
+  ['ticket', 'runs', ' Overview    Testing   [Runs]'],
 ])('renders the registered %s bar and its clickable parts', (level, tab, expected) => {
   const location = { level, tab, tabs: routes.tabs(level) };
   expect(tabBarFor(location)).toBe(expected);
