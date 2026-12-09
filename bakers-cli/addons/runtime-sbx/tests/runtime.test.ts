@@ -299,15 +299,20 @@ it('hands the run clone the sandbox remote and lets the sandbox fetch the ticket
   expect(() =>
     git(daemon, 'rev-parse', '--verify', '-q', 'refs/bakers/sync/head'),
   ).toThrow();
-  // The parent offers the tip; the sandbox fetches it from its read-only origin.
+  // The parent offers the tip; the sandbox fetches it from the parent's read-only mount,
+  // never from origin, which inside is the forge and unreachable.
   expect(git(parent, 'rev-parse', `refs/bakers/sync/${name}`)).toBe(
     record?.expected,
   );
+  expect(record?.syncSource).toBe('/run/sandbox/source');
   const sync = sbx('exec')[0]?.args as string[];
   expect(sync.join(' ')).toContain(
-    'fetch -q --no-tags origin "+$4:refs/bakers/sync/head"',
+    'fetch -q --no-tags "$5" "+$4:refs/bakers/sync/head"',
   );
-  expect(sync.at(-1)).toBe(`refs/bakers/sync/${name}`);
+  expect(sync.slice(-2)).toEqual([
+    `refs/bakers/sync/${name}`,
+    '/run/sandbox/source',
+  ]);
   await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
   expect(() =>
     git(parent, 'rev-parse', '--verify', '-q', `refs/bakers/sync/${name}`),

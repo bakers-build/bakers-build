@@ -68,6 +68,8 @@ interface TicketState {
 
 // The gateway URL inside a `--static-mcp` sandbox (`MCP_GATEWAY_URL`, confirmed with sbx 0.51).
 const GATEWAY_URL = 'http://mcp-gateway.docker.internal/mcp';
+/** Where sbx mounts the parent repository read-only inside; the clone's `origin` stays the forge. */
+const SOURCE = '/run/sandbox/source';
 /**
  * The sbx workload each agent harness runs as; sbx picks it once, at `sbx create`.
  * unverified (sbx 0.51): the `codex` workload name, taken from `sbx run codex`.
@@ -184,7 +186,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     const checkout = dirname(clone.parentGitDir);
     mkdirSync(join(ticketDir(name), 'runs'), { recursive: true, mode: 0o700 });
     deps.logger.info({ sandbox: name }, 'creating the ticket sandbox');
-    // sbx 0.51: extra workspaces mount at their host path, `:ro` read-only; the clone inside sits at the host path, its origin is the parent.
+    // sbx 0.51: extra workspaces mount at their host path, `:ro` read-only; the clone inside sits at the host path, its origin is the parent's forge remote.
     await sbx([
       'create',
       '--clone',
@@ -239,9 +241,10 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       ...record,
       sandboxRemote: state.remote,
       sandboxSyncRef: syncRef(state.name),
+      syncSource: SOURCE,
     };
     saveRunClone(synced);
-    // The `--clone` daemon refuses pushes: the sandbox fetches the tip from its read-only origin, the parent.
+    // The `--clone` daemon refuses pushes: the sandbox fetches the tip from the parent's read-only mount.
     execFileSync(
       'git',
       [
@@ -260,7 +263,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       '-c',
       [
         'set -e',
-        'git -C "$3" fetch -q --no-tags origin "+$4:refs/bakers/sync/head"',
+        'git -C "$3" fetch -q --no-tags "$5" "+$4:refs/bakers/sync/head"',
         'if git -C "$3" worktree list --porcelain | grep -qxF "worktree $1"; then',
         '  git -C "$1" checkout -q -f -B "$2" refs/bakers/sync/head && git -C "$1" clean -ffdq',
         'else',
@@ -272,6 +275,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       record.branch,
       state.checkout,
       syncRef(state.name),
+      SOURCE,
     ]);
   };
 
