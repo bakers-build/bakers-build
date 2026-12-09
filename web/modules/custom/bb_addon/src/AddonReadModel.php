@@ -68,6 +68,11 @@ final class AddonReadModel {
       'version' => $addon->version(),
       'contract' => $addon->contract(),
       'label' => $addon->label(),
+      'slots' => array_map(
+        static fn (string $slot, int $weight): array => ['slot' => $slot, 'weight' => $weight],
+        array_keys(AddonSlots::declared($definition)),
+        AddonSlots::declared($definition),
+      ),
       'messages' => $messages,
       'latest' => $message === NULL ? NULL : [
         'id' => (string) $message->uuid(),
