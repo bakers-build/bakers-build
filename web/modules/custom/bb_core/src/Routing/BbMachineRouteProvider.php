@@ -31,6 +31,7 @@ final class BbMachineRouteProvider extends AdminHtmlRouteProvider {
     'bb_core.bb_machine.settings' => "Change this machine's settings.",
     'entity.bb_machine.restart_form' => 'Restart the runs on this machine.',
     'entity.bb_machine.delete_form' => 'Confirm the deletion of this machine.',
+    'entity.bb_machine.disable_form' => 'Stop every runner of this machine taking work.',
   ];
 
   /**
@@ -57,6 +58,7 @@ final class BbMachineRouteProvider extends AdminHtmlRouteProvider {
       // Core titles the route's first entity, which here is the account.
       $delete->setDefault('_title_callback', BbContentEntityDeleteForm::class . '::title');
       $this->pinOwner($delete);
+      $this->cookieOnly($delete);
     }
     $retired = new Route('/user/{user}/machine/{bb_machine}/edit');
     $retired->setOption('parameters', ['bb_machine' => ['type' => 'entity:bb_machine']]);
@@ -76,6 +78,14 @@ final class BbMachineRouteProvider extends AdminHtmlRouteProvider {
     $restart->setOption('parameters', ['bb_machine' => ['type' => 'entity:bb_machine']]);
     $this->pinOwner($restart);
     $collection->add('entity.bb_machine.restart_form', $restart);
+    // Disable stops every runner; the owner's update, beside Delete.
+    $disable = new Route('/user/{user}/machine/{bb_machine}/disable', [
+      '_entity_form' => 'bb_machine.disable',
+    ], ['_entity_access' => 'bb_machine.update']);
+    $disable->setOption('parameters', ['bb_machine' => ['type' => 'entity:bb_machine']]);
+    $this->pinOwner($disable);
+    $this->cookieOnly($disable);
+    $collection->add('entity.bb_machine.disable_form', $disable);
     foreach (self::DESCRIPTIONS as $name => $description) {
       $collection->get($name)?->setDefault('_description', $description);
     }
@@ -111,6 +121,16 @@ final class BbMachineRouteProvider extends AdminHtmlRouteProvider {
     unset($defaults['_title'], $defaults['_title_callback_arguments']);
     $route->setDefaults($defaults);
     $this->pinOwner($route);
+  }
+
+  /**
+   * Accepts a browser session only.
+   *
+   * The OAuth2 provider of simple_oauth is global, so a route without `_auth`
+   * would accept an owner's bearer token.
+   */
+  private function cookieOnly(Route $route): void {
+    $route->setOption('_auth', ['cookie']);
   }
 
   /**

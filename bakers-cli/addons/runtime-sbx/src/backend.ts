@@ -32,6 +32,10 @@ export interface SbxOptions {
   cpus?: number;
   /** `sbx create -t`: the template image; it brings what the project needs inside. */
   image?: string;
+  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference). */
+  kits?: string[];
+  /** `sbx create --kit-arg name=value`, one per entry. */
+  kitArgs?: Record<string, string>;
   /** Run clones borrow the parent's objects (`git clone --shared`). */
   shared?: boolean;
 }
@@ -174,6 +178,11 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       ...(options.memory ? ['-m', options.memory] : []),
       ...(options.cpus ? ['--cpus', String(options.cpus)] : []),
       ...(options.image ? ['-t', options.image] : []),
+      ...(options.kits ?? []).flatMap((kit) => ['--kit', kit]),
+      ...Object.entries(options.kitArgs ?? {}).flatMap(([n, v]) => [
+        '--kit-arg',
+        `${n}=${v}`,
+      ]),
       'claude',
       checkout,
       ...mounts,

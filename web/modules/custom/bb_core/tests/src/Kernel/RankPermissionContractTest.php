@@ -198,7 +198,7 @@ final class RankPermissionContractTest extends KernelTestBase {
   }
 
   /**
-   * Workspace contributor and lead grant own-machine update; nobody gets any.
+   * Contributor and lead grant own-machine update and delete; nobody gets any.
    */
   public function testWorkspaceRanksGrantOwnMachineUpdate(): void {
     $ranks = $this->shippedRanks();
@@ -207,26 +207,30 @@ final class RankPermissionContractTest extends KernelTestBase {
       'bb_workspace-bb_workspace-lead',
     ];
     foreach ($own_machine_ranks as $id) {
-      self::assertContains(
-        'update own bb_machine',
-        $ranks[$id]['permissions'] ?? [],
-        $id . ' must grant update own bb_machine',
-      );
-      self::assertNotContains(
-        'update any bb_machine',
-        $ranks[$id]['permissions'] ?? [],
-        $id . ' must not grant update any bb_machine',
-      );
+      foreach (['update', 'delete'] as $op) {
+        self::assertContains(
+          "$op own bb_machine",
+          $ranks[$id]['permissions'] ?? [],
+          "$id must grant $op own bb_machine",
+        );
+        self::assertNotContains(
+          "$op any bb_machine",
+          $ranks[$id]['permissions'] ?? [],
+          "$id must not grant $op any bb_machine",
+        );
+      }
     }
     foreach ($ranks as $id => $rank) {
       if (in_array($id, $own_machine_ranks, TRUE)) {
         continue;
       }
-      self::assertNotContains(
-        'update own bb_machine',
-        $rank['permissions'] ?? [],
-        $id . ' must not grant update own bb_machine',
-      );
+      foreach (['update', 'delete'] as $op) {
+        self::assertNotContains(
+          "$op own bb_machine",
+          $rank['permissions'] ?? [],
+          "$id must not grant $op own bb_machine",
+        );
+      }
     }
   }
 

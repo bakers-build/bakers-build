@@ -17,7 +17,7 @@ use Drupal\bb_core\Entity\BbMachineInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Gates machine view and update on the owning account, not a workspace rank.
+ * Gates machine view, update and delete on the owning account, not a rank.
  *
  * `view bb_machine` is still an OG listing permission (the Views page).
  * Layer A unions that grant into `hasPermission()`, so the stock entity
@@ -56,7 +56,7 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
    * {@inheritdoc}
    */
   protected function checkAccess(EntityInterface $entity, $operation, AccountInterface $account): AccessResultInterface {
-    if (!in_array($operation, ['view', 'update'], TRUE)) {
+    if (!in_array($operation, ['view', 'update', 'delete'], TRUE)) {
       return parent::checkAccess($entity, $operation, $account);
     }
 
@@ -85,7 +85,7 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
   }
 
   /**
-   * Owner view is by account; owner update also needs the own-machine grant.
+   * Owner view is by account; update and delete need the own-machine grant.
    *
    * A user-bound token without `update own bb_machine` must 403, while a
    * cookie session whose rank carries that permission may edit.
@@ -102,7 +102,7 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
         ->cachePerUser()
         ->addCacheableDependency($entity);
     }
-    if ($operation === 'update' && $account->hasPermission('update own bb_machine')) {
+    if (in_array($operation, ['update', 'delete'], TRUE) && $account->hasPermission($operation . ' own bb_machine')) {
       return AccessResult::allowed()
         ->cachePerUser()
         ->cachePerPermissions()
