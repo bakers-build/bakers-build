@@ -96,7 +96,10 @@ final class AddonsIslandHost implements IslandContextProviderInterface {
     $addons = $this->repository->forTicket($ticket);
     $name = (string) ($this->routeMatch->getParameter('addon_name')
       ?: $this->requestStack->getCurrentRequest()?->query->get('addon', ''));
-    $addon = $addons[$name] ?? ($name === '' ? reset($addons) : NULL);
+    // Without a name (a send from a card without tabs), the card's first addon.
+    $placement = array_search($island_id, self::PLACEMENTS, TRUE);
+    $shown = in_array($placement, AddonSlots::ALL, TRUE) ? AddonSlots::inSlot($addons, $placement) : $addons;
+    $addon = $addons[$name] ?? ($name === '' ? reset($shown) : NULL);
     return $addon ? ['ticket' => $ticket, 'addon' => $addon] : [];
   }
 

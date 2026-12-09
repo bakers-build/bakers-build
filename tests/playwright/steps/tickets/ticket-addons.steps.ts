@@ -108,7 +108,8 @@ async function createTicket(page: Page, definition?: (typeof DEFINITIONS)[string
           // one (slots added) is a new row; the conductor leaves the older rows.
           `$s = $etm->getStorage("bb_addon"); $a = NULL; foreach ($s->loadByProperties(["workspace_id" => $ws->id(), "name" => "${definition?.name}", "version" => "${VERSION}"]) as $o) { if ($o->get("fingerprint")->value === \\Drupal\\bb_addon\\Entity\\BbAddon::fingerprintOf($def)) { $a = $o; } elseif ($o->runsOn($c)) { $o->removeConductor($c)->save(); } }`,
           'if (!$a) { $a = $s->create(["workspace_id" => $ws->id(), "name" => "' + definition?.name + '", "version" => "' + VERSION + '", "contract" => 2, "definition" => $def]); }',
-          '$a->addConductor($c)->save();',
+          // Another feature's worker may store the same row first (unique key): use that one.
+          'try { $a->addConductor($c)->save(); } catch (\\Exception $e) { $a = current($s->loadByProperties(["workspace_id" => $ws->id(), "name" => "' + definition?.name + '", "version" => "' + VERSION + '", "fingerprint" => \\Drupal\\bb_addon\\Entity\\BbAddon::fingerprintOf($def)])); $a->addConductor($c)->save(); }',
         ].join(' ')
       : '',
     'print $t->uuid() . "|" . $t->toUrl()->toString() . "|" . ($c ? $c->id() : "");',
@@ -221,7 +222,10 @@ When("I open the ticket's Addons", async ({ page }) => {
 });
 
 When('I open the {string} tab of the addons card', async ({ page }, name: string) => {
-  await card(page).getByRole('link', { name, exact: true }).click();
+  // A card of one addon draws no tab row: it already shows that addon.
+  const tab = card(page).getByRole('link', { name, exact: true });
+  if ((await tab.count()) === 0) return;
+  await tab.click();
   // The card is swapped whole; the new panel marks its tab as the current one.
   await expect(card(page).getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
 });

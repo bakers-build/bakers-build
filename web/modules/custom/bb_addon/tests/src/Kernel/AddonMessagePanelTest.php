@@ -297,6 +297,27 @@ final class AddonMessagePanelTest extends KernelTestBase {
   }
 
   /**
+   * A send from a card without tabs rebuilds the addon that card shows.
+   *
+   * The action posts to the ticket page, which names no addon; an addon in
+   * no slot that sorts first by name must not take the panel over.
+   */
+  public function testActionWithoutAddonNameKeepsTheSlotsFirstAddon(): void {
+    $this->storeAddon([
+      'name' => 'aaa',
+      'version' => '1.0.0',
+      'contract' => 2,
+      'label' => 'Aaa',
+      'messages' => ['ping' => ['label' => 'Ping', 'access' => 'view']],
+    ], [$this->conductor]);
+    $this->container->get('request_stack')->push(Request::create('/', 'GET', ['ticket' => $this->ticket->uuid()]));
+    $host = $this->container->get('bb_addon.island_host');
+    self::assertSame('demo', $host->getIslandData('addon_panel')['addon']->name());
+    self::assertSame('aaa', $host->getIslandData('addon_panel_dialog')['addon']->name());
+    $this->container->get('request_stack')->pop();
+  }
+
+  /**
    * An `update` message is not offered to, and refused for, a view-only guest.
    *
    * Replaces the deleted AddonOverlayTest's guest-vs-Reap coverage for
