@@ -80,7 +80,8 @@ final class AddonReadModel {
         'action' => $key,
         'label' => $messageLabel,
         'status' => $message->status(),
-        'result' => $message->result(),
+        // Markdown only: `access` is for the link route's redirect alone.
+        'result' => $message->result() === NULL ? NULL : array_intersect_key($message->result(), ['markdown' => TRUE]),
         'changed' => (int) $message->get('changed')->value,
         'created' => (int) $message->get('created')->value,
       ],
