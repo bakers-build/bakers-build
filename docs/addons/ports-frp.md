@@ -75,7 +75,7 @@ If sharing stays off, check in order:
 
 ## Good to know
 
-- The URL is public but asks for its own user and password, stable until `bakers ports down <service-key>`. `bakers ports up`/`status`, `ports_up` and the ticket's Addons card show them; keep them out of comments. Keys listed in `public` need none. Every route sends `noindex`.
+- The URL asks for a generated user and password, stable until `bakers ports down <service-key>` and shown nowhere. A browser gets in through the ticket's [link](/configuration/project/links) entry point, which hands them over in its redirect. Keys listed in `public` need none. Every route sends `noindex`.
 
 - It writes only `<BAKERS_HOME>/frp/routes.json`, mode `600`. It never starts `frpc`. It reads the client config to validate it, but does not use its server-auth token.
 - A client config of the wrong shape is rejected before anything changes.

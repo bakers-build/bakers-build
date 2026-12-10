@@ -24,8 +24,6 @@ Without the `link` tool:
    never a raw port. Use the returned public origin and preserve path/query/fragment; verify
    links and redirects. For multiple aliased hosts, use the full per-host service key.
    The project owns public-hostname login. Apply the shared fallback when tools are unavailable.
-   Write only the URL into comments, origin feedback and logs; its preview credentials stay in the
-   `ports_up` result and the ticket's Addons card, so point readers there.
 3. Disabled: share locally. Unknown policy or failure: state the reason and label the URL
    **local-only**.
 
