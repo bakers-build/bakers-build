@@ -101,7 +101,7 @@ content:
       label: Parent
       icon: ticket
       searchable: true
-      selected_chips: false
+      selected_chips: true
       clear_label: 'No parent'
       create_label: ''
       context_parameter: ''

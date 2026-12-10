@@ -399,6 +399,7 @@ final class PickerWidget extends WidgetBase implements PickerWidgetInterface, Co
       ),
       static fn (array $row): bool => $row['label'] !== '',
     ));
+    $props['selected'] = $picked->linked($props['selected'], array_diff($values, $hidden), $items->getEntity());
     if ((string) $this->getSetting('clear_label') !== '') {
       $props['clearable'] = TRUE;
       $props['clear_label'] = (string) $this->getSetting('clear_label');
