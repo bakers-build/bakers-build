@@ -2,9 +2,12 @@
 
 Read when a run checks or hands over a web surface as a named persona.
 
-A persona is a test account by name (`north-lead`). The project's `login` link lists the personas
-as its `user` values and signs one in on this worktree's site, starting a stopped site first. The
-link gets 25 seconds; when a cold start times out, run `ddev_start` and call it again:
+A persona is a test account by name (`north-lead`), listed in `test_accounts` of
+`.bakers/project.config.js` and in the `link` tool's *Test accounts* block, with `expect` for the
+ones to be denied ([Test accounts](../configuration/project/test-accounts.md)). The project's
+`login` link takes them as its `user` values and signs one in on this worktree's site, starting a
+stopped site first. The link gets 25 seconds; when a cold start times out, run `ddev_start` and
+call it again:
 
 ```text
 link('login', { user: 'north-lead', path: '/bakers/tickets' })
@@ -19,10 +22,11 @@ link each time they open it:
 ```
 
 The entry point opens for everyone who may update the ticket; the ticket's *Addons* card offers the
-same login as the *Links* form. `anonymous` gets the `<ticket url>/link/preview` entry point. A persona that
-is expected to be denied still gets its entry point: the denial is what the reviewer should see. A
-persona outside the `user` values is reported as **missing**; never log in as an administrator or
-another persona instead, and create no account here.
+same login as the *Links* form. `anonymous` gets the `<ticket url>/link/preview` entry point. A persona whose
+`expect` is `denied` or `read-only` still gets its entry point: the denial is what the reviewer
+should see. A person may also use the ticket's *Test as* message. A persona outside
+`test_accounts` is reported as **missing**; never log in as an administrator or another persona
+instead, and create no account here.
 
 Hand over one entry point per persona and page, with persona and environment, and update it in place
 when the page changes; one-time URLs expire and stay out of comments and evidence.

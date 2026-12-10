@@ -49,6 +49,7 @@ final class PageDescriptionRouteSubscriber extends RouteSubscriberBase {
     'view.tickets.my_work' => 'The tickets assigned to you in this workspace.',
     'view.tickets.page_1' => 'Every ticket in this workspace.',
     'view.tickets.project_tickets' => 'The tickets of this project.',
+    'view.tickets.review_requests' => 'The tickets that list you as a reviewer in this workspace.',
     'view.tickets.team_tickets' => 'The tickets this team works on.',
   ];
 

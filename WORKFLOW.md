@@ -110,11 +110,11 @@ and the merge refuse any other title; retitle the merge request before playing t
 
 ## bb-phase-outtake
 
-`test_as` personas are the `user` values of the `login` link, described in
-[testing › Test users](docs/bakers/testing.md#test-users): the one whose rank and team the change
-needs (default `north-lead`), plus every persona the criteria expect to be denied (e.g.
-`north-guest`, `no-bakery`). Manual review gives each its login entry point
-`<ticket url>/link/login?user=<persona>&path=<page>` ([DDEV logins](docs/bakers/ddev-logins.md));
+`test_as` accounts and their denial checks (`expect`) are `test_accounts` in
+`.bakers/project.config.js` ([testing › Test users](docs/bakers/testing.md#test-users)): the one
+whose rank and team the change needs (default `north-lead`), plus every account whose `expect` the
+criteria check. Manual review gives each its login entry point
+`<ticket url>/link/login?user=<account>&path=<page>` ([DDEV logins](docs/bakers/ddev-logins.md));
 on a `recipe-test` site the *Test personas* buttons on `/user/login` are the fallback.
 
 ## bb-phase-transition

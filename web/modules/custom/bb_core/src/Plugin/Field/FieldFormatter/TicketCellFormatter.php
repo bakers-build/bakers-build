@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\Field\FieldFormatter;
 
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Ticket\ReadyToTestLabel;
 use Drupal\bb_core\Time\BbDate;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableMetadata;
@@ -63,6 +64,9 @@ final class TicketCellFormatter extends FormatterBase {
     // the state column, a runner problem stands in the runner line
     // (BAKERS-466).
     $headline = [['kind' => 'link', 'value' => (string) $items->value, 'url' => $url]];
+    if (ReadyToTestLabel::has($ticket)) {
+      $headline[] = ['kind' => 'badge', 'label' => ReadyToTestLabel::NAME, 'tone' => 'neutral'];
+    }
 
     // "BB-142 · created 5 days ago by Name"; the run state is the run sign's.
     $meta = [['kind' => 'link', 'value' => $ticket->getIdentifier(), 'url' => $url, 'mono' => TRUE]];

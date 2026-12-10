@@ -93,6 +93,20 @@ final class AddonPersonalReadModelTest extends KernelTestBase {
   }
 
   /**
+   * The latest result shows its markdown only, never access credentials.
+   */
+  public function testLatestResultOmitsAccess(): void {
+    $message = $this->send($this->guest, 'ports.up', ['port' => 443]);
+    self::assertSame([], $this->writeResult($message, 'done', [
+      'markdown' => 'shared',
+      'access' => ['user' => 'preview', 'password' => 'pw-example'],
+    ]));
+
+    $entry = $this->readModel()->entry($this->ticket, $this->theAddon(), $this->guest);
+    self::assertSame(['markdown' => 'shared'], $entry['latest']['result']);
+  }
+
+  /**
    * Anonymous never resolves a personal latest.
    */
   public function testAnonymousHasNoPersonalLatest(): void {

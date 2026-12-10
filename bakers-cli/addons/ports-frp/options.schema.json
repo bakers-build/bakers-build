@@ -36,6 +36,15 @@
       "type": "string",
       "minLength": 1,
       "description": "Admin API password, not the frps token."
+    },
+    "public": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+      },
+      "description": "Service keys shared without credentials; still noindex."
     }
   }
 }

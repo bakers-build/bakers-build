@@ -11,7 +11,7 @@ import {
   InboxRuntime,
   runInbox,
 } from '../../src/core/inbox-runtime.js';
-import { linksInbox } from '../../src/plugins/links.js';
+import { linksInbox, testAccountsInbox } from '../../src/plugins/links.js';
 import { type LoadedInbox, loadInbox } from '../../src/plugins/message.js';
 import type { InboxMessage } from '../../src/plugins/remote.js';
 import { loadTools, type ToolRequest } from '../../src/plugins/tools.js';
@@ -425,6 +425,22 @@ describe('links inbox', () => {
     );
   });
 
+  it('passes the tunnel credentials as access, outside the markdown', async () => {
+    const access = { user: 'preview', password: 'pw-example' };
+    const rt = await make(async () => ({
+      url: 'https://t.test/x',
+      shared: true,
+      access,
+    }));
+    const outcome = await rt.handle(
+      message('m-1', 'links.login', { payload: { user: 'lead' } }),
+    );
+    expect(outcome).toEqual({
+      status: 'done',
+      result: { markdown: '[One-time login](<https://t.test/x>)', access },
+    });
+  });
+
   it('escapes the label and wraps the URL so brackets and parentheses survive', async () => {
     const rt = await make(async () => ({
       url: 'https://t.test/a(b)?x=1',
@@ -440,5 +456,30 @@ describe('links inbox', () => {
     const rt = await make(async () => undefined);
     const outcome = await rt.handle(message('m-1', 'links.broken'));
     expect(outcome.status).toBe('failed');
+  });
+});
+
+describe('test accounts inbox', () => {
+  it('registers test_as as an update message', async () => {
+    const rt = new InboxRuntime(
+      [
+        await loadInbox(
+          testAccountsInbox(
+            { lead: { label: 'Lead', authenticate: 'login' } },
+            { login: { command: 'x', description: 'Login' } },
+            '1.2.3',
+            async () => undefined,
+          ),
+        ),
+      ],
+      remote,
+      spyLogger().log,
+      async () => ({}),
+    );
+    await rt.register('node-1');
+    expect(remote.registeredAddons[0]).toMatchObject({
+      name: 'test_accounts',
+      messages: { test_as: { label: 'Test as', access: 'update' } },
+    });
   });
 });

@@ -28,4 +28,5 @@ The **acceptance** is one question for a non-technical reader: only what changed
 at exactly one URL, the entry point or tunnel link from
 [preview links](../bb-workflow/references/preview-links.md) or, if nothing runs, the merge request.
 An explicit acceptance in a comment newer than the question passes `result`; work requested
-changes and ask again.
+changes and ask again. A comment newer than the verdict passes `verdict`; a submitted review only
+publishes findings and passes no gate.

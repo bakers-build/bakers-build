@@ -10,21 +10,33 @@ use Drupal\bb_core\Entity\BbGroupInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Tests\bb_api_key\Traits\RealOAuthTokenTrait;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * A provisioner service account manages the webhooks of groups it owns.
+ *
+ * Service accounts act with real access tokens, minted with their keys and
+ * authenticated as on a real request: a managed key's token is its plain
+ * account, holding its rank's permissions, not the bb:session ceiling.
  */
 #[Group('bb_webhook')]
 #[RunTestsInSeparateProcesses]
 final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
 
+  use RealOAuthTokenTrait;
+
   /**
    * A flagged service account of workspace a.
    */
   private UserInterface $provisioner;
+
+  /**
+   * The provisioner's access token, minted with its key.
+   */
+  private string $token;
 
   /**
    * A group of workspace a the provisioner owns.
@@ -38,7 +50,8 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
     parent::setUp();
     $this->installConfig(['bb_api_key']);
     $this->installSessionScopes();
-    $this->provisioner = $this->serviceAccount('krew', TRUE);
+    $this->enableRealTokenSigning();
+    [$this->provisioner, $this->token] = $this->serviceAccount('krew', TRUE);
     $group = $this->createEntity('bb_group', [
       'name' => 'Provisioned customer',
       'workspace_id' => $this->fixture('a', 'bb_workspace')->id(),
@@ -52,7 +65,7 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
    * POST, GET, PATCH and DELETE on a webhook of its own group succeed.
    */
   public function testManagesWebhookOfOwnGroup(): void {
-    $token = $this->sessionToken($this->provisioner);
+    $token = $this->token;
 
     [$status, $document] = $this->jsonApi('POST', self::PATH, $token, $this->document([
       'workspace_id' => $this->fixture('a', 'bb_workspace'),
@@ -85,11 +98,11 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
   /**
    * Creating a webhook anywhere but on its own group fails validation.
    *
-   * The token passes create access, so the create fence or the scope
+   * Owning a group passes create access, so the create fence or the scope
    * validation refuses the row with 422.
    */
   public function testCannotCreateOutsideOwnGroups(): void {
-    $token = $this->sessionToken($this->provisioner);
+    $token = $this->token;
     $workspace = $this->fixture('a', 'bb_workspace');
     $denied = [
       'foreign group' => ['workspace_id' => $workspace, 'group_id' => $this->fixture('a', 'bb_group')],
@@ -108,10 +121,45 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
   }
 
   /**
+   * A ticket change in its group queues a delivery to the webhook it created.
+   */
+  public function testOwnGroupWebhookReceivesItsTickets(): void {
+    [$status, $document] = $this->jsonApi('POST', self::PATH, $this->token, $this->document([
+      'workspace_id' => $this->fixture('a', 'bb_workspace'),
+      'group_id' => $this->ownGroup,
+    ]));
+    self::assertSame(201, $status, (string) json_encode($document['errors'] ?? []));
+    $webhook = $this->reload($document['data']['id']);
+    $project = $this->createEntity('bb_project', [
+      'name' => 'Provisioned project',
+      'group_id' => $this->ownGroup->id(),
+      'teams' => [$this->fixture('a', 'bb_team')->id()],
+      'owner_user_id' => $this->leads['a']->id(),
+    ]);
+    $ticket = $this->createEntity('bb_ticket', [
+      'identifier' => 'T-P',
+      'title' => 'Provisioned ticket',
+      'workflow' => 'bb_work',
+      'project_id' => $project->id(),
+      'owner_user_id' => $this->leads['a']->id(),
+    ]);
+    $this->queuedWebhookIds();
+    $this->createEntity('bb_activity', [
+      'ticket_id' => $ticket->id(),
+      'kind' => 'status_changed',
+      'actor' => $this->leads['a']->id(),
+      'previous_state' => 'plan',
+      'new_state' => 'working',
+    ]);
+
+    self::assertSame([(int) $webhook->id()], $this->queuedWebhookIds());
+  }
+
+  /**
    * Webhooks of other scopes stay out of reach and out of the listing.
    */
   public function testCannotTouchOtherWebhooks(): void {
-    $token = $this->sessionToken($this->provisioner);
+    $token = $this->token;
     $own = $this->newWebhook('a', ['group_id' => $this->ownGroup->id()]);
     $own->save();
     $others = [
@@ -138,28 +186,28 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
   /**
    * Without the flag, owning the group grants nothing; refusals are unchanged.
    *
-   * A human Contributor fails create access (403). A bb:session token holds
-   * the create ceiling, so a plain bot fails the create fence (422), as before.
+   * A human Contributor and a plain Contributor bot with its real key both
+   * fail create access (403).
    */
   public function testPlainContributorsStayDenied(): void {
     $human = $this->member('a');
     $this->addMembership($this->fixture('a', 'bb_workspace'), $human, ['contributor']);
-    $bot = $this->serviceAccount('plain-bot', FALSE);
+    [$bot, $botToken] = $this->serviceAccount('plain-bot', FALSE);
     $cases = [
-      'human contributor' => [$human, $human, 403],
-      'contributor bot token' => [$bot, $this->sessionToken($bot), 422],
+      'human contributor' => [$human, $human],
+      'contributor bot key' => [$bot, $botToken],
     ];
-    foreach ($cases as $case => [$owner, $account, $expected]) {
+    foreach ($cases as $case => [$owner, $as]) {
       $group = $this->createEntity('bb_group', [
         'name' => "$case group",
         'workspace_id' => $this->fixture('a', 'bb_workspace')->id(),
         'owner_user_id' => $owner->id(),
       ]);
-      [$status] = $this->jsonApi('POST', self::PATH, $account, $this->document([
+      [$status] = $this->jsonApi('POST', self::PATH, $as, $this->document([
         'workspace_id' => $this->fixture('a', 'bb_workspace'),
         'group_id' => $group,
       ]));
-      self::assertSame($expected, $status, "$case is refused");
+      self::assertSame(403, $status, "$case is refused");
     }
     self::assertSame([], $this->queryIdsAs('bb_webhook', $this->leads['a']), 'nothing was stored');
   }
@@ -172,13 +220,17 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
     $scoped = new BbGroupScopedAccount($this->provisioner, [$workspace], $this->container->get('bb_core.rank_capability'));
     foreach (['view', 'create', 'update', 'delete'] as $operation) {
       self::assertFalse($scoped->hasPermission("$operation bb_webhook"), $operation);
+      self::assertFalse($this->provisioner->hasPermission("$operation bb_webhook"), "own account: $operation");
     }
   }
 
   /**
    * Creates a contributor service account of workspace a as its lead.
+   *
+   * @return array{0: \Drupal\user\UserInterface, 1: string}
+   *   The account and an access token minted with its key.
    */
-  private function serviceAccount(string $name, bool $provisioner): UserInterface {
+  private function serviceAccount(string $name, bool $provisioner): array {
     $workspace = $this->fixture('a', 'bb_workspace');
     $team = $this->fixture('a', 'bb_team');
     self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
@@ -186,11 +238,28 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
     $current = $this->container->get('current_user')->getAccount();
     $this->container->get('current_user')->setAccount($this->leads['a']);
     $expiry = gmdate('Y-m-d', $this->container->get('datetime.time')->getCurrentTime() + 30 * 86400);
-    $user = $this->container->get(ServiceAccountManager::class)
-      ->create($workspace, $team, $name, 'contributor', 'member', $expiry, $this->leads['a'], '', $provisioner)['user'];
+    $issued = $this->container->get(ServiceAccountManager::class)
+      ->create($workspace, $team, $name, 'contributor', 'member', $expiry, $this->leads['a'], '', $provisioner);
     $this->container->get('current_user')->setAccount($current);
     $this->container->get('cache.static')->deleteAll();
-    return $user;
+    $token = $this->mintRealAccessToken((string) $issued['consumer']->get('client_id')->value, $issued['secret']);
+    return [$issued['user'], $token];
+  }
+
+  /**
+   * Empties the delivery queue and returns the webhook ids it held.
+   *
+   * @return array<int>
+   *   The webhook ids, in queue order.
+   */
+  private function queuedWebhookIds(): array {
+    $queue = $this->container->get('queue')->get('bb_webhook_delivery');
+    $ids = [];
+    while (is_object($item = $queue->claimItem()) && property_exists($item, 'data')) {
+      $ids[] = (int) $item->data['webhook'];
+      $queue->deleteItem($item);
+    }
+    return $ids;
   }
 
   /**

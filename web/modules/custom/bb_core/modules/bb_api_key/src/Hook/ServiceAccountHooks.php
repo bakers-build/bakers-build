@@ -336,7 +336,8 @@ final class ServiceAccountHooks {
    * `owner_user_id`. This runs as a field constraint (not a presave guard)
    * so a spoofed owner surfaces as an ordinary 422 JSON:API validation
    * error, the same shape as every other rejected write, instead of an
-   * uncaught storage exception.
+   * uncaught storage exception. Likewise a provisioner only adds teams to
+   * a project; it never drops one.
    *
    * @param array<string, \Drupal\Core\Field\BaseFieldDefinition> $fields
    *   The entity type's base field definitions, by field name.
@@ -347,6 +348,9 @@ final class ServiceAccountHooks {
   public function entityBaseFieldInfoAlter(array &$fields, EntityTypeInterface $entity_type): void {
     if ($entity_type->id() === 'bb_ticket' && isset($fields['owner_user_id'])) {
       $fields['owner_user_id']->addConstraint('BbServiceAccountTicketOwner');
+    }
+    if ($entity_type->id() === 'bb_project' && isset($fields['teams'])) {
+      $fields['teams']->addConstraint('BbProvisionerTeamsAddOnly');
     }
   }
 

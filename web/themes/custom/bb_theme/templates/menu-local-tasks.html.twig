@@ -6,7 +6,9 @@
    presenter never rebuilds that list.
 
    `secondary` is a distinct row. Drupal puts a second level beneath the first;
-   flattening it into the primary row would misrepresent the hierarchy.
+   flattening it into the primary row would misrepresent the hierarchy. It
+   renders as `secondary_control`, a right-aligned `segmented_control` like the
+   ticket's Documents switcher, built in bb_core's ThemeHooks.
 
    `[data-tabs]` is the Playwright hook for the row (`ticket-detail.steps.ts`).
 
@@ -35,9 +37,4 @@
   }, with_context = false) }}
 {% endif %}
 
-{% if secondary %}
-  {{ include('bb_theme:tabs', {
-    label: 'Subsections'|t,
-    tab_items: secondary,
-  }, with_context = false) }}
-{% endif %}
+{{ secondary_control }}
