@@ -6,10 +6,12 @@ namespace Drupal\bb_addon\Form;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Render\Element;
 use Drupal\bb_addon\AddonActionSender;
 use Drupal\bb_addon\AddonFormBuilder;
 use Drupal\bb_addon\AddonRepository;
 use Drupal\bb_addon\Entity\BbAddonInterface;
+use Drupal\bb_addon\Island\AddonsIslandHost;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_inbox\MessageContractValidator;
 use Drupal\island\Form\IslandFormBase;
@@ -99,7 +101,49 @@ final class AddonMessageForm extends IslandFormBase {
       '#type' => 'actions',
       'submit' => ['#type' => 'submit', '#value' => $message['label'] ?? $key],
     ];
+    if (AddonsIslandHost::idSuffix($form_state->getBuildInfo()['args'][0]['island_id'] ?? '') !== '') {
+      $form['#after_build'][] = [static::class, 'suffixIds'];
+    }
     return $form;
+  }
+
+  /**
+   * Suffixes every element id in the dialog or Testing copy.
+   *
+   * The inline card below Reviews stays on the page while the dialog is open,
+   * so ids, label targets and focus must not repeat.
+   *
+   * @param array<string, mixed> $element
+   *   The built form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state, naming the island placement.
+   *
+   * @return array<string, mixed>
+   *   The form with suffixed ids.
+   */
+  public static function suffixIds(array $element, FormStateInterface $form_state): array {
+    return self::suffix($element, AddonsIslandHost::idSuffix($form_state->getBuildInfo()['args'][0]['island_id'] ?? ''));
+  }
+
+  /**
+   * Appends the suffix to the element's id and its children's, recursively.
+   *
+   * @param array<string, mixed> $element
+   *   The built form or one of its elements.
+   * @param string $suffix
+   *   The suffix.
+   *
+   * @return array<string, mixed>
+   *   The element with suffixed ids.
+   */
+  private static function suffix(array $element, string $suffix): array {
+    if (isset($element['#id'])) {
+      $element['#id'] .= $suffix;
+    }
+    foreach (Element::children($element) as $child) {
+      $element[$child] = self::suffix($element[$child], $suffix);
+    }
+    return $element;
   }
 
   /**

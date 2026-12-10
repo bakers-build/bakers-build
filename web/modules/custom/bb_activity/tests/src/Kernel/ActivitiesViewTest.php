@@ -55,6 +55,8 @@ final class ActivitiesViewTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'views',
+    'ui_patterns', 'ui_patterns_library', 'ui_patterns_views',
+    'display_builder', 'display_builder_views',
     'link', 'text', 'bb_core', 'bb_activity',
   ];
 

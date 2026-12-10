@@ -2,7 +2,7 @@
 
 Point an `http://` or `https://` endpoint at a project, a group or a whole workspace. Every ticket activity in that scope is POSTed to it as signed JSON.
 
-**You need:** the Admin rank in the workspace ([ranks](/provision/security/access-and-data)), and an `http://` or `https://` endpoint that answers with a 2xx status. Prefer `https://`: over `http://` the payload and its signature travel unencrypted.
+**You need:** the Admin rank in the workspace ([ranks](/provision/security/access-and-data)), or, for a script, a [provisioner service account](/provision/security/api-keys-and-service-accounts#provisioner-service-accounts) that owns the group (it creates the webhook through JSON:API), and an `http://` or `https://` endpoint that answers with a 2xx status. Prefer `https://`: over `http://` the payload and its signature travel unencrypted.
 
 1. Open the scope's **Webhooks** tab:
 

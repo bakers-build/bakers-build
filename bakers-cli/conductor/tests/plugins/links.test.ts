@@ -1,0 +1,312 @@
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { validateMessageDefinition } from '@bakers-build/message';
+import { describe, expect, it, vi } from 'vitest';
+import { commandRunner, type EnvCommand } from '../../src/plugins/commands.js';
+import {
+  LINK_TIMEOUT_MS,
+  linkInput,
+  linkTools,
+  resolveLinkWith,
+  runLink,
+} from '../../src/plugins/links.js';
+import { loadTools } from '../../src/plugins/tools.js';
+import type { LinkDefinition } from '../../src/types.js';
+
+const login = (command: string): LinkDefinition => ({
+  command,
+  description: 'One-time login',
+  secret: true,
+  args: {
+    user: { description: 'Persona', enum: { lead: 'Lead', guest: 'Guest' } },
+    path: { pattern: '^/', optional: true },
+  },
+});
+
+const local = async () => undefined;
+
+// Like `sbx exec -e NAME … sh -c <command> sh "$@"`: a fresh environment with only the named variables.
+const sbxLike: EnvCommand = (_, command, names) =>
+  `env -i PATH="$PATH" ${names.map((n) => `${n}="$${n}"`).join(' ')} sh -c '${command.replaceAll("'", "'\\''")}' sh "$@"`;
+
+async function ctx(resolve = local) {
+  const worktreePath = await mkdtemp(join(tmpdir(), 'bb-links-'));
+  return { worktreePath, signal: new AbortController().signal, resolve };
+}
+
+describe('linkInput', () => {
+  it('maps args to a valid message input with enum labels', () => {
+    const input = linkInput(login('x'));
+    expect(input).toEqual({
+      type: 'object',
+      required: ['user'],
+      properties: {
+        user: {
+          type: 'string',
+          description: 'Persona',
+          enum: ['lead', 'guest'],
+          enumLabels: { lead: 'Lead', guest: 'Guest' },
+        },
+        path: { type: 'string', maxLength: 2048, pattern: '^/' },
+      },
+    });
+    expect(validateMessageDefinition({ label: 'l', input })).toEqual({
+      ok: true,
+    });
+  });
+});
+
+describe('runLink', () => {
+  it.each([
+    ['an unlisted enum value', { user: 'admin' }, /user/],
+    ['an unknown arg', { user: 'lead', role: 'x' }, /additional/],
+    ['a missing required arg', {}, /user/],
+    ['a path off its pattern', { user: 'lead', path: 'evil' }, /path/],
+    [
+      'an overlong text',
+      { user: 'lead', path: `/${'a'.repeat(2048)}` },
+      /path/,
+    ],
+  ])('refuses %s without running the command', async (_, args, message) => {
+    const c = await ctx();
+    const marker = join(c.worktreePath, 'ran');
+    await expect(
+      runLink(login(`touch ${marker}`), 'login', args, c),
+    ).rejects.toThrow(message);
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
+  });
+
+  it('passes args as env and returns the last URL line', async () => {
+    const c = await ctx();
+    const command =
+      'echo "https://first.test/"; echo "https://site.test/u/$BAKERS_LINK_USER$BAKERS_LINK_PATH"; echo done';
+    await expect(
+      runLink(login(command), 'login', { user: 'lead', path: '/x' }, c),
+    ).resolves.toEqual({ url: 'https://site.test/u/lead/x', shared: false });
+  });
+
+  it.each([
+    ['/a;touch $MARKER'],
+    ['/$(touch $MARKER)'],
+    ['/`touch $MARKER`'],
+  ])('keeps %s literal, never as shell text', async (template) => {
+    const c = await ctx();
+    const marker = join(c.worktreePath, 'pwned');
+    const path = template.replaceAll('$MARKER', marker);
+    const out = await runLink(
+      login('echo "https://site.test$BAKERS_LINK_PATH"'),
+      'login',
+      { user: 'lead', path },
+      c,
+    );
+    expect(out.url).toBe(`https://site.test${path}`);
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
+  });
+
+  it('passes the args through a runtime wrapper by env name, never as shell text', async () => {
+    const c = await ctx();
+    const marker = join(c.worktreePath, 'pwned');
+    const path = `/a;touch ${marker}`;
+    const envCommand = vi.fn(sbxLike);
+    const out = await runLink(
+      login('echo "https://site.test/u/$BAKERS_LINK_USER$BAKERS_LINK_PATH"'),
+      'login',
+      { user: 'lead', path },
+      { ...c, runner: commandRunner({ envCommand: () => envCommand }) },
+    );
+    expect(envCommand).toHaveBeenCalledOnce();
+    expect(envCommand.mock.calls[0]?.[1]).not.toContain(path);
+    expect(out.url).toBe(`https://site.test/u/lead${path}`);
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
+  });
+
+  it('passes a tenth arg through the wrapper as itself, not as the first arg', async () => {
+    const c = await ctx();
+    const names = Array.from({ length: 10 }, (_, i) => `a${i + 1}`);
+    const def: LinkDefinition = {
+      command: 'echo "https://site.test/$BAKERS_LINK_A10"',
+      description: 'Ten args',
+      args: Object.fromEntries(names.map((name) => [name, {}])),
+    };
+    const out = await runLink(
+      def,
+      'ten',
+      Object.fromEntries(names.map((name, i) => [name, `v${i}`])),
+      { ...c, runner: commandRunner({ envCommand: () => sbxLike }) },
+    );
+    expect(out.url).toBe('https://site.test/v9');
+  });
+
+  it('sets an absent optional arg empty, not from the conductor env', async () => {
+    vi.stubEnv('BAKERS_LINK_PATH', '/stale');
+    try {
+      await expect(
+        runLink(
+          login('echo "https://site.test/[$BAKERS_LINK_PATH]"'),
+          'login',
+          { user: 'lead' },
+          await ctx(),
+        ),
+      ).resolves.toEqual({ url: 'https://site.test/[]', shared: false });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each([
+    [
+      'echo "see https://host.example/login?token=SECRET now"; exit 3',
+      /exit 3/,
+    ],
+    ['echo "ftp://x https://host.example/a?t=SECRET."', /no URL/],
+  ])('redacts URLs in the error of %j', async (command, message) => {
+    const err = await runLink(
+      login(command),
+      'login',
+      { user: 'lead' },
+      await ctx(),
+    ).catch((e: Error) => e.message);
+    expect(err).toMatch(message);
+    expect(err).toContain('https://host.example/…');
+    expect(err).not.toContain('SECRET');
+  });
+
+  it('redacts URLs in the error of a timeout', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const running = runLink(
+        login('echo "https://host.example/a?t=SECRET"; sleep 60'),
+        'login',
+        { user: 'lead' },
+        await ctx(),
+      ).catch((e: Error) => e.message);
+      await vi.advanceTimersByTimeAsync(LINK_TIMEOUT_MS);
+      const err = await running;
+      expect(err).toMatch(/killed/);
+      expect(err).toContain('https://host.example/…');
+      expect(err).not.toContain('SECRET');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('returns what resolve rewrites', async () => {
+    const resolve = vi.fn(async () => ({
+      url: 'https://t.example/u',
+      shared: true as const,
+    }));
+    const c = await ctx(resolve);
+    await expect(
+      runLink(login('echo http://site.test/u'), 'login', { user: 'lead' }, c),
+    ).resolves.toEqual({ url: 'https://t.example/u', shared: true });
+    expect(resolve).toHaveBeenCalledWith({
+      url: 'http://site.test/u',
+      worktreePath: c.worktreePath,
+    });
+  });
+
+  it.each([
+    ['echo no url here', /no URL/],
+    ['echo https://site.test/; exit 3', /exit 3/],
+    ["echo 'javascript:alert(1)'", /no URL/],
+  ])('fails on %j', async (command, message) => {
+    await expect(
+      runLink(login(command), 'login', { user: 'lead' }, await ctx()),
+    ).rejects.toThrow(message);
+  });
+
+  it('fails when the command outlasts the timeout', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const running = runLink(
+        login('sleep 60'),
+        'login',
+        { user: 'lead' },
+        await ctx(),
+      );
+      const failed = expect(running).rejects.toThrow(/killed/);
+      await vi.advanceTimersByTimeAsync(LINK_TIMEOUT_MS);
+      await failed;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('linkTools', () => {
+  it('offers no tool without links', () => {
+    expect(linkTools({}, local)).toEqual([]);
+  });
+
+  it('offers link(key, args) listing keys, args and labels', async () => {
+    const c = await ctx();
+    const tools = await loadTools(
+      linkTools(
+        {
+          login: login('echo "https://site.test/$BAKERS_LINK_USER"'),
+          preview: { command: 'echo https://site.test/', description: 'Home' },
+        },
+        local,
+      ),
+    );
+    const [tool] = tools.list();
+    expect(tool?.name).toBe('link');
+    expect(tool?.description).toContain('login: One-time login');
+    expect(tool?.description).toContain('lead (Lead)');
+    expect(tool?.description).toContain('preview: Home');
+    await expect(
+      tools.call(
+        'link',
+        { key: 'login', args: { user: 'guest' } },
+        { worktreePath: c.worktreePath },
+      ),
+    ).resolves.toEqual({
+      text: 'https://site.test/guest (local only — no tunnel runs)',
+    });
+    await expect(
+      tools.call('link', { key: 'nope' }, { worktreePath: c.worktreePath }),
+    ).rejects.toThrow(/invalid arguments/);
+  });
+});
+
+describe('resolveLinkWith', () => {
+  const ctx = { url: 'https://site.ddev.site/x', worktreePath: '/w' };
+
+  it('asks listeners in order, skips a failing one and returns the first result', async () => {
+    const warn = vi.fn();
+    const later = vi.fn();
+    const resolve = resolveLinkWith(
+      [
+        { id: 'none' },
+        { id: 'local', resolve_link: async () => undefined },
+        {
+          id: 'broken',
+          resolve_link: async () => {
+            throw new Error('down at https://site.ddev.site/secret');
+          },
+        },
+        {
+          resolve_link: async ({ url }) => ({
+            url: url.replace('site.ddev.site', 't.example'),
+            shared: true,
+          }),
+        },
+        { resolve_link: later },
+      ],
+      warn,
+    );
+    expect(await resolve(ctx)).toEqual({
+      url: 'https://t.example/x',
+      shared: true,
+    });
+    expect(later).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toMatch(/broken/);
+    expect(warn.mock.calls[0]?.[0]).not.toMatch(/secret/);
+  });
+
+  it('keeps the link local without a result', async () => {
+    expect(await resolveLinkWith([])(ctx)).toBeUndefined();
+  });
+});

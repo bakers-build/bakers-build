@@ -19,6 +19,8 @@ export interface MessageField {
   description?: string;
   default?: unknown;
   enum?: Array<string | number>;
+  /** Display label per enum value; keys must be enum members. */
+  enumLabels?: Record<string, string>;
   minimum?: number;
   maximum?: number;
   minLength?: number;
@@ -118,6 +120,9 @@ function consistencyErrors(input: MessageInput | undefined): string[] {
       errors.push(`${at}.default: does not match type ${field.type}`);
     if (field.enum?.some((v) => !matchesType(field.type, v)))
       errors.push(`${at}.enum: items must match type ${field.type}`);
+    for (const key of Object.keys(field.enumLabels ?? {}))
+      if (!field.enum?.some((v) => String(v) === key))
+        errors.push(`${at}.enumLabels: ${key} is not in enum`);
     for (const kw of ['minimum', 'maximum'] as const)
       if (kw in field && !numeric)
         errors.push(`${at}.${kw}: only allowed on integer or number`);

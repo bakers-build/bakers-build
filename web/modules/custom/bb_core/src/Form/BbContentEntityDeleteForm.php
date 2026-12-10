@@ -11,6 +11,8 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
+use Drupal\bb_core\Conductor\MachineRemovalGuard;
+use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Entity\EntityDeleteRules;
 use Drupal\bb_core\Members\MembersDialogResponse;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -36,11 +38,17 @@ class BbContentEntityDeleteForm extends ContentEntityDeleteForm {
   protected EntityDeleteRules $deleteRules;
 
   /**
+   * What blocks removing a machine.
+   */
+  protected MachineRemovalGuard $machineGuard;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static {
     $form = parent::create($container);
     $form->deleteRules = $container->get('bb_core.entity_delete_rules');
+    $form->machineGuard = $container->get('bb_core.machine_removal_guard');
     return $form;
   }
 
@@ -53,13 +61,54 @@ class BbContentEntityDeleteForm extends ContentEntityDeleteForm {
     // into the island instead of leaving the page of a deleted entity.
     $form['#attributes']['data-hx-boost'] = 'false';
     $references = $this->deleteRules->references($this->getEntity());
-    $form['consequences'] = $this->consequences($references) + ['#weight' => -10];
-    if ($references[EntityDeleteRules::BLOCK] !== []) {
+    $refusal = $this->machineRefusal();
+    $form['consequences'] = ($refusal ?: $this->consequences($references)) + ['#weight' => -10];
+    if ($references[EntityDeleteRules::BLOCK] !== [] || $refusal !== []) {
       $form['actions']['submit']['#access'] = FALSE;
       unset($form['description']);
     }
     $this->attachDeleteDialog($form);
     return $form;
+  }
+
+  /**
+   * Why a machine may not be deleted: it is in use, or it has history.
+   *
+   * A machine whose runners ran or hold tickets is disabled instead, so that
+   * history keeps its runner.
+   *
+   * @return array<string, mixed>
+   *   The refusal, or nothing for another type or a removable machine.
+   */
+  private function machineRefusal(): array {
+    $machine = $this->getEntity();
+    if (!$machine instanceof BbMachineInterface) {
+      return [];
+    }
+    $blockers = $this->machineGuard->blockers($machine);
+    if ($blockers !== []) {
+      return ['blocked' => $this->machineGuard->blockedMessage($machine, $blockers)];
+    }
+    if (!$this->machineGuard->hasHistory($machine)) {
+      return [];
+    }
+    return [
+      'history' => [
+        '#type' => 'component',
+        '#component' => 'bb_theme:message',
+        '#props' => ['status' => 'warning'],
+        '#slots' => [
+          'body' => [
+            'sentence' => ['#markup' => $this->t("%label can't be deleted: its runners have runs or tickets, which keep their runner. Disable the machine instead.", ['%label' => $machine->label()])],
+            'disable' => [
+              '#type' => 'link',
+              '#title' => $this->t('Disable machine'),
+              '#url' => $machine->toUrl('disable-form'),
+            ],
+          ],
+        ],
+      ],
+    ];
   }
 
   /**
@@ -193,7 +242,7 @@ class BbContentEntityDeleteForm extends ContentEntityDeleteForm {
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     // A reference appeared while the form was open: show the blocked form.
-    if ($this->deleteRules->references($this->getEntity())[EntityDeleteRules::BLOCK] !== []) {
+    if ($this->deleteRules->references($this->getEntity())[EntityDeleteRules::BLOCK] !== [] || $this->machineRefusal() !== []) {
       $form_state->setRebuild();
       return;
     }

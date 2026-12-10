@@ -9,6 +9,7 @@ import {
 import { MachineOverviewScreen } from '../Entity/conductor/Screen/machine-overview.js';
 import { MachinesScreen } from '../Entity/conductor/Screen/machines.js';
 import { ProjectConductorsScreen } from '../Entity/conductor/Screen/project-conductors.js';
+import { RunnerVariantPickerScreen } from '../Entity/conductor/Screen/runner-variant-picker.js';
 import { ProjectOverviewScreen } from '../Entity/project/Screen/project-overview.js';
 import { ProjectPickerScreen } from '../Entity/project/Screen/project-picker.js';
 import { ProjectsScreen } from '../Entity/project/Screen/projects-screen.js';
@@ -27,6 +28,7 @@ import {
 } from '../Entity/ticket/Screen/ticket-addons.js';
 import { TicketDetailScreen } from '../Entity/ticket/Screen/ticket-detail.js';
 import { TicketRunsScreen } from '../Entity/ticket/Screen/ticket-runs.js';
+import { TicketTestingScreen } from '../Entity/ticket/Screen/ticket-testing.js';
 import { TicketsScreen } from '../Entity/ticket/Screen/tickets.js';
 import { WorkspaceMemberTicketsScreen } from '../Entity/ticket/Screen/user-tickets.js';
 import { WhoFilterScreen } from '../Entity/ticket/Screen/who-filter-form.js';
@@ -80,6 +82,7 @@ const BUILT_IN: readonly ScreenClass[] = [
   ConductorRunsScreen,
   ConductorTicketsScreen,
   ConductorLogScreen,
+  RunnerVariantPickerScreen,
   EditAssignmentFormScreen,
   ParentFilterScreen,
   MyWorkParentFilterScreen,
@@ -93,6 +96,7 @@ const BUILT_IN: readonly ScreenClass[] = [
   RunsScreen,
   ProjectConductorsScreen,
   TicketDetailScreen,
+  TicketTestingScreen,
   TicketRunsScreen,
   TicketAddonsScreen,
   AddonActionFormScreen,

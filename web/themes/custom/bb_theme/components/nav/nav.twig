@@ -114,9 +114,9 @@
         </button>
       {% else %}
         <a href="{{ item.url }}" aria-label="{{ item.title }}" title="{{ item.title }}"
-          class="flex items-center gap-stack flex-1 min-w-0 h-10 max-md:min-h-touch max-md:min-w-touch px-stack rounded-sm no-underline transition-colors duration-fast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring group-[.is-collapsed]:justify-center group-[.is-collapsed]:px-0 {{ item.in_active_trail|default(false) ? 'bg-primary/10 text-primary text-body-strong' : 'text-text-light hover:bg-surface hover:text-text' }}"
+          class="flex items-center gap-stack flex-1 min-w-0 h-10 max-md:min-h-touch max-md:min-w-touch px-stack rounded-sm no-underline transition-colors duration-fast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring group-[.is-collapsed]:justify-center group-[.is-collapsed]:px-0 {{ item.current|default(false) ? 'bg-surface border border-border rounded-md text-body-strong text-text' : (in_trail ? 'text-body-strong text-text hover:bg-surface' : 'text-text-light hover:bg-surface hover:text-text') }}"
           {%- if item.full_page|default(false) %} data-hx-boost="false"{% endif %}
-          {%- if item.in_active_trail|default(false) %} aria-current="page"{% endif %}>
+          {%- if item.current|default(false) %} aria-current="page"{% endif %}>
           {%- if item.mark %}
             {{- include('bb_theme:person', { variant: 'compact', initials: item.mark.initials, color: item.mark.color, size: 'sm', picture: item.mark.picture|default(''), image_fit: 'contain' }, with_context = false) -}}
           {%- elseif item.icon %}

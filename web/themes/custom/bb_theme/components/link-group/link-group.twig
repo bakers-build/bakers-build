@@ -34,25 +34,15 @@
    </span>` for every countless report link. `is defined` restores the component
    behaviour exactly; the rendered markup of both kinds is byte-identical to the
    two components' across every kind, every count and both slot paths. #}
-{% set icon_map = {
-  mr: 'merge-request',
-  branch: 'branch',
-  ci: 'pipeline',
-  report: 'report',
-  ddev: 'play',
-  design: 'palette',
-  doc: 'link',
-  chat: 'inbox'
-} %}
 {% if rows or links is not empty %}
   <div{{ (attributes ?: create_attribute()).addClass(['link-group', 'flex', 'flex-col', 'gap-[5px]']|merge(framed ? ['p-gutter', 'rounded-md', 'border', 'border-border', 'bg-surface'] : [])) }}>
     {% if label %}
-      <div class="link-group__label text-eyebrow text-text-faint uppercase">{{ label }}</div>
+      <h3 class="link-group__label m-0 text-inspector-heading text-text">{{ label }}</h3>
     {% endif %}
     {% if description %}
       <p class="link-group__description m-0 mb-1 text-body text-text-light">{{ description }}</p>
     {% endif %}
-    <div class="link-group__rows flex flex-col gap-[3px]">
+    <div class="link-group__rows flex flex-col gap-inline">
       {% block rows %}
         {% if rows %}
           {{ rows }}
@@ -63,13 +53,10 @@
                  duration. It renders only its own props and fetches nothing —
                  a real artifact reader is a follow-up backend ticket (D6),
                  because the GitLab credentials it would need live on the
-                 conductor's machine rather than on the control plane. The icon
-                 comes from the sprite through the icon component, same as the
-                 plain row — never an inlined SVG path. #}
+                 conductor's machine rather than on the control plane. #}
               <div{{ create_attribute().addClass(['link-report-row', 'flex', 'items-center', 'gap-[6px]', 'min-w-0']) }}>
-                {{ include('bb_theme:icon', { name: icon_map[link.kind]|default('link'), size: 'sm' }, with_context = false) }}
                 {% set new_tab = link.target|default('_blank') != '_self' %}
-                <a class="link-report-row__title relative max-md:min-h-touch max-md:content-center min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-body text-text no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ link.url }}"{% if new_tab %} target="_blank" rel="noreferrer noopener"{% endif %}>{{ link.title|default(link.url) }}{% if new_tab %}<span class="sr-only"> (opens in a new tab)</span>{% endif %}</a>
+                <a class="link-report-row__title relative max-md:min-h-touch max-md:content-center min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-body text-text underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ link.url }}"{% if new_tab %} target="_blank" rel="noreferrer noopener"{% endif %}>{{ link.title|default(link.url) }}{% if new_tab %}<span class="sr-only"> (opens in a new tab)</span>{% endif %}</a>
                 <span class="flex-1"></span>
                 <span class="link-report-row__counts flex items-center gap-inline shrink-0">
                   {% if link.passed is defined and link.passed is not null %}<span class="text-meta tabular-nums text-state-running-ink">{{ link.passed }} passed</span>{% endif %}
@@ -78,14 +65,12 @@
                 </span>
               </div>
             {% else %}
-              {# One typed link: a kind icon (from the sprite, via the icon
-                 component — never an inlined SVG path) plus an external anchor.
-                 Unknown kind falls back to the doc icon (link symbol). Long
-                 titles truncate rather than wrap or push the row wider. #}
+              {# One typed link: underlined ink text with no leading icon
+                 (BAKERS-520). Long titles truncate rather than wrap or push the
+                 row wider. #}
               <div{{ create_attribute().addClass(['link-row', 'flex', 'items-center', 'gap-[6px]', 'min-w-0']) }}>
-                {{ include('bb_theme:icon', { name: icon_map[link.kind]|default('link'), size: 'sm' }, with_context = false) }}
                 {% set new_tab = link.target|default('_blank') != '_self' %}
-                <a class="link-row__title relative max-md:min-h-touch max-md:content-center min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-body text-text no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ link.url }}"{% if new_tab %} target="_blank" rel="noreferrer noopener"{% endif %}>{{ link.title|default(link.url) }}{% if new_tab %}<span class="sr-only"> (opens in a new tab)</span>{% endif %}</a>
+                <a class="link-row__title relative max-md:min-h-touch max-md:content-center min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-body text-text underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ link.url }}"{% if new_tab %} target="_blank" rel="noreferrer noopener"{% endif %}>{{ link.title|default(link.url) }}{% if new_tab %}<span class="sr-only"> (opens in a new tab)</span>{% endif %}</a>
               </div>
             {% endif %}
           {% endfor %}

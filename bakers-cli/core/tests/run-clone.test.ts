@@ -760,15 +760,48 @@ it('refuses a sandbox commit that changes a protected path', () => {
   expect(git(parent, 'rev-parse', 'ticket')).toBe(before);
 });
 
-it('hands the target tip and the given commits to the sandbox as well', () => {
+it('pushes nothing into the sandbox: the sandbox fetches the target tip and the hand-off commit from its sync source, the parent', () => {
+  const { root, parent, create } = fixture();
+  const { sandbox } = sandboxOf(root, parent);
+  // As with `sbx create --clone`, the clone inside keeps the parent's forge remote, unreachable from the sandbox.
+  git(sandbox, 'remote', 'set-url', 'origin', join(root, 'forge-unreachable'));
+  // Like the `--clone` Git daemon, the sandbox refuses every push.
+  writeFileSync(
+    join(sandbox, '.git/hooks/pre-receive'),
+    '#!/bin/sh\nexit 1\n',
+    {
+      mode: 0o755,
+    },
+  );
+  const record = {
+    ...create(),
+    sandboxRemote: sandbox,
+    sandboxSyncRef: 'refs/bakers/sync/bb-test',
+    syncSource: parent,
+  };
+  const target = git(parent, 'rev-parse', 'origin/next');
+
+  const fetch = refreshRunTarget(record, ['next'], [target]);
+  expect(fetch).toContain(`'--no-tags' '${parent}' `);
+
+  expect(git(parent, 'rev-parse', 'refs/bakers/sync/bb-test')).toBe(target);
+  execFileSync('sh', ['-c', fetch!], { cwd: sandbox, stdio: 'pipe' });
+  expect(git(sandbox, 'rev-parse', 'refs/remotes/origin/next')).toBe(target);
+  expect(git(sandbox, 'cat-file', '-t', target)).toBe('commit');
+});
+
+it('fetches from origin inside a sandbox whose runtime names no sync source', () => {
   const { root, parent, create } = fixture();
   const { sandbox } = sandboxOf(root, parent);
   const record = { ...create(), sandboxRemote: sandbox };
-  const target = git(parent, 'rev-parse', 'origin/next');
 
-  refreshRunTarget(record, ['next'], [target]);
+  expect(refreshRunTarget(record, ['next'])).toMatch(
+    /^'git' 'fetch' '-q' '--no-tags' 'origin' /,
+  );
+});
 
-  expect(git(sandbox, 'rev-parse', 'refs/remotes/origin/next')).toBe(target);
-  expect(git(sandbox, 'rev-parse', `refs/bakers/sync/${target}`)).toBe(target);
-  expect(git(sandbox, 'merge-base', '--is-ancestor', target, target)).toBe('');
+it('asks for no sandbox fetch when the run has no sandbox', () => {
+  const { create } = fixture();
+
+  expect(refreshRunTarget(create(), ['next'])).toBeUndefined();
 });

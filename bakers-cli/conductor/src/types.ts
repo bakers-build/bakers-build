@@ -4,11 +4,12 @@
 // move with them — otherwise the surface-agnostic kernel would have to edge the
 // engine, violating the acyclic rule "core has zero @bakers-build/* edges".
 
-import type { AgentRoutes } from '@bakers-build/core';
+import type { AgentRoutes, ProjectConfig } from '@bakers-build/core';
 import type { DropSHPlugin } from 'dropsh/plugin';
 import type { ResolvedBbProjectContext } from './bakers-project-context.js';
 import type { BbProjectSelection } from './cli/project-context.js';
 import type { MarketplaceDeclaration } from './plugins/agent-home.js';
+import type { CommandRunner, EnvCommand } from './plugins/commands.js';
 import type { HookListener } from './plugins/executor.js';
 import type { LoadedInbox } from './plugins/message.js';
 import type {
@@ -21,11 +22,7 @@ import type {
 import type { Ticket } from './plugins/remote.js';
 import type { RuntimePlugin } from './plugins/runtime.js';
 import type { SlotCatalog } from './plugins/slot-catalog.js';
-import type {
-  ProvisionHook,
-  ProvisionRuns,
-  ToolRegistry,
-} from './plugins/tools.js';
+import type { ProvisionHook, ToolRegistry } from './plugins/tools.js';
 
 /** Normalized single conductor. */
 export interface ConductorSettings {
@@ -90,6 +87,8 @@ export interface ConductorSettings {
     provision_up?: ProvisionHook;
     /** Never runs on its own: offered to runs as the `provision_exec(key, args?)` tool. */
     provision_exec?: Record<string, ProvisionExecCommand>;
+    /** Never runs on its own: offered to runs as the `link(key, args?)` tool. */
+    links?: Record<string, LinkDefinition>;
   };
   /** Control-plane site settings used for dropsh and agent env. */
   site: { base_url: string; jsonapi_prefix: string };
@@ -161,11 +160,15 @@ export interface ConductorFileConfig extends ConductorSettings {
   allow_unsandboxed?: boolean;
   /** Whether the run in a worktree isolates, by worktree path; provision tools read it. */
   runtime_isolation?: Map<string, boolean>;
-  /** The dispatched runtime's `hostCommand` per worktree, read by the provisioning tools. */
-  runtime_host_command?: Map<
-    string,
-    (worktreePath: string, command: string) => string | undefined
-  >;
+  /**
+   * The dispatched runtime's `envCommand` per worktree, `null` for a runtime without
+   * one; kept until the ticket's teardown. The command runner reads it.
+   */
+  runtime_env_command?: Map<string, EnvCommand | null>;
+  /** Set by the runner: finds the runtime of a worktree it has not dispatched (a restart). */
+  runtime_env_probe?: {
+    find?: (worktreePath: string) => Promise<EnvCommand | null | undefined>;
+  };
   /** Replaces the shipped label/default resolution for this project. */
   selectAgent?: (candidates: ResolvedAgent[], ticket: Ticket) => ResolvedAgent;
   workspace: WorkspacePlugin;
@@ -188,8 +191,8 @@ export interface ConductorFileConfig extends ConductorSettings {
   inboxAddons?: LoadedInbox[];
   /** Agent tools from the conductor `addons[]` `tools` exports. Absent means none. */
   tools?: ToolRegistry;
-  /** The `provision_up` runs, stopped at ticket end and conductor stop. Absent without the hook. */
-  provisioning?: Pick<ProvisionRuns, 'stop'>;
+  /** The one path of every command (hooks, provision, links, command tools); its joined runs stop at ticket end and conductor stop. */
+  commands?: CommandRunner;
   /** dropsh-layer plugins (auth etc.); separate from the bakers.build slots. */
   plugins?: DropSHPlugin[];
 }
@@ -214,3 +217,8 @@ export type ConductorEngineConfig = Omit<
 export type ProvisionExecCommand =
   | string
   | { command: string; args?: boolean; description?: string };
+
+/** `hooks.links.<key>`: a command that prints a URL; args reach it as `BAKERS_LINK_<NAME>`. */
+export type LinkDefinition = NonNullable<
+  NonNullable<ProjectConfig['hooks']>['links']
+>[string];

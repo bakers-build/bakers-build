@@ -2,24 +2,30 @@
 
 Read when a run checks or hands over a web surface as a named persona.
 
-A persona is a test account by name (`north-lead`). Its one-time login link comes from the
-worktree, against the base URL the reviewer can reach:
+A persona is a test account by name (`north-lead`). The project's `login` link lists the personas
+as its `user` values and signs one in on this worktree's site, starting a stopped site first. The
+link gets 25 seconds; when a cold start times out, run `ddev_start` and call it again:
 
-```bash
-ddev drush uli --name north-lead --uri <reachable base url>
+```text
+link('login', { user: 'north-lead', path: '/bakers/tickets' })
 ```
 
-In a run with the runner's tools, run the same command through `provision_exec('uli', ['north-lead',
-'<url>'])` and take a tunnel URL from `ports_status`.
+It returns a one-time login URL, already on the running tunnel or marked local only. That URL is
+for the run's own checks. A reviewer gets the ticket's entry point instead, which creates a fresh
+link each time they open it:
 
-Use the worktree's local URL, or its live tunnel URL when `bakers ports status` shows one; a link to
-a host the reviewer cannot reach is no access. Check once that the persona exists
-(`ddev drush user:information north-lead`). Where account names are anonymised, the project's test
-user list gives the uid instead: `ddev drush uli --uid <uid> --uri <url>`.
+```text
+<ticket url>/link/login?user=north-lead&path=/bakers/tickets
+```
 
-`anonymous` gets the plain URL. A persona that is expected to be denied still gets its link: the
-denial is what the reviewer should see. A persona that does not exist is reported as **missing**;
-never log in as an administrator or another persona instead, and create no account here.
+The entry point opens for everyone who may update the ticket; the ticket's *Addons* card offers the
+same login as the *Links* form. `anonymous` gets the `<ticket url>/link/preview` entry point. A persona that
+is expected to be denied still gets its entry point: the denial is what the reviewer should see. A
+persona outside the `user` values is reported as **missing**; never log in as an administrator or
+another persona instead, and create no account here.
 
-Links expire and are access, not evidence: issue them fresh for each handover, show them unchanged
-with persona and environment, and keep them out of durable evidence beyond that handover.
+Hand over one entry point per persona and page, with persona and environment, and update it in place
+when the page changes; one-time URLs expire and stay out of comments and evidence.
+
+Without the `link` tool, `provision_exec('uli', ['north-lead', '<url>'])` issues the one-time link
+against a base URL the reviewer can reach, the tunnel from `ports_status` when one runs.

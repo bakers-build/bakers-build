@@ -141,7 +141,7 @@ interface BbRunInterface extends BbContentEntityInterface {
    * no-reason copy; NULL for any state but failed. Read once per loaded
    * entity until it is saved again. Never throws.
    */
-  public function failureLine(): ?string;
+  public function getFailureLine(): ?string;
 
   /**
    * Whether the given log is stored: its size is set and its file exists.

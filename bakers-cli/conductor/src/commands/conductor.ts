@@ -60,6 +60,7 @@ import type {
   ConductorStatus,
   ConductorTakeoverRequired,
 } from '../plugins/remote.js';
+import { hostRuntime, runtimeAgentFailure } from '../plugins/runtime.js';
 import {
   runtimeSandboxWarning,
   sandboxFailures,
@@ -561,14 +562,33 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
         `rejected: project ${block(slot)}.${key} = ${JSON.stringify(value)} (not in ${block(slot)}.allow)`,
       ),
     );
-  const warning = runtimeSandboxWarning(config.runtime?.id);
+  const runtime = config.runtime;
+  const warning = runtimeSandboxWarning(runtime?.id, !!runtime?.preflight);
   if (warning) console.warn(`warning: ${warning}`);
-  for (const agent of deps.agents ?? (await selectAgents(config))) {
-    const [failure] = await sandboxFailures([agent]);
+  const checked = runtime && (await runtime.preflight?.());
+  if (checked) {
     console.log(
-      hideEnvValues(failure ?? `${agent.alias ?? agent.id}: sandbox ok`),
+      hideEnvValues(
+        checked.ok
+          ? `runtime ${runtime.id}: ok`
+          : `runtime unavailable: ${runtime.id}: ${checked.cause} — ${checked.fix}`,
+      ),
     );
-    if (failure) process.exitCode = 1;
+    if (!checked.ok) process.exitCode = 1;
+  }
+  for (const agent of deps.agents ?? (await selectAgents(config))) {
+    const name = agent.alias ?? agent.id;
+    const unable = runtimeAgentFailure(
+      config.runtime ?? hostRuntime,
+      agent.agent,
+    );
+    const failures = [
+      ...(await sandboxFailures([agent])),
+      ...(unable ? [`${name}: ${unable}`] : []),
+    ];
+    for (const line of failures.length ? failures : [`${name}: sandbox ok`])
+      console.log(hideEnvValues(line));
+    if (failures.length) process.exitCode = 1;
   }
 }
 
@@ -1404,7 +1424,10 @@ async function cmdStartBody(
   if (!(await ensureAuthenticated(config, logger))) return;
   // The loop withholds claims while this fails; say so before it starts.
   // Best-effort: an agent config the loop cannot load fails there, as before.
-  const warning = runtimeSandboxWarning(config.runtime?.id);
+  const warning = runtimeSandboxWarning(
+    config.runtime?.id,
+    !!config.runtime?.preflight,
+  );
   if (warning) console.warn(`warning: ${warning}`);
   try {
     for (const line of await sandboxFailures(

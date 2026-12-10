@@ -5,3 +5,6 @@ ui_patterns_source.bb_activity_event:
     compact:
       type: boolean
       label: 'One-line row'
+    in_ticket:
+      type: boolean
+      label: 'Inside its ticket: no ticket, clock time'

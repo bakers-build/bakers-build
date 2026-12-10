@@ -1,6 +1,6 @@
 # Machine
 
-`machine.config.js` is the private file that identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists this account's machines at `/user/{user}/machines`; a row opens View (UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment). The heartbeat creates a machine; **Delete** on Settings opens `/user/{user}/machine/{id}/delete`. The Overview lists its runners. **Restart runs** (owner only; machine or runner row) lists the covered tickets; **OK** restarts each with one fresh run. `bakers ui`: `r` on a machine or runner Overview.
+`machine.config.js` is the private file that identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists this account's machines at `/user/{user}/machines`; a row opens View (UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment). The heartbeat creates a machine; Settings offers **Delete** (runners never used) or **Disable**. The Overview lists its runners. **Restart runs** (owner only; machine or runner row) lists the covered tickets; **OK** restarts each with one fresh run. `bakers ui`: `r` on a machine or runner Overview.
 
 ## Location
 
@@ -30,8 +30,8 @@ export default {
 |---|---|
 | `schema_version` | `1`. The `// @bakers-schema-version 1` header and this field must agree. |
 | `machine_id` | Required; this host's own key on the server. `bakers init` generates a UUID for a new machine and keeps an existing one; a UUID in any case loads lowercased. Runner ids derive from it, so a second user with the same id is refused at `bakers runner start`; remove `machine_id` and run `bakers init` for a fresh UUID. |
-| `label` | Required display name for people, never a key. `bakers init` asks for it (default: the short hostname, used without a prompt when there is no terminal) or takes `--label`. It names the machine on the server when the machine first registers, and a machine still named after its `machine_id` on its next start; rename it there afterwards. |
-| `addons` | This host's addons: a package name or `{ use, alias?, with? }`, the same shape as the project's `addons`. Agent harnesses go here as agent candidates; with none, the catalog is empty and the runner fails to load. Any addon whose page allows the machine file may go here too, for example `@bakers-build/addon-bakers-ui-artifacts` or `@bakers-build/addon-ports`. An entry in a file its addon does not allow is not loaded. `with` is checked against the addon's options schema. See [Configure addons](/addons/configure-addons). |
+| `label` | Required display name for people, never a key. `bakers init` asks for it (default: the short hostname, unprompted without a terminal) or takes `--label`. It names the machine on the server when the machine first registers, and a machine still named after its `machine_id` on its next start; rename it there afterwards. |
+| `addons` | This host's addons: a package name or `{ use, alias?, with? }`, the same shape as the project's `addons`. Agent harnesses go here as agent candidates; with none, the catalog is empty and the runner fails to load. Any addon whose page allows the machine file may go here too, such as `@bakers-build/addon-ports`. An entry in a file its addon does not allow is not loaded. `with` is checked against the addon's options schema. See [Configure addons](/addons/configure-addons). |
 | `addons[].use`, `addons[].alias`, `addons[].with`, `addons[].priority` | An entry's package name, its alias, its options (`with`) and an optional `priority` function. |
 | `agents` | Object, [below](#agents); not an array. |
 | `agents.catalog` | Extra aliases `{ harness, alias?, with? }` built from installed harnesses. |
@@ -46,6 +46,7 @@ export default {
 | `runtime.routes` | Named routes, as for agents. |
 | `runtime.select` | Optional function `(candidates, ticket) => alias`. |
 | `runtime.allow_unsandboxed` | Boolean, default `false`. |
+| `runtime.placement` | `{ '<key>': 'host' }`: [command tools on the host](/provision/tools-and-integrations#where-tools-run). |
 | `agents.args`, `agents.model`, `agents.effort`, `agents.permissions`, `agents.sandbox`, `agents.sandbox.trusted_commands`, `agents.sandbox.deny_read`, `agents.sandbox.allow_write`, `agents.sandbox.network`, `agents.sandbox.mcp_servers`, `agents.config`, `agents.env_deny`, `runtime.image`, `runtime.shared` | [Slot keys](/configuration/slot-catalogs#slot-keys). |
 | `agents.allow`, `runtime.allow` | Keys a project may change. |
 | `tunnel` | Optional literal boolean, default `false`. See [below](#preview-link-tunnels). |

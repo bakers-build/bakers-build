@@ -16,6 +16,7 @@ import { Drush } from '../../support/drush';
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { MEMBERS_ISLAND, RAIL_ISLAND, uidOf } from '../../support/shell';
+import { zone } from '../../support/detail-cards';
 import { ADD_DIALOG, addMemberTrigger, chooseInAddDialog, openAddMemberDialog } from '../../support/add-member-dialog';
 
 // BB-484 — the Overview body, which is the `full` view mode's own markup and
@@ -23,12 +24,12 @@ import { ADD_DIALOG, addMemberTrigger, chooseInAddDialog, openAddMemberDialog } 
 // once the body became the entity view, the controller that rendered it was
 // only reimplementing core's `_entity_view` route default, so it went away and
 // the marker went with it. The display's top-level `canvas` component (the
-// Activities feed beside the Identity and Projects cards) is the hull now,
+// Projects and Activities zones beside the Identity card) is the hull now,
 // and it is what this step addresses.
 //
-// Asserted by the Projects card's heading and the project it lists rather
-// than a bare "not empty", so a regression that left SOME body behind — any
-// body — would not satisfy this step by accident.
+// Asserted by the Projects zone's heading and its project rows rather than a
+// bare "not empty", so a regression that left SOME body behind — any body —
+// would not satisfy this step by accident.
 const OVERVIEW_BODY = '[data-component-id="bb_theme:canvas"]';
 
 // Spec D3's deliberate negative: the rail does NOT ride along. Asserted by
@@ -50,9 +51,7 @@ Then('the tab body shows the Projects relation', async ({ page }) => {
   const body = page.locator(OVERVIEW_BODY);
   await expect(body).toHaveCount(1);
   await expect(body.getByText('Projects', { exact: true }).first()).toBeVisible();
-  const text = (await body.innerText()).trim();
-  expect(text).not.toBe('');
-  expect(text).toContain('bakers.build Platform');
+  await expect(zone(page, 'Projects').locator('[data-list-item]').first()).toBeVisible();
 });
 
 // The other half of the same claim, and the reason it is a step of its own:

@@ -30,10 +30,10 @@ final class BbMarkdownElementTest extends KernelTestBase {
     'md-header' => 'Heading',
     'md-bold' => 'Bold',
     'md-italic' => 'Italic',
-    'md-code' => 'Code',
-    'md-link' => 'Link',
     'md-unordered-list' => 'Bullet list',
     'md-ordered-list' => 'Numbered list',
+    'md-link' => 'Link',
+    'md-code' => 'Code',
   ];
 
   /**
@@ -75,11 +75,12 @@ final class BbMarkdownElementTest extends KernelTestBase {
       self::assertSame(
         self::BUTTONS,
         array_combine(
-          $toolbar->children()->each(fn (Crawler $b): string => $b->nodeName()),
-          $toolbar->children()->each(fn (Crawler $b): string => (string) $b->attr('aria-label')),
+          $toolbar->children('[role=button]')->each(fn (Crawler $b): string => $b->nodeName()),
+          $toolbar->children('[role=button]')->each(fn (Crawler $b): string => (string) $b->attr('aria-label')),
         ),
       );
-      self::assertSame(['button'], array_unique($toolbar->children()->each(fn (Crawler $b): string => (string) $b->attr('role'))));
+      // Everything else in the toolbar is a hidden group separator.
+      self::assertSame([], $toolbar->children(':not([role=button]):not([aria-hidden=true])')->each(fn (Crawler $b): string => $b->nodeName()));
       // The toolbar sits directly above its textarea in the same wrapper.
       self::assertSame($id, $toolbar->nextAll()->filter('textarea')->attr('id'));
     }

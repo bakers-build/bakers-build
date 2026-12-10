@@ -87,6 +87,27 @@ export interface ProjectConfig {
         description?: string;
       };
     };
+    /** Commands by key, offered to runs as link(key, args) and to ticket members as entry points. The command prints the URL as its last http(s) line; args reach it as BAKERS_LINK_<NAME> env variables, never argv. */
+    links?: {
+      [key: string]: {
+        command: string;
+        /** One line for the agent and the ticket form: what the link opens. */
+        description: string;
+        /** The URL grants access (such as a one-time login); never copy it into comments or ticket links. */
+        secret?: boolean;
+        args?: {
+          [key: string]: {
+            description?: string;
+            /** Allowed values, each with its display label. Without it the arg is free text of at most 2048 characters. */
+            enum?: {
+              [key: string]: string;
+            };
+            pattern?: string;
+            optional?: boolean;
+          };
+        };
+      };
+    };
   };
   /** Agent plugin marketplaces every run of this project installs. */
   marketplaces?: Array<{
@@ -231,6 +252,10 @@ export interface MachineConfig {
     select?: (...args: never[]) => unknown;
     /** Let a runtime:<alias> label choose a runtime that does not isolate. Default false. */
     allow_unsandboxed?: boolean;
+    /** Command tools that run on the host instead of where the runtime places them, by key: a hook name, provision_up, provision_exec.<key>, link.<key> or an addon command tool. Machine config only. */
+    placement?: {
+      [key: string]: "host";
+    };
   };
   /** Addons this machine uses. */
   addons?: Array<string | {

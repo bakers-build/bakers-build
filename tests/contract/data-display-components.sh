@@ -233,7 +233,7 @@ DELETED_ALLOWLIST=''
 # login, join, onboarding and device-sign-in forms; `toast` is the fixed
 # confirmation (then the Settings autosave's `Saved`, which explicit Save has
 # since retired) whose classes used to sit in a PHP render array and a
-# safelist span in `status_bar`; `menu_item` is one row of the workspace
+# safelist span in the since-removed `status_bar`; `menu_item` is one row of the workspace
 # switcher panel, whose link classes the panel source set. No existing
 # component fits: `note` and `message` are asides with their own frame,
 # `button` is a control, and the switcher panel is a slot filled row by row.
@@ -386,6 +386,9 @@ DELETED_ALLOWLIST=''
 # which no badge variant draws; both Data Display (kebab-case). `pager`, the
 # list's range, pages and page size, which core's pager markup cannot carry;
 # Navigation (single word). 77 + 3 = 80.
+# 81, BAKERS-520: `inline_edit`, click-to-edit text or duration for inspector
+# values (Estimate); Form (snake_case). 80 + 1 = 81.
+# 80: `status_bar` removed; the shell has no bottom bar any more. 81 - 1 = 80.
 TARGET_COMPONENT_COUNT=80
 
 # The three containers and the props that make them containers (D2).
@@ -418,7 +421,7 @@ DISPLAY_GROUPS='Data Display|Media'
 # `chip_field` joins as a widget of the invite and add-member dialogs: it
 # wraps a `form_textarea` or `form_select` and appears in no filter or inline
 # edit.
-FORM_COMPONENTS='chip_field form form_check form_field form_input form_label form_rich_text form_select form_textarea image_crop property_pill'
+FORM_COMPONENTS='chip_field form form_check form_field form_input form_label form_rich_text form_select form_textarea image_crop inline_edit property_pill'
 
 # A `<tr>` open tag. The trailing guard is "anything that is not a name character", because the tag
 # is written `<tr{{ attributes }}` in this theme — a space/`>` guard would match none of the five row

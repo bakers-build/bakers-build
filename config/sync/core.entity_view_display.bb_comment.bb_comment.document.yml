@@ -12,32 +12,11 @@ third_party_settings:
     profile: default
     sources:
       -
-        source_id: component
+        source_id: bb_comment_document_meta
         source:
-          component:
-            component_id: 'bb_theme:text'
-            variant_id: null
-            props:
-              as:
-                source_id: select
-                source:
-                  value: span
-              size:
-                source_id: select
-                source:
-                  value: meta
-              tone:
-                source_id: select
-                source:
-                  value: faint
-              text:
-                source_id: 'field_formatter:bb_comment:bb_comment:author_name'
-                source:
-                  type: string
-                  settings: {  }
-                  third_party_settings: {  }
-            slots: {  }
-        node_id: document_author
+          context_mapping:
+            entity: entity
+        node_id: document_meta
       -
         source_id: component
         source:

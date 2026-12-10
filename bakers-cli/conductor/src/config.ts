@@ -23,6 +23,7 @@ import {
   matchDelimiter,
   normalizeEntry,
   readMachineContext,
+  resolveCliVersion,
   resolveConductorSlots,
   resolveModuleEslintStyle,
   scanTopLevelProperties,
@@ -40,8 +41,10 @@ import {
   validateSharedSecurity,
 } from './plugins/agent-args.js';
 import { validateMarketplaces } from './plugins/agent-home.js';
+import { commandRunner } from './plugins/commands.js';
 import type { HookListener, HookName } from './plugins/executor.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
+import { linksInbox, linkTools, resolveLinkWith } from './plugins/links.js';
 import { type LoadedInbox, loadInbox } from './plugins/message.js';
 import type {
   AgentCandidate,
@@ -60,7 +63,6 @@ import type { SlotCatalog, SlotName } from './plugins/slot-catalog.js';
 import {
   type AgentCatalog,
   loadTools,
-  provisionRuns,
   provisionTools,
 } from './plugins/tools.js';
 import type {
@@ -370,7 +372,11 @@ function validateHookListeners(value: unknown): HookListener[] {
   for (const [index, listener] of value.entries()) {
     if (!isRecord(listener))
       throw new Error(`hooks[${index}] must be a listener object`);
-    for (const slot of [...HOOK_SLOTS, 'before_conductor_start']) {
+    for (const slot of [
+      ...HOOK_SLOTS,
+      'before_conductor_start',
+      'resolve_link',
+    ]) {
       if (listener[slot] !== undefined && typeof listener[slot] !== 'function')
         throw new Error(`hooks[${index}].${slot} must be a function`);
     }
@@ -691,6 +697,11 @@ async function loadEngineConfig(
     throw new Error(`${configPath}: default export must be an object`);
   }
   assertSchemaVersion(configPath, raw);
+  // A project cannot weaken isolation: only the machine moves a command to the host.
+  if (isRecord(raw.runtime) && raw.runtime.placement !== undefined)
+    throw new Error(
+      `${configPath}: runtime.placement may only be set in the machine config (${machineContextPath()})`,
+    );
   // The same schema config check applies.
   assertValidConfig('project', raw, configPath);
   const config = raw as RawConfig;
@@ -819,39 +830,74 @@ async function loadEngineConfig(
   const hookListeners = validateHookListeners(discovered.hooks);
   // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
   // Tools load first so inbox bindings can be checked against them.
-  const provisioning = provisionRuns();
   const runtimeIsolation = new Map<string, boolean>();
-  const runtimeHostCommand: NonNullable<
-    ConductorFileConfig['runtime_host_command']
+  // A run dispatched before a restart is not in the map; an isolating
+  // run always has a run clone, a host run never.
+  const isolates = (worktreePath: string) =>
+    runtimeIsolation.get(worktreePath) ??
+    loadRunClone(worktreePath) !== undefined;
+  const runtimeEnvCommand: NonNullable<
+    ConductorFileConfig['runtime_env_command']
   > = new Map();
+  const runtimeEnvProbe: NonNullable<ConductorFileConfig['runtime_env_probe']> =
+    {};
+  // A miss (a restart) asks the catalog's runtimes; none knowing an isolating worktree refuses.
+  const placement = machineCtx.runtime?.placement ?? {};
+  const commandKeys = [
+    ...HOOK_SLOTS,
+    ...(config.hooks?.provision_up !== undefined ? ['provision_up'] : []),
+    ...Object.keys(config.hooks?.provision_exec ?? {}).map(
+      (key) => `provision_exec.${key}`,
+    ),
+    ...Object.keys(config.hooks?.links ?? {}).map((key) => `link.${key}`),
+    ...discovered.addonTools.flatMap((addon) =>
+      Object.entries(addon.tools.tools)
+        .filter(([, def]) => def.kind === 'command')
+        .map(([name]) => name),
+    ),
+  ];
+  for (const key of Object.keys(placement))
+    if (!commandKeys.includes(key))
+      throw new Error(
+        `${machineContextPath()}: runtime.placement: unknown command ${key}; one of ${commandKeys.join(', ')}`,
+      );
+  const commands = commandRunner({
+    envCommand: (worktreePath) =>
+      runtimeEnvCommand.has(worktreePath)
+        ? runtimeEnvCommand.get(worktreePath)
+        : runtimeEnvProbe.find?.(worktreePath),
+    isolates,
+    placement,
+  });
   const toolSets = [
     ...discovered.addonTools,
-    ...provisionTools(config.hooks?.provision_up, provisioning, {
-      ...(config.hooks?.provision_exec
-        ? { exec: config.hooks.provision_exec }
-        : {}),
-      // A run dispatched before a restart is not in the map; an isolating
-      // run always has a run clone, a host run never.
-      isolates: (worktreePath) =>
-        runtimeIsolation.get(worktreePath) ??
-        loadRunClone(worktreePath) !== undefined,
-      // shortcut: a run dispatched before a restart provisions on the host; persist the runtime per worktree once that matters.
-      hostCommand: (worktreePath, command) =>
-        runtimeHostCommand.get(worktreePath)?.(worktreePath, command),
-    }),
+    ...provisionTools(
+      config.hooks?.provision_up,
+      commands,
+      config.hooks?.provision_exec ? { exec: config.hooks.provision_exec } : {},
+    ),
+    ...linkTools(
+      config.hooks?.links ?? {},
+      resolveLinkWith(hookListeners),
+      commands,
+    ),
   ];
   let agentCatalog: AgentCatalog | undefined;
   const tools =
     toolSets.length > 0
-      ? await loadTools(toolSets, {
-          agentCatalog: () => {
-            if (!agentCatalog)
-              throw new Error('agent catalog is not resolved yet');
-            return agentCatalog;
+      ? await loadTools(
+          toolSets,
+          {
+            agentCatalog: () => {
+              if (!agentCatalog)
+                throw new Error('agent catalog is not resolved yet');
+              return agentCatalog;
+            },
+            // Read at call time: a bad env file fails the call, not every config load.
+            addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
           },
-          // Read at call time: a bad env file fails the call, not every config load.
-          addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
-        })
+          commands,
+        )
       : undefined;
   const addonEnvNames = Object.fromEntries([
     ...discovered.addonTools
@@ -859,8 +905,19 @@ async function loadEngineConfig(
       .filter(([, names]) => names.length > 0),
     ...(envRead.size ? [['config', [...envRead].sort()] as const] : []),
   ]);
+  const links = config.hooks?.links ?? {};
   const inboxAddons = await loadInboxAddons(
-    discovered.addonInbox,
+    Object.keys(links).length
+      ? [
+          ...discovered.addonInbox,
+          linksInbox(
+            links,
+            resolveCliVersion(),
+            resolveLinkWith(hookListeners),
+            commands,
+          ),
+        ]
+      : discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),
   );
 
@@ -1113,7 +1170,8 @@ async function loadEngineConfig(
       ? { allow_unsandboxed: true }
       : {}),
     runtime_isolation: runtimeIsolation,
-    runtime_host_command: runtimeHostCommand,
+    runtime_env_command: runtimeEnvCommand,
+    runtime_env_probe: runtimeEnvProbe,
     ...(typeof config.select_agent === 'function'
       ? {
           selectAgent: config.select_agent as NonNullable<
@@ -1128,7 +1186,7 @@ async function loadEngineConfig(
     hookListeners,
     ...(inboxAddons.length > 0 ? { inboxAddons } : {}),
     ...(tools !== undefined ? { tools } : {}),
-    ...(config.hooks?.provision_up !== undefined ? { provisioning } : {}),
+    commands,
     bakers,
     ...identityOf(machineCtx, project, variant),
     ...(machineCtx.connection_url !== undefined

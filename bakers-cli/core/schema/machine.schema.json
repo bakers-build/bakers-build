@@ -103,6 +103,11 @@
         "allow_unsandboxed": {
           "type": "boolean",
           "description": "Let a runtime:<alias> label choose a runtime that does not isolate. Default false."
+        },
+        "placement": {
+          "type": "object",
+          "description": "Command tools that run on the host instead of where the runtime places them, by key: a hook name, provision_up, provision_exec.<key>, link.<key> or an addon command tool. Machine config only.",
+          "additionalProperties": { "const": "host" }
         }
       },
       "unevaluatedProperties": false

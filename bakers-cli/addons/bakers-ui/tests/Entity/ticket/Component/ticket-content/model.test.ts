@@ -120,9 +120,10 @@ const value = (
 ): string | undefined => items.find((item) => item.key === key)?.value;
 
 describe('the main area follows the web canvas', () => {
-  it('places Description, Runs, Documents in that order, with no Acceptance or Comments zone', () => {
+  it('places Description, Acceptance criteria, Runs, Documents in that order, with no Comments zone', () => {
     expect(model(document()).zones.map((item) => item.title)).toEqual([
       'Description',
+      'Acceptance criteria',
       'Runs',
       'Documents',
     ]);
@@ -162,16 +163,16 @@ describe('the main area follows the web canvas', () => {
           created: '2026-07-02T00:00:00Z',
           body: 'plan new',
         }),
-        comment({ id: 's', type: 'summary', created: TIED, body: 'sum' }),
+        comment({ id: 's', type: 'spec', created: TIED, body: 'sum' }),
         comment({ id: 'r', type: 'review', created: TIED, body: 'OK' }),
       ],
       // The server decides; the older plan proves the TUI does not re-pick.
-      docs('s', 'a', 'p1'),
+      docs('s', 'r', 'p1'),
     );
     const entries = zone(doc, 'Documents');
     expect(entries.map((entry) => entry.title)).toEqual([
-      'Summary',
-      'Acceptance',
+      'Spec',
+      'Review',
       'Plan',
     ]);
     expect(texts(entries[2]?.expanded)).toEqual(['plan old']);
@@ -209,6 +210,7 @@ describe('the main area follows the web canvas', () => {
     );
     expect(entries.map((entry) => entry.key)).toEqual([
       'section:Description',
+      'section:Acceptance criteria',
       'document:acceptance',
       'document:plan',
     ]);

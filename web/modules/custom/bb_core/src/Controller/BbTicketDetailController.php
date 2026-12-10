@@ -15,6 +15,17 @@ use Symfony\Component\HttpFoundation\Request;
 final class BbTicketDetailController extends ControllerBase {
 
   /**
+   * The ticket page and its tabs: one header, breadcrumb and actions.
+   */
+  public const PAGE_ROUTES = [
+    'entity.bb_ticket.canonical',
+    'view.ticket_testing.testing',
+    'view.ticket_comments.comments',
+    'view.ticket_runs.runs',
+    'view.activities.ticket',
+  ];
+
+  /**
    * Returns the browser-tab title; the display owns visible composition.
    */
   public function title(BbTicketInterface $bb_ticket): string {

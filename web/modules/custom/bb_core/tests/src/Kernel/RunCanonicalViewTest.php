@@ -49,7 +49,7 @@ final class RunCanonicalViewTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine', 'views',
     'field', 'og', 'link', 'text', 'filter', 'file', 'image',
     'markdown_easy', 'bb_core', 'island', 'block',
-    'display_builder', 'display_builder_entity_view',
+    'display_builder', 'display_builder_entity_view', 'display_builder_views', 'ui_patterns_views',
     'ui_patterns', 'ui_patterns_field', 'ui_patterns_field_formatters',
   ];
 

@@ -80,23 +80,32 @@ Setting up a worker with such a connection: [Set up a worker server](/provision/
 
 A provisioning script can set up an organization with its own key instead of an administrator's. When creating a service account, the administrator ticks **May provision service accounts**. The box cannot be changed later: recreate the account to grant or remove the right.
 
+::: warning Workspace-wide reach
+**May provision service accounts** lets the account manage every team of its workspace and read and update every team project there, with its tickets, including the ones people created and without being a member. Tick it only for a script you trust with the whole workspace.
+:::
+
 With its key, such a provisioner calls these [tools](/cli/tools#tools):
 
 | Tool | What it does |
 |---|---|
 | `bakers_team_create`, `bakers_group_create`, `bakers_project_create` | Create a team, a group and projects. Every Contributor may do this |
-| `bakers_service_account_create` | Create a bot in a team the provisioner owns, with its first key |
-| `bakers_team_member_add` | Add one of its bots to another team it owns, or change the bot's rank there |
+| `bakers_service_account_create` | Create a bot in any team of its workspace, with its first key |
+| `bakers_team_member_add` | Add one of its bots to another team of its workspace, or change the bot's rank there |
 | `bakers_service_account_key_issue`, `bakers_service_account_key_revoke` | Renew a bot's key: issue a new one, then revoke the old one |
 | `bakers_service_account_list` | List its bots with their ranks, teams and keys, so a rerun reuses them |
 | `bakers_team_members` | Read a team's members, including its own owner membership |
 
-It also manages the webhooks of the groups it owns through the JSON:API resource `/jsonapi/bb_webhook/bb_webhook`: create, read, update and delete them, for example to connect a bridge to a group it just created.
+It reads and updates every team project of its workspace, also in teams it is not a member of, so a rerun finds a project by its key and updates it. It cannot delete projects, and it never sees another user's private project.
+
+A team it adopted, one where it put one of its bots, takes its projects like a team it created: it may create a project in that team through `POST /jsonapi/bb_project/bb_project`, and add the team to an existing project of its workspace. It only adds teams to a project, never removes one, and gains no rank over the team's people.
+
+It also manages the webhooks of the groups it owns through the JSON:API resource `/jsonapi/bb_webhook/bb_webhook`: create, read, update and delete them, for example to connect a bridge to a group it just created. This needs no Admin rank; ownership of the group is the right. A provisioner that calls the tools above needs the Contributor rank, because a Guest cannot reach `/mcp`.
 
 | Limit | Value |
 |---|---|
 | Bots | Bound to the provisioner's workspace; Guest or Contributor there; Member or Reporter in a team |
-| Teams | Only teams the provisioner created and owns |
+| Teams | Every team of its bound workspace, whoever created it; the settings and deletion of a team stay with its owner |
+| Projects | Placed only in teams it created or holds one of its bots in; teams are added, never removed |
 | Webhooks | Only webhooks of groups the provisioner owns; never project or workspace webhooks |
 | Accounts | Only bots it created; never humans, other service accounts or itself |
 | Not allowed | Disabling bots, changing workspace ranks, owning or administering the workspace |
@@ -104,9 +113,13 @@ It also manages the webhooks of the groups it owns through the JSON:API resource
 
 Secrets appear only in the results of `bakers_service_account_create` and `bakers_service_account_key_issue`.
 
-**Verify:** with the provisioner's credentials, `bakers_service_account_create` on a team it did not create is refused.
+**Verify:** with the provisioner's credentials, `bakers_service_account_create` on a team a person created in its workspace succeeds, and on a team of another workspace is refused.
 
-**Verify:** with the provisioner's credentials, `POST /jsonapi/bb_webhook/bb_webhook` for a group it did not create is refused (422) and stores nothing.
+**Verify:** with the provisioner's credentials, `bakers_project_read` with the key of a project of a team it is not in returns the project.
+
+**Verify:** with the provisioner's credentials, after `bakers_service_account_create` put a bot in a team a person created, `POST /jsonapi/bb_project/bb_project` with that team answers 201; with a team of another workspace it is refused (422).
+
+**Verify:** with the provisioner's credentials, `POST /jsonapi/bb_webhook/bb_webhook` for a group it created answers 201, without the secret in the response; for a group it did not create it is refused (422) and stores nothing.
 
 ## Scopes and permissions
 

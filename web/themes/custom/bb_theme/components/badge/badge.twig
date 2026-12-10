@@ -60,6 +60,14 @@
   'stale': 'bg-transparent border-2 border-state-attention-mark',
   'offline': 'bg-transparent border-2 border-state-offline'
 } %}
+{#- RUN (BAKERS-520): a dot that states a RUN's status, not a ticket's, uses the run
+    tokens the run list draws with; ticket-state badges keep the state map. An
+    `outline` badge is a run status chip, so its dot is a run dot too. #}
+{% set run_dot_map = {
+  'running': 'bg-run-running',
+  'wait': 'bg-run-attention',
+  'critical': 'bg-run-attention'
+} %}
 {#- THE OUTLINE OF `mine`, IN THE TONE'S OWN COLOUR: one opaque hairline, so the
     ring keeps 3:1 against the tint and the page (a translucent hue fell below it).
     It is mapped per tone so that a `mine` badge on any tinted tone outlines in its
@@ -79,6 +87,10 @@
   'wait': 'text-state-unassigned',
   'critical': 'text-state-unassigned',
 } %}
+{#- OUTLINE (BAKERS-520) is the run status chip: neutral, shaped like the state
+    chip (surface-2, full radius, text colour); only the dot or the icon carries
+    the tone, and the dot is a RUN dot (run-running, run-attention). #}
+{% set is_outline = appearance == 'outline' %}
 {% set is_lg = size == 'lg' and not plain %}
 {% set badge_classes = [
   'inline-flex', 'align-middle', 'max-w-full', 'min-w-0', 'overflow-x-clip', '*:min-w-0', 'items-center', 'gap-inline-xs', 'md:whitespace-nowrap',
@@ -86,7 +98,9 @@
 {% if plain %}
   {% set badge_classes = badge_classes|merge(['min-h-5', 'md:h-5', 'text-body', plain_map[tone_key]|default('text-text')]) %}
 {% elseif is_lg %}
-  {% set badge_classes = badge_classes|merge(['min-h-7', 'md:h-7', 'px-inline', 'rounded-full', 'text-item-title', outlined ? 'border border-border text-text' : tint_map[tone_key]|default('bg-surface-2 text-text')]) %}
+  {% set badge_classes = badge_classes|merge(['min-h-7', 'md:h-7', 'px-inline', 'rounded-full', 'text-item-title', outlined ? 'border border-border text-text' : (is_outline ? 'bg-surface-2 text-text' : tint_map[tone_key]|default('bg-surface-2 text-text'))]) %}
+{% elseif is_outline %}
+  {% set badge_classes = badge_classes|merge(['min-h-7', 'md:h-7', 'pl-2', 'pr-3', 'rounded-full', 'bg-surface-2', 'text-body-strong', 'text-text']) %}
 {% else %}
   {% set badge_classes = badge_classes|merge(['min-h-5', 'md:h-5', 'px-inline', 'rounded-sm', 'text-badge', tint_map[tone_key]|default(quiet)]) %}
 {% endif %}
@@ -101,8 +115,9 @@
     (no conductor, no runs) leaves its cell empty rather than an unlabelled pill. #}
 {%- if label is not empty -%}
 <span{{ (attributes ?: create_attribute()).addClass(badge_classes) }} data-badge{% if list_item %} role="listitem"{% endif %}>
-  {%- if dot %}<span class="inline-block shrink-0 w-2 h-2 rounded-full {{ dot_map[tone_key]|default('bg-state-offline') }}" aria-hidden="true"></span>{% endif %}
-  {%- if icon %}{{ include('bb_theme:icon', { name: icon, size: is_lg ? 'sm' : 'xs' }, with_context = false) }}{% endif %}
+  {%- if pulse %}<span class="relative inline-flex shrink-0 w-2 h-2" aria-hidden="true"><span class="absolute inset-0 rounded-full bg-run-running opacity-50 animate-ping motion-reduce:hidden"></span><span class="relative w-2 h-2 rounded-full bg-run-running"></span></span>
+  {%- elseif dot %}<span class="inline-block shrink-0 w-2 h-2 rounded-full {{ (run or is_outline ? run_dot_map[tone_key] : null)|default(dot_map[tone_key]|default('bg-state-offline')) }}" aria-hidden="true"></span>{% endif %}
+  {%- if icon %}{{ include('bb_theme:icon', { name: icon, size: is_lg or is_outline ? 'sm' : 'xs' }, with_context = false) }}{% endif %}
   <span data-badge-label>{{ label }}</span>
   {#- Plain: the suffix continues the label's own line after a middot. #}
   {%- set suffix_classes = plain ? ['tabular-nums'] : ['tabular-nums', 'text-badge', 'text-text-faint'] %}

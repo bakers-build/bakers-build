@@ -8,6 +8,7 @@ use Drupal\bb_webhook\Entity\BbWebhookInterface;
 use Drupal\consumers\Entity\Consumer;
 use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\simple_oauth\Authentication\TokenAuthUser;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Entity\Oauth2TokenInterface;
@@ -16,7 +17,7 @@ use Drupal\user\UserInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Webhooks over JSON:API with real bb:session tokens.
+ * Webhooks over JSON:API, as an account or with a real access token.
  */
 abstract class WebhookJsonApiTestBase extends WebhookKernelTestBase {
 
@@ -181,8 +182,8 @@ abstract class WebhookJsonApiTestBase extends WebhookKernelTestBase {
    *   The HTTP method.
    * @param string $path
    *   The path.
-   * @param \Drupal\Core\Session\AccountInterface $account
-   *   The acting account.
+   * @param \Drupal\Core\Session\AccountInterface|string $as
+   *   The acting account, or a real access token sent as its bearer.
    * @param array<string, mixed>|null $payload
    *   The JSON:API document to send.
    * @param array<string, mixed> $query
@@ -191,16 +192,29 @@ abstract class WebhookJsonApiTestBase extends WebhookKernelTestBase {
    * @return array{0: int, 1: array<string, mixed>}
    *   The status code and the decoded document.
    */
-  protected function jsonApi(string $method, string $path, AccountInterface $account, ?array $payload = NULL, array $query = []): array {
-    $this->container->get('current_user')->setAccount($account);
+  protected function jsonApi(string $method, string $path, AccountInterface|string $as, ?array $payload = NULL, array $query = []): array {
     $body = $payload === NULL ? NULL : json_encode($payload, JSON_THROW_ON_ERROR);
     $request = Request::create($path, $method, $query, [], [], [], $body);
     $request->headers->set('Accept', 'application/vnd.api+json');
     if ($payload !== NULL) {
       $request->headers->set('Content-Type', 'application/vnd.api+json');
     }
+    if (is_string($as)) {
+      $this->container->get('current_user')->setAccount(new AnonymousUserSession());
+      $request->headers->set('Authorization', 'Bearer ' . $as);
+    }
+    else {
+      $this->container->get('current_user')->setAccount($as);
+    }
     $response = $this->container->get('http_kernel')->handle($request);
     $this->container->get('request_stack')->pop();
+    if (is_string($as)) {
+      // Authentication leaves the token's account as current_user.
+      $this->container->get('current_user')->setAccount(new AnonymousUserSession());
+      // An error response leaves the router on a GET context; a later token
+      // mint would then match as 405.
+      $this->container->get('router.no_access_checks')->setContext($this->container->get('router.request_context'));
+    }
     return [$response->getStatusCode(), json_decode((string) $response->getContent(), TRUE) ?? []];
   }
 

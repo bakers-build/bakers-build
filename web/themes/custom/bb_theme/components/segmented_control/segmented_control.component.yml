@@ -48,6 +48,11 @@ props:
             type: boolean
             title: Active
             description: Selected link position; rendered as aria-current=page.
+          count:
+            type: integer
+            title: Count
+            description: >-
+              How many rows the position holds, set apart from the label.
         required:
           - label
     initial:

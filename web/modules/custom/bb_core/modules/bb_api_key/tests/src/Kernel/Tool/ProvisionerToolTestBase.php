@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_api_key\Kernel\Tool;
 
 use Drupal\bb_api_key\ServiceAccountManager;
 use Drupal\bb_api_key\ServiceAccountProvisioner;
+use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -109,6 +110,46 @@ abstract class ProvisionerToolTestBase extends BakersToolTestBase {
     $team->save();
     $this->container->get('cache.static')->deleteAll();
     return $team;
+  }
+
+  /**
+   * Creates a team the lead owns in a new workspace, out of the provisioner's.
+   */
+  protected function otherWorkspaceTeam(): BbTeamInterface {
+    $current = $this->container->get('current_user')->getAccount();
+    $this->setCurrentUser($this->lead);
+    $south = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->create([
+      'name' => 'Southside',
+      'slug' => 'southside',
+      'owner_user_id' => $this->lead->id(),
+    ]);
+    assert($south instanceof BbWorkspaceInterface);
+    $south->save();
+    $team = $this->team('South crew', $this->lead, $south);
+    $this->setCurrentUser($current);
+    return $team;
+  }
+
+  /**
+   * Creates a project in a new group of the workspace, for the given team.
+   */
+  protected function project(string $key, ?BbTeamInterface $team, ?BbWorkspaceInterface $workspace = NULL): BbProjectInterface {
+    $etm = $this->container->get('entity_type.manager');
+    $group = $etm->getStorage('bb_group')->create([
+      'name' => $key . ' group',
+      'workspace_id' => ($workspace ?? $this->workspace)->id(),
+    ]);
+    $group->save();
+    $project = $etm->getStorage('bb_project')->create([
+      'name' => $key,
+      'key' => $key,
+      'group_id' => $group->id(),
+      'owner_user_id' => $this->lead->id(),
+      'teams' => $team === NULL ? [] : [$team->id()],
+    ]);
+    assert($project instanceof BbProjectInterface);
+    $project->save();
+    return $project;
   }
 
   /**

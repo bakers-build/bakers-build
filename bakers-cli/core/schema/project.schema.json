@@ -166,6 +166,65 @@
               }
             ]
           }
+        },
+        "links": {
+          "description": "Commands by key, offered to runs as link(key, args) and to ticket members as entry points. The command prints the URL as its last http(s) line; args reach it as BAKERS_LINK_<NAME> env variables, never argv.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["command", "description"],
+            "properties": {
+              "command": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "description": "One line for the agent and the ticket form: what the link opens.",
+                "type": "string",
+                "minLength": 1
+              },
+              "secret": {
+                "description": "The URL grants access (such as a one-time login); never copy it into comments or ticket links.",
+                "type": "boolean"
+              },
+              "args": {
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "description": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "enum": {
+                      "description": "Allowed values, each with its display label. Without it the arg is free text of at most 2048 characters.",
+                      "type": "object",
+                      "minProperties": 1,
+                      "additionalProperties": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "pattern": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "optional": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false

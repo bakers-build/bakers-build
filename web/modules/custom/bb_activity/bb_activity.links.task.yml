@@ -1,0 +1,7 @@
+# The ticket's Activity tab, beside the Overview, Testing, Comments and Runs
+# tabs that bb_core declares; its route is this module's activities view.
+view.activities.ticket:
+  title: 'Activity'
+  route_name: view.activities.ticket
+  base_route: entity.bb_ticket.canonical
+  weight: 4

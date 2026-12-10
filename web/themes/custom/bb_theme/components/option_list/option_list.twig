@@ -183,20 +183,21 @@
     {%- if trigger %}<button type="submit" name="{{ submit_name }}" value="{{ option.value }}" formnovalidate
       class="option-list__submit flex items-center gap-inline w-full p-0 bg-transparent border-0 font-inherit text-body text-inherit text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">{% endif %}
     {%- if control %}<label class="option-list__control flex items-center gap-inline w-full cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring">{% endif %}
-    {%- if option.initials %}
+    {#- BAKERS-520: an `avatar` image replaces the initials disc, which stays its fallback. -#}
+    {%- if option.initials or option.avatar %}
     {{- include('bb_theme:person', {
       attributes: create_attribute({'aria-hidden': 'true'}),
       variant: 'compact',
       size: 'sm',
       display_name: '',
-      initials: option.initials,
+      initials: option.initials|default(''),
       color: option.color|default('running'),
-    }, with_context = false) -}}
+    }|merge(option.avatar ? { picture: option.avatar } : {}), with_context = false) -}}
     {%- endif %}
     <span class="option-list__text flex flex-col min-w-0 flex-1">
       {#- A KEY sits inside the label, so the picker search matches it as well as the title. #}
       <span class="option-list__label truncate">
-        {%- if option.key %}<span class="inline-block w-20 font-mono text-data text-text" data-option-list-key>{{ option.key }}</span>{% endif -%}
+        {%- if option.key %}<span class="inline-block min-w-20 pr-2 font-mono text-data text-text" data-option-list-key>{{ option.key }}</span>{% endif -%}
         {{ option.label }}</span>
       {%- if option.description %}<span class="option-list__description text-meta text-text-faint">{{ option.description }}</span>{% endif %}
     </span>

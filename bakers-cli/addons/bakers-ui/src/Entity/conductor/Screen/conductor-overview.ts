@@ -201,42 +201,56 @@ export class ConductorOverviewScreen extends AsyncScreen<ConductorDetail> {
   }
 
   /**
-   * BB-450 review B6 — every outcome is stated in the footer: the two
-   * refusals decided here (foreign conductor, already online), the host's own
-   * `{ok, message}`, and a thrown failure.
+   * BB-450 review B6 — every outcome is stated in the footer: the refusals
+   * (foreign conductor, already online on a fresh read), the host's message,
+   * and a failure as `<action> failed: <reason>`. The host resolves only once
+   * the runner reached its new state, so the closing reload shows it.
    */
   private act(action: 'start' | 'stop', context: ScreenContext): void {
     const detail = this.readyValue;
-    if (!detail || !this.mine) return;
-    if (action === 'start' && detail.status === 'online') {
-      this.toast = `${detail.label} is already online`;
-      context.requestDraw();
-      return;
-    }
+    if (!detail || !this.mine || this.busyIds.has(detail.id)) return;
+    if (action === 'start') this.toast = `starting ${detail.label} …`;
     const host =
       context.services?.conductorProcess ?? createConductorProcessHost();
+    const guard = this.captureLifecycle(context);
+    const watch = {
+      id: detail.id,
+      client: context.services?.client,
+      stillWanted: () => this.actionStillCurrent(guard, context),
+    };
     runRowAction({
       rowId: detail.id,
       busy: this.busyIds,
       context,
-      perform: () =>
-        action === 'start'
-          ? host.start({
-              workspaceRoot: detail.workspaceRoot,
-              conductorName: detail.conductorName,
-              hostKey: detail.hostKey,
-              id: detail.id,
-              priorLastSeen: detail.lastSeen || undefined,
-              client: context.services?.client,
-            })
-          : host.stop({ pid: detail.lastPid, hostKey: detail.hostKey }),
+      perform: async () => {
+        if (action === 'start') await this.reload(context);
+        const fresh = this.readyValue ?? detail;
+        if (action === 'start' && fresh.status === 'online')
+          return { message: `${fresh.label} is already online` };
+        const result =
+          action === 'start'
+            ? await host.start({
+                ...watch,
+                workspaceRoot: fresh.workspaceRoot,
+                conductorName: fresh.conductorName,
+                hostKey: fresh.hostKey,
+                priorLastSeen: fresh.lastSeen || undefined,
+              })
+            : await host.stop({
+                ...watch,
+                pid: fresh.lastPid,
+                hostKey: fresh.hostKey,
+              });
+        if (!result.ok) throw new Error(result.message);
+        return result;
+      },
       refresh: (ctx) => this.reload(ctx),
       setStatus: (status) => {
         this.toast = status;
       },
       captureLifecycle: () => this.captureLifecycle(context),
-      lifecycleIsCurrent: (guard, ctx) => this.lifecycleIsCurrent(guard, ctx),
-      statusIsCurrent: (guard, ctx) => this.actionStillCurrent(guard, ctx),
+      // The fresh read before a start moves `generation`; only leaving ends the action.
+      lifecycleIsCurrent: (guard, ctx) => this.actionStillCurrent(guard, ctx),
       failPrefix: `${action} failed`,
     });
   }

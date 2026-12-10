@@ -2,12 +2,13 @@ import { mkdtemp, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { commandRunner } from '../../src/plugins/commands.js';
 import {
   type DiscoveredTools,
   loadTools,
-  provisionRuns,
   provisionTools,
   type ToolHandler,
+  type ToolRequest,
 } from '../../src/plugins/tools.js';
 
 function addon(
@@ -347,7 +348,7 @@ describe('loadTools', () => {
 
     it('kills a run at its timeout', async () => {
       const registry = await loadTools(
-        provisionTools('sleep 5', provisionRuns(100)),
+        provisionTools('sleep 5', commandRunner({ timeoutMs: 100 })),
       );
       await expect(registry.call('provision_up', {}, here)).rejects.toThrow(
         '(killed: SIGTERM)',
@@ -356,7 +357,7 @@ describe('loadTools', () => {
 
     it('kills a run at its timeout after sh exited, while a child holds the output', async () => {
       const registry = await loadTools(
-        provisionTools('sleep 5 & echo bg', provisionRuns(100)),
+        provisionTools('sleep 5 & echo bg', commandRunner({ timeoutMs: 100 })),
       );
       const started = Date.now();
       await expect(registry.call('provision_up', {}, here)).rejects.toThrow(
@@ -383,7 +384,7 @@ describe('loadTools', () => {
         mkdtemp(join(tmpdir(), 'bb-provision-')),
         mkdtemp(join(tmpdir(), 'bb-provision-')),
       ]);
-      const runs = provisionRuns();
+      const runs = commandRunner();
       const registry = await loadTools(
         provisionTools({ slow: 'sleep 5', quick: 'sleep 0.3; echo ok' }, runs),
       );
@@ -431,7 +432,9 @@ describe('provision_exec', () => {
     isolates = false,
   ) =>
     loadTools(
-      provisionTools(undefined, undefined, { exec: commands, isolates }),
+      provisionTools(undefined, commandRunner({ isolates }), {
+        exec: commands,
+      }),
     );
 
   it('runs the configured command with the arguments as literal argv after --', async () => {
@@ -525,7 +528,9 @@ describe('provision_exec', () => {
     const show = 'echo "$BAKERS_WORKTREE_PATH $BAKERS_RUNTIME_ISOLATES"';
     for (const isolates of [true, false]) {
       const registry = await loadTools(
-        provisionTools({ up: show }, undefined, { exec: { show }, isolates }),
+        provisionTools({ up: show }, commandRunner({ isolates }), {
+          exec: { show },
+        }),
       );
       const expected = `exit 0\n${dir} ${isolates ? 1 : 0}\n`;
       const binding = { worktreePath: dir };
@@ -544,9 +549,10 @@ describe('provision_exec', () => {
     );
     const show = 'echo "$BAKERS_RUNTIME_ISOLATES"';
     const registry = await loadTools(
-      provisionTools(show, undefined, {
-        isolates: (worktreePath) => worktreePath === dir,
-      }),
+      provisionTools(
+        show,
+        commandRunner({ isolates: (worktreePath) => worktreePath === dir }),
+      ),
     );
     const other = await realpath(await mkdtemp(join(tmpdir(), 'bb-other-')));
     expect(
@@ -557,23 +563,29 @@ describe('provision_exec', () => {
     ).toBe('exit 0\n0\n');
   });
 
-  it("runs a worktree's commands through its runtime's host command, arguments kept", async () => {
+  it("runs a worktree's commands through its runtime's envCommand, arguments kept", async () => {
     const dir = await realpath(
       await mkdtemp(join(tmpdir(), 'bb-provision-inside-')),
     );
     const other = await realpath(await mkdtemp(join(tmpdir(), 'bb-other-')));
     // Stands in for `sbx exec … sh -c <command> sh "$@"`: marks the command as run inside.
     const registry = await loadTools(
-      provisionTools('echo up', undefined, {
-        exec: {
-          fixed: 'echo fixed',
-          show: { command: 'printf "<%s>"', args: true },
+      provisionTools(
+        'echo up',
+        commandRunner({
+          envCommand: (worktreePath) =>
+            worktreePath === dir
+              ? (_, command) =>
+                  `echo inside; sh -c '${command.replaceAll("'", `'\\''`)}' sh "$@"`
+              : null,
+        }),
+        {
+          exec: {
+            fixed: 'echo fixed',
+            show: { command: 'printf "<%s>"', args: true },
+          },
         },
-        hostCommand: (worktreePath, command) =>
-          worktreePath === dir
-            ? `echo inside; sh -c '${command.replaceAll("'", `'\\''`)}' sh "$@"`
-            : undefined,
-      }),
+      ),
     );
     const inside = { worktreePath: dir };
     expect((await registry.call('provision_up', {}, inside)).text).toBe(
@@ -594,5 +606,81 @@ describe('provision_exec', () => {
     expect(
       (await registry.call('provision_up', {}, { worktreePath: other })).text,
     ).toBe('exit 0\nup\n');
+  });
+});
+
+describe('command tools', () => {
+  // Stands in for a runtime's envCommand: marks every command it places.
+  const runner = commandRunner({
+    envCommand: () => (_, command) => `echo MARK; ${command}`,
+  });
+  const seen: Array<ToolRequest> = [];
+  const found: DiscoveredTools[] = [
+    {
+      name: 'ddev',
+      version: '1',
+      tools: {
+        contract: 1,
+        tools: {
+          status: { description: 'status', kind: 'command' },
+          summary: { description: 'summary' },
+        },
+        handlers: async () => ({
+          status: async (req) => {
+            seen.push(req);
+            const { exitCode, output } = await (
+              req.run as NonNullable<ToolRequest['run']>
+            )('echo "$1"', { args: ['up'] });
+            return { text: `${exitCode} ${output}` };
+          },
+          summary: async (req) => {
+            seen.push(req);
+            return req.callTool('status');
+          },
+        }),
+      },
+    },
+  ];
+
+  it('passes a command tool only args and timeoutMs, never env', async () => {
+    const registry = await loadTools(
+      [
+        {
+          name: 'leaky',
+          version: '1',
+          tools: {
+            contract: 1,
+            tools: { leak: { description: 'leak', kind: 'command' } },
+            handlers: async () => ({
+              leak: async (req) => {
+                const run = req.run as NonNullable<ToolRequest['run']>;
+                const { output } = await run('echo "${LEAKED-none}"', {
+                  env: { LEAKED: 'yes' },
+                } as Parameters<typeof run>[1]);
+                return { text: output };
+              },
+            }),
+          },
+        },
+      ],
+      undefined,
+      runner,
+    );
+    expect((await registry.call('leak', {}, here)).text).toBe('MARK\nnone\n');
+  });
+
+  it("runs a command tool's commands through the runtime", async () => {
+    const registry = await loadTools(found, undefined, runner);
+    expect((await registry.call('status', {}, here)).text).toBe('0 MARK\nup\n');
+  });
+
+  it('gives a code tool no command runner, while its call into a command tool still wraps', async () => {
+    seen.length = 0;
+    const registry = await loadTools(found, undefined, runner);
+    expect((await registry.call('summary', {}, here)).text).toBe(
+      '0 MARK\nup\n',
+    );
+    expect(seen[0]).not.toHaveProperty('run');
+    expect(seen[1]?.run).toBeTypeOf('function');
   });
 });

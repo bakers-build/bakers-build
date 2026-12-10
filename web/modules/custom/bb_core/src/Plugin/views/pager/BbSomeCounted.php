@@ -34,4 +34,14 @@ final class BbSomeCounted extends Some {
     }
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public function hasMoreRecords(): bool {
+    // A results-cache hit restores only the view's total: core copies it to
+    // the pager just for pagers that page.
+    $this->total_items = $this->total_items ?: (int) $this->view->total_rows;
+    return parent::hasMoreRecords();
+  }
+
 }

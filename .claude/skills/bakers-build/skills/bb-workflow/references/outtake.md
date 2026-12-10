@@ -21,7 +21,7 @@ Cite AC/finding, impact, repair/decision; include not checked / risk.
 
 Human steps/view, personas/environment, resources/cwd/access; keep denied/missing. Agent checks
 aren't approval. Working needs MR. Apply [evidence](evidence.md) and
-[preview links](preview-links.md). Preserve login URLs/persona/role/environment (access only).
+[preview links](preview-links.md). Preserve logins/persona/role/environment (access only).
 Recipe type slot (else general) appends, no heading; missing: `not recorded`.
 
 ### ➡️ Next action

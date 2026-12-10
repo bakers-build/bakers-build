@@ -51,6 +51,7 @@ final class TeamTabLocalTasksTest extends KernelTestBase {
   use UserCreationTrait;
   use TicketNavigationViewsTrait;
   use RunsNavigationViewsTrait;
+  use ProjectsNavigationViewsTrait;
 
   /**
    * {@inheritdoc}
@@ -72,6 +73,7 @@ final class TeamTabLocalTasksTest extends KernelTestBase {
   private const TAB_ROUTES = [
     'entity.bb_team.canonical',
     'bb_core.bb_team.stats',
+    'view.projects.team_projects_page',
     'view.tickets.team_tickets',
     'view.runs.team_runs',
     'bb_core.bb_team.members',
@@ -109,6 +111,7 @@ final class TeamTabLocalTasksTest extends KernelTestBase {
     $this->setUpCurrentUser(['uid' => 1], ['administer bakers']);
     $this->installTicketNavigationViews();
     $this->installRunsNavigationViews();
+    $this->installProjectsTabRoute();
     $this->container->get('router.builder')->rebuild();
 
     $workspace = $this->container->get('entity_type.manager')

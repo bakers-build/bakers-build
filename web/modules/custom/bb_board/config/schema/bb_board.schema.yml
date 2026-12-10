@@ -15,14 +15,10 @@ views.area.bb_board_summary:
   type: views_area
   label: 'Project board summary'
 
-# The Assignee and Priority chips' facets, which keep their missing value.
+# The Priority chip's facet, which keeps its missing value.
 # Facets types processor settings as
 # `plugin.plugin_configuration.facets_processor.<processor id>`; empty: nothing
 # to configure.
-plugin.plugin_configuration.facets_processor.bb_user_label:
-  type: mapping
-  label: 'bakers.build user label'
-
 plugin.plugin_configuration.facets_processor.bb_missing_label:
   type: mapping
   label: 'bakers.build missing label'

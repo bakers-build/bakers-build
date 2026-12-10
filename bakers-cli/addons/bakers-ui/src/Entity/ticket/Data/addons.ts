@@ -36,6 +36,8 @@ export interface TicketAddon {
    * another requester's — the server already selects it.
    */
   latest: (AddonLatest & { action: string; label: string }) | null;
+  /** The extension points it declares; an older server sends none. */
+  slots: { slot: string; weight: number }[];
 }
 
 export interface TicketAddons {
@@ -58,7 +60,13 @@ export async function readTicketAddons(
     data?: { attributes?: Partial<TicketAddons> };
   };
   const attrs = doc?.data?.attributes;
-  return { conductor: attrs?.conductor ?? null, addons: attrs?.addons ?? [] };
+  return {
+    conductor: attrs?.conductor ?? null,
+    addons: (attrs?.addons ?? []).map((addon) => ({
+      ...addon,
+      slots: addon.slots ?? [],
+    })),
+  };
 }
 
 export async function sendAddonAction(

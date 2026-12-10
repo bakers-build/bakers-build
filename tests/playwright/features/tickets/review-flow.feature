@@ -35,6 +35,25 @@ Feature: Reviewers write private reviews the assignee publishes
     And the Reviews block lists a "Submitted" review by "north-guest" offering nothing
     And the review by "north-guest" offers no edit
 
+  Scenario: The review dialogs close without saving
+    Given I am logged in as the account "north-guest"
+    When I visit the disposable review ticket
+    And I start writing a review
+    And I close the review dialog by its close control
+    Then the review dialog is closed
+    When I start writing a review
+    And I close the review dialog with Escape
+    Then the review dialog is closed
+    And the Reviews block lists no review
+    When I write the review "Kept draft" and save it as a draft
+    And I start editing my draft review and type "Discarded"
+    And I close the review dialog by its close control
+    Then the review dialog is closed
+    When I start editing my draft review and type "Discarded"
+    And I close the review dialog with Escape
+    Then the review dialog is closed
+    And my draft review still reads "Kept draft"
+
   Scenario: Submitting a draft from its state widget
     Given I am logged in as the account "north-guest"
     When I visit the disposable review ticket

@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import type { TunnelDesiredRecord } from '../src/core.js';
+import { tunnelLink } from '../src/resolve-link.js';
+
+const record = (
+  over: Partial<TunnelDesiredRecord> = {},
+): TunnelDesiredRecord => ({
+  worktree: '/w',
+  ticket: 'T-1',
+  key: 'web',
+  service: 'https://127.0.0.1:32768',
+  hostHeader: 'site.ddev.site',
+  url: 'https://web-t-1.example.com',
+  desired: 'present',
+  applied: 'applied',
+  ...over,
+});
+
+describe('tunnelLink', () => {
+  it('matches an applied tunnel by its service origin', () => {
+    expect(
+      tunnelLink('https://127.0.0.1:32768/user/reset/1?a=b#c', [record()]),
+    ).toEqual({
+      url: 'https://web-t-1.example.com/user/reset/1?a=b#c',
+      shared: true,
+    });
+  });
+
+  it('matches an applied tunnel by its host header', () => {
+    expect(
+      tunnelLink('http://site.ddev.site/node/1?x=1', [
+        record({
+          key: 'other',
+          service: 'http://127.0.0.1:1',
+          hostHeader: 'other.ddev.site',
+        }),
+        record(),
+      ]),
+    ).toEqual({ url: 'https://web-t-1.example.com/node/1?x=1', shared: true });
+  });
+
+  it('keeps a protocol-relative looking path on the tunnel host', () => {
+    expect(
+      tunnelLink('https://site.ddev.site//evil.test/x', [record()])?.url,
+    ).toBe('https://web-t-1.example.com//evil.test/x');
+  });
+
+  it.each([
+    ['a pending tunnel', [record({ applied: 'pending' })]],
+    ['a tunnel without url', [record({ url: undefined })]],
+    ['another origin', [record({ hostHeader: 'other.ddev.site' })]],
+    ['no tunnel', []],
+  ])('keeps the link local for %s', (_, records) => {
+    expect(tunnelLink('https://site.ddev.site/x', records)).toBeUndefined();
+  });
+});

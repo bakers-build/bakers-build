@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
+use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
@@ -29,7 +30,7 @@ final class BbTicketBreadcrumbSource extends SourcePluginBase {
   public function getPropValue(): mixed {
     $build = ['#cache' => ['contexts' => ['url.path', 'route']]];
     $ticket = $this->routeMatch->getParameter('bb_ticket');
-    if ($this->routeMatch->getRouteName() !== 'entity.bb_ticket.canonical' || !$ticket instanceof BbTicketInterface) {
+    if (!in_array($this->routeMatch->getRouteName(), BbTicketDetailController::PAGE_ROUTES, TRUE) || !$ticket instanceof BbTicketInterface) {
       return $build;
     }
     $cache = CacheableMetadata::createFromRenderArray($build)->addCacheableDependency($ticket);

@@ -28,6 +28,7 @@ import {
   type RunEnvPolicy,
 } from '../plugins/agent.js';
 import { homeKey, homePath } from '../plugins/agent-home.js';
+import type { EnvCommand } from '../plugins/commands.js';
 import type {
   BbExecutor,
   HookListenerContext,
@@ -54,6 +55,7 @@ import {
   type BbRuntime,
   hostRuntime,
   type RuntimePlugin,
+  runtimeAgentFailure,
 } from '../plugins/runtime.js';
 import {
   runtimeSandboxWarning,
@@ -352,6 +354,7 @@ export class Conductor {
     private readonly runHook: HookRunner = shellHookRunner(
       config.hooks,
       logger,
+      config.commands,
     ),
     /** Re-reads machine.config.js per run; absent, `config.tunnel` stays. */
     private readonly readMachine?: () => Promise<Partial<MachineContext>>,
@@ -359,6 +362,9 @@ export class Conductor {
     private readonly envFiles: EnvFiles = {},
   ) {
     this.tunnel = config.tunnel === true;
+    if (config.runtime_env_probe)
+      config.runtime_env_probe.find = (worktreePath) =>
+        this.findEnvCommand(worktreePath);
     // A config built without the loader: its one runtime beside the host.
     const runtime = config.runtime;
     this.runtimes = config.catalogs?.runtime ?? {
@@ -496,6 +502,42 @@ export class Conductor {
     );
   }
 
+  /**
+   * The runtime of a worktree this process has not dispatched (a restart): the
+   * one its run clone records, else the catalog runtime whose `envCommand`
+   * knows it; kept for the next call. `null` when that runtime (unrecorded:
+   * every runtime) has no `envCommand`, so commands run on the host;
+   * `undefined` when it is unknown or has no environment for the worktree, so
+   * an isolating worktree's command refuses.
+   */
+  async findEnvCommand(
+    worktreePath: string,
+  ): Promise<EnvCommand | null | undefined> {
+    const recorded = loadRunClone(worktreePath)?.runtime;
+    let placing = false;
+    for (const alias of recorded
+      ? [recorded]
+      : Object.keys(this.runtimes.entries)) {
+      const runtime = await this.runtimeFor(alias).catch(() => undefined);
+      if (recorded && runtime && !runtime.envCommand) {
+        this.config.runtime_env_command?.set(worktreePath, null);
+        return null;
+      }
+      if (!runtime?.envCommand) continue;
+      placing = true;
+      try {
+        // Throws while the runtime has no environment for this worktree.
+        runtime.envCommand(worktreePath, 'true', []);
+      } catch {
+        continue;
+      }
+      const found = runtime.envCommand.bind(runtime);
+      this.config.runtime_env_command?.set(worktreePath, found);
+      return found;
+    }
+    return placing || recorded ? undefined : null;
+  }
+
   /** The run's runtime entry; the default for a run this process did not dispatch. */
   private runtimePlugin(runUuid?: string): RuntimePlugin {
     const alias =
@@ -562,7 +604,7 @@ export class Conductor {
   async stopTools(): Promise<void> {
     // Server first, so no new provision_up starts a run after the stop.
     await this.toolServer?.stop();
-    await this.config.provisioning?.stop();
+    await this.config.commands?.stop();
     await this.remote.siteTools?.close();
     this.toolServer = undefined;
   }
@@ -650,7 +692,10 @@ export class Conductor {
         'addon registration failed',
       );
     }
-    const warning = runtimeSandboxWarning(this.config.runtime?.id);
+    const warning = runtimeSandboxWarning(
+      this.config.runtime?.id,
+      !!this.config.runtime?.preflight,
+    );
     if (warning) this.logger.warn({ conductorId: this.id }, warning);
     if (Object.keys(this.runtimes.entries).join() === 'system')
       this.logger.info(
@@ -931,7 +976,6 @@ export class Conductor {
       this.runRuntimes.delete(r.runUuid);
       if (r.worktreePath) {
         this.config.runtime_isolation?.delete(r.worktreePath);
-        this.config.runtime_host_command?.delete(r.worktreePath);
       }
       this.signalUi(r.worktreePath);
       this.logger.info(
@@ -1167,9 +1211,10 @@ export class Conductor {
     ticketRef: string,
     ctx: HookListenerContext | undefined,
     shellEnv: Record<string, string> | undefined,
+    parts: { listeners?: boolean; shell?: boolean } = {},
   ): Promise<HookResult> {
     const failed: string[] = [];
-    if (ctx) {
+    if (ctx && parts.listeners !== false) {
       const env = ctx.env;
       for (const [index, listener] of this.listeners.entries()) {
         const fn = listener[name];
@@ -1200,12 +1245,15 @@ export class Conductor {
       }
     }
     // Host scripts take the worktree from here: a run clone has no Git to ask.
-    const shell = await this.runHook(
-      name,
-      cwd,
-      { ticket: ticketRef },
-      { ...shellEnv, BAKERS_WORKTREE_PATH: cwd },
-    );
+    const shell: HookResult =
+      parts.shell === false
+        ? { hook: name, ran: false, ok: true }
+        : await this.runHook(
+            name,
+            cwd,
+            { ticket: ticketRef },
+            { ...shellEnv, BAKERS_WORKTREE_PATH: cwd },
+          );
     if (failed.length === 0) return shell;
     const error = `hook listener failed: ${failed.join(', ')}`;
     return {
@@ -1485,7 +1533,7 @@ export class Conductor {
       // hide a real provisioning failure.
       if (t.worktreePath) {
         // A provisioning outlives its run, never its ticket: end it before teardown.
-        await this.config.provisioning?.stop(t.worktreePath);
+        await this.config.commands?.stop(t.worktreePath);
         if (existsSync(t.worktreePath)) {
           await this.recordMrChanges(t);
           // BB-599: listeners get the ticket's current context; the shell
@@ -1642,7 +1690,10 @@ export class Conductor {
           }
         }
       }
-      if (t.worktreePath) await this.removeRuntimeTicket(t);
+      if (t.worktreePath) {
+        await this.removeRuntimeTicket(t);
+        this.config.runtime_env_command?.delete(t.worktreePath);
+      }
       // Teardown verified locally or the worktree was already absent: flag it
       // cleaned so it drops off the work list.
       await this.remote.markTicketCleanedUp(t.ticketUuid);
@@ -1782,7 +1833,7 @@ export class Conductor {
       this.runRuntimes.delete(run.runUuid);
       if (at.worktree) {
         this.config.runtime_isolation?.delete(at.worktree);
-        this.config.runtime_host_command?.delete(at.worktree);
+        this.config.runtime_env_command?.delete(at.worktree);
       }
       if (isDispatchBlocked(err)) {
         this.heldTickets.set(run.ticketUuid, err);
@@ -1922,6 +1973,16 @@ export class Conductor {
     // The tick's gate may be stale by now; spawn nothing that cannot start.
     const [unavailable] = await sandboxFailures([chosen]);
     if (unavailable) throw new Error(unavailable);
+    // Checked before any provisioning and held: only a runner restart (new addon or option) can change it.
+    const unable = runtimeAgentFailure(
+      this.runtimePlugin(run.runUuid),
+      chosen.agent,
+    );
+    if (unable)
+      throw new DispatchBlocked(
+        `agent ${chosen.alias ?? chosen.id}: ${unable}`,
+        () => false,
+      );
     const baseRef = t.baseBranch ? `origin/${t.baseBranch}` : undefined;
     // Resolve the run env once (per-ticket env_vars + core BAKERS_* vars) and
     // inject it into BOTH the lifecycle hooks AND the agent run
@@ -1947,6 +2008,7 @@ export class Conductor {
       saveRunClone({
         ...ws.clone,
         protectedPaths: this.config.readOnly ?? [],
+        runtime: runtime.alias,
       });
     if (ws.clone?.stash || ws.clone?.setAside)
       this.logger.warn(
@@ -2030,30 +2092,54 @@ export class Conductor {
     const bootstrapStateFile = bootstrapStateFileOf(this.config);
     const bootstrapped =
       !ws.created && hasSucceededAfterCreate(bootstrapStateFile, ws.path);
-    const provisioning = bootstrapped
-      ? { ok: true, ran: false, hook: 'after_create' as HookName }
-      : await this.runSlot('after_create', ws.path, t.identifier, ctx, env);
-    if (!bootstrapped) {
+    const runtime = await this.runtimeFor(runtimeChoice.alias);
+    // Before the first hook, so this dispatch's hooks never run in an earlier runtime;
+    // kept past the run: after_run, after_done and operator links still run there.
+    this.config.runtime_isolation?.set(
+      ws.path,
+      this.runtimePlugin(run.runUuid).isolates === true,
+    );
+    this.config.runtime_env_command?.set(
+      ws.path,
+      runtime.envCommand?.bind(runtime) ?? null,
+    );
+    // Under a runtime with `envCommand` the shell hooks run in the environment
+    // `wrap` ensures (a sandbox): their shell part waits until after `wrap`; the
+    // listeners stay here, so their env edits still reach the launch.
+    const deferShell = runtime.envCommand !== undefined;
+    const early = deferShell ? { shell: false } : {};
+    const settleAfterCreate = (provisioning: HookResult) => {
       recordAfterCreateOutcome(bootstrapStateFile, ws.path, provisioning.ok);
-    }
-    // AC-6: an agent is never dispatched into a worktree whose bootstrap failed
-    // without that being visible. Dispatch is NOT withheld — runHook's
-    // never-throw contract exists so a hook cannot wedge a run, and withholding
-    // would re-introduce that wedge — so the failure is recorded against the run
-    // instead (ticket + run + hook + workspace + err) and the run proceeds.
-    // Boundedness stays with the existing circuit breaker.
-    if (!provisioning.ok) {
-      this.logger.error(
-        {
-          hook: provisioning.hook,
-          ticket: t.identifier,
-          run: run.runUuid,
-          workspace: ws.path,
-          err: provisioning.error,
-        },
-        'lifecycle hook failed',
-      );
-    }
+      // AC-6: an agent is never dispatched into a worktree whose bootstrap failed
+      // without that being visible. Dispatch is NOT withheld — runHook's
+      // never-throw contract exists so a hook cannot wedge a run, and withholding
+      // would re-introduce that wedge — so the failure is recorded against the run
+      // instead (ticket + run + hook + workspace + err) and the run proceeds.
+      // Boundedness stays with the existing circuit breaker.
+      if (!provisioning.ok) {
+        this.logger.error(
+          {
+            hook: provisioning.hook,
+            ticket: t.identifier,
+            run: run.runUuid,
+            workspace: ws.path,
+            err: provisioning.error,
+          },
+          'lifecycle hook failed',
+        );
+      }
+    };
+    const listened = bootstrapped
+      ? undefined
+      : await this.runSlot(
+          'after_create',
+          ws.path,
+          t.identifier,
+          ctx,
+          env,
+          early,
+        );
+    if (listened && !deferShell) settleAfterCreate(listened);
     // BB-237: open the fresh worktree in the executor HERE — after `after_create`,
     // before the run starts. The layout's startup command names the bakers CLI
     // that `after_create` builds; applied inside `workspace.ensure()` (where it
@@ -2074,7 +2160,9 @@ export class Conductor {
         title: t.title,
       });
     }
-    await this.runSlot('before_run', ws.path, t.identifier, ctx, env);
+    await this.runSlot('before_run', ws.path, t.identifier, ctx, env, early);
+    // The deferred shell hooks get the env as the listeners left it, not the launch's additions.
+    const hookEnv = { ...env };
     // Clear a leftover tab for THIS run id in a reused workspace before
     // starting it (BB-183): run-scoped so a still-open sibling run's tab is
     // never killed. A fresh dispatch has no matching tab yet → a quiet no-op;
@@ -2082,7 +2170,6 @@ export class Conductor {
     // re-creates it. Sibling prior-state run tabs are left to the worktree reap.
     await this.executor.cleanupRun(t.branchName, run.runId);
     await this.cleanupRuntime(run.runUuid, run.runId);
-    const runtime = await this.runtimeFor(runtimeChoice.alias);
     let prompt = ws.instructions
       ? renderPrompt(this.config.prompt, {
           identifier: t.identifier,
@@ -2170,22 +2257,11 @@ export class Conductor {
       secrets,
     };
     const isolates = this.runtimePlugin(run.runUuid).isolates === true;
-    this.config.runtime_isolation?.set(ws.path, isolates);
-    if (runtime.hostCommand)
-      this.config.runtime_host_command?.set(
-        ws.path,
-        runtime.hostCommand.bind(runtime),
-      );
     const runtimeRun = {
       uuid: run.runUuid,
       id: run.runId,
       ticket: { uuid: t.uuid, identifier: t.identifier, worktreePath: ws.path },
     };
-    // Without it the run starts in an empty private home and cannot sign in.
-    if (isolates && !chosen.agent.prepareRun)
-      throw new Error(
-        `agent ${chosen.alias ?? chosen.id}: the runtime isolates runs, but the agent has no prepareRun to prepare its login and configuration`,
-      );
     const runtimeContext = await runtime.prepareRun?.(runtimeRun, agentInfo);
     if (runtimeContext?.env) Object.assign(env, runtimeContext.env);
     const preparation = runtimeContext
@@ -2283,6 +2359,31 @@ export class Conductor {
         : {}),
       ...(isolates && !runtimeContext ? { readPaths: protectedPaths } : {}),
     });
+    if (deferShell) {
+      if (listened) {
+        const shell = await this.runSlot(
+          'after_create',
+          ws.path,
+          t.identifier,
+          ctx,
+          hookEnv,
+          { listeners: false },
+        );
+        settleAfterCreate(
+          listened.ok
+            ? shell
+            : {
+                ...listened,
+                ...(shell.ok
+                  ? {}
+                  : { error: `${shell.error}; ${listened.error}` }),
+              },
+        );
+      }
+      await this.runSlot('before_run', ws.path, t.identifier, ctx, hookEnv, {
+        listeners: false,
+      });
+    }
     await this.executor.startRun({
       ticket: {
         uuid: t.uuid,

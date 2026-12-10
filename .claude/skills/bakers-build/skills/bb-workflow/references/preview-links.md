@@ -1,6 +1,21 @@
 # Local preview links
 
-Read before sharing the URL of a local service.
+Read before sharing the URL of a local service or a persona login.
+
+## Project links
+
+When the `link` tool is offered, the project's links (`hooks.links`) own preview and login URLs.
+`link(<key>, {<arg>: <value>})` returns this worktree's URL, already on a running tunnel or marked
+**local-only**; use it for your own checks. A person gets the **entry point** instead:
+`<ticket url>/link/<key>?<arg>=<value>&…` (`<ticket url>/link/login?user=north-lead`), which
+creates a fresh link each time someone who may update the ticket opens it. Comments, outtakes and
+questions carry entry points only, never a URL `link` returned: at most one per persona and target,
+updated in place. The personas are the `login` key's enum values; a persona outside them is
+**missing**.
+
+## Tunnels
+
+Without the `link` tool:
 
 1. Read the run-provided `BAKERS_TUNNEL`: `1`/`true` enables, `0`/`false` disables.
    Absent or unrecognized means policy unknown.

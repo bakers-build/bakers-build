@@ -26,7 +26,9 @@ import {
   pressHandler,
   type StyledLine,
 } from '../../../../lib/vnode.js';
+import { type AddonSlot, addonsInSlot } from '../../addon-slots.js';
 import type { TicketAddons } from '../../Data/addons.js';
+import { TICKET_INSPECTOR } from '../../placement.js';
 import {
   DETAILS_KEY,
   type TicketContentEntry,
@@ -366,11 +368,15 @@ const linkLines = (id: string, items: readonly TicketProperty[]): VNode[] =>
     }),
   );
 
-/** One Details card: the web inspector's groups in order, then the TUI's own. */
+/**
+ * One Details card: the inspector's groups and add-on slot in
+ * `TICKET_INSPECTOR` order, the slot's card (if any) drawn in its place.
+ */
 const sidebarCard = (
   id: string,
   sidebar: TicketSidebar,
   props: TicketContentProps,
+  slotCard: VNode | null,
 ): VNode =>
   Card({
     id,
@@ -395,7 +401,19 @@ const sidebarCard = (
           fg: FOREGROUND_HIGHLIGHT,
         }),
       ),
-      ...sidebar.groups.map((group) => {
+      ...TICKET_INSPECTOR.flatMap((item) => {
+        if (item === 'TICKET_OVERVIEW_SIDEBAR')
+          return slotCard === null
+            ? []
+            : [
+                column(
+                  `${id}-slot`,
+                  { width: '100%', flexShrink: 0, marginTop: 1 },
+                  slotCard,
+                ),
+              ];
+        const group = sidebar.groups.find((entry) => entry.title === item);
+        if (group === undefined) return [];
         const groupId = `${id}-${group.title.toLowerCase()}`;
         const links = group.title === 'Relations';
         return column(
@@ -416,7 +434,7 @@ const sidebarCard = (
           ...(links
             ? linkLines(
                 `${groupId}-links`,
-                group.items.filter((item) => item.href !== undefined),
+                group.items.filter((entry) => entry.href !== undefined),
               )
             : []),
         );
@@ -432,24 +450,27 @@ const sidebarCard = (
  */
 export const ADDONS_KEY = 'addons-card';
 
-/** Whether the preview has at least one message worth a keyboard stop. */
-export const hasAddonsMessages = (preview: TicketAddons): boolean =>
-  preview.addons.some((addon) => addon.messages.length > 0);
+/** Whether the slot's add-ons have at least one message worth a keyboard stop. */
+export const hasAddonsMessages = (
+  preview: TicketAddons,
+  slot: AddonSlot,
+): boolean =>
+  addonsInSlot(preview.addons, slot).some((addon) => addon.messages.length > 0);
 
 /**
- * The ticket's conductor-run messages (BB-661): one pressable line per
+ * The conductor-run messages of the add-ons in one slot (BB-661): one pressable line per
  * message, opening the full send/poll screen, and the requester's own latest
  * answer as a one-line preview. Nothing here ever reads "addon".
  */
-const addonsCard = (
+export const addonsCard = (
   id: string,
   preview: TicketAddons,
+  slot: AddonSlot,
   onOpen: (() => void) | undefined,
   selected: boolean,
 ): VNode | null => {
-  if (preview.addons.length === 0) return null;
   const lines: VNode[] = [];
-  for (const addon of preview.addons) {
+  for (const addon of addonsInSlot(preview.addons, slot)) {
     for (const message of addon.messages) {
       lines.push(
         paragraphNode({
@@ -524,6 +545,7 @@ export function TicketContent(props: TicketContentProps): VNode {
     ? addonsCard(
         `${id}-addons`,
         props.addonsPreview,
+        'TICKET_OVERVIEW_SIDEBAR',
         props.onOpenAddons,
         props.selectedKey === ADDONS_KEY,
       )
@@ -559,8 +581,7 @@ export function TicketContent(props: TicketContentProps): VNode {
     column(
       `${id}-side`,
       { width: wide ? '30%' : '100%', flexShrink: 0, gap: 1 },
-      sidebarCard(`${id}-sidebar`, model.sidebar, props),
-      ...(addons === null ? [] : [addons]),
+      sidebarCard(`${id}-sidebar`, model.sidebar, props, addons),
     ),
   );
 }

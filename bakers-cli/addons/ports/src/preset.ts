@@ -26,6 +26,10 @@ export const commands: BbPreset['commands'] = (acc) => [
 export const inbox: Preset['inbox'] = {
   contract: 2,
   label: 'Ports',
+  slots: [
+    { slot: 'TICKET_OVERVIEW_SIDEBAR' },
+    { slot: 'TICKET_TESTING_SIDEBAR' },
+  ],
   messages: {
     tunnel: { label: 'Share tunnels', access: 'view' },
   },
@@ -47,3 +51,13 @@ export const tools: Preset['tools'] = {
   tools: PORTS_TOOL_DEFINITIONS,
   handlers: (options) => import('./tools.js').then((m) => m.toolsFor(options)),
 };
+
+// Rewrites a project link to this worktree's running tunnel; loaded on first use.
+export const hooks: Preset['hooks'] = (acc) => [
+  ...acc,
+  {
+    id: 'ports',
+    resolve_link: (ctx) =>
+      import('./resolve-link.js').then((m) => m.resolveLink(ctx)),
+  },
+];

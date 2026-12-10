@@ -27,6 +27,12 @@ third_party_settings:
               main:
                 sources:
                   -
+                    source_id: bb_ticket_result
+                    source:
+                      context_mapping:
+                        entity: entity
+                    node_id: ticket_result
+                  -
                     source_id: component
                     source:
                       component:
@@ -69,6 +75,14 @@ third_party_settings:
                                         source_id: checkbox
                                         source:
                                           value: true
+                                      clamp_lines:
+                                        source_id: select
+                                        source:
+                                          value: 3
+                                      measure:
+                                        source_id: select
+                                        source:
+                                          value: wide
                                       label:
                                         source_id: token
                                         source:
@@ -101,16 +115,43 @@ third_party_settings:
                               -
                                 source_id: token
                                 source:
-                                  value: Runs
-                                node_id: zone_runs_heading
-                          actions:
+                                  value: 'Acceptance criteria'
+                                node_id: zone_acceptance_heading
+                          content:
                             sources:
                               -
-                                source_id: bb_ticket_runs_summary
+                                source_id: block
                                 source:
-                                  context_mapping:
-                                    entity: entity
-                                node_id: zone_runs_summary
+                                  plugin_id: 'views_block:ticket_comments-latest_acceptance'
+                                node_id: zone_acceptance_body
+                    node_id: zone_acceptance
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:zone'
+                        variant_id: null
+                        props:
+                          inset:
+                            source_id: select
+                            source:
+                              value: none
+                          gap:
+                            source_id: select
+                            source:
+                              value: sm
+                          columns:
+                            source_id: select
+                            source:
+                              value: 1
+                        slots:
+                          heading:
+                            sources:
+                              -
+                                source_id: token
+                                source:
+                                  value: Runs
+                                node_id: zone_runs_heading
                           content:
                             sources:
                               -
@@ -228,6 +269,13 @@ third_party_settings:
                                             node_id: zone_reviews_list
                                 node_id: zone_reviews
                               -
+                                source_id: bb_ticket_addons
+                                source:
+                                  slot: TICKET_OVERVIEW_SIDEBAR
+                                  context_mapping:
+                                    entity: entity
+                                node_id: ticket_addons_card
+                              -
                                 source_id: entity_form
                                 source:
                                   operation: property
@@ -244,7 +292,18 @@ third_party_settings:
                                       open:
                                         source_id: checkbox
                                         source:
-                                          value: false
+                                          value: true
+                                      tone:
+                                        source_id: select
+                                        source:
+                                          value: inspector
+                                      summary:
+                                        source_id: bb_ticket_property_group
+                                        source:
+                                          group: code
+                                          part: summary
+                                          context_mapping:
+                                            entity: entity
                                     slots:
                                       label:
                                         sources:
@@ -282,7 +341,17 @@ third_party_settings:
                                       open:
                                         source_id: checkbox
                                         source:
-                                          value: false
+                                          value: true
+                                      tone:
+                                        source_id: select
+                                        source:
+                                          value: inspector
+                                      summary:
+                                        source_id: bb_track_ticket_billing
+                                        source:
+                                          part: summary
+                                          context_mapping:
+                                            entity: entity
                                     slots:
                                       label:
                                         sources:

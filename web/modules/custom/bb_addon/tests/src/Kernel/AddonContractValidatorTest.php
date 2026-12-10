@@ -105,4 +105,36 @@ final class AddonContractValidatorTest extends KernelTestBase {
     self::assertStringStartsWith('messages.tunnel', $errors[1]);
   }
 
+  /**
+   * Declared slots validate; none, or an unknown name, is fine too.
+   */
+  public function testSlotsDeclaration(): void {
+    $definition = [
+      'name' => 'ports',
+      'version' => '1.0.0',
+      'contract' => 2,
+      'messages' => ['tunnel' => ['label' => 'Tunnel']],
+    ];
+    self::assertSame([], $this->validator->validateDefinitionV2($definition));
+    $definition['slots'] = [['slot' => 'TICKET_TESTING_SIDEBAR', 'weight' => 5]];
+    self::assertSame([], $this->validator->validateDefinitionV2($definition));
+    $definition['slots'] = [['slot' => 'NOPE']];
+    self::assertSame([], $this->validator->validateDefinitionV2($definition));
+  }
+
+  /**
+   * A slot weight must be an integer.
+   */
+  public function testSlotWeightMustBeInteger(): void {
+    $errors = $this->validator->validateDefinitionV2([
+      'name' => 'ports',
+      'version' => '1.0.0',
+      'contract' => 2,
+      'messages' => ['tunnel' => ['label' => 'Tunnel']],
+      'slots' => [['slot' => 'TICKET_TESTING_SIDEBAR', 'weight' => 'a']],
+    ]);
+    self::assertNotSame([], $errors);
+    self::assertStringStartsWith('slots[0].weight', $errors[0]);
+  }
+
 }

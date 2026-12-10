@@ -18,7 +18,7 @@ hooks: {
 },
 ```
 
-These scripts are examples you must supply under `.bakers/scripts/`, including host-side helpers. Under an isolating runtime, every hook and provision command must begin with a script in a protected path, or the config fails to load; see [protect host-executed files](/provision/add-lifecycle-hooks#protect-host-executed-files). Commands run through `sh -c` in the ticket worktree with the runner user's permissions. Tools must be on that process's `PATH`. Keep long-running servers out of blocking hooks. Hooks execute worktree code outside the agent sandbox: review that code before giving it credentials or host access.
+These scripts are examples you must supply under `.bakers/scripts/`, including host-side helpers. Under an isolating runtime, every hook and provision command must begin with a script in a protected path, or the config fails to load; see [protect host-executed files](/provision/add-lifecycle-hooks#protect-host-executed-files). Commands run through `sh -c` in the ticket worktree, [where the runtime places them](/provision/tools-and-integrations#where-tools-run). Tools must be on that `PATH`. Keep long-running servers out of blocking hooks. On the host, hooks run worktree code outside the agent sandbox: review it before giving it credentials.
 
 A selected variant is a complete file, not an overlay. Local values apply only through explicit JavaScript imports. The herdr addon's former `with.hooks` option is rejected; move commands to the top level. Addon listeners run before the project command, awaited in addon discovery order (children first). Listener failures do not skip later listeners or the command.
 
@@ -50,7 +50,7 @@ The successful preparation record survives runner restarts and is cleared during
 | `BAKERS_TUNNEL` | `1` if the machine allows preview tunnels, else `0` |
 | `WORKSPACE_ROOT` | Checkout root; the working directory is the ticket worktree |
 | `BAKERS_WORKTREE_PATH` | The ticket worktree; set for every hook, including `after_done`, and for provision commands |
-| `BAKERS_RUNTIME_ISOLATES` | `1` under an isolating runtime, else `0`; also set for provision commands |
+| `BAKERS_RUNTIME_ISOLATES` | `1` under an isolating runtime, else `0`; also set for command tools |
 | `BAKERS_BRANCH_NAME` | Ticket branch, when known |
 | `TICKET_URL` | Origin issue URL, when there is one |
 | `BAKERS_PROJECT`, `BAKERS_PROJECT_ID` | Project name and UUID, when known |
@@ -118,7 +118,31 @@ hooks: {
 },
 ```
 
-Prefer one fixed key per command. A key that runs any argument list in a site container hands the run a shell there, for example root through `sudo` in a DDEV web container. The command runs on the host like `provision_up`, with the same environment and limit.
+Prefer one fixed key per command. A key that runs any argument list in a site container hands the run a shell there, for example root through `sudo` in a DDEV web container. The command runs where `provision_up` runs, with the same environment and limit.
+
+## Links
+
+`hooks.links` maps keys to commands that print a URL for the ticket's worktree, such as a one-time login. Agents, the ticket's *Links* form and its entry point open them; see [Links](/configuration/project/links). An excerpt of this repository's own links:
+
+```js
+hooks: {
+  links: {
+    login: {
+      command: 'bash .bakers/provision.sh link login',
+      description: 'Log in as a test persona',
+      secret: true,
+      args: {
+        user: {
+          description: 'Test persona',
+          enum: { 'north-lead': 'Northside lead', 'north-guest': 'Northside guest', 'no-bakery': 'No bakery' },
+        },
+        path: { description: 'Page to open after login', pattern: '^/', optional: true },
+      },
+    },
+    preview: { command: 'bash .bakers/provision.sh link preview', description: 'Open the site' },
+  },
+},
+```
 
 ## Verify
 

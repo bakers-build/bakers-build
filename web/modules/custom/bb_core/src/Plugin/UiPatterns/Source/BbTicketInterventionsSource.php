@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
+use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Menu\LocalActionManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
@@ -45,11 +47,17 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
   protected LocalActionManagerInterface $localActions;
 
   /**
+   * Loads the ticket's active runs.
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->localActions = $container->get('plugin.manager.menu.local_action');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
     return $instance;
   }
 
@@ -62,7 +70,53 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
     if ($ticket === NULL) {
       return $build;
     }
+    $cache = new CacheableMetadata();
+    $items = [
+      ...$this->workItems($ticket),
+      ...$this->freezeItems($ticket),
+      ...$this->localActionItems($cache),
+      ...$this->linkItems($ticket),
+    ];
+    if (TicketInterventions::mayCancelTicket($ticket)) {
+      $items[] = ['tone' => 'danger'] + $this->dialogItem(
+        (string) $this->t('Cancel ticket'),
+        TicketInterventions::confirmationUrl($ticket, NULL, FALSE),
+        TicketInterventions::confirmationUrl($ticket, NULL, TRUE),
+      );
+    }
+    $build['edit'] = $this->editButton($ticket);
+    $build['more'] = [
+      '#type' => 'component',
+      '#component' => 'bb_theme:action_menu',
+      // The dialogs' own libraries arrive too late for the first click.
+      '#attached' => ['library' => ['core/drupal.htmx']],
+      '#props' => [
+        'label' => (string) $this->t('More actions for @ticket', ['@ticket' => $ticket->getIdentifier() ?: $ticket->label()]),
+        'items' => $items,
+      ],
+    ];
+    CacheableMetadata::createFromRenderArray($build)
+      ->merge($cache)
+      ->addCacheableDependency($ticket)
+      ->addCacheContexts(['user', 'url.path'])
+      // Restart runs and Cancel run depend on the ticket's runs.
+      ->addCacheTags(['og_membership_list', 'bb_run_list'])
+      ->applyTo($build);
+    return $build;
+  }
+
+  /**
+   * Write review, Restart runs and Cancel run, each when the visitor may.
+   *
+   * @return list<array<string, mixed>>
+   *   The `action_menu` items.
+   */
+  private function workItems(BbTicketInterface $ticket): array {
     $items = [];
+    $review = Url::fromRoute('entity.bb_comment.review_add', $ticket->toUrl()->getRouteParameters());
+    if ($review->access()) {
+      $items[] = ['label' => (string) $this->t('Write review'), 'url' => $review->toString()];
+    }
     if (TicketInterventions::mayRestartTicket($ticket)) {
       $items[] = [
         'label' => (string) $this->t('Restart runs'),
@@ -70,50 +124,73 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
         'attributes' => BbRestartRunsForm::dialogAttributes($ticket)->toArray(),
       ];
     }
-    if (TicketInterventions::mayUnfreeze($ticket)) {
-      $items[] = $this->dialogItem(
-        (string) $this->t('Unfreeze ticket'),
-        TicketInterventions::freezeUrl($ticket, FALSE, FALSE),
-        TicketInterventions::freezeUrl($ticket, FALSE, TRUE),
-      );
+    $active = TicketInterventions::activeRuns($ticket, $this->entityTypeManager);
+    krsort($active);
+    foreach ($active as $run) {
+      if (TicketInterventions::mayCancelActiveRun($run, $ticket)) {
+        $items[] = $this->dialogItem(
+          (string) $this->t('Cancel run'),
+          TicketInterventions::confirmationUrl($ticket, $run, FALSE),
+          TicketInterventions::confirmationUrl($ticket, $run, TRUE),
+        );
+        break;
+      }
     }
-    elseif (TicketInterventions::mayFreeze($ticket)) {
-      $items[] = $this->dialogItem(
-        (string) $this->t('Freeze ticket'),
-        TicketInterventions::freezeUrl($ticket, TRUE, FALSE),
-        TicketInterventions::freezeUrl($ticket, TRUE, TRUE),
-      );
+    return $items;
+  }
+
+  /**
+   * Freeze or Unfreeze, when the visitor may.
+   *
+   * @return list<array<string, mixed>>
+   *   The `action_menu` items.
+   */
+  private function freezeItems(BbTicketInterface $ticket): array {
+    $freeze = match (TRUE) {
+      TicketInterventions::mayUnfreeze($ticket) => FALSE,
+      TicketInterventions::mayFreeze($ticket) => TRUE,
+      default => NULL,
+    };
+    if ($freeze === NULL) {
+      return [];
     }
-    $cache = new CacheableMetadata();
-    array_push($items, ...$this->localActionItems($cache));
-    if (TicketInterventions::mayCancelTicket($ticket)) {
-      $items[] = $this->dialogItem(
-        (string) $this->t('Cancel ticket'),
-        TicketInterventions::confirmationUrl($ticket, NULL, FALSE),
-        TicketInterventions::confirmationUrl($ticket, NULL, TRUE),
-      );
-    }
-    $build['edit'] = $this->editButton($ticket);
-    if ($items !== []) {
-      $build['more'] = [
-        '#type' => 'component',
-        '#component' => 'bb_theme:action_menu',
-        // The dialogs' own libraries arrive too late for the first click.
-        '#attached' => ['library' => ['core/drupal.htmx']],
-        '#props' => [
-          'label' => (string) $this->t('More actions for @ticket', ['@ticket' => $ticket->getIdentifier() ?: $ticket->label()]),
-          'items' => $items,
+    $label = $freeze ? $this->t('Freeze ticket') : $this->t('Unfreeze ticket');
+    return [
+      $this->dialogItem(
+        (string) $label,
+        TicketInterventions::freezeUrl($ticket, $freeze, FALSE),
+        TicketInterventions::freezeUrl($ticket, $freeze, TRUE),
+      ),
+    ];
+  }
+
+  /**
+   * More settings for an editor, then Copy link for every reader.
+   *
+   * @return list<array<string, mixed>>
+   *   The `action_menu` items.
+   */
+  private function linkItems(BbTicketInterface $ticket): array {
+    $items = [];
+    $settings = $ticket->toUrl('edit-form');
+    if ($ticket->get('title')->access('edit') && $settings->access()) {
+      // Environment variables and the rarer fields; title, description and
+      // acceptance criteria are edited in place.
+      $dialog = $ticket->toUrl('edit-form', [
+        'query' => [
+          'destination' => $ticket->toUrl()->toString(),
+          '_wrapper_format' => 'island_dialog',
         ],
-      ];
+      ]);
+      $items[] = $this->dialogItem((string) $this->t('More settings'), $settings, $dialog);
     }
-    CacheableMetadata::createFromRenderArray($build)
-      ->merge($cache)
-      ->addCacheableDependency($ticket)
-      ->addCacheContexts(['user', 'url.path'])
-      // Restart runs depends on the ticket's runs.
-      ->addCacheTags(['og_membership_list', 'bb_run_list'])
-      ->applyTo($build);
-    return $build;
+    $items[] = [
+      'label' => (string) $this->t('Copy link'),
+      'url' => $ticket->toUrl('canonical', ['absolute' => TRUE])->toString(),
+      // Without JavaScript the link opens the ticket itself.
+      'attributes' => ['x-on:click.prevent' => 'navigator.clipboard.writeText($el.href)'],
+    ];
+    return $items;
   }
 
   /**
@@ -127,7 +204,7 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
    */
   private function localActionItems(CacheableMetadata $cache): array {
     // Their route parameters come from the current route.
-    if ($this->routeMatch->getRouteName() !== 'entity.bb_ticket.canonical') {
+    if (!in_array($this->routeMatch->getRouteName(), BbTicketDetailController::PAGE_ROUTES, TRUE)) {
       return [];
     }
     $links = $this->localActions->getActionsForRoute('entity.bb_ticket.canonical');
@@ -150,25 +227,23 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
   /**
    * Edit, for a visitor who may edit the ticket; a closed one is frozen.
    *
+   * Title, description and acceptance criteria are edited in place: the
+   * editor replaces the main column. Without JavaScript it is its own page.
+   *
    * @return array<string, mixed>
    *   The button, or empty.
    */
   private function editButton(BbTicketInterface $ticket): array {
-    $edit = $ticket->toUrl('edit-form');
-    if (!$ticket->get('title')->access('edit') || !$edit->access()) {
+    $inline = Url::fromRoute('entity.bb_ticket.inline_form', $ticket->toUrl()->getRouteParameters());
+    if (!$ticket->get('title')->access('edit') || !$inline->access()) {
       return [];
     }
-    // The text fields open in the overlay; the page is the no-JS target.
-    $item = $this->dialogItem(
-      (string) $this->t('Edit'),
-      $edit,
-      $ticket->toUrl('edit-form', [
-        'query' => [
-          'destination' => $ticket->toUrl()->toString(),
-          '_wrapper_format' => 'island_dialog',
-        ],
-      ]),
-    );
+    $main = '[data-canvas-region="main"]';
+    $item = [
+      'label' => (string) $this->t('Edit'),
+      'url' => $inline->toString(),
+      'attributes' => (new Htmx())->get($inline)->target($main)->select($main)->swap('outerHTML')->getAttributes()->toArray(),
+    ];
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:button',
@@ -224,7 +299,7 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
     catch (\Exception) {
       $entity = NULL;
     }
-    if (!$entity instanceof BbTicketInterface && $this->routeMatch->getRouteName() === 'entity.bb_ticket.canonical') {
+    if (!$entity instanceof BbTicketInterface && in_array($this->routeMatch->getRouteName(), BbTicketDetailController::PAGE_ROUTES, TRUE)) {
       $entity = $this->routeMatch->getParameter('bb_ticket');
     }
     return $entity instanceof BbTicketInterface ? $entity : NULL;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
-use Drupal\Core\Database\Database;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -295,73 +294,27 @@ final class TicketsViewTableTest extends KernelTestBase {
   }
 
   /**
-   * The runs summary shows in the ticket cell, toned by the newest run.
+   * The ticket cell carries no runs summary.
+   *
+   * The v3 row reads identifier, age and creator; the runs are the run sign's
+   * and the ticket page's.
    */
-  public function testTheRunsSummaryShowsOnlyWhenThereAreRuns(): void {
+  public function testTheTicketCellCarriesNoRunsSummary(): void {
     $conductor = $this->createEntity('bb_conductor', [
       'label' => 'count-conductor',
       'project_id' => $this->fixture('a', 'bb_project')->id(),
       'owner_user_id' => $this->reader->id(),
     ]);
     $with = $this->ticket(['state' => 'working']);
-    $without = $this->ticket(['state' => 'plan']);
-    $now = $this->container->get('datetime.time')->getRequestTime();
-    foreach (['done' => $now - 7200, 'failed' => $now - 3600] as $state => $created) {
-      $this->createEntity('bb_run', [
-        'ticket_id' => $with->id(),
-        'conductor_id' => $conductor->id(),
-        'owner_user_id' => $this->reader->id(),
-        'state' => $state,
-        'created' => $created,
-      ]);
-    }
+    $this->createEntity('bb_run', [
+      'ticket_id' => $with->id(),
+      'conductor_id' => $conductor->id(),
+      'owner_user_id' => $this->reader->id(),
+      'state' => 'failed',
+    ]);
     $html = $this->renderList($this->executed());
 
-    $cell = new Crawler($this->cellOf($html, $with, 'Ticket'));
-    self::assertContains('2 runs · last failed', $cell->filter('[data-badge-label]')->each(fn (Crawler $badge): string => $badge->text()));
-    self::assertStringContainsString('1 hour ago', $cell->text());
-    self::assertStringContainsString('bg-state-unassigned-tint', $cell->html(), 'Failed is the danger role.');
-    self::assertDoesNotMatchRegularExpression(
-      self::RUN_SUMMARY,
-      (new Crawler($this->cellOf($html, $without, 'Ticket')))->text(),
-      'A ticket without runs shows neither count nor state.',
-    );
-  }
-
-  /**
-   * A page of tickets reads every run summary in one query.
-   */
-  public function testTheRunsSummariesAreOneQueryForThePage(): void {
-    $conductor = $this->createEntity('bb_conductor', [
-      'label' => 'batch-conductor',
-      'project_id' => $this->fixture('a', 'bb_project')->id(),
-      'owner_user_id' => $this->reader->id(),
-    ]);
-    $with = [];
-    foreach (['working', 'plan', 'review'] as $state) {
-      $with[] = $ticket = $this->ticket(['state' => $state]);
-      $this->createEntity('bb_run', [
-        'ticket_id' => $ticket->id(),
-        'conductor_id' => $conductor->id(),
-        'owner_user_id' => $this->reader->id(),
-        'state' => 'done',
-      ]);
-    }
-    $without = $this->ticket(['state' => 'plan']);
-    $view = $this->executed();
-    self::assertGreaterThan(3, count($view->result));
-
-    Database::startLog('run-summaries');
-    $html = $this->renderList($view);
-    $summaries = array_filter(
-      Database::getLog('run-summaries'),
-      static fn (array $entry): bool => str_contains($entry['query'], 'bb_run') && str_contains($entry['query'], 'COUNT('),
-    );
-    self::assertCount(1, $summaries);
-    foreach ($with as $ticket) {
-      self::assertMatchesRegularExpression(self::RUN_SUMMARY, (new Crawler($this->cellOf($html, $ticket, 'Ticket')))->text());
-    }
-    self::assertDoesNotMatchRegularExpression(self::RUN_SUMMARY, (new Crawler($this->cellOf($html, $without, 'Ticket')))->text());
+    self::assertDoesNotMatchRegularExpression(self::RUN_SUMMARY, (new Crawler($this->cellOf($html, $with, 'Ticket')))->text());
   }
 
   /**

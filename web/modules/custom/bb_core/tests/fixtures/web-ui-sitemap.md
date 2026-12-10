@@ -105,16 +105,18 @@ route; without JavaScript it is its own page.
 |---|---|---|---|---|---|
 | Overview (default) | `entity.bb_team.canonical` | `/{ws}/team/{id}` | Controller | `bb_team.view` | `_entity_access` |
 | Insights | `bb_core.bb_team.stats` | `/{ws}/team/{id}/stats` | Controller | `bb_team.view` | `_entity_access` |
+| Projects | `view.projects.team_projects_page` | `/{ws}/team/{id}/projects` | View (page display) | `view bb_project` | view's own `access: type: perm` |
 | Tickets | `view.tickets.team_tickets` | `/{ws}/team/{id}/tickets` | View (page display) | workspace membership | `_bb_workspace_match` (the display delegates: `access: type: none`) |
 | Runs | `view.runs.team_runs` | `/{ws}/team/{id}/runs` | View (page display) | `view bb_run` | view's own `access: type: perm` |
 | Members | `bb_core.bb_team.members` | `/{ws}/team/{id}/members` | Controller (island) | `bb_team.view` | `_entity_access` |
 | Settings | `bb_core.bb_team.settings` | `/{ws}/team/{id}/settings` | Entity form | `bb_team.update` (→ `update any bb_team`, workspace lead) | `_entity_form` + `_entity_access` |
 
-## Group detail — two tabs, Overview default
+## Group detail — three tabs, Overview default
 
 | Tab | Route name | Path | Renders | Gate | Mechanism |
 |---|---|---|---|---|---|
 | Overview (default) | `entity.bb_group.canonical` | `/{ws}/group/{id}` | View mode (`_entity_view: bb_group.full`) | `bb_group.view` | `_entity_access` |
+| Projects | `view.projects.group_projects_page` | `/{ws}/group/{id}/projects` | View (page display) | `view bb_project` | view's own `access: type: perm` |
 | Settings | `bb_core.bb_group.settings` | `/{ws}/group/{id}/settings` | Entity form | `bb_group.update` (→ `update any bb_group`, workspace lead) | `_entity_form` + `_entity_access` |
 
 ## Runner detail — two tabs, Overview default

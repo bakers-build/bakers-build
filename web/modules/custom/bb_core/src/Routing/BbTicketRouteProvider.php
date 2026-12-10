@@ -33,6 +33,14 @@ final class BbTicketRouteProvider extends AdminHtmlRouteProvider {
     foreach (self::DESCRIPTIONS as $name => $description) {
       $collection->get($name)?->setDefault('_description', $description);
     }
+    $edit = $collection->get('entity.bb_ticket.edit_form');
+    if ($edit !== NULL) {
+      // The in-place editor: the edit form's access, the `inline` form mode.
+      $inline = clone $edit;
+      $inline->setPath($edit->getPath() . '/inline');
+      $inline->setDefault('_entity_form', 'bb_ticket.inline');
+      $collection->add('entity.bb_ticket.inline_form', $inline);
+    }
     return $collection;
   }
 

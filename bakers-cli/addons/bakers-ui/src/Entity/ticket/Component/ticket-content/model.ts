@@ -330,8 +330,10 @@ const sidebarModel = (
     Relations: () => relationItems(document),
     Status: () => statusItems(byHeading, document, labels),
   };
+  // The inspector's add-on slots are drawn by the view, not modelled here.
+  const isGroup = (title: string): title is InspectorGroup => title in groups;
   return {
-    groups: TICKET_INSPECTOR.map((title) => ({
+    groups: TICKET_INSPECTOR.filter(isGroup).map((title) => ({
       title,
       items: groups[title](),
     })),
@@ -377,7 +379,8 @@ const documentEntries = (
     if (item === undefined) return [];
     const { type } = item;
     const label =
-      TICKET_DOCUMENTS.find((kind) => kind.type === type)?.label ?? type;
+      TICKET_DOCUMENTS.find((kind) => kind.type === type)?.label ??
+      type.charAt(0).toUpperCase() + type.slice(1);
     return [
       described(
         `document:${type}`,
@@ -410,6 +413,30 @@ export function ticketContentModel(
         'No description.',
       ),
     ],
+    // The newest acceptance comment, as the web's latest_acceptance block.
+    'Acceptance criteria': () => {
+      const latest = items
+        .filter((item) => item.type === 'acceptance')
+        .reduce<CommentItem | undefined>(
+          (newest, item) =>
+            newest === undefined ||
+            (item.created ?? '') > (newest.created ?? '')
+              ? item
+              : newest,
+          undefined,
+        );
+      return latest === undefined
+        ? []
+        : [
+            described(
+              sectionKey('Acceptance criteria'),
+              'Acceptance criteria',
+              latest.bodyLines,
+              'No content.',
+              authored(latest, nowSeconds),
+            ),
+          ];
+    },
     Runs: () => [runsEntry(document, nowSeconds)],
     Documents: () => documentEntries(document, items, nowSeconds),
   };

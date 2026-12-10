@@ -285,8 +285,17 @@ When("I click the first row outside its links", async ({ page }) => {
 });
 
 When('I return to the row listing', async ({ page }) => {
+  // htmx restores the island after the URL changes, and a detail page (a group's
+  // Projects zone) holds list rows too: wait until the stamped detail island is gone.
+  await page.locator(CONTENT_ISLAND).evaluate((island) => {
+    (island as unknown as Record<string, unknown>).__bbDetail = true;
+  });
   await page.goBack();
   await expect.poll(() => new URL(page.url()).pathname, { timeout: 20000 }).toBe(new URL(state.path, page.url()).pathname);
+  await page.waitForFunction((selector) => {
+    const island = document.querySelector(selector);
+    return !!island && !(island as unknown as Record<string, unknown>).__bbDetail;
+  }, CONTENT_ISLAND, { timeout: 20000 });
   await settle(page);
 });
 

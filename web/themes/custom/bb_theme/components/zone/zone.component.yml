@@ -110,8 +110,16 @@ props:
         - column
         - row
         - fill
+        - split
+        - band
       title: Direction
       description: >-
+        `band` is one bordered strip of equal cells with a hairline between
+        them, on the wide measure — the Result figures of a closed ticket as
+        grouped stat tiles. It stacks below `sm`.
+        `split` is a toolbar row: the cells keep their intrinsic widths on one
+        line, the first at the left edge and the last at the right (a filter and
+        its sort), wrapping when they do not fit.
         `fill` is one row for a single field and its submit (or a search and its
         sort): the first cell takes the remaining width, every later cell keeps
         its intrinsic width on one line, and all cells align to the bottom edge,
@@ -164,6 +172,14 @@ props:
         the heading. Omitted means no element, never an empty one. It does NOT
         truncate: a block sub-line is a sentence and wraps, where a screen
         sub-line is an identity line on one row.
+    description_inline:
+      type: boolean
+      title: Description beside the heading
+      description: >-
+        The sub-line sits on the heading's own line, after it, instead of below
+        it — a provenance note such as "from qualification · 3 days ago"
+        (BAKERS-520). It still wraps under the heading on a narrow line.
+      default: false
     list:
       type: boolean
       title: Content is an ARIA list
@@ -184,6 +200,16 @@ props:
         answer for a caller that has no container to reach for, and because
         removing it is a change to `zone`, which this listing work does not
         touch.
+    heading_style:
+      type: string
+      title: Heading style
+      description: >-
+        `divider`: the heading is a small 12 px meta label on a hairline (day
+        groups such as "Today"); `section` keeps the current heading.
+      enum:
+        - section
+        - divider
+      default: section
 slots:
   heading:
     title: Heading

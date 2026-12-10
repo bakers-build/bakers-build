@@ -16,6 +16,19 @@
       "pattern": "^\\s*(<\\?xml[^>]*\\?>\\s*)?<svg(\\s|>)",
       "description": "Inline SVG markup. Rendered only as an image, never inlined into the page."
     },
+    "slots": {
+      "type": "array",
+      "description": "Named extension points the addon renders into; unknown names are ignored by the UIs.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["slot"],
+        "properties": {
+          "slot": { "type": "string", "minLength": 1 },
+          "weight": { "type": "integer" }
+        }
+      }
+    },
     "messages": {
       "type": "object",
       "description": "Each entry is a message-definition.v2 (bb_inbox/schemas), validated by bb_inbox.message_contract_validator.",

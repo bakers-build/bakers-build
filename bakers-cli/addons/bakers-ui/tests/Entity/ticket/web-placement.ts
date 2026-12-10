@@ -29,9 +29,10 @@ const slotsOf = (source: any): any => source.source.component.slots;
 
 const PARTS: Record<string, string> = { actions: 'Write', content: 'List' };
 
-/** One inspector row's label: a zone's heading, the property form, a collapsible's label. */
+/** One inspector row's label: a zone's heading, the property form, an add-on slot's name, a collapsible's label. */
 const inspectorRow = (row: any): string => {
   if (row.source_id === 'entity_form') return 'Properties';
+  if (row.source_id === 'bb_ticket_addons') return row.source.slot;
   const slots = slotsOf(row);
   if (slots.heading) return token(slots.heading) ?? '?';
   const label = token(slots.label);
