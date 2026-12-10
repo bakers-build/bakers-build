@@ -412,6 +412,31 @@ describe('runtime slot — launch wrapping', () => {
     expect(rec.wraps[0]).not.toHaveProperty('agent');
   });
 
+  it("hands the agent's proxy services and launch requirements to the runtime", async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const declared = {
+      proxyServices: { MODEL_KEY: 'model-svc' },
+      launchRequires: ['node'],
+    };
+    let prepared: unknown;
+    const s = setup(
+      recordingRuntime([], rec, {
+        prepareRun: async (_run, agent) => {
+          prepared = agent;
+          return { homePath: '/private/run' };
+        },
+      }),
+      true,
+      {
+        ...declared,
+        prepareRun: () => ({ env: {}, readPaths: [], writePaths: [] }),
+      },
+    );
+    await s.run();
+    expect(prepared).toMatchObject(declared);
+    expect(rec.wraps[0]).toMatchObject(declared);
+  });
+
   it('passes the built-in and the project protected paths to an isolating runtime', async () => {
     const rec: Recorded = { wraps: [], cleanups: [] };
     const s = setup(recordingRuntime([], rec));

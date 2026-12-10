@@ -2272,6 +2272,12 @@ export class Conductor {
         ? { installCommand: chosen.agent.installCommand }
         : {}),
       ...(chosen.agent.modelApi ? { modelApi: chosen.agent.modelApi } : {}),
+      ...(chosen.agent.proxyServices
+        ? { proxyServices: chosen.agent.proxyServices }
+        : {}),
+      ...(chosen.agent.launchRequires
+        ? { launchRequires: chosen.agent.launchRequires }
+        : {}),
       secrets,
     };
     const isolates = this.runtimePlugin(run.runUuid).isolates === true;

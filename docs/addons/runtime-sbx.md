@@ -28,7 +28,7 @@
 - A workspace with run clones: [Git workspace](/addons/workspace-git#isolated-runs) or
   [herdr](/addons/herdr#isolated-runs).
 
-`bakers runner check` probes sbx and each `claude` sandbox's `node`, naming each fix.
+`bakers runner check` probes sbx and each sandbox's `node` its agent needs, naming each fix.
 
 ## Options
 
@@ -39,9 +39,9 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 ## How it works
 
 - **Per ticket:** the first run creates the sandbox with `sbx create --clone` and the agent's
-  workload (`claude` or `codex`), plus `image` (`-t`) and `kits` if set.
+  harness id as workload, plus `image` (`-t`) and `kits` if set.
   Later runs reuse it until `sbx rm <name>`; removing the ticket's worktree removes it.
-- **Nothing is installed:** DDEV, Node (Claude's launch needs it) and the rest come from `image`,
+- **Nothing is installed:** DDEV, Node and the rest come from `image`,
   `kits` or `provision_up`.
 - **Holds:** a failed setup, kit builds included, holds the ticket 5 minutes with sbx's error; so
   does a sandbox without `node`, or with another workload, mounts or `kits` than configured,

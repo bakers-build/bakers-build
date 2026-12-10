@@ -463,6 +463,7 @@ const codex = (
   env,
   // addon-codex's transcripts directory: a mount a claude sandbox never had.
   writePaths: [join(root, 'codex-home', 'sessions')],
+  proxyServices: { CODEX_API_KEY: 'codex-svc' },
 });
 
 it('creates the sandbox with the codex workload for a codex run', async () => {
@@ -480,14 +481,16 @@ it('passes the codex API key by name into the agent exec only', async () => {
   expect(wrapped.env.CODEX_API_KEY).toBe('sk-bakers-sbx-proxy');
 });
 
-it('holds a codex run without an API key, naming both keys', async () => {
+it('holds a run whose login must be bound from the host, never releasing it', async () => {
   // A ChatGPT login alone: addon-codex binds the host's auth.json instead of a key.
   const err = await start(runtime(), 'run-1', 'codex', {
     ...codex({}),
     bindPaths: [{ source: '/host/.codex/auth.json', target: '/run/auth.json' }],
   }).catch((e: unknown) => e);
   expect(isDispatchBlocked(err)).toBe(true);
-  expect((err as Error).message).toMatch(/CODEX_API_KEY or OPENAI_API_KEY/);
+  expect((err as Error).message).toMatch(
+    /\/run\/auth\.json bound from the host/,
+  );
   expect(sbx('create')).toHaveLength(0);
 });
 
@@ -521,27 +524,16 @@ it('recreates the sandbox with the new workload once it was removed after a hold
   expect(sbx('create').at(-1)?.args).toContain('codex');
 });
 
-it('treats a recorded sandbox without a workload as claude', async () => {
-  await start(runtime(), 'run-1');
+it('adopts the running agent as the workload of a recorded sandbox without one', async () => {
+  await start(runtime(), 'run-1', 'codex', codex());
   const name = [...sandboxes][0] as string;
   const file = join(root, 'cache', `${name}.json`);
   const { workload, ...legacy } = JSON.parse(readFileSync(file, 'utf8'));
-  expect(workload).toBe('claude');
+  expect(workload).toBe('codex');
   writeFileSync(file, JSON.stringify(legacy));
-  await start(runtime(), 'run-2');
+  await start(runtime(), 'run-2', 'codex', codex());
   expect(sbx('create')).toHaveLength(1);
-  const err = await start(runtime(), 'run-3', 'codex', codex()).catch(
-    (e: unknown) => e,
-  );
-  expect(isDispatchBlocked(err)).toBe(true);
-  expect((err as Error).message).toContain('runs the claude workload');
-});
-
-it('refuses an agent without an sbx workload, naming the supported ones', async () => {
-  await expect(start(runtime(), 'run-1', 'grok')).rejects.toThrow(
-    /agent grok has no sbx workload; supported: claude, codex/,
-  );
-  expect(sbx('create')).toHaveLength(0);
+  expect(JSON.parse(readFileSync(file, 'utf8')).workload).toBe('codex');
 });
 
 it('reuses a sandbox created with the configured kits', async () => {
@@ -578,7 +570,10 @@ it('refuses a recorded sandbox without kits once kits are configured', async () 
 });
 
 /** addon-claude's launch: claude-trust.mjs through the sandbox's `node`. */
-const nodeLaunch = { command: "node '/cli/claude-trust.mjs' && claude --go" };
+const nodeLaunch: Partial<RuntimeLaunch> = {
+  command: "node '/cli/claude-trust.mjs' && claude --go",
+  launchRequires: ['node'],
+};
 
 it('holds a run whose launch needs node when the sandbox has none, naming a Node kit and sbx rm', async () => {
   noNode = true;
@@ -607,6 +602,17 @@ it('probes the sandbox for node once and wraps the launch when it has it', async
 it('does not probe for node when the launch does not run it', async () => {
   noNode = true;
   await start(runtime(), 'run-1');
+  expect(
+    sbx('exec').filter((c) => c.args.at(-1) === 'command -v node'),
+  ).toHaveLength(0);
+});
+
+it('does not probe for node when the agent does not declare it', async () => {
+  noNode = true;
+  await start(runtime(), 'run-1', 'claude', {
+    ...nodeLaunch,
+    launchRequires: undefined,
+  });
   expect(
     sbx('exec').filter((c) => c.args.at(-1) === 'command -v node'),
   ).toHaveLength(0);
@@ -783,101 +789,79 @@ it('configures DDEV in the sandbox only when secrets are set', async () => {
   expectNoValue();
 });
 
-const apiKey = 'sk-ant-api03-real-model-key-0123456789';
-const withApiKey: Partial<RuntimeLaunch> = {
-  secrets: { ANTHROPIC_API_KEY: apiKey },
+// A made-up provider: the addon must work from the harness's declaration alone.
+const apiKey = 'model-key-real-0123456789-abcdefghij';
+const proxied: Partial<RuntimeLaunch> = {
+  secrets: { MODEL_KEY: apiKey, MODEL_TOKEN: 'token-real' },
   modelApi: {
     ...modelApi,
-    auth: { ANTHROPIC_API_KEY: { set: { 'x-api-key': '{value}' } } },
+    auth: {
+      MODEL_TOKEN: { set: { authorization: 'Bearer {value}' } },
+      MODEL_KEY: { set: { 'x-api-key': '{value}' } },
+    },
   },
+  proxyServices: { MODEL_KEY: 'model-svc' },
 };
 
-it('hands an API key to sbx as the anthropic service secret, never into the sandbox', async () => {
-  const rt = runtime();
-  const first = await start(rt, 'run-1');
-  const name = [...sandboxes][0] as string;
-  // The agent approved the real key in the run home; the dummy must be approved instead.
-  // addon-claude's prepareRun keeps its state in CLAUDE_CONFIG_DIR, <run home>/.claude.
-  const home = join(
-    first.prepared?.homePath as string,
-    '..',
-    'run-2',
-    '.claude',
-  );
-  mkdirSync(home, { recursive: true });
-  writeFileSync(
-    join(home, '.claude.json'),
-    JSON.stringify({
-      hasCompletedOnboarding: true,
-      customApiKeyResponses: { approved: [apiKey.slice(-20)], rejected: [] },
-    }),
-  );
-  calls = [];
-  const { wrapped } = await start(rt, 'run-2', 'claude', {
-    ...withApiKey,
-    env: { CLAUDE_CONFIG_DIR: home },
+it('hands a proxied key to sbx as its service secret and the agent a dummy', async () => {
+  const { prepared, wrapped } = await start(runtime(), 'run-1', 'claude', {
+    ...proxied,
+    secrets: { MODEL_KEY: apiKey },
   });
+  const name = [...sandboxes][0] as string;
+  // The harness prepares (and approves) the dummy, not the real key.
+  expect(prepared?.env?.MODEL_KEY).toBe('sk-bakers-sbx-proxy');
   const set = sbx('secret').filter(
     (c) => c.args[1] === 'set' && !c.args[2]?.startsWith('mcp:'),
   );
   expect(set.map((c) => [c.args, c.input])).toEqual([
-    [['secret', 'set', '--force', '--sandbox', name, 'anthropic'], apiKey],
+    [['secret', 'set', '--force', '--sandbox', name, 'model-svc'], apiKey],
   ]);
-  expect(wrapped.env.ANTHROPIC_API_KEY).toBe('sk-bakers-sbx-proxy');
-  expect(wrapped.command).toContain('-e ANTHROPIC_API_KEY ');
-  const state = JSON.parse(readFileSync(join(home, '.claude.json'), 'utf8'));
-  expect(state.hasCompletedOnboarding).toBe(true);
-  expect(state.customApiKeyResponses).toEqual({
-    approved: ['sk-bakers-sbx-proxy'.slice(-20)],
-    rejected: [],
-  });
+  expect(wrapped.env.MODEL_KEY).toBe('sk-bakers-sbx-proxy');
+  expect(wrapped.command).toContain('-e MODEL_KEY ');
   expect(
     JSON.stringify([
+      prepared,
       wrapped,
       calls.map(({ input: _, ...c }) => c),
       warnings,
-      state,
     ]),
-  ).not.toContain(apiKey.slice(-20));
+  ).not.toContain(apiKey);
 });
 
-it('drops a subscription token from the sandbox when the API key goes through the proxy', async () => {
-  // As addon-claude declares both, and a machine may hold both.
+it("keeps the model API's other credentials out of the sandbox once one goes through the proxy", async () => {
+  const { prepared, wrapped } = await start(
+    runtime(),
+    'run-1',
+    'claude',
+    proxied,
+  );
+  expect(prepared?.env).not.toHaveProperty('MODEL_TOKEN');
+  expect(wrapped.env.MODEL_KEY).toBe('sk-bakers-sbx-proxy');
+  expect(wrapped.env).not.toHaveProperty('MODEL_TOKEN');
+  expect(wrapped.command).not.toContain('-e MODEL_TOKEN ');
+});
+
+it('keeps an unproxied credential in the exec env and removes a stale service secret', async () => {
   const { wrapped } = await start(runtime(), 'run-1', 'claude', {
-    secrets: {
-      ANTHROPIC_API_KEY: apiKey,
-      CLAUDE_CODE_OAUTH_TOKEN: 'oauth-secret',
-    },
-    modelApi: {
-      ...modelApi,
-      auth: {
-        ...modelApi.auth,
-        ...withApiKey.modelApi?.auth,
-      },
-    },
+    ...proxied,
+    secrets: { MODEL_TOKEN: 'token-real' },
   });
-  expect(wrapped.env.ANTHROPIC_API_KEY).toBe('sk-bakers-sbx-proxy');
-  expect(wrapped.env).not.toHaveProperty('CLAUDE_CODE_OAUTH_TOKEN');
-  expect(wrapped.command).not.toContain('-e CLAUDE_CODE_OAUTH_TOKEN ');
-});
-
-it('keeps a subscription token in the exec env and removes a stale anthropic secret', async () => {
-  const { wrapped } = await start(runtime(), 'run-1');
   const name = [...sandboxes][0] as string;
-  expect(wrapped.env.CLAUDE_CODE_OAUTH_TOKEN).toBe('oauth-secret');
+  expect(wrapped.env.MODEL_TOKEN).toBe('token-real');
   expect(
     sbx('secret')
       .filter((c) => !c.args[2]?.startsWith('mcp:'))
       .map((c) => c.args),
-  ).toEqual([['secret', 'rm', '--force', '--sandbox', name, 'anthropic']]);
+  ).toEqual([['secret', 'rm', '--force', '--sandbox', name, 'model-svc']]);
 });
 
-it('hands a codex key as the openai service secret', async () => {
+it('proxies a key the harness puts into the run env itself', async () => {
   await start(runtime(), 'run-1', 'codex', codex());
   const name = [...sandboxes][0] as string;
   const set = sbx('secret').filter((c) => c.args[1] === 'set');
   expect(set.map((c) => [c.args, c.input])).toContainEqual([
-    ['secret', 'set', '--force', '--sandbox', name, 'openai'],
+    ['secret', 'set', '--force', '--sandbox', name, 'codex-svc'],
     'sk-codex',
   ]);
 });
@@ -893,20 +877,23 @@ it('holds the ticket when the DDEV proxy setup fails in the sandbox', async () =
 });
 
 it('holds the ticket when sbx refuses the model service secret', async () => {
-  failOn = (args) => args[0] === 'secret' && args.at(-1) === 'anthropic';
-  const err = await start(runtime(), 'run-1', 'claude', withApiKey).catch(
+  failOn = (args) => args[0] === 'secret' && args.at(-1) === 'model-svc';
+  const err = await start(runtime(), 'run-1', 'claude', proxied).catch(
     (e: unknown) => e,
   );
   expect(isDispatchBlocked(err)).toBe(true);
-  expect((err as Error).message).toContain('anthropic');
+  expect((err as Error).message).toContain('model-svc');
   expect((err as Error).message).not.toContain(apiKey);
 });
 
-it('warns, naming the sandbox, when the stale anthropic secret cannot be removed', async () => {
-  failOn = (args) => args[1] === 'rm' && args.at(-1) === 'anthropic';
-  const { wrapped } = await start(runtime(), 'run-1');
+it('warns, naming the sandbox, when a stale service secret cannot be removed', async () => {
+  failOn = (args) => args[1] === 'rm' && args.at(-1) === 'model-svc';
+  const { wrapped } = await start(runtime(), 'run-1', 'claude', {
+    ...proxied,
+    secrets: { MODEL_TOKEN: 'token-real' },
+  });
   const name = [...sandboxes][0] as string;
-  expect(wrapped.env.CLAUDE_CODE_OAUTH_TOKEN).toBe('oauth-secret');
+  expect(wrapped.env.MODEL_TOKEN).toBe('token-real');
   expect(JSON.stringify(warnings)).toContain(name);
-  expect(JSON.stringify(warnings)).toContain('anthropic');
+  expect(JSON.stringify(warnings)).toContain('model-svc');
 });

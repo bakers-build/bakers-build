@@ -39,12 +39,12 @@ export default ({ env }) => ({
 
 ## Model credential
 
-An API key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CODEX_API_KEY`) goes in as the sbx
-`anthropic` or `openai` service secret of the ticket's sandbox; the agent sees the dummy
-`sk-bakers-sbx-proxy`, approved for Claude in its run home. A subscription token
-(`CLAUDE_CODE_OAUTH_TOKEN`) is the one exception: the sbx proxy strips it
-(measured on sbx 0.51), so it stays in the agent's environment. With both set, the API key
-wins and the token stays out of the sandbox.
+A key the agent's harness declares for credential proxies (`proxyServices`: Claude's
+`ANTHROPIC_API_KEY`, Codex's `CODEX_API_KEY` and `OPENAI_API_KEY`) goes in as that sbx service
+secret of the ticket's sandbox. The agent prepares with the dummy `sk-bakers-sbx-proxy`, and its
+other model credentials stay out of the sandbox. Any other credential stays in the agent's
+environment: a subscription token (`CLAUDE_CODE_OAUTH_TOKEN`) is one, since the sbx proxy strips
+it (measured on sbx 0.51).
 
 From `~/.bakers/envs/runtime/.bakers-sbx.env` a run takes only the agent's model credential;
 every other variable there is ignored, declared names included, and the start log names each one.
@@ -61,8 +61,8 @@ every other variable there is ignored, declared names included, and the start lo
   `chrome`, `selenium-*`, `mailpit`, `varnish`) direct; HTTP to another service or a custom
   `project_tld` goes through the proxy.
 - Each sandbox's DDEV picks the setup up only at its next `ddev start` or `ddev restart`.
-- The runner syncs the sbx store at its first sbx run, not at its start. Removing the addon
-  leaves its entries: remove each with `sbx secret rm --placeholder bakers-sbx-NAME`.
+- The runner syncs the sbx store when it starts. Removing the addon leaves its entries: remove
+  each with `sbx secret rm --placeholder bakers-sbx-NAME`.
 
-The flags used here are those of sbx 0.51's `--help`. Unverified on a live host: the DDEV proxy
-setup against a registry, and an agent authenticating through the `anthropic` service secret.
+Measured on sbx 0.51: a DDEV web container reaching a registry with a placeholder, and Claude
+authenticating through its service secret.
