@@ -412,6 +412,31 @@ describe('runtime slot — launch wrapping', () => {
     expect(rec.wraps[0]).not.toHaveProperty('agent');
   });
 
+  it("hands the agent's proxy services and launch requirements to the runtime", async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const declared = {
+      proxyServices: { MODEL_KEY: 'model-svc' },
+      launchRequires: ['node'],
+    };
+    let prepared: unknown;
+    const s = setup(
+      recordingRuntime([], rec, {
+        prepareRun: async (_run, agent) => {
+          prepared = agent;
+          return { homePath: '/private/run' };
+        },
+      }),
+      true,
+      {
+        ...declared,
+        prepareRun: () => ({ env: {}, readPaths: [], writePaths: [] }),
+      },
+    );
+    await s.run();
+    expect(prepared).toMatchObject(declared);
+    expect(rec.wraps[0]).toMatchObject(declared);
+  });
+
   it('passes the built-in and the project protected paths to an isolating runtime', async () => {
     const rec: Recorded = { wraps: [], cleanups: [] };
     const s = setup(recordingRuntime([], rec));
@@ -1034,6 +1059,91 @@ describe('layered env files hand-out', () => {
     await s.run();
     expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'shell-declared' });
     expect(s.executor.started[0]?.env?.PROJECT_ONLY).toBe('shell-project');
+  });
+
+  it('skips the runtime env file for a runtime that opts out, declared names too', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup(
+      {
+        ...recordingRuntime([], rec, {
+          prepareRun: async () => ({ homePath: '/private/run' }),
+        }),
+        runtimeEnvFile: false,
+      },
+      false,
+      { secretEnv: ['DECLARED_KEY'] },
+      null,
+      true,
+      machine,
+      {
+        [level('runtime', 'recording')]: {
+          DECLARED_KEY: 'runtime-declared',
+          PROJECT_ONLY: 'runtime-only',
+        },
+        [level('project', 'bakers')]: { PROJECT_ONLY: 'p-only' },
+      },
+    );
+    await s.run();
+    expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'machine-declared' });
+    expect(s.executor.started[0]?.env?.PROJECT_ONLY).toBe('p-only');
+    expect(JSON.stringify(rec.wraps[0])).not.toMatch(/runtime-(declared|only)/);
+  });
+
+  it('still takes the agent model credential from an opted-out runtime file', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const file = level('runtime', 'recording');
+    const s = setup(
+      {
+        ...recordingRuntime([], rec, {
+          prepareRun: async () => ({ homePath: '/private/run' }),
+        }),
+        runtimeEnvFile: false,
+      },
+      false,
+      {
+        secretEnv: ['MODEL_TOKEN', 'DECLARED_KEY'],
+        modelApi: { auth: { MODEL_TOKEN: { set: {} } } },
+      },
+      null,
+      true,
+      machine,
+      {
+        [file]: {
+          MODEL_TOKEN: 'runtime-model',
+          DECLARED_KEY: 'runtime-declared',
+        },
+      },
+    );
+    await s.run();
+    expect(rec.wraps[0]?.secrets).toEqual({
+      MODEL_TOKEN: 'runtime-model',
+      DECLARED_KEY: 'machine-declared',
+    });
+    expect(
+      s.logs.filter((l) => l.msg?.startsWith(file)).map((l) => l.msg),
+    ).toEqual([
+      `${file}: ignored DECLARED_KEY under runtime recording; configure them as secrets of the runtime addon`,
+    ]);
+  });
+
+  it('warns at start naming the ignored names of an opted-out runtime file, never a value', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const file = level('runtime', 'recording');
+    const s = setup(
+      { ...recordingRuntime([], rec), runtimeEnvFile: false },
+      false,
+      {},
+      null,
+      true,
+      {},
+      { [file]: { B_KEY: 'b-value', A_KEY: 'a-value' } },
+    );
+    await s.run();
+    const warned = s.logs.filter((l) => l.msg?.startsWith(file));
+    expect(warned.map((l) => l.msg)).toEqual([
+      `${file}: ignored A_KEY, B_KEY under runtime recording; configure them as secrets of the runtime addon`,
+    ]);
+    expect(JSON.stringify(s.logs)).not.toContain('-value');
   });
 
   it('leaves a host run the shell value of an undeclared layered name', async () => {

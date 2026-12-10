@@ -27,3 +27,8 @@ it('prefers the OAuth token and sends each credential its own way', () => {
   });
   expect(claudeModelApi.credentialHint).toMatch(/claude setup-token/);
 });
+it('declares its API key for credential proxies and the node its launch runs', () => {
+  const agent = new ClaudeAgent();
+  expect(agent.proxyServices).toEqual({ ANTHROPIC_API_KEY: 'anthropic' });
+  expect(agent.launchRequires).toEqual(['node']);
+});
