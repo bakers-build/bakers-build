@@ -220,7 +220,9 @@ final class ActivityFeedLineTest extends KernelTestBase {
     self::assertSame('Agent on feed-node', $this->line(['actor' => 0] + $values)['author_name']);
     $this->run->set('model', 'opus')->save();
     self::assertSame('opus for nora-lead', $this->line(['actor' => $person->id()] + $values)['author_name']);
-    self::assertSame('opus on feed-node', $this->line(['actor' => 0] + $values)['author_name']);
+    $onConductor = $this->line(['actor' => 0] + $values);
+    self::assertSame('opus on feed-node', $onConductor['author_name']);
+    self::assertArrayNotHasKey('facts', $onConductor, 'The conductor the face names is not repeated.');
   }
 
   /**

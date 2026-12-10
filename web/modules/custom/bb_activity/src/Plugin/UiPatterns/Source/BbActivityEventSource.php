@@ -197,7 +197,8 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
       $facts[] = $harness;
     }
     $conductor = $this->related($activity, 'conductor_id', $cache);
-    if ($conductor !== NULL) {
+    // An agent row without a person already names its conductor in the face.
+    if ($conductor !== NULL && ($run === NULL || $this->actor($activity, $cache) !== NULL)) {
       $facts[] = (string) $conductor->label();
     }
     $duration = !empty($line['duration']) && $run !== NULL ? $this->duration($activity, $run) : '';
@@ -255,15 +256,29 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
   }
 
   /**
+   * The acting person; the anonymous account (uid 0) means nobody was recorded.
+   *
+   * @param \Drupal\bb_activity\Entity\BbActivity $activity
+   *   The row.
+   * @param \Drupal\Core\Cache\CacheableMetadata $cache
+   *   Collects access metadata.
+   *
+   * @return \Drupal\user\UserInterface|null
+   *   The person, or NULL when none was recorded.
+   */
+  private function actor(BbActivity $activity, CacheableMetadata $cache): ?UserInterface {
+    $actor = $this->related($activity, 'actor', $cache);
+    return $actor instanceof UserInterface && !$actor->isAnonymous() ? $actor : NULL;
+  }
+
+  /**
    * The row's face: the agent and who it ran for, else the actor, else System.
    *
    * @return array{name: string, initials: string, color: string}
    *   Author props.
    */
   private function face(BbActivity $activity, ?BbRunInterface $run, CacheableMetadata $cache): array {
-    $actor = $this->related($activity, 'actor', $cache);
-    // The anonymous account (uid 0) means nobody was recorded.
-    $actor = $actor instanceof UserInterface && !$actor->isAnonymous() ? $actor : NULL;
+    $actor = $this->actor($activity, $cache);
     // shortcut: the agent is inferred from the row's run, so a manual move
     // during an active run reads as the agent; record the initiator at write
     // time once that matters.
