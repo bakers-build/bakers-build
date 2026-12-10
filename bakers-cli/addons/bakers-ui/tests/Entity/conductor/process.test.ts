@@ -228,8 +228,8 @@ describe('conductor process host', () => {
         const h = host({
           fetchLastSeen,
           sleep,
-          heartbeatPollAttempts: 3,
-          heartbeatPollIntervalMs: 10,
+          pollAttempts: 3,
+          pollIntervalMs: 10,
         });
 
         const out = await h.start({
@@ -259,6 +259,23 @@ describe('conductor process host', () => {
         });
 
         expect(out.ok).toBe(true);
+        expect(fetchLastSeen).not.toHaveBeenCalled();
+      });
+
+      it('stops polling once the caller no longer wants the outcome', async () => {
+        const fetchLastSeen = vi.fn();
+        const h = host({ fetchLastSeen });
+
+        await h.start({
+          workspaceRoot: WORKSPACE,
+          conductorName: 'conductor',
+          hostKey: HOST_KEY,
+          id: 'conductor-uuid',
+          priorLastSeen: 100,
+          client: fakeClient,
+          stillWanted: () => false,
+        });
+
         expect(fetchLastSeen).not.toHaveBeenCalled();
       });
     });
@@ -355,6 +372,76 @@ describe('conductor process host', () => {
       await h.stop({ pid: 4242, hostKey: HOST_KEY });
 
       expect(spawn).not.toHaveBeenCalled();
+    });
+
+    // The signal only asks the runner to exit; it writes its own offline
+    // later, so a stop is done once the record says so.
+    describe('watching for the runner to go offline', () => {
+      const fakeClient = {} as never;
+      const stopWatched = (
+        over: Parameters<typeof createConductorProcessHost>[0],
+        stillWanted?: () => boolean,
+      ) =>
+        host({
+          signal: vi.fn(() => ({
+            ok: true as const,
+            pid: 4242,
+            signal: 'SIGTERM' as NodeJS.Signals,
+          })),
+          sleep: vi.fn(async () => {}),
+          ...over,
+        }).stop({
+          pid: 4242,
+          hostKey: HOST_KEY,
+          id: 'conductor-uuid',
+          client: fakeClient,
+          stillWanted,
+        });
+
+      it('reports success once the record is no longer online', async () => {
+        const fetchStatus = vi
+          .fn()
+          .mockResolvedValueOnce('online')
+          .mockResolvedValueOnce('offline');
+
+        const out = await stopWatched({ fetchStatus });
+
+        expect(out.ok).toBe(true);
+        expect(fetchStatus).toHaveBeenCalledTimes(2);
+      });
+
+      it('reports a runner that does not go offline within budget', async () => {
+        const fetchStatus = vi.fn().mockResolvedValue('online');
+
+        const out = await stopWatched({
+          fetchStatus,
+          pollAttempts: 3,
+          pollIntervalMs: 1_000,
+        });
+
+        expect(out.ok).toBe(false);
+        expect(out.message).toBe(
+          'pid 4242 got SIGTERM but the runner did not go offline within 2 s',
+        );
+        expect(fetchStatus).toHaveBeenCalledTimes(3);
+      });
+
+      it('stops polling once the caller no longer wants the outcome', async () => {
+        const fetchStatus = vi.fn();
+
+        const out = await stopWatched({ fetchStatus }, () => false);
+
+        expect(out.ok).toBe(true);
+        expect(fetchStatus).not.toHaveBeenCalled();
+      });
+
+      it('does not poll without an id and client', async () => {
+        const fetchStatus = vi.fn();
+
+        await host({ fetchStatus }).stop({ pid: 4242, hostKey: HOST_KEY });
+
+        expect(fetchStatus).not.toHaveBeenCalled();
+      });
     });
   });
 });

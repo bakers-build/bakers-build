@@ -34,7 +34,7 @@ The addon provides these tools for the run's worktree, the DDEV approot. Claude 
 | `ddev_status()` | `ddev describe` as a summary: name, status, primary URL, services. |
 | `ddev_start()` | `ddev start`, up to 10 minutes. |
 
-Answers carry the exit code and the last 64 KB of output; a non-zero exit is a tool error. The runner's [`provision_up`](/provision/add-lifecycle-hooks#provision-on-an-agent-s-request) tool runs the DDEV script in [Set up DDEV](/addons/ddev/setup#provision-on-an-agent-s-request).
+Both are [command tools](/provision/tools-and-integrations#where-tools-run). Answers carry the exit code and the last 64 KB of output; a non-zero exit is a tool error. The runner's [`provision_up`](/provision/add-lifecycle-hooks#provision-on-an-agent-s-request) tool runs the DDEV script in [Set up DDEV](/addons/ddev/setup#provision-on-an-agent-s-request).
 
 Commands in the web container go through the runner's [`provision_exec`](/configuration/project/hooks#run-a-configured-command) tool, with one fixed key per command your project configures:
 
@@ -42,17 +42,17 @@ Commands in the web container go through the runner's [`provision_exec`](/config
 hooks: { provision_exec: { phpcs: 'bash .bakers/provision.sh exec phpcs' } },
 ```
 
-A test persona's one-time login is a project [link](/configuration/project/links), opened from the ticket:
+A one-time login is a project [link](/configuration/project/links) whose `user` names a [test account](/configuration/project/test-accounts):
 
 ```js
 hooks: {
   links: {
     login: {
       command: 'bash .bakers/provision.sh link login',
-      description: 'Log in as a test persona',
+      description: 'Log in as a test account',
       secret: true,
       args: {
-        user: { enum: { 'north-lead': 'Northside lead', 'north-guest': 'Northside guest' } },
+        user: { test_account: true },
         path: { pattern: '^/', optional: true },
       },
     },

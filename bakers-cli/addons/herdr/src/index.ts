@@ -36,6 +36,7 @@ import {
 } from './pane-layout.js';
 import { AGENT_SHELL_ENV, envArgs } from './panes.js';
 import { deriveHerdrRoot } from './root-anchor.js';
+import { herdrServerPreflight } from './server-preflight.js';
 import {
   closeBranchWorkspace,
   parseTabList,
@@ -497,6 +498,7 @@ export function herdrExecutor(
     kind: 'executor',
     id: 'herdr',
     requiredModules: [],
+    preflight: () => herdrServerPreflight(),
     async createExecutor(config, deps) {
       // Hooks used to ride on this addon's options; now only the conductor runs
       // them, so a leftover would drop silently. Fail loudly instead.

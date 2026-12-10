@@ -26,6 +26,11 @@ async function revealAt(control: Locator) {
     if (await disclosure.count() && !(await disclosure.evaluate(details => (details as HTMLDetailsElement).open))) {
         await disclosure.locator(':scope > summary').click();
     }
+    // A typed property is click-to-edit text: its value opens the input.
+    const inline = control.locator('xpath=ancestor::*[@data-inline-edit][1]');
+    if (await inline.count() && !(await control.isVisible())) {
+        await inline.locator('button').first().click();
+    }
 }
 const fieldStatus = (page: Page, label: string) => picker(page, label).locator('[data-picker-part="status"]');
 const propertyPost = (page: Page) => page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/property'));
@@ -105,10 +110,10 @@ Then('the property block holds the property pickers', async ({ page }) => {
         await reveal(page, label);
         await expect(picker(page, label).locator('[data-option-picker-trigger]')).toBeVisible();
     }
-    // The rows in their groups: people, execution, effort, then the collapsed
-    // relations. Stall, creator and runs are the page header's.
-    const labels = await propertyForm(page).locator('[data-cell="label"]').allTextContents();
-    expect(labels).toEqual(['Assignee', 'Reviewers', 'Runner', 'Type', 'Recipe', 'Labels', 'Priority', 'Estimate', 'Spent', 'Parent', 'Blocked by', 'Origin']);
+    // The rows in their groups: people, classification, execution, effort,
+    // then the relations. Stall, creator and runs are the page header's.
+    const labels = (await propertyForm(page).locator('[data-cell="label"]').allTextContents()).map((label) => label.trim());
+    expect(labels).toEqual(['Assignee', 'Reviewers', 'Type', 'Priority', 'Labels', 'Runner', 'Recipe', 'Estimate', 'Spent', 'Parent', 'Blocked by', 'Origin']);
     await expect(page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Code/ })).toHaveCount(1);
     await expect(page.getByText('Undefined array key')).toHaveCount(0);
 });
@@ -652,7 +657,7 @@ When('another editor sets the estimate of {string} to {int} seconds', async ({},
 });
 
 Then(/^the Properties show the (estimate|origin) "([^"]*)" without an input$/, async ({ page }, name: string, shown: string) => {
-    const row = page.locator('[data-canvas-region="inspector"] [data-cell="label"]', { hasText: new RegExp(`^${typed[name].label}$`) }).locator('..');
+    const row = page.locator('[data-canvas-region="inspector"] [data-cell="label"]', { hasText: new RegExp(`^\\s*${typed[name].label}\\s*$`) }).locator('..');
     await expect(row).toContainText(shown);
     await expect(page.locator(`input[name="${typed[name].field}"]`)).toHaveCount(0);
 });

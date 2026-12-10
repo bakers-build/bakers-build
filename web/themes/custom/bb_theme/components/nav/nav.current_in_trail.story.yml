@@ -1,0 +1,37 @@
+component: bb_theme:nav
+name: Current in trail
+variant: current_in_trail
+props:
+  items:
+    - title: My work
+      url: /bakers/work
+      icon: ticket
+      in_active_trail: false
+      below: []
+    - title: Projects
+      url: /bakers/project
+      icon: project
+      in_active_trail: true
+      below:
+        - title: bakers.build
+          url: /bakers/project/bakers-build
+          in_active_trail: true
+          mark:
+            initials: BB
+            color: running
+          below:
+            - title: Tickets
+              url: /bakers/project/bakers-build/tickets
+              icon: ticket
+              in_active_trail: true
+              current: true
+            - title: Runs
+              url: /bakers/project/bakers-build/runs
+              icon: settings
+              in_active_trail: false
+    - title: Settings
+      url: /bakers/settings
+      icon: settings
+      in_active_trail: false
+      below: []
+  expanded: false

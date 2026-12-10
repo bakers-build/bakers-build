@@ -89,7 +89,7 @@ final class ServiceAccountHooks {
       ->setDisplayConfigurable('form', FALSE);
     $fields[ServiceAccountProvisioner::PROVISIONER_FIELD] = BaseFieldDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('May provision service accounts'))
-      ->setDescription(new TranslatableMarkup('Lets a service account create bots in teams it owns and manage their keys. Immutable once set.'))
+      ->setDescription(new TranslatableMarkup('Lets a service account create bots in the teams of its workspace and manage their keys. Immutable once set.'))
       ->setDefaultValue(FALSE)
       ->setTranslatable(FALSE)
       ->setRevisionable(FALSE)
@@ -336,7 +336,8 @@ final class ServiceAccountHooks {
    * `owner_user_id`. This runs as a field constraint (not a presave guard)
    * so a spoofed owner surfaces as an ordinary 422 JSON:API validation
    * error, the same shape as every other rejected write, instead of an
-   * uncaught storage exception.
+   * uncaught storage exception. Likewise a provisioner only adds teams to
+   * a project; it never drops one.
    *
    * @param array<string, \Drupal\Core\Field\BaseFieldDefinition> $fields
    *   The entity type's base field definitions, by field name.
@@ -347,6 +348,9 @@ final class ServiceAccountHooks {
   public function entityBaseFieldInfoAlter(array &$fields, EntityTypeInterface $entity_type): void {
     if ($entity_type->id() === 'bb_ticket' && isset($fields['owner_user_id'])) {
       $fields['owner_user_id']->addConstraint('BbServiceAccountTicketOwner');
+    }
+    if ($entity_type->id() === 'bb_project' && isset($fields['teams'])) {
+      $fields['teams']->addConstraint('BbProvisionerTeamsAddOnly');
     }
   }
 
@@ -432,7 +436,7 @@ final class ServiceAccountHooks {
     $workspace = $this->serviceAccountManager->workspace($account);
     $team = $membership->getGroup();
     if (!$workspace instanceof BbWorkspaceInterface || !$team instanceof BbTeamInterface || !$this->provisioner->mayManage($workspace, $this->currentUser, $account, $team)) {
-      throw new EntityStorageException("Only the service account's workspace administrator may add it to a team or change its team rank; a provisioner may do so for bots it created, in teams it owns.");
+      throw new EntityStorageException("Only the service account's workspace administrator may add it to a team or change its team rank; a provisioner may do so for bots it created, in teams of its workspace.");
     }
   }
 

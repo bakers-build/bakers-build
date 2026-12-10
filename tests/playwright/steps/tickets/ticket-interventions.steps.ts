@@ -202,12 +202,6 @@ Then('the ticket page offers no intervention', async ({ page }) => {
   }
 });
 
-Then('the Settings screen renders inside the app shell', async ({ page }) => {
-  await expect(page).toHaveURL(/\/edit$/);
-  // The app shell's rail is the proof the screen rendered in the shell.
-  await expect(page.locator('[data-sidebar]')).toBeVisible();
-});
-
 /** The ticket's text fields are there, and no other ticket field. */
 async function offersOnlyTextFields(scope: Locator) {
   for (const name of ['title[0][value]', 'description[0][value]', 'env_vars[0][value]']) {
@@ -220,10 +214,6 @@ async function offersOnlyTextFields(scope: Locator) {
   await expect(scope.locator('[name^="bb_transition_"]')).toHaveCount(0);
 }
 
-Then('the Settings screen offers only title, description and env vars', async ({ page }) => {
-  await offersOnlyTextFields(page.locator('body'));
-});
-
 Then('the dialog offers only title, description and env vars', async ({ page }) => {
   const dialog = page.locator('#bakers-overlay dialog');
   await expect(dialog).toBeVisible();
@@ -232,4 +222,32 @@ Then('the dialog offers only title, description and env vars', async ({ page }) 
 
 Then('the ticket headline ends with {string}', async ({ page }, title: string) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`${title}$`));
+});
+
+/** The in-place editor's fields: title, description, acceptance criteria; no env vars. */
+Then('the main column offers only title, description and acceptance criteria', async ({ page }) => {
+  const main = page.locator('[data-canvas-region="main"]');
+  for (const name of ['title[0][value]', 'description[0][value]', 'acceptance']) {
+    await expect(main.locator(`[name="${name}"]`)).toBeVisible();
+  }
+  await expect(page.locator('[name="env_vars[0][value]"]')).toHaveCount(0);
+});
+
+Then('no dialog is open', async ({ page }) => {
+  await expect(page.locator('#bakers-overlay dialog[open]')).toHaveCount(0);
+});
+
+When('I save the in-place editor', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+});
+
+Then('the in-place editor renders inside the app shell', async ({ page }) => {
+  await expect(page).toHaveURL(/\/edit\/inline$/);
+  await expect(page.locator('[data-sidebar]')).toBeVisible();
+});
+
+Then('the in-place editor of the disposable ticket answers {int} to a read and to a save', async ({ page }, status: number) => {
+  const url = page.url().replace(/[?#].*$/, '') + '/edit/inline';
+  expect((await page.request.get(url)).status()).toBe(status);
+  expect((await page.request.post(url, { form: { 'title[0][value]': 'Forged', op: 'Save changes' } })).status()).toBe(status);
 });

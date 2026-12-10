@@ -16,6 +16,8 @@ export interface FrpSettings {
   readonly adminPort: number;
   readonly adminUser: string;
   readonly adminPassword: string;
+  /** Service keys shared without credentials; every other route is protected. */
+  readonly publicKeys: readonly string[];
 }
 
 export class FrpConfigError extends Error {
@@ -61,12 +63,24 @@ export function validateSettings(settings: unknown): FrpSettings {
       "the @bakers-build/addon-ports entry's with.transport.with for 'frp' is missing: admin_password",
     );
   }
+  const publicKeys = obj.public ?? [];
+  if (
+    !Array.isArray(publicKeys) ||
+    !publicKeys.every(
+      (k) => typeof k === 'string' && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(k),
+    )
+  ) {
+    throw new FrpConfigError(
+      "the @bakers-build/addon-ports entry's with.transport.with for 'frp' requires 'public' to be a list of service keys",
+    );
+  }
   return {
     zone: obj.zone,
     clientConfigPath: obj.client_config_path,
     adminPort: obj.admin_port,
     adminUser: obj.admin_user,
     adminPassword: obj.admin_password,
+    publicKeys,
   };
 }
 
@@ -171,7 +185,7 @@ export function validateClientConfig(
 }
 
 /** frp client-plugin proxy shape this addon writes into routes.json — the
- *  complete desired proxy list, no secrets. */
+ *  complete desired proxy list, with each protected route's Basic Auth. */
 export interface FrpProxy {
   readonly name: string;
   readonly type: 'http';
@@ -180,6 +194,12 @@ export interface FrpProxy {
   readonly localPort?: number;
   readonly hostHeaderRewrite?: string;
   readonly requestHeaders?: {
+    readonly set: Readonly<Record<string, string>>;
+  };
+  /** Basic Auth that frps itself checks before forwarding. */
+  readonly httpUser?: string;
+  readonly httpPassword?: string;
+  readonly responseHeaders: {
     readonly set: Readonly<Record<string, string>>;
   };
   readonly plugin?: {
@@ -225,6 +245,15 @@ export function directOrigin(
  * requested (insecureTls false/omitted) — never silently downgraded.
  */
 export function toFrpProxy(record: TunnelDesiredRecord): FrpProxy {
+  // Previews are never indexed, public or not.
+  const shared = {
+    ...(record.access
+      ? { httpUser: record.access.user, httpPassword: record.access.password }
+      : {}),
+    responseHeaders: {
+      set: { 'X-Robots-Tag': 'noindex, nofollow, noarchive' },
+    },
+  };
   const name = `${record.ticket}-${record.key}`;
   const hostname = record.hostname;
   // A direct container origin skips the router entirely: no Host rewrite, so
@@ -238,6 +267,7 @@ export function toFrpProxy(record: TunnelDesiredRecord): FrpProxy {
       localIP: direct.host,
       localPort: direct.port,
       requestHeaders: { set: { 'X-Forwarded-Proto': 'https' } },
+      ...shared,
     };
   }
   const url = new URL(record.service);
@@ -255,6 +285,7 @@ export function toFrpProxy(record: TunnelDesiredRecord): FrpProxy {
         localAddr: `${url.hostname}:${port}`,
         ...(record.hostHeader ? { hostHeaderRewrite: record.hostHeader } : {}),
       },
+      ...shared,
     };
   }
   const port = Number(url.port || '80');
@@ -265,5 +296,6 @@ export function toFrpProxy(record: TunnelDesiredRecord): FrpProxy {
     localIP: url.hostname,
     localPort: port,
     ...(record.hostHeader ? { hostHeaderRewrite: record.hostHeader } : {}),
+    ...shared,
   };
 }

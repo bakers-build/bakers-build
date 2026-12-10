@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Routing\Route;
 
 /**
- * The ticket's Comments and Runs tabs: the segment links and the tab counts.
+ * The ticket's tabs: their order, the segment links and the tab counts.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -39,7 +39,7 @@ final class TicketDetailTabsTest extends KernelTestBase {
     'better_exposed_filters', 'ui_patterns', 'ui_patterns_views',
     'ui_patterns_field', 'ui_patterns_field_formatters',
     'display_builder', 'display_builder_views', 'display_builder_entity_view',
-    'bb_core',
+    'bb_core', 'bb_activity',
   ];
 
   /**
@@ -70,7 +70,7 @@ final class TicketDetailTabsTest extends KernelTestBase {
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
       'bb_project', 'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_run',
-      'bb_comment',
+      'bb_comment', 'bb_activity',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -109,27 +109,46 @@ final class TicketDetailTabsTest extends KernelTestBase {
   }
 
   /**
-   * Picking a comment kind lists only that kind; each count equals its rows.
+   * The ticket's tabs read Overview, Testing, Comments, Runs, Activity.
    */
-  public function testCommentKindNarrowsAndCountsEqualRows(): void {
+  public function testTabOrder(): void {
+    $tabs = array_filter(
+      $this->container->get('plugin.manager.menu.local_task')->getDefinitions(),
+      static fn (array $task): bool => $task['base_route'] === 'entity.bb_ticket.canonical',
+    );
+    uasort($tabs, static fn (array $a, array $b): int => $a['weight'] <=> $b['weight']);
+    self::assertSame(
+      ['Overview', 'Testing', 'Comments', 'Runs', 'Activity'],
+      array_values(array_map(static fn (array $task): string => (string) $task['title'], $tabs)),
+    );
+  }
+
+  /**
+   * People lists what people wrote, Agents every handoff; counts equal rows.
+   */
+  public function testCommentAuthorsNarrowAndCountsEqualRows(): void {
     $spec = $this->comment('spec', 1000);
     $spec_newer = $this->comment('spec', 3000);
     $plan = $this->comment('plan', 2000);
+    $said = $this->comment('comment', 2500);
     $this->comment('spec', 4000, 0);
     $this->comment('spec', 5000, 1, $this->other);
 
     [$ids, $items] = $this->tab('ticket_comments', 'comments', 'kind', []);
-    self::assertSame([$spec_newer->id(), $plan->id(), $spec->id()], $ids, 'All lists every published comment, newest first.');
-    self::assertSame(['All 3', 'Plan 1', 'Spec 2'], self::counted($items));
+    self::assertSame([$spec_newer->id(), $said->id(), $plan->id(), $spec->id()], $ids, 'All lists every published comment, newest first.');
+    self::assertSame(['All 4', 'People 1', 'Agents 3'], self::counted($items));
     self::assertTrue($items[0]['active']);
 
-    [$ids, $items] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'spec']);
-    self::assertSame([$spec_newer->id(), $spec->id()], $ids);
-    self::assertSame(['All 3', 'Plan 1', 'Spec 2'], self::counted($items), 'Counts do not shrink with the picked kind.');
+    [$ids, $items] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'agents']);
+    self::assertSame([$spec_newer->id(), $plan->id(), $spec->id()], $ids, 'Agents is every kind People does not name.');
+    self::assertSame(['All 4', 'People 1', 'Agents 3'], self::counted($items), 'Counts do not shrink with the picked position.');
     self::assertSame([FALSE, FALSE, TRUE], array_column($items, 'active'));
 
-    [$ids] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'spec', 'order' => 'oldest']);
-    self::assertSame([$spec->id(), $spec_newer->id()], $ids, 'Oldest first flips the order.');
+    [$ids] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'people']);
+    self::assertSame([$said->id()], $ids);
+
+    [$ids] = $this->tab('ticket_comments', 'comments', 'kind', ['kind' => 'agents', 'order' => 'oldest']);
+    self::assertSame([$spec->id(), $plan->id(), $spec_newer->id()], $ids, 'Oldest first flips the order.');
   }
 
   /**
@@ -198,7 +217,7 @@ final class TicketDetailTabsTest extends KernelTestBase {
     $view->execute();
     $view->filter['bb_segment']->postExecute($view->result);
     $ids = array_values(array_map(static fn ($row): string => (string) $row->_entity->id(), $view->result));
-    $items = $view->exposed_widgets[$identifier]['#slots']['content']['#props']['items'];
+    $items = $view->exposed_widgets[$identifier]['#slots']['content']['segments']['#props']['items'];
     $this->container->get('request_stack')->pop();
     return [$ids, $items];
   }

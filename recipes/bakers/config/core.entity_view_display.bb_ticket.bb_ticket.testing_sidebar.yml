@@ -1,0 +1,166 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - core.entity_view_mode.bb_ticket.testing_sidebar
+  module:
+    - bb_core
+    - display_builder
+    - link
+  enforced:
+    config:
+      - bb_core.bb_vocabulary.label
+      - bb_core.bb_vocabulary.recipe
+      - bb_core.bb_vocabulary.type
+third_party_settings:
+  display_builder:
+    profile: default
+    sources:
+      -
+        source_id: component
+        source:
+          component:
+            component_id: 'bb_theme:zone'
+            variant_id: null
+            props:
+              inset:
+                source_id: select
+                source:
+                  value: none
+              gap:
+                source_id: select
+                source:
+                  value: sm
+              columns:
+                source_id: select
+                source:
+                  value: 1
+            slots:
+              heading:
+                sources:
+                  -
+                    source_id: token
+                    source:
+                      value: Reviews
+                    node_id: zone_reviews_heading
+              actions:
+                sources:
+                  -
+                    source_id: bb_review_write
+                    source:
+                      context_mapping:
+                        entity: entity
+                    node_id: zone_reviews_write
+              content:
+                sources:
+                  -
+                    source_id: block
+                    source:
+                      plugin_id: 'views_block:ticket_comments-reviews'
+                    node_id: zone_reviews_list
+        node_id: zone_reviews
+      -
+        source_id: bb_ticket_addons
+        source:
+          slot: TICKET_TESTING_SIDEBAR
+          context_mapping:
+            entity: entity
+        node_id: ticket_testing_addons_card
+id: bb_ticket.bb_ticket.testing_sidebar
+targetEntityType: bb_ticket
+bundle: bb_ticket
+mode: testing_sidebar
+content:
+  environments:
+    type: entity_reference_label
+    label: above
+    settings:
+      link: true
+    third_party_settings: {  }
+    weight: 15
+    region: content
+  links:
+    type: link
+    label: above
+    settings:
+      trim_length: 80
+      url_only: false
+      url_plain: false
+      rel: ''
+      target: ''
+    third_party_settings: {  }
+    weight: 14
+    region: content
+  metrics:
+    type: bb_metric_default
+    label: above
+    settings: {  }
+    third_party_settings: {  }
+    weight: 40
+    region: content
+  referenced_tickets:
+    type: entity_reference_label
+    label: above
+    settings:
+      link: true
+    third_party_settings: {  }
+    weight: 14
+    region: content
+  state:
+    type: bb_state_label
+    label: above
+    settings: {  }
+    third_party_settings: {  }
+    weight: 5
+    region: content
+  time_estimate:
+    type: number_integer
+    label: inline
+    settings:
+      thousand_separator: ''
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 11
+    region: content
+  time_spent:
+    type: number_integer
+    label: inline
+    settings:
+      thousand_separator: ''
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 12
+    region: content
+hidden:
+  assignee_color: true
+  assignee_initials: true
+  assignee_name: true
+  base_branch: true
+  blocked_by: true
+  branch_name: true
+  claim_machine: true
+  comments: true
+  conductor_id: true
+  derived_status: true
+  edit_url: true
+  effective_env_vars: true
+  env_vars: true
+  frozen: true
+  frozen_at: true
+  number: true
+  owner_initials: true
+  owner_name: true
+  pending_reviews: true
+  recipe: true
+  recipient_profile: true
+  reviewers: true
+  runs: true
+  search_api_excerpt: true
+  since_label: true
+  stall_reason: true
+  state_flow: true
+  sub_tickets: true
+  target_branch: true
+  template_id: true
+  ticket_type: true
+  work_state: true

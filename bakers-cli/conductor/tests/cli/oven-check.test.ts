@@ -95,6 +95,105 @@ describe('bakers conductor check / start sandbox report', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it('check reports an executor that can start runs', async () => {
+    await run(
+      ['check'],
+      [agent('claude', { ok: true })],
+      fakeSpawn(),
+      undefined,
+      {
+        executor: { ...fakeExecutor(), preflight: async () => ({ ok: true }) },
+      },
+    );
+    expect(out).toEqual([...SLOTS, 'executor fake: ok', 'claude: sandbox ok']);
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('check names an unavailable executor and exits 1', async () => {
+    await run(
+      ['check'],
+      [agent('claude', { ok: true })],
+      fakeSpawn(),
+      undefined,
+      {
+        executor: {
+          ...fakeExecutor(),
+          preflight: async () => ({
+            ok: false,
+            cause: 'herdr server is not running',
+            fix: 'start it with `herdr`',
+          }),
+        },
+      },
+    );
+    expect(out).toEqual([
+      ...SLOTS,
+      'executor unavailable: fake: herdr server is not running — start it with `herdr`',
+      'claude: sandbox ok',
+    ]);
+    expect(process.exitCode).toBe(1);
+  });
+
+  const runtime = (over: Partial<RuntimePlugin> = {}): RuntimePlugin => ({
+    kind: 'runtime',
+    id: 'docker',
+    isolates: true,
+    requiredModules: [],
+    createRuntime: async () => {
+      throw new Error('check must not create the runtime');
+    },
+    ...over,
+  });
+  const prepared = (resolved: ResolvedAgent): ResolvedAgent => ({
+    ...resolved,
+    agent: {
+      ...resolved.agent,
+      prepareRun: () => ({ env: {}, readPaths: [], writePaths: [] }),
+    },
+  });
+
+  it('check names an agent the runtime cannot start and exits 1', async () => {
+    await run(
+      ['check'],
+      [prepared(agent('codex', { ok: true }))],
+      fakeSpawn(),
+      runtime({
+        agentFailure: (a) =>
+          `runtime-docker: agent ${a.id} has no installCommand; configure an image`,
+      }),
+    );
+    expect(out).toEqual([
+      ...SLOTS,
+      'codex: runtime-docker: agent codex has no installCommand; configure an image',
+    ]);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('check names an agent without prepareRun under an isolating runtime', async () => {
+    await run(
+      ['check'],
+      [{ ...agent('codex', { ok: true }), alias: 'codex-opus' }],
+      fakeSpawn(),
+      runtime(),
+    );
+    expect(out).toEqual([
+      ...SLOTS,
+      'codex-opus: the runtime isolates runs, but the agent has no prepareRun to prepare its login and configuration',
+    ]);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('check passes an agent the isolating runtime can start', async () => {
+    await run(
+      ['check'],
+      [prepared(agent('codex', { ok: true }))],
+      fakeSpawn(),
+      runtime({ agentFailure: () => undefined }),
+    );
+    expect(out).toEqual([...SLOTS, 'codex: sandbox ok']);
+    expect(process.exitCode).toBeUndefined();
+  });
+
   it.each([
     'check',
     'start',
@@ -102,7 +201,7 @@ describe('bakers conductor check / start sandbox report', () => {
     const spawner = fakeSpawn();
     await run(
       command === 'check' ? ['check'] : ['start', '--no-update-check'],
-      [agent('claude', { ok: true })],
+      [prepared(agent('claude', { ok: true }))],
       spawner,
       {
         kind: 'runtime',
@@ -134,6 +233,37 @@ describe('bakers conductor check / start sandbox report', () => {
       LINE.replace('claude:', 'claude-fast:'),
       'claude-deep: sandbox ok',
     ]);
+  });
+
+  it.each([
+    [{ ok: true } as SandboxPreflight, 'runtime sbx: ok', undefined],
+    [
+      {
+        ok: false,
+        cause: 'sbx ls failed: not logged in',
+        fix: 'run `sbx login`',
+      } as SandboxPreflight,
+      'runtime unavailable: sbx: sbx ls failed: not logged in — run `sbx login`',
+      1,
+    ],
+  ])('check runs the runtime preflight (%o)', async (result, line, exitCode) => {
+    await run(
+      ['check'],
+      [prepared(agent('claude', { ok: true }))],
+      fakeSpawn(),
+      {
+        kind: 'runtime',
+        id: 'sbx',
+        isolates: true,
+        requiredModules: [],
+        preflight: async () => result,
+        createRuntime: async () => {
+          throw new Error('not needed');
+        },
+      },
+    );
+    expect(out).toEqual([...SLOTS, line, 'claude: sandbox ok']);
+    expect(process.exitCode).toBe(exitCode);
   });
 
   it('check prints a slot value and a sandbox cause env() returned as env(NAME)', async () => {

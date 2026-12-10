@@ -32,6 +32,7 @@ permissions:
   - 'create bb_term'
   - 'create bb_ticket'
   - 'delete own bb_group'
+  - 'delete own bb_machine'
   - 'delete own bb_project'
   - 'delete own bb_team'
   - 'record own worklog'

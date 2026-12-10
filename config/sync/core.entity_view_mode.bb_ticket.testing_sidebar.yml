@@ -1,0 +1,11 @@
+uuid: 1b6c7eb6-af91-465c-b3e0-60f66d4d58df
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_ticket.testing_sidebar
+label: 'Testing sidebar'
+description: "The rail beside the ticket's Testing tab: the add-ons of the testing extension point."
+targetEntityType: bb_ticket
+cache: true

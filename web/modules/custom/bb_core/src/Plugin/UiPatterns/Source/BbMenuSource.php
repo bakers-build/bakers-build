@@ -12,6 +12,7 @@ use Drupal\Core\Url;
 use Drupal\bb_core\Access\BbWorkspaceReadScope;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
+use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Navigation\AccountWorkspaceContext;
 use Drupal\bb_core\Plugin\Field\FieldFormatter\EntityImageTrait;
@@ -30,7 +31,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * - links implementing `AmbientScopedMenuLinkInterface` are access-checked by
  *   their request context before core generates their URL;
  * - an item is current when its URL is the current page's URL, or when the
- *   current route is listed in the link's `active_routes` option;
+ *   current route is listed in the link's `active_routes` option and no child
+ *   is; only that item is `current`, its ancestors are `in_active_trail`;
  * - the item shape is nav's (`icon`, `heading`, `open`, `mark`, `action`,
  *   `full_page`, `at_end` come from link options);
  * - a link with the option `bb_children: teams` gets the ambient
@@ -174,9 +176,11 @@ final class BbMenuSource extends MenuSource {
     $result = [];
     foreach ($items as $element) {
       $options = $element['original_link']->getOptions();
+      $on_active_route = FALSE;
       $entry = [
         'title' => (string) $element['title'],
         'icon' => $options['icon'] ?? NULL,
+        'current' => FALSE,
         'in_active_trail' => FALSE,
         'below' => $this->navItems($element['below'] ?? [], $here),
       ];
@@ -186,7 +190,8 @@ final class BbMenuSource extends MenuSource {
       }
       if (empty($options['heading'])) {
         $entry['url'] = $element['url']->toString();
-        $entry['in_active_trail'] = $entry['url'] === $here || in_array($route_name, $options['active_routes'] ?? [], TRUE);
+        $entry['current'] = $entry['url'] === $here;
+        $on_active_route = in_array($route_name, $options['active_routes'] ?? [], TRUE);
       }
       foreach (['mark', 'full_page', 'at_end'] as $key) {
         if (!empty($options[$key])) {
@@ -197,11 +202,30 @@ final class BbMenuSource extends MenuSource {
       if ($entry === NULL) {
         continue;
       }
-      // A parent of the current entry is in the trail, so its panel opens.
-      $entry['in_active_trail'] = in_array(TRUE, array_column([$entry, ...$entry['below']], 'in_active_trail'), TRUE);
-      $result[] = $entry;
+      $result[] = self::markTrail($entry, $on_active_route);
     }
     return $result;
+  }
+
+  /**
+   * Sets an item's trail from its children.
+   *
+   * A route of the link's section makes it current unless a child is the page
+   * itself; a parent of the current entry is in the trail, so its panel opens.
+   *
+   * @param array<string, mixed> $entry
+   *   The nav item.
+   * @param bool $on_active_route
+   *   Whether the current route is one of the link's `active_routes`.
+   *
+   * @return array<string, mixed>
+   *   The item.
+   */
+  private static function markTrail(array $entry, bool $on_active_route): array {
+    $below_in_trail = in_array(TRUE, array_column($entry['below'], 'in_active_trail'), TRUE);
+    $entry['current'] = $entry['current'] || ($on_active_route && !$below_in_trail);
+    $entry['in_active_trail'] = $entry['current'] || $below_in_trail || $on_active_route;
+    return $entry;
   }
 
   /**
@@ -265,6 +289,7 @@ final class BbMenuSource extends MenuSource {
       $items[] = [
         'title' => (string) $team->label(),
         'url' => $team->toUrl()->toString(),
+        'current' => (int) $team->id() === $current_id,
         'in_active_trail' => (int) $team->id() === $current_id,
         'mark' => [
           'initials' => self::markInitials((string) $team->label()),
@@ -292,9 +317,7 @@ final class BbMenuSource extends MenuSource {
     if ($ids === []) {
       return [];
     }
-    $current = $this->routeMatch->getParameter('bb_project');
-    $current_id = $current instanceof BbProjectInterface ? (int) $current->id() : NULL;
-    $on_tickets = $this->routeMatch->getRouteName() === 'view.tickets.project_tickets';
+    [$current_id, $on_tickets] = $this->pageProject();
     $storage = $this->entityTypeManager->getStorage('bb_project');
     // Deleted, foreign and no longer viewable projects drop out here.
     $ids = $storage->getQuery()
@@ -312,6 +335,7 @@ final class BbMenuSource extends MenuSource {
       $items[] = [
         'title' => (string) $project->label(),
         'url' => $project->toUrl()->toString(),
+        'current' => $is_current && !$on_tickets,
         'in_active_trail' => $is_current,
         'mark' => [
           'initials' => self::markInitials((string) $project->label()),
@@ -327,9 +351,10 @@ final class BbMenuSource extends MenuSource {
               // The request's own form (id, UUID or key), as
               // `bb_core.rail.project_tickets` uses it, so the dedupe in
               // `withRequestChildren()` matches.
-              'bb_project' => $is_current ? $this->routeMatch->getRawParameter('bb_project') : $project->id(),
+              'bb_project' => $is_current ? ($this->routeMatch->getRawParameter('bb_project') ?? $project->id()) : $project->id(),
             ])->toString(),
             'icon' => 'ticket',
+            'current' => $is_current && $on_tickets,
             'in_active_trail' => $is_current && $on_tickets,
             'below' => [],
           ],
@@ -337,6 +362,25 @@ final class BbMenuSource extends MenuSource {
       ];
     }
     return $items;
+  }
+
+  /**
+   * The project the page belongs to, and whether it is one of its Tickets.
+   *
+   * A ticket is a page of its project's Tickets.
+   *
+   * @return array{0: int|null, 1: bool}
+   *   The project id, NULL off a project, and whether the page is Tickets.
+   */
+  private function pageProject(): array {
+    $route = $this->routeMatch->getRouteName();
+    $ticket = $this->routeMatch->getParameter('bb_ticket');
+    if ($route === 'entity.bb_ticket.canonical' && $ticket instanceof BbTicketInterface) {
+      return [$ticket->getProjectId(), TRUE];
+    }
+    $project = $this->routeMatch->getParameter('bb_project');
+    $id = $project instanceof BbProjectInterface ? (int) $project->id() : NULL;
+    return [$id, $route === 'view.tickets.project_tickets'];
   }
 
   /**

@@ -14,6 +14,7 @@ Export a `tools` value from the preset. Its type is `Preset['tools']` from `@bak
 | `tools` | Map of tool names to their definitions, such as `git_is_dirty`. |
 | `tools.<name>.description` | Explains the operation to the agent. |
 | `tools.<name>.input` | Optional input schema; the dirty check omits it and accepts no arguments. |
+| `tools.<name>.kind` | Optional `'command'`: a [command tool](/provision/tools-and-integrations#where-tools-run) whose handler runs processes only through `run`. Absent: a code tool, always on the host. |
 | `handlers(options)` | Async factory returning one implementation per declared tool name. |
 
 Use the [flat input schema](/addons/build/messages#contract-2). With no `input`, the tool accepts no arguments. Unknown keys and invalid values are refused before the handler runs; defaults do not fill in missing required arguments.
@@ -29,6 +30,7 @@ Types `AddonTools`, `ToolDefinition`, `ToolHandler`, `ToolRequest`, `ToolBinding
 | `ticket?` | Optional ticket; an operator call may know only its identifier. |
 | `signal`, `logger` | Cancellation signal and runner logger. |
 | `callTool(name, args?)` | Calls another tool with the same ticket/worktree and signal. |
+| `run(command, { args?, timeoutMs? })` | Command tools only: runs `command` in `sh -c` for the worktree, where its runtime places it, with `args` as `"$@"`; resolves `{ exitCode, output }` with the last 64 KB of output. |
 
 Return `{ text: string }`; throw an error to report failure to the caller. Honour cancellation in any child process or network operation.
 
@@ -43,7 +45,7 @@ The runner's serve process exposes a loopback MCP server named `bakers`. A run t
 
 See [Tools](/provision/tools-and-integrations) for user access and [run security](/provision/security/execution) for harness policy. In particular, stripping `BAKERS_CONDUCTOR_TOKEN` from the shell environment prevents the run-bound CLI route; do not treat an operator-credential fallback as equivalent access.
 
-A runner restart normally preserves the port and active grants. If that port is occupied, the runner chooses another and warns; already-running agents need a new dispatch to receive the new endpoint. Endpoint and grant files under `<BAKERS_HOME>/conductors/` are private (0600); do not copy their contents into tickets.
+A runner restart preserves the port and active grants: the runner's [tool gateway](/cli/runner#restart-on-change) holds the port while the runner restarts. If that port is occupied by another program, the runner chooses another and warns; already-running agents need a new dispatch to receive the new endpoint. Endpoint and grant files under `<BAKERS_HOME>/conductors/` are private (0600); do not copy their contents into tickets.
 
 ## Call tools from outside an agent
 

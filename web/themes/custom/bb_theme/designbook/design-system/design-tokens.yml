@@ -178,6 +178,16 @@ primitive:
             nodes:
               - '68:60'
               - '550:9024'
+      '15':
+        $value: 15px
+        $type: dimension
+        $description: Inspector group heading size (Figma v3 inspector 1166:3363).
+        $extensions:
+          designbook:
+            provenance: observation
+            reference: 3a2b0e29e246a9d7/1c5206badc9ff3a3
+            nodes:
+              - '1166:3363'
       '16':
         $value: 16px
         $type: dimension
@@ -523,6 +533,30 @@ semantic:
         Running is green (the feature-type green): a run in progress reads as
         healthy at a glance. Decided for the ticket detail header (Figma
         sr31HfHNWbCeNsxvXbt4wv) and applied app-wide.
+    run-running:
+      $value: '#1FA94B'
+      $type: color
+      $description: >-
+        Addition (BAKERS-520). Dot of a running run and of a claimed ticket:
+        run-sign, runner line and run badges only. state-running stays app-wide.
+      $extensions:
+        designbook:
+          provenance: observation
+          reference: 3a2b0e29e246a9d7/e571faaf92c6785a
+          nodes:
+            - '1083:3343'
+    run-attention:
+      $value: '#E5383B'
+      $type: color
+      $description: >-
+        Addition (BAKERS-520). Dot and status text of a run that needs action
+        (stalled, failed, offline). state-unassigned stays app-wide.
+      $extensions:
+        designbook:
+          provenance: observation
+          reference: 3a2b0e29e246a9d7/e571faaf92c6785a
+          nodes:
+            - '1079:4169'
     state-lease:
       $value: '{primitive.style.color.crust}'
       $type: color
@@ -667,6 +701,54 @@ semantic:
           nodes:
             - '68:60'
             - '550:9024'
+    inspector-body:
+      $value:
+        fontFamily: '{primitive.style.fontFamily.sans}'
+        fontSize: '{primitive.style.fontSize.14}'
+        fontWeight: '{primitive.style.fontWeight.regular}'
+        lineHeight: '{primitive.style.lineHeight.20}'
+      $type: typography
+      $description: >-
+        Addition (BAKERS-520). Inspector property labels and values (Figma v3
+        reads 14 px); global body stays 13 px.
+      $extensions:
+        designbook:
+          provenance: observation
+          reference: 3a2b0e29e246a9d7/1c5206badc9ff3a3
+          nodes:
+            - '1166:3363'
+    inspector-body-strong:
+      $value:
+        fontFamily: '{primitive.style.fontFamily.sans}'
+        fontSize: '{primitive.style.fontSize.14}'
+        fontWeight: '{primitive.style.fontWeight.medium}'
+        lineHeight: '{primitive.style.lineHeight.20}'
+      $type: typography
+      $description: >-
+        Addition (BAKERS-520). Emphasised inspector values such as a person's
+        name.
+      $extensions:
+        designbook:
+          provenance: observation
+          reference: 3a2b0e29e246a9d7/1c5206badc9ff3a3
+          nodes:
+            - '1166:3363'
+    inspector-heading:
+      $value:
+        fontFamily: '{primitive.style.fontFamily.sans}'
+        fontSize: '{primitive.style.fontSize.15}'
+        fontWeight: '{primitive.style.fontWeight.semibold}'
+        lineHeight: '{primitive.style.lineHeight.22}'
+      $type: typography
+      $description: >-
+        Addition (BAKERS-520). Inspector group headings (Properties, Links,
+        Relations, Related, Code, Billing).
+      $extensions:
+        designbook:
+          provenance: observation
+          reference: 3a2b0e29e246a9d7/1c5206badc9ff3a3
+          nodes:
+            - '1166:3363'
     body-strong:
       $value:
         fontFamily: '{primitive.style.fontFamily.sans}'
@@ -1301,6 +1383,24 @@ themes:
         state-running:
           $type: color
           $value: '{primitive.style.color.lime}'
+        run-running:
+          $type: color
+          $value: '#3CCB6A'
+          $description: >-
+            Addition (BAKERS-520). Dark-mode running dot, run-running lifted for
+            contrast on the dark surface.
+          $extensions:
+            designbook:
+              provenance: addition
+        run-attention:
+          $type: color
+          $value: '#F05A5C'
+          $description: >-
+            Addition (BAKERS-520). Dark-mode attention dot and text,
+            run-attention lifted for contrast.
+          $extensions:
+            designbook:
+              provenance: addition
         state-unassigned:
           $type: color
           $value: '#E8644E'

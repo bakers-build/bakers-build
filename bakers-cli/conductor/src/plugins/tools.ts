@@ -4,7 +4,6 @@
 // server, and addons call each other's tools through the same registry.
 // Every call is bound to one worktree by the caller, never by an argument.
 
-import { spawn } from 'node:child_process';
 import {
   type AddonEnv,
   type ConductorLogger,
@@ -16,6 +15,12 @@ import {
   validateArgs,
 } from '@bakers-build/message';
 import type { ConductorEngineConfig, ProvisionExecCommand } from '../types.js';
+import {
+  type CommandRunner,
+  type CommandRunOptions,
+  commandRunner,
+  type ShellResult,
+} from './commands.js';
 import type { Ticket } from './remote.js';
 
 export type AgentCatalog = Pick<
@@ -46,6 +51,11 @@ export type ToolInput = Omit<MessageInput, 'properties'> & {
 
 export interface ToolDefinition {
   description: string;
+  /**
+   * `command`: the handler reaches processes only through `request.run`, which
+   * the worktree's runtime places. Absent: a code tool, always on the host.
+   */
+  kind?: 'command';
   /** Absent means a parameterless tool. Unknown arguments are refused. */
   input?: ToolInput;
 }
@@ -72,6 +82,11 @@ export interface ToolRequest extends ToolBinding {
   logger: ConductorLogger;
   /** Call another registered tool on the same worktree. */
   callTool(name: string, args?: Record<string, unknown>): Promise<ToolResult>;
+  /** Command tools only: runs `command` in `sh -c` for this worktree, where its runtime places it; `args` are `"$@"`. */
+  run?(
+    command: string,
+    options?: Pick<CommandRunOptions, 'args' | 'timeoutMs'>,
+  ): Promise<ShellResult>;
 }
 
 /** Throw to report a tool error; the message reaches the caller. */
@@ -120,60 +135,9 @@ export type ProvisionHook =
   | string
   | Record<string, string | { command: string; description?: string }>;
 
-export const PROVISION_TIMEOUT_MS = 30 * 60_000;
-const OUTPUT_CAP = 64 * 1024;
-
-type ShellResult = { exitCode: number; output: string };
-
-/** Provisioning runs the conductor owns, one per worktree and command. */
-export interface ProvisionRuns {
-  /** Joins the running command of this worktree, or starts it. */
-  run(
-    worktreePath: string,
-    command: string,
-    env?: Record<string, string>,
-  ): Promise<ShellResult>;
-  /** Kills the runs of one worktree, or all; resolves once they closed. */
-  stop(worktreePath?: string): Promise<void>;
-}
-
-export function provisionRuns(timeoutMs = PROVISION_TIMEOUT_MS): ProvisionRuns {
-  const running = new Map<
-    string,
-    { worktreePath: string; abort: AbortController; done: Promise<ShellResult> }
-  >();
-  return {
-    run(worktreePath, command, env) {
-      const key = JSON.stringify([worktreePath, command]);
-      const current = running.get(key);
-      if (current) return current.done;
-      const abort = new AbortController();
-      const done = shell(command, worktreePath, abort.signal, timeoutMs, env);
-      running.set(key, { worktreePath, abort, done });
-      const forget = () => running.delete(key);
-      done.then(forget, forget);
-      return done;
-    },
-    async stop(worktreePath) {
-      const ending = [...running.values()].filter(
-        (r) => worktreePath === undefined || r.worktreePath === worktreePath,
-      );
-      for (const r of ending) r.abort.abort();
-      await Promise.allSettled(ending.map((r) => r.done));
-    },
-  };
-}
-
 export interface ProvisionOptions {
   /** `hooks.provision_exec`: commands by key. */
   exec?: Record<string, ProvisionExecCommand>;
-  /** Whether the run's runtime isolates, or how to read it per worktree; exported to every host command. */
-  isolates?: boolean | ((worktreePath: string) => boolean);
-  /**
-   * The worktree runtime's wrapper for a host command (`BbRuntime.hostCommand`), so it
-   * runs where the run's environment lives; `undefined` runs it on the host unchanged.
-   */
-  hostCommand?: (worktreePath: string, command: string) => string | undefined;
 }
 
 /**
@@ -185,7 +149,7 @@ export interface ProvisionOptions {
  */
 export function provisionTools(
   hook: ProvisionHook | undefined,
-  runs: ProvisionRuns = provisionRuns(),
+  runner: CommandRunner = commandRunner(),
   options: ProvisionOptions = {},
 ): DiscoveredTools[] {
   const exec = options.exec ?? {};
@@ -227,8 +191,6 @@ export function provisionTools(
           : [],
       )
       .join('');
-  const where = (worktreePath: string, command: string) =>
-    options.hostCommand?.(worktreePath, command) ?? command;
   const report = ({ exitCode, output }: ShellResult) => {
     const text = `exit ${exitCode}\n${output}`;
     if (exitCode !== 0) throw new Error(text);
@@ -251,10 +213,11 @@ export function provisionTools(
     // shortcut: inherits the conductor's env, not the run's BAKERS_* env; pass it through the binding once a hook needs it.
     handlers.provision_up = async (req) =>
       report(
-        await runs.run(
+        await runner.run(
+          'provision_up',
           req.worktreePath,
-          where(req.worktreePath, commandFor(req.args.profile)),
-          envFor(req.worktreePath, options.isolates),
+          commandFor(req.args.profile),
+          { join: true },
         ),
       );
   }
@@ -278,29 +241,16 @@ export function provisionTools(
       const entry = exec[key] as ProvisionExecCommand;
       const args = (req.args.args as string[] | undefined) ?? [];
       // A plain key is the whole command: the run cannot widen it.
-      if (typeof entry === 'string' || entry.args !== true) {
-        if (args.length > 0)
-          throw new Error(`provision_exec: ${key} takes no arguments`);
-        const command = typeof entry === 'string' ? entry : entry.command;
-        return report(
-          await shell(
-            where(req.worktreePath, command),
-            req.worktreePath,
-            req.signal,
-            PROVISION_TIMEOUT_MS,
-            envFor(req.worktreePath, options.isolates),
-            [],
-          ),
-        );
-      }
+      const plain = typeof entry === 'string' || entry.args !== true;
+      if (plain && args.length > 0)
+        throw new Error(`provision_exec: ${key} takes no arguments`);
+      const command = typeof entry === 'string' ? entry : entry.command;
       return report(
-        await shell(
-          where(req.worktreePath, `${entry.command} -- "$@"`),
+        await runner.run(
+          `provision_exec.${key}`,
           req.worktreePath,
-          req.signal,
-          PROVISION_TIMEOUT_MS,
-          envFor(req.worktreePath, options.isolates),
-          args,
+          plain ? command : `${command} -- "$@"`,
+          { args, signal: req.signal },
         ),
       );
     };
@@ -312,76 +262,6 @@ export function provisionTools(
       tools: { contract: 1, tools, handlers: async () => handlers },
     },
   ];
-}
-
-/** What a host script needs instead of asking Git in a workspace without one. */
-export function envFor(
-  worktreePath: string,
-  isolates: ProvisionOptions['isolates'],
-): Record<string, string> {
-  return {
-    BAKERS_WORKTREE_PATH: worktreePath,
-    BAKERS_RUNTIME_ISOLATES: (
-      typeof isolates === 'function'
-        ? isolates(worktreePath)
-        : isolates
-    )
-      ? '1'
-      : '0',
-  };
-}
-
-/**
- * `sh -c` with stdout and stderr interleaved, the tail kept. Its own process
- * group, killed whole at the timeout or abort, so no child outlives it.
- */
-export function shell(
-  command: string,
-  cwd: string,
-  signal: AbortSignal,
-  timeoutMs: number,
-  env: Record<string, string> = {},
-  args: readonly string[] = [],
-): Promise<ShellResult> {
-  return new Promise((done, fail) => {
-    // `args` become "$@": positional parameters, never shell text.
-    const child = spawn('sh', ['-c', command, 'sh', ...args], {
-      cwd,
-      env: { ...process.env, ...env },
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let killed = false;
-    const kill = () => {
-      try {
-        if (child.pid) process.kill(-child.pid, 'SIGTERM');
-        killed = true;
-      } catch {
-        // The group is already gone.
-      }
-    };
-    // Armed until 'close', not 'exit': a child of sh can hold the output open after sh exits.
-    const timer = setTimeout(kill, timeoutMs);
-    signal.addEventListener('abort', kill, { once: true });
-    let output = '';
-    const collect = (chunk: Buffer) => {
-      output = (output + chunk.toString('utf8')).slice(-OUTPUT_CAP);
-    };
-    child.stdout.on('data', collect);
-    child.stderr.on('data', collect);
-    child.on('error', (err) => {
-      clearTimeout(timer);
-      fail(err);
-    });
-    child.on('close', (code, sig) => {
-      clearTimeout(timer);
-      const by = sig ?? (killed ? 'SIGTERM' : null);
-      done({
-        exitCode: by ? 124 : (code ?? 124),
-        output: by ? `${output}\n(killed: ${by})` : output,
-      });
-    });
-  });
 }
 
 const silent: ConductorLogger = {
@@ -399,6 +279,7 @@ const silent: ConductorLogger = {
 export async function loadTools(
   found: readonly DiscoveredTools[],
   host?: ToolHost,
+  runner: CommandRunner = commandRunner(),
 ): Promise<ToolRegistry> {
   const entries = new Map<
     string,
@@ -467,6 +348,18 @@ export async function loadTools(
         logger: options.logger ?? silent,
         callTool: (next, nextArgs) =>
           registry.call(next, nextArgs, binding, { ...options, signal }),
+        // The tool name is its placement key.
+        ...(entry.def.kind === 'command'
+          ? {
+              // Picked, not spread: an addon must not reach env or join.
+              run: (command: string, opts: CommandRunOptions = {}) =>
+                runner.run(name, binding.worktreePath, command, {
+                  args: opts.args,
+                  timeoutMs: opts.timeoutMs,
+                  signal,
+                }),
+            }
+          : {}),
       });
     },
   };

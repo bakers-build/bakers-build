@@ -168,6 +168,32 @@ props:
         one group at the right edge, in their own order; the group wraps as a
         whole when the line is full.
       default: lines
+    label_width:
+      type: string
+      enum:
+        - fixed
+        - auto
+      title: Plain label width
+      description: >-
+        Only `layout: plain` reads it. `fixed` is the 96px
+        `list.plain.label-width` track property rows align on. `auto` lets
+        the label take its own width, at least 40px, for an id column such as
+        acceptance criteria or related tickets; an item with three cells then
+        keeps its third as a trailing value at the right edge and cuts the
+        middle one to a line. Default `fixed`.
+      default: fixed
+    value_weight:
+      type: string
+      enum:
+        - medium
+        - regular
+      title: Plain value weight
+      description: >-
+        Only `layout: plain` reads it. `medium` sets text values in the
+        medium weight of property values; `regular` keeps them at body weight,
+        for prose rows such as acceptance criteria. A faint value is always
+        regular. Default `medium`.
+      default: medium
     spacing:
       type: string
       enum:

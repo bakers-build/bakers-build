@@ -27,7 +27,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  *
  * A provisioner service account also manages the webhooks of the groups it
  * owns. That is an ownership grant, not a permission, so the rank fence keeps
- * it and no workspace-lead right comes with it.
+ * it and no workspace-lead right comes with it. Create has no entity yet, so
+ * it opens to a provisioner owning any group; the create fence
+ * (::grantsAnchor()) then admits only a webhook on one of those groups.
  */
 final class BbWebhookAccessControlHandler extends EntityAccessControlHandler implements EntityHandlerInterface, BbAnchorGrantInterface {
 
@@ -57,6 +59,17 @@ final class BbWebhookAccessControlHandler extends EntityAccessControlHandler imp
       return $result;
     }
     return $result->orIf($this->ownGroupGrant($entity, $account));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function checkCreateAccess(AccountInterface $account, array $context, $entity_bundle = NULL): AccessResultInterface {
+    return parent::checkCreateAccess($account, $context, $entity_bundle)->orIf(
+      AccessResult::allowedIf($this->provisioner->ownedGroupIds($account) !== [])
+        ->cachePerUser()
+        ->addCacheTags(['bb_group_list']),
+    );
   }
 
   /**

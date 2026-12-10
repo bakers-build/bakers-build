@@ -124,11 +124,12 @@ const positionPanel = (picker) => {
   panel.style.maxWidth = Math.min(360, availableWidth) + 'px';
   const below = Math.max(0, bottomEdge - anchor.bottom - gap);
   const above = Math.max(0, anchor.top - gap - topEdge);
-  const upward = below < Math.min(280, panel.scrollHeight) && above > below;
-  panel.style.maxHeight = Math.min(280, upward ? above : below) + 'px';
+  // BAKERS-520: an inline picker always opens downward from its trigger's start, never flipping up.
+  const inline = picker.getAttribute('data-option-picker-variant') === 'inline';
+  const upward = !inline && below < Math.min(280, panel.scrollHeight) && above > below;
+  panel.style.maxHeight = (inline ? 280 : Math.min(280, upward ? above : below)) + 'px';
   const bounds = panel.getBoundingClientRect();
-  const preferredLeft = picker.getAttribute('data-option-picker-variant') === 'inline'
-    ? anchor.right - bounds.width : anchor.left;
+  const preferredLeft = anchor.left;
   const left = Math.max(leftEdge, Math.min(preferredLeft, rightEdge - bounds.width));
   const top = upward ? anchor.top - gap - bounds.height : anchor.bottom + gap;
   panel.style.left = (left - origin.left) + 'px';
@@ -315,9 +316,9 @@ const relabelTrigger = (picker, labels) => {
       }
     } else if (valueSpan) {
       // Inline (or nameless) variant: the value span always renders,
-      // falling back to the field name or a dash rather than disappearing.
-      valueSpan.className = `min-w-0 truncate text-text-light ${bound}`;
-      valueSpan.textContent = facet ? 'Any' : (fieldName !== '' ? fieldName : '—');
+      // falling back to the empty label rather than disappearing.
+      valueSpan.className = `min-w-0 truncate ${facet ? 'text-text-light' : 'text-text-faint'} ${bound}`;
+      valueSpan.textContent = facet ? 'Any' : (picker.getAttribute('data-option-picker-empty-label') || 'None');
     }
   }
 
@@ -401,6 +402,10 @@ const renderChips = (picker) => {
     wrap.append(chip);
   });
   wrap.hidden = selected.length === 0;
+  const none = picker.querySelector('[data-option-picker-chips-empty]');
+  if (none) {
+    none.hidden = selected.length > 0;
+  }
 };
 
 const writeValues = (picker, values, labels) => {

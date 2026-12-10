@@ -97,9 +97,9 @@ Feature: The ticket detail screen is one canvas inside the shell's island
 
   # A Slack thread permalink is a chat link: listed under Links with the inbox
   # icon, not the doc icon.
-  Scenario: A Slack thread permalink is a chat row under Links
+  Scenario: A Slack thread permalink is an underlined row under Links
     When I visit the ticket "BB-142"
-    Then the link group "Links" has a row for "https://example.slack.com/archives/C0123ABCD/p1700000000000100" with the icon "inbox"
+    Then the link group "Links" has an underlined row for "https://example.slack.com/archives/C0123ABCD/p1700000000000100" without an icon
 
   # BAKERS-56 AC-14: the link opens the project list on the ticket's direct
   # sub-tickets, closed ones included; without sub-tickets there is no link.
@@ -126,7 +126,7 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     When I visit the ticket "BB-142"
     Then every report row names its source before its counts
 
-  # The ticket screen carries its Overview, Comments, Runs and Activity tabs
+  # The ticket screen carries its Overview, Testing, Comments, Runs and Activity tabs
   # (features/tickets/ticket-detail-tabs.feature walks them).
   Scenario: The ticket screen has a tab row
     When I visit the ticket "BB-142"

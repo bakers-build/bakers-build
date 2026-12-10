@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -23,6 +24,7 @@ import type {
   BbWorkspace,
   ConductorFileConfig,
   EnsuredWorkspace,
+  EnvCommand,
   HookName,
   HookResult,
   RuntimeLaunch,
@@ -39,6 +41,7 @@ import {
   envsDir,
   loadRunClone,
   runCloneGitDir,
+  saveRunClone,
   secretsFilePath,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -409,6 +412,31 @@ describe('runtime slot — launch wrapping', () => {
     expect(rec.wraps[0]).not.toHaveProperty('agent');
   });
 
+  it("hands the agent's proxy services and launch requirements to the runtime", async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const declared = {
+      proxyServices: { MODEL_KEY: 'model-svc' },
+      launchRequires: ['node'],
+    };
+    let prepared: unknown;
+    const s = setup(
+      recordingRuntime([], rec, {
+        prepareRun: async (_run, agent) => {
+          prepared = agent;
+          return { homePath: '/private/run' };
+        },
+      }),
+      true,
+      {
+        ...declared,
+        prepareRun: () => ({ env: {}, readPaths: [], writePaths: [] }),
+      },
+    );
+    await s.run();
+    expect(prepared).toMatchObject(declared);
+    expect(rec.wraps[0]).toMatchObject(declared);
+  });
+
   it('passes the built-in and the project protected paths to an isolating runtime', async () => {
     const rec: Recorded = { wraps: [], cleanups: [] };
     const s = setup(recordingRuntime([], rec));
@@ -488,6 +516,65 @@ describe('runtime slot — launch wrapping', () => {
         ),
       ),
     ).toBe(true);
+    expect(s.remote.calls.markFailed).toHaveLength(1);
+    await s.conductor.tick();
+    expect(s.remote.claims.at(-1)?.excludeTickets).toEqual(['t-1']);
+  });
+
+  it('holds a ticket whose agent cannot start in the runtime, instead of claiming it again', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    let prepared = false;
+    const s = setup(
+      {
+        ...recordingRuntime([], rec, {
+          prepareRun: async () => {
+            prepared = true;
+            return { homePath: '/private/run' };
+          },
+        }),
+        agentFailure: (a) =>
+          a.installCommand ? undefined : `agent ${a.id} has no installCommand`,
+      },
+      false,
+    );
+    await s.run(async () => {
+      expect(prepared).toBe(false);
+      expect(s.executor.started).toHaveLength(0);
+      // Refused before any provisioning: no worktree work, no plugin install.
+      expect(s.logs.some((line) => line.msg === 'plugins')).toBe(false);
+      expect(s.remote.calls.markFailed).toEqual([
+        {
+          runUuid: 'r-uuid',
+          errorLog: expect.stringContaining(
+            'agent opus: agent claude has no installCommand',
+          ),
+        },
+      ]);
+      s.remote.queue.push({
+        runUuid: 'r-2',
+        runId: 8,
+        ticketUuid: 't-1',
+        stateAtStart: 'working',
+        handler: 'code',
+      });
+      await s.conductor.tick();
+      expect(s.remote.claims.at(-1)?.excludeTickets).toEqual(['t-1']);
+      expect(s.executor.started).toHaveLength(0);
+    });
+  });
+
+  it('dispatches an agent the runtime can start', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup(
+      {
+        ...recordingRuntime([], rec),
+        agentFailure: (a) => (a.installCommand ? undefined : 'no install'),
+      },
+      false,
+      { installCommand: 'npm i -g claude' },
+    );
+    await s.run();
+    expect(s.executor.started).toHaveLength(1);
   });
 
   it('launches an agent without prepareRun on a non-isolating runtime', async () => {
@@ -574,27 +661,176 @@ describe('runtime slot — launch wrapping', () => {
     expect(rec.cleanups).toEqual([{ uuid: 'r-uuid', id: 7 }]);
   });
 
-  it("registers the runtime's host command for the run's worktree", async () => {
+  it("registers the runtime's envCommand for the run's worktree", async () => {
     const s = setup(
       recordingRuntime(
         [],
         { wraps: [], cleanups: [] },
         {
-          hostCommand: (worktreePath, command) =>
-            `inside ${worktreePath} ${command}`,
+          envCommand: (worktreePath, command, names) =>
+            `inside ${worktreePath} ${command} ${names.join(',')}`,
         },
       ),
     );
-    const commands = new Map<
-      string,
-      (worktreePath: string, command: string) => string | undefined
-    >();
-    (s.config as { runtime_host_command?: unknown }).runtime_host_command =
-      commands;
+    const commands = new Map<string, EnvCommand | null>();
+    s.config.runtime_env_command = commands;
     await s.run();
-    expect(commands.get(worktree)?.(worktree, 'up')).toBe(
-      `inside ${worktree} up`,
+    expect(commands.get(worktree)?.(worktree, 'up', ['A'])).toBe(
+      `inside ${worktree} up A`,
     );
+  });
+
+  /** Records the shell hooks of a dispatch into the order; `fail` names hooks that report ok: false. */
+  const recordHooks = (s: ReturnType<typeof setup>, fail: HookName[] = []) => {
+    s.executor.runHook = async (name: HookName) => {
+      if (name !== 'after_run') s.order.push(name);
+      return { hook: name, ran: true, ok: !fail.includes(name) };
+    };
+  };
+  const envCommand = (_: string, command: string) => command;
+
+  it('runs after_create and before_run shell hooks after wrap under an envCommand runtime, so the sandbox exists', async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }, { envCommand }),
+    );
+    recordHooks(s);
+    await s.run();
+    expect(s.order).toEqual([
+      'cleanupRun',
+      'cleanup',
+      'wrap',
+      'after_create',
+      'before_run',
+      'startRun',
+    ]);
+  });
+
+  it('keeps the shell hooks before wrap under a runtime without envCommand', async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }),
+    );
+    recordHooks(s);
+    await s.run();
+    expect(s.order).toEqual([
+      'after_create',
+      'before_run',
+      'cleanupRun',
+      'cleanup',
+      'wrap',
+      'startRun',
+    ]);
+  });
+
+  it('records after_create as failed when its deferred shell part fails, so the next dispatch runs it again', async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }, { envCommand }),
+    );
+    recordHooks(s, ['after_create']);
+    await s.run();
+    const state = join(CHECKOUT, 'conductor.bootstrapped.json');
+    expect(
+      existsSync(state) && JSON.parse(readFileSync(state, 'utf8'))[worktree],
+    ).toBeFalsy();
+  });
+
+  it("replaces an earlier runtime's envCommand before the first hook of a dispatch", async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }),
+    );
+    const commands = new Map<string, EnvCommand | null>([
+      [worktree, (_, command) => `stale ${command}`],
+    ]);
+    s.config.runtime_env_command = commands;
+    const seen: Array<EnvCommand | null | undefined> = [];
+    s.executor.runHook = async (name: HookName) => {
+      if (name === 'after_create') seen.push(commands.get(worktree));
+      return { hook: name, ran: true, ok: true };
+    };
+    await s.run();
+    expect(seen).toEqual([null]);
+  });
+
+  describe('a worktree the runner has not dispatched since a restart', () => {
+    it('finds the catalog runtime whose envCommand knows the worktree, and keeps it', async () => {
+      const s = setup(
+        recordingRuntime(
+          [],
+          { wraps: [], cleanups: [] },
+          {
+            envCommand: (wt, command) => {
+              if (wt !== worktree) throw new Error(`no sandbox for ${wt}`);
+              return `inside ${command}`;
+            },
+          },
+        ),
+      );
+      const commands = new Map<string, EnvCommand | null>();
+      s.config.runtime_env_command = commands;
+      const found = await s.conductor.findEnvCommand(worktree);
+      expect(found?.(worktree, 'up', [])).toBe('inside up');
+      expect(commands.get(worktree)).toBe(found);
+      expect(await s.conductor.findEnvCommand('/elsewhere')).toBeUndefined();
+    });
+
+    const dispatchedBy = (runtime: string) =>
+      saveRunClone({
+        ...createRunClone({ parent, workspace: worktree, branch: BRANCH }),
+        runtime,
+      });
+
+    it('records the dispatching runtime in the run clone', async () => {
+      const s = setup(recordingRuntime([], { wraps: [], cleanups: [] }));
+      await s.run();
+      expect(loadRunClone(worktree)?.runtime).toBe('recording');
+    });
+
+    it("runs on the host when the worktree's own runtime has no envCommand, though another catalog runtime has one", async () => {
+      const s = setup(
+        recordingRuntime(
+          [],
+          { wraps: [], cleanups: [] },
+          {
+            envCommand: () => {
+              throw new Error('no sandbox');
+            },
+          },
+        ),
+      );
+      dispatchedBy('system');
+      expect(await s.conductor.findEnvCommand(worktree)).toBeNull();
+    });
+
+    it("refuses when the worktree's own runtime is gone from the catalog or has no environment for it", async () => {
+      const s = setup(
+        recordingRuntime(
+          [],
+          { wraps: [], cleanups: [] },
+          {
+            envCommand: () => {
+              throw new Error('no sandbox');
+            },
+          },
+        ),
+      );
+      dispatchedBy('removed');
+      expect(await s.conductor.findEnvCommand(worktree)).toBeUndefined();
+      dispatchedBy('recording');
+      expect(await s.conductor.findEnvCommand(worktree)).toBeUndefined();
+    });
+
+    it('runs on the host when no catalog runtime has an envCommand, even an isolating one', async () => {
+      const s = setup(recordingRuntime([], { wraps: [], cleanups: [] }));
+      expect(await s.conductor.findEnvCommand(worktree)).toBeNull();
+    });
+  });
+
+  it('registers null for a runtime without envCommand, so its commands run on the host', async () => {
+    const s = setup(recordingRuntime([], { wraps: [], cleanups: [] }));
+    const commands = new Map<string, EnvCommand | null>();
+    s.config.runtime_env_command = commands;
+    await s.run();
+    expect(commands.has(worktree)).toBe(true);
+    expect(commands.get(worktree)).toBeNull();
   });
 
   it('fails the dispatch when wrap throws', async () => {
@@ -825,6 +1061,91 @@ describe('layered env files hand-out', () => {
     expect(s.executor.started[0]?.env?.PROJECT_ONLY).toBe('shell-project');
   });
 
+  it('skips the runtime env file for a runtime that opts out, declared names too', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup(
+      {
+        ...recordingRuntime([], rec, {
+          prepareRun: async () => ({ homePath: '/private/run' }),
+        }),
+        runtimeEnvFile: false,
+      },
+      false,
+      { secretEnv: ['DECLARED_KEY'] },
+      null,
+      true,
+      machine,
+      {
+        [level('runtime', 'recording')]: {
+          DECLARED_KEY: 'runtime-declared',
+          PROJECT_ONLY: 'runtime-only',
+        },
+        [level('project', 'bakers')]: { PROJECT_ONLY: 'p-only' },
+      },
+    );
+    await s.run();
+    expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'machine-declared' });
+    expect(s.executor.started[0]?.env?.PROJECT_ONLY).toBe('p-only');
+    expect(JSON.stringify(rec.wraps[0])).not.toMatch(/runtime-(declared|only)/);
+  });
+
+  it('still takes the agent model credential from an opted-out runtime file', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const file = level('runtime', 'recording');
+    const s = setup(
+      {
+        ...recordingRuntime([], rec, {
+          prepareRun: async () => ({ homePath: '/private/run' }),
+        }),
+        runtimeEnvFile: false,
+      },
+      false,
+      {
+        secretEnv: ['MODEL_TOKEN', 'DECLARED_KEY'],
+        modelApi: { auth: { MODEL_TOKEN: { set: {} } } },
+      },
+      null,
+      true,
+      machine,
+      {
+        [file]: {
+          MODEL_TOKEN: 'runtime-model',
+          DECLARED_KEY: 'runtime-declared',
+        },
+      },
+    );
+    await s.run();
+    expect(rec.wraps[0]?.secrets).toEqual({
+      MODEL_TOKEN: 'runtime-model',
+      DECLARED_KEY: 'machine-declared',
+    });
+    expect(
+      s.logs.filter((l) => l.msg?.startsWith(file)).map((l) => l.msg),
+    ).toEqual([
+      `${file}: ignored DECLARED_KEY under runtime recording; configure them as secrets of the runtime addon`,
+    ]);
+  });
+
+  it('warns at start naming the ignored names of an opted-out runtime file, never a value', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const file = level('runtime', 'recording');
+    const s = setup(
+      { ...recordingRuntime([], rec), runtimeEnvFile: false },
+      false,
+      {},
+      null,
+      true,
+      {},
+      { [file]: { B_KEY: 'b-value', A_KEY: 'a-value' } },
+    );
+    await s.run();
+    const warned = s.logs.filter((l) => l.msg?.startsWith(file));
+    expect(warned.map((l) => l.msg)).toEqual([
+      `${file}: ignored A_KEY, B_KEY under runtime recording; configure them as secrets of the runtime addon`,
+    ]);
+    expect(JSON.stringify(s.logs)).not.toContain('-value');
+  });
+
   it('leaves a host run the shell value of an undeclared layered name', async () => {
     process.env.PROJECT_ONLY = 'shell-project';
     const rec: Recorded = { wraps: [], cleanups: [] };
@@ -878,6 +1199,7 @@ describe('runtime slot — finalise cleanup', () => {
         host_key: 'test-host',
         config_path: `${CHECKOUT}/conductor.config.js`,
         marketplaces: [],
+        executor: fakeExecutor(),
         runtime,
       } as unknown as ConductorFileConfig,
       remote,
@@ -1017,6 +1339,7 @@ describe('runtime slot — ticket teardown', () => {
         host_key: 'test-host',
         config_path: `${CHECKOUT}/conductor.config.js`,
         marketplaces: [],
+        executor: fakeExecutor(),
         runtime: recordingRuntime(
           [],
           { wraps: [], cleanups: [] },

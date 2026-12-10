@@ -137,8 +137,6 @@ export {
   type WorkspaceRecoveryOptions,
   workspaceSearchCommand,
 } from './cli/workspace-recovery.js';
-// BB-194 AC-2: there is no agent-host contract here; `bakers ui` no longer
-// hosts agents.
 export type {
   ConnectionConfig,
   MachineConfig,
@@ -173,7 +171,6 @@ export {
 } from './core/host-commands.js';
 export {
   changedProtectedPaths,
-  pushToSandbox,
   refreshRunTarget,
   runCloneTip,
   transferIsolatedCommit,
@@ -284,3 +281,6 @@ export {
   type SlotValues,
   slotOptions,
 } from './plugins/slot-options.js';
+// BB-194 AC-2: there is no agent-host contract here; `bakers ui` no longer
+// hosts agents.
+export { type TestAccount, testAccountErrors } from './test-accounts.js';

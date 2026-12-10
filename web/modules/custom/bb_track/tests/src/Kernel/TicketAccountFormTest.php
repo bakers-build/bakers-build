@@ -42,6 +42,9 @@ final class TicketAccountFormTest extends WorkTimeTestBase {
     $this->assignments()->linkTicket((int) $epic->id(), (int) $account->id(), 0);
     self::assertSame(['Kunde X', 'from ' . $epic->getIdentifier()], $this->row($child));
     self::assertSame(['Kunde X', 'linked'], $this->row($epic));
+    // Collapsed, the Billing group's header reads the same pair.
+    $ticket_storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
+    self::assertSame('Kunde X · from ' . $epic->getIdentifier(), TicketAccountForm::summary($child, $this->assignments(), $ticket_storage));
     // A viewer without recording or update rights reads the same row.
     $this->container->get('current_user')->setAccount($this->peer);
     self::assertSame(['Kunde X', 'linked'], $this->row($epic));

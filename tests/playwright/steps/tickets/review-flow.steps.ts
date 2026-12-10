@@ -12,7 +12,7 @@ import { safe } from '../../support/listing';
 
 const { Given, When, Then, After } = createBdd(test);
 
-const disposable = new WeakMap<Page, { ticket: string; url: string; marker?: string }>();
+const disposable = new WeakMap<Page, { ticket: string; url: string; title: string; marker?: string }>();
 const refused = new WeakMap<Page, number>();
 const visited = new WeakMap<Page, number>();
 
@@ -26,17 +26,72 @@ const uidOf = (name: string): string =>
   `current(\\Drupal::entityTypeManager()->getStorage("user")->loadByProperties(["name" => "${safe(name)}"]))->id()`;
 
 Given('a disposable review ticket assigned to {string} with reviewer {string}', async ({ page }, assignee: string, reviewer: string) => {
+  const title = `Review flow ${Date.now()}`;
   const output = php([
     '$etm = \\Drupal::entityTypeManager();',
     '$p = current($etm->getStorage("bb_project")->loadByProperties(["key" => "BB"]));',
     'if (!$p) { print "NO_PROJECT"; return; }',
-    `$t = $etm->getStorage("bb_ticket")->create(["project_id" => $p->id(), "title" => "Review flow ${Date.now()}", "workflow" => "bb_work", "state" => "working", "assignee_user_id" => ${uidOf(assignee)}, "reviewers" => [${uidOf(reviewer)}]]);`,
+    `$t = $etm->getStorage("bb_ticket")->create(["project_id" => $p->id(), "title" => "${title}", "workflow" => "bb_work", "state" => "working", "assignee_user_id" => ${uidOf(assignee)}, "reviewers" => [${uidOf(reviewer)}]]);`,
     '$t->save();',
     'print $t->uuid() . "|" . $t->toUrl()->toString();',
   ].join(' ')).split('\n').pop() ?? '';
   const [ticket, url] = output.split('|');
   if (!ticket || !url) throw new Error(`The disposable review ticket did not settle: "${output}".`);
-  disposable.set(page, { ticket, url });
+  disposable.set(page, { ticket, url, title });
+});
+
+Given('the disposable review ticket gets a testing instruction', async ({ page }) => {
+  const labels = php([
+    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}");`,
+    '\\Drupal::entityTypeManager()->getStorage("bb_comment")->create(["ticket_id" => $t->id(), "type" => "testing_instruction", "body" => ["value" => "Open the ticket.", "format" => "bb_rich"]])->save();',
+    '$t = \\Drupal::entityTypeManager()->getStorage("bb_ticket")->loadUnchanged($t->id());',
+    'print implode(",", array_map(fn($l) => $l->label(), $t->get("labels")->referencedEntities()));',
+  ].join(' ')).split('\n').pop();
+  expect(labels?.split(',')).toContain('ready-to-test');
+});
+
+/** The Review requests tab of the disposable ticket's workspace. */
+When('I visit my Review requests', async ({ page }) => {
+  const workspace = subject(page).url.split('/')[1];
+  expect((await page.goto(`/${workspace}/tickets/review-requests`))?.status()).toBe(200);
+});
+
+Then('the {string} tab holds the current sub-tab {string}', async ({ page }, parent: string, child: string) => {
+  // The second row is a segmented control, as the ticket's Documents switcher.
+  const tabs = page.locator('nav[data-tabs]');
+  const sub = page.locator('[data-segmented-control][aria-label="Subsections"]');
+  await expect(tabs.first().getByRole('link', { name: parent, exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(sub.getByRole('link', { name: child, exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(tabs.first().getByRole('link', { name: child, exact: true })).toHaveCount(0);
+});
+
+const requestRow = (page: Page) => page.locator('[data-component-id="bb_theme:table"] tr[data-table-row]', { hasText: subject(page).title });
+
+Then('my Review requests list the disposable review ticket with the badge {string}', async ({ page }, badge: string) => {
+  await expect(requestRow(page)).toHaveCount(1);
+  await expect(requestRow(page).locator('[data-component-id="bb_theme:badge"]', { hasText: badge })).toHaveCount(1);
+});
+
+Then('my Review requests do not list the disposable review ticket', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'Review requests' }).first()).toBeVisible();
+  await expect(requestRow(page)).toHaveCount(0);
+});
+
+const reviewerPanel = (page: Page) => page.locator('[data-canvas-region="main"] section')
+  .filter({ has: page.getByRole('heading', { name: 'Your review', exact: true }) });
+
+Then('the Your review panel says {string} and links the Testing tab', async ({ page }, due: string) => {
+  await expect(reviewerPanel(page)).toContainText(due);
+  await expect(reviewerPanel(page).getByRole('link', { name: /Testing tab/ })).toHaveAttribute('href', `${subject(page).url}/testing`);
+});
+
+Then('I see no Your review panel', async ({ page }) => {
+  await expectRenderedTicket(page);
+  await expect(page.getByRole('heading', { name: 'Your review', exact: true })).toHaveCount(0);
+});
+
+Then('the review dialog says {string}', async ({ page }, text: string) => {
+  await expect(dialog(page)).toContainText(text);
 });
 
 // markdown-authoring reuses the disposable review ticket, so it is cleaned up there too.
@@ -123,6 +178,32 @@ When('I open the review by {string} in its review form', async ({ page }, author
 When('I change my draft review to {string} and submit it', async ({ page }, body: string) => {
   await page.locator('[data-bakers-review="draft"]').getByRole('link', { name: 'Edit draft', exact: true }).click();
   await fillAndPress(page, body, 'Submit review');
+});
+
+When('I start editing my draft review and type {string}', async ({ page }, body: string) => {
+  await page.locator('[data-bakers-review="draft"]').getByRole('link', { name: 'Edit draft', exact: true }).click();
+  await expect(dialog(page)).toBeVisible();
+  await dialog(page).locator('textarea[name="body[0][value]"]').fill(body);
+});
+
+When(/^I close the review dialog (by its close control|with Escape)$/, async ({ page }, how: string) => {
+  if (how === 'with Escape') await page.keyboard.press('Escape');
+  else await dialog(page).locator('[data-dialog-close]').click();
+});
+
+Then('the Reviews block lists no review', async ({ page }) => {
+  await page.reload();
+  await expect(reviewsBlock(page)).toBeVisible();
+  await expect(reviewsBlock(page).locator('[data-bakers-review]')).toHaveCount(0);
+});
+
+Then('my draft review still reads {string}', async ({ page }, body: string) => {
+  const stored = php([
+    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}");`,
+    '$r = \\Drupal::entityTypeManager()->getStorage("bb_comment")->loadByProperties(["bundle" => "review", "ticket_id" => $t->id()]);',
+    'print count($r) === 1 ? trim((string) current($r)->get("body")->value) : "REVIEWS:" . count($r);',
+  ].join(' ')).split('\n').pop();
+  expect(stored).toBe(body);
 });
 
 Then('the review dialog is closed', async ({ page }) => {

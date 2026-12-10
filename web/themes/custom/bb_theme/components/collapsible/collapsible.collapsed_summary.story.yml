@@ -1,0 +1,18 @@
+component: bb_theme:collapsible
+name: Collapsed with summary
+variant: collapsed_summary
+props:
+  open: false
+  summary: BB-120 · 1 blocker
+  tone: inspector
+slots:
+  label:
+    - type: element
+      tag: span
+      value: Relations
+  content:
+    - type: element
+      tag: p
+      value: Parent BB-120, blocked by BB-131. Hidden until the group is opened.
+      attributes:
+        class: text-text-light text-body

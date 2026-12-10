@@ -139,6 +139,7 @@ export const SIDEBAR = {
       ["Bubblewrap runtime", "/addons/runtime-bwrap"],
       ["microsandbox runtime", "/addons/runtime-microsandbox"],
       ["sbx runtime", "/addons/runtime-sbx"],
+      ["sbx secrets", "/addons/runtime-sbx/secrets"],
     ]),
     group("Runtimes", [
       ["DDEV", "/addons/ddev"],
@@ -185,6 +186,7 @@ export const SIDEBAR = {
       ["Slot catalogs", "/configuration/slot-catalogs"],
       ["Lifecycle hooks", "/configuration/project/hooks"],
       ["Links", "/configuration/project/links"],
+      ["Test accounts", "/configuration/project/test-accounts"],
       ["Runners and variants", "/configuration/project/runners-and-variants"],
     ]),
     group("Guides", [

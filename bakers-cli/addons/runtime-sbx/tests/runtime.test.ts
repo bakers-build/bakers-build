@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -13,9 +14,14 @@ import type {
   RuntimeLaunch,
   RuntimeRun,
 } from '@bakers-build/conductor/contract';
-import { createRunClone, loadRunClone } from '@bakers-build/core';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import {
+  createRunClone,
+  isDispatchBlocked,
+  loadRunClone,
+} from '@bakers-build/core';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { type SbxDeps, sbxRuntime } from '../src/backend.js';
+import { DDEV_PROXY_SCRIPT } from '../src/ddev-proxy.js';
 
 const TOKEN = 'run-token-0123456789';
 const git = (cwd: string, ...args: string[]) =>
@@ -32,6 +38,12 @@ let calls: Array<{
   input?: string;
 }>;
 let sandboxes: Set<string>;
+let failCreate: boolean;
+let failCleanup: boolean;
+let noNode: boolean;
+let failSetCustom: boolean;
+let failOn: ((args: string[]) => boolean) | undefined;
+let warnings: unknown[][];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'bb-runtime-sbx-'));
@@ -58,6 +70,12 @@ beforeEach(() => {
   git(root, 'clone', '-q', '--bare', parent, daemon);
   calls = [];
   sandboxes = new Set();
+  failCreate = false;
+  failCleanup = false;
+  noNode = false;
+  failSetCustom = false;
+  failOn = undefined;
+  warnings = [];
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -65,6 +83,16 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...opts });
   if (file === 'git') return { stdout: `${daemon}\n` };
   if (args[0] === 'ls') return { stdout: [...sandboxes].join('\n') };
+  if (args[0] === 'version') return { stdout: 'sbx version v0.51.0\n' };
+  if (failOn?.(args)) throw new Error(`sbx ${args[0]} failed: exit status 1`);
+  if (failSetCustom && args[1] === 'set-custom')
+    throw new Error('sbx secret failed: experimental feature disabled');
+  if (noNode && args.at(-1) === 'command -v node')
+    throw new Error('sbx exec failed: exit status 1');
+  if (args[0] === 'create' && failCreate)
+    throw new Error('sbx create failed: error: unknown agent');
+  if (failCleanup && ['mcp', 'secret'].includes(args[0] as string))
+    throw new Error(`sbx ${args[0]} failed: needs --force`);
   if (args[0] === 'create')
     sandboxes.add(args[args.indexOf('--name') + 1] as string);
   if (args[0] === 'rm') sandboxes.delete(args.at(-1) as string);
@@ -76,9 +104,16 @@ const runtime = (options = {}) =>
     { allowHosts: ['ftp.drupal.org', 'registry.npmjs.org'], ...options },
     {
       exec,
-      logger: { debug() {}, info() {}, warn() {}, error() {} },
+      logger: {
+        debug() {},
+        info() {},
+        warn: (...args: unknown[]) => {
+          warnings.push(args);
+        },
+        error() {},
+      },
       cachePath: join(root, 'cache'),
-      bootstrap: '#!/bin/sh\necho install ddev\n',
+      cliRoot: join(root, 'cli'),
     },
   );
 
@@ -100,9 +135,15 @@ const modelApi = {
 };
 
 /** One run's start, as the conductor drives it: prepareRun, toolsUrl, wrap. */
-async function start(rt: BbRuntime, uuid: string, harness = 'claude') {
+async function start(
+  rt: BbRuntime,
+  uuid: string,
+  harness = 'claude',
+  overrides: Partial<RuntimeLaunch> = {},
+) {
   const run = runOf(uuid);
-  const prepared = await rt.prepareRun?.(run, { ...agent, modelApi });
+  const { env: extraEnv, ...info } = overrides;
+  const prepared = await rt.prepareRun?.(run, { ...agent, modelApi, ...info });
   const url = rt.toolsUrl?.('http://127.0.0.1:4711/');
   const launch: RuntimeLaunch = {
     command: 'claude --go',
@@ -113,6 +154,7 @@ async function start(rt: BbRuntime, uuid: string, harness = 'claude') {
       BAKERS_CONDUCTOR_URL: url as string,
       BAKERS_CONDUCTOR_TOKEN: TOKEN,
       ...prepared?.env,
+      ...extraEnv,
     },
     workspacePath: workspace,
     run,
@@ -122,6 +164,7 @@ async function start(rt: BbRuntime, uuid: string, harness = 'claude') {
     ...(prepared ? { homePath: prepared.homePath } : {}),
     readPaths: [join(workspace, '.bakers')],
     writePaths: [],
+    ...info,
   };
   return { prepared, url, wrapped: await rt.wrap(launch) };
 }
@@ -134,21 +177,24 @@ it('creates one sandbox per ticket and reuses it for the next run', async () => 
   const first = await start(rt, 'run-1');
   await start(rt, 'run-2');
   expect(sbx('create')).toHaveLength(1);
-  expect(sbx('create')[0]?.args).toEqual(
-    expect.arrayContaining([
-      '--clone',
-      '--name',
-      expect.stringMatching(/-bb-7$/),
-      'claude',
-      parent,
-    ]),
-  );
-  // The claude kit, cloning the parent checkout.
-  expect(sbx('create')[0]?.args.slice(-3, -1)).toEqual(['claude', parent]);
-  // The run home lives in the ticket's directory, which the sandbox mounts.
-  expect(sbx('create')[0]?.args.at(-1)).toBe(
+  const name = [...sandboxes][0] as string;
+  expect(name).toMatch(/-bb-7$/);
+  // sbx 0.51: `--static-mcp` takes a value; bare, it swallowed `--name`.
+  expect(sbx('create')[0]?.args).toEqual([
+    'create',
+    '--clone',
+    '--static-mcp',
+    'none',
+    '--name',
+    name,
+    // The claude kit, cloning the parent checkout.
+    'claude',
+    parent,
+    // The run home lives in the ticket's directory, which the sandbox mounts.
     join(first.prepared?.homePath as string, '../..'),
-  );
+    // The launch command runs the host CLI build (claude-trust.mjs).
+    `${join(root, 'cli')}:ro`,
+  ]);
   // A fresh runtime (a conductor restart) also reuses it.
   await start(runtime(), 'run-3');
   expect(sbx('create')).toHaveLength(1);
@@ -161,50 +207,164 @@ it('removes the sandbox and its ticket files when the ticket is removed', async 
   await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
   expect(sbx('rm').map((c) => c.args)).toEqual([['rm', '-f', name]]);
   expect(existsSync(prepared?.homePath as string)).toBe(false);
-  expect(rt.hostCommand?.(workspace, 'up')).toBeUndefined();
+  expect(() => rt.envCommand?.(workspace, 'up', [])).toThrow(
+    `runtime-sbx: no sandbox for ${workspace} yet`,
+  );
 });
 
-it('bootstraps a new sandbox once, as root, and allows the configured hosts', async () => {
+it('sets nothing up inside the sandbox and allows the configured hosts', async () => {
   const rt = runtime();
   await start(rt, 'run-1');
   await start(rt, 'run-2');
   const name = [...sandboxes][0] as string;
-  const bootstraps = calls.filter((c) => c.input?.includes('install ddev'));
-  expect(bootstraps).toHaveLength(1);
-  expect(bootstraps[0]?.args).toEqual([
-    'exec',
-    '-i',
-    '-u',
-    'root',
-    name,
-    'sh',
-    '-s',
-  ]);
+  // The image or the project's own provisioning brings the tools: no root exec, no DDEV.
+  expect(sbx('exec').map((c) => c.args)).not.toContainEqual(
+    expect.arrayContaining(['root']),
+  );
+  expect(JSON.stringify(calls)).not.toContain('ddev');
   expect(sbx('policy').map((c) => c.args)).toEqual([
     ['policy', 'allow', 'network', '--sandbox', name, 'ftp.drupal.org'],
     ['policy', 'allow', 'network', '--sandbox', name, 'registry.npmjs.org'],
   ]);
 });
 
-it('runs provisioning commands inside the ticket sandbox, arguments forwarded', async () => {
+it('creates the sandbox from the configured image', async () => {
+  await start(runtime({ image: 'ghcr.io/acme/sbx:1' }), 'run-1');
+  const args = sbx('create')[0]?.args as string[];
+  expect(args.slice(args.indexOf('-t'), args.indexOf('claude'))).toEqual([
+    '-t',
+    'ghcr.io/acme/sbx:1',
+  ]);
+});
+
+it('adds the configured kits after the image, in listed order', async () => {
+  await start(
+    runtime({
+      image: 'ghcr.io/acme/sbx:1',
+      kits: ['docker.io/sbx/playwright', '/srv/kits/ddev'],
+    }),
+    'run-1',
+  );
+  const args = sbx('create')[0]?.args as string[];
+  expect(args.slice(args.indexOf('-t'), args.indexOf('claude'))).toEqual([
+    '-t',
+    'ghcr.io/acme/sbx:1',
+    '--kit',
+    'docker.io/sbx/playwright',
+    '--kit',
+    '/srv/kits/ddev',
+  ]);
+});
+
+it('passes each kit argument as name=value after the kits', async () => {
+  await start(
+    runtime({
+      kits: ['docker.io/sbx/playwright'],
+      kitArgs: { version: '1.61', mode: 'ci' },
+    }),
+    'run-1',
+  );
+  const args = sbx('create')[0]?.args as string[];
+  expect(args.slice(args.indexOf('--kit'), args.indexOf('claude'))).toEqual([
+    '--kit',
+    'docker.io/sbx/playwright',
+    '--kit-arg',
+    'version=1.61',
+    '--kit-arg',
+    'mode=ci',
+  ]);
+});
+
+it('holds the ticket for five minutes when the sandbox cannot be created', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    failCreate = true;
+    const err = await start(runtime(), 'run-1').catch((e: unknown) => e);
+    expect(isDispatchBlocked(err)).toBe(true);
+    expect((err as Error).message).toContain('unknown agent');
+    if (!isDispatchBlocked(err)) return;
+    expect(await err.recheck()).toBe(false);
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    expect(await err.recheck()).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('runs command tools inside the ticket sandbox, env forwarded by name', async () => {
   const rt = runtime();
   await start(rt, 'run-1');
   const name = [...sandboxes][0] as string;
-  expect(
-    rt.hostCommand?.(workspace, "bash .bakers/provision.sh 'recipe-test'"),
-  ).toBe(
-    `sbx exec -w '${workspace}' -e BAKERS_WORKTREE_PATH -e BAKERS_RUNTIME_ISOLATES '${name}' sh -c 'bash .bakers/provision.sh '\\''recipe-test'\\''' sh "$@"`,
+  const base = ['BAKERS_WORKTREE_PATH', 'BAKERS_RUNTIME_ISOLATES'];
+  // ddev_start, an addon command tool
+  expect(rt.envCommand?.(workspace, 'ddev start', base)).toBe(
+    `sbx exec -w '${workspace}' -e BAKERS_WORKTREE_PATH -e BAKERS_RUNTIME_ISOLATES '${name}' sh -c 'ddev start' sh "$@"`,
   );
-  expect(rt.hostCommand?.(join(root, 'other'), 'up')).toBeUndefined();
+  // an after_create hook with the run env's DB_URL
+  expect(
+    rt.envCommand?.(workspace, 'bash .bakers/after-create.sh', [
+      ...base,
+      'DB_URL',
+    ]),
+  ).toBe(
+    `sbx exec -w '${workspace}' -e BAKERS_WORKTREE_PATH -e BAKERS_RUNTIME_ISOLATES -e DB_URL '${name}' sh -c 'bash .bakers/after-create.sh' sh "$@"`,
+  );
+  expect(() => rt.envCommand?.(join(root, 'other'), 'up', [])).toThrow(
+    'runtime-sbx: no sandbox for',
+  );
 });
 
-it('hands the run clone the sandbox remote and the ticket branch to the sandbox', async () => {
-  await start(runtime(), 'run-1');
+it('hands sbx exec the command and each argument as separate words', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  const bin = join(root, 'fake-bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'sbx'), '#!/bin/sh\nprintf "<%s>" "$@"\n', {
+    mode: 0o755,
+  });
+  const command = `bash .bakers/provision.sh 'recipe-test' -- "$@"`;
+  const wrapped = rt.envCommand?.(workspace, command, [
+    'BAKERS_WORKTREE_PATH',
+  ]) as string;
+  const argv = execFileSync('sh', ['-c', wrapped, 'sh', 'a b', "it's"], {
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    encoding: 'utf8',
+  });
+  expect(argv).toBe(
+    `<exec><-w><${workspace}><-e><BAKERS_WORKTREE_PATH><${name}><sh><-c><${command}><sh><a b><it's>`,
+  );
+});
+
+it('hands the run clone the sandbox remote and lets the sandbox fetch the ticket branch', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
   const record = loadRunClone(workspace);
   expect(record?.sandboxRemote).toBe(daemon);
-  expect(git(daemon, 'rev-parse', 'refs/bakers/sync/head')).toBe(
+  expect(record?.sandboxSyncRef).toBe(`refs/bakers/sync/${name}`);
+  // Nothing is pushed into the sandbox's Git daemon, which refuses pushes.
+  expect(() =>
+    git(daemon, 'rev-parse', '--verify', '-q', 'refs/bakers/sync/head'),
+  ).toThrow();
+  // The parent offers the tip; the sandbox fetches it from the parent's read-only mount,
+  // never from origin, which inside is the forge and unreachable.
+  expect(git(parent, 'rev-parse', `refs/bakers/sync/${name}`)).toBe(
     record?.expected,
   );
+  expect(record?.syncSource).toBe('/run/sandbox/source');
+  const sync = sbx('exec')[0]?.args as string[];
+  expect(sync.join(' ')).toContain(
+    'fetch -q --no-tags "$5" "+$4:refs/bakers/sync/head"',
+  );
+  expect(sync.slice(-2)).toEqual([
+    `refs/bakers/sync/${name}`,
+    '/run/sandbox/source',
+  ]);
+  await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
+  expect(() =>
+    git(parent, 'rev-parse', '--verify', '-q', `refs/bakers/sync/${name}`),
+  ).toThrow();
 });
 
 it('registers the tool server per run through the gateway and keeps the run token out', async () => {
@@ -212,6 +372,7 @@ it('registers the tool server per run through the gateway and keeps the run toke
   const { url, wrapped } = await start(rt, 'run-1');
   expect(url).toBe('http://mcp-gateway.docker.internal/mcp');
   const server = sbx('mcp')[0]?.args[2] as string;
+  const name = [...sandboxes][0] as string;
   expect(sbx('mcp').map((c) => c.args)).toEqual([
     [
       'mcp',
@@ -224,9 +385,9 @@ it('registers the tool server per run through the gateway and keeps the run toke
       '--header',
       'Authorization: Bearer ${token}',
     ],
-    ['mcp', 'load'],
+    ['mcp', 'load', server, '--sandbox', name],
   ]);
-  expect(sbx('secret')).toEqual([
+  expect(sbx('secret').filter((c) => c.args[2]?.startsWith('mcp:'))).toEqual([
     {
       file: 'sbx',
       args: ['secret', 'set', `mcp:${server}:token`],
@@ -239,12 +400,39 @@ it('registers the tool server per run through the gateway and keeps the run toke
     TOKEN,
   );
 
+  await start(rt, 'run-2');
+  const cleanup = (s: string) => [
+    ['mcp', 'unload', s, '--sandbox', name],
+    ['mcp', 'rm', '--force', s],
+    ['secret', 'rm', '--force', `mcp:${s}:token`],
+  ];
+  calls = [];
+  // As the conductor calls it: the run's uuid and id, no ticket.
+  await rt.cleanup({ uuid: 'run-1', id: 1 });
+  // The running gateway keeps a removed server loaded, so it is unloaded first.
+  expect(calls.map((c) => c.args)).toEqual(cleanup(server));
+  expect(warnings).toHaveLength(0);
+
+  // A failing call is logged, and the rest still runs.
+  calls = [];
+  failCleanup = true;
+  await rt.cleanup({ uuid: 'run-2', id: 2 });
+  expect(calls.map((c) => c.args)).toEqual(
+    cleanup(server.replace('run-1', 'run-2')),
+  );
+  expect(warnings).toHaveLength(3);
+  expect(JSON.stringify(warnings[0])).toContain('needs --force');
+});
+
+it('unloads nothing for a run whose tool server was never loaded', async () => {
+  const rt = runtime();
+  // No conductor token: the dispatch never reached `mcp load`.
+  await start(rt, 'run-1', 'claude', { env: { BAKERS_CONDUCTOR_TOKEN: '' } });
+  expect(sbx('mcp')).toHaveLength(0);
   calls = [];
   await rt.cleanup({ uuid: 'run-1', id: 1 });
-  expect(calls.map((c) => c.args)).toEqual([
-    ['mcp', 'rm', server],
-    ['secret', 'rm', `mcp:${server}:token`],
-  ]);
+  expect(sbx('mcp').map((c) => c.args[1])).toEqual(['rm']);
+  expect(warnings).toHaveLength(0);
 });
 
 it('passes the model credential by name into the agent exec only', async () => {
@@ -266,8 +454,446 @@ it('passes the model credential by name into the agent exec only', async () => {
   expect(JSON.stringify(sbx('create'))).not.toContain('oauth-secret');
 });
 
-it('refuses an agent other than claude, naming the runtime', async () => {
-  await expect(start(runtime(), 'run-1', 'codex')).rejects.toThrow(
-    'runtime-sbx: only the claude agent runs in an sbx sandbox',
+/** A codex launch: no modelApi; addon-codex's prepareRun puts its API key into the run env. */
+const codex = (
+  env: Record<string, string> = { CODEX_API_KEY: 'sk-codex' },
+): Partial<RuntimeLaunch> => ({
+  modelApi: undefined,
+  secrets: {},
+  env,
+  // addon-codex's transcripts directory: a mount a claude sandbox never had.
+  writePaths: [join(root, 'codex-home', 'sessions')],
+  proxyServices: { CODEX_API_KEY: 'codex-svc' },
+});
+
+it('creates the sandbox with the codex workload for a codex run', async () => {
+  await start(runtime(), 'run-1', 'codex', codex());
+  const args = sbx('create')[0]?.args ?? [];
+  expect(args[args.indexOf(parent) - 1]).toBe('codex');
+  expect(args).not.toContain('claude');
+});
+
+it('passes the codex API key by name into the agent exec only', async () => {
+  const { wrapped } = await start(runtime(), 'run-1', 'codex', codex());
+  expect(wrapped.command).toContain('-e CODEX_API_KEY ');
+  expect(wrapped.command).not.toContain('sk-codex');
+  // The sbx proxy sets the real key; the sandbox holds a dummy.
+  expect(wrapped.env.CODEX_API_KEY).toBe('sk-bakers-sbx-proxy');
+});
+
+it('holds a run whose login must be bound from the host, never releasing it', async () => {
+  // A ChatGPT login alone: addon-codex binds the host's auth.json instead of a key.
+  const err = await start(runtime(), 'run-1', 'codex', {
+    ...codex({}),
+    bindPaths: [{ source: '/host/.codex/auth.json', target: '/run/auth.json' }],
+  }).catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(
+    /\/run\/auth\.json bound from the host/,
   );
+  expect(sbx('create')).toHaveLength(0);
+});
+
+it('holds a ticket whose sandbox runs another workload, naming sbx rm', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  const err = await start(rt, 'run-2', 'codex', codex()).catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain(
+    `runs the claude workload, this run needs codex; remove it with \`sbx rm ${name}\``,
+  );
+  expect(sbx('create')).toHaveLength(1);
+  expect(sbx('rm')).toHaveLength(0);
+  // The sandbox stays usable for its own agent.
+  await start(rt, 'run-3');
+  expect(sbx('create')).toHaveLength(1);
+});
+
+it('recreates the sandbox with the new workload once it was removed after a hold', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  await start(rt, 'run-2', 'codex', codex()).catch(() => {});
+  // The operator follows the hold's advice by hand.
+  sandboxes.delete(name);
+  await start(rt, 'run-3', 'codex', codex());
+  expect(sbx('create')).toHaveLength(2);
+  expect(sbx('create').at(-1)?.args).toContain('codex');
+});
+
+it('adopts the running agent as the workload of a recorded sandbox without one', async () => {
+  await start(runtime(), 'run-1', 'codex', codex());
+  const name = [...sandboxes][0] as string;
+  const file = join(root, 'cache', `${name}.json`);
+  const { workload, ...legacy } = JSON.parse(readFileSync(file, 'utf8'));
+  expect(workload).toBe('codex');
+  writeFileSync(file, JSON.stringify(legacy));
+  await start(runtime(), 'run-2', 'codex', codex());
+  expect(sbx('create')).toHaveLength(1);
+  expect(JSON.parse(readFileSync(file, 'utf8')).workload).toBe('codex');
+});
+
+it('reuses a sandbox created with the configured kits', async () => {
+  const kits = ['/srv/kits/ddev', '/srv/kits/node'];
+  await start(runtime({ kits }), 'run-1');
+  await start(runtime({ kits }), 'run-2');
+  expect(sbx('create')).toHaveLength(1);
+});
+
+it('refuses a sandbox whose kits differ from the configured ones, naming sbx rm', async () => {
+  await start(runtime({ kits: ['/srv/kits/ddev'] }), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const err = await start(
+    runtime({ kits: ['/srv/kits/ddev', '/srv/kits/node'] }),
+    'run-2',
+  ).catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain(`remove it with \`sbx rm ${name}\``);
+  expect(sbx('create')).toHaveLength(1);
+  expect(sbx('rm')).toHaveLength(0);
+});
+
+it('refuses a recorded sandbox without kits once kits are configured', async () => {
+  await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const file = join(root, 'cache', `${name}.json`);
+  const { kits: _, ...legacy } = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify(legacy));
+  const err = await start(runtime({ kits: ['/srv/kits/node'] }), 'run-2').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(/kits .*sbx rm/);
+});
+
+/** addon-claude's launch: claude-trust.mjs through the sandbox's `node`. */
+const nodeLaunch: Partial<RuntimeLaunch> = {
+  command: "node '/cli/claude-trust.mjs' && claude --go",
+  launchRequires: ['node'],
+};
+
+it('holds a run whose launch needs node when the sandbox has none, naming a Node kit and sbx rm', async () => {
+  noNode = true;
+  const rt = runtime();
+  const err = await start(rt, 'run-1', 'claude', nodeLaunch).catch(
+    (e: unknown) => e,
+  );
+  const name = [...sandboxes][0] as string;
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toBe(
+    `runtime-sbx: sandbox ${name} has no node, which the agent launch needs; add a Node kit to kits and remove it with \`sbx rm ${name}\``,
+  );
+  expect(sbx('mcp')).toHaveLength(0);
+});
+
+it('probes the sandbox for node once and wraps the launch when it has it', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1', 'claude', nodeLaunch);
+  await start(rt, 'run-2', 'claude', nodeLaunch);
+  const probes = sbx('exec').filter((c) => c.args.at(-1) === 'command -v node');
+  expect(probes.map((c) => c.args)).toEqual([
+    ['exec', [...sandboxes][0], 'sh', '-c', 'command -v node'],
+  ]);
+});
+
+it('does not probe for node when the launch does not run it', async () => {
+  noNode = true;
+  await start(runtime(), 'run-1');
+  expect(
+    sbx('exec').filter((c) => c.args.at(-1) === 'command -v node'),
+  ).toHaveLength(0);
+});
+
+it('does not probe for node when the agent does not declare it', async () => {
+  noNode = true;
+  await start(runtime(), 'run-1', 'claude', {
+    ...nodeLaunch,
+    launchRequires: undefined,
+  });
+  expect(
+    sbx('exec').filter((c) => c.args.at(-1) === 'command -v node'),
+  ).toHaveLength(0);
+});
+
+it('does not probe a codex sandbox for node when the prompt names node', async () => {
+  noNode = true;
+  await start(runtime(), 'run-1', 'codex', {
+    ...codex(),
+    command: "codex exec 'fix node access'",
+  });
+  expect(
+    sbx('exec').filter((c) => c.args.at(-1) === 'command -v node'),
+  ).toHaveLength(0);
+});
+
+const SECRET = 'glpat-real-registry-token';
+const secrets = {
+  TOKEN: { value: SECRET, hosts: ['git.key-tec.de'] },
+};
+const record = () => join(root, 'cache', 'custom-secrets.json');
+/** No secret value in any argv, warning or the ownership record; stdin alone carries it. */
+const expectNoValue = () => {
+  expect(JSON.stringify(calls.map(({ input: _, ...c }) => c))).not.toContain(
+    SECRET,
+  );
+  expect(JSON.stringify(warnings)).not.toContain(SECRET);
+  if (existsSync(record()))
+    expect(readFileSync(record(), 'utf8')).not.toContain(SECRET);
+};
+
+it('syncs each configured secret with its value on stdin only', async () => {
+  await start(runtime({ secrets }), 'run-1');
+  const set = sbx('secret').filter((c) => c.args[1] === 'set-custom');
+  expect(set.map((c) => c.args)).toEqual([
+    [
+      'secret',
+      'set-custom',
+      '--no-input',
+      '--placeholder',
+      'bakers-sbx-TOKEN',
+      '--env',
+      'TOKEN',
+      '--host',
+      'git.key-tec.de',
+      '--value-stdin',
+    ],
+  ]);
+  expect(set[0]?.input).toBe(SECRET);
+  expect(JSON.parse(readFileSync(record(), 'utf8'))).toEqual(['TOKEN']);
+  expectNoValue();
+});
+
+it('removes recorded secrets that are no longer configured', async () => {
+  mkdirSync(join(root, 'cache'), { recursive: true });
+  writeFileSync(record(), JSON.stringify(['OLD', 'TOKEN']));
+  await start(runtime({ secrets }), 'run-1');
+  const rm = sbx('secret').filter((c) => c.args[1] === 'rm');
+  expect(rm.map((c) => c.args)).toContainEqual([
+    'secret',
+    'rm',
+    '--placeholder',
+    'bakers-sbx-OLD',
+    '--force',
+  ]);
+  expect(JSON.parse(readFileSync(record(), 'utf8'))).toEqual(['TOKEN']);
+});
+
+it('leaves secrets it did not create alone', async () => {
+  await start(runtime(), 'run-1');
+  expect(
+    sbx('secret').filter(
+      (c) => c.args[1] === 'set-custom' || c.args.includes('--placeholder'),
+    ),
+  ).toEqual([]);
+});
+
+it('holds dispatch when set-custom fails, naming the command and sbx version', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    failSetCustom = true;
+    const rt = runtime({ secrets });
+    const err = await start(rt, 'run-1').catch((e: unknown) => e);
+    expect(isDispatchBlocked(err)).toBe(true);
+    const message = (err as Error).message;
+    expect(message).toContain('sbx secret set-custom');
+    expect(message).toContain('experimental feature disabled');
+    expect(message).toContain('sbx version v0.51.0');
+    expect(message).not.toContain(SECRET);
+    expect(sbx('create')).toHaveLength(0);
+    if (!isDispatchBlocked(err)) return;
+    expect(await err.recheck()).toBe(false);
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    expect(await err.recheck()).toBe(true);
+    // The next claim syncs again instead of repeating the old failure.
+    failSetCustom = false;
+    await start(rt, 'run-2');
+    expect(sbx('create')).toHaveLength(1);
+    expectNoValue();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('allows each secret host without allowHosts listing it', async () => {
+  await start(runtime({ secrets }), 'run-1');
+  const name = [...sandboxes][0] as string;
+  expect(sbx('policy').map((c) => c.args)).toEqual([
+    ['policy', 'allow', 'network', '--sandbox', name, 'ftp.drupal.org'],
+    ['policy', 'allow', 'network', '--sandbox', name, 'registry.npmjs.org'],
+    ['policy', 'allow', 'network', '--sandbox', name, 'git.key-tec.de'],
+  ]);
+});
+
+it('allows secret hosts in a sandbox created before they were configured', async () => {
+  await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  calls = [];
+  await start(runtime({ secrets }), 'run-2');
+  expect(sbx('create')).toHaveLength(0);
+  expect(sbx('policy').map((c) => c.args)).toEqual([
+    ['policy', 'allow', 'network', '--sandbox', name, 'git.key-tec.de'],
+  ]);
+});
+
+it('hands the agent each secret as its placeholder, never the value', async () => {
+  // A real value handed out from an env file must not win over the placeholder.
+  const { wrapped } = await start(runtime({ secrets }), 'run-1', 'claude', {
+    env: { TOKEN: SECRET },
+  });
+  expect(wrapped.env.TOKEN).toBe('bakers-sbx-TOKEN');
+  expect(wrapped.command).toContain('-e TOKEN ');
+  expect(wrapped.command).not.toContain(SECRET);
+  expect(JSON.stringify(wrapped.env)).not.toContain(SECRET);
+  expectNoValue();
+});
+
+it('runs command tools with each secret as its placeholder', async () => {
+  const rt = runtime({ secrets });
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  const wrapped = rt.envCommand?.(workspace, 'printenv TOKEN', [
+    'BAKERS_WORKTREE_PATH',
+  ]) as string;
+  expect(wrapped).toBe(
+    `TOKEN='bakers-sbx-TOKEN' sbx exec -w '${workspace}' -e BAKERS_WORKTREE_PATH -e TOKEN '${name}' sh -c 'printenv TOKEN' sh "$@"`,
+  );
+  // The host's own value of the name never crosses.
+  const bin = join(root, 'fake-bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'sbx'), '#!/bin/sh\nprintf "%s" "$TOKEN"\n', {
+    mode: 0o755,
+  });
+  const seen = execFileSync('sh', ['-c', wrapped], {
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TOKEN: SECRET },
+    encoding: 'utf8',
+  });
+  expect(seen).toBe('bakers-sbx-TOKEN');
+});
+
+it('configures DDEV in the sandbox only when secrets are set', async () => {
+  const isDdev = (c: { args: string[] }) =>
+    c.args[0] === 'exec' && c.args.join(' ').includes('global_config.yaml');
+  await start(runtime(), 'run-1');
+  expect(calls.filter(isDdev)).toHaveLength(0);
+  rmSync(join(root, 'cache'), { recursive: true, force: true });
+  sandboxes.clear();
+  await start(runtime({ secrets }), 'run-2');
+  const name = [...sandboxes][0] as string;
+  const ddev = calls.filter(isDdev);
+  expect(ddev).toHaveLength(1);
+  expect(ddev[0]?.args.slice(0, 3)).toEqual(['exec', name, 'sh']);
+  expect(ddev[0]?.args.slice(-2)).toEqual(['sh', 'TOKEN=bakers-sbx-TOKEN']);
+  expectNoValue();
+});
+
+// A made-up provider: the addon must work from the harness's declaration alone.
+const apiKey = 'model-key-real-0123456789-abcdefghij';
+const proxied: Partial<RuntimeLaunch> = {
+  secrets: { MODEL_KEY: apiKey, MODEL_TOKEN: 'token-real' },
+  modelApi: {
+    ...modelApi,
+    auth: {
+      MODEL_TOKEN: { set: { authorization: 'Bearer {value}' } },
+      MODEL_KEY: { set: { 'x-api-key': '{value}' } },
+    },
+  },
+  proxyServices: { MODEL_KEY: 'model-svc' },
+};
+
+it('hands a proxied key to sbx as its service secret and the agent a dummy', async () => {
+  const { prepared, wrapped } = await start(runtime(), 'run-1', 'claude', {
+    ...proxied,
+    secrets: { MODEL_KEY: apiKey },
+  });
+  const name = [...sandboxes][0] as string;
+  // The harness prepares (and approves) the dummy, not the real key.
+  expect(prepared?.env?.MODEL_KEY).toBe('sk-bakers-sbx-proxy');
+  const set = sbx('secret').filter(
+    (c) => c.args[1] === 'set' && !c.args[2]?.startsWith('mcp:'),
+  );
+  expect(set.map((c) => [c.args, c.input])).toEqual([
+    [['secret', 'set', '--force', '--sandbox', name, 'model-svc'], apiKey],
+  ]);
+  expect(wrapped.env.MODEL_KEY).toBe('sk-bakers-sbx-proxy');
+  expect(wrapped.command).toContain('-e MODEL_KEY ');
+  expect(
+    JSON.stringify([
+      prepared,
+      wrapped,
+      calls.map(({ input: _, ...c }) => c),
+      warnings,
+    ]),
+  ).not.toContain(apiKey);
+});
+
+it("keeps the model API's other credentials out of the sandbox once one goes through the proxy", async () => {
+  const { prepared, wrapped } = await start(
+    runtime(),
+    'run-1',
+    'claude',
+    proxied,
+  );
+  expect(prepared?.env).not.toHaveProperty('MODEL_TOKEN');
+  expect(wrapped.env.MODEL_KEY).toBe('sk-bakers-sbx-proxy');
+  expect(wrapped.env).not.toHaveProperty('MODEL_TOKEN');
+  expect(wrapped.command).not.toContain('-e MODEL_TOKEN ');
+});
+
+it('keeps an unproxied credential in the exec env and removes a stale service secret', async () => {
+  const { wrapped } = await start(runtime(), 'run-1', 'claude', {
+    ...proxied,
+    secrets: { MODEL_TOKEN: 'token-real' },
+  });
+  const name = [...sandboxes][0] as string;
+  expect(wrapped.env.MODEL_TOKEN).toBe('token-real');
+  expect(
+    sbx('secret')
+      .filter((c) => !c.args[2]?.startsWith('mcp:'))
+      .map((c) => c.args),
+  ).toEqual([['secret', 'rm', '--force', '--sandbox', name, 'model-svc']]);
+});
+
+it('proxies a key the harness puts into the run env itself', async () => {
+  await start(runtime(), 'run-1', 'codex', codex());
+  const name = [...sandboxes][0] as string;
+  const set = sbx('secret').filter((c) => c.args[1] === 'set');
+  expect(set.map((c) => [c.args, c.input])).toContainEqual([
+    ['secret', 'set', '--force', '--sandbox', name, 'codex-svc'],
+    'sk-codex',
+  ]);
+});
+
+it('holds the ticket when the DDEV proxy setup fails in the sandbox', async () => {
+  failOn = (args) => args[0] === 'exec' && args.includes(DDEV_PROXY_SCRIPT);
+  const err = await start(runtime({ secrets }), 'run-1').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain('DDEV');
+  expectNoValue();
+});
+
+it('holds the ticket when sbx refuses the model service secret', async () => {
+  failOn = (args) => args[0] === 'secret' && args.at(-1) === 'model-svc';
+  const err = await start(runtime(), 'run-1', 'claude', proxied).catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain('model-svc');
+  expect((err as Error).message).not.toContain(apiKey);
+});
+
+it('warns, naming the sandbox, when a stale service secret cannot be removed', async () => {
+  failOn = (args) => args[1] === 'rm' && args.at(-1) === 'model-svc';
+  const { wrapped } = await start(runtime(), 'run-1', 'claude', {
+    ...proxied,
+    secrets: { MODEL_TOKEN: 'token-real' },
+  });
+  const name = [...sandboxes][0] as string;
+  expect(wrapped.env.MODEL_TOKEN).toBe('token-real');
+  expect(JSON.stringify(warnings)).toContain(name);
+  expect(JSON.stringify(warnings)).toContain('model-svc');
 });

@@ -57,6 +57,10 @@ export function runtimeDocker(
     isolates: true,
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     requiredModules: [],
+    agentFailure: (agent) =>
+      options.image || agent.installCommand
+        ? undefined
+        : `runtime-docker: agent ${agent.id} has no installCommand; configure an image`,
     createRuntime: async (config, { logger }) => {
       const { cliRoot, packageDir } = pluginPaths();
       const { version } = JSON.parse(

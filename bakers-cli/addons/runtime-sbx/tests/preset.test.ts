@@ -11,41 +11,91 @@ it('contributes an isolating runtime only at machine scope', () => {
     kind: 'runtime',
     id: 'sbx',
     isolates: true,
+    // Its credentials go in as sbx secrets, never from .bakers-sbx.env.
+    runtimeEnvFile: false,
   });
   expect(runtimes!([], { shared: true })[0]?.shared).toBe(true);
 });
 
-it('declares allowHosts, memory, cpus and shared as its only options', () => {
+it('declares allowHosts, memory, cpus, image, kits, kitArgs, secrets and shared as its only options', () => {
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
   );
   expect(Object.keys(schema.properties).sort()).toEqual([
     'allowHosts',
     'cpus',
+    'image',
+    'kitArgs',
+    'kits',
     'memory',
+    'secrets',
     'shared',
   ]);
 });
 
-it('refuses a host without Linux, KVM access or sbx, naming the runtime', () => {
+it('reports a host without Linux, KVM access, sbx or a usable daemon, with a fix', () => {
   const host = {
     platform: 'linux' as NodeJS.Platform,
     kvmAccess: () => true,
-    sbxVersion: () => 'sbx version v0.51.0',
+    sbx: () => '',
   };
-  expect(() => preflight(host)).not.toThrow();
-  expect(() => preflight({ ...host, platform: 'darwin' })).toThrow(
-    /runtime-sbx: requires Linux with KVM/,
-  );
-  expect(() => preflight({ ...host, kvmAccess: () => false })).toThrow(
-    /runtime-sbx: \/dev\/kvm/,
-  );
-  expect(() =>
+  const failing = (verb: string) => (args: string[]) => {
+    if (args[0] === verb) throw new Error('not logged in');
+    return '';
+  };
+  expect(preflight(host)).toEqual({ ok: true });
+  expect(preflight({ ...host, platform: 'darwin' })).toMatchObject({
+    ok: false,
+    cause: expect.stringMatching(/requires Linux with KVM/),
+  });
+  expect(preflight({ ...host, kvmAccess: () => false })).toMatchObject({
+    ok: false,
+    fix: expect.stringMatching(/group kvm/),
+  });
+  expect(preflight({ ...host, sbx: failing('version') })).toMatchObject({
+    ok: false,
+    fix: expect.stringMatching(/install sbx/),
+  });
+  expect(preflight({ ...host, sbx: failing('ls') })).toEqual({
+    ok: false,
+    cause: 'sbx ls failed: not logged in',
+    fix: expect.stringMatching(
+      /sbx login.*sbx daemon start --detach.*gnome-keyring-daemon --replace --unlock/,
+    ),
+  });
+});
+
+it('offers that check to `bakers runner check`', () => {
+  expect(runtimes!([], {})[0]?.preflight).toBeTypeOf('function');
+});
+
+it('fails the check for a listed agent sandbox without node, naming it', () => {
+  const probed: string[] = [];
+  const host = {
+    platform: 'linux' as NodeJS.Platform,
+    kvmAccess: () => true,
+    sandboxes: () => ['bb-1-yf-6', 'bb-1-gone'],
+    sbx: (args: string[]) => {
+      if (args[0] === 'ls') return 'NAME\nbb-1-yf-6\n';
+      if (args[0] === 'exec') {
+        probed.push(args[1] as string);
+        throw new Error('exit status 1');
+      }
+      return '';
+    },
+  };
+  expect(preflight(host)).toEqual({
+    ok: false,
+    cause:
+      'sandbox bb-1-yf-6 has no node, which the agent launch needs; add a Node kit to kits and remove it with `sbx rm bb-1-yf-6`',
+    fix: expect.stringMatching(/Node kit/),
+  });
+  // A recorded sandbox sbx no longer lists is not probed.
+  expect(probed).toEqual(['bb-1-yf-6']);
+  expect(
     preflight({
       ...host,
-      sbxVersion: () => {
-        throw new Error('ENOENT');
-      },
+      sbx: (args) => (args[0] === 'ls' ? 'bb-1-yf-6' : ''),
     }),
-  ).toThrow(/runtime-sbx: install sbx, run `sbx login`/);
+  ).toEqual({ ok: true });
 });

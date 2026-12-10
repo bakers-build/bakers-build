@@ -2,7 +2,11 @@ import type { ToolRequest } from '@bakers-build/conductor/contract';
 import { describe, expect, it } from 'vitest';
 import type { ClaimedService } from '../src/claims.js';
 import type { TunnelDesiredRecord } from '../src/core.js';
-import { type PortsToolDeps, portsTools } from '../src/tools.js';
+import {
+  type PortsToolDeps,
+  portsTools,
+  shareLinkService,
+} from '../src/tools.js';
 
 function service(
   overrides: Partial<ClaimedService> & { key: string },
@@ -28,7 +32,10 @@ const transport = {
   }),
 };
 
-function fixture(services: ClaimedService[]) {
+function fixture(
+  services: ClaimedService[],
+  access?: TunnelDesiredRecord['access'],
+) {
   const calls: string[] = [];
   let records: TunnelDesiredRecord[] = [];
   const deps: PortsToolDeps = {
@@ -50,6 +57,7 @@ function fixture(services: ClaimedService[]) {
           hostname,
           url: `https://${hostname}`,
           service: rule.service,
+          ...(access ? { access } : {}),
           desired: 'present',
           applied: 'applied',
         },
@@ -65,7 +73,7 @@ function fixture(services: ClaimedService[]) {
     branch: () => 'feat/bb-7-some-work',
     home: () => '/home/.bakers',
   };
-  return { tools: portsTools(deps), calls };
+  return { tools: portsTools(deps), deps, calls };
 }
 
 function request(args: Record<string, unknown>, ticket?: string): ToolRequest {
@@ -122,6 +130,17 @@ describe('ports tools', () => {
     expect(calls).toContain('down:/nonexistent/wt:web');
   });
 
+  it('ports_status rows never carry the preview credentials of a protected route', async () => {
+    const { tools } = fixture([service({ key: 'web' })], {
+      user: 'preview',
+      password: 'pw-example',
+    });
+    await tools.ports_up!(request({ service: 'web' }, 'BB-7'));
+    const status = JSON.parse((await tools.ports_status!(request({}))).text);
+    expect(status[0]).not.toHaveProperty('user');
+    expect(JSON.stringify(status)).not.toContain('pw-example');
+  });
+
   it('fails naming the cause when the transport cannot load', async () => {
     const { tools } = fixture([]);
     const broken = portsTools({
@@ -132,5 +151,87 @@ describe('ports tools', () => {
     await expect(
       broken.ports_up!(request({ service: 'web' }, 'BB-7')),
     ).rejects.toThrow('no ports entry');
+  });
+});
+
+describe('shareLinkService', () => {
+  const link = (url: string) => ({
+    url,
+    worktreePath: '/nonexistent/wt',
+    signal: new AbortController().signal,
+  });
+
+  it('shares only the service whose origin matches the link', async () => {
+    const { deps, calls } = fixture([
+      service({ key: 'web' }),
+      service({
+        key: 'mailpit',
+        rules: [{ key: 'mailpit', service: 'http://127.0.0.1:8025' }],
+      }),
+    ]);
+    expect(
+      await shareLinkService(deps, link('http://127.0.0.1:8025/inbox?a=1')),
+    ).toBe(true);
+    expect(calls.filter((c) => c.startsWith('up:'))).toEqual([
+      'up:/nonexistent/wt:mailpit',
+    ]);
+    expect(calls).toContain('discover:/nonexistent/wt:BB-7');
+  });
+
+  it('matches by host header when the port differs', async () => {
+    const { deps, calls } = fixture([
+      service({
+        key: 'web',
+        rules: [
+          {
+            key: 'web',
+            service: 'https://127.0.0.1:32768',
+            hostHeader: 'site.ddev.site',
+          },
+        ],
+      }),
+    ]);
+    expect(
+      await shareLinkService(deps, link('https://site.ddev.site/user/1')),
+    ).toBe(true);
+    expect(calls).toContain('up:/nonexistent/wt:web');
+  });
+
+  it('returns false and brings nothing up when no service matches', async () => {
+    const { deps, calls } = fixture([
+      service({ key: 'web' }),
+      service({ key: 'cli', rules: [] }),
+    ]);
+    expect(await shareLinkService(deps, link('https://elsewhere.test/x'))).toBe(
+      false,
+    );
+    expect(calls.filter((c) => c.startsWith('up:'))).toEqual([]);
+  });
+
+  it('throws the bring-up message on failure', async () => {
+    const { deps } = fixture([service({ key: 'web' })]);
+    await expect(
+      shareLinkService(
+        {
+          ...deps,
+          bringUp: async () => ({ ok: false, message: 'frp refused web' }),
+        },
+        link('https://127.0.0.1:443/'),
+      ),
+    ).rejects.toThrow('frp refused web');
+  });
+
+  it('throws when no transport is configured', async () => {
+    const { deps, calls } = fixture([service({ key: 'web' })]);
+    await expect(
+      shareLinkService(
+        {
+          ...deps,
+          loadTransport: async () => ({ ok: false, message: 'no transport' }),
+        },
+        link('https://127.0.0.1:443/'),
+      ),
+    ).rejects.toThrow('no transport');
+    expect(calls).toEqual([]);
   });
 });

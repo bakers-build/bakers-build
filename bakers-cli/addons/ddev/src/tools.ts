@@ -1,11 +1,11 @@
 // The ddev addon's agent tools, served by the conductor on the worktree bound
-// to the run. Every call runs in the worktree and first checks that DDEV
-// resolves the worktree's own project: an unregistered worktree makes DDEV fall
-// back to the registered parent checkout, whose containers no run may touch.
-// Typed structurally against the conductor's tool contract, so this addon
-// needs no conductor dependency.
+// to the run. Command tools: every `ddev` call goes through the conductor's
+// `request.run`, so the worktree's runtime decides where DDEV runs. Each call
+// first checks that DDEV resolves the worktree's own project: an unregistered
+// worktree makes DDEV fall back to the registered parent checkout, whose
+// containers no run may touch. Typed structurally against the conductor's tool
+// contract, so this addon needs no conductor dependency.
 
-import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -14,15 +14,15 @@ export const OUTPUT_CAP = 64 * 1024;
 const START_TIMEOUT_MS = 10 * 60_000;
 const TIMEOUT_MS = 5 * 60_000;
 
-export type DdevRun = (
-  args: string[],
-  opts: { cwd: string; timeoutMs: number; signal: AbortSignal },
-) => Promise<{ exitCode: number; output: string }>;
-
 export interface Request {
   worktreePath: string;
   args: Record<string, unknown>;
   signal: AbortSignal;
+  /** The conductor's command runner, set for command tools. */
+  run?(
+    command: string,
+    options?: { timeoutMs?: number },
+  ): Promise<{ exitCode: number; output: string }>;
 }
 export type Handler = (req: Request) => Promise<{ text: string }>;
 
@@ -35,44 +35,18 @@ const real = (path: string) => {
   }
 };
 
-/** `ddev` with stdout and stderr interleaved, killed at the timeout. */
-export const nodeDdevRun: DdevRun = (args, { cwd, timeoutMs, signal }) =>
-  new Promise((done, fail) => {
-    const child = spawn('ddev', args, {
-      cwd,
-      signal,
-      timeout: timeoutMs,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let output = '';
-    const collect = (chunk: Buffer) => {
-      output = tail(output + chunk.toString('utf8'));
-    };
-    child.stdout.on('data', collect);
-    child.stderr.on('data', collect);
-    child.on('error', fail);
-    child.on('close', (code, sig) =>
-      done({
-        exitCode: code ?? 124,
-        output: sig ? `${output}\n(killed: ${sig})` : output,
-      }),
-    );
-  });
-
-export function ddevTools(run: DdevRun): Record<string, Handler> {
-  const ddev = async (req: Request, args: string[], timeoutMs = TIMEOUT_MS) => {
-    const { exitCode, output } = await run(args, {
-      cwd: req.worktreePath,
-      timeoutMs,
-      signal: req.signal,
-    });
+export function ddevTools(): Record<string, Handler> {
+  const ddev = async (req: Request, args: string, timeoutMs = TIMEOUT_MS) => {
+    if (!req.run)
+      throw new Error('ddev tools run only through the runner command runner');
+    const { exitCode, output } = await req.run(`ddev ${args}`, { timeoutMs });
     const text = `exit ${exitCode}\n${tail(output)}`;
     if (exitCode !== 0) throw new Error(text);
     return { exitCode, output, text };
   };
   /** The described project, refused unless its approot is the worktree. */
   const ownProject = async (req: Request) => {
-    const { output } = await ddev(req, ['describe', '-j']);
+    const { output } = await ddev(req, 'describe -j');
     let raw: Record<string, unknown> | undefined;
     try {
       raw = JSON.parse(output.trim().split('\n').pop() ?? '').raw;
@@ -103,7 +77,7 @@ export function ddevTools(run: DdevRun): Record<string, Handler> {
     },
     ddev_start: async (req) => {
       await ownProject(req);
-      return { text: (await ddev(req, ['start'], START_TIMEOUT_MS)).text };
+      return { text: (await ddev(req, 'start', START_TIMEOUT_MS)).text };
     },
   };
 }

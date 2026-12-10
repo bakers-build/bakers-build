@@ -155,7 +155,7 @@ describe('slot keys', () => {
     );
   });
 
-  it('gives runtime-sbx its host allowlist and sandbox size', () => {
+  it('gives runtime-sbx its host allowlist, sandbox size and image', () => {
     const validate = runtimeValidator('runtime-sbx');
     expect(
       validate({
@@ -166,7 +166,21 @@ describe('slot keys', () => {
       }),
     ).toBe(true);
     expect(validate({ allowHosts: ['https://x'] })).toBe(false);
-    expect(validate({ image: 'php:8.3' })).toBe(false);
+    expect(validate({ image: 'ghcr.io/acme/sbx:1' })).toBe(true);
+    expect(validate({ image: '' })).toBe(false);
+  });
+
+  it('takes runtime-sbx secrets as a value and its hosts per variable name', () => {
+    const validate = runtimeValidator('runtime-sbx');
+    const token = { value: 'glpat-x', hosts: ['git.key-tec.de'] };
+    expect(validate({ secrets: { KEYTEC_REGISTRY_TOKEN: token } })).toBe(true);
+    expect(validate({ secrets: { 'bad-name': token } })).toBe(false);
+    expect(validate({ secrets: { T: { ...token, hosts: [] } } })).toBe(false);
+    expect(validate({ secrets: { T: { hosts: ['a.org'] } } })).toBe(false);
+    expect(validate({ secrets: { T: { ...token, value: '' } } })).toBe(false);
+    expect(
+      validate({ secrets: { T: { ...token, hosts: ['https://x'] } } }),
+    ).toBe(false);
   });
 });
 
@@ -237,6 +251,50 @@ describe('hooks.links', () => {
       expect(() => assertValidConfig('project', withLinks(bad), 'c')).toThrow(
         /links/,
       );
+  });
+});
+
+describe('test_accounts', () => {
+  it('accepts accounts and rejects anything else', () => {
+    const ok = { label: 'Lead', authenticate: 'login' };
+    expect(() =>
+      assertValidConfig(
+        'project',
+        {
+          ...project,
+          hooks: {
+            links: {
+              login: {
+                command: 'x',
+                description: 'Login',
+                args: { user: { test_account: true } },
+              },
+            },
+          },
+          test_accounts: {
+            lead: { ...ok, expect: 'read-only', state: 'unconfirmed' },
+            'no-bakery': { ...ok, expect: 'denied' },
+          },
+        },
+        'c',
+      ),
+    ).not.toThrow();
+    expect(() =>
+      assertValidConfig(
+        'project',
+        { ...project, test_accounts: { Lead: ok } },
+        'c',
+      ),
+    ).toThrow(/test_accounts must be match \^\[a-z\]/);
+    for (const bad of [
+      { lead: { authenticate: 'login' } },
+      { lead: { label: 'Lead' } },
+      { lead: { ...ok, expect: 'allowed' } },
+      { lead: { ...ok, extra: 1 } },
+    ])
+      expect(() =>
+        assertValidConfig('project', { ...project, test_accounts: bad }, 'c'),
+      ).toThrow(/test_accounts/);
   });
 });
 

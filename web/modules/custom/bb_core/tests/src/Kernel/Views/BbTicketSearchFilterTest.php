@@ -133,12 +133,72 @@ final class BbTicketSearchFilterTest extends KernelTestBase {
   }
 
   /**
-   * Free text still searches the title.
+   * A number finds its ticket number and the tickets that mention it.
+   *
+   * Another workspace's ticket mentioning the number stays unreadable.
+   */
+  public function testNumberFindsTicketNumberAndMentions(): void {
+    $numbered = $this->createEntity('bb_ticket', [
+      'title' => 'Numbered',
+      'workflow' => 'bb_work',
+      'project_id' => $this->fixture('a', 'bb_project')->id(),
+      'number' => 1674,
+    ]);
+    $in_title = $this->ticket('Import fails (symbiont#1674)', '');
+    $in_description = $this->ticket('Import fails', '');
+    $in_description->set('description', 'Reported upstream as #1674.')->save();
+    $this->ticketOn('b', 'Hidden (symbiont#1674)');
+    $this->ticket('unrelated', '');
+    $this->indexTickets();
+
+    $expected = [(int) $numbered->id(), (int) $in_title->id(), (int) $in_description->id()];
+    sort($expected);
+    self::assertSame($expected, $this->ticketIds('project_tickets', [$this->fixture('a', 'bb_project')->uuid()], '1674'));
+    self::assertSame($expected, $this->ticketIds('page_1', [], '1674'));
+  }
+
+  /**
+   * Free text still searches the title, and the description too.
    */
   public function testFreeTextSearchesTheTitle(): void {
     $ticket = $this->ticket('Theme tokens for the rail', '');
+    $described = $this->ticket('Spacing', '');
+    $described->set('description', 'The gutter is too narrow.')->save();
     $this->indexTickets();
     self::assertSame([(int) $ticket->id()], $this->ticketIds('page_1', [], 'rail'));
+    self::assertSame([(int) $described->id()], $this->ticketIds('page_1', [], 'gutter'));
+  }
+
+  /**
+   * The deploy hook makes descriptions of indexed tickets searchable, no cron.
+   */
+  public function testDeployHookIndexesDescriptionsWithoutCron(): void {
+    $ticket = $this->ticket('Spacing', '');
+    $ticket->set('description', 'The gutter is too narrow.')->save();
+    // The site before the field: every ticket indexed without it.
+    $index = Index::load('bb_tickets');
+    self::assertNotNull($index);
+    $field = $index->getField('description');
+    self::assertNotNull($field);
+    $index->removeField('description');
+    $index->save();
+    $index->indexItems();
+    // The config import adds it back; the stored items still lack it.
+    $index = Index::load('bb_tickets');
+    self::assertNotNull($index);
+    $index->addField($field);
+    $index->save();
+    self::assertSame([], $this->ticketIds('page_1', [], 'gutter'), 'Before the hook nothing is found.');
+
+    $this->container->get('module_handler')->loadInclude('bb_core', 'php', 'bb_core.deploy');
+    $sandbox = [];
+    $passes = 0;
+    do {
+      bb_core_deploy_index_ticket_descriptions($sandbox);
+    } while (($sandbox['#finished'] ?? 1) < 1 && ++$passes < 20);
+    self::assertEquals(1, $sandbox['#finished'] ?? 1);
+
+    self::assertSame([(int) $ticket->id()], $this->ticketIds('page_1', [], 'gutter'));
   }
 
   /**

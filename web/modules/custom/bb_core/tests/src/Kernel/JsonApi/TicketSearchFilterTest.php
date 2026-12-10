@@ -122,6 +122,26 @@ final class TicketSearchFilterTest extends KernelTestBase {
   }
 
   /**
+   * A number or word in a title or description finds the ticket.
+   */
+  public function testTextMentionsAreFound(): void {
+    $in_title = $this->ticket('Import fails (symbiont#1674)', '');
+    $in_description = $this->ticket('Import fails', '');
+    // JSON:API renders the description, which needs an existing format.
+    $this->installConfig(['filter']);
+    $in_description->set('description', [
+      'value' => 'Reported upstream as #1674, gutter too narrow.',
+      'format' => 'plain_text',
+    ])->save();
+    $this->ticket('unrelated', '');
+    Index::load('bb_tickets')->indexItems();
+    $expected = [$in_title->uuid(), $in_description->uuid()];
+    sort($expected);
+    self::assertSame($expected, $this->uuids(['search' => '1674']));
+    self::assertSame([$in_description->uuid()], $this->uuids(['search' => 'gutter']));
+  }
+
+  /**
    * An older terminal's own OR group named `search` still works unchanged.
    */
   public function testLegacySearchGroupPassesThrough(): void {
@@ -150,6 +170,25 @@ final class TicketSearchFilterTest extends KernelTestBase {
 
     self::assertSame([$open->uuid()], $this->uuids(['search' => 'bakers-build#20', 'closed' => '0']));
     self::assertSame([$closed->uuid()], $this->uuids(['search' => 'bakers-build#20', 'closed' => '1']));
+  }
+
+  /**
+   * An IS NULL filter on the assignee lists the tickets without one.
+   *
+   * The path `bakers ui` sends for its Unassigned choice. `assignee_user_id.id`
+   * joins the user and so never matches a missing one.
+   */
+  public function testAssigneeIsNullListsUnassigned(): void {
+    $unassigned = $this->ticket('nobody holds it', '');
+    $this->ticket('held', '')->set('assignee_user_id', $this->reader->id())->save();
+    $fixture = $this->fixture('a', 'bb_ticket');
+    self::assertTrue($fixture->get('assignee_user_id')->isEmpty());
+    $expected = [$unassigned->uuid(), $fixture->uuid()];
+    sort($expected);
+
+    self::assertSame($expected, $this->uuids([
+      'a' => ['condition' => ['path' => 'assignee_user_id.meta.drupal_internal__target_id', 'operator' => 'IS NULL']],
+    ]));
   }
 
   /**

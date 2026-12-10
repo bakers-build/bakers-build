@@ -81,6 +81,10 @@ services:
     class: Drupal\bb_core\EventSubscriber\BbWorkspaceNotFoundSubscriber
     tags:
       - { name: event_subscriber }
+  bb_core.retryable_failure_subscriber:
+    class: Drupal\bb_core\EventSubscriber\RetryableFailureSubscriber
+    tags:
+      - { name: event_subscriber }
   bb_core.mcp_permission_denied_subscriber:
     class: Drupal\bb_core\EventSubscriber\McpPermissionDeniedSubscriber
     arguments: ['@current_user', '@current_route_match']
@@ -169,6 +173,11 @@ services:
     arguments: ['@entity_type.manager', '@logger.channel.bb_core', '@datetime.time', '@bb_core.conductor_owner_access']
   Drupal\bb_core\Conductor\ConductorDeactivationReassigner:
     alias: bb_core.conductor_deactivation_reassigner
+  bb_core.machine_removal_guard:
+    class: Drupal\bb_core\Conductor\MachineRemovalGuard
+    arguments: ['@entity_type.manager', '@datetime.time']
+  Drupal\bb_core\Conductor\MachineRemovalGuard:
+    alias: bb_core.machine_removal_guard
   bb_core.conductor_owner_access:
     class: Drupal\bb_core\Conductor\ConductorOwnerAccess
     arguments: ['@entity_type.manager', '@bb_core.workspace_read_scope', '@bb_core.rank_capability', '@bb_core.workspace_resolver']
@@ -275,7 +284,7 @@ services:
       - { name: event_subscriber }
   bb_core.workspace_read_scope:
     class: Drupal\bb_core\Access\BbWorkspaceReadScope
-    arguments: ['@?og.membership_manager', '@entity_type.manager', '@bb_core.membership_resolution_guard']
+    arguments: ['@?og.membership_manager', '@entity_type.manager', '@bb_core.membership_resolution_guard', '@module_handler']
   Drupal\bb_core\Access\BbWorkspaceReadScopeInterface:
     alias: bb_core.workspace_read_scope
   bb_core.ticket_search_resolver:
@@ -584,6 +593,8 @@ services:
   Drupal\bb_core\Ticket\TicketHealth:
     alias: bb_core.ticket_health
   Drupal\bb_core\Profile\Profiles:
+    autowire: true
+  Drupal\bb_core\Ticket\ReadyToTestLabel:
     autowire: true
   # The entity module resolves its Views query alter by class name; this maps
   # traversing read-scope conditions (bb_run, bb_comment) correctly.

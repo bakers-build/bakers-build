@@ -142,6 +142,14 @@ field_settings:
     dependencies:
       module:
         - bb_core
+  description:
+    label: Description
+    datasource_id: 'entity:bb_ticket'
+    property_path: description
+    type: text
+    dependencies:
+      module:
+        - bb_core
   deployment_identifiers:
     label: 'Deployment identifiers'
     property_path: deployment_identifiers
@@ -178,6 +186,14 @@ field_settings:
     label: 'Project teams'
     datasource_id: 'entity:bb_ticket'
     property_path: 'project_id:entity:teams'
+    type: integer
+    dependencies:
+      module:
+        - bb_core
+  reviewers_user_id:
+    label: Reviewers
+    datasource_id: 'entity:bb_ticket'
+    property_path: reviewers
     type: integer
     dependencies:
       module:

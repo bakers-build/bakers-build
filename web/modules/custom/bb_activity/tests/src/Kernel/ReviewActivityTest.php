@@ -10,6 +10,8 @@ use Drupal\bb_activity\Entity\BbActivity;
 use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\BbVocabulary;
+use Drupal\bb_core\Ticket\ReadyToTestLabel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\ui_patterns\SourcePluginBase;
@@ -60,12 +62,13 @@ final class ReviewActivityTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_activity', 'bb_notification_setting', 'bb_comment', 'bb_run',
+      'bb_project', 'bb_ticket', 'bb_activity', 'bb_notification_setting', 'bb_comment', 'bb_run', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
     }
     $this->installConfig(['system', 'user']);
     $this->installOgScopeFixture();
+    BbVocabulary::create(['id' => 'label', 'label' => 'label'])->save();
     // Uid 1 bypasses access checks, so it is never one of the people below.
     $this->createUser([], 'root');
     $this->container->get('router.builder')->rebuild();
@@ -88,12 +91,22 @@ final class ReviewActivityTest extends KernelTestBase {
   }
 
   /**
-   * Accounts added in one save make one row that lists them.
+   * Adding reviewers to a ticket that is not ready to test records nothing.
    */
-  public function testAddingReviewersRecordsOneRowListingThem(): void {
-    $ticket = $this->ticket();
-    $this->setCurrentUser($this->people['owner']);
+  public function testAddingReviewersBeforeReadyToTestRecordsNothing(): void {
+    $ticket = $this->ticket([$this->people['reviewer']->id()]);
     $ticket->set('reviewers', [$this->people['reviewer']->id(), $this->people['second']->id()])->save();
+    self::assertSame([], $this->rows($ticket, 'review_requested'));
+  }
+
+  /**
+   * Becoming ready to test makes one row that lists every reviewer.
+   */
+  public function testBecomingReadyToTestRequestsEveryReviewer(): void {
+    $ticket = $this->ticket([$this->people['reviewer']->id(), $this->people['second']->id()]);
+    $this->setCurrentUser($this->people['owner']);
+    $this->ready($ticket)->save();
+    $ticket->set('title', 'renamed')->save();
     $rows = $this->rows($ticket, 'review_requested');
     self::assertCount(1, $rows);
     self::assertSame($this->uids('reviewer', 'second'), $this->accounts($rows[0]));
@@ -101,11 +114,11 @@ final class ReviewActivityTest extends KernelTestBase {
   }
 
   /**
-   * Only newly added reviewers are recorded; a removal records nothing.
+   * A reviewer added while the ticket is ready is requested; removals are not.
    */
-  public function testOnlyAddedReviewersAreRecordedAndRemovalsAreSilent(): void {
-    $ticket = $this->ticket();
-    $ticket->set('reviewers', [$this->people['reviewer']->id()])->save();
+  public function testReviewerAddedWhileReadyIsRequestedAndRemovalsAreSilent(): void {
+    $ticket = $this->ticket([$this->people['reviewer']->id()]);
+    $this->ready($ticket)->save();
     $ticket->set('reviewers', [$this->people['reviewer']->id(), $this->people['second']->id()])->save();
     $ticket->set('reviewers', [])->save();
     $ticket->set('title', 'renamed')->save();
@@ -116,20 +129,20 @@ final class ReviewActivityTest extends KernelTestBase {
   }
 
   /**
-   * A save that adds a reviewer and changes the state records both rows.
+   * A save that makes the ticket ready and moves it to review records both.
    */
-  public function testAddingReviewersWhileChangingStateRecordsBothRows(): void {
-    $ticket = $this->ticket();
-    $ticket->set('reviewers', [$this->people['reviewer']->id()])->set('state', 'review')->save();
+  public function testReadyWhileChangingStateRecordsBothRows(): void {
+    $ticket = $this->ticket([$this->people['reviewer']->id()]);
+    $this->ready($ticket)->set('state', 'review')->save();
     self::assertCount(1, $this->rows($ticket, 'status_changed'));
     self::assertCount(1, $this->rows($ticket, 'review_requested'));
   }
 
   /**
-   * Reviewers named when the ticket is created are a request too.
+   * A ticket created ready to test requests the reviewers named on it.
    */
-  public function testReviewersNamedOnCreateAreRequested(): void {
-    $ticket = $this->ticket([$this->people['reviewer']->id()]);
+  public function testReviewersOfTicketCreatedReadyAreRequested(): void {
+    $ticket = $this->ticket([$this->people['reviewer']->id()], TRUE);
     self::assertCount(1, $this->rows($ticket, 'created'));
     $rows = $this->rows($ticket, 'review_requested');
     self::assertCount(1, $rows);
@@ -137,12 +150,12 @@ final class ReviewActivityTest extends KernelTestBase {
   }
 
   /**
-   * A submitted review is addressed to whoever asked for it.
+   * A submitted review is addressed to the requester and the assignee.
    */
-  public function testSubmittedReviewIsAddressedToTheRequester(): void {
-    $ticket = $this->ticket();
+  public function testSubmittedReviewIsAddressedToRequesterAndAssignee(): void {
+    $ticket = $this->ticket([$this->people['reviewer']->id()]);
     $this->setCurrentUser($this->people['owner']);
-    $ticket->set('reviewers', [$this->people['reviewer']->id()])->save();
+    $this->ready($ticket)->save();
     $this->setCurrentUser($this->people['reviewer']);
     $review = $this->draft($ticket);
     self::assertSame([], $this->rows($ticket, 'review_completed'), 'A draft is not a completed review.');
@@ -152,15 +165,37 @@ final class ReviewActivityTest extends KernelTestBase {
     $rows = $this->rows($ticket, 'review_completed');
     self::assertCount(1, $rows);
     self::assertSame((string) $review->id(), (string) $rows[0]->get('comment_id')->target_id);
-    self::assertSame($this->uids('owner'), $this->accounts($rows[0]));
+    self::assertSame($this->uids('owner', 'assignee'), $this->accounts($rows[0]));
     self::assertSame((int) $this->people['reviewer']->id(), (int) $rows[0]->get('actor')->target_id);
+  }
+
+  /**
+   * An assignee who asked for the review is addressed once.
+   */
+  public function testRequesterWhoIsAssigneeIsAddressedOnce(): void {
+    $ticket = $this->ticket([$this->people['reviewer']->id()]);
+    $this->setCurrentUser($this->people['assignee']);
+    $this->ready($ticket)->save();
+    $this->submitAs($ticket, 'reviewer');
+    self::assertSame($this->uids('assignee'), $this->accounts($this->rows($ticket, 'review_completed')[0]));
+  }
+
+  /**
+   * An assignee who reviews is not told about their own review.
+   */
+  public function testReviewerWhoIsAssigneeIsNotAddressed(): void {
+    $ticket = $this->ticket([$this->people['assignee']->id()]);
+    $this->setCurrentUser($this->people['owner']);
+    $this->ready($ticket)->save();
+    $this->submitAs($ticket, 'assignee');
+    self::assertSame($this->uids('owner'), $this->accounts($this->rows($ticket, 'review_completed')[0]));
   }
 
   /**
    * Without a request anybody made, the assignee is the one to tell.
    */
   public function testWithoutRequesterTheAssigneeIsAddressed(): void {
-    // The anonymous system context names the reviewer.
+    // Never ready to test, so no request names the reviewer.
     $ticket = $this->ticket([$this->people['reviewer']->id()]);
     $this->setCurrentUser($this->people['reviewer']);
     $review = $this->draft($ticket);
@@ -174,9 +209,9 @@ final class ReviewActivityTest extends KernelTestBase {
    * The feed names the requested reviewers and links the submitted review.
    */
   public function testTheFeedNamesReviewersAndLinksTheReview(): void {
-    $ticket = $this->ticket();
+    $ticket = $this->ticket([$this->people['reviewer']->id(), $this->people['second']->id()]);
     $this->setCurrentUser($this->people['owner']);
-    $ticket->set('reviewers', [$this->people['reviewer']->id(), $this->people['second']->id()])->save();
+    $this->ready($ticket)->save();
     $this->setCurrentUser($this->people['reviewer']);
     $review = $this->draft($ticket);
     $this->applyReviewTransition($review, 'submit');
@@ -196,7 +231,7 @@ final class ReviewActivityTest extends KernelTestBase {
    * The addressed accounts are visible only to a reader who may view each.
    */
   public function testTheAccountsFieldFollowsAccountAccess(): void {
-    $ticket = $this->ticket([$this->people['reviewer']->id()]);
+    $ticket = $this->ticket([$this->people['reviewer']->id()], TRUE);
     $row = $this->rows($ticket, 'review_requested')[0];
     $stranger = $this->createUser([], 'stranger');
     self::assertInstanceOf(UserInterface::class, $stranger);
@@ -205,12 +240,24 @@ final class ReviewActivityTest extends KernelTestBase {
   }
 
   /**
+   * Submits a review written by the named person.
+   */
+  private function submitAs(BbTicketInterface $ticket, string $name): void {
+    $this->setCurrentUser($this->people[$name]);
+    $review = $this->draft($ticket);
+    $this->applyReviewTransition($review, 'submit');
+    $review->save();
+  }
+
+  /**
    * A ticket owned by owner and assigned to assignee.
    *
    * @param list<int|string|null> $reviewers
    *   Reviewers named on create.
+   * @param bool $ready
+   *   Whether it is created ready to test.
    */
-  private function ticket(array $reviewers = []): BbTicketInterface {
+  private function ticket(array $reviewers = [], bool $ready = FALSE): BbTicketInterface {
     $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
       'title' => 'review-activity',
       'workflow' => 'bb_work',
@@ -221,7 +268,18 @@ final class ReviewActivityTest extends KernelTestBase {
       'reviewers' => $reviewers,
     ]);
     self::assertInstanceOf(BbTicketInterface::class, $ticket);
+    if ($ready) {
+      $this->ready($ticket);
+    }
     $ticket->save();
+    return $ticket;
+  }
+
+  /**
+   * Labels the unsaved ticket ready to test.
+   */
+  private function ready(BbTicketInterface $ticket): BbTicketInterface {
+    self::assertTrue($this->container->get(ReadyToTestLabel::class)->add($ticket));
     return $ticket;
   }
 

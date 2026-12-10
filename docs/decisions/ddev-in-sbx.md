@@ -105,16 +105,18 @@ With DDEV inside the sandbox, these have no job left once the follow-up ships:
 
 | Item | Paths |
 |---|---|
-| `provision_up` / `provision_exec` runner tools | `bakers-cli/conductor/src/plugins/tools.ts:117,167`, `bakers-cli/conductor/src/config.ts`, `bakers-cli/conductor/src/types.ts`, `bakers-cli/core/schema/project.schema.json`, `bakers-cli/core/src/config-types.generated.ts`, `.bakers/provision.sh`, `.bakers/project.config.js:41`, `.bakers/scripts/designbook-cli.sh` |
 | `runtime.read_only` protected paths | `.bakers/project.config.js:92`, `bakers-cli/core/src/cli/config-protected-paths.ts:58` |
 | Host commands start in a protected path | `bakers-cli/conductor/src/plugins/host-commands.ts`, `bakers-cli/core/src/core/host-commands.ts` |
 | `.ddev/docker-compose.protection.yaml` | the file; `tests/contract/ddev-provision.sh:365`, `bakers-cli/addons/ddev/tests/protection-runtime.test.ts` |
 | Host `.git` stub of the run clone | `bakers-cli/core/src/core/run-clone.ts:24`, `bakers-cli/core/src/core/isolated-git.ts` |
 | Shared `ddev-global-cache` | `.bakers/scripts/setup-test-project.sh:412`, `tests/contract/test-project-guard.sh` |
 
-The tests named beside them (`bakers-cli/conductor/tests/plugins/tools.test.ts`,
-`host-commands.test.ts`, `bakers-cli/core/tests/run-clone.test.ts`, the `tests/skill-eval` setup
-fixtures) go with them.
+The tests named beside them (`host-commands.test.ts`, `bakers-cli/core/tests/run-clone.test.ts`,
+the `tests/skill-eval` setup fixtures) go with them.
+
+`provision_up` and `provision_exec` stay: they are the stable interface under every runtime and,
+as [command tools](/provision/tools-and-integrations#where-tools-run), run inside the sandbox
+under `runtime-sbx`, like the lifecycle hooks and the DDEV addon's tools.
 
 ## Reopened decisions
 

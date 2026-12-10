@@ -62,19 +62,26 @@ final class AddonReadModel {
     $message = $this->repository->latestMessageFor($ticket, $addon, $account);
     $key = $message === NULL ? NULL : substr($message->messageId(), strlen($addon->name()) + 1);
     $messageLabel = (string) ($definition['messages'][$key]['label'] ?? $key);
+    $slots = AddonSlots::declared($definition);
     return [
       'id' => (string) $addon->uuid(),
       'name' => $addon->name(),
       'version' => $addon->version(),
       'contract' => $addon->contract(),
       'label' => $addon->label(),
+      'slots' => array_map(
+        static fn (string $slot, int $weight): array => ['slot' => $slot, 'weight' => $weight],
+        array_keys($slots),
+        $slots,
+      ),
       'messages' => $messages,
       'latest' => $message === NULL ? NULL : [
         'id' => (string) $message->uuid(),
         'action' => $key,
         'label' => $messageLabel,
         'status' => $message->status(),
-        'result' => $message->result(),
+        // Markdown only: `access` is for the link route's redirect alone.
+        'result' => $message->result() === NULL ? NULL : array_intersect_key($message->result(), ['markdown' => TRUE]),
         'changed' => (int) $message->get('changed')->value,
         'created' => (int) $message->get('created')->value,
       ],

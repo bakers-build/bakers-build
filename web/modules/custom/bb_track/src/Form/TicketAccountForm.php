@@ -116,6 +116,23 @@ final class TicketAccountForm extends FormBase {
   }
 
   /**
+   * The collapsed Billing group's summary: "account · source", or empty.
+   */
+  public static function summary(
+    BbTicketInterface $ticket,
+    WorkAssignments $assignments,
+    EntityStorageInterface $ticket_storage,
+  ): string {
+    [$account, $source] = $assignments->resolution(
+      (int) $ticket->get('project_id')->target_id,
+      (int) $ticket->id(),
+    );
+    return $account instanceof Account
+      ? $account->label() . ' · ' . self::origin($ticket, $source, $ticket_storage)
+      : '';
+  }
+
+  /**
    * The origin badge: linked, from an ancestor, or the project default.
    */
   private static function origin(

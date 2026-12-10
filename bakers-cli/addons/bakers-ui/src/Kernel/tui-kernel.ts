@@ -1,4 +1,9 @@
-import { CliRenderEvents, type KeyEvent, type MouseEvent } from '@opentui/core';
+import {
+  CliRenderEvents,
+  type KeyEvent,
+  type MouseEvent,
+  type PasteEvent,
+} from '@opentui/core';
 import {
   type TabLocation,
   tabsOfLocation,
@@ -36,7 +41,7 @@ import {
 } from './chrome.js';
 import { clipboardWriter } from './clipboard.js';
 import { guardContribution } from './contribution-guard.js';
-import { keyEventToKeys } from './key-input.js';
+import { keyEventToKeys, pasteLine } from './key-input.js';
 import {
   laidOutTop,
   mountTree,
@@ -448,6 +453,7 @@ export async function runTicketTui(
     active()?.leave();
     runtime.store.clear();
     renderer?.keyInput.off('keypress', onKeypress);
+    renderer?.keyInput.off('paste', onPaste);
     renderer?.off(CliRenderEvents.RESIZE, draw);
     if (renderer) renderer.root.onMouse = undefined;
     if (renderer && shell) {
@@ -628,6 +634,25 @@ export async function runTicketTui(
   };
 
   /**
+   * BAKERS-547 — a bracketed paste arrives as ONE `paste` event, never as
+   * keypresses. It goes to the active screen as text and never through
+   * `handleKey`, so a pasted `q` cannot quit and pasted letters fire no
+   * shortcut; a screen with no open field ignores it. Same `try/catch` as
+   * `onKeypress`, for the same swallowed-throw reason.
+   */
+  const onPaste = (event: PasteEvent): void => {
+    if (closing) return;
+    try {
+      const text = pasteLine(event.bytes);
+      if (text !== '') active()?.handlePaste?.(text, context());
+    } catch (error) {
+      process.stderr.write(
+        `bakers ui: paste handler threw: ${String(error)}\n`,
+      );
+    }
+  };
+
+  /**
    * BB-326 — the mouse, as OpenTUI already parsed it. BB-340 Task 11 — and
    * routed to the renderable it lands on.
    *
@@ -655,6 +680,7 @@ export async function runTicketTui(
   };
 
   renderer.keyInput.on('keypress', onKeypress);
+  renderer.keyInput.on('paste', onPaste);
   // Mouse events bubble up the parent chain, so the ROOT is the one listener
   // that sees every click regardless of which row it landed on.
   renderer.root.onMouse = onMouse;

@@ -73,7 +73,7 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
   Scenario: Activities list only the claims of this conductor's runs a reader may inspect
     Given I am logged in as the account "north-contributor"
     When I visit the fixture conductor "conductor.properties"
-    Then the Activities list "APIH-1 started work in plan"
+    Then the Activities list "APIH-1 started work in Plan"
     Given I am logged in as the account "fixture-conductor-owner"
     When I visit the fixture conductor "conductor.properties"
     Then the Activities say "No activity yet."

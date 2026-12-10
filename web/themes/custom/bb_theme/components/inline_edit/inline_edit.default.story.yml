@@ -1,0 +1,9 @@
+component: bb_theme:inline_edit
+name: Default
+props:
+  label: Estimate
+  name: estimate
+  type: duration
+  value: 4h
+  display_value: 4 h
+  placeholder: e.g. 2h 30m

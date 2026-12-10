@@ -20,7 +20,8 @@ description: >-
   `rows` slot — a group with a promising label and no rows is worse than an
   absent one. PHONE TOUCH DELTA (AC-15): below md, each row title link is at
   least the `touch` height (44px), its text centred vertically; md and up are
-  unchanged.
+  unchanged. BAKERS-520: the label is a sentence-case inspector heading, and
+  links are underlined ink text without a leading icon, stacked 8px apart.
 provider: bb_theme
 props:
   type: object
@@ -28,7 +29,7 @@ props:
     label:
       type: string
       title: Label
-      description: Small uppercase eyebrow header rendered above the rows.
+      description: Sentence-case heading rendered above the rows.
     description:
       type: string
       title: Description
@@ -44,8 +45,8 @@ props:
       title: Links
       description: >-
         One row per link, dispatched on `kind`: the report row (title, counts,
-        duration) for `report`, the plain row (icon, title) otherwise. Ignored
-        when the `rows` slot is filled.
+        duration) for `report`, the plain row (title) otherwise. Ignored when
+        the `rows` slot is filled.
       items:
         type: object
         properties:
