@@ -19,5 +19,18 @@ Feature: Parent and Blocked by are edited inline within the ticket's project
     When I select inline "Blocked by" option "BB-110 · Ship data-model schema for bb_ticket bundle"
     Then the inline "Blocked by" save succeeds without navigation
     When I reload the page
-    Then the inline "Parent" selection is "BB-100"
+    Then the inline "Parent" selection includes "BB-100"
     And the inline "Blocked by" selection includes "BB-110"
+
+  Scenario: Parent and Blocked by link to their tickets
+    When I select inline "Parent" option "BB-100 · Designbook coverage for core bakers.build entities"
+    Then the inline "Parent" save succeeds without navigation
+    When I select inline "Blocked by" option "BB-110 · Ship data-model schema for bb_ticket bundle"
+    Then the inline "Blocked by" save succeeds without navigation
+    When I close the inline "Blocked by" panel
+    Then the inline "Parent" chip "BB-100" links to its ticket
+    And the inline "Blocked by" chip "BB-110" links to its ticket
+    When I remove the inline "Blocked by" chip "BB-110"
+    Then the inline "Blocked by" chips are ""
+    When I follow the inline "Parent" chip "BB-100"
+    Then the ticket headline ends with "Designbook coverage for core bakers.build entities"

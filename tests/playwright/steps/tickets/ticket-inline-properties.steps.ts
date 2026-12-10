@@ -415,7 +415,7 @@ Then('the inline {string} chips are {string}', async ({ page }, label: string, c
     const expected = chips === '' ? [] : chips.split(', ').map(name => name.trim()).sort();
     await expect.poll(async () =>
         // The chip's label carries the name; a person chip also shows an avatar.
-        (await control.locator('[data-option-picker-chip] > span[title]').evaluateAll(labels => labels.map(label => label.getAttribute('title') ?? '')))
+        (await control.locator('[data-option-picker-chip] > [title]').evaluateAll(labels => labels.map(label => label.getAttribute('title') ?? '')))
             .map(text => text.trim())
             .filter(Boolean)
             .sort(),
@@ -687,4 +687,21 @@ Given('the disposable ticket has the estimate {int} seconds and the origin {stri
 
 Then('the Properties offer no picker', async ({ page }) => {
     await expect(propertyForm(page).locator('[data-option-picker-name]')).toHaveCount(0);
+});
+
+// A picked ticket's chip carries its page link beside the trigger, not inside it.
+const chipLink = (page: Page, label: string, identifier: string) =>
+    picker(page, label).locator('[data-option-picker-chip]').getByRole('link', { name: identifier, exact: true });
+
+Then('the inline {string} chip {string} links to its ticket', async ({ page }, label: string, identifier: string) => {
+    await reveal(page, label);
+    await expect(chipLink(page, label, identifier)).toHaveAttribute('href', new RegExp(`/ticket/${identifier.toLowerCase()}$`));
+});
+
+When('I follow the inline {string} chip {string}', async ({ page }, label: string, identifier: string) => {
+    await reveal(page, label);
+    const link = chipLink(page, label, identifier);
+    const href = await link.getAttribute('href');
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
 });

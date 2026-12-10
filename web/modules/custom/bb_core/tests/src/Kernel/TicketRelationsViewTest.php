@@ -177,6 +177,17 @@ final class TicketRelationsViewTest extends KernelTestBase {
   }
 
   /**
+   * Each sub-ticket links to its own page.
+   */
+  public function testSubTicketRowsLinkTheirTickets(): void {
+    $this->installTicketNavigationViews();
+    $this->container->get('router.builder')->rebuild();
+    $child = $this->ticket(['parent_id' => $this->ticket->id()]);
+
+    self::assertStringContainsString('href="' . $child->toUrl()->toString() . '"', $this->renderDisplay('sub_tickets'));
+  }
+
+  /**
    * Deployments are labelled and show their environments.
    */
   public function testDeploymentsShowTheirEnvironments(): void {
