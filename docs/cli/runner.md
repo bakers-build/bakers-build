@@ -63,10 +63,12 @@ A start on a machine where an enabled agent cannot start its sandbox prints `war
 
 A running runner restarts itself when a file it loaded changes: `project.config.js` (or its variant), `~/.bakers/machine.config.js`, `~/.bakers/.bakers.env`, and the build directory of each configured addon (`pnpm build` counts). After 2 quiet seconds it checks the config with `bakers runner start --dry-run`. A `.bakers.env` change alone skips the check, or waits for a pending [upgrade](#restart-after-an-upgrade). A file changed during start-up or restart counts, unless copied with an older time stamp; an addon build does not.
 
-- the check passes: the log shows `config check passed; restarting runner`. It waits, claiming nothing, until no run is active (`restart pending`). Then it drains its queue, stops its tools as on `SIGTERM`, writes no `offline`, and replaces itself in place: same pid and log.
+- the check passes: the log shows `config check passed; restarting runner`. It restarts right away, also while runs are active: it drains its queue, stops its tools as on `SIGTERM`, writes no `offline`, and replaces itself in place: same pid and log. Claiming pauses only until the restarted runner is up.
 - the check fails: the log shows `config check failed; keeping the running runner` with the error, and the next change checks again.
 
 While the daemon runs it exits 75 for the daemon to restart.
+
+Active runs keep their tools across the restart. They reach the runner through its tool gateway, a small process per runner that holds their tool port (`127.0.0.1` and any runtime addresses) and forwards to the runner over `~/.bakers/conductors/<id>.sock`. A call made while the runner restarts waits up to 120 seconds for it. A call the runner had already received when it restarted is not sent again: the agent gets the tool error `runner restarted during this call; call it again`.
 
 Set `restart_on_change: false` in `project.config.js` to switch it off. It needs Node 22.15 or later (`process.execve`); on an older Node the runner logs one warning and does not watch. Rebuilding addons from source is not part of it.
 
@@ -88,6 +90,8 @@ A failed step is logged as `config upgrade failed` or `config check failed` with
 
 `stop` sends `SIGTERM` to the pid recorded on the control plane once verified as this host and user's runner (Linux and macOS only); the exiting runner writes its own `offline` status. `--now` sends `SIGKILL`; a killed process writes nothing, so the status follows at lease expiry. A runner on another machine cannot be stopped. Another record naming the same checkout is reported and left untouched.
 
+The [tool gateway](#restart-on-change) outlives a stop and ends itself after 10 minutes without a runner; a start within that time reuses it, so runs keep their tools.
+
 ### autostart
 
 Owner: tick **Autostart** on the runner's **Settings** tab, or press `e` in `bakers ui`. [Daemon](/addons/daemon) starts flagged ones.
@@ -104,7 +108,7 @@ Liveness is derived, and uses the same three words as the cockpit and the contro
 
 ### tools
 
-`tools` is the shell route to the runner's [addon tools](/addons/build/tools) for agents that load no MCP server for them; inside a run, [`bakers tools`](/cli/tools) takes the same route. It needs no project config or connection: it reads `BAKERS_CONDUCTOR_URL` and `BAKERS_CONDUCTOR_TOKEN` from the run environment.
+`tools` is the shell route to the runner's [addon tools](/addons/build/tools) for agents that load no MCP server for them; inside a run, [`bakers tools`](/cli/tools) takes the same route. It needs no project config or connection: it reads `BAKERS_CONDUCTOR_URL` and `BAKERS_CONDUCTOR_TOKEN` from the run environment. Each call opens a new connection, so it still works for a run whose agent dropped its MCP server, for example after the tool gateway had to start anew.
 
 - `bakers runner tools` lists `name<TAB>description`.
 - `bakers runner tools <name> --schema` prints the tool's input schema.

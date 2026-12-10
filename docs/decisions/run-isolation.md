@@ -52,7 +52,7 @@ Design, as the prototype implements it:
   inside the herdr pane. herdr writes `KEY=value docker run …` into its 0600 launch file, so secrets
   stay out of argv: the decorator passes them as `-e KEY` and Docker takes the values from its own
   environment.
-- The runner tool server listens on `127.0.0.1` (`conductor/src/core/tool-server.ts`). With
+- The runner tool gateway listens on `127.0.0.1` (`conductor/src/core/tool-gateway.ts`). With
   `--network host`, the `bakers` MCP server in Claude's `--mcp-config` keeps its URL. `bakers_*`,
   `ddev_*`, `provision_up` and `ports_*` run in the runner on the host, so DDEV is reached only
   through those tools and never through a Docker socket in the run.
