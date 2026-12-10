@@ -44,9 +44,11 @@ export interface MessageDefinition {
   input?: MessageInput;
 }
 
-/** What every handler returns: one Markdown answer, nothing else. */
+/** What every handler returns: one Markdown answer; `access` is never rendered. */
 export interface MessageResult {
   markdown: string;
+  /** Basic auth for the answer's link; only the server's link route reads it. */
+  access?: { user: string; password: string };
 }
 
 export type Validation = { ok: true } | { ok: false; errors: string[] };

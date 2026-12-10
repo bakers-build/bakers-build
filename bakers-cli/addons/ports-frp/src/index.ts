@@ -15,6 +15,7 @@ import {
 import {
   type FrpDeps,
   type FrpReconcileConfig,
+  previewPassword,
   reconcileFrp,
 } from './reconcile.js';
 
@@ -50,6 +51,7 @@ const nodeFrpDeps: FrpDeps = {
       socket.once('timeout', () => done(false));
       socket.once('error', () => done(false));
     }),
+  randomSecret: previewPassword,
 };
 
 /** Allowlisted provider state for this transport: only the generation
@@ -97,6 +99,7 @@ export default async function createTransport(
     adminBase: `http://127.0.0.1:${cfg.adminPort}`,
     adminUser: cfg.adminUser,
     adminPassword: cfg.adminPassword,
+    publicKeys: cfg.publicKeys,
   };
 
   return {

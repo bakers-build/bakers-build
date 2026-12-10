@@ -129,6 +129,20 @@ final class LinkEntryPointTest extends KernelTestBase {
   }
 
   /**
+   * Access credentials go into the redirect's userinfo, URL-encoded.
+   */
+  public function testAccessCredentialsGoIntoTheRedirect(): void {
+    $this->answerWith('done', '[Log in to the preview](<https://preview.example.test/user/reset/1?x=1#top>)', [
+      'user' => 'preview',
+      'password' => 'p@ss:w/rd',
+    ]);
+    $response = $this->open('login', ['user' => 'north-lead']);
+
+    self::assertInstanceOf(TrustedRedirectResponse::class, $response);
+    self::assertSame('https://preview:p%40ss%3Aw%2Frd@preview.example.test/user/reset/1?x=1#top', $response->getTargetUrl());
+  }
+
+  /**
    * An angle-bracketed target keeps a ")" and the label may hold brackets.
    */
   public function testAngleBracketTargetWithParenthesisAndEscapedLabel(): void {
@@ -177,9 +191,17 @@ final class LinkEntryPointTest extends KernelTestBase {
 
   /**
    * Makes the waiter answer the sent message as the runner owner, at once.
+   *
+   * @param string $status
+   *   The answer status.
+   * @param string $markdown
+   *   The answer markdown.
+   * @param array<string, string>|null $access
+   *   Access credentials of the answer, if any.
    */
-  private function answerWith(string $status, string $markdown): void {
-    $answer = fn (BbInboxMessageInterface $message) => self::assertSame([], $this->writeResult($message, $status, ['markdown' => $markdown]));
+  private function answerWith(string $status, string $markdown, ?array $access = NULL): void {
+    $result = ['markdown' => $markdown] + ($access === NULL ? [] : ['access' => $access]);
+    $answer = fn (BbInboxMessageInterface $message) => self::assertSame([], $this->writeResult($message, $status, $result));
     $this->container->set('bb_inbox.waiter', new class($this->container->get('entity_type.manager'), $answer) extends InboxWaiter {
 
       /**
