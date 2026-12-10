@@ -270,14 +270,7 @@ id: bb_ticket.bb_ticket.attention_item
 targetEntityType: bb_ticket
 bundle: bb_ticket
 mode: attention_item
-content:
-  state:
-    type: bb_state_label
-    label: above
-    settings: {  }
-    third_party_settings: {  }
-    weight: 5
-    region: content
+content: {  }
 hidden:
   assignee_color: true
   assignee_initials: true
@@ -309,6 +302,7 @@ hidden:
   search_api_excerpt: true
   since_label: true
   stall_reason: true
+  state: true
   state_flow: true
   sub_tickets: true
   target_branch: true

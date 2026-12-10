@@ -261,20 +261,12 @@ id: bb_run.bb_run.list_item
 targetEntityType: bb_run
 bundle: bb_run
 mode: list_item
-content:
-  duration_s:
-    type: number_integer
-    label: inline
-    weight: 21
-    region: content
-    settings:
-      thousand_separator: ''
-      prefix_suffix: true
-    third_party_settings: {  }
+content: {  }
 hidden:
   active_s: true
   agent_turns: true
   duration: true
+  duration_s: true
   error_log: true
   error_log_file: true
   harness: true

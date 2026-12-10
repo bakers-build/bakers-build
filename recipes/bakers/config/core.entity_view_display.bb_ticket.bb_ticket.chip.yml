@@ -81,15 +81,7 @@ id: bb_ticket.bb_ticket.chip
 targetEntityType: bb_ticket
 bundle: bb_ticket
 mode: chip
-content:
-  environments:
-    type: entity_reference_label
-    label: above
-    settings:
-      link: true
-    third_party_settings: {  }
-    weight: 15
-    region: content
+content: {  }
 hidden:
   assignee_color: true
   assignee_initials: true
@@ -104,6 +96,7 @@ hidden:
   edit_url: true
   effective_env_vars: true
   env_vars: true
+  environments: true
   frozen: true
   frozen_at: true
   links: true

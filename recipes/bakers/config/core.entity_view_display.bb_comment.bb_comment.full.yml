@@ -139,27 +139,14 @@ id: bb_comment.bb_comment.full
 targetEntityType: bb_comment
 bundle: bb_comment
 mode: full
-content:
-  body:
-    type: text_default
-    label: hidden
-    settings: {  }
-    third_party_settings: {  }
-    weight: 3
-    region: content
-  created:
-    type: bb_time
-    label: inline
-    settings:
-      date_only: false
-    third_party_settings: {  }
-    weight: 2
-    region: content
+content: {  }
 hidden:
   author: true
   author_color: true
   author_initials: true
   author_name: true
+  body: true
+  created: true
   decided_at: true
   decided_by: true
   review_state: true

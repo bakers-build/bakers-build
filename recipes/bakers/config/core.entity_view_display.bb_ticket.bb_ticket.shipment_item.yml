@@ -236,22 +236,7 @@ id: bb_ticket.bb_ticket.shipment_item
 targetEntityType: bb_ticket
 bundle: bb_ticket
 mode: shipment_item
-content:
-  environments:
-    type: entity_reference_label
-    label: above
-    settings:
-      link: true
-    third_party_settings: {  }
-    weight: 15
-    region: content
-  state:
-    type: bb_state_label
-    label: above
-    settings: {  }
-    third_party_settings: {  }
-    weight: 5
-    region: content
+content: {  }
 hidden:
   assignee_color: true
   assignee_initials: true
@@ -266,6 +251,7 @@ hidden:
   edit_url: true
   effective_env_vars: true
   env_vars: true
+  environments: true
   frozen: true
   frozen_at: true
   links: true
@@ -282,6 +268,7 @@ hidden:
   search_api_excerpt: true
   since_label: true
   stall_reason: true
+  state: true
   state_flow: true
   sub_tickets: true
   target_branch: true
