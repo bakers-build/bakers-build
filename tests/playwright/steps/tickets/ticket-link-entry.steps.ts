@@ -59,7 +59,7 @@ function createTicket(page: Page, status: 'online' | 'offline'): void {
     'if (!$p) { print "NO_PROJECT"; return; }',
     '$seeded = current($etm->getStorage("bb_conductor")->loadByProperties(["project_id" => $p->id()]));',
     'if (!$seeded) { print "NO_CONDUCTOR"; return; }',
-    `$c = $seeded->createDuplicate(); $c->set("conductor_id", "${conductor}")->set("status", "${status}")->save();`,
+    `$c = $seeded->createDuplicate(); $c->set("conductor_id", "${conductor}")->set("label", "${conductor}")->set("status", "${status}")->save();`,
     `$t = $etm->getStorage("bb_ticket")->create(["project_id" => $p->id(), "title" => "Link entry ${Date.now()}", "workflow" => "bb_work", "state" => "working", "conductor_id" => $c->id()]);`,
     '$t->save();',
     '$ws = $p->getGroup()?->getWorkspace();',
