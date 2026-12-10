@@ -21,6 +21,7 @@ import {
 } from '@bakers-build/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { type SbxDeps, sbxRuntime } from '../src/backend.js';
+import { DDEV_PROXY_SCRIPT } from '../src/ddev-proxy.js';
 
 const TOKEN = 'run-token-0123456789';
 const git = (cwd: string, ...args: string[]) =>
@@ -41,6 +42,7 @@ let failCreate: boolean;
 let failCleanup: boolean;
 let noNode: boolean;
 let failSetCustom: boolean;
+let failOn: ((args: string[]) => boolean) | undefined;
 let warnings: unknown[][];
 
 beforeEach(() => {
@@ -72,6 +74,7 @@ beforeEach(() => {
   failCleanup = false;
   noNode = false;
   failSetCustom = false;
+  failOn = undefined;
   warnings = [];
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -81,6 +84,7 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   if (file === 'git') return { stdout: `${daemon}\n` };
   if (args[0] === 'ls') return { stdout: [...sandboxes].join('\n') };
   if (args[0] === 'version') return { stdout: 'sbx version v0.51.0\n' };
+  if (failOn?.(args)) throw new Error(`sbx ${args[0]} failed: exit status 1`);
   if (failSetCustom && args[1] === 'set-custom')
     throw new Error('sbx secret failed: experimental feature disabled');
   if (noNode && args.at(-1) === 'command -v node')
@@ -856,4 +860,33 @@ it('hands a codex key as the openai service secret', async () => {
     ['secret', 'set', '--force', '--sandbox', name, 'openai'],
     'sk-codex',
   ]);
+});
+
+it('holds the ticket when the DDEV proxy setup fails in the sandbox', async () => {
+  failOn = (args) => args[0] === 'exec' && args.includes(DDEV_PROXY_SCRIPT);
+  const err = await start(runtime({ secrets }), 'run-1').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain('DDEV');
+  expectNoValue();
+});
+
+it('holds the ticket when sbx refuses the model service secret', async () => {
+  failOn = (args) => args[0] === 'secret' && args.at(-1) === 'anthropic';
+  const err = await start(runtime(), 'run-1', 'claude', withApiKey).catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain('anthropic');
+  expect((err as Error).message).not.toContain(apiKey);
+});
+
+it('warns, naming the sandbox, when the stale anthropic secret cannot be removed', async () => {
+  failOn = (args) => args[1] === 'rm' && args.at(-1) === 'anthropic';
+  const { wrapped } = await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  expect(wrapped.env.CLAUDE_CODE_OAUTH_TOKEN).toBe('oauth-secret');
+  expect(JSON.stringify(warnings)).toContain(name);
+  expect(JSON.stringify(warnings)).toContain('anthropic');
 });

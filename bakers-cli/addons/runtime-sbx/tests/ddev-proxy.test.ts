@@ -103,3 +103,11 @@ it('leaves egress direct, with a warning, when the sandbox has no proxy', () => 
   expect(config()).toContain('  - "TOKEN=bakers-sbx-TOKEN"\n');
   expect(config()).not.toContain('PROXY');
 });
+
+it('still configures DDEV when mkcert cannot name its CA root', () => {
+  const bin = join(home, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'mkcert'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  run({ PATH: `${bin}:${process.env.PATH}` });
+  expect(config()).toContain('  - "TOKEN=bakers-sbx-TOKEN"\n');
+});

@@ -59,7 +59,6 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 
 ## Limits
 
-
 - A first `ddev start` takes about 6 minutes.
 - A sandbox keeps 4.5–5.4 GiB after a Drupal setup: about 10 tickets fit a 60 GiB host.
 - `bakers ports up` cannot see its services; publish them with `sbx ports <sandbox> --publish 443`.

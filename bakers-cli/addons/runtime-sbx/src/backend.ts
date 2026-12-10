@@ -92,7 +92,7 @@ const WORKLOADS: Record<
  * Model API keys the sbx proxy sets as a built-in service secret; the sandbox gets DUMMY_KEY.
  * A subscription token (CLAUDE_CODE_OAUTH_TOKEN) is the exception: the proxy strips it
  * (docs/decisions/ddev-in-sbx.md, AC3), so it stays in the exec env.
- * unverified (sbx 0.51): `secret set --sandbox <name> <service>` with the value on stdin.
+ * unverified live (sbx 0.51, flags per --help): an agent authenticating through the service secret.
  */
 const SERVICES: Record<string, string> = {
   ANTHROPIC_API_KEY: 'anthropic',
@@ -121,6 +121,15 @@ const approveDummyKey = (configDir: string, real: string) => {
 };
 /** How long a ticket whose sandbox could not be set up is held before it is claimed again. */
 const HOLD_MS = 5 * 60_000;
+/** Held, not reclaimed at once: an immediate retry fails the same way. */
+const held = (err: unknown, cause?: string) => {
+  const until = Date.now() + HOLD_MS;
+  const message = err instanceof Error ? err.message : String(err);
+  return new DispatchBlocked(
+    `${cause ? `runtime-sbx: ${cause}: ` : ''}${message}`,
+    () => Date.now() >= until,
+  );
+};
 /** Host values that mean nothing inside the sandbox; the sbx client on the host needs its own. */
 const HOST_ONLY = (key: string) =>
   key === 'PATH' ||
@@ -392,23 +401,14 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         await synced;
       } catch (err) {
         synced = undefined; // the claim after the hold syncs again
-        const until = Date.now() + HOLD_MS;
-        throw new DispatchBlocked(
-          err instanceof Error ? err.message : String(err),
-          () => Date.now() >= until,
-        );
+        throw held(err);
       }
       if (!ready.has(name))
         ready.set(
           name,
           ensureSandbox(name, launch, agent.workload).catch((err) => {
             ready.delete(name);
-            // Held, not reclaimed at once: an immediate retry fails the same way.
-            const until = Date.now() + HOLD_MS;
-            throw new DispatchBlocked(
-              err instanceof Error ? err.message : String(err),
-              () => Date.now() >= until,
-            );
+            throw held(err);
           }),
         );
       const state = await ready.get(name);
@@ -455,7 +455,9 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           DDEV_PROXY_SCRIPT,
           'sh',
           ...ddevProxyArgs(secretNames),
-        ]);
+        ]).catch((err) => {
+          throw held(err, `the DDEV proxy setup in sandbox ${name} failed`);
+        });
       const token = launch.env.BAKERS_CONDUCTOR_TOKEN;
       if (tools && token) {
         const server = serverOf(launch.run.uuid);
@@ -487,7 +489,12 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         await sbx(
           ['secret', 'set', '--force', '--sandbox', name, service],
           value,
-        );
+        ).catch((err) => {
+          throw held(
+            err,
+            `sbx secret set ${service} for sandbox ${name} failed`,
+          );
+        });
         if (k === 'ANTHROPIC_API_KEY')
           approveDummyKey(
             env.CLAUDE_CONFIG_DIR ?? join(home, '.claude'),
@@ -504,7 +511,12 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           '--sandbox',
           name,
           'anthropic',
-        ]).catch(() => {});
+        ]).catch((err: unknown) =>
+          deps.logger.warn(
+            { sandbox: name, err: String(err) },
+            `runtime-sbx: could not remove the anthropic secret of sandbox ${name}; a stale API key there makes the proxy replace the subscription token`,
+          ),
+        );
       // Last: a real value handed out from an env file never reaches the sandbox.
       for (const k of secretNames) env[k] = placeholderOf(k);
       // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.

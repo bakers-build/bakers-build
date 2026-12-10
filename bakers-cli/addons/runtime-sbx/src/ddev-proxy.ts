@@ -22,7 +22,7 @@ for f in /etc/ssl/certs/ca-certificates.crt "\${SSL_CERT_FILE:-}"; do
 done
 # mkcert's root keeps the web container trusting the *.ddev.site certificates.
 if command -v mkcert >/dev/null 2>&1; then
-  r="$(mkcert -CAROOT)/rootCA.pem"
+  r="$(mkcert -CAROOT 2>/dev/null || true)/rootCA.pem"
   if [ -r "$r" ]; then cat "$r" >> "$d/ca-bundle.pem.new"; fi
 fi
 mv "$d/ca-bundle.pem.new" "$d/ca-bundle.pem"

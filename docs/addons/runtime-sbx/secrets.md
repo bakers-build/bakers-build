@@ -61,7 +61,8 @@ agent [env file](/configuration/env-files).
   `chrome`, `selenium-*`, `mailpit`, `varnish`) direct; HTTP to another service or a custom
   `project_tld` goes through the proxy.
 - Each sandbox's DDEV picks the setup up only at its next `ddev start` or `ddev restart`.
+- The runner syncs the sbx store at its first sbx run, not at its start. Removing the addon
+  leaves its entries: remove each with `sbx secret rm --placeholder bakers-sbx-NAME`.
 
-Unverified on sbx 0.51: `secret set-custom --placeholder`, `secret rm --placeholder`,
-`secret set --sandbox <name> <service>` as used here, and the DDEV proxy setup against a live
-registry.
+The flags used here are those of sbx 0.51's `--help`. Unverified on a live host: the DDEV proxy
+setup against a registry, and an agent authenticating through the `anthropic` service secret.
