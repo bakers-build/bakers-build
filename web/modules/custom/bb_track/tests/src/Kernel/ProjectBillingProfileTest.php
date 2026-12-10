@@ -96,7 +96,7 @@ final class ProjectBillingProfileTest extends WorkTimeTestBase {
   /**
    * A project created while a concurrent creation holds the lock waits for it.
    */
-  public function testProjectCreationWaitsForAConcurrentHolder(): void {
+  public function testProjectCreationWaitsForConcurrentHolder(): void {
     $other_group = $this->container->get('entity_type.manager')->getStorage('bb_group')->create([
       'name' => 'Other customer',
       'workspace_id' => $this->fixtureWorkspace()->id(),
@@ -130,7 +130,9 @@ final class ProjectBillingProfileTest extends WorkTimeTestBase {
         'type' => 'bb_project--bb_project',
         'attributes' => ['name' => 'Api blocked', 'key' => 'APIBLK'],
         'relationships' => [
-          'group_id' => ['data' => ['type' => 'bb_group--bb_group', 'id' => $this->project->get('group_id')->entity->uuid()]],
+          'group_id' => [
+            'data' => ['type' => 'bb_group--bb_group', 'id' => $this->project->get('group_id')->entity->uuid()],
+          ],
         ],
       ],
     ], JSON_THROW_ON_ERROR));
@@ -263,6 +265,9 @@ final class ProjectBillingProfileTest extends WorkTimeTestBase {
       [1 => ['pipe', 'w']],
       $pipes,
     );
+    if ($process === FALSE) {
+      self::fail('The lock holder process did not start.');
+    }
     self::assertSame('1', trim((string) fgets($pipes[1])));
     return static fn() => proc_close($process);
   }

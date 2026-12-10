@@ -14,7 +14,7 @@ final class RetryableFailure {
   /**
    * The first 503 in the throwable's chain, if any.
    */
-  public static function of(\Throwable $error): ?ServiceUnavailableHttpException {
+  public static function find(\Throwable $error): ?ServiceUnavailableHttpException {
     for (; $error !== NULL; $error = $error->getPrevious()) {
       if ($error instanceof ServiceUnavailableHttpException) {
         return $error;

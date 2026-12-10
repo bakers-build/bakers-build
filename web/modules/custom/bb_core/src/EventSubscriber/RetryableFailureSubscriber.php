@@ -21,7 +21,7 @@ final class RetryableFailureSubscriber implements EventSubscriberInterface {
    * Replaces the throwable with the retryable failure in its chain.
    */
   public function onException(ExceptionEvent $event): void {
-    $retryable = RetryableFailure::of($event->getThrowable());
+    $retryable = RetryableFailure::find($event->getThrowable());
     if ($retryable !== NULL) {
       $event->setThrowable($retryable);
     }

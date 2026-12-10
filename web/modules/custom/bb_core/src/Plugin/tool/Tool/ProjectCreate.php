@@ -204,7 +204,7 @@ final class ProjectCreate extends ToolBase {
       $project->save();
     }
     catch (EntityStorageException $error) {
-      $retryable = RetryableFailure::of($error) ?? throw $error;
+      $retryable = RetryableFailure::find($error) ?? throw $error;
       return ExecutableResult::failure(new TranslatableMarkup('@message', ['@message' => $retryable->getMessage()]), NULL, FailureCategory::Runtime);
     }
     $saved = $this->entities()->getStorage('bb_project')->loadUnchanged($project->id());

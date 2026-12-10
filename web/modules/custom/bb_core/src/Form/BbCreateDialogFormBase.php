@@ -195,7 +195,7 @@ abstract class BbCreateDialogFormBase extends ContentEntityForm {
       return parent::save($form, $form_state);
     }
     catch (EntityStorageException $error) {
-      $retryable = RetryableFailure::of($error) ?? throw $error;
+      $retryable = RetryableFailure::find($error) ?? throw $error;
       // The failed insert left an id on the rolled-back entity; a retry
       // must insert again.
       $this->entity = $this->entity->createDuplicate();
