@@ -55,7 +55,7 @@ it('gives the DDEV web container the placeholders, the sbx proxy and its CA', ()
     'HTTP_PROXY=http://gateway.docker.internal:3128',
     'HTTPS_PROXY=http://gateway.docker.internal:3128',
     'https_proxy=http://gateway.docker.internal:3128',
-    'NO_PROXY=localhost,127.0.0.1,::1,db,web,ddev-router,.ddev.site,host.docker.internal',
+    'NO_PROXY=localhost,127.0.0.1,::1,db,web,ddev-router,.ddev.site,host.docker.internal,solr,elasticsearch,opensearch,chrome,selenium-chrome,selenium-firefox,mailpit,varnish',
     `SSL_CERT_FILE=${ca}`,
     `NODE_EXTRA_CA_CERTS=${ca}`,
   ])

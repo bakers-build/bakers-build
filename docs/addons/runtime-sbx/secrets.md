@@ -32,7 +32,7 @@ export default ({ env }) => ({
 - **Hosts:** each listed host is allowed in every sandbox without repeating it in `allowHosts`.
 - **DDEV:** with `secrets` set, DDEV's global `web_environment` in the sandbox gets each
   placeholder, `HTTP(S)_PROXY` pointing at the sbx proxy, a `NO_PROXY` that keeps
-  `localhost`, `db`, `web`, `ddev-router` and `*.ddev.site` direct, and `SSL_CERT_FILE`,
+  DDEV-internal traffic direct, and `SSL_CERT_FILE`,
   `CURL_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS` and `REQUESTS_CA_BUNDLE` on a bundle of the system CAs,
   the proxy CA and mkcert's root, shipped through `homeadditions`. It takes effect at the next
   `ddev start` or `ddev restart`.
@@ -57,6 +57,9 @@ agent [env file](/configuration/env-files).
   credential stays on the host for a host-side tool, as `forge_push` does.
 - Secrets are global on the machine: every sandbox may use a placeholder, which is useless off its
   hosts. `sbx secret set-custom` is experimental in sbx 0.51.
+- `NO_PROXY` keeps DDEV's own and common add-on services (`solr`, `elasticsearch`, `opensearch`,
+  `chrome`, `selenium-*`, `mailpit`, `varnish`) direct; HTTP to another service or a custom
+  `project_tld` goes through the proxy.
 - Each sandbox's DDEV picks the setup up only at its next `ddev start` or `ddev restart`.
 
 Unverified on sbx 0.51: `secret set-custom --placeholder`, `secret rm --placeholder`,

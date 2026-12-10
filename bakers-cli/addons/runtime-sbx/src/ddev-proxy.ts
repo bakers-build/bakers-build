@@ -30,7 +30,7 @@ ca="/home/$(id -un)/.bakers-sbx/ca-bundle.pem"
 set -- "$@" "SSL_CERT_FILE=$ca" "CURL_CA_BUNDLE=$ca" "NODE_EXTRA_CA_CERTS=$ca" "REQUESTS_CA_BUNDLE=$ca"
 p="\${HTTPS_PROXY:-\${https_proxy:-}}"
 if [ -n "$p" ]; then
-  n=localhost,127.0.0.1,::1,db,web,ddev-router,.ddev.site,host.docker.internal
+  n=localhost,127.0.0.1,::1,db,web,ddev-router,.ddev.site,host.docker.internal,solr,elasticsearch,opensearch,chrome,selenium-chrome,selenium-firefox,mailpit,varnish
   set -- "$@" "HTTP_PROXY=$p" "HTTPS_PROXY=$p" "http_proxy=$p" "https_proxy=$p" "NO_PROXY=$n" "no_proxy=$n"
 else
   echo "runtime-sbx: the sandbox has no HTTPS_PROXY; DDEV keeps direct egress" >&2

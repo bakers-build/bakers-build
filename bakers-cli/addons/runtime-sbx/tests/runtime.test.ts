@@ -793,7 +793,13 @@ it('hands an API key to sbx as the anthropic service secret, never into the sand
   const first = await start(rt, 'run-1');
   const name = [...sandboxes][0] as string;
   // The agent approved the real key in the run home; the dummy must be approved instead.
-  const home = join(first.prepared?.homePath as string, '..', 'run-2');
+  // addon-claude's prepareRun keeps its state in CLAUDE_CONFIG_DIR, <run home>/.claude.
+  const home = join(
+    first.prepared?.homePath as string,
+    '..',
+    'run-2',
+    '.claude',
+  );
   mkdirSync(home, { recursive: true });
   writeFileSync(
     join(home, '.claude.json'),
@@ -803,7 +809,10 @@ it('hands an API key to sbx as the anthropic service secret, never into the sand
     }),
   );
   calls = [];
-  const { wrapped } = await start(rt, 'run-2', 'claude', withApiKey);
+  const { wrapped } = await start(rt, 'run-2', 'claude', {
+    ...withApiKey,
+    env: { CLAUDE_CONFIG_DIR: home },
+  });
   const set = sbx('secret').filter(
     (c) => c.args[1] === 'set' && !c.args[2]?.startsWith('mcp:'),
   );

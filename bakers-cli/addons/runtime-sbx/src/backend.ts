@@ -101,8 +101,8 @@ const SERVICES: Record<string, string> = {
 };
 const DUMMY_KEY = 'sk-bakers-sbx-proxy';
 /** Claude asks before using a custom API key it has not approved by its last 20 characters. */
-const approveDummyKey = (home: string, real: string) => {
-  const file = join(home, '.claude.json');
+const approveDummyKey = (configDir: string, real: string) => {
+  const file = join(configDir, '.claude.json');
   let state: { customApiKeyResponses?: { approved?: string[] } };
   try {
     state = JSON.parse(readFileSync(file, 'utf8'));
@@ -488,7 +488,11 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           ['secret', 'set', '--force', '--sandbox', name, service],
           value,
         );
-        if (k === 'ANTHROPIC_API_KEY') approveDummyKey(home, value);
+        if (k === 'ANTHROPIC_API_KEY')
+          approveDummyKey(
+            env.CLAUDE_CONFIG_DIR ?? join(home, '.claude'),
+            value,
+          );
         env[k] = DUMMY_KEY;
       }
       if (env.CLAUDE_CODE_OAUTH_TOKEN && !env.ANTHROPIC_API_KEY)
