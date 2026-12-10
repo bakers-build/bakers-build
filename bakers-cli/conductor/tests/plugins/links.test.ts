@@ -273,7 +273,9 @@ describe('linkTools', () => {
     const c = await ctx();
     const tools = await loadTools(
       linkTools(
-        { preview: { command: 'echo https://site.test/', description: 'Home' } },
+        {
+          preview: { command: 'echo https://site.test/', description: 'Home' },
+        },
         async () => ({
           url: 'https://t.example/',
           shared: true,
