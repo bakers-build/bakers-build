@@ -268,6 +268,23 @@ describe('linkTools', () => {
       tools.call('link', { key: 'nope' }, { worktreePath: c.worktreePath }),
     ).rejects.toThrow(/invalid arguments/);
   });
+
+  it('answers the shared URL without the tunnel credentials', async () => {
+    const c = await ctx();
+    const tools = await loadTools(
+      linkTools(
+        { preview: { command: 'echo https://site.test/', description: 'Home' } },
+        async () => ({
+          url: 'https://t.example/',
+          shared: true,
+          access: { user: 'preview', password: 'pw-example' },
+        }),
+      ),
+    );
+    await expect(
+      tools.call('link', { key: 'preview' }, { worktreePath: c.worktreePath }),
+    ).resolves.toEqual({ text: 'https://t.example/' });
+  });
 });
 
 describe('resolveLinkWith', () => {

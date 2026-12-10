@@ -39,6 +39,13 @@ describe('tunnelLink', () => {
     ).toEqual({ url: 'https://web-t-1.example.com/node/1?x=1', shared: true });
   });
 
+  it('carries the credentials of a protected tunnel', () => {
+    const access = { user: 'preview', password: 'pw-example' };
+    expect(
+      tunnelLink('https://127.0.0.1:32768/x', [record({ access })]),
+    ).toEqual({ url: 'https://web-t-1.example.com/x', shared: true, access });
+  });
+
   it('keeps a protocol-relative looking path on the tunnel host', () => {
     expect(
       tunnelLink('https://site.ddev.site//evil.test/x', [record()])?.url,
