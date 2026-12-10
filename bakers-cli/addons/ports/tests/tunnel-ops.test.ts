@@ -273,36 +273,6 @@ describe('bringUp / takeDown / reap orchestration', () => {
     expect(second.message).toContain('password pw-1');
   });
 
-  it('bringUp stores the credentials the transport chooses for the route', async () => {
-    const deps = fakeDeps();
-    const seen: unknown[] = [];
-    const transport = {
-      ...fakeTransport({ grantAccess: true }),
-      access: (key: string, existing: unknown) => {
-        seen.push([key, existing]);
-        return {
-          user: 'team',
-          password: 'shared-secret',
-          fixed: true as const,
-        };
-      },
-    };
-    const ctx = ctxFor('/wt/pynq-42', 'pynq-42', transport);
-    await bringUp({ key: 'docs', service: 'http://127.0.0.1:4173' }, ctx, deps);
-    const second = await bringUp(
-      { key: 'docs', service: 'http://127.0.0.1:4173' },
-      ctx,
-      deps,
-    );
-    expect(second.message).toBe(
-      'shared at https://pynq-42-docs.preview.example (user team, password shared-secret)',
-    );
-    expect(seen).toEqual([
-      ['docs', undefined],
-      ['docs', { user: 'team', password: 'shared-secret', fixed: true }],
-    ]);
-  });
-
   it('bringUp without granted credentials reports the bare URL', async () => {
     const deps = fakeDeps();
     const result = await bringUp(

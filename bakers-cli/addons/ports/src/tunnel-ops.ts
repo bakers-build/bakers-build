@@ -247,10 +247,8 @@ export async function bringUp(
       insecureTls: rule.insecureTls,
       direct: rule.direct,
       data: existing?.data,
-      // The transport picks this scope's credentials; else the stored ones stay, origin changes included.
-      access: ctx.transport.access
-        ? ctx.transport.access(rule.key, existing?.access)
-        : existing?.access,
+      // Same credentials for the same route across every `up`, origin changes included.
+      access: existing?.access,
       url: originUnchanged ? existing.url : undefined,
       desired: 'present',
       applied: 'pending',

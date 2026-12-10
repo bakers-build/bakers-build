@@ -3,9 +3,9 @@
 // this; the generic ports layer (`tunnel-ops.ts`) never knows a provider's
 // own field names or API shapes — only this contract.
 
-import type { TunnelAccess, TunnelDesiredRecord } from './tunnel-state.js';
+import type { TunnelDesiredRecord } from './tunnel-state.js';
 
-export type { TunnelAccess, TunnelDesiredRecord };
+export type { TunnelDesiredRecord };
 
 export interface PortsTransport {
   /** The transport's own package/short id — persisted as `tunnels.json`'s
@@ -23,12 +23,6 @@ export interface PortsTransport {
   /** Reject any provider state that isn't this transport's own allowlisted
    *  shape — thrown, never silently coerced. */
   validateData(data: unknown): void;
-  /** Credentials for a route this scope brings up, given the stored ones;
-   *  absent: the stored ones stay. */
-  access?(
-    key: string,
-    existing: TunnelAccess | undefined,
-  ): TunnelAccess | undefined;
   /**
    * Reconcile the COMPLETE desired record set (every worktree/ticket/key,
    * including tombstones for records that should no longer exist) against

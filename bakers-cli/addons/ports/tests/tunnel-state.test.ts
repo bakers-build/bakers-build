@@ -135,23 +135,8 @@ describe('readMachineTunnelState', () => {
     });
   });
 
-  it('keeps fixed credentials marked as fixed through a round-trip', async () => {
-    const deps = fakeDeps();
-    const fixed = record({
-      access: { user: 'team', password: 'shared-secret', fixed: true },
-    });
-    await writeMachineTunnelState(
-      '/home/.bakers',
-      { schemaVersion: 2, ...IDENTITY, records: [fixed] },
-      deps,
-    );
-    const result = await readMachineTunnelState('/home/.bakers', deps);
-    expect(result).toMatchObject({ ok: true, state: { records: [fixed] } });
-  });
-
   it.each([
     ['a string', 'preview:secret'],
-    ['fixed set to false', { user: 'preview', password: 'x', fixed: false }],
     ['a missing password', { user: 'preview' }],
     ['an empty password', { user: 'preview', password: '' }],
     ['an extra field', { user: 'preview', password: 'x', realm: 'r' }],
