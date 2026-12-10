@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TunnelDesiredRecord } from '../src/core.js';
-import { tunnelLink } from '../src/resolve-link.js';
+import { matchesLink, tunnelLink } from '../src/resolve-link.js';
 
 const record = (
   over: Partial<TunnelDesiredRecord> = {},
@@ -59,5 +59,20 @@ describe('tunnelLink', () => {
     ['no tunnel', []],
   ])('keeps the link local for %s', (_, records) => {
     expect(tunnelLink('https://site.ddev.site/x', records)).toBeUndefined();
+  });
+});
+
+describe('matchesLink', () => {
+  const link = new URL('https://site.ddev.site:8443/x');
+  it.each([
+    [{ service: 'https://site.ddev.site:8443' }, true],
+    [
+      { service: 'http://127.0.0.1:1', hostHeader: 'site.ddev.site:8443' },
+      true,
+    ],
+    [{ service: 'https://site.ddev.site' }, false],
+    [{ service: 'http://127.0.0.1:1', hostHeader: 'site.ddev.site' }, false],
+  ])('%j → %s', (target, expected) => {
+    expect(matchesLink(link, target)).toBe(expected);
   });
 });

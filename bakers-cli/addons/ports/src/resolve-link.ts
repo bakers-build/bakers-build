@@ -12,6 +12,20 @@ type SharedLink = {
   access?: { user: string; password: string };
 };
 
+/** The link points at this service: its origin, or its host header, is the link's. */
+export function matchesLink(
+  link: URL,
+  target: {
+    readonly service: string;
+    readonly hostHeader?: string | undefined;
+  },
+): boolean {
+  return (
+    new URL(target.service).origin === link.origin ||
+    target.hostHeader === link.host
+  );
+}
+
 /** The link on the first applied tunnel whose service origin or host header is the link's origin, with its credentials. */
 export function tunnelLink(
   url: string,
@@ -19,10 +33,7 @@ export function tunnelLink(
 ): SharedLink | undefined {
   const link = new URL(url);
   const tunnel = records.find(
-    (r) =>
-      r.applied === 'applied' &&
-      r.url &&
-      (new URL(r.service).origin === link.origin || r.hostHeader === link.host),
+    (r) => r.applied === 'applied' && r.url && matchesLink(link, r),
   );
   if (!tunnel?.url) return undefined;
   const shared = new URL(tunnel.url);
