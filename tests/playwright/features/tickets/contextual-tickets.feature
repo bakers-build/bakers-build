@@ -14,11 +14,12 @@ Feature: Contextual tickets keep route and filter state
   # The project is the route context, and Group and Team are indexed from
   # that same project, so none of the three can tell its tickets apart. A
   # filter with no option is not offered either (BAKERS-466): the three new
-  # tickets have no parent, assignee, priority or label.
+  # tickets have no parent, priority or label. Assignee stays, offering its
+  # Unassigned row (BAKERS-528).
   Scenario: Project tickets offer only filters that distinguish the project's tickets
     Given a dedicated project "Contextual filters" has 3 open tickets
     When I visit the contextual tickets for the project "Contextual filters"
-    Then the filters read "Closed, State, Workflow, Created by" in order
+    Then the filters read "Closed, State, Assignee, Workflow, Created by" in order
     When I note the listed tickets
     And I reopen the address with the removed keys "group[]=999999&team[]=999999&project[]=999999"
     Then the listed tickets are unchanged
