@@ -11,6 +11,7 @@ import type { BbAgent } from './agent.js';
 import type { SecurityMode, SecurityReport } from './agent-args.js';
 import type { BbExecutor } from './executor.js';
 import type { BbRemote, Ticket } from './remote.js';
+import type { SandboxPreflight } from './sandbox-preflight.js';
 import type { SlotChoice } from './slot-catalog.js';
 import type { BbWorkspace } from './workspace.js';
 
@@ -31,6 +32,8 @@ export interface ExecutorPlugin extends DropSHPlugin {
   readonly kind: 'executor';
   readonly id: string;
   readonly requiredModules: string[];
+  /** Whether the executor can start runs now; asked each claiming tick and by `bakers runner check`. */
+  preflight?(): Promise<SandboxPreflight>;
   createExecutor(
     config: ConductorFileConfig,
     deps: ExecutorDeps,

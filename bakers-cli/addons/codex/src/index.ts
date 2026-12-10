@@ -198,6 +198,11 @@ export class CodexAgent implements BbAgent {
   readonly installCommand = codexInstallCommand;
   readonly herdrAgent = 'codex';
   readonly secretEnv = CODEX_SECRET_ENV;
+  /** Both keys a credential-injecting proxy can carry (Docker sbx's `openai` service). */
+  readonly proxyServices = {
+    CODEX_API_KEY: 'openai',
+    OPENAI_API_KEY: 'openai',
+  };
   private readonly args: string[];
   private readonly model: string | undefined;
   private readonly effort: string | undefined;

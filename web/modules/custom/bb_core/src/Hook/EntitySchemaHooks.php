@@ -495,7 +495,7 @@ final class EntitySchemaHooks {
         ->setDisplayConfigurable('view', TRUE);
       $fields['attention'] = BaseFieldDefinition::create('string')
         ->setLabel(new TranslatableMarkup('Attention'))
-        ->setDescription(new TranslatableMarkup('Why this ticket needs a person: question, plan_ready, review, or empty.'))
+        ->setDescription(new TranslatableMarkup('Why this ticket needs a person: question, review_submitted, plan_ready, review, or empty.'))
         ->setComputed(TRUE)
         ->setClass(AttentionItemList::class);
       $fields['stall_reason'] = BaseFieldDefinition::create('string')
