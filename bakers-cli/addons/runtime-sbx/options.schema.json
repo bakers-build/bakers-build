@@ -47,6 +47,35 @@
       },
       "description": "Arguments the kits declare, one sbx create --kit-arg name=value each."
     },
+    "secrets": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value", "hosts"],
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The real value, normally env('NAME'); it stays on the host."
+          },
+          "hosts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9.*:-]+$"
+            },
+            "description": "Hosts whose request headers get the real value; each is allowed without listing it in allowHosts."
+          }
+        }
+      },
+      "description": "Secrets handed to every sandbox only as sbx proxy placeholders, per variable name: the agent, command tools and DDEV's web container see bakers-sbx-NAME, and the sbx proxy on the host replaces it with the value in request headers to the listed hosts. Global on the machine (sbx secret set-custom)."
+    },
     "shared": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/shared"
     }

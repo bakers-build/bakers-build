@@ -15,7 +15,7 @@ it('contributes an isolating runtime only at machine scope', () => {
   expect(runtimes!([], { shared: true })[0]?.shared).toBe(true);
 });
 
-it('declares allowHosts, memory, cpus, image, kits, kitArgs and shared as its only options', () => {
+it('declares allowHosts, memory, cpus, image, kits, kitArgs, secrets and shared as its only options', () => {
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
   );
@@ -26,6 +26,7 @@ it('declares allowHosts, memory, cpus, image, kits, kitArgs and shared as its on
     'kitArgs',
     'kits',
     'memory',
+    'secrets',
     'shared',
   ]);
 });

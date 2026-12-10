@@ -169,6 +169,19 @@ describe('slot keys', () => {
     expect(validate({ image: 'ghcr.io/acme/sbx:1' })).toBe(true);
     expect(validate({ image: '' })).toBe(false);
   });
+
+  it('takes runtime-sbx secrets as a value and its hosts per variable name', () => {
+    const validate = runtimeValidator('runtime-sbx');
+    const token = { value: 'glpat-x', hosts: ['git.key-tec.de'] };
+    expect(validate({ secrets: { KEYTEC_REGISTRY_TOKEN: token } })).toBe(true);
+    expect(validate({ secrets: { 'bad-name': token } })).toBe(false);
+    expect(validate({ secrets: { T: { ...token, hosts: [] } } })).toBe(false);
+    expect(validate({ secrets: { T: { hosts: ['a.org'] } } })).toBe(false);
+    expect(validate({ secrets: { T: { ...token, value: '' } } })).toBe(false);
+    expect(
+      validate({ secrets: { T: { ...token, hosts: ['https://x'] } } }),
+    ).toBe(false);
+  });
 });
 
 describe('hooks.provision_exec', () => {
