@@ -95,7 +95,9 @@ With its key, such a provisioner calls these [tools](/cli/tools#tools):
 | `bakers_service_account_list` | List its bots with their ranks, teams and keys, so a rerun reuses them |
 | `bakers_team_members` | Read a team's members, including its own owner membership |
 
-It reads and updates every team project of its workspace, also in teams it is not a member of, so a rerun finds a project by its key and updates it. It cannot delete projects or change their teams, and it never sees another user's private project.
+It reads and updates every team project of its workspace, also in teams it is not a member of, so a rerun finds a project by its key and updates it. It cannot delete projects, and it never sees another user's private project.
+
+A team it adopted, one where it put one of its bots, takes its projects like a team it created: it may create a project in that team through `POST /jsonapi/bb_project/bb_project`, and add the team to an existing project of its workspace. It only adds teams to a project, never removes one, and gains no rank over the team's people.
 
 It also manages the webhooks of the groups it owns through the JSON:API resource `/jsonapi/bb_webhook/bb_webhook`: create, read, update and delete them, for example to connect a bridge to a group it just created.
 
@@ -103,6 +105,7 @@ It also manages the webhooks of the groups it owns through the JSON:API resource
 |---|---|
 | Bots | Bound to the provisioner's workspace; Guest or Contributor there; Member or Reporter in a team |
 | Teams | Every team of its bound workspace, whoever created it; the settings and deletion of a team stay with its owner |
+| Projects | Placed only in teams it created or holds one of its bots in; teams are added, never removed |
 | Webhooks | Only webhooks of groups the provisioner owns; never project or workspace webhooks |
 | Accounts | Only bots it created; never humans, other service accounts or itself |
 | Not allowed | Disabling bots, changing workspace ranks, owning or administering the workspace |
@@ -113,6 +116,8 @@ Secrets appear only in the results of `bakers_service_account_create` and `baker
 **Verify:** with the provisioner's credentials, `bakers_service_account_create` on a team a person created in its workspace succeeds, and on a team of another workspace is refused.
 
 **Verify:** with the provisioner's credentials, `bakers_project_read` with the key of a project of a team it is not in returns the project.
+
+**Verify:** with the provisioner's credentials, after `bakers_service_account_create` put a bot in a team a person created, `POST /jsonapi/bb_project/bb_project` with that team answers 201; with a team of another workspace it is refused (422).
 
 **Verify:** with the provisioner's credentials, `POST /jsonapi/bb_webhook/bb_webhook` for a group it did not create is refused (422) and stores nothing.
 
