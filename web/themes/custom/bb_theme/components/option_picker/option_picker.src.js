@@ -748,9 +748,10 @@ export default function optionPicker() {
       if (value == null || value === '') {
         return;
       }
-      const row = this.$refs.panel?.querySelector(
-        `[role="option"][data-value="${CSS.escape(value)}"]`,
-      );
+      // A single value is dropped by its clear row: re-picking its own row keeps it.
+      const row = this.$refs.panel?.querySelector(isMultiple(this.$root)
+        ? `[role="option"][data-value="${CSS.escape(value)}"]`
+        : '[role="option"][data-option-list-clear]');
       if (!row) {
         return;
       }

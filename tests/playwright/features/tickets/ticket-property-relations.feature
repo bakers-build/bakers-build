@@ -34,3 +34,10 @@ Feature: Parent and Blocked by are edited inline within the ticket's project
     Then the inline "Blocked by" chips are ""
     When I follow the inline "Parent" chip "BB-100"
     Then the ticket headline ends with "Designbook coverage for core bakers.build entities"
+
+  Scenario: Removing the Parent chip clears the parent
+    When I select inline "Parent" option "BB-100 · Designbook coverage for core bakers.build entities"
+    Then the inline "Parent" save succeeds without navigation
+    When I remove the inline "Parent" chip "BB-100"
+    And I reload the page
+    Then the inline "Parent" chips are ""
