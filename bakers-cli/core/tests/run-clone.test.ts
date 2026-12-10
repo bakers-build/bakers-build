@@ -760,9 +760,11 @@ it('refuses a sandbox commit that changes a protected path', () => {
   expect(git(parent, 'rev-parse', 'ticket')).toBe(before);
 });
 
-it('pushes nothing into the sandbox: the sandbox fetches the target tip and the hand-off commit from its origin, the parent', () => {
+it('pushes nothing into the sandbox: the sandbox fetches the target tip and the hand-off commit from its sync source, the parent', () => {
   const { root, parent, create } = fixture();
   const { sandbox } = sandboxOf(root, parent);
+  // As with `sbx create --clone`, the clone inside keeps the parent's forge remote, unreachable from the sandbox.
+  git(sandbox, 'remote', 'set-url', 'origin', join(root, 'forge-unreachable'));
   // Like the `--clone` Git daemon, the sandbox refuses every push.
   writeFileSync(
     join(sandbox, '.git/hooks/pre-receive'),
@@ -775,15 +777,27 @@ it('pushes nothing into the sandbox: the sandbox fetches the target tip and the 
     ...create(),
     sandboxRemote: sandbox,
     sandboxSyncRef: 'refs/bakers/sync/bb-test',
+    syncSource: parent,
   };
   const target = git(parent, 'rev-parse', 'origin/next');
 
   const fetch = refreshRunTarget(record, ['next'], [target]);
+  expect(fetch).toContain(`'--no-tags' '${parent}' `);
 
   expect(git(parent, 'rev-parse', 'refs/bakers/sync/bb-test')).toBe(target);
   execFileSync('sh', ['-c', fetch!], { cwd: sandbox, stdio: 'pipe' });
   expect(git(sandbox, 'rev-parse', 'refs/remotes/origin/next')).toBe(target);
   expect(git(sandbox, 'cat-file', '-t', target)).toBe('commit');
+});
+
+it('fetches from origin inside a sandbox whose runtime names no sync source', () => {
+  const { root, parent, create } = fixture();
+  const { sandbox } = sandboxOf(root, parent);
+  const record = { ...create(), sandboxRemote: sandbox };
+
+  expect(refreshRunTarget(record, ['next'])).toMatch(
+    /^'git' 'fetch' '-q' '--no-tags' 'origin' /,
+  );
 });
 
 it('asks for no sandbox fetch when the run has no sandbox', () => {

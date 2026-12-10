@@ -178,3 +178,22 @@ describe('Tickets screen — the who filter (BB-299)', () => {
     expect(frame).toContain('BB-400');
   });
 });
+
+describe('Tickets screen — the Unassigned who filter', () => {
+  const UNASSIGNED = { id: 'none', label: 'Unassigned' };
+
+  it('reloads with an IS NULL assignee filter and shows only unassigned rows', async () => {
+    const { screen, context, requests } = await open();
+    screen.receiveResult({ type: 'who-filter-set', who: UNASSIGNED }, context);
+    await tick();
+    const s = queryOf(requests[requests.length - 1]?.params);
+    expect(s).toContain('IS NULL');
+    expect(s).not.toContain('filter[assignee_user_id.id]');
+    // The double ignores the query: the guard keeps BB-401 and drops the rest.
+    const frame = rendered(screen, context);
+    expect(frame).toContain('BB-401');
+    expect(frame).not.toContain('BB-300');
+    expect(frame).not.toContain('BB-400');
+    expect(frame).toContain('who: Unassigned');
+  });
+});

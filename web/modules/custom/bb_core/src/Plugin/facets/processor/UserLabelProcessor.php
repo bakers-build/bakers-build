@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\bb_board\Plugin\facets\processor;
+namespace Drupal\bb_core\Plugin\facets\processor;
 
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;

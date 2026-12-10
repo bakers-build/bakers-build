@@ -76,6 +76,12 @@ plugin.plugin_configuration.facets_processor.bb_ticket_parent_label:
   type: mapping
   label: 'bakers.build ticket parent label'
 
+# The user label processor of the assignee facets, which keeps the missing
+# value; same reason, same empty mapping.
+plugin.plugin_configuration.facets_processor.bb_user_label:
+  type: mapping
+  label: 'bakers.build user label'
+
 views.argument_validator.bb_project_reference:
   type: views.argument_validator_entity
   label: 'bakers.build project reference validation'

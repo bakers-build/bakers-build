@@ -61,6 +61,7 @@ import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
 import { attemptFamily, attemptSessionId } from '../../src/core/attempt.js';
 import type { Conductor } from '../../src/core/conductor.js';
 import { measureMrChanges } from '../../src/core/mr-changes.js';
+import { commandRunner } from '../../src/plugins/commands.js';
 import { loadInbox } from '../../src/plugins/message.js';
 import { TestConductor } from '../test-conductor.js';
 
@@ -2612,7 +2613,8 @@ describe('Conductor', () => {
     };
     const conductor = new TestConductor(
       makeConfig({
-        provisioning: {
+        commands: {
+          ...commandRunner(),
           stop: async (path) => {
             events.push(`stop ${path ?? 'all'}`);
           },

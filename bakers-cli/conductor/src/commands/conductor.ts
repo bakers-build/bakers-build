@@ -60,6 +60,7 @@ import type {
   ConductorStatus,
   ConductorTakeoverRequired,
 } from '../plugins/remote.js';
+import { hostRuntime, runtimeAgentFailure } from '../plugins/runtime.js';
 import {
   runtimeSandboxWarning,
   sandboxFailures,
@@ -576,11 +577,18 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
     if (!checked.ok) process.exitCode = 1;
   }
   for (const agent of deps.agents ?? (await selectAgents(config))) {
-    const [failure] = await sandboxFailures([agent]);
-    console.log(
-      hideEnvValues(failure ?? `${agent.alias ?? agent.id}: sandbox ok`),
+    const name = agent.alias ?? agent.id;
+    const unable = runtimeAgentFailure(
+      config.runtime ?? hostRuntime,
+      agent.agent,
     );
-    if (failure) process.exitCode = 1;
+    const failures = [
+      ...(await sandboxFailures([agent])),
+      ...(unable ? [`${name}: ${unable}`] : []),
+    ];
+    for (const line of failures.length ? failures : [`${name}: sandbox ok`])
+      console.log(hideEnvValues(line));
+    if (failures.length) process.exitCode = 1;
   }
 }
 

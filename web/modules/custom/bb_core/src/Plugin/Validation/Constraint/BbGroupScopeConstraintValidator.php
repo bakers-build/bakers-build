@@ -8,6 +8,7 @@ use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbAnchorGrantInterface;
@@ -15,6 +16,7 @@ use Drupal\bb_core\Access\BbRankCapabilityInterface;
 use Drupal\bb_core\Access\BbRankEntityFence;
 use Drupal\bb_core\Access\BbWorkspaceReadScope;
 use Drupal\bb_core\Entity\BbProjectInterface;
+use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\og\MembershipManagerInterface;
 use Drupal\og\OgMembershipInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -41,6 +43,8 @@ final class BbGroupScopeConstraintValidator extends ConstraintValidator implemen
    *   The entity type manager, to read the stored anchor.
    * @param \Drupal\og\MembershipManagerInterface|null $membershipManager
    *   OG's membership manager, to test team membership directly.
+   * @param \Drupal\Core\Extension\ModuleHandlerInterface $moduleHandler
+   *   The module handler, for hook_bb_project_team_placement_alter().
    */
   public function __construct(
     private readonly AccountInterface $currentUser,
@@ -48,6 +52,7 @@ final class BbGroupScopeConstraintValidator extends ConstraintValidator implemen
     private readonly BbRankEntityFence $fence,
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly ?MembershipManagerInterface $membershipManager,
+    private readonly ModuleHandlerInterface $moduleHandler,
   ) {
   }
 
@@ -61,6 +66,7 @@ final class BbGroupScopeConstraintValidator extends ConstraintValidator implemen
       $container->get('bb_core.rank_entity_fence'),
       $container->get('entity_type.manager'),
       $container->get('og.membership_manager', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+      $container->get('module_handler'),
     );
   }
 
@@ -147,7 +153,8 @@ final class BbGroupScopeConstraintValidator extends ConstraintValidator implemen
     // also be an active member of the target team, unless they hold the
     // workspace see-all rank.
     $groups = $this->fence->groupsAnchoredBy($target);
-    if ($groups !== [] && $target->getEntityTypeId() === 'bb_team' && !$this->belongsToOrSeesAllOf($target, $groups)) {
+    if ($groups !== [] && $target instanceof BbTeamInterface && !$this->belongsToOrSeesAllOf($target, $groups)
+      && !$this->placementAllowed($entity, $target)) {
       return FALSE;
     }
 
@@ -202,6 +209,26 @@ final class BbGroupScopeConstraintValidator extends ConstraintValidator implemen
   }
 
   /**
+   * Whether a module lets the actor place a project in a team it is not in.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity being validated.
+   * @param \Drupal\bb_core\Entity\BbTeamInterface $team
+   *   The team anchor.
+   *
+   * @return bool
+   *   TRUE when hook_bb_project_team_placement_alter() allows it.
+   */
+  private function placementAllowed(EntityInterface $entity, BbTeamInterface $team): bool {
+    $allowed = FALSE;
+    $account = $this->currentUser;
+    if ($entity->getEntityTypeId() === 'bb_project') {
+      $this->moduleHandler->alter('bb_project_team_placement', $allowed, $team, $account);
+    }
+    return $allowed;
+  }
+
+  /**
    * Whether the anchor already had this value on the stored row.
    *
    * The stored row is read with `loadUnchanged()` rather than from
@@ -243,9 +270,10 @@ final class BbGroupScopeConstraintValidator extends ConstraintValidator implemen
     if (!$stored instanceof FieldableEntityInterface || !$stored->hasField($field_name)) {
       return FALSE;
     }
-    $previous = $stored->get($field_name)->target_id ?? NULL;
+    // Every stored value, not delta 0: a multi-valued anchor keeps them all.
+    $previous = array_map('strval', array_column($stored->get($field_name)->getValue(), 'target_id'));
 
-    return $previous !== NULL && (string) $previous === (string) $target->id();
+    return in_array((string) $target->id(), $previous, TRUE);
   }
 
 }

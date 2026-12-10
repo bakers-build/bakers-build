@@ -6,7 +6,7 @@ The filter keys and facet names are those of the ticket list, plus the runner, i
 
 | Name | Value | Matches |
 |---|---|---|
-| `assignee` | user UUIDs | tickets assigned to any of them |
+| `assignee` | user UUIDs, or `none` | tickets assigned to any of them; `none` matches tickets without an assignee |
 | `owner` | user UUIDs | tickets whose own owner is any of them |
 | `conductor_owner` | user UUIDs | tickets on a runner owned by any of them; not the ticket's `owner` |
 | `reviewer` | user UUIDs | tickets listing any of them under Reviewers |
@@ -22,7 +22,7 @@ Two more filters take `true` or `false`: `closed` and `frozen`. Every given filt
 
 A ticket's `attention` is one value, checked in this order: a closed ticket has none; `question` when it is frozen with the label Question (any letter case); `plan_ready` in state plan with a `plan` comment and no claimed or running run; `review` in state review; otherwise none.
 
-With `filters` or `facets` the response adds `total`, the count of all matching tickets, not capped at the 50 rows. `facets` lists any of the names above, and the response adds `facets`: per name, buckets `{value, label, count}`, most tickets first, then by label. `value` has the form the filter takes, so a bucket can be passed back as a filter; `label` is the name, title or option label the ticket list shows. A `conductor` bucket adds `owner` and `machine`, each `{uuid, name}` or `null`. A ticket without a value (no assignee, parent, runner, reviewer or attention) forms no bucket; a ticket with two labels counts once in each.
+With `filters` or `facets` the response adds `total`, the count of all matching tickets, not capped at the 50 rows. `facets` lists any of the names above, and the response adds `facets`: per name, buckets `{value, label, count}`, most tickets first, then by label. `value` has the form the filter takes, so a bucket can be passed back as a filter; `label` is the name, title or option label the ticket list shows. A `conductor` bucket adds `owner` and `machine`, each `{uuid, name}` or `null`. A ticket without a value (no parent, runner, reviewer or attention) forms no bucket, except for `assignee`: its bucket `none`, labelled Unassigned, counts the tickets without an assignee; a ticket with two labels counts once in each.
 
 "Needs me", the open tickets that need you on your runners, per project and reason, across all projects in one call. Your user UUID comes from `bakers_user_read`:
 

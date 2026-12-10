@@ -61,7 +61,7 @@ final class ProvisionerWorkspaceReachTest extends ProvisionerToolTestBase {
   }
 
   /**
-   * The provisioner finds a workspace project by key and updates it, no more.
+   * The provisioner finds a workspace project by key and updates it, no delete.
    */
   public function testReadsAndUpdatesWorkspaceProjects(): void {
     self::assertSame([(int) $this->teamProject->id()], $this->projectIdsByKey('PARKANDFLY'));
@@ -69,7 +69,7 @@ final class ProvisionerWorkspaceReachTest extends ProvisionerToolTestBase {
     self::assertTrue($project->access('view', $this->provisioner));
     self::assertTrue($project->access('update', $this->provisioner));
     self::assertFalse($project->access('delete', $this->provisioner));
-    self::assertFalse($project->get('teams')->access('edit', $this->provisioner));
+    self::assertTrue($project->get('teams')->access('edit', $this->provisioner));
   }
 
   /**
@@ -127,28 +127,6 @@ final class ProvisionerWorkspaceReachTest extends ProvisionerToolTestBase {
       self::assertSame([], $this->projectIdsByKey('PARKANDFLY'), $account->getAccountName());
       self::assertFalse($this->fresh($this->teamProject)->access('update', $account), $account->getAccountName());
     }
-  }
-
-  /**
-   * Creates a project in a new group of the workspace, for the given team.
-   */
-  private function project(string $key, ?BbTeamInterface $team, ?BbWorkspaceInterface $workspace = NULL): BbProjectInterface {
-    $etm = $this->container->get('entity_type.manager');
-    $group = $etm->getStorage('bb_group')->create([
-      'name' => $key . ' group',
-      'workspace_id' => ($workspace ?? $this->workspace)->id(),
-    ]);
-    $group->save();
-    $project = $etm->getStorage('bb_project')->create([
-      'name' => $key,
-      'key' => $key,
-      'group_id' => $group->id(),
-      'owner_user_id' => $this->lead->id(),
-      'teams' => $team === NULL ? [] : [$team->id()],
-    ]);
-    assert($project instanceof BbProjectInterface);
-    $project->save();
-    return $project;
   }
 
   /**

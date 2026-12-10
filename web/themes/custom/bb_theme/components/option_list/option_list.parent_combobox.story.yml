@@ -21,8 +21,8 @@ props:
       label: First-time setup
       count: '2'
       selected: false
-    - value: BB-96
-      key: BB-96
+    - value: ABCDEFGHIJ-21
+      key: ABCDEFGHIJ-21
       label: Billing account cleanup
       count: '1'
       selected: false

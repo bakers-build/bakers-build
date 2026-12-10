@@ -2286,7 +2286,7 @@ describe('slot catalogs for runtime, executor and workspace', () => {
     expect(cfg.runtime?.isolates).toBe(true);
   });
 
-  it('reads isolation from the run clone for a worktree this process did not dispatch', async () => {
+  it('refuses a run clone command after a restart, runs a host worktree command on the host', async () => {
     writeMachine('');
     vi.stubEnv('XDG_CACHE_HOME', mkdtempSync(join(tmpdir(), 'bakers-cache-')));
     const cfg = await load(
@@ -2312,10 +2312,61 @@ describe('slot catalogs for runtime, executor and workspace', () => {
         )
       )?.text;
     };
-    // After a restart the map is empty; the default `preset` isolates, but a
-    // run on the non-isolating `system` entry has no run clone.
+    // After a restart the map is empty: a run on the non-isolating `system`
+    // entry has no run clone and runs on the host; a run clone's runtime is
+    // unknown, so its commands refuse instead of falling back to the host.
     expect(await isolates(false)).toBe('exit 0\n0\n');
-    expect(await isolates(true)).toBe('exit 0\n1\n');
+    await expect(isolates(true)).rejects.toThrow(
+      /unknown since the runner restarted; the next dispatch restores it/,
+    );
+  });
+
+  describe('runtime.placement', () => {
+    const exec = `hooks: { provision_exec: { deploy: 'sh .bakers/deploy.sh', show: 'sh .bakers/show.sh' } },`;
+    const call = async (cfg: Awaited<ReturnType<typeof load>>, key: string) => {
+      const ws = mkdtempSync(join(tmpdir(), 'bakers-placement-'));
+      mkdirSync(join(ws, '.bakers'));
+      for (const name of ['deploy', 'show'])
+        writeFileSync(join(ws, `.bakers/${name}.sh`), `echo ${name}`);
+      cfg.runtime_env_command?.set(ws, (_, command) => `echo MARK; ${command}`);
+      return (
+        await cfg.tools?.call('provision_exec', { key }, { worktreePath: ws })
+      )?.text;
+    };
+
+    it('runs a command the machine config places on the host unwrapped, the others through the runtime', async () => {
+      writeMachine(
+        `runtime: { placement: { 'provision_exec.deploy': 'host' } },`,
+      );
+      const cfg = await load(exec);
+      expect(await call(cfg, 'deploy')).toBe('exit 0\ndeploy\n');
+      expect(await call(cfg, 'show')).toBe('exit 0\nMARK\nshow\n');
+    });
+
+    it('refuses runtime.placement in the project config, naming the machine config', async () => {
+      const dir = writeMachine('');
+      await expect(
+        load(
+          `${exec} runtime: { placement: { 'provision_exec.deploy': 'host' } },`,
+        ),
+      ).rejects.toThrow(
+        `runtime.placement may only be set in the machine config (${join(dir, 'machine.config.js')})`,
+      );
+    });
+
+    it('refuses an unknown placement key', async () => {
+      writeMachine(
+        `runtime: { placement: { 'provision_exec.nope': 'host' } },`,
+      );
+      await expect(load(exec)).rejects.toThrow(
+        /runtime\.placement: unknown command provision_exec\.nope/,
+      );
+    });
+
+    it('refuses a placement value other than host', async () => {
+      writeMachine(`runtime: { placement: { after_create: 'sandbox' } },`);
+      await expect(load(exec)).rejects.toThrow(/placement/);
+    });
   });
 
   it('falls back to the built-in system runtime when none is configured', async () => {

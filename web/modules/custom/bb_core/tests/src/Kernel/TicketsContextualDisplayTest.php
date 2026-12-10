@@ -275,6 +275,111 @@ final class TicketsContextualDisplayTest extends KernelTestBase {
   }
 
   /**
+   * Every list's Assignee filter offers Unassigned, ORed with people.
+   *
+   * One display per case: facets keeps per-request state, and a request
+   * renders one list.
+   */
+  #[DataProvider('assigneeDisplays')]
+  public function testAssigneeFilterOffersUnassigned(string $display): void {
+    $this->ticketAReview->set('assignee_user_id', $this->reader->id())->save();
+    $this->backfillTicketIndex();
+    $a = (int) $this->ticketA->id();
+    $review = (int) $this->ticketAReview->id();
+    $state = (string) $this->ticketA->get('state')->value;
+    $arguments = match ($display) {
+      'project_tickets' => [(string) $this->projectA->id()],
+      'team_tickets' => [(string) $this->teamA->id()],
+      default => [],
+    };
+    [$none, $count] = $this->unassigned($display, $arguments, []);
+
+    $rows = $this->ticketIds($display, $arguments, ['assignee' => [$none]]);
+    self::assertSame([$a], $rows);
+    self::assertCount($count, $rows, 'The count equals the rows.');
+    $either = ['assignee' => [$none, (string) $this->reader->id()]];
+    self::assertSame([$a, $review], $this->ticketIds($display, $arguments, $either));
+    self::assertSame([$a], $this->ticketIds($display, $arguments, ['assignee' => [$none], 'state' => [$state]]));
+    self::assertSame([], $this->ticketIds($display, $arguments, ['assignee' => [$none], 'state' => ['review']]));
+
+    // Where every listed ticket is unassigned, the row still selects them.
+    [$only] = $this->unassigned($display, $arguments, ['state' => [$state]]);
+    self::assertSame([$a], $this->ticketIds($display, $arguments, ['assignee' => [$only], 'state' => [$state]]));
+
+    // Unassigned and a person can be picked together.
+    self::assertSame(1, preg_match('#<input type="checkbox" name="assignee\[\]"#', $this->rendered($display, $arguments)), 'The Assignee filter is multi-select.');
+    // The chip names the choice, not the value it submits.
+    $chip = $this->rendered($display, $arguments, ['assignee' => [$none]]);
+    self::assertTrue(str_contains($chip, '<span data-part="values">Unassigned</span>'), 'The chip reads Unassigned.');
+    self::assertFalse(str_contains($chip, '<span data-part="values">!'), 'The chip shows no raw value.');
+  }
+
+  /**
+   * A picked Unassigned value keeps meaning "no assignee" when filters change.
+   *
+   * The submitted value lists the people offered when it was picked; a person
+   * offered only later must not slip through.
+   */
+  public function testUnassignedStaysUnassignedWhenOtherFiltersChange(): void {
+    $state = (string) $this->ticketA->get('state')->value;
+    $this->ticketAReview->set('assignee_user_id', $this->reader->id())->save();
+    $other = $this->createAccount('context-other', []);
+    $this->createEntity('bb_ticket', [
+      'title' => 'ticket-a-other',
+      'workflow' => 'bb_work',
+      'state' => $state,
+      'project_id' => $this->projectA->id(),
+      'assignee_user_id' => $other->id(),
+    ]);
+    $this->backfillTicketIndex();
+
+    [$none] = $this->unassigned('page_1', [], ['state' => [$state]]);
+    self::assertStringContainsString((string) $other->id(), $none, 'The picked value lists the other person.');
+    self::assertSame([], $this->ticketIds('page_1', [], ['assignee' => [$none], 'state' => ['review']]));
+  }
+
+  /**
+   * The value the Unassigned row submits, as contrib builds it, and its count.
+   *
+   * @param string $display
+   *   The display id.
+   * @param array<int, string> $arguments
+   *   The route-owned contextual argument.
+   * @param array<string, mixed> $input
+   *   The other exposed filters.
+   *
+   * @return array{string, int}
+   *   The submitted value and the row's count.
+   */
+  private function unassigned(string $display, array $arguments, array $input): array {
+    $assignee = $this->executeDisplay($display, $arguments, $input)->filter['facets_assignee_user_id'];
+    self::assertInstanceOf(FacetsFilter::class, $assignee);
+    foreach ($assignee->facet_results as $result) {
+      if ((string) $result->getDisplayValue() === 'Unassigned') {
+        // FacetsFilter::getExposedOptionValue().
+        $filters = $result->getMissingFilters();
+        $value = $filters === [] ? (string) $result->getRawValue() : '!(' . implode(',', $filters) . ')';
+        return [$value, (int) $result->getCount()];
+      }
+    }
+    self::fail('The Assignee filter offers no Unassigned row.');
+  }
+
+  /**
+   * The displays that expose the Assignee filter.
+   *
+   * @return array<string, array{string}>
+   *   One display id per case.
+   */
+  public static function assigneeDisplays(): array {
+    return [
+      'All tickets' => ['page_1'],
+      'Project tickets' => ['project_tickets'],
+      'Team tickets' => ['team_tickets'],
+    ];
+  }
+
+  /**
    * Ticket project mutations change both contextual listings after indexing.
    */
   public function testTicketProjectMutationUpdatesContext(): void {

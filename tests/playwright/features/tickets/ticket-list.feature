@@ -615,6 +615,15 @@ Feature: The ticket list is the nav home
     And the address does not carry "parent="
     And the chip strip names no filter
 
+  # A facet's own search box narrows the panel's rows; it is not the list's
+  # text search, so typing in it never submits the list and closes the panel.
+  Scenario: Typing in a facet search keeps the panel open
+    Given I am signed in as a member of the "bakers" workspace
+    And the ticket family "Brood" is assigned to me
+    When I visit the ticket list of the "bakers" workspace
+    And I type "Brood" in the "Parent" facet search
+    Then the "Parent" facet stays open, reading "Brood"
+
   Scenario: Open a parent-filtered list by its address
     Given I am signed in as a member of the "bakers" workspace
     And the ticket family "Brood" is assigned to me
