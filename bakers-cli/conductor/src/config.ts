@@ -880,11 +880,7 @@ async function loadEngineConfig(
       commands,
       config.hooks?.provision_exec ? { exec: config.hooks.provision_exec } : {},
     ),
-    ...linkTools(
-      config.hooks?.links ?? {},
-      resolveLink,
-      commands,
-    ),
+    ...linkTools(config.hooks?.links ?? {}, resolveLink, commands),
   ];
   let agentCatalog: AgentCatalog | undefined;
   const tools =
@@ -914,12 +910,7 @@ async function loadEngineConfig(
     Object.keys(links).length
       ? [
           ...discovered.addonInbox,
-          linksInbox(
-            links,
-            resolveCliVersion(),
-            resolveLink,
-            commands,
-          ),
+          linksInbox(links, resolveCliVersion(), resolveLink, commands),
         ]
       : discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),
