@@ -150,9 +150,9 @@ final class ReviewActivityTest extends KernelTestBase {
   }
 
   /**
-   * A submitted review is addressed to whoever made the ticket ready.
+   * A submitted review is addressed to the requester and the assignee.
    */
-  public function testSubmittedReviewIsAddressedToTheRequester(): void {
+  public function testSubmittedReviewIsAddressedToRequesterAndAssignee(): void {
     $ticket = $this->ticket([$this->people['reviewer']->id()]);
     $this->setCurrentUser($this->people['owner']);
     $this->ready($ticket)->save();
@@ -165,8 +165,30 @@ final class ReviewActivityTest extends KernelTestBase {
     $rows = $this->rows($ticket, 'review_completed');
     self::assertCount(1, $rows);
     self::assertSame((string) $review->id(), (string) $rows[0]->get('comment_id')->target_id);
-    self::assertSame($this->uids('owner'), $this->accounts($rows[0]));
+    self::assertSame($this->uids('owner', 'assignee'), $this->accounts($rows[0]));
     self::assertSame((int) $this->people['reviewer']->id(), (int) $rows[0]->get('actor')->target_id);
+  }
+
+  /**
+   * An assignee who asked for the review is addressed once.
+   */
+  public function testRequesterWhoIsAssigneeIsAddressedOnce(): void {
+    $ticket = $this->ticket([$this->people['reviewer']->id()]);
+    $this->setCurrentUser($this->people['assignee']);
+    $this->ready($ticket)->save();
+    $this->submitAs($ticket, 'reviewer');
+    self::assertSame($this->uids('assignee'), $this->accounts($this->rows($ticket, 'review_completed')[0]));
+  }
+
+  /**
+   * An assignee who reviews is not told about their own review.
+   */
+  public function testReviewerWhoIsAssigneeIsNotAddressed(): void {
+    $ticket = $this->ticket([$this->people['assignee']->id()]);
+    $this->setCurrentUser($this->people['owner']);
+    $this->ready($ticket)->save();
+    $this->submitAs($ticket, 'assignee');
+    self::assertSame($this->uids('owner'), $this->accounts($this->rows($ticket, 'review_completed')[0]));
   }
 
   /**
@@ -215,6 +237,16 @@ final class ReviewActivityTest extends KernelTestBase {
     self::assertInstanceOf(UserInterface::class, $stranger);
     self::assertTrue($row->get('accounts')->access('view', $this->people['reader']));
     self::assertFalse($row->get('accounts')->access('view', $stranger));
+  }
+
+  /**
+   * Submits a review written by the named person.
+   */
+  private function submitAs(BbTicketInterface $ticket, string $name): void {
+    $this->setCurrentUser($this->people[$name]);
+    $review = $this->draft($ticket);
+    $this->applyReviewTransition($review, 'submit');
+    $review->save();
   }
 
   /**
