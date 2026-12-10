@@ -81,6 +81,10 @@ export function runtimeMicrosandbox(
     isolates: true,
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     requiredModules: [],
+    agentFailure: (agent) =>
+      agent.installCommand
+        ? undefined
+        : `runtime-microsandbox: agent ${agent.id} has no installCommand`,
     createRuntime: async (_config, { logger }) => {
       const msbHome = options.msbHome || process.env.MSB_HOME || undefined;
       preflight({

@@ -86,15 +86,3 @@ slots:
       value: Content slot — every screen scene inherits this shell and fills exactly this one region, with a single canvas.
       attributes:
         class: p-[24px] text-text
-  footer:
-    - type: component
-      component: bb_theme:status_bar
-      slots:
-        refresh:
-          - type: component
-            component: bb_theme:badge
-            props:
-              label: Auto-refresh on
-              tone: running
-              dot: true
-              suffix: updated 4s ago

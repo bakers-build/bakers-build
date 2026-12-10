@@ -6,6 +6,7 @@ import {
   describeCriteria,
   hasActiveCriteria,
   STATE_FILTER_VALUES,
+  UNASSIGNED_WHO_ID,
 } from '../../../../src/Entity/ticket/Data/query.js';
 
 const PARENT = { id: 'uuid-parent', identifier: 'BB-273' };
@@ -474,4 +475,23 @@ it('scopes assigned tickets to the conductor and hides closed ones', () => {
 
 it('does not narrow by project: a conductor may serve more than one', () => {
   expect(conductorTicketQs('C1')).not.toContain('project_id.id');
+});
+
+// Unassigned — the who criterion for tickets without an assignee.
+const UNASSIGNED = { id: UNASSIGNED_WHO_ID, label: 'Unassigned' };
+
+it('who Unassigned: an IS NULL filter on the assignee, no assignee id filter', () => {
+  const s = qs('P1', { ...NONE, state: 'plan', who: UNASSIGNED });
+  expect(s).toMatch(
+    /filter\[[^\]]+\]\[condition\]\[path\]=assignee_user_id\.meta\.drupal_internal__target_id/,
+  );
+  expect(s).toMatch(/\[condition\]\[operator\]=IS NULL/);
+  expect(s).not.toMatch(/filter\[assignee_user_id\.id\]/);
+  expect(s).toMatch(/filter\[state\]=plan/);
+});
+
+it('describeCriteria names Unassigned by its label', () => {
+  expect(describeCriteria({ ...NONE, closed: null, who: UNASSIGNED })).toBe(
+    'who:Unassigned',
+  );
 });

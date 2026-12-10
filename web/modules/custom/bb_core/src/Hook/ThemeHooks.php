@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Hook;
 
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Asset\AssetQueryStringInterface;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Render\Element;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Url;
 
 /**
  * Every theme hook this module registers, because there may only be one.
@@ -67,6 +71,62 @@ final class ThemeHooks {
         ],
       ],
     ];
+  }
+
+  /**
+   * Turns the second local-task row into a right-aligned segmented control.
+   *
+   * The same composition as the ticket's Documents switcher: a zone whose
+   * actions slot holds `bb_theme:segmented_control`. Each task's access and
+   * URL cacheability carry over, since the task elements are not rendered.
+   *
+   * @param array<string, mixed> $variables
+   *   The template variables.
+   */
+  #[Hook('preprocess_menu_local_tasks')]
+  public function preprocessMenuLocalTasks(array &$variables): void {
+    $secondary = $variables['secondary'] ?? [];
+    if (!is_array($secondary) || Element::children($secondary) === []) {
+      return;
+    }
+    $cache = CacheableMetadata::createFromRenderArray($secondary);
+    $items = [];
+    foreach (Element::children($secondary, TRUE) as $key) {
+      $task = $secondary[$key];
+      $access = $task['#access'] ?? TRUE;
+      if ($access instanceof AccessResultInterface) {
+        $cache->addCacheableDependency($access);
+        $access = $access->isAllowed();
+      }
+      $url = $task['#link']['url'] ?? NULL;
+      if (!$access || !$url instanceof Url) {
+        continue;
+      }
+      $generated = $url->toString(TRUE);
+      $cache->addCacheableDependency($generated);
+      $items[] = [
+        'label' => (string) $task['#link']['title'],
+        'url' => $generated->getGeneratedUrl(),
+        'active' => !empty($task['#active']),
+      ];
+    }
+    $control = [];
+    if ($items !== []) {
+      $control = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:zone',
+        '#props' => ['inset' => 'none', 'gap' => 'none'],
+        '#slots' => [
+          'actions' => [
+            '#type' => 'component',
+            '#component' => 'bb_theme:segmented_control',
+            '#props' => ['label' => (string) new TranslatableMarkup('Subsections'), 'items' => $items],
+          ],
+        ],
+      ];
+    }
+    $cache->applyTo($control);
+    $variables['secondary_control'] = $control;
   }
 
   /**

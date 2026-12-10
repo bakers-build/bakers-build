@@ -33,7 +33,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'bakers_ticket_search',
   label: new TranslatableMarkup('Search tickets'),
-  description: new TranslatableMarkup('Finds up to 50 readable tickets whose title or description contains the query, or whose branch is exactly branch_name, newest first, optionally within one project. Each row names its branch, base branch and parent. Or, instead of query and branch_name (never together), filters and facets: filters narrow the rows (all must hold) and facets count the matching tickets per value, as the ticket list does, in all readable projects unless project is given; the response then adds total and facets. Needs me: filters {attention: [review, plan_ready, question], conductor_owner: [your user UUID from bakers_user_read], closed: false}, facets [project, attention].'),
+  description: new TranslatableMarkup('Finds up to 50 readable tickets whose title or description contains the query, or whose branch is exactly branch_name, newest first, optionally within one project. Each row names its branch, base branch and parent. Or, instead of query and branch_name (never together), filters and facets: filters narrow the rows (all must hold) and facets count the matching tickets per value, as the ticket list does, in all readable projects unless project is given; the response then adds total and facets. Needs me: filters {attention: [review, plan_ready, question], conductor_owner: [your user UUID from bakers_user_read], closed: false}, facets [project, attention]. My reviews: filters {reviewer: [your user UUID], closed: false}.'),
   operation: ToolOperation::Read,
   permission: 'view bb_ticket',
   input_definitions: [
@@ -57,7 +57,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
     'filters' => new MapInputDefinition(
       label: new TranslatableMarkup('Filters'),
-      description: new TranslatableMarkup('Narrow the rows and counts; every given key must hold, any value within a key matches. Keys, each a list: assignee, owner, conductor_owner (user UUIDs); group, project, team, template, label, conductor (UUIDs); state, workflow (ids); priority (1, 2, 3); parent (ticket identifiers); attention (review, plan_ready, question). Booleans: closed, frozen. A null value counts as absent. Not with query or branch_name. An empty list, an unknown value or a UUID that does not exist is refused.'),
+      description: new TranslatableMarkup('Narrow the rows and counts; every given key must hold, any value within a key matches. Keys, each a list: assignee (user UUIDs, or none for tickets without an assignee), owner, conductor_owner, reviewer (user UUIDs); group, project, team, template, label, conductor (UUIDs); state, workflow (ids); priority (1, 2, 3); parent (ticket identifiers); attention (review, plan_ready, question). Booleans: closed, frozen. A null value counts as absent. Not with query or branch_name. An empty list, an unknown value or a UUID that does not exist is refused.'),
       required: FALSE,
       property_definitions: [
         'conductor' => new ListInputDefinition(
@@ -72,12 +72,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         ),
         'assignee' => new ListInputDefinition(
           label: new TranslatableMarkup('Assignees'),
-          description: new TranslatableMarkup('Assignee user UUIDs; any matches.'),
+          description: new TranslatableMarkup('Assignee user UUIDs, or none for tickets without an assignee; any matches.'),
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
             label: new TranslatableMarkup('Assignee'),
-            description: new TranslatableMarkup('One user UUID.'),
+            description: new TranslatableMarkup('One user UUID, or none.'),
           ),
         ),
         'owner' => new ListInputDefinition(
@@ -180,6 +180,16 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
             description: new TranslatableMarkup('One user UUID.'),
           ),
         ),
+        'reviewer' => new ListInputDefinition(
+          label: new TranslatableMarkup('Reviewers'),
+          description: new TranslatableMarkup('User UUIDs of a listed reviewer; a ticket reviewed by any of them matches.'),
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Reviewer'),
+            description: new TranslatableMarkup('One user UUID.'),
+          ),
+        ),
         'state' => new ListInputDefinition(
           label: new TranslatableMarkup('States'),
           description: new TranslatableMarkup('Workflow state ids, e.g. plan or review; any matches.'),
@@ -216,12 +226,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
     'facets' => new ListInputDefinition(
       label: new TranslatableMarkup('Facets'),
-      description: new TranslatableMarkup('Count the matching tickets per value of each named facet: assignee, owner, group, label, priority, project, template, team, state, parent, workflow, conductor, conductor_owner or attention. Not with query or branch_name.'),
+      description: new TranslatableMarkup('Count the matching tickets per value of each named facet: assignee, owner, group, label, priority, project, template, team, state, parent, workflow, conductor, conductor_owner, attention or reviewer. Not with query or branch_name.'),
       required: FALSE,
       item_definition: new InputDefinition(
         data_type: 'string',
         label: new TranslatableMarkup('Facet'),
-        description: new TranslatableMarkup('One of assignee, owner, group, label, priority, project, template, team, state, parent, workflow, conductor, conductor_owner or attention.'),
+        description: new TranslatableMarkup('One of assignee, owner, group, label, priority, project, template, team, state, parent, workflow, conductor, conductor_owner, attention or reviewer.'),
       ),
     ),
   ],
@@ -283,7 +293,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
     'facets' => new MapOutputDefinition(
       label: new TranslatableMarkup('Facets'),
-      description: new TranslatableMarkup('With facets: per asked facet, buckets {value, label, count}, most tickets first; conductor buckets add owner {uuid, name} and machine {uuid, name}, each null when gone or absent. Values are as the filters take them (UUIDs, ids, priority 1-3, parent identifiers), so a bucket value can be passed back as a filter. A ticket without a value (no assignee, parent, conductor or attention) forms no bucket.'),
+      description: new TranslatableMarkup('With facets: per asked facet, buckets {value, label, count}, most tickets first; conductor buckets add owner {uuid, name} and machine {uuid, name}, each null when gone or absent. Values are as the filters take them (UUIDs, ids, priority 1-3, parent identifiers), so a bucket value can be passed back as a filter. A ticket without a value forms no bucket (no parent, conductor or attention), except assignee: its bucket none, labelled Unassigned, counts the tickets without an assignee.'),
       required: FALSE,
     ),
   ],

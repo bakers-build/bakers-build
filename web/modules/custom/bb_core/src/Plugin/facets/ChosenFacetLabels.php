@@ -36,7 +36,13 @@ final class ChosenFacetLabels {
     // shortcut: FacetsFilter::getFacet() is private; replace with a public
     // accessor when contrib offers one.
     $facet = (new \ReflectionMethod($filter, 'getFacet'))->invoke($filter);
-    $results = array_map(static fn (string $value): Result => new Result($facet, $value, $value, 0), $values);
+    $results = array_map(static function (string $value) use ($facet): Result {
+      $result = new Result($facet, $value, $value, 0);
+      // The missing row submits "!(<other values>)"; processors name it by
+      // the facet's missing label.
+      $result->setMissing(str_starts_with($value, '!('));
+      return $result;
+    }, $values);
     foreach ($facet->getProcessorsByStage(ProcessorInterface::STAGE_BUILD) as $processor) {
       $results = $processor->build($facet, $results);
     }

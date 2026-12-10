@@ -570,6 +570,28 @@ Then(
 );
 
 /**
+ * The facet's search keeps its panel: no list request follows the typing
+ * within four debounce periods, and the box keeps its value and focus.
+ */
+Then(
+  'the {string} facet stays open, reading {string}',
+  async ({ page }, facet: string, query: string) => {
+    const panel = await facetPanel(page, facet);
+    const search = panel.locator('[data-option-picker-search]');
+    const formId = await search.evaluate((field) => (field as HTMLInputElement).form?.id ?? '');
+    expect(formId, 'The facet search belongs to no list form').not.toBe('');
+    const submitted = await active(page).waitForRequest(
+      (request) => request.headers()['hx-trigger'] === formId,
+      { timeout: 2000 },
+    ).then(() => true, () => false);
+    expect(submitted, 'Typing in the facet search submitted the list').toBe(false);
+    await expect(panel).toBeVisible();
+    await expect(search).toHaveValue(query);
+    await expect(search).toBeFocused();
+  },
+);
+
+/**
  * Picks one facet value the way everyone else does: with the mouse.
  *
  * THIS STEP EXISTS BECAUSE THE KEYBOARD ONE CANNOT SEE R8. Focus and Space reach

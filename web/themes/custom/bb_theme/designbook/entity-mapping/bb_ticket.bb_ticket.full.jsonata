@@ -1,6 +1,24 @@
 (
   $fields := $;
   [
+    /* Shown to a listed reviewer only; the sample reads as that reviewer. */
+    {
+      "component": "bb_theme:zone",
+      "props": {
+        "inset": "none",
+        "gap": "sm",
+        "columns": 1
+      },
+      "slots": {
+        "heading": "Your review",
+        "content": [
+          { "component": "bb_theme:note", "props": { "lead": "Due" }, "slots": { "body": { "component": "bb_theme:text", "props": { "text": "Test the result.", "as": "span", "size": "meta" } } } },
+          { "component": "bb_theme:note", "props": { "lead": "Version" }, "slots": { "body": { "component": "bb_theme:text", "props": { "text": "PR 42", "as": "span", "size": "meta", "href": "#pull-42" } } } },
+          { "component": "bb_theme:note", "props": { "lead": "Where" }, "slots": { "body": { "component": "bb_theme:text", "props": { "text": "Testing tab: steps, preview and login", "as": "span", "size": "meta", "href": "#testing" } } } },
+          { "component": "bb_theme:note", "props": { "lead": "How to answer", "tone": "attention" }, "slots": { "body": { "component": "bb_theme:text", "props": { "text": "A submitted review publishes your findings once the assignee chooses Accept; it confirms no verdict and authorizes no merge. Those are a ticket comment newer than the verdict.", "as": "span", "size": "meta" } } } }
+        ]
+      }
+    },
     {
       "component": "bb_theme:zone",
       "props": {

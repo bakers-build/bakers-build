@@ -28,7 +28,10 @@ const transport = {
   }),
 };
 
-function fixture(services: ClaimedService[]) {
+function fixture(
+  services: ClaimedService[],
+  access?: TunnelDesiredRecord['access'],
+) {
   const calls: string[] = [];
   let records: TunnelDesiredRecord[] = [];
   const deps: PortsToolDeps = {
@@ -50,6 +53,7 @@ function fixture(services: ClaimedService[]) {
           hostname,
           url: `https://${hostname}`,
           service: rule.service,
+          ...(access ? { access } : {}),
           desired: 'present',
           applied: 'applied',
         },
@@ -120,6 +124,17 @@ describe('ports tools', () => {
     ]);
     await tools.ports_down!(request({ service: 'web' }));
     expect(calls).toContain('down:/nonexistent/wt:web');
+  });
+
+  it('ports_status rows never carry the preview credentials of a protected route', async () => {
+    const { tools } = fixture([service({ key: 'web' })], {
+      user: 'preview',
+      password: 'pw-example',
+    });
+    await tools.ports_up!(request({ service: 'web' }, 'BB-7'));
+    const status = JSON.parse((await tools.ports_status!(request({}))).text);
+    expect(status[0]).not.toHaveProperty('user');
+    expect(JSON.stringify(status)).not.toContain('pw-example');
   });
 
   it('fails naming the cause when the transport cannot load', async () => {

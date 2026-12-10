@@ -1,13 +1,7 @@
-import { type ConductorLogger, exec } from '@bakers-build/core';
+import type { ConductorLogger } from '@bakers-build/core';
+import { type CommandRunner, commandRunner } from '../plugins/commands.js';
 import type { HookContext, HookName, HookResult } from '../plugins/executor.js';
 import type { ConductorSettings } from '../types.js';
-
-/** Runs a lifecycle-hook shell command in a cwd; rejects on non-zero exit. */
-export type ShellRunner = (
-  command: string,
-  cwd: string,
-  env?: Record<string, string>,
-) => Promise<void>;
 
 /**
  * Runs the project shell hook of one lifecycle slot. The SINGLE catch point for
@@ -29,16 +23,15 @@ export type HookRunner = (
   env?: Record<string, string>,
 ) => Promise<HookResult>;
 
-/** Default shell runner: `sh -c <command>` in the worktree — fails honestly. */
-export const defaultShellRunner: ShellRunner = async (command, cwd, env) => {
-  await exec('sh', ['-c', command], { cwd, ...(env ? { env } : {}) });
-};
-
-/** The conductor's hook runner over the project's `hooks` commands. */
+/**
+ * The conductor's hook runner over the project's `hooks` commands. Each runs
+ * through the command runner under its hook name, so the worktree's runtime
+ * places it, with the runner's timeout and output tail.
+ */
 export function shellHookRunner(
   hooks: ConductorSettings['hooks'],
   logger: ConductorLogger,
-  runShell: ShellRunner = defaultShellRunner,
+  runner: Pick<CommandRunner, 'run'> = commandRunner(),
 ): HookRunner {
   return async (name, cwd, ctx, env) => {
     const command = hooks?.[name];
@@ -46,7 +39,13 @@ export function shellHookRunner(
       return { hook: name, ran: false, ok: true };
     }
     try {
-      await runShell(command, cwd, env);
+      const { exitCode, output } = await runner.run(
+        name,
+        cwd,
+        command,
+        env ? { env } : {},
+      );
+      if (exitCode !== 0) throw new Error(`exit ${exitCode}\n${output}`);
       return { hook: name, ran: true, ok: true };
     } catch (err) {
       logger.error(

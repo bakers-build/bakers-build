@@ -385,12 +385,14 @@ that is not listed here, and on a listed one that no longer exists. One line per
 - `my_work.filters:label` — no terminal picker yet.
 - `my_work.filters:owner` — no terminal picker yet on My work; the project list has `o`.
 - `my_work.filters:priority` — no terminal picker yet.
+- `my_work.filters:reviewer` — no terminal picker yet; `bakers ui` has no Review requests list either.
 - `my_work.filters:template` — no terminal picker yet.
 - `my_work.filters:workflow` — no terminal picker yet.
 - `project_tickets.filters:deployment` — no terminal picker yet.
 - `project_tickets.filters:has-children` — no terminal picker yet.
 - `project_tickets.filters:label` — no terminal picker yet.
 - `project_tickets.filters:priority` — no terminal picker yet.
+- `project_tickets.filters:reviewer` — no terminal picker yet.
 - `project_tickets.filters:workflow` — no terminal picker yet.
 
 ## Home-rooted launcher — `runBbUi(opts)`

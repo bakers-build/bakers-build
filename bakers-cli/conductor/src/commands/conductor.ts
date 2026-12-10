@@ -60,6 +60,7 @@ import type {
   ConductorStatus,
   ConductorTakeoverRequired,
 } from '../plugins/remote.js';
+import { hostRuntime, runtimeAgentFailure } from '../plugins/runtime.js';
 import {
   runtimeSandboxWarning,
   sandboxFailures,
@@ -576,11 +577,18 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
     if (!checked.ok) process.exitCode = 1;
   }
   for (const agent of deps.agents ?? (await selectAgents(config))) {
-    const [failure] = await sandboxFailures([agent]);
-    console.log(
-      hideEnvValues(failure ?? `${agent.alias ?? agent.id}: sandbox ok`),
+    const name = agent.alias ?? agent.id;
+    const unable = runtimeAgentFailure(
+      config.runtime ?? hostRuntime,
+      agent.agent,
     );
-    if (failure) process.exitCode = 1;
+    const failures = [
+      ...(await sandboxFailures([agent])),
+      ...(unable ? [`${name}: ${unable}`] : []),
+    ];
+    for (const line of failures.length ? failures : [`${name}: sandbox ok`])
+      console.log(hideEnvValues(line));
+    if (failures.length) process.exitCode = 1;
   }
 }
 
@@ -804,12 +812,13 @@ async function cmdStartForeground(
         { path: secretsFilePath() },
         `${(err as Error).message}; keeping the running runner on its last good secrets`,
       );
-      cancelRestart();
       return undefined;
     }
   };
   // Config changes a bad secrets file held back, re-checked on the next change.
   const heldBack = new Set<string>();
+  let versionTimer: NodeJS.Timeout | undefined;
+  // Runs keep their tools across it: the tool gateway holds their port (tool-gateway.ts).
   const restartNow = (since = Date.now()) => {
     restart = true;
     reason = 'restart';
@@ -817,22 +826,6 @@ async function cmdStartForeground(
     watcher?.close();
     clearInterval(versionTimer);
     controller.abort();
-  };
-  // A restart under a running agent drops its MCP tools for good (the harness does
-  // not reconnect): pause claims and re-exec on the first poll with no active run.
-  let pendingSince: number | undefined;
-  let pendingLogged = false;
-  const requestRestart = (since = Date.now()) => {
-    pendingSince = Math.min(pendingSince ?? since, since);
-    conductor.pauseClaims();
-  };
-  // A later failed check means the files on disk are bad: keep this process.
-  const cancelRestart = () => {
-    if (pendingSince === undefined) return;
-    pendingSince = undefined;
-    pendingLogged = false;
-    conductor.pauseClaims(false);
-    logger.warn({}, 'pending restart cancelled; claiming again');
   };
   // An upgrade replaces the installed files under this running process: once
   // two polls read the same new version, migrate, check and come back on it.
@@ -892,7 +885,7 @@ async function cmdStartForeground(
               { path: envPath },
               'secrets file changed; restarting runner',
             );
-            requestRestart(cut);
+            restartNow(cut);
             return;
           }
           const path = [...configPaths, ...(envPath ? [envPath] : [])].join(
@@ -910,45 +903,18 @@ async function cmdStartForeground(
               { path, err: error },
               `config check failed; keeping the running runner: ${error}`,
             );
-            cancelRestart();
             return;
           }
           logger.info({ path }, 'config check passed; restarting runner');
-          requestRestart(cut);
+          restartNow(cut);
         },
         undefined,
         loadedAt,
       );
     }
   }
-  const versionTimer = setInterval(async () => {
+  versionTimer = setInterval(async () => {
     if (busy || controller.signal.aborted) return;
-    if (pendingSince !== undefined) {
-      busy = true;
-      try {
-        const active = await remote.activeRunCount(conductor.id);
-        if (controller.signal.aborted || pendingSince === undefined) return;
-        if (active === 0) {
-          restartNow(pendingSince);
-          return;
-        }
-        if (!pendingLogged) {
-          pendingLogged = true;
-          logger.info(
-            { active },
-            `restart pending: ${active} active runs; claiming nothing until they finish`,
-          );
-        }
-      } catch (err) {
-        // Delayed, never forced: a restart under an active run is the bug.
-        logger.warn(
-          { err: String(err) },
-          'active runs unreadable; the pending restart retries on the next poll',
-        );
-      } finally {
-        busy = false;
-      }
-    }
     const read = readVersion();
     const previous = lastRead;
     lastRead = read;
@@ -989,7 +955,6 @@ async function cmdStartForeground(
             { from: startVersion, to: read, step, err: error },
             `${step} failed; keeping the running runner on ${startVersion}: ${error}. Recover with \`${prefix} config upgrade --scope all --yes\`, then \`${prefix} runner start --force\``,
           );
-          cancelRestart();
           return;
         }
       }
@@ -997,7 +962,7 @@ async function cmdStartForeground(
       busy = false;
     }
     logger.info({ to: read }, 'config check passed; restarting runner');
-    requestRestart();
+    restartNow();
   }, config.poll_interval_ms);
   try {
     await conductor.serve(controller.signal);

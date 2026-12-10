@@ -50,7 +50,7 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
   private const NAMES = [
     'assignee', 'owner', 'group', 'label', 'priority', 'project', 'template',
     'team', 'state', 'parent', 'workflow', 'conductor', 'conductor_owner',
-    'attention',
+    'attention', 'reviewer',
   ];
 
   /**
@@ -342,6 +342,7 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
     self::assertSame(8, $out['total']);
     self::assertSame([
       $this->bucket($this->actor->uuid(), 'actor', 5),
+      $this->bucket('none', 'Unassigned', 1),
       $this->bucket($this->helper->uuid(), 'helper', 1),
       $this->bucket($this->other->uuid(), 'other', 1),
     ], $out['facets']['assignee']);
@@ -380,6 +381,7 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
     $out = $this->search(['facets' => ['assignee']]);
     self::assertSame([
       $this->bucket($this->actor->uuid(), 'actor', 5),
+      $this->bucket('none', 'Unassigned', 1),
       $this->bucket($this->other->uuid(), 'other', 1),
     ], $out['facets']['assignee']);
   }
@@ -432,6 +434,34 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
   }
 
   /**
+   * The reviewer filter lists a user's reviews; the facet counts readable ones.
+   */
+  public function testReviewerFilterAndFacet(): void {
+    $this->tickets['t1']->set('reviewers', [$this->actor->id()])->save();
+    $this->tickets['t4']->set('reviewers', [$this->actor->id(), $this->helper->id()])->save();
+    $this->tickets['t5']->set('reviewers', [$this->actor->id()])->save();
+    // Unreadable to the actor: in no row and no count.
+    $this->tickets['t7']->set('reviewers', [$this->other->id()])->save();
+    $this->container->get('search_api.post_request_indexing')->destruct();
+
+    $out = $this->search([
+      'filters' => ['reviewer' => [$this->actor->uuid()], 'state' => ['review'], 'closed' => FALSE],
+      'facets' => ['reviewer'],
+    ]);
+    self::assertSame(['t4', 't1'], array_column($out['tickets'], 'title'));
+    self::assertSame([
+      $this->bucket($this->actor->uuid(), 'actor', 2),
+      $this->bucket($this->helper->uuid(), 'helper', 1),
+    ], $out['facets']['reviewer']);
+    self::assertSame(0, $this->search(['filters' => ['reviewer' => [$this->other->uuid()]]])['total']);
+
+    $this->container->get('current_user')->setAccount($this->account('outsider', ['skill_user']));
+    $out = $this->search(['filters' => ['reviewer' => [$this->actor->uuid()]], 'facets' => ['reviewer']]);
+    self::assertSame(0, $out['total']);
+    self::assertSame(['reviewer' => []], $out['facets']);
+  }
+
+  /**
    * A null filter value counts as absent.
    */
   public function testNullFilterMeansAbsent(): void {
@@ -450,6 +480,65 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
     self::assertSame(['t4'], array_column($out['tickets'], 'title'));
     self::assertNull($out['total'] ?? NULL);
     self::assertNull($out['facets'] ?? NULL);
+  }
+
+  /**
+   * Assignee none selects the tickets without one, alone or ORed with UUIDs.
+   */
+  public function testAssigneeNoneSelectsUnassigned(): void {
+    $this->tickets['t6']->set('assignee_user_id', NULL)->save();
+    // A ticket on a runner takes the runner's owner, so t8 leaves c1.
+    $this->tickets['t8']->set('conductor_id', NULL)->set('assignee_user_id', NULL)->save();
+    $this->container->get('search_api.post_request_indexing')->destruct();
+    $unassigned = [];
+    foreach ($this->tickets as $title => $ticket) {
+      // t7 is in a project the actor cannot read.
+      if ($title !== 't7' && $ticket->get('assignee_user_id')->isEmpty()) {
+        $unassigned[] = $title;
+      }
+    }
+    self::assertContains('t6', $unassigned);
+
+    $out = $this->search(['filters' => ['assignee' => ['none']], 'facets' => ['assignee']]);
+    self::assertEqualsCanonicalizing($unassigned, array_column($out['tickets'], 'title'));
+    self::assertSame(count($unassigned), $out['total']);
+    self::assertContains($this->bucket('none', 'Unassigned', count($unassigned)), $out['facets']['assignee']);
+
+    $open = $this->search(['filters' => ['assignee' => ['none'], 'closed' => FALSE]]);
+    self::assertNotContains('t8', array_column($open['tickets'], 'title'), 'A closed ticket stays hidden.');
+    self::assertSame(count($unassigned) - 1, $open['total']);
+
+    $either = $this->search(['filters' => ['assignee' => ['none', $this->helper->uuid()]]]);
+    self::assertEqualsCanonicalizing([...$unassigned, 't4'], array_column($either['tickets'], 'title'));
+
+    $unknown = '00000000-0000-4000-8000-000000000000';
+    $result = $this->runTool('bakers_ticket_search', ['filters' => ['assignee' => ['none', $unknown]]]);
+    self::assertFalse($result->isSuccess());
+    self::assertStringContainsString('No assignee ' . $unknown, (string) $result->getMessage());
+  }
+
+  /**
+   * The unassigned bucket goes back in as a filter and counts what it finds.
+   */
+  public function testAssigneeFacetCountsUnassigned(): void {
+    $buckets = $this->search(['facets' => ['assignee']])['facets']['assignee'];
+    $none = array_values(array_filter($buckets, static fn (array $bucket): bool => $bucket['value'] === 'none'));
+    self::assertCount(1, $none);
+    self::assertSame('Unassigned', $none[0]['label']);
+    self::assertSame($none[0]['count'], $this->search(['filters' => ['assignee' => [$none[0]['value']]]])['total']);
+    foreach (['owner', 'conductor_owner'] as $facet) {
+      self::assertNotContains('none', array_column($this->search(['facets' => [$facet]])['facets'][$facet], 'value'), $facet);
+    }
+  }
+
+  /**
+   * The tool description names the reserved value.
+   */
+  public function testDescriptionNamesNone(): void {
+    $definition = $this->container->get('plugin.manager.tool')->getDefinition('bakers_ticket_search');
+    $filters = $definition->getInputDefinition('filters');
+    self::assertStringContainsString('none', (string) $filters->getDescription());
+    self::assertStringContainsString('none', (string) $filters->getPropertyDefinition('assignee')->getDescription());
   }
 
   /**

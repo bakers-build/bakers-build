@@ -190,8 +190,12 @@ const CODEX_KNOWN: readonly KnownOptionSpec[] = [
   { kind: 'effort', flags: [], configKeys: ['model_reasoning_effort'] },
 ];
 
+/** Installs the CLI as `codex` in an isolated run image (runtime-docker, runtime-microsandbox). */
+export const codexInstallCommand = 'npm install -g @openai/codex@latest';
+
 export class CodexAgent implements BbAgent {
   readonly id = 'codex';
+  readonly installCommand = codexInstallCommand;
   readonly herdrAgent = 'codex';
   readonly secretEnv = CODEX_SECRET_ENV;
   private readonly args: string[];

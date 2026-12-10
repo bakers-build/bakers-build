@@ -213,7 +213,7 @@ const SANDBOX_GIT = [
 
 /**
  * The command the run's sandbox runs to fetch the target tips and the hand-off
- * commit from its origin, the parent. Nothing is pushed: a sandbox's Git
+ * commit from the parent: the record's `syncSource`, else `origin`. Nothing is pushed: a sandbox's Git
  * daemon refuses pushes. The hand-off commit gets the record's sync ref in the
  * parent, so the parent advertises it. A run without a sandbox gets none.
  */
@@ -240,7 +240,14 @@ function sandboxFetch(
     ...tips.map(({ branch, ref }) => `+${ref}:refs/remotes/origin/${branch}`),
     ...(sync && commits[0] ? [`+${sync}:refs/bakers/sync/head`] : []),
   ];
-  return ['git', 'fetch', '-q', '--no-tags', 'origin', ...refspecs]
+  return [
+    'git',
+    'fetch',
+    '-q',
+    '--no-tags',
+    record.syncSource ?? 'origin',
+    ...refspecs,
+  ]
     .map(shellQuote)
     .join(' ');
 }

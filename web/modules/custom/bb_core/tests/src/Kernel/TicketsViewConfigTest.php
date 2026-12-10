@@ -104,7 +104,7 @@ final class TicketsViewConfigTest extends KernelTestBase {
    * BB-356 owns whether it should.
    */
   private const FACETS = [
-    'group', 'project', 'team', 'state', 'workflow', 'assignee', 'owner', 'priority', 'label', 'closed',
+    'group', 'project', 'team', 'state', 'workflow', 'assignee', 'owner', 'reviewer', 'priority', 'label', 'closed',
     // Tickets generated from a ticket template.
     'template',
     // The title search, which the search-and-sort toolbar prints.
@@ -189,6 +189,7 @@ final class TicketsViewConfigTest extends KernelTestBase {
         'my_work' => '_workspace/%bb_workspace/tickets',
         'page_1' => '_workspace/%bb_workspace/tickets/all',
         'project_tickets' => '_workspace/%bb_workspace/project/%bb_project/tickets',
+        'review_requests' => '_workspace/%bb_workspace/tickets/review-requests',
         'team_tickets' => '_workspace/%bb_workspace/team/%bb_team/tickets',
       ],
       $routed,
@@ -401,14 +402,14 @@ final class TicketsViewConfigTest extends KernelTestBase {
         'argument_field' => 'project_id',
         'hidden' => 'project',
         'filters' => [
-          'title', 'closed', 'state', 'deployment', 'parent', 'has_children', 'workflow', 'assignee', 'owner', 'priority', 'label',
+          'title', 'closed', 'state', 'deployment', 'parent', 'has_children', 'workflow', 'assignee', 'owner', 'reviewer', 'priority', 'label',
         ],
       ],
       'team_tickets' => [
         'argument_field' => 'project_team_ids',
         'hidden' => 'team',
         'filters' => [
-          'title', 'closed', 'group', 'project', 'template', 'state', 'parent', 'has_children', 'workflow', 'assignee', 'owner', 'priority', 'label',
+          'title', 'closed', 'group', 'project', 'template', 'state', 'parent', 'has_children', 'workflow', 'assignee', 'owner', 'reviewer', 'priority', 'label',
         ],
       ],
     ];
@@ -455,8 +456,9 @@ final class TicketsViewConfigTest extends KernelTestBase {
       self::assertFalse((bool) reset($hidden)['exposed']);
 
       $expected_processors = [
-        'assignee' => ['uid_to_username_callback'],
+        'assignee' => ['bb_user_label'],
         'owner' => ['uid_to_username_callback'],
+        'reviewer' => ['uid_to_username_callback'],
         'group' => ['translate_entity'],
         'label' => ['translate_entity'],
         'parent' => ['bb_ticket_parent_label'],
@@ -494,7 +496,7 @@ final class TicketsViewConfigTest extends KernelTestBase {
     self::assertSame(
       [
         'title', 'closed', 'group', 'project', 'template', 'state', 'parent', 'has_children',
-        'workflow', 'owner', 'priority', 'label',
+        'workflow', 'owner', 'reviewer', 'priority', 'label',
       ],
       $exposed,
     );

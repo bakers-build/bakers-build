@@ -6,6 +6,15 @@
   "additionalProperties": false,
   "required": ["markdown"],
   "properties": {
-    "markdown": { "type": "string", "maxLength": 1048576 }
+    "markdown": { "type": "string", "maxLength": 1048576 },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user", "password"],
+      "properties": {
+        "user": { "type": "string", "minLength": 1 },
+        "password": { "type": "string", "minLength": 1 }
+      }
+    }
   }
 }

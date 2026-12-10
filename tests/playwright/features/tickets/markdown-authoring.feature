@@ -78,7 +78,7 @@ Feature: A Markdown toolbar over every bb_rich body
     When I visit the disposable review ticket
     And I follow the "Edit" action
     Then the "Description" field has a Markdown toolbar
-    And the "Environment variables" field has no Markdown toolbar
+    And the "Acceptance criteria" field has no Markdown toolbar
 
   Scenario: A review body has the toolbar while drafted and none once submitted
     Given a disposable review ticket assigned to "north-lead" with reviewer "north-guest"

@@ -16,6 +16,9 @@ export interface WhoCriterion {
   label: string;
 }
 
+/** The who id of "no assignee": the value `bakers_ticket_search` takes too. */
+export const UNASSIGNED_WHO_ID = 'none';
+
 /** A picked project: the uuid the query filters by, plus the name the summary names. */
 export interface ProjectCriterion {
   /** The project's uuid — what the query filters by. */
@@ -217,7 +220,16 @@ function applyTicketCriteria(
   // Assigned to this user only; a top-level AND like parent, never part of
   // the search (BB-299 AC-4). Skipped when the builder itself is
   // already scoped to an assignee (user ticket list).
-  if (criteria.who) params.addFilter('assignee_user_id.id', criteria.who.id);
+  // Unassigned filters on the stored target id: `assignee_user_id.id` joins
+  // the user, so IS NULL on it never matches.
+  if (criteria.who?.id === UNASSIGNED_WHO_ID)
+    params.addFilter(
+      'assignee_user_id.meta.drupal_internal__target_id',
+      null,
+      'IS NULL',
+    );
+  else if (criteria.who)
+    params.addFilter('assignee_user_id.id', criteria.who.id);
   // Owned by (created by) this user only; a top-level AND like who/parent,
   // never part of the search (BB-416). `owner_user_id` is the
   // entity's owner key — see `ticket-detail/index.ts` — and is unrelated to

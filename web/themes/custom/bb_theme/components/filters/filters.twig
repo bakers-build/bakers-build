@@ -54,8 +54,9 @@
 {#- The bar and the toolbar submit their own fields: a select on change, a
     text field 500ms after the last keystroke, never the same value twice.
     A field inside an open dialog never submits: in the phone sheet, ticks wait for "Show results".
+    A field marked data-bef-auto-submit-exclude (a picker's own search box) never submits either.
     A form with its own htmx trigger (Insights) applies itself; submitting it here would reload the page. -#}
-{% set send_attributes %}x-data="{ send(field) { if (field.form && !field.closest('dialog[open]') && !['hx-get', 'data-hx-get', 'hx-trigger', 'data-hx-trigger'].some((name) => field.form.hasAttribute(name)) && field.dataset.sent !== field.value) { field.dataset.sent = field.value; field.form.requestSubmit(); } } }" @change="['search', 'text'].includes($event.target.type) || send($event.target)" @input.debounce.500ms="['search', 'text'].includes($event.target.type) && send($event.target)" @keydown.enter="['search', 'text'].includes($event.target.type) && ($event.target.dataset.sent = $event.target.value)"{% endset %}
+{% set send_attributes %}x-data="{ send(field) { if (field.form && !field.hasAttribute('data-bef-auto-submit-exclude') && !field.closest('dialog[open]') && !['hx-get', 'data-hx-get', 'hx-trigger', 'data-hx-trigger'].some((name) => field.form.hasAttribute(name)) && field.dataset.sent !== field.value) { field.dataset.sent = field.value; field.form.requestSubmit(); } } }" @change="['search', 'text'].includes($event.target.type) || send($event.target)" @input.debounce.500ms="['search', 'text'].includes($event.target.type) && send($event.target)" @keydown.enter="['search', 'text'].includes($event.target.type) && ($event.target.dataset.sent = $event.target.value)"{% endset %}
 {#- Every phone sheet: a change while it is open marks it dirty, "Show results"
     marks it applied, and closing it any other way (Close, Escape, an outside
     tap) reloads the page, so unapplied ticks never wait in the form for the

@@ -45,6 +45,10 @@ A `sandbox` block therefore always fails loading too. `bakers runner check` repo
 
 What `system` and the bypass mode expose: [Run security › Risk of loosening](/provision/security/execution#risk-of-loosening).
 
+## Isolated runtimes
+
+[Bubblewrap](/addons/runtime-bwrap) and [Docker](/addons/runtime-docker) runs get a private home: copied OpenCode config files, its config folders read-only, writable `storage/` for the transcript, and the host's shared `auth.json`. A provider key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) from the [secrets file](/configuration/machine#secrets-file) or the runner's shell reaches the run beside that login; OpenCode chooses per provider. Docker installs `opencode-ai` in the run image unless `image` supplies one.
+
 ## Check it works
 
 The agent catalog lists `opencode` with harness `opencode`.
@@ -58,7 +62,7 @@ bakers agents
 ## Good to know
 
 - Only [the bypass mode](/provision/security/execution#modes) runs with `--auto`; the default `system` does not. `--prompt` and `--auto` are reserved in every mode; putting them in `args` fails loading.
-- The addon starts `opencode`; it does not install it or sign it in. The binary must be on `PATH`.
+- On the host the addon starts `opencode`; it does not install it or sign it in. The binary must be on `PATH`.
 - Listed in a project config, an agent addon is ignored with a warning.
 - Runs reach the runner's [addon tools](build/tools.md) through `bakers tools`, not through MCP.
 

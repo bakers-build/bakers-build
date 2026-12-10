@@ -61,6 +61,18 @@ export interface ProjectConfig {
   restart_on_change?: boolean;
   /** Upload transcripts where the server allows it. Default true. */
   capture_logs?: boolean;
+  /** Accounts testers and agents can log in as, by name. Each logs in through the hooks.links entry named by authenticate. */
+  test_accounts?: {
+    [key: string]: {
+      label: string;
+      /** Key of the hooks.links entry that logs in; it has a test_account arg and no other required arg. */
+      authenticate: string;
+      /** What the account should meet: denied or read-only. */
+      expect?: "denied" | "read-only";
+      /** A free trait name such as unconfirmed; a label only, the project sets the state up. */
+      state?: string;
+    };
+  };
   /** Shell commands the conductor runs in a ticket's worktree. */
   hooks?: {
     after_create?: string;
@@ -104,6 +116,8 @@ export interface ProjectConfig {
             };
             pattern?: string;
             optional?: boolean;
+            /** The arg takes a key of test_accounts; they become its allowed values. Excludes enum. */
+            test_account?: boolean;
           };
         };
       };
@@ -252,6 +266,10 @@ export interface MachineConfig {
     select?: (...args: never[]) => unknown;
     /** Let a runtime:<alias> label choose a runtime that does not isolate. Default false. */
     allow_unsandboxed?: boolean;
+    /** Command tools that run on the host instead of where the runtime places them, by key: a hook name, provision_up, provision_exec.<key>, link.<key> or an addon command tool. Machine config only. */
+    placement?: {
+      [key: string]: "host";
+    };
   };
   /** Addons this machine uses. */
   addons?: Array<string | {

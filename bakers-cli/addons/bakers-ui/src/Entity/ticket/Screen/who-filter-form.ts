@@ -7,7 +7,8 @@
 // The picker's ONLY user read is `loadWhoCandidates`, composed as
 // `whoOptionSource` (D5). The two-character gate lives inside that source's
 // `load()` (D6), so the prime at open issues NO query — the picker opens
-// empty rather than pre-browsable (AC-5).
+// with no users rather than pre-browsable (AC-5); the assignee picker shows
+// only its Unassigned row.
 
 import type { VNode } from '@opentui/core';
 import { actionItem } from '../../../Component/footer-actions/index.js';
@@ -71,11 +72,14 @@ export class WhoFilterScreen extends AsyncModalScreen<WhoFilterOptions> {
     if (!context.services)
       throw new Error('Who filter requires services context');
     const sources: OptionSources = {
-      who: whoOptionSource(context.services.client),
+      // Every ticket has an owner, so only the assignee picker offers Unassigned.
+      who: whoOptionSource(context.services.client, {
+        unassigned: this.target() === 'assignee',
+      }),
     };
     this.sources = sources;
     // Primed with the EMPTY query — which the source's two-character gate
-    // answers with an empty bag and NO client call (D6).
+    // answers with no users (only Unassigned) and NO client call (D6).
     const { bags, errors } = await primeSources(sources);
     return {
       ...(bags as Partial<WhoFilterOptions>),

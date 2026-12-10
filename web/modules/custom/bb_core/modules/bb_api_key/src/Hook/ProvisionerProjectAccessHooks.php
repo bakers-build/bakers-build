@@ -16,9 +16,9 @@ use Drupal\bb_core\Entity\BbTeamInterface;
 /**
  * Lets a provisioner read and update the team projects of its bound workspace.
  *
- * Update only: no delete, and `teams` stays an editor's field
- * (BbProjectAccessControlHandler::checkFieldAccess()), so it cannot move a
- * project out of a team.
+ * Update only, no delete. It may place a project in a team it owns or adopted
+ * (ServiceAccountProvisioner::placesInTeam()) and add such a team to a project
+ * it updates; BbProvisionerTeamsAddOnly keeps it from removing any team.
  */
 final class ProvisionerProjectAccessHooks {
 
@@ -42,6 +42,41 @@ final class ProvisionerProjectAccessHooks {
     $bound = $this->provisioner->boundWorkspaceIdOf(new UserSession(['uid' => $uid]));
     if ($bound !== NULL) {
       $workspace_ids[] = $bound;
+    }
+  }
+
+  /**
+   * Implements hook_bb_project_team_placement_alter().
+   */
+  #[Hook('bb_project_team_placement_alter')]
+  public function projectTeamPlacementAlter(bool &$allowed, BbTeamInterface $team, AccountInterface $account): void {
+    $allowed = $allowed || $this->provisioner->placesInTeam($account, $team);
+  }
+
+  /**
+   * Implements hook_entity_field_access_alter().
+   *
+   * Opens a saved project's `teams` to a provisioner that may update it; the
+   * handler keeps the field to project editors otherwise.
+   *
+   * @param array<string, \Drupal\Core\Access\AccessResultInterface> $grants
+   *   The access results, by module; `:default` is the handler's.
+   * @param array<string, mixed> $context
+   *   The operation, field definition, account and items.
+   */
+  #[Hook('entity_field_access_alter')]
+  public function entityFieldAccessAlter(array &$grants, array $context): void {
+    $project = $context['items']?->getEntity();
+    if ($context['operation'] !== 'edit'
+      || $context['field_definition']->getName() !== 'teams'
+      || !$project instanceof BbProjectInterface
+      || $project->isNew()
+      || $this->provisioner->boundWorkspaceIdOf($context['account']) === NULL) {
+      return;
+    }
+    $update = $project->access('update', $context['account'], TRUE);
+    if ($update->isAllowed()) {
+      $grants[':default'] = AccessResult::allowed()->addCacheableDependency($update);
     }
   }
 

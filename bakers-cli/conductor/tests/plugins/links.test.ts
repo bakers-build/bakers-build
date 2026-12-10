@@ -3,13 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validateMessageDefinition } from '@bakers-build/message';
 import { describe, expect, it, vi } from 'vitest';
+import { commandRunner, type EnvCommand } from '../../src/plugins/commands.js';
 import {
   LINK_TIMEOUT_MS,
   linkInput,
   linkTools,
   resolveLinkWith,
   runLink,
+  testAccountsInbox,
 } from '../../src/plugins/links.js';
+import { loadInbox } from '../../src/plugins/message.js';
 import { loadTools } from '../../src/plugins/tools.js';
 import type { LinkDefinition } from '../../src/types.js';
 
@@ -24,6 +27,26 @@ const login = (command: string): LinkDefinition => ({
 });
 
 const local = async () => undefined;
+
+// Like `sbx exec -e NAME … sh -c <command> sh "$@"`: a fresh environment with only the named variables.
+const sbxLike: EnvCommand = (_, command, names) =>
+  `env -i PATH="$PATH" ${names.map((n) => `${n}="$${n}"`).join(' ')} sh -c '${command.replaceAll("'", "'\\''")}' sh "$@"`;
+
+const accounts = {
+  'north-lead': { label: 'Northside lead', authenticate: 'login' },
+  'no-bakery': {
+    label: 'No bakery',
+    authenticate: 'login',
+    expect: 'denied' as const,
+    state: 'unconfirmed',
+  },
+};
+
+const loginAs = (command: string): LinkDefinition => ({
+  command,
+  description: 'One-time login',
+  args: { user: { test_account: true } },
+});
 
 async function ctx(resolve = local) {
   const worktreePath = await mkdtemp(join(tmpdir(), 'bb-links-'));
@@ -49,6 +72,177 @@ describe('linkInput', () => {
     expect(validateMessageDefinition({ label: 'l', input })).toEqual({
       ok: true,
     });
+  });
+});
+
+describe('test accounts', () => {
+  it('maps a test_account arg to the account names with labels', () => {
+    expect(linkInput(loginAs('x'), accounts).properties.user).toEqual({
+      type: 'string',
+      enum: ['north-lead', 'no-bakery'],
+      enumLabels: {
+        'north-lead': 'Northside lead',
+        'no-bakery': 'No bakery',
+      },
+    });
+  });
+
+  it('refuses an account outside the list without running the command', async () => {
+    const c = await ctx();
+    const marker = join(c.worktreePath, 'ran');
+    await expect(
+      runLink(
+        loginAs(`touch ${marker}`),
+        'login',
+        { user: 'stranger' },
+        { ...c, accounts },
+      ),
+    ).rejects.toThrow(/invalid arguments/);
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
+  });
+
+  it('passes a listed account as BAKERS_LINK_USER', async () => {
+    const c = await ctx();
+    await expect(
+      runLink(
+        loginAs('echo "https://site.test/$BAKERS_LINK_USER"'),
+        'login',
+        { user: 'no-bakery' },
+        { ...c, accounts },
+      ),
+    ).resolves.toEqual({ url: 'https://site.test/no-bakery', shared: false });
+  });
+
+  it('lists the accounts in the tool description', async () => {
+    const links = { login: loginAs('x') };
+    const [tool] = (
+      await loadTools(linkTools(links, local, undefined, accounts))
+    ).list();
+    expect(tool?.description).toContain('user (north-lead (Northside lead)');
+    expect(tool?.description).toContain(
+      'no-bakery (No bakery) via login, expect denied, state unconfirmed',
+    );
+    expect(tool?.description).toContain(
+      'north-lead (Northside lead) via login\n',
+    );
+  });
+
+  it('fails closed to an empty enum for a test_account arg without accounts', () => {
+    expect(linkInput(loginAs('x')).properties.user).toMatchObject({
+      enum: [],
+    });
+  });
+
+  it('never runs a test_account link without accounts', async () => {
+    const c = await ctx();
+    const marker = join(c.worktreePath, 'ran');
+    await expect(
+      runLink(loginAs(`touch ${marker}`), 'login', { user: 'anyone' }, c),
+    ).rejects.toThrow();
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
+  });
+
+  it.each([
+    undefined,
+    {},
+  ])('leaves the output unchanged without accounts (%j)', async (none) => {
+    const links = { login: login('x') };
+    const describeWith = async (list?: object) =>
+      (await loadTools(linkTools(links, local, undefined, list))).list()[0]
+        ?.description;
+    expect(await describeWith(none)).toBe(await describeWith());
+    expect(await describeWith()).not.toContain('Test accounts');
+    expect(linkInput(links.login, none)).toEqual(linkInput(links.login));
+  });
+});
+
+describe('testAccountsInbox', () => {
+  const run = async (
+    acc: Record<string, { label: string; authenticate: string }>,
+    command: string,
+    payload: unknown,
+    resolve = local,
+  ) => {
+    const c = await ctx(resolve);
+    const loaded = await loadInbox(
+      testAccountsInbox(acc, { login: loginAs(command) }, '1', resolve),
+    );
+    return {
+      c,
+      answer: loaded.handlers.test_as?.({
+        payload,
+        worktreePath: c.worktreePath,
+        signal: c.signal,
+      } as never),
+    };
+  };
+
+  it('registers test_as as an update message over the account names', async () => {
+    const inbox = testAccountsInbox(
+      accounts,
+      { login: loginAs('x') },
+      '1',
+      local,
+    );
+    expect(inbox).toMatchObject({
+      name: 'test_accounts',
+      inbox: {
+        label: 'Test as',
+        messages: {
+          test_as: {
+            label: 'Test as',
+            access: 'update',
+            input: {
+              required: ['account'],
+              properties: {
+                account: {
+                  enum: ['north-lead', 'no-bakery'],
+                  enumLabels: {
+                    'north-lead': 'Northside lead',
+                    'no-bakery': 'No bakery',
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it('answers with the exact login-link copy and the local-only note', async () => {
+    const { answer } = await run(
+      accounts,
+      'echo "https://site.test/$BAKERS_LINK_USER"',
+      { account: 'no-bakery' },
+    );
+    await expect(answer).resolves.toEqual({
+      markdown:
+        'Test here as No bakery (`no-bakery`) with this login link: [One-time login](<https://site.test/no-bakery>)\n\n_local only — no tunnel runs_',
+    });
+  });
+
+  it('omits the note for a shared URL and escapes the label', async () => {
+    const { answer } = await run(
+      { x: { label: 'A [x] \\ b', authenticate: 'login' } },
+      'echo https://a.test/',
+      { account: 'x' },
+      async () => ({ url: 'https://t.test/y', shared: true }),
+    );
+    await expect(answer).resolves.toEqual({
+      markdown:
+        'Test here as A \\[x\\] \\\\ b (`x`) with this login link: [One-time login](<https://t.test/y>)',
+    });
+  });
+
+  it('refuses an unknown account without running the command', async () => {
+    const worktree = await mkdtemp(join(tmpdir(), 'bb-links-'));
+    const marker = join(worktree, 'ran');
+    const { answer } = await run(accounts, `touch ${marker}`, {
+      account: 'stranger',
+    });
+    await expect(answer).rejects.toThrow(/invalid arguments/);
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
   });
 });
 
@@ -99,22 +293,19 @@ describe('runLink', () => {
     await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
   });
 
-  it('passes the args through a runtime wrapper that forwards only "$@"', async () => {
+  it('passes the args through a runtime wrapper by env name, never as shell text', async () => {
     const c = await ctx();
     const marker = join(c.worktreePath, 'pwned');
     const path = `/a;touch ${marker}`;
-    // Like runtime-sbx: a fresh environment, the command quoted, "$@" forwarded.
-    const hostCommand = vi.fn(
-      (_: string, command: string) =>
-        `env -i PATH="$PATH" sh -c '${command.replaceAll("'", "'\\''")}' sh "$@"`,
-    );
+    const envCommand = vi.fn(sbxLike);
     const out = await runLink(
       login('echo "https://site.test/u/$BAKERS_LINK_USER$BAKERS_LINK_PATH"'),
       'login',
       { user: 'lead', path },
-      { ...c, hostCommand },
+      { ...c, runner: commandRunner({ envCommand: () => envCommand }) },
     );
-    expect(hostCommand).toHaveBeenCalledOnce();
+    expect(envCommand).toHaveBeenCalledOnce();
+    expect(envCommand.mock.calls[0]?.[1]).not.toContain(path);
     expect(out.url).toBe(`https://site.test/u/lead${path}`);
     await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
   });
@@ -131,11 +322,7 @@ describe('runLink', () => {
       def,
       'ten',
       Object.fromEntries(names.map((name, i) => [name, `v${i}`])),
-      {
-        ...c,
-        hostCommand: (_: string, command: string) =>
-          `env -i PATH="$PATH" sh -c '${command.replaceAll("'", "'\\''")}' sh "$@"`,
-      },
+      { ...c, runner: commandRunner({ envCommand: () => sbxLike }) },
     );
     expect(out.url).toBe('https://site.test/v9');
   });
@@ -269,6 +456,25 @@ describe('linkTools', () => {
     await expect(
       tools.call('link', { key: 'nope' }, { worktreePath: c.worktreePath }),
     ).rejects.toThrow(/invalid arguments/);
+  });
+
+  it('answers the shared URL without the tunnel credentials', async () => {
+    const c = await ctx();
+    const tools = await loadTools(
+      linkTools(
+        {
+          preview: { command: 'echo https://site.test/', description: 'Home' },
+        },
+        async () => ({
+          url: 'https://t.example/',
+          shared: true,
+          access: { user: 'preview', password: 'pw-example' },
+        }),
+      ),
+    );
+    await expect(
+      tools.call('link', { key: 'preview' }, { worktreePath: c.worktreePath }),
+    ).resolves.toEqual({ text: 'https://t.example/' });
   });
 });
 
