@@ -11,11 +11,17 @@ import type { DiscoveredTools } from './tools.js';
 
 export const LINK_TIMEOUT_MS = 25_000;
 
+/** Basic auth a shared URL needs; only the links inbox passes it on, never the agents' tool. */
+export interface LinkAccess {
+  user: string;
+  password: string;
+}
+
 /** Rewrites a local URL to a shared one (a tunnel); undefined keeps it local. */
 export type ResolveLink = (ctx: {
   url: string;
   worktreePath: string;
-}) => Promise<{ url: string; shared: true } | undefined>;
+}) => Promise<{ url: string; shared: true; access?: LinkAccess } | undefined>;
 
 export interface LinkContext {
   worktreePath: string;
@@ -97,7 +103,7 @@ export async function runLink(
   key: string,
   args: Record<string, unknown>,
   ctx: LinkContext,
-): Promise<{ url: string; shared: boolean }> {
+): Promise<{ url: string; shared: boolean; access?: LinkAccess }> {
   const valid = validateArgs(linkInput(def), args);
   if (!valid.ok)
     throw new Error(
@@ -225,7 +231,7 @@ export function linksInbox(
           Object.entries(links).map(([key, def]) => [
             key,
             async (req) => {
-              const { url, shared } = await runLink(
+              const { url, shared, access } = await runLink(
                 def,
                 key,
                 (req.payload as Record<string, unknown> | undefined) ?? {},
@@ -238,6 +244,7 @@ export function linksInbox(
               );
               return {
                 markdown: `[${def.description.replace(/[\\[\]]/g, (c) => `\\${c}`)}](<${url.replace(/[<>]/g, encodeURIComponent)}>)${shared ? '' : '\n\n_local only — no tunnel runs_'}`,
+                ...(access ? { access } : {}),
               };
             },
           ]),

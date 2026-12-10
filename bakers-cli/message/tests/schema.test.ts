@@ -142,4 +142,22 @@ describe('MessageResult', () => {
   it('rejects a missing markdown field', () => {
     expect(validateResult({}).ok).toBe(false);
   });
+
+  it('accepts access credentials next to the markdown', () => {
+    expect(
+      validateResult({
+        markdown: '',
+        access: { user: 'preview', password: 'pw' },
+      }).ok,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['an empty user', { user: '', password: 'pw' }],
+    ['an empty password', { user: 'preview', password: '' }],
+    ['a missing password', { user: 'preview' }],
+    ['an extra key', { user: 'preview', password: 'pw', realm: 'r' }],
+  ])('rejects access with %s', (_, access) => {
+    expect(validateResult({ markdown: '', access }).ok).toBe(false);
+  });
 });
