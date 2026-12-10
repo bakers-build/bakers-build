@@ -117,6 +117,7 @@ Feature: Reviewers write private reviews the assignee publishes
     And I am logged in as the account "north-guest"
     When I visit my Review requests
     Then my Review requests list the disposable review ticket with the badge "ready-to-test"
+    And the "Tickets" tab holds the current sub-tab "Review requests"
     When I visit the disposable review ticket
     Then the Your review panel says "Test the result." and links the Testing tab
     When I start writing a review

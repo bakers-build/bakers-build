@@ -230,6 +230,24 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
   }
 
   /**
+   * Review requests is a sub-tab of Tickets, beside My work.
+   */
+  public function testReviewRequestsIsSubTabOfTickets(): void {
+    $tasks = $this->container->get('plugin.manager.menu.local_task');
+    $titles = static function (array $level): array {
+      $tabs = $level['tabs'];
+      uasort($tabs, static fn (array $a, array $b): int => $a['#weight'] <=> $b['#weight']);
+      return array_values(array_map(static fn (array $tab): string => (string) $tab['#link']['title'], $tabs));
+    };
+    $primary = $tasks->getLocalTasks('view.tickets.review_requests', 0);
+    self::assertContains('Tickets', $titles($primary));
+    self::assertNotContains('Review requests', $titles($primary));
+    foreach (['view.tickets.my_work', 'view.tickets.review_requests'] as $route) {
+      self::assertSame(['My work', 'Review requests'], $titles($tasks->getLocalTasks($route, 1)), $route);
+    }
+  }
+
+  /**
    * The full list shows all four once the closed control is set to All.
    *
    * BB-490 gave `page_1`, like every other listing, `bb_closed_rows`,

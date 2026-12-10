@@ -56,6 +56,13 @@ When('I visit my Review requests', async ({ page }) => {
   expect((await page.goto(`/${workspace}/tickets/review-requests`))?.status()).toBe(200);
 });
 
+Then('the {string} tab holds the current sub-tab {string}', async ({ page }, parent: string, child: string) => {
+  const rows = page.locator('nav[data-tabs]');
+  await expect(rows.first().getByRole('link', { name: parent, exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(rows.nth(1).getByRole('link', { name: child, exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(rows.first().getByRole('link', { name: child, exact: true })).toHaveCount(0);
+});
+
 const requestRow = (page: Page) => page.locator('[data-component-id="bb_theme:table"] tr[data-table-row]', { hasText: subject(page).title });
 
 Then('my Review requests list the disposable review ticket with the badge {string}', async ({ page }, badge: string) => {

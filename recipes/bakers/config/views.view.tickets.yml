@@ -5281,10 +5281,10 @@ display:
               node_id: review_requests_canvas
       path: _workspace/%bb_workspace/tickets/review-requests
       menu:
-        type: tab
-        title: 'Review requests'
+        type: none
+        title: ''
         description: ''
-        weight: 3
+        weight: 0
         expanded: false
         menu_name: main
         parent: ''

@@ -17,7 +17,7 @@ These steps are for the human reviewer.
 
 1. **Get assigned.** Ask someone who can edit the ticket to add you under **Properties → Reviewers**. You can then choose **Write a review** in **Reviews**. Skip this step if you are already listed. Assignment grants no workspace access or ticket-edit permission.
 
-   **My work → Review requests** (`/<workspace>/tickets/review-requests`) lists every open ticket that names you as a reviewer. A ticket is ready for you when it carries the `ready-to-test` label: narrow the list with the **Label** facet. Every ticket list also has a **Reviewer** facet, and agents find your reviews with the `reviewer` filter of [`bakers_ticket_search`](/cli/ticket-search).
+   **Tickets → Review requests** (`/<workspace>/tickets/review-requests`, a second tab beside **My work**) lists every open ticket that names you as a reviewer. A ticket is ready for you when it carries the `ready-to-test` label: narrow the list with the **Label** facet. Every ticket list also has a **Reviewer** facet, and agents find your reviews with the `reviewer` filter of [`bakers_ticket_search`](/cli/ticket-search).
 
    `ready-to-test` is a status label, set and cleared by bakers.build; no skill reads it. The ticket gets it when its agent publishes the testing instruction and loses it on any state change except into review. You may also set or remove it by hand. If you ticked **Review requested** in your [mail settings](/configuration/guides/get-emails-about-ticket-activity), you get one mail when the ticket gets the label, not when you are added.
 

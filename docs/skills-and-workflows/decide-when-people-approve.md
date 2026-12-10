@@ -58,7 +58,7 @@ Add `support-note` to a small ticket. **Verify:** the log shows the skill loaded
 
 ## The ready-to-test status label
 
-bakers.build adds `ready-to-test` when an agent publishes a testing instruction and removes it on any state change except into review. It tells reviewers the ticket is ready for them: **My work → Review requests** lists their tickets, and the **Review requested** mail goes out when the label is added. No `bb-label-ready-to-test` skill exists or is needed. See [Accept results](/skills-and-workflows/accept-results).
+bakers.build adds `ready-to-test` when an agent publishes a testing instruction and removes it on any state change except into review. It tells reviewers the ticket is ready for them: **Tickets → Review requests** lists their tickets, and the **Review requested** mail goes out when the label is added. No `bb-label-ready-to-test` skill exists or is needed. See [Accept results](/skills-and-workflows/accept-results).
 
 ## Runtime labels
 
