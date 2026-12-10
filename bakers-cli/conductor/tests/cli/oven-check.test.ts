@@ -95,6 +95,45 @@ describe('bakers conductor check / start sandbox report', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it('check reports an executor that can start runs', async () => {
+    await run(
+      ['check'],
+      [agent('claude', { ok: true })],
+      fakeSpawn(),
+      undefined,
+      {
+        executor: { ...fakeExecutor(), preflight: async () => ({ ok: true }) },
+      },
+    );
+    expect(out).toEqual([...SLOTS, 'executor fake: ok', 'claude: sandbox ok']);
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('check names an unavailable executor and exits 1', async () => {
+    await run(
+      ['check'],
+      [agent('claude', { ok: true })],
+      fakeSpawn(),
+      undefined,
+      {
+        executor: {
+          ...fakeExecutor(),
+          preflight: async () => ({
+            ok: false,
+            cause: 'herdr server is not running',
+            fix: 'start it with `herdr`',
+          }),
+        },
+      },
+    );
+    expect(out).toEqual([
+      ...SLOTS,
+      'executor unavailable: fake: herdr server is not running — start it with `herdr`',
+      'claude: sandbox ok',
+    ]);
+    expect(process.exitCode).toBe(1);
+  });
+
   const runtime = (over: Partial<RuntimePlugin> = {}): RuntimePlugin => ({
     kind: 'runtime',
     id: 'docker',

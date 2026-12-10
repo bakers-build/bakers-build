@@ -1089,6 +1089,7 @@ describe('runtime slot — finalise cleanup', () => {
         host_key: 'test-host',
         config_path: `${CHECKOUT}/conductor.config.js`,
         marketplaces: [],
+        executor: fakeExecutor(),
         runtime,
       } as unknown as ConductorFileConfig,
       remote,
@@ -1228,6 +1229,7 @@ describe('runtime slot — ticket teardown', () => {
         host_key: 'test-host',
         config_path: `${CHECKOUT}/conductor.config.js`,
         marketplaces: [],
+        executor: fakeExecutor(),
         runtime: recordingRuntime(
           [],
           { wraps: [], cleanups: [] },
