@@ -60,6 +60,48 @@ final class ProjectBillingProfileTest extends WorkTimeTestBase {
   }
 
   /**
+   * A project created while a concurrent creation holds the lock waits for it.
+   */
+  public function testProjectCreationWaitsForAConcurrentHolder(): void {
+    $release = $this->holdLockBriefly('bb_track:assignments', 1);
+
+    $project = $this->freshProject('Waiting project');
+    $release();
+
+    $default = $this->container->get('bb_track.assignments')->defaultAccount((int) $project->id());
+    self::assertInstanceOf(Account::class, $default);
+  }
+
+  /**
+   * Holds a WorkTimeMutation lock in another request for a few seconds.
+   *
+   * On MySQL a child process holds GET_LOCK until it exits; elsewhere a lock
+   * service entry expires after the hold.
+   *
+   * @return callable
+   *   Waits for the holder to end.
+   */
+  private function holdLockBriefly(string $key, int $seconds): callable {
+    $database = $this->container->get('database');
+    if ($database->driver() !== 'mysql') {
+      self::assertTrue((new DatabaseLockBackend($database))->acquire($key, $seconds));
+      return static fn() => NULL;
+    }
+    $options = $database->getConnectionOptions();
+    $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s', $options['host'], $options['port'] ?? 3306, $options['database']);
+    $code = '$pdo = new PDO($argv[1], $argv[2], $argv[3]);'
+      . '$held = $pdo->query("SELECT GET_LOCK(" . $pdo->quote($argv[4]) . ", 0)")->fetchColumn();'
+      . 'echo $held, "\n"; sleep((int) $argv[5]);';
+    $process = proc_open(
+      [PHP_BINARY, '-r', $code, $dsn, $options['username'], $options['password'], $key, (string) $seconds],
+      [1 => ['pipe', 'w']],
+      $pipes,
+    );
+    self::assertSame('1', trim((string) fgets($pipes[1])));
+    return static fn() => proc_close($process);
+  }
+
+  /**
    * UI and non-UI (direct entity storage) creation both get one default.
    */
   public function testProjectCreationCreatesExactlyOneActiveDefault(): void {
