@@ -57,10 +57,12 @@ When('I visit my Review requests', async ({ page }) => {
 });
 
 Then('the {string} tab holds the current sub-tab {string}', async ({ page }, parent: string, child: string) => {
-  const rows = page.locator('nav[data-tabs]');
-  await expect(rows.first().getByRole('link', { name: parent, exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(rows.nth(1).getByRole('link', { name: child, exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(rows.first().getByRole('link', { name: child, exact: true })).toHaveCount(0);
+  // The second row is a segmented control, as the ticket's Documents switcher.
+  const tabs = page.locator('nav[data-tabs]');
+  const sub = page.locator('[data-segmented-control][aria-label="Subsections"]');
+  await expect(tabs.first().getByRole('link', { name: parent, exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(sub.getByRole('link', { name: child, exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(tabs.first().getByRole('link', { name: child, exact: true })).toHaveCount(0);
 });
 
 const requestRow = (page: Page) => page.locator('[data-component-id="bb_theme:table"] tr[data-table-row]', { hasText: subject(page).title });
