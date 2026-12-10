@@ -88,6 +88,37 @@ const WORKLOADS: Record<
   // Mirrors CODEX_SECRET_ENV in addon-codex, without depending on that package.
   codex: { workload: 'codex', keys: ['CODEX_API_KEY', 'OPENAI_API_KEY'] },
 };
+/**
+ * Model API keys the sbx proxy sets as a built-in service secret; the sandbox gets DUMMY_KEY.
+ * A subscription token (CLAUDE_CODE_OAUTH_TOKEN) is the exception: the proxy strips it
+ * (docs/decisions/ddev-in-sbx.md, AC3), so it stays in the exec env.
+ * unverified (sbx 0.51): `secret set --sandbox <name> <service>` with the value on stdin.
+ */
+const SERVICES: Record<string, string> = {
+  ANTHROPIC_API_KEY: 'anthropic',
+  OPENAI_API_KEY: 'openai',
+  CODEX_API_KEY: 'openai',
+};
+const DUMMY_KEY = 'sk-bakers-sbx-proxy';
+/** Claude asks before using a custom API key it has not approved by its last 20 characters. */
+const approveDummyKey = (home: string, real: string) => {
+  const file = join(home, '.claude.json');
+  let state: { customApiKeyResponses?: { approved?: string[] } };
+  try {
+    state = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return; // no agent state: nothing approved, nothing to swap
+  }
+  const responses = state.customApiKeyResponses ?? {};
+  const approved = (responses.approved ?? []).filter(
+    (k) => k !== real.slice(-20),
+  );
+  state.customApiKeyResponses = {
+    ...responses,
+    approved: [...new Set([...approved, DUMMY_KEY.slice(-20)])],
+  };
+  writeFileSync(file, JSON.stringify(state, null, 2), { mode: 0o600 });
+};
 /** How long a ticket whose sandbox could not be set up is held before it is claimed again. */
 const HOLD_MS = 5 * 60_000;
 /** Host values that mean nothing inside the sandbox; the sbx client on the host needs its own. */
@@ -450,6 +481,26 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       Object.assign(env, credentials);
       // The gateway sets the real header; the agent's config still expands the name.
       if (token) env.BAKERS_CONDUCTOR_TOKEN = 'sbx-gateway';
+      for (const [k, service] of Object.entries(SERVICES)) {
+        const value = env[k];
+        if (!value || value === DUMMY_KEY) continue;
+        await sbx(
+          ['secret', 'set', '--force', '--sandbox', name, service],
+          value,
+        );
+        if (k === 'ANTHROPIC_API_KEY') approveDummyKey(home, value);
+        env[k] = DUMMY_KEY;
+      }
+      if (env.CLAUDE_CODE_OAUTH_TOKEN && !env.ANTHROPIC_API_KEY)
+        // A stale API-key secret would make the proxy replace the token's header.
+        await sbx([
+          'secret',
+          'rm',
+          '--force',
+          '--sandbox',
+          name,
+          'anthropic',
+        ]).catch(() => {});
       // Last: a real value handed out from an env file never reaches the sandbox.
       for (const k of secretNames) env[k] = placeholderOf(k);
       // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.

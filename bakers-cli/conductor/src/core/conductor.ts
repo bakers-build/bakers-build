@@ -4,6 +4,7 @@ import {
   type ConductorLogger,
   DispatchBlocked,
   type EnvFiles,
+  envsDir,
   isDispatchBlocked,
   killRunProcesses,
   layeredEnv,
@@ -702,6 +703,16 @@ export class Conductor {
         { conductorId: this.id },
         'no runtime configured; runs start on the host (system)',
       );
+    for (const [alias, plugin] of Object.entries(this.runtimes.entries)) {
+      if (plugin.runtimeEnvFile !== false) continue;
+      const file = join(envsDir(), 'runtime', `.bakers-${alias}.env`);
+      const names = Object.keys(this.envFiles[file] ?? {}).sort();
+      if (names.length)
+        this.logger.warn(
+          { conductorId: this.id },
+          `${file}: ignored ${names.join(', ')} under runtime ${alias}; configure them as secrets of the runtime addon`,
+        );
+    }
     for (const line of await sandboxFailures(this.agents)) {
       this.logger.error({ conductorId: this.id }, line);
     }
@@ -2238,7 +2249,11 @@ export class Conductor {
     const layered = layeredEnv(
       {
         project: this.config.project,
-        runtime: runtimeChoice.alias,
+        // An opted-out runtime's file is skipped like an unknown one.
+        runtime:
+          this.runtimePlugin(run.runUuid).runtimeEnvFile === false
+            ? ''
+            : runtimeChoice.alias,
         harness: chosen.agent.id,
         alias: chosen.alias ?? chosen.id,
       },

@@ -1036,6 +1036,54 @@ describe('layered env files hand-out', () => {
     expect(s.executor.started[0]?.env?.PROJECT_ONLY).toBe('shell-project');
   });
 
+  it('skips the runtime env file for a runtime that opts out, declared names too', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup(
+      {
+        ...recordingRuntime([], rec, {
+          prepareRun: async () => ({ homePath: '/private/run' }),
+        }),
+        runtimeEnvFile: false,
+      },
+      false,
+      { secretEnv: ['DECLARED_KEY'] },
+      null,
+      true,
+      machine,
+      {
+        [level('runtime', 'recording')]: {
+          DECLARED_KEY: 'runtime-declared',
+          PROJECT_ONLY: 'runtime-only',
+        },
+        [level('project', 'bakers')]: { PROJECT_ONLY: 'p-only' },
+      },
+    );
+    await s.run();
+    expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'machine-declared' });
+    expect(s.executor.started[0]?.env?.PROJECT_ONLY).toBe('p-only');
+    expect(JSON.stringify(rec.wraps[0])).not.toMatch(/runtime-(declared|only)/);
+  });
+
+  it('warns at start naming the ignored names of an opted-out runtime file, never a value', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const file = level('runtime', 'recording');
+    const s = setup(
+      { ...recordingRuntime([], rec), runtimeEnvFile: false },
+      false,
+      {},
+      null,
+      true,
+      {},
+      { [file]: { B_KEY: 'b-value', A_KEY: 'a-value' } },
+    );
+    await s.run();
+    const warned = s.logs.filter((l) => l.msg?.startsWith(file));
+    expect(warned.map((l) => l.msg)).toEqual([
+      `${file}: ignored A_KEY, B_KEY under runtime recording; configure them as secrets of the runtime addon`,
+    ]);
+    expect(JSON.stringify(s.logs)).not.toContain('-value');
+  });
+
   it('leaves a host run the shell value of an undeclared layered name', async () => {
     process.env.PROJECT_ONLY = 'shell-project';
     const rec: Recorded = { wraps: [], cleanups: [] };

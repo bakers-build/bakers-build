@@ -11,6 +11,8 @@ it('contributes an isolating runtime only at machine scope', () => {
     kind: 'runtime',
     id: 'sbx',
     isolates: true,
+    // Its credentials go in as sbx secrets, never from .bakers-sbx.env.
+    runtimeEnvFile: false,
   });
   expect(runtimes!([], { shared: true })[0]?.shared).toBe(true);
 });

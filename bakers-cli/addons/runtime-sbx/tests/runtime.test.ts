@@ -383,7 +383,7 @@ it('registers the tool server per run through the gateway and keeps the run toke
     ],
     ['mcp', 'load', server, '--sandbox', name],
   ]);
-  expect(sbx('secret')).toEqual([
+  expect(sbx('secret').filter((c) => c.args[2]?.startsWith('mcp:'))).toEqual([
     {
       file: 'sbx',
       args: ['secret', 'set', `mcp:${server}:token`],
@@ -472,7 +472,8 @@ it('passes the codex API key by name into the agent exec only', async () => {
   const { wrapped } = await start(runtime(), 'run-1', 'codex', codex());
   expect(wrapped.command).toContain('-e CODEX_API_KEY ');
   expect(wrapped.command).not.toContain('sk-codex');
-  expect(wrapped.env.CODEX_API_KEY).toBe('sk-codex');
+  // The sbx proxy sets the real key; the sandbox holds a dummy.
+  expect(wrapped.env.CODEX_API_KEY).toBe('sk-bakers-sbx-proxy');
 });
 
 it('holds a codex run without an API key, naming both keys', async () => {
@@ -673,8 +674,8 @@ it('removes recorded secrets that are no longer configured', async () => {
 it('leaves secrets it did not create alone', async () => {
   await start(runtime(), 'run-1');
   expect(
-    sbx('secret').filter((c) =>
-      ['rm', 'set-custom'].includes(c.args[1] as string),
+    sbx('secret').filter(
+      (c) => c.args[1] === 'set-custom' || c.args.includes('--placeholder'),
     ),
   ).toEqual([]);
 });
@@ -776,4 +777,74 @@ it('configures DDEV in the sandbox only when secrets are set', async () => {
   expect(ddev[0]?.args.slice(0, 3)).toEqual(['exec', name, 'sh']);
   expect(ddev[0]?.args.slice(-2)).toEqual(['sh', 'TOKEN=bakers-sbx-TOKEN']);
   expectNoValue();
+});
+
+const apiKey = 'sk-ant-api03-real-model-key-0123456789';
+const withApiKey: Partial<RuntimeLaunch> = {
+  secrets: { ANTHROPIC_API_KEY: apiKey },
+  modelApi: {
+    ...modelApi,
+    auth: { ANTHROPIC_API_KEY: { set: { 'x-api-key': '{value}' } } },
+  },
+};
+
+it('hands an API key to sbx as the anthropic service secret, never into the sandbox', async () => {
+  const rt = runtime();
+  const first = await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  // The agent approved the real key in the run home; the dummy must be approved instead.
+  const home = join(first.prepared?.homePath as string, '..', 'run-2');
+  mkdirSync(home, { recursive: true });
+  writeFileSync(
+    join(home, '.claude.json'),
+    JSON.stringify({
+      hasCompletedOnboarding: true,
+      customApiKeyResponses: { approved: [apiKey.slice(-20)], rejected: [] },
+    }),
+  );
+  calls = [];
+  const { wrapped } = await start(rt, 'run-2', 'claude', withApiKey);
+  const set = sbx('secret').filter(
+    (c) => c.args[1] === 'set' && !c.args[2]?.startsWith('mcp:'),
+  );
+  expect(set.map((c) => [c.args, c.input])).toEqual([
+    [['secret', 'set', '--force', '--sandbox', name, 'anthropic'], apiKey],
+  ]);
+  expect(wrapped.env.ANTHROPIC_API_KEY).toBe('sk-bakers-sbx-proxy');
+  expect(wrapped.command).toContain('-e ANTHROPIC_API_KEY ');
+  const state = JSON.parse(readFileSync(join(home, '.claude.json'), 'utf8'));
+  expect(state.hasCompletedOnboarding).toBe(true);
+  expect(state.customApiKeyResponses).toEqual({
+    approved: ['sk-bakers-sbx-proxy'.slice(-20)],
+    rejected: [],
+  });
+  expect(
+    JSON.stringify([
+      wrapped,
+      calls.map(({ input: _, ...c }) => c),
+      warnings,
+      state,
+    ]),
+  ).not.toContain(apiKey.slice(-20));
+});
+
+it('keeps a subscription token in the exec env and removes a stale anthropic secret', async () => {
+  const { wrapped } = await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  expect(wrapped.env.CLAUDE_CODE_OAUTH_TOKEN).toBe('oauth-secret');
+  expect(
+    sbx('secret')
+      .filter((c) => !c.args[2]?.startsWith('mcp:'))
+      .map((c) => c.args),
+  ).toEqual([['secret', 'rm', '--force', '--sandbox', name, 'anthropic']]);
+});
+
+it('hands a codex key as the openai service secret', async () => {
+  await start(runtime(), 'run-1', 'codex', codex());
+  const name = [...sandboxes][0] as string;
+  const set = sbx('secret').filter((c) => c.args[1] === 'set');
+  expect(set.map((c) => [c.args, c.input])).toContainEqual([
+    ['secret', 'set', '--force', '--sandbox', name, 'openai'],
+    'sk-codex',
+  ]);
 });
