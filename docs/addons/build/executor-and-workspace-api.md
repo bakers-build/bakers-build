@@ -29,7 +29,7 @@ When the ticket is done, the reaper runs `after_done`, then `workspace.remove(br
 
 ## Write an executor
 
-Import `BbExecutor`, `ExecutorPlugin` and `SpawnRunInput` from `@bakers-build/conductor/contract`. A plugin has `kind: 'executor'`, an `id`, `requiredModules` and an async `createExecutor(config, deps)` factory. The factory returns an executor implementing the methods below.
+Import `BbExecutor`, `ExecutorPlugin` and `SpawnRunInput` from `@bakers-build/conductor/contract`. A plugin has `kind: 'executor'`, an `id`, `requiredModules` and an async `createExecutor(config, deps)` factory. An optional `preflight()` returns `{ ok: true }` or `{ ok: false, cause, fix }`: the runner asks it before each claim and claims nothing while it fails, and `bakers runner check` prints it. The factory returns an executor implementing the methods below.
 
 The [new client tutorial](/addons/build/connect-a-new-client) implements an adapter with two client CLI commands: start and close. For a shipped implementation, inspect `bakers-cli/addons/herdr-core/src/index.ts`. A detached process with empty cleanup methods is not a complete executor: it would leave agents running and cannot recover its terminals after restart.
 

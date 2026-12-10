@@ -164,6 +164,17 @@ When('{string} is added as a reviewer of the disposable ticket', async ({ page }
   );
 });
 
+// A testing instruction is how the product marks a ticket ready to test (ReadyToTestHooks).
+When('the disposable ticket becomes ready to test', async ({ page }) => {
+  const labels = lastLine(
+    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}");` +
+      ' \\Drupal::entityTypeManager()->getStorage("bb_comment")->create(["ticket_id" => $t->id(), "type" => "testing_instruction", "body" => ["value" => "Open the ticket.", "format" => "bb_rich"]])->save();' +
+      ' $t = \\Drupal::entityTypeManager()->getStorage("bb_ticket")->loadUnchanged($t->id());' +
+      ' print implode(",", array_map(fn($l) => $l->label(), $t->get("labels")->referencedEntities()));',
+  );
+  expect(labels.split(',')).toContain('ready-to-test');
+});
+
 Then(
   '{string} receives exactly one activity mail for the disposable ticket',
   async ({ page, baseURL }, account: string) => {
