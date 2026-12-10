@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { TunnelDesiredRecord } from '../src/core.js';
-import { tunnelLink } from '../src/resolve-link.js';
+import {
+  matchesLink,
+  type ResolveLinkIo,
+  resolveLink,
+  tunnelLink,
+} from '../src/resolve-link.js';
 
 const record = (
   over: Partial<TunnelDesiredRecord> = {},
@@ -59,5 +64,105 @@ describe('tunnelLink', () => {
     ['no tunnel', []],
   ])('keeps the link local for %s', (_, records) => {
     expect(tunnelLink('https://site.ddev.site/x', records)).toBeUndefined();
+  });
+});
+
+describe('matchesLink', () => {
+  const link = new URL('https://site.ddev.site:8443/x');
+  it.each([
+    [{ service: 'https://site.ddev.site:8443' }, true],
+    [
+      { service: 'http://127.0.0.1:1', hostHeader: 'site.ddev.site:8443' },
+      true,
+    ],
+    [{ service: 'https://site.ddev.site' }, false],
+    [{ service: 'http://127.0.0.1:1', hostHeader: 'site.ddev.site' }, false],
+  ])('%j → %s', (target, expected) => {
+    expect(matchesLink(link, target)).toBe(expected);
+  });
+});
+
+describe('resolveLink', () => {
+  const request = (tunnel: boolean) => ({
+    url: 'https://site.ddev.site/user/reset/1?a=b',
+    worktreePath: '/nonexistent/w',
+    tunnel,
+    signal: new AbortController().signal,
+  });
+
+  /** Records start as given; a successful share applies the `web` tunnel. */
+  function io(
+    initial: TunnelDesiredRecord[],
+    share: (c: { url: string }) => Promise<boolean> = async () => true,
+    applies = record({ access: { user: 'preview', password: 'pw-example' } }),
+  ) {
+    let records = initial;
+    const calls: string[] = [];
+    const deps: ResolveLinkIo = {
+      records: async () => records,
+      share: async (c) => {
+        calls.push(`share:${c.url}`);
+        const ok = await share(c);
+        if (ok) records = [applies];
+        return ok;
+      },
+    };
+    return { deps, calls };
+  }
+
+  it('tunnel true, no tunnel: shares once and returns the tunnel URL with path and query', async () => {
+    const { deps, calls } = io([]);
+    expect(await resolveLink(request(true), {}, deps)).toEqual({
+      url: 'https://web-t-1.example.com/user/reset/1?a=b',
+      shared: true,
+      access: { user: 'preview', password: 'pw-example' },
+    });
+    expect(calls).toEqual(['share:https://site.ddev.site/user/reset/1?a=b']);
+  });
+
+  it('tunnel false: never shares, stays local', async () => {
+    const { deps, calls } = io([]);
+    expect(await resolveLink(request(false), {}, deps)).toBeUndefined();
+    expect(calls).toEqual([]);
+  });
+
+  it('an applied tunnel is reused without sharing', async () => {
+    const { deps, calls } = io([record()]);
+    const first = await resolveLink(request(true), {}, deps);
+    const second = await resolveLink(request(true), {}, deps);
+    expect(first?.url).toBe('https://web-t-1.example.com/user/reset/1?a=b');
+    expect(second).toEqual(first);
+    expect(calls).toEqual([]);
+  });
+
+  it('a second request reuses the tunnel the first one started', async () => {
+    const { deps, calls } = io([]);
+    await resolveLink(request(true), {}, deps);
+    await resolveLink(request(true), {}, deps);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('no matching service: stays local without error', async () => {
+    const { deps } = io([], async () => false);
+    expect(await resolveLink(request(true), {}, deps)).toBeUndefined();
+  });
+
+  it('a failing share rejects, so the conductor warns and keeps the link local', async () => {
+    const { deps } = io([], async () => {
+      throw new Error('no transport');
+    });
+    await expect(resolveLink(request(true), {}, deps)).rejects.toThrow(
+      'no transport',
+    );
+  });
+
+  it('a share that reports ok without an applied record stays local', async () => {
+    const { deps, calls } = io(
+      [],
+      async () => true,
+      record({ applied: 'pending' }),
+    );
+    expect(await resolveLink(request(true), {}, deps)).toBeUndefined();
+    expect(calls).toHaveLength(1);
   });
 });
