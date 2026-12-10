@@ -27,6 +27,12 @@ third_party_settings:
               main:
                 sources:
                   -
+                    source_id: bb_ticket_reviewer_panel
+                    source:
+                      context_mapping:
+                        entity: entity
+                    node_id: ticket_reviewer_panel
+                  -
                     source_id: bb_ticket_result
                     source:
                       context_mapping:

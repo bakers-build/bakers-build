@@ -153,16 +153,18 @@ final class AssignedActivityTest extends KernelTestBase {
   }
 
   /**
-   * One save that changes assignee, reviewers and state records three rows.
+   * One save that changes assignee, reviewers and state records its rows.
+   *
+   * The reviewers are not asked yet: the ticket is not ready to test.
    */
-  public function testAssigneeReviewersAndStateInOneSaveRecordThreeRows(): void {
+  public function testAssigneeReviewersAndStateInOneSaveRecordTheirRows(): void {
     $ticket = $this->ticket('first');
     $ticket->set('assignee_user_id', $this->people['second']->id())
       ->set('reviewers', [$this->people['reviewer']->id()])
       ->set('state', 'review')
       ->save();
     self::assertCount(1, $this->rows($ticket, 'status_changed'));
-    self::assertCount(1, $this->rows($ticket, 'review_requested'));
+    self::assertCount(0, $this->rows($ticket, 'review_requested'));
     self::assertCount(2, $this->rows($ticket, 'assigned'));
   }
 
