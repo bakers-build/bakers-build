@@ -17,7 +17,11 @@ These steps are for the human reviewer.
 
 1. **Get assigned.** Ask someone who can edit the ticket to add you under **Properties → Reviewers**. You can then choose **Write a review** in **Reviews**. Skip this step if you are already listed. Assignment grants no workspace access or ticket-edit permission.
 
-2. **Open the result.** Open the ticket's **Testing** tab (`/<workspace>/ticket/<id>/testing`, between Overview and Comments; in `bakers ui` between Overview and Runs). It shows the agent's newest testing instruction: what changed, the steps, a login link per test account and the preview link. "Nothing to test yet." means the agent has not written one. Read the latest `summary` comment for the merge-request link; note the version being checked. Ask for any missing link, login or test instructions.
+   **Tickets → Review requests** (`/<workspace>/tickets/review-requests`, a second tab beside **My work**) lists every open ticket that names you as a reviewer. A ticket is ready for you when it carries the `ready-to-test` label: narrow the list with the **Label** facet. Every ticket list also has a **Reviewer** facet, and agents find your reviews with the `reviewer` filter of [`bakers_ticket_search`](/cli/ticket-search).
+
+   `ready-to-test` is a status label, set and cleared by bakers.build; no skill reads it. The ticket gets it when its agent publishes the testing instruction and loses it on any state change except into review. You may also set or remove it by hand. If you ticked **Review requested** in your [mail settings](/configuration/guides/get-emails-about-ticket-activity), you get one mail when the ticket gets the label, not when you are added.
+
+2. **Open the result.** At the top of the ticket's Overview, the **Your review** panel, shown only to listed reviewers, names what is due, the newest merge request and a link to the Testing tab. Open the ticket's **Testing** tab (`/<workspace>/ticket/<id>/testing`, between Overview and Comments; in `bakers ui` between Overview and Runs). It shows the agent's newest testing instruction: what changed, the steps, a login link per test account and the preview link. "Nothing to test yet." means the agent has not written one. Read the latest `summary` comment for the merge-request link; note the version being checked. Ask for any missing link, login or test instructions.
 
    With Ports, **Share tunnels** beside the instruction on the Testing tab, or directly below **Reviews** on Overview, requests preview links. The operator must first start the service and configure the tunnel; [Ports](/addons/ports) explains setup. Reviewer assignment starts neither. A tunnel link may be public; the application can still require a login.
 
@@ -28,6 +32,10 @@ These steps are for the human reviewer.
    > Checked preview abc123 on desktop and mobile. Creating a ticket works on desktop. On mobile, Save is hidden, so criterion 2 fails. Please fix this before delivery.
 
 5. **Submit the review.** **Save draft** keeps your text private and editable. **Submit review** sends it to the assignee and locks the text. Your checking step is complete when the review shows **Submitted**.
+
+::: warning A review is not a verdict or a merge permission
+A submitted review publishes your findings once the assignee chooses Accept; it confirms no verdict and authorizes no merge. Under `human-review` or `human-accept`, confirm the agent's verdict and authorize the merge in a ticket comment newer than the verdict. The panel and the review dialog say the same.
+:::
 
 ## Publish the review comment
 
