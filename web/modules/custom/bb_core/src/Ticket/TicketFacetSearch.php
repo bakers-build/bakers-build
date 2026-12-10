@@ -51,6 +51,7 @@ final class TicketFacetSearch {
    * Attention values and their labels.
    */
   private const ATTENTION = [
+    'review_submitted' => 'Review submitted',
     'review' => 'Review',
     'plan_ready' => 'Plan ready',
     'question' => 'Question',

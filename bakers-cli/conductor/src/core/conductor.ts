@@ -59,6 +59,7 @@ import {
   runtimeAgentFailure,
 } from '../plugins/runtime.js';
 import {
+  executorFailures,
   runtimeSandboxWarning,
   sandboxFailures,
 } from '../plugins/sandbox-preflight.js';
@@ -716,7 +717,10 @@ export class Conductor {
           `${file}: ignored ${names.join(', ')} under runtime ${alias}; configure them as secrets of the runtime addon`,
         );
     }
-    for (const line of await sandboxFailures(this.agents)) {
+    for (const line of [
+      ...(await sandboxFailures(this.agents)),
+      ...(await executorFailures(this.config.executor)),
+    ]) {
       this.logger.error({ conductorId: this.id }, line);
     }
   }
@@ -829,10 +833,15 @@ export class Conductor {
       this.logger,
       this.queue,
     );
-    // A run that cannot start its sandbox would only fail and count against
-    // the retry cap; claim nothing until every enabled agent can start.
+    // A run that cannot start its sandbox or executor would only fail and count
+    // against the retry cap; claim nothing until both can start.
     const unavailable =
-      machineLoad < maxParallel ? await sandboxFailures(this.agents) : [];
+      machineLoad < maxParallel
+        ? [
+            ...(await sandboxFailures(this.agents)),
+            ...(await executorFailures(this.config.executor)),
+          ]
+        : [];
     for (const line of unavailable) {
       this.logger.warn({ conductorId: this.id }, `claims withheld: ${line}`);
     }

@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -25,6 +26,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 abstract class ClaimKernelTestBase extends KernelTestBase {
 
   use OgScopeFixtureTrait;
+  use ReviewStateTrait;
 
   /**
    * {@inheritdoc}
@@ -314,6 +316,33 @@ abstract class ClaimKernelTestBase extends KernelTestBase {
     $reloaded = $storage->load($ticket->id());
     $this->assertInstanceOf(BbTicketInterface::class, $reloaded);
     return $reloaded;
+  }
+
+  /**
+   * A saved review on the ticket, submitted unless told otherwise.
+   *
+   * The conductor owner becomes reviewer and assignee and the current user,
+   * so the same test may also accept or reject the review.
+   */
+  protected function seedReview(BbTicketInterface $ticket, bool $submit = TRUE): BbCommentInterface {
+    $person = $this->conductor->get('owner_user_id')->entity;
+    $this->assertInstanceOf(UserInterface::class, $person);
+    $ticket->set('reviewers', [$person->id()])->set('assignee_user_id', $person->id())->save();
+    $this->container->get('account_switcher')->switchTo($person);
+    $review = $this->container->get('entity_type.manager')->getStorage('bb_comment')->create([
+      'bundle' => 'review',
+      'ticket_id' => $ticket->id(),
+      'author' => $person->id(),
+      'body' => ['value' => 'looks good', 'format' => 'plain_text'],
+      'type' => 'comment',
+    ]);
+    $this->assertInstanceOf(BbCommentInterface::class, $review);
+    $review->save();
+    if ($submit) {
+      $this->applyReviewTransition($review, 'submit');
+      $review->save();
+    }
+    return $review;
   }
 
 }
