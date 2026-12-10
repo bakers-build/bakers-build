@@ -54,7 +54,7 @@ bakers ports reap                         # machine-wide reconciliation
 - In `bakers ui`, select the message card on Overview or Testing to send **Share tunnels**.
 - Reap is no message: run `bakers ports reap` or wire the [`after_done` hook](/provision/add-lifecycle-hooks#clean-up-a-preview), so a finished ticket leaves no tunnel behind.
 - A public URL is reachable from the internet while the tunnel lives.
-- A [link](/configuration/project/links) to a shared service's origin opens through its tunnel. With the machine's `tunnel: true`, a link to a service without a tunnel shares that service first.
+- A [link](/configuration/project/links) to a shared service's origin opens through its tunnel.
 
 ::: tip Ask your AI
 "Add the ports addon with a transport to my machine file's addons, then run the checks."
