@@ -828,6 +828,10 @@ async function loadEngineConfig(
     }
   }
   const hookListeners = validateHookListeners(discovered.hooks);
+  // The machine's tunnel opt-in is re-read per link request, like `tunnel` per run.
+  const resolveLink = resolveLinkWith(hookListeners, () =>
+    readMachineContext(undefined, { project }).then((m) => m.tunnel === true),
+  );
   // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
   // Tools load first so inbox bindings can be checked against them.
   const runtimeIsolation = new Map<string, boolean>();
@@ -878,7 +882,7 @@ async function loadEngineConfig(
     ),
     ...linkTools(
       config.hooks?.links ?? {},
-      resolveLinkWith(hookListeners),
+      resolveLink,
       commands,
     ),
   ];
@@ -913,7 +917,7 @@ async function loadEngineConfig(
           linksInbox(
             links,
             resolveCliVersion(),
-            resolveLinkWith(hookListeners),
+            resolveLink,
             commands,
           ),
         ]

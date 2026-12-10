@@ -17,16 +17,31 @@ export interface LinkAccess {
   password: string;
 }
 
-/** Rewrites a local URL to a shared one (a tunnel); undefined keeps it local. */
-export type ResolveLink = (ctx: {
+export interface ResolveLinkContext {
   url: string;
   worktreePath: string;
-}) => Promise<{ url: string; shared: true; access?: LinkAccess } | undefined>;
+  /** The machine allows tunnels (`tunnel: true` in machine.config.js), read for this request. */
+  tunnel: boolean;
+  /** The request's signal; a listener that starts a tunnel stops with it. */
+  signal: AbortSignal;
+}
+
+type SharedLink = { url: string; shared: true; access?: LinkAccess };
+
+/** Rewrites a local URL to a shared one (a tunnel); undefined keeps it local. */
+export type ResolveLink = (
+  ctx: ResolveLinkContext,
+) => Promise<SharedLink | undefined>;
+
+/** The listeners combined; it reads the machine policy itself. */
+export type LinkResolver = (
+  ctx: Omit<ResolveLinkContext, 'tunnel'>,
+) => Promise<SharedLink | undefined>;
 
 export interface LinkContext {
   worktreePath: string;
   signal: AbortSignal;
-  resolve: ResolveLink;
+  resolve: LinkResolver;
   /** Runs the link command as `link.<key>`; default: on the host. */
   runner?: CommandRunner;
 }
@@ -53,12 +68,14 @@ export function linkInput(def: LinkDefinition): MessageInput {
   };
 }
 
-/** The addons' `resolve_link` listeners in addon order: the first result wins, a failing one is logged and skipped. */
+/** The addons' `resolve_link` listeners in addon order: the first result wins, a failing one is logged and skipped. `tunnel` is read once per request; a failing read counts as false. */
 export function resolveLinkWith(
   listeners: readonly HookListener[],
+  tunnel: () => Promise<boolean>,
   warn: (message: string) => void = console.warn,
-): ResolveLink {
-  return async (ctx) => {
+): LinkResolver {
+  return async (request) => {
+    const ctx = { ...request, tunnel: await tunnel().catch(() => false) };
     for (const listener of listeners) {
       try {
         const shared = await listener.resolve_link?.(ctx);
@@ -130,7 +147,11 @@ export async function runLink(
   if (!url)
     throw new Error(`link ${key}: no URL in the output\n${redacted(output)}`);
   return (
-    (await ctx.resolve({ url, worktreePath: ctx.worktreePath })) ?? {
+    (await ctx.resolve({
+      url,
+      worktreePath: ctx.worktreePath,
+      signal: ctx.signal,
+    })) ?? {
       url,
       shared: false,
     }
@@ -140,7 +161,7 @@ export async function runLink(
 /** The core `link(key, args?)` tool, offered only when the project has links. */
 export function linkTools(
   links: Record<string, LinkDefinition>,
-  resolve: ResolveLink,
+  resolve: LinkResolver,
   runner?: CommandRunner,
 ): DiscoveredTools[] {
   const keys = Object.keys(links);
@@ -172,7 +193,7 @@ export function linkTools(
         contract: 1,
         tools: {
           link: {
-            description: `Get a URL from one of the project's configured links (${keys.join(', ')}) for this worktree; the command may start the environment first and gets up to 25 seconds. Returns the URL, marked local only when no tunnel runs. A [secret] URL grants access: use it, never copy it into comments, outtakes or ticket links.${listed}`,
+            description: `Get a URL from one of the project's configured links (${keys.join(', ')}) for this worktree; the command may start the environment first and gets up to 25 seconds; when the machine allows tunnels, the URL's service of this worktree may be shared first. Returns the URL, marked local only when no tunnel runs. A [secret] URL grants access: use it, never copy it into comments, outtakes or ticket links.${listed}`,
             input: {
               type: 'object',
               required: ['key'],
@@ -211,7 +232,7 @@ export function linkTools(
 export function linksInbox(
   links: Record<string, LinkDefinition>,
   version: string,
-  resolve: ResolveLink,
+  resolve: LinkResolver,
   runner?: CommandRunner,
 ): DiscoveredInbox {
   return {
