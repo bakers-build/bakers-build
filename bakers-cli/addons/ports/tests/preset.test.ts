@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { hooks, inbox, tools } from '../src/preset.js';
+import { resolveLink } from '../src/resolve-link.js';
+
+vi.mock('../src/resolve-link.js', () => ({
+  resolveLink: vi.fn(async () => undefined),
+}));
 
 describe('ports inbox', () => {
   it('declares the overview and testing sidebars', () => {
@@ -25,5 +30,18 @@ describe('ports hooks', () => {
     const [listener] = await (hooks?.([], {}) ?? []);
     expect(listener?.id).toBe('ports');
     expect(listener?.resolve_link).toBeTypeOf('function');
+  });
+
+  it('hands the addon options to resolveLink', async () => {
+    const options = { transport: { use: 'frp' } };
+    const [listener] = await (hooks?.([], options) ?? []);
+    const ctx = {
+      url: 'https://site.ddev.site/',
+      worktreePath: '/w',
+      tunnel: true,
+      signal: new AbortController().signal,
+    };
+    await listener?.resolve_link?.(ctx);
+    expect(resolveLink).toHaveBeenCalledWith(ctx, options);
   });
 });
