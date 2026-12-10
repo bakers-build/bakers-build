@@ -11,6 +11,11 @@ import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ovenTools } from '../../src/commands/oven-tools.js';
+import {
+  startToolGateway,
+  type ToolGateway,
+} from '../../src/core/tool-gateway.js';
 import {
   startToolServer,
   type ToolServer,
@@ -229,6 +234,10 @@ describe('conductor tool server', () => {
 });
 
 describe('conductor tool server across a restart', () => {
+  const gateways: ToolGateway[] = [];
+  afterEach(async () => {
+    for (const gw of gateways.splice(0)) await gw.close();
+  });
   const restartable = async () => {
     const home = mkdtempSync(join(tmpdir(), 'bb-tool-restart-'));
     const endpointFile = join(home, 'conductors', 'c1.json');
@@ -239,15 +248,24 @@ describe('conductor tool server across a restart', () => {
       warn: (_: unknown, msg: string) => void warnings.push(msg),
       error() {},
     };
+    // The detached gateway, in this process: it outlives every tool server stop.
+    const spawnGateway = async (
+      port: number,
+      hosts: string[],
+      socketPath: string,
+    ) => {
+      gateways.push(await startToolGateway({ port, hosts, socketPath }));
+    };
     const start = async (openRuns?: string[]) =>
       startToolServer({
         registry: await registry(),
         endpointFile,
         logger,
+        spawnGateway,
         ...(openRuns ? { openRuns } : {}),
       });
     const stateFile = join(home, 'conductors', 'c1.tools.json');
-    return { stateFile, start, warnings };
+    return { stateFile, start, warnings, home };
   };
   const status = async (url: string, token: string) =>
     (
@@ -334,11 +352,73 @@ describe('conductor tool server across a restart', () => {
     expect(readFileSync(stateFile, 'utf8')).not.toContain(token);
   });
 
+  it('keeps the gateway port and answers a call made while the runner was down', async () => {
+    const { start, warnings } = await restartable();
+    server = await start();
+    const { url } = server;
+    const token = server.issueRunToken('run-a', { worktreePath: '/work/bb-1' });
+    const client = await connect(url, token);
+    await server.stop();
+
+    const pending = client.callTool({ name: 'where', arguments: {} });
+    await new Promise((r) => setTimeout(r, 200));
+    server = await start(['run-a']);
+    expect(server.url).toBe(url);
+    expect((await pending).content).toEqual([
+      { type: 'text', text: '/work/bb-1' },
+    ]);
+    expect(warnings).toEqual([]);
+    await client.close();
+  });
+
+  it('serves `bakers runner tools` through the gateway after a restart', async () => {
+    const { start } = await restartable();
+    server = await start();
+    const token = server.issueRunToken('run-a', { worktreePath: '/work/bb-1' });
+    const env = {
+      BAKERS_CONDUCTOR_URL: server.url,
+      BAKERS_CONDUCTOR_TOKEN: token,
+    };
+    await server.stop();
+    server = await start(['run-a']);
+
+    const out: string[] = [];
+    const code = await ovenTools('where', {}, env, {
+      out: (l) => void out.push(l),
+      err: () => {},
+    });
+    expect({ code, out }).toEqual({ code: 0, out: ['/work/bb-1'] });
+  });
+
+  it('listens on a 0600 socket, never on a TCP port of its own', async () => {
+    const { start, home } = await restartable();
+    server = await start();
+    const socket = join(home, 'conductors', 'c1.sock');
+    expect(statSync(socket).isSocket()).toBe(true);
+    expect(statSync(socket).mode & 0o777).toBe(0o600);
+    expect(gateways).toHaveLength(1);
+    expect(new URL(server.url).port).toBe(String(gateways[0]?.port));
+  });
+
+  it('names the runs that lost their tools when the gateway had to start anew', async () => {
+    const { start, warnings } = await restartable();
+    server = await start();
+    server.issueRunToken('run-a', { worktreePath: '/work/bb-1' });
+    await server.stop();
+    for (const gw of gateways.splice(0)) await gw.close();
+
+    server = await start(['run-a']);
+    expect(warnings).toEqual([
+      'tool gateway started anew; runs started before it lost their bakers MCP tools until restarted, `bakers runner tools` still works: run-a',
+    ]);
+  });
+
   it('falls back to another port with a warning when its port is taken', async () => {
     const { start, warnings } = await restartable();
     server = await start();
     const { port } = new URL(server.url);
     await server.stop();
+    for (const gw of gateways.splice(0)) await gw.close();
     const blocker = createServer();
     await new Promise<void>((done) =>
       blocker.listen(Number(port), '127.0.0.1', done),

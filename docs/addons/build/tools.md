@@ -45,7 +45,7 @@ The runner's serve process exposes a loopback MCP server named `bakers`. A run t
 
 See [Tools](/provision/tools-and-integrations) for user access and [run security](/provision/security/execution) for harness policy. In particular, stripping `BAKERS_CONDUCTOR_TOKEN` from the shell environment prevents the run-bound CLI route; do not treat an operator-credential fallback as equivalent access.
 
-A runner restart normally preserves the port and active grants. If that port is occupied, the runner chooses another and warns; already-running agents need a new dispatch to receive the new endpoint. Endpoint and grant files under `<BAKERS_HOME>/conductors/` are private (0600); do not copy their contents into tickets.
+A runner restart preserves the port and active grants: the runner's [tool gateway](/cli/runner#restart-on-change) holds the port while the runner restarts. If that port is occupied by another program, the runner chooses another and warns; already-running agents need a new dispatch to receive the new endpoint. Endpoint and grant files under `<BAKERS_HOME>/conductors/` are private (0600); do not copy their contents into tickets.
 
 ## Call tools from outside an agent
 

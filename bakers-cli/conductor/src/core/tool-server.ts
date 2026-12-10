@@ -4,12 +4,15 @@
 // (endpoint file, 0600) may name a worktree under the workspace root, for
 // the CLI's plain JSON `POST /call`.
 //
-// With an endpoint file, the port and the run grants (token hash and binding,
-// never the raw token) persist in `<id>.tools.json` beside it, so a running
-// agent's baked-in URL and token survive a conductor restart.
+// With an endpoint file, it listens on `<id>.sock` beside it behind the tool
+// gateway (tool-gateway.ts), which owns the run-facing port. The gateway port and
+// the run grants (token hash and binding, never the raw token) persist in
+// `<id>.tools.json`, so a running agent's baked-in URL and token survive a
+// conductor restart.
 
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  chmodSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -22,7 +25,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { dirname, relative, resolve } from 'node:path';
+import { basename, dirname, relative, resolve } from 'node:path';
 import type { ConductorLogger } from '@bakers-build/core';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -34,6 +37,11 @@ import { CONDUCTOR_TOOLS_SERVER } from '../plugins/agent.js';
 import type { SiteToolClient } from '../plugins/remote.js';
 import type { RunTicket, ToolBinding, ToolRegistry } from '../plugins/tools.js';
 import { SITE_TOOLS, SITE_WRITE_TOOLS, siteToolProxy } from './site-tools.js';
+import {
+  ensureGateway,
+  type SpawnGateway,
+  socketPathOf,
+} from './tool-gateway.js';
 
 export interface ToolServer {
   /** The MCP endpoint. */
@@ -69,6 +77,8 @@ export interface ToolServerOptions {
   hosts?: string[];
   /** Reads a ticket from the server; run calls get it as `currentTicket`. */
   readTicket?: (uuid: string) => Promise<RunTicket>;
+  /** Starts the tool gateway; default a detached process. Tests run one in-process. */
+  spawnGateway?: SpawnGateway;
 }
 
 const newToken = () => randomBytes(32).toString('hex');
@@ -289,35 +299,62 @@ export async function startToolServer(
     });
   };
   const http = createServer(handler);
-  const extra = (options.hosts ?? []).map(() => createServer(handler));
-  const listen = (at: number, server = http, host = '127.0.0.1') =>
+  const listen = (at: number | string, server = http, host = '127.0.0.1') =>
     new Promise<void>((done, fail) => {
       server.once('error', fail);
-      server.listen(at, host, () => {
+      const ready = () => {
         server.off('error', fail);
         done();
-      });
+      };
+      if (typeof at === 'string') server.listen(at, ready);
+      else server.listen(at, host, ready);
     });
-  try {
-    await listen(saved.port ?? 0);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE' || !saved.port)
-      throw err;
-    // shortcut: runs launched before the restart lose their tools until re-dispatched.
-    logger?.warn(
-      { port: saved.port },
-      'tool server port taken, falling back to a random port',
+  let url: string;
+  let extra: ReturnType<typeof createServer>[] = [];
+  if (options.endpointFile) {
+    // Runs reach a gateway on the persisted port, never this process: it may restart under them.
+    const socketPath = socketPathOf(
+      dirname(dirname(options.endpointFile)),
+      basename(options.endpointFile, '.json'),
     );
+    mkdirSync(dirname(socketPath), { recursive: true, mode: 0o700 });
+    // A live runner owns no stale socket: a second one is refused before its tools start.
+    rmSync(socketPath, { force: true });
+    await listen(socketPath);
+    chmodSync(socketPath, 0o600);
+    try {
+      const gateway = await ensureGateway({
+        ...(saved.port ? { port: saved.port } : {}),
+        hosts: options.hosts ?? [],
+        socketPath,
+        ...(options.spawnGateway ? { spawn: options.spawnGateway } : {}),
+        ...(logger ? { logger } : {}),
+      });
+      port = gateway.port;
+      url = gateway.url;
+      const lost = options.openRuns?.filter((run) => runs.has(run)) ?? [];
+      if (gateway.spawned && lost.length)
+        logger?.warn(
+          { runs: lost },
+          `tool gateway started anew; runs started before it lost their bakers MCP tools until restarted, \`bakers runner tools\` still works: ${lost.join(', ')}`,
+        );
+    } catch (err) {
+      http.close();
+      throw err;
+    }
+  } else {
+    // No endpoint file, nothing outlives this process: serve the runs directly.
+    extra = (options.hosts ?? []).map(() => createServer(handler));
     await listen(0);
-  }
-  port = (http.address() as AddressInfo).port;
-  const url = `http://127.0.0.1:${port}`;
-  try {
-    for (const [i, host] of (options.hosts ?? []).entries())
-      await listen(port, extra[i], host);
-  } catch (err) {
-    for (const s of [http, ...extra]) s.close();
-    throw err;
+    port = (http.address() as AddressInfo).port;
+    url = `http://127.0.0.1:${port}`;
+    try {
+      for (const [i, host] of (options.hosts ?? []).entries())
+        await listen(port, extra[i], host);
+    } catch (err) {
+      for (const s of [http, ...extra]) s.close();
+      throw err;
+    }
   }
 
   if (options.endpointFile) {
