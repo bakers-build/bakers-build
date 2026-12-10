@@ -254,7 +254,11 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-export type SpawnGateway = (port: number) => unknown;
+export type SpawnGateway = (
+  port: number,
+  hosts: string[],
+  socketPath: string,
+) => unknown;
 
 export interface EnsureGatewayOptions {
   /** The persisted port; absent: a free one. */
@@ -293,7 +297,7 @@ export async function ensureGateway(
     }
   }
   port ??= await freePort();
-  await (options.spawn ?? spawnDetached(hosts, socketPath))(port);
+  await (options.spawn ?? spawnDetached)(port, hosts, socketPath);
   for (const deadline = Date.now() + 10_000; Date.now() < deadline; ) {
     const found = await probe(port);
     if (typeof found === 'object')
@@ -303,22 +307,20 @@ export async function ensureGateway(
   throw new Error(`tool gateway did not start on port ${port}`);
 }
 
-const spawnDetached =
-  (hosts: string[], socketPath: string): SpawnGateway =>
-  (port) =>
-    spawnProcess(
-      process.execPath,
-      [
-        fileURLToPath(import.meta.url),
-        '--port',
-        String(port),
-        '--hosts',
-        hosts.join(','),
-        '--socket',
-        socketPath,
-      ],
-      { detached: true, stdio: 'ignore' },
-    ).unref();
+const spawnDetached: SpawnGateway = (port, hosts, socketPath) =>
+  spawnProcess(
+    process.execPath,
+    [
+      fileURLToPath(import.meta.url),
+      '--port',
+      String(port),
+      '--hosts',
+      hosts.join(','),
+      '--socket',
+      socketPath,
+    ],
+    { detached: true, stdio: 'ignore' },
+  ).unref();
 
 if (
   process.argv[1] &&
