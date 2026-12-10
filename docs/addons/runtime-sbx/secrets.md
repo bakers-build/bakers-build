@@ -1,7 +1,7 @@
 # sbx secrets
 
-Under the [sbx runtime](/addons/runtime-sbx) no credential enters a sandbox in plain text: each
-reaches it only as a placeholder, and the sbx proxy on the host puts the real value into the
+Under the [sbx runtime](/addons/runtime-sbx) no credential but a subscription token enters a sandbox in plain
+text: each reaches it only as a placeholder, and the sbx proxy on the host puts the real value into the
 request headers sent to its hosts. Configure them in `secrets`, normally
 with [`env()`](/configuration/env-files#values-in-config-files), so `.bakers.env` stays their
 single source:
