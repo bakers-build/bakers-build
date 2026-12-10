@@ -55,6 +55,19 @@ final class ClaimCircuitBreakerTest extends ClaimKernelTestBase {
   }
 
   /**
+   * A burst of three failures within seconds waits minutes, not two hours.
+   */
+  public function testBurstOfFailuresIsClaimableWithinFifteenMinutes(): void {
+    $ticket = $this->seedAssignedTicket('plan');
+    // Three dispatches failed within 16 s; the last one 15 min ago.
+    foreach ([916, 908, 900] as $ago) {
+      $this->seedFailedRun($ticket, $this->now() - $ago);
+    }
+    $run = $this->claimService->claim($this->reloadTicket($ticket), $this->conductor);
+    $this->assertSame('claimed', $run->getRunState());
+  }
+
+  /**
    * Newest failure older than the window → the ticket is claimable again.
    */
   public function testClaimableWhenNewestFailurePastWindow(): void {
