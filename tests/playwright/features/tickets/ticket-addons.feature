@@ -57,6 +57,11 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     Then I do not see the link "https://reviewer.trycloudflare.com"
     And the addons card shows "You have not sent a message to this addon."
 
+  Scenario: A stranger cannot open the ticket's addons
+    Given a disposable addons ticket whose conductor runs the ports addon
+    And I am logged in as the account "no-bakery"
+    Then I cannot open the disposable addons ticket
+
   Scenario: A lead logs in through the Links form in the Addons dialog and keeps the answer private
     Given a disposable addons ticket whose conductor runs the links addon
     And I am logged in as the account "north-lead"

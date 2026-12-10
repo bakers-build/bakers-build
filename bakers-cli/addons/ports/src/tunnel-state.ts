@@ -40,9 +40,17 @@ export interface TunnelDesiredRecord {
    *  Validated by the owning transport's own `validateData`, never
    *  interpreted by the generic layer. */
   readonly data?: Record<string, unknown> | undefined;
+  /** Basic Auth credentials the transport enforces for this route; the
+   *  file is 0600 for them. Absent: the route answers without credentials. */
+  readonly access?: TunnelAccess | undefined;
   readonly desired: 'present' | 'absent';
   readonly applied: 'applied' | 'pending' | 'error';
   readonly error?: string | undefined;
+}
+
+export interface TunnelAccess {
+  readonly user: string;
+  readonly password: string;
 }
 
 /** The transport + remote identity this state belongs to — refuse reuse for
@@ -127,10 +135,23 @@ const ALLOWED_RECORD_KEYS = new Set([
   'hostname',
   'url',
   'data',
+  'access',
   'desired',
   'applied',
   'error',
 ]);
+
+function isAccess(v: unknown): v is TunnelAccess {
+  if (typeof v !== 'object' || v === null) return false;
+  const obj = v as Record<string, unknown>;
+  return (
+    Object.keys(obj).length === 2 &&
+    typeof obj.user === 'string' &&
+    obj.user !== '' &&
+    typeof obj.password === 'string' &&
+    obj.password !== ''
+  );
+}
 
 /** Unknown fields or a malformed shape are a hard error (spec) — never
  *  silently coerced or dropped. */
@@ -156,7 +177,8 @@ function isRecord(v: unknown): v is TunnelDesiredRecord {
     (obj.direct === undefined || typeof obj.direct === 'string') &&
     (obj.error === undefined || typeof obj.error === 'string') &&
     (obj.data === undefined ||
-      (typeof obj.data === 'object' && obj.data !== null))
+      (typeof obj.data === 'object' && obj.data !== null)) &&
+    (obj.access === undefined || isAccess(obj.access))
   );
 }
 

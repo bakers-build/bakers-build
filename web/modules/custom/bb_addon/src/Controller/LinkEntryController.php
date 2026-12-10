@@ -88,6 +88,10 @@ final class LinkEntryController implements ContainerInjectionInterface {
     if ($url === NULL) {
       return $this->notice($this->t('The runner answered without a link to open.'), $retry);
     }
+    $access = $message->result()['access'] ?? NULL;
+    if (is_array($access) && is_string($access['user'] ?? NULL) && is_string($access['password'] ?? NULL)) {
+      $url = self::withUserinfo($url, $access['user'], $access['password']);
+    }
     $response = new TrustedRedirectResponse($url);
     $response->headers->set('Cache-Control', 'no-store');
     $response->getCacheableMetadata()->setCacheMaxAge(0);
@@ -104,6 +108,13 @@ final class LinkEntryController implements ContainerInjectionInterface {
     $target = $match[1] !== '' ? $match[1] : $match[2];
     $scheme = strtolower((string) parse_url($target, PHP_URL_SCHEME));
     return in_array($scheme, ['http', 'https'], TRUE) ? $target : NULL;
+  }
+
+  /**
+   * The URL with basic-auth userinfo, the only place the credentials meet it.
+   */
+  private static function withUserinfo(string $url, string $user, string $password): string {
+    return substr_replace($url, rawurlencode($user) . ':' . rawurlencode($password) . '@', strpos($url, '://') + 3, 0);
   }
 
   /**
