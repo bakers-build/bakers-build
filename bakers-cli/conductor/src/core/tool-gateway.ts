@@ -9,6 +9,7 @@
 
 import { spawn as spawnProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { lstatSync, mkdirSync } from 'node:fs';
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -17,7 +18,7 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
-import { connect, createServer as createNetServer } from 'node:net';
+import { connect, createServer as createNetServer, isIP } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -55,13 +56,27 @@ export interface ToolGatewayOptions {
 }
 
 /** `<home>/conductors/<id>.sock`, or a hashed name where that is too long for a socket. */
-export function socketPathOf(bakersHome: string, conductorId: string): string {
+export function socketPathOf(
+  bakersHome: string,
+  conductorId: string,
+  tmp = tmpdir(),
+): string {
   const plain = join(bakersHome, 'conductors', `${conductorId}.sock`);
   if (Buffer.byteLength(plain) <= SOCKET_PATH_MAX) return plain;
   const hash = createHash('sha256').update(conductorId).digest('hex');
   const hashed = join(bakersHome, 'conductors', `${hash.slice(0, 16)}.sock`);
   if (Buffer.byteLength(hashed) <= SOCKET_PATH_MAX) return hashed;
-  return join(tmpdir(), `bakers-${hash.slice(0, 16)}.sock`);
+  // A shared temp folder is world-writable: only a folder of this user alone holds the socket.
+  const dir = join(tmp, `bakers-${process.getuid?.() ?? 'user'}`);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const st = lstatSync(dir);
+  if (
+    !st.isDirectory() ||
+    (process.getuid && st.uid !== process.getuid()) ||
+    st.mode & 0o077
+  )
+    throw new Error(`${dir} is not private to this user; remove it`);
+  return join(dir, `${hash.slice(0, 16)}.sock`);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -100,14 +115,25 @@ function forwardOnce(
   });
 }
 
-function jsonRpcOf(body: Buffer): { id?: unknown; method?: unknown } {
+/** A single JSON-RPC message, or undefined for a batch or anything else. */
+function jsonRpcOf(
+  body: Buffer,
+): { id?: unknown; method?: unknown } | undefined {
   try {
     const msg: unknown = JSON.parse(body.toString('utf8'));
-    return msg && typeof msg === 'object' ? msg : {};
+    return msg && typeof msg === 'object' && !Array.isArray(msg)
+      ? msg
+      : undefined;
   } catch {
-    return {};
+    return undefined;
   }
 }
+
+// Requests that change nothing, safe to send again after a dropped delivery.
+const REPLAYABLE = new Set(['initialize', 'ping', 'tools/list']);
+const replayable = (rpc: { method?: unknown } | undefined) =>
+  typeof rpc?.method === 'string' &&
+  (REPLAYABLE.has(rpc.method) || rpc.method.startsWith('notifications/'));
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'content-type': 'application/json' });
@@ -117,7 +143,8 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 export async function startToolGateway(
   options: ToolGatewayOptions,
 ): Promise<ToolGateway> {
-  const { socketPath, hosts } = options;
+  const { socketPath } = options;
+  const hosts = [...options.hosts];
   const holdMs = options.holdMs ?? HOLD_MS;
   const idleExitMs = options.idleExitMs ?? IDLE_EXIT_MS;
   let lastUp = Date.now();
@@ -127,8 +154,7 @@ export async function startToolGateway(
     for await (const chunk of req) chunks.push(chunk as Buffer);
     const body = Buffer.concat(chunks);
     const rpc = jsonRpcOf(body);
-    // Only these act on the world; anything else is safe to send twice.
-    const once = req.url === '/call' || rpc.method === 'tools/call';
+    const once = req.url === '/call' || !replayable(rpc);
     let abort = () => {};
     res.on('close', () => {
       if (!res.writableFinished) abort();
@@ -136,7 +162,10 @@ export async function startToolGateway(
     const deadline = Date.now() + holdMs;
     for (let attempt = 0; ; attempt++) {
       const got = await forwardOnce(socketPath, req, body, (a) => (abort = a));
-      if (res.destroyed) return;
+      if (res.destroyed) {
+        if ('status' in got) got.body.destroy();
+        return;
+      }
       if ('status' in got) {
         lastUp = Date.now();
         res.writeHead(got.status, got.headers);
@@ -145,7 +174,7 @@ export async function startToolGateway(
         return;
       }
       if (got.delivered && once) {
-        if (req.url === '/call')
+        if (req.url === '/call' || !rpc)
           return sendJson(res, 502, { error: RESTARTED_DURING_CALL });
         return sendJson(res, 200, {
           jsonrpc: '2.0',
@@ -167,6 +196,18 @@ export async function startToolGateway(
   const handler = (req: IncomingMessage, res: ServerResponse) => {
     if (req.method === 'GET' && req.url === '/gateway')
       return sendJson(res, 200, { gateway: 1, hosts });
+    // A restarted runner may bring new runtime hosts; only a local caller adds them.
+    if (
+      req.method === 'POST' &&
+      req.url === '/gateway' &&
+      req.socket.localAddress === '127.0.0.1'
+    ) {
+      addHosts(req).then(
+        () => sendJson(res, 200, { gateway: 1, hosts }),
+        (err: Error) => sendJson(res, 400, { error: err.message }),
+      );
+      return;
+    }
     forward(req, res).catch(() => {
       if (!res.headersSent) sendJson(res, 502, { error: 'gateway error' });
       else res.destroy();
@@ -176,6 +217,23 @@ export async function startToolGateway(
     (host) => [host, createServer(handler)] as const,
   );
   const servers = bound.map(([, s]) => s);
+  const addHosts = async (req: IncomingMessage) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    const asked: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const wanted = (asked as { hosts?: unknown })?.hosts;
+    if (!Array.isArray(wanted) || !wanted.every((h) => typeof h === 'string'))
+      throw new Error('hosts must be a list of addresses');
+    for (const host of wanted as string[]) {
+      if (hosts.includes(host) || host === '127.0.0.1') continue;
+      if (!isIP(host) || ['0.0.0.0', '::'].includes(host))
+        throw new Error(`${host} is not a specific address`);
+      const server = createServer(handler);
+      await listen(host, server, port);
+      servers.push(server);
+      hosts.push(host);
+    }
+  };
   const listen = (host: string, server: Server, port: number) =>
     new Promise<void>((done, fail) => {
       server.once('error', fail);
@@ -280,12 +338,22 @@ export async function ensureGateway(
     const found = await probe(port);
     if (typeof found === 'object') {
       const missing = hosts.filter((h) => !found.gateway.hosts.includes(h));
-      // shortcut: a living gateway keeps its hosts; upgrade if runtime networks change while runs are active.
-      if (missing.length)
-        logger?.warn(
-          { port, missing },
-          'tool gateway does not listen on every runtime host; it picks them up once it has ended itself',
-        );
+      if (missing.length) {
+        const res = await fetch(`http://127.0.0.1:${port}/gateway`, {
+          method: 'POST',
+          body: JSON.stringify({ hosts: missing }),
+          signal: AbortSignal.timeout(2000),
+        }).catch((err: Error) => err);
+        if (!(res instanceof Response) || !res.ok)
+          logger?.warn(
+            {
+              port,
+              missing,
+              err: res instanceof Response ? await res.text() : String(res),
+            },
+            'tool gateway could not listen on every runtime host; runs there reach no tools',
+          );
+      }
       return { url: `http://127.0.0.1:${port}`, port, spawned: false };
     }
     if (found === 'taken') {

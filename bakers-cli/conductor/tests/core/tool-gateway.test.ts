@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, statSync } from 'node:fs';
 import {
   createServer,
   type IncomingMessage,
@@ -7,7 +7,7 @@ import {
 } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ensureGateway,
@@ -146,6 +146,40 @@ describe('tool gateway', () => {
     expect(seen).toHaveLength(1);
   });
 
+  it('never replays a delivered batch the runner dropped', async () => {
+    const socketPath = socketIn();
+    const { seen } = await upstream(socketPath, (req) => req.socket.destroy());
+    const gw = await gateway(socketPath);
+
+    const res = await post(gw.url, `[${toolsCall}]`);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: RESTARTED_DURING_CALL });
+    expect(seen).toHaveLength(1);
+  });
+
+  it('sends a delivered tools/list again once the runner is back', async () => {
+    const socketPath = socketIn();
+    let first = true;
+    const { seen } = await upstream(socketPath, (req, body, res) => {
+      if (first) {
+        first = false;
+        req.socket.destroy();
+        return;
+      }
+      echo(req, body, res);
+    });
+    const gw = await gateway(socketPath);
+
+    const list = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list',
+    });
+    const res = await post(gw.url, list);
+    expect(res.status).toBe(200);
+    expect(seen).toHaveLength(2);
+  });
+
   it('passes a 401 from the runner through unchanged', async () => {
     const socketPath = socketIn();
     await upstream(socketPath, (_req, _body, res) => {
@@ -206,6 +240,24 @@ describe('socketPathOf', () => {
     expect(Buffer.byteLength(path)).toBeLessThan(104);
     expect(path).not.toContain(' ');
   });
+
+  it('falls back to a private per-user folder when the home is too long', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'bb-gw-tmp-'));
+    const path = socketPathOf(`/${'h'.repeat(120)}`, 'cw-bakers', tmp);
+    expect(Buffer.byteLength(path)).toBeLessThan(104);
+    expect(dirname(path)).toBe(join(tmp, `bakers-${process.getuid?.()}`));
+    expect(statSync(dirname(path)).mode & 0o777).toBe(0o700);
+  });
+
+  it('refuses a fallback folder others can write to', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'bb-gw-tmp-'));
+    const dir = join(tmp, `bakers-${process.getuid?.()}`);
+    mkdirSync(dir);
+    chmodSync(dir, 0o777);
+    expect(() => socketPathOf(`/${'h'.repeat(120)}`, 'cw-bakers', tmp)).toThrow(
+      /not private/,
+    );
+  });
 });
 
 describe('ensureGateway', () => {
@@ -213,6 +265,32 @@ describe('ensureGateway', () => {
     const gw = await startToolGateway({ port, hosts: [], socketPath });
     cleanups.push(() => gw.close());
   };
+
+  it('adds the runtime hosts a running gateway lacks, on its port', async () => {
+    const socketPath = socketIn();
+    await upstream(socketPath, echo);
+    const gw = await gateway(socketPath);
+    const got = await ensureGateway({
+      port: gw.port,
+      hosts: ['127.0.0.2'],
+      socketPath,
+      spawn: () => {
+        throw new Error('must not spawn');
+      },
+    });
+    expect(got.spawned).toBe(false);
+    const res = await post(`http://127.0.0.2:${gw.port}`, '{}', '/call');
+    expect(res.status).toBe(200);
+  });
+
+  it('refuses to add an unspecified address', async () => {
+    const gw = await gateway(socketIn());
+    const res = await fetch(new URL('/gateway', gw.url), {
+      method: 'POST',
+      body: JSON.stringify({ hosts: ['0.0.0.0'] }),
+    });
+    expect(res.status).toBe(400);
+  });
 
   it('starts a gateway when none answers, on the persisted port', async () => {
     const socketPath = socketIn();
