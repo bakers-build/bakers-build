@@ -12,6 +12,7 @@ use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Members\MemberItemBuilder;
 use Drupal\bb_core\Members\MembershipWriter;
+use Drupal\og\OgMembershipInterface;
 use Drupal\user\UserInterface;
 
 /**
@@ -20,10 +21,13 @@ use Drupal\user\UserInterface;
  * A workspace administrator manages every service account of the
  * workspace. A service account carrying the admin-set provisioner flag
  * manages only the bots it created, in any team of the workspace it is bound
- * to, and reads and updates that workspace's team projects. The flag and
+ * to, reads and updates that workspace's team projects, and places projects
+ * in the teams it owns or adopted (::placesInTeam()). The flag and
  * the creator are immutable (`ServiceAccountHooks::userPresave()`), and
  * `ServiceAccountManager::create()` lets only an administrator set the flag,
  * so a bot never provisions further bots.
+ *
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
 final class ServiceAccountProvisioner {
 
@@ -100,6 +104,32 @@ final class ServiceAccountProvisioner {
   public function managesTeam(AccountInterface $actor, BbTeamInterface $team): bool {
     $user = $this->activeProvisioner($actor);
     return $user !== NULL && $this->inBoundWorkspace($user, $team);
+  }
+
+  /**
+   * Whether the actor is an active provisioner that owns or adopted the team.
+   *
+   * Adopted: the team lies in its bound workspace and holds an active
+   * membership of a bot it created. Placing a project there gives it no rank
+   * over the team's people.
+   */
+  public function placesInTeam(AccountInterface $actor, BbTeamInterface $team): bool {
+    $user = $this->activeProvisioner($actor);
+    if ($user === NULL || !$this->inBoundWorkspace($user, $team)) {
+      return FALSE;
+    }
+    if ((int) $team->get('owner_user_id')->target_id === (int) $user->id()) {
+      return TRUE;
+    }
+    $bots = array_keys($this->createdBy($user));
+    return $bots !== [] && (bool) $this->entityTypeManager->getStorage('og_membership')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('entity_type', 'bb_team')
+      ->condition('entity_id', $team->id())
+      ->condition('uid', $bots, 'IN')
+      ->condition('state', OgMembershipInterface::STATE_ACTIVE)
+      ->count()
+      ->execute();
   }
 
   /**
