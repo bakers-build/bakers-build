@@ -6,13 +6,16 @@ namespace Drupal\bb_core\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbGroupInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
+use Drupal\bb_core\RetryableFailure;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
@@ -197,7 +200,13 @@ final class ProjectCreate extends ToolBase {
       }
     }
     $this->assertValid($project);
-    $project->save();
+    try {
+      $project->save();
+    }
+    catch (EntityStorageException $error) {
+      $retryable = RetryableFailure::of($error) ?? throw $error;
+      return ExecutableResult::failure(new TranslatableMarkup('@message', ['@message' => $retryable->getMessage()]), NULL, FailureCategory::Runtime);
+    }
     $saved = $this->entities()->getStorage('bb_project')->loadUnchanged($project->id());
     assert($saved instanceof BbProjectInterface);
     return ExecutableResult::success(new TranslatableMarkup('Project created.'), $this->projectOutput($saved));
