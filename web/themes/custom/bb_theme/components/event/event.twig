@@ -32,12 +32,13 @@
   'failed': 'before:bg-state-attention-mark'
 } %}
 {#- THE COMPACT ROW: one 36 px line for the project Overview - avatar and who,
-    what, ticket, detail and when in fixed columns. No tag, no role badge and
+    what, ticket, title and detail, and when in fixed columns. No tag, no role badge and
     no rich body; every other feed keeps the full entry below. Below `md` the
     row wraps and the who column may shrink and the what column wrap, so the
     row fits a phone instead of widening the page; the order stays (BAKERS-57). -#}
 {#- THE DOT MARKER (BAKERS-520): a compact activity row as one sentence -
-    a neutral dot, then "<Actor> <statement> <ticket> <detail>", then when. -#}
+    a neutral dot, then "<Actor> <statement> <ticket> <title> <detail>", its
+    facts and links after a middot, then when. -#}
 {% if compact|default(false) and marker|default('avatar') == 'dot' %}
 <article{{ (attributes ?: create_attribute()).addClass(['event', 'flex', 'items-center', 'gap-stack', 'min-h-10', 'min-w-0']) }}>
   <span class="shrink-0 size-2 rounded-full bg-state-offline" aria-hidden="true"></span>
@@ -45,7 +46,10 @@
     <span class="text-body-strong text-text">{{ author_name }}</span> {{ statement }}
     {%- if subject_url %} <a class="font-mono text-data text-link no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ subject_url }}">{{ subject_label }}</a>
     {%- elseif subject_label %} <span class="font-mono text-data">{{ subject_label }}</span>{% endif %}
+    {%- if subject_title %} <span class="text-text">{{ subject_title }}</span>{% endif %}
     {%- if detail %} <span class="text-text">{{ detail }}</span>{% endif %}
+    {%- for fact in facts|default([]) %} · {{ fact }}{% endfor %}
+    {%- for link in links|default([])|filter(link => link.url is defined) %} · <a class="text-link no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ link.url }}">{{ link.title }}</a>{% endfor %}
   </p>
   {% if timestamp %}{{ include('bb_theme:time', { label: timestamp, datetime: datetime|default(''), title: timestamp_title|default(''), attributes: create_attribute({ class: ['shrink-0', 'text-meta', 'text-text-light'] }) }, with_context = false) }}{% endif %}
 </article>
@@ -61,7 +65,8 @@
   {% elseif subject_label %}
     <span class="w-20 shrink-0 md:truncate max-md:wrap-anywhere font-mono text-data text-text-light">{{ subject_label }}</span>
   {% endif %}
-  <span class="flex-1 min-w-0 truncate text-body text-text">{{ detail }}</span>
+  {#- The ticket's title takes the flexible column, ahead of the detail. -#}
+  <span class="flex-1 min-w-0 truncate text-body text-text">{{ subject_title }}{% if subject_title and detail %} · {% endif %}{{ detail }}</span>
   {% if timestamp %}{{ include('bb_theme:time', { label: timestamp, datetime: datetime|default(''), title: timestamp_title|default(''), attributes: create_attribute({ class: ['shrink-0', 'text-meta', 'text-text-light'] }) }, with_context = false) }}{% endif %}
 </article>
 {% else %}
@@ -92,7 +97,7 @@
     {% if not body and (subject_label or statement) %}
       {% set parts = (facts|default([]))|map(fact => fact|e)|merge((links|default([]))|filter(link => link.url is defined)|map(link => '<a href="' ~ link.url|e ~ '">' ~ link.title|e ~ '</a>')) %}
       {% set body %}
-<p>{% if subject_url %}<a href="{{ subject_url }}" class="font-semibold">{{ subject_label }}</a>{% elseif subject_label %}<strong>{{ subject_label }}</strong>{% endif %}{% if statement %} {{ statement }}{% endif %}</p>
+<p>{% if subject_url %}<a href="{{ subject_url }}" class="font-semibold">{{ subject_label }}</a>{% elseif subject_label %}<strong>{{ subject_label }}</strong>{% endif %}{% if subject_title %} {{ subject_title }}{% endif %}{% if statement %} {{ statement }}{% endif %}</p>
 {% if parts is not empty %}<p class="text-meta text-text-light">{{ parts|join(' · ')|raw }}</p>{% endif %}
 {% if detail %}<pre><code>{{ detail }}</code></pre>{% endif %}
       {% endset %}

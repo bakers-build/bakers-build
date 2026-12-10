@@ -45,11 +45,12 @@ description: >-
 
 
   A STRUCTURED LEAD IS THE OTHER WAY TO FILL THE ENTRY. A caller that knows
-  facts rather than prose passes a subject (label, optional URL), a statement,
-  plain `facts`, `links` and one preformatted `detail` line; the template lays
-  them out and the same `rich-text` treatment styles them. `body` wins when both
-  arrive. PHONE TOUCH DELTA (AC-15): below md, the subject identifier link is at
-  least the `touch` height (44px); md and up are unchanged.
+  facts rather than prose passes a subject (label, optional title and URL), a
+  statement, plain `facts`, `links` and one preformatted `detail` line; the
+  template lays them out and the same `rich-text` treatment styles them. `body`
+  wins when both arrive. PHONE TOUCH DELTA (AC-15): below md, the subject
+  identifier link is at least the `touch` height (44px); md and up are
+  unchanged.
 provider: bb_theme
 props:
   type: object
@@ -93,6 +94,12 @@ props:
     subject_url:
       type: string
       title: Subject URL
+    subject_title:
+      type: string
+      title: Subject title
+      description: >-
+        The record's title, shown right after the subject label so a reader
+        knows the record without opening it. Absent shows the label alone.
     statement:
       type: string
       title: What happened, after the subject
@@ -171,16 +178,17 @@ props:
       title: Compact row
       description: >-
         One 36 px line for the project Overview: a 24 px avatar and who, what,
-        ticket, detail and when in fixed columns; no tag, no role badge, no rich
-        body. Only the project Overview passes it; every other activity feed
-        keeps the full entry.
+        ticket, title and detail, and when in fixed columns; no tag, no role
+        badge, no rich body. Only the project Overview passes it; every other
+        activity feed keeps the full entry.
     marker:
       type: string
       title: Marker
       description: >-
         `dot`: an 8 px neutral dot instead of the avatar; the actor name is
         inline in the statement, so the row reads as one sentence ("<Actor>
-        moved this to Working"). Compact rows only. Default `avatar`.
+        moved to Working"), followed by its facts and links joined by middots.
+        Compact rows only. Default `avatar`.
       enum:
         - avatar
         - dot

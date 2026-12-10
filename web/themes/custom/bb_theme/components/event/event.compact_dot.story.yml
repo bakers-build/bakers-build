@@ -5,7 +5,10 @@ props:
   marker: dot
   author_name: Christian Wiedemann
   author_initials: CW
-  statement: moved this to Working
+  statement: moved to Working
+  subject_label: BB-142
+  subject_title: Add designbook entity view-mode for bb_ticket
+  subject_url: '#'
   timestamp: 2h ago
   datetime: '2026-11-10T10:00:00Z'
   timestamp_title: Tue, 10 Nov 2026, 10:00 UTC

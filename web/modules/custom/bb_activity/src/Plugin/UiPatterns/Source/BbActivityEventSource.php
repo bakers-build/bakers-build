@@ -125,7 +125,7 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
   }
 
   /**
-   * The kind's own line, or the stored kind when its plugin is gone.
+   * The kind's own line, or a neutral untagged one when its plugin is gone.
    *
    * @return array{tag: string, statement: string, role?: string, detail?: string, duration?: bool, comment_link?: string}
    *   The feed line.
@@ -137,8 +137,7 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
         return $message->toLine();
       }
     }
-    $id = (string) ($activity->get('kind')->value ?? '');
-    return ['tag' => $id, 'statement' => $id];
+    return ['tag' => '', 'statement' => (string) $this->t('recorded an event')];
   }
 
   /**
@@ -256,18 +255,37 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
   }
 
   /**
-   * The row's face: the run's agent, else the actor, else System.
+   * The row's face: the agent and who it ran for, else the actor, else System.
    *
    * @return array{name: string, initials: string, color: string}
    *   Author props.
    */
   private function face(BbActivity $activity, ?BbRunInterface $run, CacheableMetadata $cache): array {
-    $agent = trim((string) ($run?->get('model')->value ?: $run?->get('harness')->value ?: $run?->get('agent')->value ?? ''));
-    if ($agent !== '') {
-      return ['name' => $agent, 'initials' => $this->personInitials($agent), 'color' => 'running'];
-    }
     $actor = $this->related($activity, 'actor', $cache);
-    if (!$actor instanceof UserInterface) {
+    // The anonymous account (uid 0) means nobody was recorded.
+    $actor = $actor instanceof UserInterface && !$actor->isAnonymous() ? $actor : NULL;
+    // shortcut: the agent is inferred from the row's run, so a manual move
+    // during an active run reads as the agent; record the initiator at write
+    // time once that matters.
+    $agent = trim((string) ($run?->get('model')->value ?: $run?->get('harness')->value ?: $run?->get('agent')->value ?? ''));
+    if ($run !== NULL) {
+      // A run that names no model is still an agent's, never System.
+      $agent = $agent !== '' ? $agent : (string) $this->t('Agent');
+      $conductor = $actor === NULL ? $this->related($activity, 'conductor_id', $cache) : NULL;
+      $name = match (TRUE) {
+        $actor !== NULL => (string) $this->t('@agent for @person', [
+          '@agent' => $agent,
+          '@person' => $this->personDisplayName($actor),
+        ]),
+        $conductor !== NULL => (string) $this->t('@agent on @conductor', [
+          '@agent' => $agent,
+          '@conductor' => $conductor->label(),
+        ]),
+        default => $agent,
+      };
+      return ['name' => $name, 'initials' => $this->personInitials($agent), 'color' => 'running'];
+    }
+    if ($actor === NULL) {
       return ['name' => (string) $this->t('System'), 'initials' => 'SY', 'color' => 'offline'];
     }
     $name = $this->personDisplayName($actor);
@@ -279,10 +297,10 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
   }
 
   /**
-   * Ticket identifier and URL.
+   * Ticket identifier, title and URL.
    *
    * @return array<string, string>
-   *   The subject_label and, when viewable, subject_url props.
+   *   The subject_label and, when viewable, subject_title and subject_url.
    */
   private function ticket(BbActivity $activity, CacheableMetadata $cache): array {
     $ticket = $activity->get('ticket_id')->entity;
@@ -291,9 +309,11 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
     }
     $cache->addCacheableDependency($ticket);
     $label = $ticket->getIdentifier();
+    $viewable = $ticket->access('view');
     return [
       'subject_label' => $label !== '' ? $label : (string) $this->t('A ticket'),
-      'subject_url' => $ticket->access('view') ? $ticket->toUrl()->toString() : '',
+      'subject_title' => $viewable ? (string) $ticket->label() : '',
+      'subject_url' => $viewable ? $ticket->toUrl()->toString() : '',
     ];
   }
 

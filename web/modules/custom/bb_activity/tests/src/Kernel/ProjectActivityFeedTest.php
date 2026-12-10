@@ -152,13 +152,13 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $ticket->getState()->applyTransitionById('qualify');
     $ticket->save();
 
-    $row = $this->row($this->renderMode('full'), 'moved this from Qualification to Plan');
+    $row = $this->row($this->renderMode('full'), 'moved from Qualification to Plan');
     self::assertStringContainsString('href="' . $ticket->toUrl()->toString() . '"', $row);
     self::assertStringContainsString('>' . $ticket->getIdentifier() . '<', $row);
     self::assertStringContainsString('<time', $row);
     self::assertStringNotContainsString('data-tag=', $row);
     self::assertStringNotContainsString('>human<', $row);
-    self::assertStringContainsString('data-tag="status"', $this->row($this->fullRows(), 'moved this from Qualification to Plan'));
+    self::assertStringContainsString('data-tag="status"', $this->row($this->fullRows(), 'moved from Qualification to Plan'));
   }
 
   /**
@@ -228,11 +228,10 @@ final class ProjectActivityFeedTest extends KernelTestBase {
 
     $html = $this->fullRows();
     $link = '<a href="' . $ticket->toUrl()->toString() . '" class="font-semibold">' . $ticket->getIdentifier() . '</a>';
-    self::assertStringContainsString($link . ' moved this from Qualification to Plan', $html);
-    self::assertStringContainsString($link . ' created (Plan/Work/Review, Qualification)', $html);
+    self::assertStringContainsString($link . ' Shipped search moved from Qualification to Plan', $html);
+    self::assertStringContainsString($link . ' Shipped search created in Qualification', $html);
     self::assertStringContainsString('data-tag="status"', $html);
     self::assertStringContainsString('>human<', $html);
-    self::assertStringNotContainsString('Shipped search', $html);
   }
 
   /**
@@ -260,7 +259,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $ticket->save();
 
     $html = $this->fullRows();
-    self::assertStringContainsString('moved this from Plan to Working', $html);
+    self::assertStringContainsString('moved from Plan to Working', $html);
     self::assertStringContainsString('claude-opus-5-5', $html);
     self::assertStringContainsString('>agent<', $html);
     self::assertStringContainsString('overview-conductor · 14 min', $html);
@@ -300,14 +299,14 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $this->setCurrentUser($member);
     self::assertFalse($run->access('view'));
 
-    $row = $this->row($this->fullRows(), 'moved this from Plan to Working');
+    $row = $this->row($this->fullRows(), 'moved from Plan to Working');
     self::assertStringContainsString('>agent<', $row);
     self::assertStringNotContainsString('>human<', $row);
     self::assertStringNotContainsString('Run</a>', $row);
     self::assertStringNotContainsString('claude-opus-5-5', $row);
 
     $run->delete();
-    $row = $this->row($this->fullRows(), 'moved this from Plan to Working');
+    $row = $this->row($this->fullRows(), 'moved from Plan to Working');
     self::assertStringContainsString('>agent<', $row);
     self::assertStringNotContainsString('Run</a>', $row);
   }
@@ -326,19 +325,19 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $ticket->getState()->applyTransitionById('to_working');
     $ticket->save();
 
-    $row = $this->row($this->fullRows(), 'moved this from Plan to Working');
+    $row = $this->row($this->fullRows(), 'moved from Plan to Working');
     self::assertStringContainsString('claude-opus-5-5', $row);
     self::assertStringContainsString('claude-code · harness-conductor', $row);
   }
 
   /**
-   * A created row names the workflow and first state and carries no role.
+   * A created row names the first state and carries no role.
    */
-  public function testCreatedRowNamesWorkflowWithoutRole(): void {
+  public function testCreatedRowNamesFirstStateWithoutRole(): void {
     $this->workTicket('Fresh ticket');
 
     $row = $this->row($this->fullRows(), 'created');
-    self::assertStringContainsString('created (Plan/Work/Review, Qualification)', $row);
+    self::assertStringContainsString('created in Qualification', $row);
     self::assertStringNotContainsString('>agent<', $row);
     self::assertStringNotContainsString('>human<', $row);
   }
@@ -428,6 +427,29 @@ final class ProjectActivityFeedTest extends KernelTestBase {
   }
 
   /**
+   * The ticket tab names agent, conductor and run; the Overview, the title.
+   */
+  public function testRowsSayWhoDidWhatToWhichTicketAndWhen(): void {
+    $ticket = $this->workTicket('Readable activity');
+    $ticket->getState()->applyTransitionById('qualify');
+    $ticket->save();
+    $run = $this->createRun($ticket, $this->conductor('tab-conductor'), 'plan', 'running', ['model' => 'opus']);
+    $ticket->getState()->applyTransitionById('to_working');
+    $ticket->save();
+
+    $row = $this->row($this->fullRows('in_ticket'), 'moved from Plan to Working');
+    self::assertStringContainsString('opus for ', $row);
+    self::assertStringContainsString('tab-conductor', $row);
+    self::assertStringContainsString('href="' . $run->toUrl()->toString() . '"', $row);
+    self::assertMatchesRegularExpression('/<time[^>]+title="[^"]+"/', $row);
+    self::assertStringNotContainsString('Readable activity', $row);
+
+    $row = $this->row($this->fullRows('compact'), 'moved from Plan to Working');
+    self::assertStringContainsString('>' . $ticket->getIdentifier() . '</a>', $row);
+    self::assertStringContainsString('Readable activity', $row);
+  }
+
+  /**
    * Renders a shipped project view mode.
    */
   private function renderMode(string $mode): string {
@@ -457,8 +479,11 @@ final class ProjectActivityFeedTest extends KernelTestBase {
 
   /**
    * The project's feed as full rows, as the other detail pages list them.
+   *
+   * @param string $mode
+   *   The activity view mode, e.g. in_ticket for the ticket's Activity tab.
    */
-  private function fullRows(): string {
+  private function fullRows(string $mode = 'full'): string {
     $this->container->get('theme_installer')->install(['bb_theme']);
     $builder = $this->container->get('entity_type.manager')->getViewBuilder('bb_activity');
     $view = Views::getView('activities');
@@ -468,7 +493,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $view->execute();
     $html = '';
     foreach (array_column($view->result, '_entity') as $activity) {
-      $build = $builder->view($activity, 'full');
+      $build = $builder->view($activity, $mode);
       $html .= (string) $this->container->get('renderer')->renderInIsolation($build);
     }
     return $html;
@@ -585,6 +610,10 @@ final class ProjectActivityFeedTest extends KernelTestBase {
       'core.entity_view_display.bb_project.bb_project.full' => $recipe,
       'core.entity_view_display.bb_project.bb_project.epics' => $recipe,
       'core.entity_view_display.bb_activity.bb_activity.full' => $recipe,
+      'core.entity_view_mode.bb_activity.compact' => $recipe,
+      'core.entity_view_display.bb_activity.bb_activity.compact' => $recipe,
+      'core.entity_view_mode.bb_activity.in_ticket' => $recipe,
+      'core.entity_view_display.bb_activity.bb_activity.in_ticket' => $recipe,
     ] as $name => $directory) {
       $file = $directory . '/' . $name . '.yml';
       self::assertFileExists($file, sprintf('%s ships on the recipe path.', $name));

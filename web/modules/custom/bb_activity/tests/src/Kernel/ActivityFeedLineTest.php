@@ -11,6 +11,7 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\ui_patterns\SourcePluginBase;
+use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -66,6 +67,8 @@ final class ActivityFeedLineTest extends KernelTestBase {
     }
     $this->installConfig(['system', 'user']);
     $this->installOgScopeFixture();
+    // A real site has the anonymous account; uid-0 rows load it.
+    $this->entity('user', ['uid' => 0, 'name' => '']);
     // Uid 1 reads every row, run and conductor.
     $this->setUpCurrentUser(['uid' => 1], ['administer bakers']);
     $this->container->get('router.builder')->rebuild();
@@ -101,12 +104,12 @@ final class ActivityFeedLineTest extends KernelTestBase {
   }
 
   /**
-   * A created row names the workflow and the first state.
+   * A created row names the first state.
    */
-  public function testCreatedRowNamesWorkflowAndFirstState(): void {
+  public function testCreatedRowNamesFirstState(): void {
     $props = $this->line(['kind' => 'created', 'new_state' => 'qualification']);
     self::assertSame('created', $props['tag']);
-    self::assertSame('created (Plan/Work/Review, Qualification)', $props['statement']);
+    self::assertSame('created in Qualification', $props['statement']);
     self::assertArrayNotHasKey('role', $props);
   }
 
@@ -122,7 +125,7 @@ final class ActivityFeedLineTest extends KernelTestBase {
       'conductor_id' => $this->conductor->id(),
     ]);
     self::assertSame('status', $props['tag']);
-    self::assertSame('moved this from Working to Review', $props['statement']);
+    self::assertSame('moved from Working to Review', $props['statement']);
     self::assertSame('agent', $props['role']);
     self::assertContains('feed-node', $props['facts']);
     self::assertContains($this->interval(125), $props['facts']);
@@ -135,9 +138,9 @@ final class ActivityFeedLineTest extends KernelTestBase {
   public function testStatusRowWithoutRunIsHuman(): void {
     $props = $this->line(['kind' => 'status_changed', 'previous_state' => 'qualification', 'new_state' => 'plan']);
     self::assertSame('human', $props['role']);
-    self::assertSame('moved this from Qualification to Plan', $props['statement']);
+    self::assertSame('moved from Qualification to Plan', $props['statement']);
     $props = $this->line(['kind' => 'status_changed', 'previous_state' => '', 'new_state' => 'working']);
-    self::assertSame('moved this to Working', $props['statement']);
+    self::assertSame('moved to Working', $props['statement']);
     self::assertArrayNotHasKey('facts', $props);
   }
 
@@ -193,12 +196,42 @@ final class ActivityFeedLineTest extends KernelTestBase {
   }
 
   /**
-   * A row whose kind plugin is gone still shows, as its stored kind.
+   * A row whose kind plugin is gone still shows, without its machine id.
    */
-  public function testRowWhosePluginIsGoneShowsItsStoredKind(): void {
+  public function testRowWhosePluginIsGoneShowsNoMachineId(): void {
     $props = $this->line(['kind' => 'retired_kind']);
-    self::assertSame('retired_kind', $props['tag']);
-    self::assertSame('retired_kind', $props['statement']);
+    self::assertArrayNotHasKey('tag', $props);
+    self::assertSame('recorded an event', $props['statement']);
+  }
+
+  /**
+   * An agent row names the agent and the person it ran for.
+   */
+  public function testAgentRowNamesWhoItRanFor(): void {
+    $person = $this->createUser([], 'nora-lead');
+    self::assertInstanceOf(UserInterface::class, $person);
+    $values = [
+      'kind' => 'claimed',
+      'step' => 'working',
+      'run_id' => $this->run->id(),
+      'conductor_id' => $this->conductor->id(),
+    ];
+    // A run that names no model is still the agent's, never System.
+    self::assertSame('Agent on feed-node', $this->line(['actor' => 0] + $values)['author_name']);
+    $this->run->set('model', 'opus')->save();
+    self::assertSame('opus for nora-lead', $this->line(['actor' => $person->id()] + $values)['author_name']);
+    self::assertSame('opus on feed-node', $this->line(['actor' => 0] + $values)['author_name']);
+  }
+
+  /**
+   * A row without a run names the person, or System when nobody is recorded.
+   */
+  public function testRowWithoutRunNamesThePersonOrSystem(): void {
+    $values = ['kind' => 'status_changed', 'previous_state' => 'plan', 'new_state' => 'working'];
+    self::assertSame('System', $this->line(['actor' => 0] + $values)['author_name']);
+    $person = $this->createUser([], 'nora-lead');
+    self::assertInstanceOf(UserInterface::class, $person);
+    self::assertSame('nora-lead', $this->line(['actor' => $person->id()] + $values)['author_name']);
   }
 
   /**
@@ -212,15 +245,30 @@ final class ActivityFeedLineTest extends KernelTestBase {
   }
 
   /**
+   * Rows outside the ticket page name the ticket by identifier and title.
+   */
+  public function testRowNamesTheTicketTitleOutsideTheTicketPage(): void {
+    $values = ['kind' => 'created', 'new_state' => 'qualification'];
+    foreach ([[], ['compact' => TRUE]] as $settings) {
+      $props = $this->line($values, $settings);
+      self::assertSame('FEED-1', $props['subject_label']);
+      self::assertSame('Feed lines', $props['subject_title']);
+    }
+    self::assertArrayNotHasKey('subject_title', $this->line($values, ['in_ticket' => TRUE]));
+  }
+
+  /**
    * Saves one row of the ticket and renders it as the feed does.
    *
    * @param array<string, mixed> $values
    *   Kind-specific values.
+   * @param array<string, bool> $settings
+   *   Source settings, e.g. compact or in_ticket.
    *
    * @return array<string, mixed>
    *   The event component's props.
    */
-  private function line(array $values): array {
+  private function line(array $values, array $settings = []): array {
     $activity = $this->entity('bb_activity', $values + [
       'ticket_id' => $this->ticket->id(),
       'workflow' => 'bb_work',
@@ -229,7 +277,7 @@ final class ActivityFeedLineTest extends KernelTestBase {
     ]);
     $schema = $this->container->get('plugin.manager.ui_patterns_prop_type')->getDefinition('slot')['schema'];
     $source = $this->container->get('plugin.manager.ui_patterns_source')
-      ->createInstance('bb_activity_event', SourcePluginBase::buildConfiguration('slot', $schema, ['source' => []], []));
+      ->createInstance('bb_activity_event', SourcePluginBase::buildConfiguration('slot', $schema, ['source' => $settings], []));
     self::assertInstanceOf(SourcePluginBase::class, $source);
     $source->setContextValue('entity', $activity);
     $build = $source->getPropValue();

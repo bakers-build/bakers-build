@@ -2,11 +2,18 @@ component: bb_theme:event
 name: In ticket
 props:
   compact: true
-  author_name: Christian Wiedemann
-  author_initials: CW
-  author_color: attention
-  statement: claimed
-  detail: at coding
+  marker: dot
+  author_name: opus for Christian Wiedemann
+  author_initials: OP
+  author_color: running
+  role: agent
+  statement: moved from Working to Review
+  facts:
+    - cw-framework
+    - 40 min
+  links:
+    - title: Run
+      url: '#run'
   timestamp: '15:50'
   datetime: '2026-11-10T15:50:00Z'
   timestamp_title: Tue, 10 Nov 2026, 15:50 UTC
