@@ -22,6 +22,7 @@ import {
   saveRunClone,
   shellQuote,
 } from '@bakers-build/core';
+import { DDEV_PROXY_SCRIPT, ddevProxyArgs } from './ddev-proxy.js';
 import { placeholderOf, syncSecrets } from './secrets.js';
 
 export interface SbxOptions {
@@ -413,6 +414,17 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         withNode.add(name);
       }
       await syncBranch(state, launch.workspacePath);
+      // Only with secrets: forcing the proxy on DDEV could break hosts that work by direct egress.
+      if (secretNames.length)
+        await sbx([
+          'exec',
+          name,
+          'sh',
+          '-c',
+          DDEV_PROXY_SCRIPT,
+          'sh',
+          ...ddevProxyArgs(secretNames),
+        ]);
       const token = launch.env.BAKERS_CONDUCTOR_TOKEN;
       if (tools && token) {
         const server = serverOf(launch.run.uuid);

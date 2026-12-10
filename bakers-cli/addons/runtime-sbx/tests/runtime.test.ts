@@ -761,3 +761,19 @@ it('runs command tools with each secret as its placeholder', async () => {
   });
   expect(seen).toBe('bakers-sbx-TOKEN');
 });
+
+it('configures DDEV in the sandbox only when secrets are set', async () => {
+  const isDdev = (c: { args: string[] }) =>
+    c.args[0] === 'exec' && c.args.join(' ').includes('global_config.yaml');
+  await start(runtime(), 'run-1');
+  expect(calls.filter(isDdev)).toHaveLength(0);
+  rmSync(join(root, 'cache'), { recursive: true, force: true });
+  sandboxes.clear();
+  await start(runtime({ secrets }), 'run-2');
+  const name = [...sandboxes][0] as string;
+  const ddev = calls.filter(isDdev);
+  expect(ddev).toHaveLength(1);
+  expect(ddev[0]?.args.slice(0, 3)).toEqual(['exec', name, 'sh']);
+  expect(ddev[0]?.args.slice(-2)).toEqual(['sh', 'TOKEN=bakers-sbx-TOKEN']);
+  expectNoValue();
+});
