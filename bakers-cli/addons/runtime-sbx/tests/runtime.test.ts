@@ -841,6 +841,26 @@ it('hands an API key to sbx as the anthropic service secret, never into the sand
   ).not.toContain(apiKey.slice(-20));
 });
 
+it('drops a subscription token from the sandbox when the API key goes through the proxy', async () => {
+  // As addon-claude declares both, and a machine may hold both.
+  const { wrapped } = await start(runtime(), 'run-1', 'claude', {
+    secrets: {
+      ANTHROPIC_API_KEY: apiKey,
+      CLAUDE_CODE_OAUTH_TOKEN: 'oauth-secret',
+    },
+    modelApi: {
+      ...modelApi,
+      auth: {
+        ...modelApi.auth,
+        ...withApiKey.modelApi?.auth,
+      },
+    },
+  });
+  expect(wrapped.env.ANTHROPIC_API_KEY).toBe('sk-bakers-sbx-proxy');
+  expect(wrapped.env).not.toHaveProperty('CLAUDE_CODE_OAUTH_TOKEN');
+  expect(wrapped.command).not.toContain('-e CLAUDE_CODE_OAUTH_TOKEN ');
+});
+
 it('keeps a subscription token in the exec env and removes a stale anthropic secret', async () => {
   const { wrapped } = await start(runtime(), 'run-1');
   const name = [...sandboxes][0] as string;

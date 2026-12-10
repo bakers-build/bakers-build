@@ -502,7 +502,10 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           );
         env[k] = DUMMY_KEY;
       }
-      if (env.CLAUDE_CODE_OAUTH_TOKEN && !env.ANTHROPIC_API_KEY)
+      // With the API key behind the proxy the token is not needed and must not enter in plain text.
+      if (env.ANTHROPIC_API_KEY === DUMMY_KEY)
+        delete env.CLAUDE_CODE_OAUTH_TOKEN;
+      else if (env.CLAUDE_CODE_OAUTH_TOKEN)
         // A stale API-key secret would make the proxy replace the token's header.
         await sbx([
           'secret',

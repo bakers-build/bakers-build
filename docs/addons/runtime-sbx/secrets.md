@@ -43,7 +43,8 @@ An API key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CODEX_API_KEY`) goes in as t
 `anthropic` or `openai` service secret of the ticket's sandbox; the agent sees the dummy
 `sk-bakers-sbx-proxy`, approved for Claude in its run home. A subscription token
 (`CLAUDE_CODE_OAUTH_TOKEN`) is the one exception: the sbx proxy strips it
-(measured on sbx 0.51), so it stays in the agent's environment.
+(measured on sbx 0.51), so it stays in the agent's environment. With both set, the API key
+wins and the token stays out of the sandbox.
 
 From `~/.bakers/envs/runtime/.bakers-sbx.env` a run takes only the agent's model credential;
 every other variable there is ignored, declared names included, and the start log names each one.
