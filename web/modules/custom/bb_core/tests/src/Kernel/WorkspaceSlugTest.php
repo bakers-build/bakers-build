@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Database\Database;
 use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Utility\UpdateException;
 use Drupal\KernelTests\KernelTestBase;
@@ -204,6 +205,33 @@ final class WorkspaceSlugTest extends KernelTestBase {
         sprintf('Reserved word "%s" should be rejected as a slug.', $reserved),
       );
     }
+  }
+
+  /**
+   * A request looks a slug up once, however many links upcast it.
+   *
+   * Every rendered link checks its route's access and upcasts `{bb_workspace}`
+   * again; one query per link made long lists slow.
+   */
+  public function testTheConverterLooksASlugUpOncePerRequest(): void {
+    $workspace = $this->makeWorkspace('North', 'north');
+    $workspace->save();
+    $converter = $this->container->get('bb_core.paramconverter.workspace_slug');
+
+    Database::startLog('slug');
+    $first = $converter->convert('north', ['type' => 'bb_workspace_slug'], 'bb_workspace', []);
+    $second = $converter->convert('north', ['type' => 'bb_workspace_slug'], 'bb_workspace', []);
+    $lookups = array_filter(Database::getLog('slug'), static fn (array $query): bool => in_array('north', $query['args'], TRUE));
+
+    self::assertSame($workspace->id(), $first?->id());
+    self::assertSame($workspace->id(), $second?->id());
+    self::assertCount(1, $lookups);
+    self::assertNull($converter->convert('south', ['type' => 'bb_workspace_slug'], 'bb_workspace', []));
+
+    // A changed slug no longer resolves to the workspace; the new one does.
+    $workspace->set('slug', 'east')->save();
+    self::assertNull($converter->convert('north', ['type' => 'bb_workspace_slug'], 'bb_workspace', []));
+    self::assertSame($workspace->id(), $converter->convert('east', ['type' => 'bb_workspace_slug'], 'bb_workspace', [])?->id());
   }
 
   /**
