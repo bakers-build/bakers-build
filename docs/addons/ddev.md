@@ -34,7 +34,7 @@ The addon provides these tools for the run's worktree, the DDEV approot. Claude 
 | `ddev_status()` | `ddev describe` as a summary: name, status, primary URL, services. |
 | `ddev_start()` | `ddev start`, up to 10 minutes. |
 
-Answers carry the exit code and the last 64 KB of output; a non-zero exit is a tool error. The runner's [`provision_up`](/provision/add-lifecycle-hooks#provision-on-an-agent-s-request) tool runs the DDEV script in [Set up DDEV](/addons/ddev/setup#provision-on-an-agent-s-request).
+Both are [command tools](/provision/tools-and-integrations#where-tools-run). Answers carry the exit code and the last 64 KB of output; a non-zero exit is a tool error. The runner's [`provision_up`](/provision/add-lifecycle-hooks#provision-on-an-agent-s-request) tool runs the DDEV script in [Set up DDEV](/addons/ddev/setup#provision-on-an-agent-s-request).
 
 Commands in the web container go through the runner's [`provision_exec`](/configuration/project/hooks#run-a-configured-command) tool, with one fixed key per command your project configures:
 

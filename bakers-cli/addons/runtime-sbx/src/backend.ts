@@ -64,10 +64,14 @@ interface TicketState {
   mounts: string[];
   /** The sbx workload it was created with; absent for sandboxes made before workloads varied (claude). */
   workload?: string;
+  /** The `kits` it was created with; absent for sandboxes made before kits were recorded. */
+  kits?: string[];
 }
 
 // The gateway URL inside a `--static-mcp` sandbox (`MCP_GATEWAY_URL`, confirmed with sbx 0.51).
 const GATEWAY_URL = 'http://mcp-gateway.docker.internal/mcp';
+/** Where sbx mounts the parent repository read-only inside; the clone's `origin` stays the forge. */
+const SOURCE = '/run/sandbox/source';
 /**
  * The sbx workload each agent harness runs as; sbx picks it once, at `sbx create`.
  * unverified (sbx 0.51): the `codex` workload name, taken from `sbx run codex`.
@@ -88,6 +92,19 @@ const HOST_ONLY = (key: string) =>
   key === 'HOME' ||
   key === 'TMPDIR' ||
   key.startsWith('XDG_');
+
+/** A launch that runs `node` as a command word needs it inside the sandbox. */
+export const NEEDS_NODE = /(^|\s)node\s/;
+/** `sbx exec` arguments that fail when the sandbox has no `node`. */
+export const nodeProbe = (name: string) => [
+  'exec',
+  name,
+  'sh',
+  '-c',
+  'command -v node',
+];
+export const noNodeCause = (name: string) =>
+  `sandbox ${name} has no node, which the agent launch needs; add a Node kit to kits and remove it with \`sbx rm ${name}\``;
 
 const shortHash = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 8);
@@ -126,10 +143,15 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           .flatMap((f) => readState(basename(f, '.json')) ?? [])
       : [];
   const serverOf = (uuid: string) => `${prefix}run-${uuid}`;
+  /** Host-only: the sandbox a run's server is loaded in; cleanup gets no ticket from the conductor. */
+  const loadedFile = (server: string) =>
+    join(deps.cachePath, `${server}.loaded`);
   /** The parent ref the sandbox fetches the ticket branch from; nothing is pushed into it. */
   const syncRef = (name: string) => `refs/bakers/sync/${name}`;
   let tools: URL | undefined;
   const ready = new Map<string, Promise<TicketState>>();
+  /** Sandboxes found to have `node`; a missing one is probed again on the next claim. */
+  const withNode = new Set<string>();
 
   const credentialsFor = (agent: AgentRuntimeInfo) => {
     const source = agent.secrets ?? {};
@@ -175,6 +197,11 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         throw new Error(
           `runtime-sbx: sandbox ${name} lacks ${missing.join(', ')}; remove it with \`sbx rm ${name}\` to recreate it`,
         );
+      const kits = JSON.stringify(options.kits ?? []);
+      if (JSON.stringify(known.kits ?? []) !== kits)
+        throw new Error(
+          `runtime-sbx: sandbox ${name} was created with kits ${JSON.stringify(known.kits ?? [])}, configured ${kits}; remove it with \`sbx rm ${name}\` to recreate it`,
+        );
       return known;
     }
     // A half-made sandbox (a failed policy or remote step) starts over.
@@ -184,7 +211,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     const checkout = dirname(clone.parentGitDir);
     mkdirSync(join(ticketDir(name), 'runs'), { recursive: true, mode: 0o700 });
     deps.logger.info({ sandbox: name }, 'creating the ticket sandbox');
-    // sbx 0.51: extra workspaces mount at their host path, `:ro` read-only; the clone inside sits at the host path, its origin is the parent.
+    // sbx 0.51: extra workspaces mount at their host path, `:ro` read-only; the clone inside sits at the host path, its origin is the parent's forge remote.
     await sbx([
       'create',
       '--clone',
@@ -225,6 +252,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       remote,
       mounts,
       workload,
+      kits: options.kits ?? [],
     };
     writeFileSync(stateFile(name), JSON.stringify(state), { mode: 0o600 });
     return state;
@@ -239,9 +267,10 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       ...record,
       sandboxRemote: state.remote,
       sandboxSyncRef: syncRef(state.name),
+      syncSource: SOURCE,
     };
     saveRunClone(synced);
-    // The `--clone` daemon refuses pushes: the sandbox fetches the tip from its read-only origin, the parent.
+    // The `--clone` daemon refuses pushes: the sandbox fetches the tip from the parent's read-only mount.
     execFileSync(
       'git',
       [
@@ -260,7 +289,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       '-c',
       [
         'set -e',
-        'git -C "$3" fetch -q --no-tags origin "+$4:refs/bakers/sync/head"',
+        'git -C "$3" fetch -q --no-tags "$5" "+$4:refs/bakers/sync/head"',
         'if git -C "$3" worktree list --porcelain | grep -qxF "worktree $1"; then',
         '  git -C "$1" checkout -q -f -B "$2" refs/bakers/sync/head && git -C "$1" clean -ffdq',
         'else',
@@ -272,6 +301,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       record.branch,
       state.checkout,
       syncRef(state.name),
+      SOURCE,
     ]);
   };
 
@@ -333,6 +363,26 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           () => Date.now() >= until,
         );
       }
+      // The image and kits bring the tools; addon-claude's launch runs its wrappers with `node`.
+      // Only claude: the regex also matches a prompt that names node (as preflight decides by workload).
+      if (
+        agent.workload === 'claude' &&
+        NEEDS_NODE.test(launch.command) &&
+        !withNode.has(name)
+      ) {
+        const found = await sbx(nodeProbe(name)).then(
+          () => true,
+          () => false,
+        );
+        if (!found) {
+          const until = Date.now() + HOLD_MS;
+          throw new DispatchBlocked(
+            `runtime-sbx: ${noNodeCause(name)}`,
+            () => Date.now() >= until,
+          );
+        }
+        withNode.add(name);
+      }
       await syncBranch(state, launch.workspacePath);
       const token = launch.env.BAKERS_CONDUCTOR_TOKEN;
       if (tools && token) {
@@ -351,6 +401,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           'Authorization: Bearer ${token}',
         ]);
         await sbx(['mcp', 'load', server, '--sandbox', name]);
+        writeFileSync(loadedFile(server), name, { mode: 0o600 });
       }
       const env: Record<string, string> = {};
       for (const [k, value] of Object.entries(launch.env))
@@ -388,8 +439,15 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       if (!/^[A-Za-z0-9-]+$/.test(run.uuid)) return;
       const server = serverOf(run.uuid);
       // A removed server stays loaded in a running gateway; the next run's tools would collide.
-      const unload = run.ticket
-        ? [['mcp', 'unload', server, '--sandbox', nameOf(run)]]
+      let loadedIn: string | undefined;
+      try {
+        loadedIn = readFileSync(loadedFile(server), 'utf8');
+      } catch {
+        // Never loaded: nothing to unload, nothing to warn about.
+      }
+      rmSync(loadedFile(server), { force: true });
+      const unload = loadedIn
+        ? [['mcp', 'unload', server, '--sandbox', loadedIn]]
         : [];
       for (const args of [
         ...unload,
@@ -436,10 +494,16 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         rmSync(stateFile(state.name), { force: true });
       }
     },
-    hostCommand(worktreePath, command) {
+    envCommand(worktreePath, command, envNames) {
       const state = states().find((s) => s.worktreePath === worktreePath);
-      if (!state) return undefined;
-      return `sbx exec -w ${shellQuote(worktreePath)} -e BAKERS_WORKTREE_PATH -e BAKERS_RUNTIME_ISOLATES ${shellQuote(state.name)} sh -c ${shellQuote(command)} sh "$@"`;
+      // Never a silent host fallback: the sandbox comes with the first dispatch's wrap.
+      if (!state)
+        throw new Error(`runtime-sbx: no sandbox for ${worktreePath} yet`);
+      // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
+      const names = envNames.map((name) =>
+        /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : shellQuote(name),
+      );
+      return `sbx exec -w ${shellQuote(worktreePath)}${names.map((n) => ` -e ${n}`).join('')} ${shellQuote(state.name)} sh -c ${shellQuote(command)} sh "$@"`;
     },
   };
 }

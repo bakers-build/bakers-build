@@ -65,6 +65,7 @@ export {
   type MarketplaceDeclaration,
   validateMarketplaces,
 } from './plugins/agent-home.js';
+export type { CommandRunOptions, EnvCommand } from './plugins/commands.js';
 export type {
   BbExecutor,
   ConductorStartContext,

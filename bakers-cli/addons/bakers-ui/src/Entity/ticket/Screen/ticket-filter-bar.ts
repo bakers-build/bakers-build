@@ -5,6 +5,7 @@ import {
   cycleValue,
   DEFAULT_TICKET_CRITERIA,
   type TicketCriteria,
+  UNASSIGNED_WHO_ID,
 } from '../Data/query.js';
 import type { TicketRow } from '../Data/tickets.js';
 
@@ -207,7 +208,10 @@ export class TicketFilterBar {
       (this.host.criteria.parent === null ||
         row.parent === this.host.criteria.parent.identifier) &&
       (this.host.criteria.who === null ||
-        row.assigneeId === this.host.criteria.who.id) &&
+        row.assigneeId ===
+          (this.host.criteria.who.id === UNASSIGNED_WHO_ID
+            ? null
+            : this.host.criteria.who.id)) &&
       (this.host.criteria.project === null ||
         row.projectId === this.host.criteria.project.id)
     );

@@ -1,5 +1,12 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
+import {
+  accessSync,
+  constants,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +15,13 @@ import type {
   SandboxPreflight,
 } from '@bakers-build/conductor/contract';
 import { cliRootOf } from '@bakers-build/core';
-import { type SbxDeps, type SbxOptions, sbxRuntime } from './backend.js';
+import {
+  nodeProbe,
+  noNodeCause,
+  type SbxDeps,
+  type SbxOptions,
+  sbxRuntime,
+} from './backend.js';
 
 export { type SbxDeps, type SbxOptions, sbxRuntime } from './backend.js';
 
@@ -18,6 +31,8 @@ export interface PreflightDeps {
   kvmAccess(): boolean;
   /** Runs `sbx <args>` and returns its output; throws when it fails. */
   sbx(args: string[]): string;
+  /** Recorded sandboxes whose agent launch runs `node` (claude). */
+  sandboxes?: () => string[];
 }
 
 /** Whether runs can start here: Linux with KVM, sbx installed, its daemon up and logged in. */
@@ -44,8 +59,9 @@ export function preflight(deps: PreflightDeps): SandboxPreflight {
       fix: 'install sbx (Docker Sandboxes)',
     };
   }
+  let listed: string[];
   try {
-    deps.sbx(['ls']);
+    listed = deps.sbx(['ls']).split(/\s+/);
   } catch (err) {
     return {
       ok: false,
@@ -53,13 +69,26 @@ export function preflight(deps: PreflightDeps): SandboxPreflight {
       fix: 'run `sbx login` with a Docker account and `sbx daemon start --detach`; on a headless Linux host unlock the GNOME keyring first: printf %s "$PASSWORD" | gnome-keyring-daemon --replace --unlock',
     };
   }
+  for (const name of deps.sandboxes?.() ?? []) {
+    if (!listed.includes(name)) continue;
+    try {
+      deps.sbx(nodeProbe(name));
+    } catch {
+      return {
+        ok: false,
+        cause: noNodeCause(name),
+        fix: `add a Node kit to the runtime-sbx kits, then run \`sbx rm ${name}\``,
+      };
+    }
+  }
   return { ok: true };
 }
 
 const errorText = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
 
-const hostPreflight = () =>
+/** `withSandboxes`: also probe recorded sandboxes (runner check); the runtime start holds per ticket instead. */
+const hostPreflight = (withSandboxes: boolean) =>
   preflight({
     platform: process.platform,
     kvmAccess: () => {
@@ -83,7 +112,32 @@ const hostPreflight = () =>
         throw new Error(stderr.split('\n').pop() || errorText(err));
       }
     },
+    sandboxes: () => {
+      if (!withSandboxes) return [];
+      const dir = cachePath();
+      if (!existsSync(dir)) return [];
+      return readdirSync(dir)
+        .filter((f) => f.endsWith('.json'))
+        .flatMap((f) => {
+          try {
+            const state = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+            // Only addon-claude's launch runs `node`; a record without a workload is claude.
+            return (state.workload ?? 'claude') === 'claude'
+              ? [state.name]
+              : [];
+          } catch {
+            return [];
+          }
+        });
+    },
   });
+
+/** Ticket directories and host-only sandbox records. */
+const cachePath = () =>
+  join(
+    process.env.XDG_CACHE_HOME || join(homedir(), '.cache'),
+    'bakers/runtime-sbx',
+  );
 
 /** The nearest directory at or above `file` holding a package.json. */
 function packageOf(file: string): string {
@@ -117,18 +171,15 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
     isolates: true,
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     requiredModules: [],
-    preflight: async () => hostPreflight(),
+    preflight: async () => hostPreflight(true),
     createRuntime: async (_config, { logger }) => {
-      const checked = hostPreflight();
+      const checked = hostPreflight(false);
       if (!checked.ok)
         throw new Error(`runtime-sbx: ${checked.cause} — ${checked.fix}`);
       return sbxRuntime(options, {
         exec,
         logger,
-        cachePath: join(
-          process.env.XDG_CACHE_HOME || join(homedir(), '.cache'),
-          'bakers/runtime-sbx',
-        ),
+        cachePath: cachePath(),
         cliRoot: cliRootOf(
           packageOf(fileURLToPath(import.meta.url)),
           packageOf(
