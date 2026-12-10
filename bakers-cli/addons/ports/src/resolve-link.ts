@@ -48,18 +48,53 @@ export function tunnelLink(
   };
 }
 
-export async function resolveLink(ctx: {
-  url: string;
-  worktreePath: string;
-}): Promise<SharedLink | undefined> {
+/** What `resolveLink` reads and starts; tests inject it. */
+export interface ResolveLinkIo {
+  records(worktree: string): Promise<readonly TunnelDesiredRecord[]>;
+  /** Shares the worktree service the link points at; false when none matches. */
+  share(link: {
+    url: string;
+    worktreePath: string;
+    signal: AbortSignal;
+  }): Promise<boolean>;
+}
+
+function liveIo(options: unknown): ResolveLinkIo {
+  return {
+    records: (worktree) =>
+      readMachineTunnelRecords(worktree, homeBbDir(), nodeTunnelOpsDeps),
+    // Loaded on first share only; tools.js also imports this module.
+    share: (link) =>
+      import('./tools.js').then((m) =>
+        m.shareLinkService(m.portsDeps(options), link),
+      ),
+  };
+}
+
+/**
+ * The link on this worktree's running tunnel. With the machine's `tunnel`
+ * opt-in and none running yet, the one service the link points at is shared
+ * first; a failed share rejects and the conductor keeps the link local.
+ */
+export async function resolveLink(
+  ctx: {
+    url: string;
+    worktreePath: string;
+    tunnel: boolean;
+    signal: AbortSignal;
+  },
+  options: unknown,
+  io: ResolveLinkIo = liveIo(options),
+): Promise<SharedLink | undefined> {
   let worktree = ctx.worktreePath;
   try {
     worktree = realpathSync(worktree);
   } catch {
     // Records keep the path as given when it cannot be resolved.
   }
-  return tunnelLink(
-    ctx.url,
-    await readMachineTunnelRecords(worktree, homeBbDir(), nodeTunnelOpsDeps),
-  );
+  const running = tunnelLink(ctx.url, await io.records(worktree));
+  if (running || !ctx.tunnel) return running;
+  // bringUp holds the machine tunnel lock, so a racing request cannot start a second one.
+  if (!(await io.share(ctx))) return undefined;
+  return tunnelLink(ctx.url, await io.records(worktree));
 }
