@@ -45,9 +45,8 @@ An API key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CODEX_API_KEY`) goes in as t
 (`CLAUDE_CODE_OAUTH_TOKEN`) is the one exception: the sbx proxy strips it
 (measured on sbx 0.51), so it stays in the agent's environment.
 
-`~/.bakers/envs/runtime/.bakers-sbx.env` is not read for runs, declared names included: the start
-log names each variable it ignores there. Keep model credentials in `~/.bakers/.bakers.env` or an
-agent [env file](/configuration/env-files).
+From `~/.bakers/envs/runtime/.bakers-sbx.env` a run takes only the agent's model credential;
+every other variable there is ignored, declared names included, and the start log names each one.
 
 ## Limits
 

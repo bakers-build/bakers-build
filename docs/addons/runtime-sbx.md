@@ -24,7 +24,7 @@
 - Headless Linux: unlock the GNOME keyring holding the sbx login with
   `printf %s "$PASSWORD" | gnome-keyring-daemon --replace --unlock`.
 - Claude's `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`, or Codex's `CODEX_API_KEY` or
-  `OPENAI_API_KEY` (no ChatGPT login), in `~/.bakers/.bakers.env`, not `.bakers-sbx.env`.
+  `OPENAI_API_KEY` (no ChatGPT login), in an [env file](/configuration/env-files).
 - A workspace with run clones: [Git workspace](/addons/workspace-git#isolated-runs) or
   [herdr](/addons/herdr#isolated-runs).
 

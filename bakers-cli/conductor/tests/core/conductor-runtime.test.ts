@@ -1064,6 +1064,43 @@ describe('layered env files hand-out', () => {
     expect(JSON.stringify(rec.wraps[0])).not.toMatch(/runtime-(declared|only)/);
   });
 
+  it('still takes the agent model credential from an opted-out runtime file', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const file = level('runtime', 'recording');
+    const s = setup(
+      {
+        ...recordingRuntime([], rec, {
+          prepareRun: async () => ({ homePath: '/private/run' }),
+        }),
+        runtimeEnvFile: false,
+      },
+      false,
+      {
+        secretEnv: ['MODEL_TOKEN', 'DECLARED_KEY'],
+        modelApi: { auth: { MODEL_TOKEN: { set: {} } } },
+      },
+      null,
+      true,
+      machine,
+      {
+        [file]: {
+          MODEL_TOKEN: 'runtime-model',
+          DECLARED_KEY: 'runtime-declared',
+        },
+      },
+    );
+    await s.run();
+    expect(rec.wraps[0]?.secrets).toEqual({
+      MODEL_TOKEN: 'runtime-model',
+      DECLARED_KEY: 'machine-declared',
+    });
+    expect(
+      s.logs.filter((l) => l.msg?.startsWith(file)).map((l) => l.msg),
+    ).toEqual([
+      `${file}: ignored DECLARED_KEY under runtime recording; configure them as secrets of the runtime addon`,
+    ]);
+  });
+
   it('warns at start naming the ignored names of an opted-out runtime file, never a value', async () => {
     const rec: Recorded = { wraps: [], cleanups: [] };
     const file = level('runtime', 'recording');

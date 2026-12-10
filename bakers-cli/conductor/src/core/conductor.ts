@@ -704,7 +704,12 @@ export class Conductor {
     for (const [alias, plugin] of Object.entries(this.runtimes.entries)) {
       if (plugin.runtimeEnvFile !== false) continue;
       const file = join(envsDir(), 'runtime', `.bakers-${alias}.env`);
-      const names = Object.keys(this.envFiles[file] ?? {}).sort();
+      const model = new Set(
+        this.agents.flatMap((a) => Object.keys(a.agent.modelApi?.auth ?? {})),
+      );
+      const names = Object.keys(this.envFiles[file] ?? {})
+        .filter((name) => !model.has(name))
+        .sort();
       if (names.length)
         this.logger.warn(
           { conductorId: this.id },
@@ -2237,19 +2242,26 @@ export class Conductor {
     const toolsUrl = tools
       ? (runtime.toolsUrl?.(tools.url) ?? tools.url)
       : undefined;
+    const envKey = {
+      project: this.config.project,
+      runtime: runtimeChoice.alias,
+      harness: chosen.agent.id,
+      alias: chosen.alias ?? chosen.id,
+    };
+    const optedOut = this.runtimePlugin(run.runUuid).runtimeEnvFile === false;
+    // An opted-out runtime's file is skipped like an unknown one, except for the model credential.
     const layered = layeredEnv(
-      {
-        project: this.config.project,
-        // An opted-out runtime's file is skipped like an unknown one.
-        runtime:
-          this.runtimePlugin(run.runUuid).runtimeEnvFile === false
-            ? ''
-            : runtimeChoice.alias,
-        harness: chosen.agent.id,
-        alias: chosen.alias ?? chosen.id,
-      },
+      optedOut ? { ...envKey, runtime: '' } : envKey,
       this.envFiles,
     );
+    if (optedOut) {
+      const full = layeredEnv(envKey, this.envFiles);
+      for (const name of Object.keys(chosen.agent.modelApi?.auth ?? {}))
+        if (full.values[name] !== undefined) {
+          layered.values[name] = full.values[name];
+          layered.sources[name] = full.sources[name] as string;
+        }
+    }
     // Declared names go through secrets; a value exported in the shell wins.
     const declared = chosen.agent.secretEnv ?? [];
     const secrets = pickSecrets(declared, layered.values);
