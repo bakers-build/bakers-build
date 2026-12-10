@@ -4,14 +4,10 @@
 
 import { type MessageInput, validateArgs } from '@bakers-build/message';
 import type { LinkDefinition } from '../types.js';
+import { type CommandRunner, commandRunner } from './commands.js';
 import type { HookListener } from './executor.js';
 import type { DiscoveredInbox } from './message.js';
-import {
-  type DiscoveredTools,
-  envFor,
-  type ProvisionOptions,
-  shell,
-} from './tools.js';
+import type { DiscoveredTools } from './tools.js';
 
 export const LINK_TIMEOUT_MS = 25_000;
 
@@ -25,8 +21,8 @@ export interface LinkContext {
   worktreePath: string;
   signal: AbortSignal;
   resolve: ResolveLink;
-  isolates?: ProvisionOptions['isolates'];
-  hostCommand?: ProvisionOptions['hostCommand'];
+  /** Runs the link command as `link.<key>`; default: on the host. */
+  runner?: CommandRunner;
 }
 
 /** The link's args as a message input: enum values with their labels, else free text. */
@@ -107,25 +103,19 @@ export async function runLink(
     throw new Error(
       `link ${key}: invalid arguments: ${valid.errors.join('; ')}`,
     );
-  const env = envFor(ctx.worktreePath, ctx.isolates);
   // Every declared arg is set, so an absent one cannot inherit a stale value.
-  const vars = Object.keys(def.args ?? {}).map(
-    (name) =>
-      [`BAKERS_LINK_${name.toUpperCase()}`, String(args[name] ?? '')] as const,
+  // Values travel as env, forwarded into a runtime by name: never shell text.
+  const env = Object.fromEntries(
+    Object.keys(def.args ?? {}).map((name) => [
+      `BAKERS_LINK_${name.toUpperCase()}`,
+      String(args[name] ?? ''),
+    ]),
   );
-  for (const [name, value] of vars) env[name] = value;
-  // A runtime wrapper forwards only "$@", so there the args travel as positional parameters, never shell text.
-  const wrapped = ctx.hostCommand?.(
+  const { exitCode, output } = await (ctx.runner ?? commandRunner()).run(
+    `link.${key}`,
     ctx.worktreePath,
-    `${vars.map(([name], i) => `export ${name}="\${${i + 1}}"; `).join('')}${def.command}`,
-  );
-  const { exitCode, output } = await shell(
-    wrapped ?? def.command,
-    ctx.worktreePath,
-    ctx.signal,
-    LINK_TIMEOUT_MS,
-    env,
-    wrapped ? vars.map(([, value]) => value) : [],
+    def.command,
+    { env, signal: ctx.signal, timeoutMs: LINK_TIMEOUT_MS },
   );
   if (exitCode !== 0)
     throw new Error(`link ${key}: exit ${exitCode}\n${redacted(output)}`);
@@ -145,7 +135,7 @@ export async function runLink(
 export function linkTools(
   links: Record<string, LinkDefinition>,
   resolve: ResolveLink,
-  options: Pick<ProvisionOptions, 'isolates' | 'hostCommand'> = {},
+  runner?: CommandRunner,
 ): DiscoveredTools[] {
   const keys = Object.keys(links);
   if (keys.length === 0) return [];
@@ -198,7 +188,7 @@ export function linkTools(
                 worktreePath: req.worktreePath,
                 signal: req.signal,
                 resolve,
-                ...options,
+                ...(runner ? { runner } : {}),
               },
             );
             return {
@@ -216,7 +206,7 @@ export function linksInbox(
   links: Record<string, LinkDefinition>,
   version: string,
   resolve: ResolveLink,
-  options: Pick<ProvisionOptions, 'isolates' | 'hostCommand'> = {},
+  runner?: CommandRunner,
 ): DiscoveredInbox {
   return {
     name: 'links',
@@ -243,7 +233,7 @@ export function linksInbox(
                   worktreePath: req.worktreePath,
                   signal: req.signal,
                   resolve,
-                  ...options,
+                  ...(runner ? { runner } : {}),
                 },
               );
               return {

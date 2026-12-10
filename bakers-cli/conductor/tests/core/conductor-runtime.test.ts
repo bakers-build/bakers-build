@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -23,6 +24,7 @@ import type {
   BbWorkspace,
   ConductorFileConfig,
   EnsuredWorkspace,
+  EnvCommand,
   HookName,
   HookResult,
   RuntimeLaunch,
@@ -39,6 +41,7 @@ import {
   envsDir,
   loadRunClone,
   runCloneGitDir,
+  saveRunClone,
   secretsFilePath,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -633,27 +636,176 @@ describe('runtime slot — launch wrapping', () => {
     expect(rec.cleanups).toEqual([{ uuid: 'r-uuid', id: 7 }]);
   });
 
-  it("registers the runtime's host command for the run's worktree", async () => {
+  it("registers the runtime's envCommand for the run's worktree", async () => {
     const s = setup(
       recordingRuntime(
         [],
         { wraps: [], cleanups: [] },
         {
-          hostCommand: (worktreePath, command) =>
-            `inside ${worktreePath} ${command}`,
+          envCommand: (worktreePath, command, names) =>
+            `inside ${worktreePath} ${command} ${names.join(',')}`,
         },
       ),
     );
-    const commands = new Map<
-      string,
-      (worktreePath: string, command: string) => string | undefined
-    >();
-    (s.config as { runtime_host_command?: unknown }).runtime_host_command =
-      commands;
+    const commands = new Map<string, EnvCommand | null>();
+    s.config.runtime_env_command = commands;
     await s.run();
-    expect(commands.get(worktree)?.(worktree, 'up')).toBe(
-      `inside ${worktree} up`,
+    expect(commands.get(worktree)?.(worktree, 'up', ['A'])).toBe(
+      `inside ${worktree} up A`,
     );
+  });
+
+  /** Records the shell hooks of a dispatch into the order; `fail` names hooks that report ok: false. */
+  const recordHooks = (s: ReturnType<typeof setup>, fail: HookName[] = []) => {
+    s.executor.runHook = async (name: HookName) => {
+      if (name !== 'after_run') s.order.push(name);
+      return { hook: name, ran: true, ok: !fail.includes(name) };
+    };
+  };
+  const envCommand = (_: string, command: string) => command;
+
+  it('runs after_create and before_run shell hooks after wrap under an envCommand runtime, so the sandbox exists', async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }, { envCommand }),
+    );
+    recordHooks(s);
+    await s.run();
+    expect(s.order).toEqual([
+      'cleanupRun',
+      'cleanup',
+      'wrap',
+      'after_create',
+      'before_run',
+      'startRun',
+    ]);
+  });
+
+  it('keeps the shell hooks before wrap under a runtime without envCommand', async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }),
+    );
+    recordHooks(s);
+    await s.run();
+    expect(s.order).toEqual([
+      'after_create',
+      'before_run',
+      'cleanupRun',
+      'cleanup',
+      'wrap',
+      'startRun',
+    ]);
+  });
+
+  it('records after_create as failed when its deferred shell part fails, so the next dispatch runs it again', async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }, { envCommand }),
+    );
+    recordHooks(s, ['after_create']);
+    await s.run();
+    const state = join(CHECKOUT, 'conductor.bootstrapped.json');
+    expect(
+      existsSync(state) && JSON.parse(readFileSync(state, 'utf8'))[worktree],
+    ).toBeFalsy();
+  });
+
+  it("replaces an earlier runtime's envCommand before the first hook of a dispatch", async () => {
+    const s = setup((order) =>
+      recordingRuntime(order, { wraps: [], cleanups: [] }),
+    );
+    const commands = new Map<string, EnvCommand | null>([
+      [worktree, (_, command) => `stale ${command}`],
+    ]);
+    s.config.runtime_env_command = commands;
+    const seen: Array<EnvCommand | null | undefined> = [];
+    s.executor.runHook = async (name: HookName) => {
+      if (name === 'after_create') seen.push(commands.get(worktree));
+      return { hook: name, ran: true, ok: true };
+    };
+    await s.run();
+    expect(seen).toEqual([null]);
+  });
+
+  describe('a worktree the runner has not dispatched since a restart', () => {
+    it('finds the catalog runtime whose envCommand knows the worktree, and keeps it', async () => {
+      const s = setup(
+        recordingRuntime(
+          [],
+          { wraps: [], cleanups: [] },
+          {
+            envCommand: (wt, command) => {
+              if (wt !== worktree) throw new Error(`no sandbox for ${wt}`);
+              return `inside ${command}`;
+            },
+          },
+        ),
+      );
+      const commands = new Map<string, EnvCommand | null>();
+      s.config.runtime_env_command = commands;
+      const found = await s.conductor.findEnvCommand(worktree);
+      expect(found?.(worktree, 'up', [])).toBe('inside up');
+      expect(commands.get(worktree)).toBe(found);
+      expect(await s.conductor.findEnvCommand('/elsewhere')).toBeUndefined();
+    });
+
+    const dispatchedBy = (runtime: string) =>
+      saveRunClone({
+        ...createRunClone({ parent, workspace: worktree, branch: BRANCH }),
+        runtime,
+      });
+
+    it('records the dispatching runtime in the run clone', async () => {
+      const s = setup(recordingRuntime([], { wraps: [], cleanups: [] }));
+      await s.run();
+      expect(loadRunClone(worktree)?.runtime).toBe('recording');
+    });
+
+    it("runs on the host when the worktree's own runtime has no envCommand, though another catalog runtime has one", async () => {
+      const s = setup(
+        recordingRuntime(
+          [],
+          { wraps: [], cleanups: [] },
+          {
+            envCommand: () => {
+              throw new Error('no sandbox');
+            },
+          },
+        ),
+      );
+      dispatchedBy('system');
+      expect(await s.conductor.findEnvCommand(worktree)).toBeNull();
+    });
+
+    it("refuses when the worktree's own runtime is gone from the catalog or has no environment for it", async () => {
+      const s = setup(
+        recordingRuntime(
+          [],
+          { wraps: [], cleanups: [] },
+          {
+            envCommand: () => {
+              throw new Error('no sandbox');
+            },
+          },
+        ),
+      );
+      dispatchedBy('removed');
+      expect(await s.conductor.findEnvCommand(worktree)).toBeUndefined();
+      dispatchedBy('recording');
+      expect(await s.conductor.findEnvCommand(worktree)).toBeUndefined();
+    });
+
+    it('runs on the host when no catalog runtime has an envCommand, even an isolating one', async () => {
+      const s = setup(recordingRuntime([], { wraps: [], cleanups: [] }));
+      expect(await s.conductor.findEnvCommand(worktree)).toBeNull();
+    });
+  });
+
+  it('registers null for a runtime without envCommand, so its commands run on the host', async () => {
+    const s = setup(recordingRuntime([], { wraps: [], cleanups: [] }));
+    const commands = new Map<string, EnvCommand | null>();
+    s.config.runtime_env_command = commands;
+    await s.run();
+    expect(commands.has(worktree)).toBe(true);
+    expect(commands.get(worktree)).toBeNull();
   });
 
   it('fails the dispatch when wrap throws', async () => {

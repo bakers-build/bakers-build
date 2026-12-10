@@ -37,6 +37,8 @@ export interface MachineRuntimePolicy {
   select?: (candidates: string[], ticket: unknown) => string;
   /** Lets a label choose a runtime that does not isolate. */
   allow_unsandboxed?: boolean;
+  /** Command keys that run on the host instead of where the runtime places them. */
+  placement?: Record<string, 'host'>;
 }
 
 /** Local host identity, display label and shared capacity. */

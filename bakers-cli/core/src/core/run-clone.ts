@@ -38,6 +38,8 @@ export interface RunClone {
   target?: string;
   shared: boolean;
   protectedPaths?: string[];
+  /** The runtime alias that dispatched the run; a restarted runner places its commands by it. */
+  runtime?: string;
   /**
    * The Git remote of the run's sandbox (`sbx create --clone`), where the run
    * commits instead of {@link gitDir}: its tip is fetched from there first.

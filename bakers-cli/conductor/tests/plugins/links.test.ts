@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validateMessageDefinition } from '@bakers-build/message';
 import { describe, expect, it, vi } from 'vitest';
+import { commandRunner, type EnvCommand } from '../../src/plugins/commands.js';
 import {
   LINK_TIMEOUT_MS,
   linkInput,
@@ -24,6 +25,10 @@ const login = (command: string): LinkDefinition => ({
 });
 
 const local = async () => undefined;
+
+// Like `sbx exec -e NAME … sh -c <command> sh "$@"`: a fresh environment with only the named variables.
+const sbxLike: EnvCommand = (_, command, names) =>
+  `env -i PATH="$PATH" ${names.map((n) => `${n}="$${n}"`).join(' ')} sh -c '${command.replaceAll("'", "'\\''")}' sh "$@"`;
 
 async function ctx(resolve = local) {
   const worktreePath = await mkdtemp(join(tmpdir(), 'bb-links-'));
@@ -99,22 +104,19 @@ describe('runLink', () => {
     await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
   });
 
-  it('passes the args through a runtime wrapper that forwards only "$@"', async () => {
+  it('passes the args through a runtime wrapper by env name, never as shell text', async () => {
     const c = await ctx();
     const marker = join(c.worktreePath, 'pwned');
     const path = `/a;touch ${marker}`;
-    // Like runtime-sbx: a fresh environment, the command quoted, "$@" forwarded.
-    const hostCommand = vi.fn(
-      (_: string, command: string) =>
-        `env -i PATH="$PATH" sh -c '${command.replaceAll("'", "'\\''")}' sh "$@"`,
-    );
+    const envCommand = vi.fn(sbxLike);
     const out = await runLink(
       login('echo "https://site.test/u/$BAKERS_LINK_USER$BAKERS_LINK_PATH"'),
       'login',
       { user: 'lead', path },
-      { ...c, hostCommand },
+      { ...c, runner: commandRunner({ envCommand: () => envCommand }) },
     );
-    expect(hostCommand).toHaveBeenCalledOnce();
+    expect(envCommand).toHaveBeenCalledOnce();
+    expect(envCommand.mock.calls[0]?.[1]).not.toContain(path);
     expect(out.url).toBe(`https://site.test/u/lead${path}`);
     await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
   });
@@ -131,11 +133,7 @@ describe('runLink', () => {
       def,
       'ten',
       Object.fromEntries(names.map((name, i) => [name, `v${i}`])),
-      {
-        ...c,
-        hostCommand: (_: string, command: string) =>
-          `env -i PATH="$PATH" sh -c '${command.replaceAll("'", "'\\''")}' sh "$@"`,
-      },
+      { ...c, runner: commandRunner({ envCommand: () => sbxLike }) },
     );
     expect(out.url).toBe('https://site.test/v9');
   });

@@ -5,6 +5,7 @@
 import type { ConductorLogger } from '@bakers-build/core';
 import type { ConductorFileConfig } from '../types.js';
 import type { AgentRuntimeInfo, BbAgent, RunBind } from './agent.js';
+import type { EnvCommand } from './commands.js';
 import type { SandboxPreflight } from './sandbox-preflight.js';
 
 /** The run a launch belongs to. */
@@ -58,12 +59,14 @@ export interface BbRuntime {
    */
   removeTicket?(ticket: { uuid: string; worktreePath: string }): Promise<void>;
   /**
-   * A provisioning command (`provision_up`, `provision_exec`) of the worktree,
-   * rewritten to run where the run's environment lives. The result runs in
-   * `sh -c` on the host with the same positional parameters, so it forwards
-   * `"$@"`. `undefined`: on the host unchanged.
+   * A command tool of the worktree (a hook, `provision_up`, `provision_exec`, a
+   * link, an addon command tool), rewritten to run where the run's environment
+   * lives. The result runs in `sh -c` on the host with the same positional
+   * parameters, so it forwards `"$@"`, and forwards the named env variables by
+   * name, never their values. Throws when that environment does not exist yet;
+   * absent: every command runs on the host.
    */
-  hostCommand?(worktreePath: string, command: string): string | undefined;
+  envCommand?: EnvCommand;
 }
 
 export interface RuntimePlugin {
