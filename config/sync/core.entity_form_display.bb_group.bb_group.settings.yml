@@ -7,6 +7,7 @@ dependencies:
   module:
     - bb_core
     - bb_image
+    - options
 id: bb_group.bb_group.settings
 targetEntityType: bb_group
 bundle: bb_group
@@ -35,6 +36,12 @@ content:
     settings:
       size: 60
       placeholder: ''
+    third_party_settings: {  }
+  webhook_provisioners:
+    type: options_buttons
+    weight: 3
+    region: content
+    settings: {  }
     third_party_settings: {  }
 hidden:
   billing_profile: true

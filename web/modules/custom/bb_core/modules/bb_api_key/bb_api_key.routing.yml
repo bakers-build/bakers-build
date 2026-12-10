@@ -108,3 +108,22 @@ bb_api_key.service_account.disable:
       user:
         type: 'entity:user'
     _auth: ['cookie']
+
+# Works on a disabled account too: a replaced provisioner keeps what it owns
+# until a lead hands it over.
+bb_api_key.service_account.hand_over:
+  path: '/_workspace/{bb_workspace}/service-accounts/{user}/hand-over'
+  defaults:
+    _form: '\Drupal\bb_api_key\Form\ServiceAccountHandOverForm'
+    _title: 'Hand over groups and teams'
+    _description: 'Make another provisioner the owner of the groups and teams this service account owns.'
+  requirements:
+    _custom_access: 'Drupal\bb_api_key\Access\ServiceAccountAccess::manageAccount'
+    user: '\d+'
+  options:
+    parameters:
+      bb_workspace:
+        type: 'entity:bb_workspace'
+      user:
+        type: 'entity:user'
+    _auth: ['cookie']

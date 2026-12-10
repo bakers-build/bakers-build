@@ -7,6 +7,7 @@ namespace Drupal\bb_api_key\Plugin\views\field;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Url;
 use Drupal\bb_api_key\ServiceAccountManager;
+use Drupal\bb_api_key\ServiceAccountProvisioner;
 use Drupal\user\UserInterface;
 use Drupal\views\Attribute\ViewsField;
 use Drupal\views\Plugin\views\field\FieldPluginBase;
@@ -14,11 +15,12 @@ use Drupal\views\ResultRow;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * One active row's actions menu: Profile, Manage API keys and Disable.
+ * One row's actions menu: Profile, Manage API keys, Disable and Hand over.
  *
  * The same actions the account's profile offers, each where its route grants
- * it. A disabled account offers none (`ServiceAccountManager::issueKey()`
- * would refuse them anyway; this only keeps the controls off the row).
+ * it. A disabled account offers only Hand over, while it still owns groups or
+ * teams (`ServiceAccountManager::issueKey()` would refuse the others anyway;
+ * this only keeps the controls off the row).
  */
 #[ViewsField('bb_service_account_actions')]
 final class ServiceAccountActions extends FieldPluginBase {
@@ -29,11 +31,17 @@ final class ServiceAccountActions extends FieldPluginBase {
   protected ServiceAccountManager $serviceAccountManager;
 
   /**
+   * Lists what each row owns.
+   */
+  protected ServiceAccountProvisioner $provisioner;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->serviceAccountManager = $container->get(ServiceAccountManager::class);
+    $instance->provisioner = $container->get(ServiceAccountProvisioner::class);
     return $instance;
   }
 
@@ -51,13 +59,13 @@ final class ServiceAccountActions extends FieldPluginBase {
    */
   public function render(ResultRow $values) {
     $user = $this->getEntity($values);
-    $workspace = $user instanceof UserInterface && $user->isActive() ? $this->serviceAccountManager->workspace($user) : NULL;
+    $workspace = $user instanceof UserInterface ? $this->serviceAccountManager->workspace($user) : NULL;
     if ($workspace === NULL) {
       return '';
     }
     $list = Url::fromRoute('view.bb_service_accounts.settings', ['bb_workspace' => $workspace->getSlug()])->toString();
     $route = ['bb_workspace' => $workspace->getSlug(), 'user' => $user->id()];
-    $links = [
+    $links = !$user->isActive() ? [] : [
       [
         $this->t('Profile'),
         Url::fromRoute('bb_core.user.profile', ['user' => $user->id()], ['query' => ['destination' => $list]]),
@@ -65,6 +73,9 @@ final class ServiceAccountActions extends FieldPluginBase {
       [$this->t('Manage API keys'), Url::fromRoute('view.bb_api_keys.page', ['user' => $user->id()])],
       [$this->t('Disable'), Url::fromRoute('bb_api_key.service_account.disable', $route)],
     ];
+    if ($this->provisioner->ownedBy($user) !== []) {
+      $links[] = [$this->t('Hand over'), Url::fromRoute('bb_api_key.service_account.hand_over', $route)];
+    }
     $cacheability = new CacheableMetadata();
     $items = [];
     foreach ($links as [$label, $url]) {
