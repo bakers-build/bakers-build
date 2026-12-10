@@ -413,6 +413,15 @@ describe('the sidebar follows the web inspector', () => {
     expect(value(items, 'retry at')).toBe(TIED);
   });
 
+  it('names no retry time when the ticket stalls for another reason', () => {
+    const items = group(
+      document({ stall_reason: 'frozen', retry_at: TIED }),
+      'Status',
+    );
+    expect(value(items, 'stall')).toBe('frozen');
+    expect(value(items, 'retry at')).toBeUndefined();
+  });
+
   it('lists submitted reviews and the assignee pending ones under Reviews', () => {
     const doc = document(
       { url: 'https://bakers.example.test/bakers/ticket/bb-1' },

@@ -55,7 +55,7 @@ final class CancelledRunFreesTicketTest extends ClaimKernelTestBase {
   }
 
   /**
-   * Seeds a failed run inside the retry window.
+   * Seeds a failed run whose `changed` timestamp is set to $changed.
    */
   private function seedFailedRun(BbTicketInterface $ticket, int $changed): BbRunInterface {
     $run = $this->seedRun($ticket, 'plan', 'failed');
