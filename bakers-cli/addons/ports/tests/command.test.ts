@@ -797,8 +797,6 @@ describe('ports up/down/status/reap through the conductor (AC5, AC6)', () => {
                       status: 'applied',
                       local: 'http://y',
                       url: 'https://d',
-                      user: 'preview',
-                      password: 'pw',
                     },
                   ]),
                 }
@@ -829,7 +827,7 @@ describe('ports up/down/status/reap through the conductor (AC5, AC6)', () => {
         ticket: 'BB-7',
       });
       expect((await run(['status'], wt, home)).out).toBe(
-        'web\thttps://u\t-\tapplied\ndocs\thttps://d\tpreview:pw\tapplied\n',
+        'web\thttps://u\tapplied\ndocs\thttps://d\tapplied\n',
       );
       expect(await run(['down', 'web'], wt, home)).toEqual({
         out: 'nothing to stop\n',

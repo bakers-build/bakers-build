@@ -275,12 +275,9 @@ export async function bringUp(
     // optimistically from the desired state written above.
     const at =
       applied.url ?? (applied.hostname ? `https://${applied.hostname}` : '');
-    const access = applied.access
-      ? ` (user ${applied.access.user}, password ${applied.access.password})`
-      : '';
     return {
       ok: true,
-      message: `shared at ${at}${access}`,
+      message: `shared at ${at}`,
       hostname: applied.hostname,
     };
   });

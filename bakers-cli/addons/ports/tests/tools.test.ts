@@ -126,17 +126,15 @@ describe('ports tools', () => {
     expect(calls).toContain('down:/nonexistent/wt:web');
   });
 
-  it('ports_status rows carry the preview credentials of a protected route', async () => {
+  it('ports_status rows never carry the preview credentials of a protected route', async () => {
     const { tools } = fixture([service({ key: 'web' })], {
       user: 'preview',
       password: 'pw-example',
     });
     await tools.ports_up!(request({ service: 'web' }, 'BB-7'));
     const status = JSON.parse((await tools.ports_status!(request({}))).text);
-    expect(status[0]).toMatchObject({
-      user: 'preview',
-      password: 'pw-example',
-    });
+    expect(status[0]).not.toHaveProperty('user');
+    expect(JSON.stringify(status)).not.toContain('pw-example');
   });
 
   it('fails naming the cause when the transport cannot load', async () => {

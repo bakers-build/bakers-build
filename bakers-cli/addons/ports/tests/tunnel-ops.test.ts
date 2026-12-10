@@ -247,7 +247,7 @@ describe('bringUp / takeDown / reap orchestration', () => {
     expect(transport.reconcileCalls).toBe(2);
   });
 
-  it('bringUp reports the credentials a transport grants next to the URL', async () => {
+  it('bringUp reports only the URL, never the credentials a transport grants', async () => {
     const deps = fakeDeps();
     const transport = fakeTransport({ grantAccess: true });
     const result = await bringUp(
@@ -256,21 +256,24 @@ describe('bringUp / takeDown / reap orchestration', () => {
       deps,
     );
     expect(result.message).toBe(
-      'shared at https://pynq-42-docs.preview.example (user preview, password pw-1)',
+      'shared at https://pynq-42-docs.preview.example',
     );
   });
 
   it('bringUp carries stored credentials into the next reconcile, also when the origin changed', async () => {
     const deps = fakeDeps();
-    const transport = fakeTransport({ grantAccess: true });
+    const seen: (readonly TunnelDesiredRecord[])[] = [];
+    const transport = fakeTransport({
+      grantAccess: true,
+      onReconcile: (records) => seen.push(records),
+    });
     const ctx = ctxFor('/wt/pynq-42', 'pynq-42', transport);
     await bringUp({ key: 'docs', service: 'http://127.0.0.1:4173' }, ctx, deps);
-    const second = await bringUp(
-      { key: 'docs', service: 'http://127.0.0.1:5173' },
-      ctx,
-      deps,
-    );
-    expect(second.message).toContain('password pw-1');
+    await bringUp({ key: 'docs', service: 'http://127.0.0.1:5173' }, ctx, deps);
+    expect(seen[1]?.find((r) => r.key === 'docs')?.access).toEqual({
+      user: 'preview',
+      password: 'pw-1',
+    });
   });
 
   it('bringUp without granted credentials reports the bare URL', async () => {
