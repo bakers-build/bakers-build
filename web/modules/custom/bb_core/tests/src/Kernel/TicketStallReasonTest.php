@@ -75,25 +75,40 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
   }
 
   /**
-   * A failing stall names when the next attempt can happen, uncached.
+   * A waiting failing stall names when the next attempt can happen, uncached.
    */
   public function testFailingBadgeNamesTheNextAttempt(): void {
     $now = $this->container->get('datetime.time')->getRequestTime();
     $ticket = $this->seedAssignedTicket('plan');
-    // Three failures 90 s ago: the next attempt is in 150 s, mid-"2 minutes".
-    $this->tripTheBreaker($ticket);
+    // One failure 30 s ago: the next attempt is in 90 s, mid-"1 minute".
+    $this->tripTheBreaker($ticket, 1);
     $ticket = $this->reloadTicket($ticket);
-    $retry_at = $now - 90 + 240;
+    self::assertSame('failing', $this->reasons->reasonFor($ticket));
+    $retry_at = $now - 30 + 120;
     self::assertSame($retry_at, (int) $ticket->get('retry_at')->value);
     self::assertSame($retry_at, TicketStallReason::stamp($ticket));
 
     $badge = TicketStallReason::badge('failing', TicketStallReason::stamp($ticket));
     self::assertSame('failing', $badge['label']);
-    self::assertSame('in 2 minutes', $badge['suffix']);
+    self::assertSame('in 1 minute', $badge['suffix']);
     self::assertArrayHasKey('suffix_datetime', $badge);
     self::assertArrayHasKey('suffix_title', $badge);
     self::assertSame($retry_at, (new \DateTimeImmutable($badge['suffix_datetime']))->getTimestamp());
     self::assertSame(0, TicketStallReason::cacheability($ticket)->getCacheMaxAge(), 'A relative label is uncacheable, like a freeze age.');
+  }
+
+  /**
+   * A stopped ticket has no next attempt, so its failing stall names no time.
+   */
+  public function testStoppedTicketNamesNoNextAttempt(): void {
+    $ticket = $this->seedAssignedTicket('plan');
+    $this->tripTheBreaker($ticket);
+    $ticket = $this->reloadTicket($ticket);
+    self::assertNull($ticket->get('retry_at')->value);
+    self::assertNull(TicketStallReason::stamp($ticket));
+    $badge = TicketStallReason::badge('failing', TicketStallReason::stamp($ticket));
+    self::assertSame('', $badge['suffix']);
+    self::assertArrayNotHasKey('suffix_datetime', $badge);
   }
 
   /**
@@ -332,14 +347,16 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
   }
 
   /**
-   * Seeds enough recent failed runs to trip the failed-run circuit breaker.
+   * Seeds recent failed runs that trip the failed-run circuit breaker.
    *
    * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
    *   The ticket whose runs should trip the breaker.
+   * @param int $failures
+   *   How many failed runs to seed; three stop the ticket.
    */
-  private function tripTheBreaker(BbTicketInterface $ticket): void {
-    $changed = $this->container->get('datetime.time')->getRequestTime() - 90;
-    for ($i = 0; $i < 3; $i++) {
+  private function tripTheBreaker(BbTicketInterface $ticket, int $failures = 3): void {
+    $changed = $this->container->get('datetime.time')->getRequestTime() - 30;
+    for ($i = 0; $i < $failures; $i++) {
       $run = $this->seedRun($ticket, 'plan', 'failed');
       $this->container->get('database')->update('bb_run')
         ->fields(['changed' => $changed])
