@@ -25,7 +25,7 @@ hooks: {
 
 The command runs on the host through `sh -c` in the worktree, with the environment of `provision_up`. Each declared arg arrives as the variable `BAKERS_LINK_<NAME>` (uppercased, empty when an optional arg is absent), never as an argument or shell text. An unknown arg, a missing required one, a value outside `enum` or one that fails `pattern` is refused before the command runs.
 
-The command may start its environment first and has 25 seconds; a slower cold start is cut off, so start the environment first (for DDEV `ddev_start`) and open the link again. The last output line that is an `http://` or `https://` URL is the link; no URL or a non-zero exit is an error whose output shows URLs cut to their origin. When an addon such as [Ports](/addons/ports) has a tunnel running for the URL's origin, the link uses the tunnel origin with the same path and query; otherwise it is local only.
+The command may start its environment first and has 25 seconds; a slower cold start is cut off, so start the environment first (for DDEV `ddev_start`) and open the link again. The last output line that is an `http://` or `https://` URL is the link; no URL or a non-zero exit is an error whose output shows URLs cut to their origin. When an addon such as [Ports](/addons/ports) has a tunnel running for the URL's origin, the link uses the tunnel origin with the same path and query. With the machine's [`tunnel: true`](/configuration/machine#preview-link-tunnels) and no tunnel yet, Ports first shares the one service of this worktree the URL points at; if that fails, the link stays local only and the conductor logs a warning. Otherwise it is local only.
 
 ## Where links open
 
