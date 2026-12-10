@@ -63,13 +63,24 @@ final class ProjectBillingProfileTest extends WorkTimeTestBase {
    * A project created while a concurrent creation holds the lock waits for it.
    */
   public function testProjectCreationWaitsForAConcurrentHolder(): void {
-    $release = $this->holdLockBriefly('bb_track:assignments', 1);
+    $other_group = $this->container->get('entity_type.manager')->getStorage('bb_group')->create([
+      'name' => 'Other customer',
+      'workspace_id' => $this->fixtureWorkspace()->id(),
+      'owner_user_id' => $this->project->get('owner_user_id')->target_id,
+    ]);
+    $other_group->save();
+    $assignments = $this->container->get('bb_track.assignments');
 
-    $project = $this->freshProject('Waiting project');
-    $release();
+    foreach (['Waiting project' => NULL, 'Other waiting' => (int) $other_group->id()] as $name => $group_id) {
+      $release = $this->holdLockBriefly('bb_track:assignments', 1);
+      $project = $this->freshProject($name, $group_id);
+      $release();
 
-    $default = $this->container->get('bb_track.assignments')->defaultAccount((int) $project->id());
-    self::assertInstanceOf(Account::class, $default);
+      self::assertCount(1, array_filter(
+        $assignments->accounts((int) $project->id()),
+        static fn (Account $account) => $account->get('is_default')->value && $account->get('active')->value,
+      ), $name);
+    }
   }
 
   /**
@@ -119,11 +130,11 @@ final class ProjectBillingProfileTest extends WorkTimeTestBase {
   /**
    * A fresh project, created directly through entity storage (non-UI path).
    */
-  private function freshProject(string $name): BbProjectInterface {
+  private function freshProject(string $name, ?int $group_id = NULL): BbProjectInterface {
     $project = $this->container->get('entity_type.manager')->getStorage('bb_project')->create([
       'name' => $name,
       'key' => strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $name), 0, 6)),
-      'group_id' => $this->project->get('group_id')->target_id,
+      'group_id' => $group_id ?? $this->project->get('group_id')->target_id,
       'owner_user_id' => $this->project->get('owner_user_id')->target_id,
       // A team, so the project is not private to whoever saved it.
       'teams' => $this->project->get('teams')->getValue(),
