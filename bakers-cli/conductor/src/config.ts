@@ -932,7 +932,7 @@ async function loadEngineConfig(
                   links,
                   resolveCliVersion(),
                   resolveLinkWith(hookListeners),
-                  { isolates, hostCommand },
+                  commands,
                 ),
               ]
             : []),

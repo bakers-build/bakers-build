@@ -241,7 +241,7 @@ export function testAccountsInbox(
   links: Record<string, LinkDefinition>,
   version: string,
   resolve: ResolveLink,
-  options: Pick<ProvisionOptions, 'isolates' | 'hostCommand'> = {},
+  runner?: CommandRunner,
 ): DiscoveredInbox {
   const input: MessageInput = {
     type: 'object',
@@ -286,7 +286,7 @@ export function testAccountsInbox(
               signal: req.signal,
               resolve,
               accounts,
-              ...options,
+              ...(runner ? { runner } : {}),
             },
           );
           return {
