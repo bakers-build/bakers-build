@@ -32,6 +32,7 @@ import {
   slotKeys,
   slotOptions,
   stemForConfigFile,
+  type TestAccount,
 } from '@bakers-build/core';
 import { readBbProjectSelection } from './cli/project-context.js';
 import {
@@ -44,7 +45,12 @@ import { validateMarketplaces } from './plugins/agent-home.js';
 import { commandRunner } from './plugins/commands.js';
 import type { HookListener, HookName } from './plugins/executor.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
-import { linksInbox, linkTools, resolveLinkWith } from './plugins/links.js';
+import {
+  linksInbox,
+  linkTools,
+  resolveLinkWith,
+  testAccountsInbox,
+} from './plugins/links.js';
 import { type LoadedInbox, loadInbox } from './plugins/message.js';
 import type {
   AgentCandidate,
@@ -327,6 +333,7 @@ type RawConfig = {
   capture_logs?: boolean;
   marketplaces?: unknown;
   hooks?: ConductorFileConfig['hooks'];
+  test_accounts?: Record<string, TestAccount>;
 };
 
 const HOOK_SLOTS: HookName[] = [
@@ -828,6 +835,10 @@ async function loadEngineConfig(
     }
   }
   const hookListeners = validateHookListeners(discovered.hooks);
+  // The machine's tunnel opt-in is re-read per link request, like `tunnel` per run.
+  const resolveLink = resolveLinkWith(hookListeners, () =>
+    readMachineContext(undefined, { project }).then((m) => m.tunnel === true),
+  );
   // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
   // Tools load first so inbox bindings can be checked against them.
   const runtimeIsolation = new Map<string, boolean>();
@@ -878,8 +889,9 @@ async function loadEngineConfig(
     ),
     ...linkTools(
       config.hooks?.links ?? {},
-      resolveLinkWith(hookListeners),
+      resolveLink,
       commands,
+      config.test_accounts,
     ),
   ];
   let agentCatalog: AgentCatalog | undefined;
@@ -913,9 +925,21 @@ async function loadEngineConfig(
           linksInbox(
             links,
             resolveCliVersion(),
-            resolveLinkWith(hookListeners),
+            resolveLink,
             commands,
+            config.test_accounts,
           ),
+          ...(Object.keys(config.test_accounts ?? {}).length
+            ? [
+                testAccountsInbox(
+                  config.test_accounts ?? {},
+                  links,
+                  resolveCliVersion(),
+                  resolveLink,
+                  commands,
+                ),
+              ]
+            : []),
         ]
       : discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),

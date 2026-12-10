@@ -64,6 +64,7 @@ assigned writes/routes are theirs.
 - [Evidence and links](references/evidence.md); [local preview links](references/preview-links.md).
 - **Provision**: environment-dependent checks use the `bb-phase-provision` profile through
   [tool discovery](references/tools.md#choose-an-operation). Delegate only that call to a subagent;
-  otherwise call directly. Use its returned base URL. `test_as` logins follow the
-  `bb-phase-outtake` hint; a missing persona stays **missing**, never substituted.
+  otherwise call directly. Use its returned base URL. `test_as` accounts and logins follow
+  [preview links](references/preview-links.md#project-links) and the `bb-phase-outtake` hint; a
+  missing account stays **missing**, never substituted.
 - Skill prose cites no ticket identifiers.

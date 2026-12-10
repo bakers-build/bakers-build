@@ -112,7 +112,7 @@ hooks: {
     uli: {
       command: 'bash .bakers/provision.sh exec uli',
       args: true,
-      description: 'One-time login link; args: <persona> [<path>].',
+      description: 'One-time login link; args: <account> [<path>].',
     },
   },
 },
@@ -122,20 +122,17 @@ Prefer one fixed key per command. A key that runs any argument list in a site co
 
 ## Links
 
-`hooks.links` maps keys to commands that print a URL for the ticket's worktree, such as a one-time login. Agents, the ticket's *Links* form and its entry point open them; see [Links](/configuration/project/links). An excerpt of this repository's own links:
+`hooks.links` maps keys to commands that print a URL for the ticket's worktree. Agents, the ticket's *Links* form and its entry point open them; see [Links](/configuration/project/links). In this repository's links, `user` names a [test account](/configuration/project/test-accounts):
 
 ```js
 hooks: {
   links: {
     login: {
       command: 'bash .bakers/provision.sh link login',
-      description: 'Log in as a test persona',
+      description: 'Log in as a test account',
       secret: true,
       args: {
-        user: {
-          description: 'Test persona',
-          enum: { 'north-lead': 'Northside lead', 'north-guest': 'Northside guest', 'no-bakery': 'No bakery' },
-        },
+        user: { description: 'Test account', test_account: true },
         path: { description: 'Page to open after login', pattern: '^/', optional: true },
       },
     },

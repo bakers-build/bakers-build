@@ -16,6 +16,19 @@ export default {
   // no command: delivery goes through the forge tools below
   // (docs/decisions/sandbox-forge-tools.md).
   permissions: { mode: 'sandbox' },
+  // Who a test acts as; each account signs in through its `authenticate` link. `expect` is relative to the default Northside ticket.
+  test_accounts: {
+    'north-lead': { label: 'Northside lead', authenticate: 'login' },
+    'north-contributor': { label: 'Northside contributor', authenticate: 'login' },
+    'north-member': { label: 'Northside member', authenticate: 'login' },
+    'north-guest': { label: 'Northside guest', authenticate: 'login', expect: 'read-only' },
+    'south-lead': { label: 'Southside lead', authenticate: 'login', expect: 'denied' },
+    'south-contributor': { label: 'Southside contributor', authenticate: 'login', expect: 'denied' },
+    'south-member': { label: 'Southside member', authenticate: 'login', expect: 'denied' },
+    'south-guest': { label: 'Southside guest', authenticate: 'login', expect: 'denied' },
+    'both-bakeries': { label: 'Member of both bakeries', authenticate: 'login' },
+    'no-bakery': { label: 'No bakery', authenticate: 'login', expect: 'denied' },
+  },
   // The run budget (`max_parallel`) is set on the machine in the backend,
   // default 5. A `max_parallel` here is ignored with a warning.
   // Lifecycle hooks are conductor-owned + best-effort: the conductor runs each
@@ -88,28 +101,14 @@ export default {
     // The `link(key, args?)` agent tool, the ticket's Links form and its
     // `<ticket url>/link/<key>?<args>` entry point: each key prints a fresh URL
     // for this worktree, its args arriving as BAKERS_LINK_* variables. The
-    // personas are docs/bakers/testing.md › Test users, without `site-admin`.
+    // `login` link's `user` is one of `test_accounts` (docs/bakers/testing.md › Test users, without `site-admin`).
     links: {
       login: {
         command: 'bash .bakers/provision.sh link login',
-        description: 'Log in as a test persona',
+        description: 'Log in as a test account',
         secret: true,
         args: {
-          user: {
-            description: 'Test persona',
-            enum: {
-              'north-lead': 'Northside lead',
-              'north-contributor': 'Northside contributor',
-              'north-member': 'Northside member',
-              'north-guest': 'Northside guest',
-              'south-lead': 'Southside lead',
-              'south-contributor': 'Southside contributor',
-              'south-member': 'Southside member',
-              'south-guest': 'Southside guest',
-              'both-bakeries': 'Member of both bakeries',
-              'no-bakery': 'No bakery',
-            },
-          },
+          user: { description: 'Test account', test_account: true },
           path: { description: 'Page to open after login', pattern: '^/', optional: true },
         },
       },

@@ -151,6 +151,10 @@ export class MyWorkScreen extends ListScreen<TicketRow, number> {
     return true;
   }
 
+  handlePaste(text: string, context: ScreenContext): boolean {
+    return this.search.handlePaste(text, context);
+  }
+
   override handleInput(input: string, context: ScreenContext): boolean {
     if (super.handleInput(input, context)) return true;
     // The open search field takes every key, so it goes before the bar.

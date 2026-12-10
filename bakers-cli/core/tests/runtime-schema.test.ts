@@ -254,6 +254,50 @@ describe('hooks.links', () => {
   });
 });
 
+describe('test_accounts', () => {
+  it('accepts accounts and rejects anything else', () => {
+    const ok = { label: 'Lead', authenticate: 'login' };
+    expect(() =>
+      assertValidConfig(
+        'project',
+        {
+          ...project,
+          hooks: {
+            links: {
+              login: {
+                command: 'x',
+                description: 'Login',
+                args: { user: { test_account: true } },
+              },
+            },
+          },
+          test_accounts: {
+            lead: { ...ok, expect: 'read-only', state: 'unconfirmed' },
+            'no-bakery': { ...ok, expect: 'denied' },
+          },
+        },
+        'c',
+      ),
+    ).not.toThrow();
+    expect(() =>
+      assertValidConfig(
+        'project',
+        { ...project, test_accounts: { Lead: ok } },
+        'c',
+      ),
+    ).toThrow(/test_accounts must be match \^\[a-z\]/);
+    for (const bad of [
+      { lead: { authenticate: 'login' } },
+      { lead: { label: 'Lead' } },
+      { lead: { ...ok, expect: 'allowed' } },
+      { lead: { ...ok, extra: 1 } },
+    ])
+      expect(() =>
+        assertValidConfig('project', { ...project, test_accounts: bad }, 'c'),
+      ).toThrow(/test_accounts/);
+  });
+});
+
 it.each([
   'workspace-git',
   'herdr',

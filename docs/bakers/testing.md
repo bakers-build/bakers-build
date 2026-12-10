@@ -127,6 +127,10 @@ parallel scenarios can use them together. An account a scenario modifies (its ra
 settings or mailbox, or what it creates), or one that needs a site role or a team rank no persona
 carries, is a fixture account named `fixture-<purpose>`.
 
+**Test accounts.** The personas agents test as are `test_accounts` in `.bakers/project.config.js`
+([Test accounts](../configuration/project/test-accounts.md)); each one's `expect` (`denied`,
+`read-only`) is the source of denial checks against a Northside ticket. `site-admin` is not listed.
+
 **Persona picker.** On a `recipe-test` site, `/user/login` shows a *Test personas* section with one
 button per active, human `@example.test` account: one click signs in as that account and lands like
 a normal sign-in. The module (`bb_login_persona_test`) is installed by `bb_e2e` only, so the
