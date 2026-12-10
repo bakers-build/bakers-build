@@ -70,7 +70,7 @@ A ticket without a worktree on that machine gets no hook and no marker. The runn
 
 ## Restart a ticket
 
-A ticket is **parked** after 3 failed runs in a row, typically because the environment did not start (DDEV, credentials, the host). Runners skip it until its next attempt: 4 minutes after the newest failure, and each further failure in a row doubles the wait (8, 16, 32, 64 minutes) up to 2 hours. A short outage therefore costs minutes, while a setup that keeps failing is tried once every 2 hours. While it waits, its Stall reads `failing` with the time of the next attempt, and `bakers ui` lists it as `retry at`. A run that does not fail resets the count, and a restart lifts the wait at once.
+A ticket whose runs fail in a row waits before the next attempt, typically because the environment did not start (DDEV, credentials, the host): 2 minutes after the first failure and 10 minutes after the second, so a short outage heals by itself. The third failure in a row **parks** it: runners skip it until someone fixes the cause and restarts it. While it waits, its Stall reads `failing` with the time of the next attempt, and `bakers ui` lists it as `retry at`; a parked ticket shows `failing` without a time. A run that does not fail resets the count, and a restart lifts the wait or the park at once.
 
 **Restart runs** in the Properties footer (`r` in `bakers ui`) restarts an open ticket that is not frozen while its newest run is `claimed`, `running` or `failed`, parked or not. Its dialog names the runs; **OK** cancels them and **Cancel** closes without a change. Through the tools, list the runs and cancel them:
 
@@ -79,7 +79,7 @@ bakers tools tool_api__bakers_run_list --data '{"ticket":"<identifier>","restart
 bakers tools tool_api__bakers_run_cancel --data '{"runs":["<run uuid>"],"reason":"environment fixed"}'
 ```
 
-A restart sets those runs to `cancelled`; a cancelled run counts neither as active nor as a failure, so the next claim gives the ticket one fresh run. Every run stays with its error log, and the reason is appended as `cancelled by <you>: <reason>`. Restart needs update access to the ticket and its runs. Three new failures in a row park the ticket again, starting at 4 minutes.
+A restart sets those runs to `cancelled`; a cancelled run counts neither as active nor as a failure, so the next claim gives the ticket one fresh run. Every run stays with its error log, and the reason is appended as `cancelled by <you>: <reason>`. Restart needs update access to the ticket and its runs. New failures count from one again; the third in a row parks the ticket again.
 
 ## Blockers, parents and branches
 

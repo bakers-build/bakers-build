@@ -11,32 +11,32 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Run\TicketRetry;
 
 /**
- * Spaces out the re-claims of a ticket whose runs keep failing.
+ * Spaces out and then stops the re-claims of a ticket whose runs keep failing.
  *
  * The failed-run re-claim circuit breaker: the conductor terminalises a dead
  * run to `failed` at once, which frees the ticket, so without a wait a broken
- * setup would re-claim and re-fail every tick. From the MIN_FAILURES-th
- * consecutive `failed` run (newest first) the next claim waits FIRST_DELAY
- * after the newest of them, doubling per further failure up to MAX_DELAY. A
- * burst of failures during a short outage therefore costs minutes, not hours,
- * while a setup that keeps failing settles at one attempt per MAX_DELAY.
- * Self-healing: once the wait elapses the ticket is claimable again, and a
- * non-failed run resets the count. A member's Retry lifts it at once: only
- * runs changed after the request count.
+ * setup would re-claim and re-fail every tick. After consecutive `failed` runs
+ * (newest first) the next claim waits DELAYS[count] after the newest of them;
+ * from STOP_AFTER failures the ticket stays parked. A short outage therefore
+ * heals within minutes, while a setup that keeps failing stops after three
+ * attempts until someone fixes it. A non-failed run ends the streak, and a
+ * member's Retry or Restart lifts it at once: only runs changed after a retry
+ * request count, and a cancelled run is not failed.
  *
  * Split out of TicketClaimService so the claim service stays under the phpmd
  * class-complexity budget. The thresholds are fixed constants.
  */
 final class FailedRunCircuitBreaker {
 
-  public const MIN_FAILURES = 3;
-  public const FIRST_DELAY = 240;
-  public const MAX_DELAY = 7200;
+  /**
+   * The wait after the newest failure, in seconds, by consecutive failures.
+   */
+  public const DELAYS = [1 => 120, 2 => 600];
 
   /**
-   * Consecutive failures past which the delay stays at MAX_DELAY.
+   * Consecutive failures that park the ticket until a person restarts it.
    */
-  private const COUNTED_RUNS = 8;
+  public const STOP_AFTER = 3;
 
   /**
    * Constructs a FailedRunCircuitBreaker.
@@ -74,46 +74,54 @@ final class FailedRunCircuitBreaker {
    * Whether the ticket is parked by the failed-run circuit breaker.
    */
   public function isTripped(BbTicketInterface $ticket): bool {
-    return $this->retryAt($ticket) > $this->time->getRequestTime();
+    [$failures, $newest] = $this->streak($ticket);
+    return $failures >= self::STOP_AFTER
+      || ($failures > 0 && $newest + self::DELAYS[$failures] > $this->time->getRequestTime());
   }
 
   /**
-   * When the ticket may be claimed again after consecutive failed runs.
+   * When a ticket waiting after one or two failed runs may be claimed again.
    *
    * @return int|null
-   *   The instant the wait ends, or NULL below MIN_FAILURES; it may lie in the
-   *   past once the wait has elapsed.
+   *   The instant the wait ends, possibly past; NULL without failures or once
+   *   the ticket is stopped.
    */
   public function retryAt(BbTicketInterface $ticket): ?int {
+    [$failures, $newest] = $this->streak($ticket);
+    return isset(self::DELAYS[$failures]) ? $newest + self::DELAYS[$failures] : NULL;
+  }
+
+  /**
+   * The ticket's consecutive failed runs, newest first, and the newest change.
+   *
+   * @return array{int, int}
+   *   The count, capped at STOP_AFTER, and the newest failure's `changed`.
+   */
+  private function streak(BbTicketInterface $ticket): array {
     $storage = $this->entityTypeManager->getStorage('bb_run');
-    // The most recent runs of this ticket, newest first.
     $query = $storage->getQuery()
       ->accessCheck(FALSE)
       ->condition('ticket_id', $ticket->id())
       ->sort('changed', 'DESC')
       ->sort('id', 'DESC')
-      ->range(0, self::COUNTED_RUNS);
+      ->range(0, self::STOP_AFTER);
     // A retry request wipes the slate: earlier failures no longer count.
     $requested_at = $this->ticketRetry->requestedAt($ticket);
     if ($requested_at !== NULL) {
       $query->condition('changed', $requested_at, '>');
     }
-    $runs = $storage->loadMultiple($query->execute());
     $failures = 0;
-    $newest_changed = 0;
+    $newest = 0;
     // loadMultiple() keeps the query's order.
-    foreach ($runs as $run) {
+    foreach ($storage->loadMultiple($query->execute()) as $run) {
       // A non-failed run ends the streak: the ticket made progress since.
       if (!$run instanceof BbRunInterface || $run->getRunState() !== 'failed') {
         break;
       }
       $failures++;
-      $newest_changed = max($newest_changed, (int) $run->get('changed')->value);
+      $newest = max($newest, (int) $run->get('changed')->value);
     }
-    if ($failures < self::MIN_FAILURES) {
-      return NULL;
-    }
-    return $newest_changed + min(self::MAX_DELAY, self::FIRST_DELAY * 2 ** ($failures - self::MIN_FAILURES));
+    return [$failures, $newest];
   }
 
 }
