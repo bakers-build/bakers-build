@@ -40,7 +40,7 @@ final class CancelledRunFreesTicketTest extends ClaimKernelTestBase {
     $ticket = $this->seedAssignedTicket('plan');
     $runs = [];
     for ($i = 0; $i < 3; $i++) {
-      $runs[] = $this->seedFailedRun($ticket, $this->now() - 600);
+      $runs[] = $this->seedFailedRun($ticket, $this->now() - 60);
     }
 
     try {

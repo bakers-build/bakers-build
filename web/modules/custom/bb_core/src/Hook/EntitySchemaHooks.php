@@ -29,6 +29,7 @@ use Drupal\bb_core\Field\OwnerInitialsItemList;
 use Drupal\bb_core\Field\OwnerNameItemList;
 use Drupal\bb_core\Field\PersonMarkItemList;
 use Drupal\bb_core\Field\RecipientProfileItemList;
+use Drupal\bb_core\Field\RetryAtItemList;
 use Drupal\bb_core\Field\RunDurationItemList;
 use Drupal\bb_core\Field\SinceLabelItemList;
 use Drupal\bb_core\Field\RowAccentItemList;
@@ -503,6 +504,11 @@ final class EntitySchemaHooks {
         ->setComputed(TRUE)
         ->setClass(StallReasonItemList::class)
         ->setDisplayConfigurable('view', TRUE);
+      $fields['retry_at'] = BaseFieldDefinition::create('timestamp')
+        ->setLabel(new TranslatableMarkup('Retry at'))
+        ->setDescription(new TranslatableMarkup('When a ticket waiting after repeated failed runs may be claimed again; empty otherwise.'))
+        ->setComputed(TRUE)
+        ->setClass(RetryAtItemList::class);
       // The listing row's status rail and run summary; per reader, so not in
       // JSON:API.
       $fields['row_accent'] = BaseFieldDefinition::create('string')

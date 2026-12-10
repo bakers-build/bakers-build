@@ -75,6 +75,37 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
   }
 
   /**
+   * A failing stall names when the next attempt can happen, uncached.
+   */
+  public function testFailingBadgeNamesTheNextAttempt(): void {
+    $now = $this->container->get('datetime.time')->getRequestTime();
+    $ticket = $this->seedAssignedTicket('plan');
+    // Three failures 90 s ago: the next attempt is in 150 s, mid-"2 minutes".
+    $this->tripTheBreaker($ticket);
+    $ticket = $this->reloadTicket($ticket);
+    $retry_at = $now - 90 + 240;
+    self::assertSame($retry_at, (int) $ticket->get('retry_at')->value);
+    self::assertSame($retry_at, TicketStallReason::stamp($ticket));
+
+    $badge = TicketStallReason::badge('failing', TicketStallReason::stamp($ticket));
+    self::assertSame('failing', $badge['label']);
+    self::assertSame('in 2 minutes', $badge['suffix']);
+    self::assertArrayHasKey('suffix_datetime', $badge);
+    self::assertArrayHasKey('suffix_title', $badge);
+    self::assertSame($retry_at, (new \DateTimeImmutable($badge['suffix_datetime']))->getTimestamp());
+    self::assertSame(0, TicketStallReason::cacheability($ticket)->getCacheMaxAge(), 'A relative label is uncacheable, like a freeze age.');
+  }
+
+  /**
+   * A ticket that is not waiting on failed runs carries no retry time.
+   */
+  public function testHealthyTicketHasNoRetryTime(): void {
+    $ticket = $this->seedAssignedTicket('plan');
+    self::assertNull($ticket->get('retry_at')->value);
+    self::assertNull(TicketStallReason::stamp($ticket));
+  }
+
+  /**
    * The stall badge uses the wait tone so the reason is visible.
    */
   public function testStallBadgeUsesTheWaitTone(): void {
@@ -173,7 +204,7 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
   public function testLapsedClaimedRunDoesNotHideTheReason(): void {
     $blocker = $this->seedAssignedTicket('working', 'GL-STALL-LAPSED-BLOCKER');
     $ticket = $this->seedBlockedTicket($blocker);
-    $expired = $this->container->get('datetime.time')->getRequestTime() - 60;
+    $expired = $this->container->get('datetime.time')->getRequestTime() - 90;
     $this->seedRun($ticket, 'working', 'claimed', $expired);
     self::assertSame('blocked', $this->reasons->reasonFor($this->reloadTicket($ticket)));
   }
@@ -194,7 +225,7 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
   public function testRunningWithLapsedLeaseStillShortCircuits(): void {
     $blocker = $this->seedAssignedTicket('working', 'GL-STALL-RUNNING-LAPSED-BLOCKER');
     $ticket = $this->seedBlockedTicket($blocker);
-    $expired = $this->container->get('datetime.time')->getRequestTime() - 60;
+    $expired = $this->container->get('datetime.time')->getRequestTime() - 90;
     $this->seedRun($ticket, 'working', 'running', $expired);
     self::assertSame('', $this->reasons->reasonFor($this->reloadTicket($ticket)));
   }
@@ -307,7 +338,7 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
    *   The ticket whose runs should trip the breaker.
    */
   private function tripTheBreaker(BbTicketInterface $ticket): void {
-    $changed = $this->container->get('datetime.time')->getRequestTime() - 600;
+    $changed = $this->container->get('datetime.time')->getRequestTime() - 90;
     for ($i = 0; $i < 3; $i++) {
       $run = $this->seedRun($ticket, 'plan', 'failed');
       $this->container->get('database')->update('bb_run')
@@ -315,6 +346,8 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
         ->condition('id', $run->id())
         ->execute();
     }
+    // The runs were rewritten behind the storage; drop its stale copies.
+    $this->container->get('entity_type.manager')->getStorage('bb_run')->resetCache();
   }
 
 }
