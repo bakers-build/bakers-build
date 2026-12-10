@@ -392,6 +392,7 @@ describe('runLink', () => {
     expect(resolve).toHaveBeenCalledWith({
       url: 'http://site.test/u',
       worktreePath: c.worktreePath,
+      signal: c.signal,
     });
   });
 
@@ -479,7 +480,12 @@ describe('linkTools', () => {
 });
 
 describe('resolveLinkWith', () => {
-  const ctx = { url: 'https://site.ddev.site/x', worktreePath: '/w' };
+  const ctx = {
+    url: 'https://site.ddev.site/x',
+    worktreePath: '/w',
+    signal: new AbortController().signal,
+  };
+  const off = async () => false;
 
   it('asks listeners in order, skips a failing one and returns the first result', async () => {
     const warn = vi.fn();
@@ -502,6 +508,7 @@ describe('resolveLinkWith', () => {
         },
         { resolve_link: later },
       ],
+      off,
       warn,
     );
     expect(await resolve(ctx)).toEqual({
@@ -515,6 +522,49 @@ describe('resolveLinkWith', () => {
   });
 
   it('keeps the link local without a result', async () => {
-    expect(await resolveLinkWith([])(ctx)).toBeUndefined();
+    expect(await resolveLinkWith([], off)(ctx)).toBeUndefined();
+  });
+
+  it.each([
+    true,
+    false,
+  ])('passes the machine tunnel policy %s to every listener', async (policy) => {
+    const first = vi.fn(async () => undefined);
+    const second = vi.fn(async () => undefined);
+    await resolveLinkWith(
+      [{ resolve_link: first }, { resolve_link: second }],
+      async () => policy,
+    )(ctx);
+    expect(first).toHaveBeenCalledWith({ ...ctx, tunnel: policy });
+    expect(second).toHaveBeenCalledWith({ ...ctx, tunnel: policy });
+  });
+
+  it('reads the policy once per request', async () => {
+    const tunnel = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    const listener = vi.fn(async (_: { tunnel: boolean }) => undefined);
+    const resolve = resolveLinkWith(
+      [{ resolve_link: listener }, { resolve_link: listener }],
+      tunnel,
+    );
+    await resolve(ctx);
+    await resolve(ctx);
+    expect(tunnel).toHaveBeenCalledTimes(2);
+    expect(listener.mock.calls.map(([c]) => c.tunnel)).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it('a failing policy read counts as false', async () => {
+    const listener = vi.fn(async () => undefined);
+    await resolveLinkWith([{ resolve_link: listener }], async () => {
+      throw new Error('machine.config.js unreadable');
+    })(ctx);
+    expect(listener).toHaveBeenCalledWith({ ...ctx, tunnel: false });
   });
 });

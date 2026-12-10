@@ -34,6 +34,7 @@ import {
   selectService,
   staleKeys,
 } from './index.js';
+import { matchesLink } from './resolve-link.js';
 import { serviceRules } from './service-config.js';
 import type { OpResult, ReapLiveness, ReapResult } from './tunnel-ops.js';
 
@@ -71,44 +72,85 @@ function canonicalPath(path: string): string {
   }
 }
 
-export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
-  const transportOf = async (): Promise<PortsTransport> => {
-    const loaded = await deps.loadTransport();
-    if (!loaded.ok) throw new Error(loaded.message);
-    return loaded.transport;
-  };
-  const ticketOf = (req: ToolRequest, worktree: string): string => {
-    if (req.ticket) return req.ticket.identifier;
-    const resolved = resolveTicketIdentifier(undefined, deps.branch(worktree));
-    if (!resolved.ok) throw new Error(resolved.message);
-    return resolved.identifier;
-  };
-  const reapAll = (transport: PortsTransport, signal: AbortSignal) =>
-    deps.reap({ home: deps.home(), transport, signal }, async (record) => {
-      if (!existsSync(record.worktree)) return { live: false };
-      try {
-        const discovery = await deps.discover(
-          record.worktree,
-          record.ticket,
-          transport.zone ?? '',
-        );
-        return liveTunnel(record, discovery);
-      } catch {
-        // Unreadable settings are no evidence the route is gone: keep it.
-        return { live: true };
-      }
-    });
+async function transportOf(deps: PortsToolDeps): Promise<PortsTransport> {
+  const loaded = await deps.loadTransport();
+  if (!loaded.ok) throw new Error(loaded.message);
+  return loaded.transport;
+}
 
+function ticketOf(
+  deps: PortsToolDeps,
+  ticket: ToolRequest['ticket'],
+  worktree: string,
+): string {
+  if (ticket) return ticket.identifier;
+  const resolved = resolveTicketIdentifier(undefined, deps.branch(worktree));
+  if (!resolved.ok) throw new Error(resolved.message);
+  return resolved.identifier;
+}
+
+function reapAll(
+  deps: PortsToolDeps,
+  transport: PortsTransport,
+  signal: AbortSignal,
+) {
+  return deps.reap({ home: deps.home(), transport, signal }, async (record) => {
+    if (!existsSync(record.worktree)) return { live: false };
+    try {
+      const discovery = await deps.discover(
+        record.worktree,
+        record.ticket,
+        transport.zone ?? '',
+      );
+      return liveTunnel(record, discovery);
+    } catch {
+      // Unreadable settings are no evidence the route is gone: keep it.
+      return { live: true };
+    }
+  });
+}
+
+/**
+ * Shares the one claimed service of the worktree a link points at, through the
+ * same steps as `ports_up`. False when no shareable service matches the link;
+ * throws when the transport is missing or the bring-up fails.
+ */
+export async function shareLinkService(
+  deps: PortsToolDeps,
+  link: { url: string; worktreePath: string; signal: AbortSignal },
+): Promise<boolean> {
+  const transport = await transportOf(deps);
+  const worktree = canonicalPath(link.worktreePath);
+  const ticket = ticketOf(deps, undefined, worktree);
+  await reapAll(deps, transport, link.signal);
+  const discovery = await deps.discover(worktree, ticket, transport.zone ?? '');
+  const url = new URL(link.url);
+  const rule = discovery.services
+    .map((claimed) => claimed.rules[0])
+    .find((r) => r !== undefined && matchesLink(url, r));
+  if (!rule) return false;
+  const result = await deps.bringUp(rule, {
+    worktree,
+    ticket,
+    home: deps.home(),
+    transport,
+    signal: link.signal,
+  });
+  if (!result.ok) throw new Error(result.message);
+  return true;
+}
+
+export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
   return {
     ports_up: async (req) => {
-      const transport = await transportOf();
+      const transport = await transportOf(deps);
       const worktree = canonicalPath(req.worktreePath);
-      const ticket = ticketOf(req, worktree);
+      const ticket = ticketOf(deps, req.ticket, worktree);
       const lines: string[] = [];
       // A container IP reused by another project after a container restart
       // would serve that project under a stale route, so every `up` first
       // re-checks every recorded route machine-wide, exactly like `reap`.
-      const recheck = await reapAll(transport, req.signal);
+      const recheck = await reapAll(deps, transport, req.signal);
       if (
         !recheck.ok ||
         recheck.removedRecords > 0 ||
@@ -156,7 +198,7 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
     },
 
     ports_down: async (req) => {
-      const transport = await transportOf();
+      const transport = await transportOf(deps);
       const worktree = canonicalPath(req.worktreePath);
       const result = await deps.takeDown(
         worktree,
@@ -202,7 +244,7 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
     },
 
     ports_reap: async (req) => {
-      const result = await reapAll(await transportOf(), req.signal);
+      const result = await reapAll(deps, await transportOf(deps), req.signal);
       if (!result.ok) throw new Error(result.message);
       return { text: result.message };
     },
@@ -211,7 +253,12 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
 
 /** The live tools for the conductor's effective ports entry `with`. */
 export function toolsFor(options: unknown): Record<string, ToolHandler> {
-  return portsTools({
+  return portsTools(portsDeps(options));
+}
+
+/** The live deps for the conductor's effective ports entry `with`. */
+export function portsDeps(options: unknown): PortsToolDeps {
+  return {
     loadTransport: async () => {
       const [problem] = withProblems(options);
       if (problem) return { ok: false, message: problem };
@@ -244,5 +291,5 @@ export function toolsFor(options: unknown): Record<string, ToolHandler> {
     reap: (ctx, isLive) => reapTunnels(ctx, isLive, nodeTunnelOpsDeps),
     branch: currentBranch,
     home: () => homeBbDir(),
-  });
+  };
 }
