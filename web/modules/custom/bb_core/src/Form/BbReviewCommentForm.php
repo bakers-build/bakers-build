@@ -9,6 +9,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
+use Drupal\bb_core\Plugin\UiPatterns\Source\BbTicketReviewerPanelSource;
 use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\island\Form\WrappedDialogFormTrait;
@@ -57,6 +58,9 @@ final class BbReviewCommentForm extends BbContentEntityFormBase {
       if (isset($form[$name])) {
         $form[$name]['#access'] = FALSE;
       }
+    }
+    if (isset($form['body']['widget'][0])) {
+      $form['body']['widget'][0]['#description'] = BbTicketReviewerPanelSource::answerRule();
     }
     $state = (string) $comment->get('review_state')->value;
     if ($state !== '' && $state !== 'draft' && isset($form['body'])) {

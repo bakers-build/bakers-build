@@ -6,7 +6,8 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
   in a dialog. A ticket whose runner runs no addon shows no card and offers no
   Addons. Links declares no extension point, so it shows only in the dialog.
   Ports offers one message, Share tunnels, that
-  shares every service of the worktree and answers with a Markdown list. The
+  shares every service of the worktree and answers with a Markdown list. Test as
+  lets a lead pick a test account and answers with a login link for it. The
   conductor is simulated: it answers the inbox message the click left, the
   way a real conductor does in its next tick. Every scenario works on its own
   disposable ticket.
@@ -57,6 +58,11 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     Then I do not see the link "https://reviewer.trycloudflare.com"
     And the addons card shows "You have not sent a message to this addon."
 
+  Scenario: A stranger cannot open the ticket's addons
+    Given a disposable addons ticket whose conductor runs the ports addon
+    And I am logged in as the account "no-bakery"
+    Then I cannot open the disposable addons ticket
+
   Scenario: A lead logs in through the Links form in the Addons dialog and keeps the answer private
     Given a disposable addons ticket whose conductor runs the links addon
     And I am logged in as the account "north-lead"
@@ -83,3 +89,23 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     And I open the "Links" tab of the addons card
     Then the addons card shows "You have not sent a message to this addon."
     And the addons card has no "user" field and no "Log in to the preview" button
+
+  Scenario: A lead picks a test account and gets its login link
+    Given a disposable addons ticket whose conductor runs the test_accounts addon
+    And I am logged in as the account "north-lead"
+    When I visit the disposable addons ticket
+    And I open the ticket's Addons
+    And I open the "Test as" tab of the addons card
+    And I choose "Northside lead" as the "account" and press "Test as" in the addons card
+    Then a pending "test_accounts.test_as" message exists
+    When the conductor answers "test_accounts.test_as" with "Test here as Northside lead (`north-lead`) with this login link: [Log in to the preview](https://e2e-demo.trycloudflare.com/login)"
+    Then the addons card shows "Test here as Northside lead"
+    And the addons card shows the link "https://e2e-demo.trycloudflare.com/login"
+
+  Scenario: A guest sees the Test as tab without its form
+    Given a disposable addons ticket whose conductor runs the test_accounts addon
+    And I am logged in as the account "north-guest"
+    When I visit the disposable addons ticket
+    And I open the ticket's Addons
+    And I open the "Test as" tab of the addons card
+    Then the addons card has no "account" field and no "Test as" button

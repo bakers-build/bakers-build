@@ -6,11 +6,17 @@ import { homeBbDir } from '@bakers-build/core';
 import { readMachineTunnelRecords, type TunnelDesiredRecord } from './core.js';
 import { nodeTunnelOpsDeps } from './deps-node.js';
 
-/** The link on the first applied tunnel whose service origin or host header is the link's origin. */
+type SharedLink = {
+  url: string;
+  shared: true;
+  access?: { user: string; password: string };
+};
+
+/** The link on the first applied tunnel whose service origin or host header is the link's origin, with its credentials. */
 export function tunnelLink(
   url: string,
   records: readonly TunnelDesiredRecord[],
-): { url: string; shared: true } | undefined {
+): SharedLink | undefined {
   const link = new URL(url);
   const tunnel = records.find(
     (r) =>
@@ -24,13 +30,17 @@ export function tunnelLink(
   link.protocol = shared.protocol;
   link.hostname = shared.hostname;
   link.port = shared.port;
-  return { url: link.href, shared: true };
+  return {
+    url: link.href,
+    shared: true,
+    ...(tunnel.access ? { access: tunnel.access } : {}),
+  };
 }
 
 export async function resolveLink(ctx: {
   url: string;
   worktreePath: string;
-}): Promise<{ url: string; shared: true } | undefined> {
+}): Promise<SharedLink | undefined> {
   let worktree = ctx.worktreePath;
   try {
     worktree = realpathSync(worktree);

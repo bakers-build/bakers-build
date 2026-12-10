@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Form\FormState;
+use Drupal\bb_core\Plugin\UiPatterns\Source\BbTicketReviewerPanelSource;
 use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
@@ -70,6 +71,11 @@ final class ReviewCommentFormTest extends KernelTestBase {
     self::assertArrayNotHasKey('accept', $form['actions']);
     self::assertArrayNotHasKey('reject', $form['actions']);
     self::assertFalse($form['body']['#disabled'] ?? FALSE);
+    self::assertSame(
+      (string) BbTicketReviewerPanelSource::answerRule(),
+      (string) ($form['body']['widget'][0]['#description'] ?? ''),
+      'The dialog says what a submitted review does and does not do.',
+    );
   }
 
   /**

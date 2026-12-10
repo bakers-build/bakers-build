@@ -9,8 +9,9 @@ Cloudflare.
 ## What this addon owns, and what it doesn't
 
 - **Owns:** one file, `<BAKERS_HOME>/frp/routes.json` — the complete desired
-  proxy list for every worktree on this machine, no secrets, atomic 0600
-  write.
+  proxy list for every worktree on this machine, including each protected
+  route's Basic Auth user and password (`public` keys excepted), atomic
+  0600 write.
 - **Does not own:** the `frpc` process (operator-managed, same stance as
   Cloudflare's `cloudflared`), the frpc client config file itself (read and
   strictly validated, never written to), and any token/credential (those
