@@ -101,7 +101,8 @@ final class MessageContractValidatorTest extends UnitTestCase {
     self::assertNotSame([], $this->validator->validateResult($result(['user' => '', 'password' => 'pw'])));
     self::assertNotSame([], $this->validator->validateResult($result(['user' => 'preview', 'password' => ''])));
     self::assertNotSame([], $this->validator->validateResult($result(['user' => 'preview'])));
-    self::assertNotSame([], $this->validator->validateResult($result(['user' => 'preview', 'password' => 'pw', 'realm' => 'r'])));
+    $extra = ['user' => 'preview', 'password' => 'pw', 'realm' => 'r'];
+    self::assertNotSame([], $this->validator->validateResult($result($extra)));
   }
 
   /**
