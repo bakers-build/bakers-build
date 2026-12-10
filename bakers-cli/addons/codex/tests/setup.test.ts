@@ -6,3 +6,10 @@ it('installs its CLI under the harness id for isolating runtimes', () => {
   expect(agent.installCommand).toBe(codexInstallCommand);
   expect(agent.installCommand).toContain('@openai/codex');
 });
+it('declares both of its API keys for credential proxies', () => {
+  const agent = new CodexAgent();
+  expect(agent.proxyServices).toEqual({
+    CODEX_API_KEY: 'openai',
+    OPENAI_API_KEY: 'openai',
+  });
+});

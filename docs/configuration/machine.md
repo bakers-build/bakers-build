@@ -119,7 +119,7 @@ export OPENAI_API_KEY='sk-...'
 | Config files | Never in `process.env` while config files load: `process.env.X` in `machine.config.js` or `project.config.js` is `undefined`. |
 | Permissions | Only you may read it. A file group or others can read stops the start with `chmod 600 ~/.bakers/.bakers.env` as the fix. A missing file is no error. |
 | Shell wins | A variable exported in the shell that starts the runner overrides the file, so `( . ~/.bakers/.backer.env; bakers runner start )` keeps working. To switch, rename that file to `.bakers.env` and `chmod 600` it. |
-| Hand-out | Runs get this file's values only if their agent addon declares them; a `*_env` option declares one for its addon. [Env files](/configuration/env-files) layer both; see [`env()`](/configuration/env-files#values-in-config-files). |
+| Hand-out | Runs get this file's values only if their agent addon or a `*_env` option declares them; [env files](/configuration/env-files) layer both, see [`env()`](/configuration/env-files#values-in-config-files). [sbx](/addons/runtime-sbx/secrets): secrets only. |
 | Redaction | Logs and `bakers agents` name variables and their source file, never values. |
 | Change | A running runner [restarts itself](/cli/runner#restart-on-change) on every write, once its runs end, and logs `secrets file changed; restarting runner`. A file that fails to load restarts and stops nothing, also before a config or upgrade restart: the runner logs the error with its fix and keeps its last good values. |
 

@@ -258,6 +258,10 @@ export class ClaudeAgent implements BbAgent {
   readonly secretEnv = CLAUDE_SECRET_ENV;
   readonly installCommand = claudeInstallCommand;
   readonly modelApi = claudeModelApi;
+  /** The key a credential-injecting proxy can carry (Docker sbx's `anthropic` service). */
+  readonly proxyServices = { ANTHROPIC_API_KEY: 'anthropic' };
+  /** The launch runs claude-trust.mjs with `node` before claude. */
+  readonly launchRequires = ['node'];
   private readonly args: string[];
   private readonly model: string | undefined;
   private readonly effort: string | undefined;
