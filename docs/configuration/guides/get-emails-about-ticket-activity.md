@@ -11,8 +11,8 @@ Choose which ticket events bakers.build mails you about. Nothing is sent until y
    | Event | Mailed when |
    |---|---|
    | **Ticket assigned** | You become the assignee of a ticket, when it is created or later, also when bakers.build takes the assignee over from a runner's owner |
-   | **Review requested** | Someone adds you to a ticket's **Reviewers** |
-   | **Review completed** | A reviewer you added submits their review. If nobody added that reviewer, the ticket's assignee is told. |
+   | **Review requested** | A ticket you review becomes ready to test (it gets the `ready-to-test` label), or you are added to one that is. The mail links its Testing tab. |
+   | **Review completed** | A reviewer submits their review on a ticket you made ready to test. If nobody did, the ticket's assignee is told. |
 
 3. Choose **Save notification settings**.
 

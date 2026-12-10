@@ -44,6 +44,7 @@ final class TicketFacetSearch {
     'conductor' => ['conductor_id', 'bb_conductor'],
     'conductor_owner' => ['conductor_owner_user_id', 'user'],
     'attention' => ['attention', 'options'],
+    'reviewer' => ['reviewers_user_id', 'user'],
   ];
 
   /**

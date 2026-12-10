@@ -191,6 +191,14 @@ field_settings:
     dependencies:
       module:
         - bb_core
+  reviewers_user_id:
+    label: Reviewers
+    datasource_id: 'entity:bb_ticket'
+    property_path: reviewers
+    type: integer
+    dependencies:
+      module:
+        - bb_core
   state:
     label: State
     datasource_id: 'entity:bb_ticket'

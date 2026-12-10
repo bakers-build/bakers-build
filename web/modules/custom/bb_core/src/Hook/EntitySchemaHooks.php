@@ -304,6 +304,15 @@ final class EntitySchemaHooks {
         'filter' => ['id' => 'bb_search_api_current_user'],
       ];
     }
+    if (isset($table['reviewers_user_id'])) {
+      $table['bb_reviewer_is_current_user'] = [
+        'title' => new TranslatableMarkup('Reviewer is the current user'),
+        'help' => new TranslatableMarkup('Narrows the list to the tickets
+          listing whoever is reading it as a reviewer.'),
+        'real field' => 'reviewers_user_id',
+        'filter' => ['id' => 'bb_search_api_current_user'],
+      ];
+    }
     if (isset($table['state'], $table['workflow'])) {
       $table['bb_ticket_is_open'] = [
         'title' => new TranslatableMarkup('State is not terminal'),
