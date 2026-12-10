@@ -8,7 +8,7 @@ use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\Tests\simple_oauth\Functional\SimpleOauthTestTrait;
+use Drupal\Tests\bb_api_key\Traits\RealOAuthTokenTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_api_key\ServiceAccountManager;
 use Drupal\bb_core\Entity\BbProjectInterface;
@@ -38,7 +38,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class ServiceAccountOAuthTest extends KernelTestBase {
 
   use UserCreationTrait;
-  use SimpleOauthTestTrait;
+  use RealOAuthTokenTrait;
 
   /**
    * {@inheritdoc}
@@ -189,39 +189,6 @@ final class ServiceAccountOAuthTest extends KernelTestBase {
    */
   private function manager(): ServiceAccountManager {
     return $this->container->get(ServiceAccountManager::class);
-  }
-
-  /**
-   * Generates real RSA keys for a genuine, HTTP-minted access token.
-   */
-  private function enableRealTokenSigning(): void {
-    mkdir($this->siteDirectory . '/keys', 0775, TRUE);
-    $public = $this->siteDirectory . '/keys/public.key';
-    $private = $this->siteDirectory . '/keys/private.key';
-    file_put_contents($public, $this->publicKey);
-    file_put_contents($private, $this->privateKey);
-    chmod($public, 0660);
-    chmod($private, 0660);
-    $this->config('simple_oauth.settings')
-      ->set('public_key', $public)
-      ->set('private_key', $private)
-      ->save();
-  }
-
-  /**
-   * Mints a real access token through a real HTTP POST to `/oauth/token`.
-   */
-  private function mintRealAccessToken(string $clientId, string $secret): string {
-    $request = Request::create(Url::fromRoute('oauth2_token.token')->toString(), 'POST', [
-      'grant_type' => 'client_credentials',
-      'client_id' => $clientId,
-      'client_secret' => $secret,
-    ]);
-    $response = $this->container->get('http_kernel')->handle($request);
-    self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
-    $decoded = Json::decode((string) $response->getContent());
-    self::assertIsString($decoded['access_token'] ?? NULL);
-    return $decoded['access_token'];
   }
 
   /**

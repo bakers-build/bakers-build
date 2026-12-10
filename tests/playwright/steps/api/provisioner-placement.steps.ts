@@ -1,14 +1,16 @@
 // A provisioner service account places projects in a team a person made, once
-// one of its bots is in that team. The world (a person-led workspace with a
+// one of its bots is in that team, and connects a webhook to a group it
+// created. The world (a person-led workspace with a
 // provisioner key, and a second workspace) is built through drush and removed
 // after each scenario; the provisioner itself acts only over /mcp and JSON:API.
 import { randomUUID } from 'node:crypto';
 import { createBdd } from 'playwright-bdd';
-import type { APIRequestContext, APIResponse } from '@playwright/test';
+import type { APIRequestContext, APIResponse, PlaywrightWorkerArgs } from '@playwright/test';
 import { test, expect } from '../../bdd.fixtures';
 import { php } from '../../support/drush';
 import { callTool } from '../../support/mcp';
 import { removeWorkspace } from '../../support/disposable-workspace';
+import { PAGE_HEADER_ISLAND } from '../../support/shell';
 
 const { Given, When, Then, After } = createBdd(test);
 
@@ -17,6 +19,10 @@ interface Key { clientId: string; secret: string }
 interface PlacementWorld {
   slugs: string[];
   suffix: string;
+  adminUid: string;
+  workspace: string;
+  otherWorkspace: string;
+  otherGroup: string;
   personTeam: string;
   otherTeam: string;
   group: string;
@@ -27,12 +33,14 @@ interface PlacementWorld {
   client?: string;
   bot?: Key;
   created?: string;
+  /** The group the provisioner created itself. */
+  ownGroup?: string;
   response?: APIResponse;
 }
 
 let world: PlacementWorld | undefined;
 
-After({ tags: '@feature:provisioner-placement' }, async () => {
+After({ tags: '@feature:provisioner-placement or @feature:provisioner-webhooks' }, async () => {
   const slugs = world?.slugs ?? [];
   world = undefined;
   for (const slug of slugs) await removeWorkspace(slug);
@@ -88,16 +96,21 @@ Given('a person leads a disposable workspace with a provisioner key', async () =
     `$person = $team($w, $admin, "Person crew ${suffix}");`,
     `$second = $team($w, $admin, "Second crew ${suffix}");`,
     `$other = $team($ow, $oadmin, "Other crew ${suffix}");`,
+    `$og = $etm->getStorage("bb_group")->create(["name" => "Other group ${suffix}", "workspace_id" => $ow->id(), "owner_user_id" => $oadmin->id()]); $og->save();`,
     `$g = $etm->getStorage("bb_group")->create(["name" => "Provisioner group ${suffix}", "workspace_id" => $w->id(), "owner_user_id" => $admin->id()]); $g->save();`,
     `$p = $etm->getStorage("bb_project")->create(["name" => "Existing ${suffix}", "group_id" => $g->id(), "owner_user_id" => $admin->id(), "teams" => [$second->id()]]); $p->save();`,
     `$issued = \\Drupal::service(\\Drupal\\bb_api_key\\ServiceAccountManager::class)->create($w, $home, "prov-${suffix}", "contributor", "member", gmdate("Y-m-d", time() + 7 * 86400), $admin, "", TRUE);`,
     '\\Drupal::service("cache.static")->deleteAll();',
-    'print json_encode(["person" => $person->uuid(), "second" => $second->uuid(), "other" => $other->uuid(), "group" => $g->uuid(), "existing" => $p->uuid(), "clientId" => $issued["consumer"]->get("client_id")->value, "secret" => $issued["secret"]]);',
+    'print json_encode(["admin" => $admin->id(), "workspace" => $w->uuid(), "otherWorkspace" => $ow->uuid(), "otherGroup" => $og->uuid(), "person" => $person->uuid(), "second" => $second->uuid(), "other" => $other->uuid(), "group" => $g->uuid(), "existing" => $p->uuid(), "clientId" => $issued["consumer"]->get("client_id")->value, "secret" => $issued["secret"]]);',
   ].join(' '));
   const parsed = JSON.parse(out);
   world = {
     slugs: [slug, otherSlug],
     suffix,
+    adminUid: String(parsed.admin),
+    workspace: parsed.workspace,
+    otherWorkspace: parsed.otherWorkspace,
+    otherGroup: parsed.otherGroup,
     personTeam: parsed.person,
     otherTeam: parsed.other,
     group: parsed.group,
@@ -111,23 +124,77 @@ Given('the provisioner speaks as the bakers CLI {string}', ({}, version: string)
   requireWorld().client = `bakers/${version}`;
 });
 
-When("the provisioner adds a bot to the person's team", async ({ playwright, baseURL }) => {
+/** Calls a bakers tool on /mcp with the provisioner's key as the bearer, as krew sends it. */
+async function provisionerTool(playwright: PlaywrightWorkerArgs['playwright'], baseURL: string | undefined, tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
   const w = requireWorld();
-  // The key itself is the /mcp bearer, as krew sends it.
   const mcp = await playwright.request.newContext({
     baseURL, ignoreHTTPSErrors: true,
     extraHTTPHeaders: { Authorization: `Bearer ${w.provisioner.clientId}:${w.provisioner.secret}` },
   });
   try {
-    const result = await callTool(mcp, 'bakers_service_account_create', {
-      team: w.personTeam, name: `pm-${w.suffix}`, workspace_role: 'contributor', team_role: 'member',
-    });
+    const result = await callTool(mcp, tool, args);
     expect(result.isError, result.message).toBe(false);
-    const bot = result.structuredContent as { client_id: string; secret: string };
-    w.bot = { clientId: bot.client_id, secret: bot.secret };
+    return result.structuredContent as Record<string, unknown>;
   } finally {
     await mcp.dispose();
   }
+}
+
+/** The JSON:API body creating a webhook of a group. */
+function webhookDocument(name: string, workspace: string, group: string): unknown {
+  return { data: { type: 'bb_webhook--bb_webhook', attributes: { name, url: `https://hooks.example.com/${name}`, enabled: true }, relationships: {
+    workspace_id: { data: { type: 'bb_workspace--bb_workspace', id: workspace } },
+    group_id: { data: { type: 'bb_group--bb_group', id: group } },
+  } } };
+}
+
+When("the provisioner adds a bot to the person's team", async ({ playwright, baseURL }) => {
+  const w = requireWorld();
+  const bot = await provisionerTool(playwright, baseURL, 'bakers_service_account_create', {
+    team: w.personTeam, name: `pm-${w.suffix}`, workspace_role: 'contributor', team_role: 'member',
+  });
+  w.bot = { clientId: String(bot.client_id), secret: String(bot.secret) };
+});
+
+Given('the provisioner creates a group', async ({ playwright, baseURL }) => {
+  const w = requireWorld();
+  const group = await provisionerTool(playwright, baseURL, 'bakers_group_create', { workspace: w.workspace, name: `Provisioned ${w.suffix}` });
+  w.ownGroup = String(group.uuid);
+});
+
+When('the provisioner creates the webhook {string} for its group', async ({ request, baseURL }, name: string) => {
+  const w = requireWorld();
+  expect(w.ownGroup, 'The provisioner must have created a group').toBeDefined();
+  w.response = await asKey(request, baseURL, w.provisioner, 'POST', '/jsonapi/bb_webhook/bb_webhook', webhookDocument(name, w.workspace, w.ownGroup!));
+});
+
+When("the provisioner creates the webhook {string} for another workspace's group", async ({ request, baseURL }, name: string) => {
+  const w = requireWorld();
+  w.response = await asKey(request, baseURL, w.provisioner, 'POST', '/jsonapi/bb_webhook/bb_webhook', webhookDocument(name, w.otherWorkspace, w.otherGroup));
+});
+
+Then("the provisioner's webhook carries no secret", async () => {
+  const document = await requireWorld().response!.json();
+  expect(document.data.attributes).not.toHaveProperty('secret');
+});
+
+Given("I am signed in as the lead of the provisioner's workspace", async ({ page, authProvider }) => {
+  await authProvider.login(page, requireWorld().adminUid);
+});
+
+When("I open the Webhooks tab of the provisioner's group", async ({ page }) => {
+  const w = requireWorld();
+  const path = php(
+    `$g = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_group", "${w.ownGroup}");` +
+      ' print \\Drupal\\Core\\Url::fromRoute("view.bb_webhooks.group_list", ["bb_workspace" => $g->get("workspace_id")->entity->getSlug()] + $g->toUrl()->getRouteParameters())->toString();',
+  );
+  const response = await page.goto(path);
+  expect(response?.status() ?? 0).toBeLessThan(400);
+  await expect(page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Webhooks', exact: true })).toHaveAttribute('aria-current', /page|true/);
+});
+
+Then('no webhook named {string} exists', ({}, name: string) => {
+  expect(php(`print count(\\Drupal::entityTypeManager()->getStorage("bb_webhook")->loadByProperties(["name" => "${name}"]));`)).toBe('0');
 });
 
 When("the provisioner creates a project in the person's team", async ({ request, baseURL }) => {

@@ -99,7 +99,7 @@ It reads and updates every team project of its workspace, also in teams it is no
 
 A team it adopted, one where it put one of its bots, takes its projects like a team it created: it may create a project in that team through `POST /jsonapi/bb_project/bb_project`, and add the team to an existing project of its workspace. It only adds teams to a project, never removes one, and gains no rank over the team's people.
 
-It also manages the webhooks of the groups it owns through the JSON:API resource `/jsonapi/bb_webhook/bb_webhook`: create, read, update and delete them, for example to connect a bridge to a group it just created.
+It also manages the webhooks of the groups it owns through the JSON:API resource `/jsonapi/bb_webhook/bb_webhook`: create, read, update and delete them, for example to connect a bridge to a group it just created. This needs no Admin rank; ownership of the group is the right. A provisioner that calls the tools above needs the Contributor rank, because a Guest cannot reach `/mcp`.
 
 | Limit | Value |
 |---|---|
@@ -119,7 +119,7 @@ Secrets appear only in the results of `bakers_service_account_create` and `baker
 
 **Verify:** with the provisioner's credentials, after `bakers_service_account_create` put a bot in a team a person created, `POST /jsonapi/bb_project/bb_project` with that team answers 201; with a team of another workspace it is refused (422).
 
-**Verify:** with the provisioner's credentials, `POST /jsonapi/bb_webhook/bb_webhook` for a group it did not create is refused (422) and stores nothing.
+**Verify:** with the provisioner's credentials, `POST /jsonapi/bb_webhook/bb_webhook` for a group it created answers 201, without the secret in the response; for a group it did not create it is refused (422) and stores nothing.
 
 ## Scopes and permissions
 
