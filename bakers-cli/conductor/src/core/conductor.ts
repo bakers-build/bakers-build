@@ -55,6 +55,7 @@ import {
   type BbRuntime,
   hostRuntime,
   type RuntimePlugin,
+  runtimeAgentFailure,
 } from '../plugins/runtime.js';
 import {
   runtimeSandboxWarning,
@@ -1972,6 +1973,16 @@ export class Conductor {
     // The tick's gate may be stale by now; spawn nothing that cannot start.
     const [unavailable] = await sandboxFailures([chosen]);
     if (unavailable) throw new Error(unavailable);
+    // Checked before any provisioning and held: only a runner restart (new addon or option) can change it.
+    const unable = runtimeAgentFailure(
+      this.runtimePlugin(run.runUuid),
+      chosen.agent,
+    );
+    if (unable)
+      throw new DispatchBlocked(
+        `agent ${chosen.alias ?? chosen.id}: ${unable}`,
+        () => false,
+      );
     const baseRef = t.baseBranch ? `origin/${t.baseBranch}` : undefined;
     // Resolve the run env once (per-ticket env_vars + core BAKERS_* vars) and
     // inject it into BOTH the lifecycle hooks AND the agent run
@@ -2251,11 +2262,6 @@ export class Conductor {
       id: run.runId,
       ticket: { uuid: t.uuid, identifier: t.identifier, worktreePath: ws.path },
     };
-    // Without it the run starts in an empty private home and cannot sign in.
-    if (isolates && !chosen.agent.prepareRun)
-      throw new Error(
-        `agent ${chosen.alias ?? chosen.id}: the runtime isolates runs, but the agent has no prepareRun to prepare its login and configuration`,
-      );
     const runtimeContext = await runtime.prepareRun?.(runtimeRun, agentInfo);
     if (runtimeContext?.env) Object.assign(env, runtimeContext.env);
     const preparation = runtimeContext

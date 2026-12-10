@@ -491,6 +491,65 @@ describe('runtime slot — launch wrapping', () => {
         ),
       ),
     ).toBe(true);
+    expect(s.remote.calls.markFailed).toHaveLength(1);
+    await s.conductor.tick();
+    expect(s.remote.claims.at(-1)?.excludeTickets).toEqual(['t-1']);
+  });
+
+  it('holds a ticket whose agent cannot start in the runtime, instead of claiming it again', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    let prepared = false;
+    const s = setup(
+      {
+        ...recordingRuntime([], rec, {
+          prepareRun: async () => {
+            prepared = true;
+            return { homePath: '/private/run' };
+          },
+        }),
+        agentFailure: (a) =>
+          a.installCommand ? undefined : `agent ${a.id} has no installCommand`,
+      },
+      false,
+    );
+    await s.run(async () => {
+      expect(prepared).toBe(false);
+      expect(s.executor.started).toHaveLength(0);
+      // Refused before any provisioning: no worktree work, no plugin install.
+      expect(s.logs.some((line) => line.msg === 'plugins')).toBe(false);
+      expect(s.remote.calls.markFailed).toEqual([
+        {
+          runUuid: 'r-uuid',
+          errorLog: expect.stringContaining(
+            'agent opus: agent claude has no installCommand',
+          ),
+        },
+      ]);
+      s.remote.queue.push({
+        runUuid: 'r-2',
+        runId: 8,
+        ticketUuid: 't-1',
+        stateAtStart: 'working',
+        handler: 'code',
+      });
+      await s.conductor.tick();
+      expect(s.remote.claims.at(-1)?.excludeTickets).toEqual(['t-1']);
+      expect(s.executor.started).toHaveLength(0);
+    });
+  });
+
+  it('dispatches an agent the runtime can start', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup(
+      {
+        ...recordingRuntime([], rec),
+        agentFailure: (a) => (a.installCommand ? undefined : 'no install'),
+      },
+      false,
+      { installCommand: 'npm i -g claude' },
+    );
+    await s.run();
+    expect(s.executor.started).toHaveLength(1);
   });
 
   it('launches an agent without prepareRun on a non-isolating runtime', async () => {
