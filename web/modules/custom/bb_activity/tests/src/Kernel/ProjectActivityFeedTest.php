@@ -264,7 +264,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     self::assertStringContainsString('>agent<', $html);
     self::assertStringContainsString('overview-conductor · 14 min', $html);
     self::assertStringContainsString('<a href="' . $summary->toUrl()->toString() . '">Summary</a>', $html);
-    self::assertStringContainsString('<a href="' . $run->toUrl()->toString() . '">Run</a>', $html);
+    self::assertStringContainsString('<a href="' . $run->toUrl()->toString() . '">Run #' . $run->id() . '</a>', $html);
   }
 
   /**

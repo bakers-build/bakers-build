@@ -233,7 +233,7 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
       ];
     }
     if ($run !== NULL) {
-      $links[] = ['title' => (string) $this->t('Run'), 'url' => $run->toUrl()->toString()];
+      $links[] = ['title' => (string) $this->t('Run #@id', ['@id' => $run->id()]), 'url' => $run->toUrl()->toString()];
     }
     return $links;
   }

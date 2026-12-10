@@ -129,7 +129,7 @@ final class ActivityFeedLineTest extends KernelTestBase {
     self::assertSame('agent', $props['role']);
     self::assertContains('feed-node', $props['facts']);
     self::assertContains($this->interval(125), $props['facts']);
-    self::assertSame(['Run'], array_column($props['links'], 'title'));
+    self::assertSame(['Run #' . $this->run->id()], array_column($props['links'], 'title'));
   }
 
   /**
