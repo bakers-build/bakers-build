@@ -93,6 +93,19 @@ final class MessageContractValidatorTest extends UnitTestCase {
   }
 
   /**
+   * A result may carry access credentials: two non-empty strings, nothing else.
+   */
+  public function testValidatesResultAccess(): void {
+    $result = fn (array $access): array => ['markdown' => '', 'access' => $access];
+    self::assertSame([], $this->validator->validateResult($result(['user' => 'preview', 'password' => 'pw'])));
+    self::assertNotSame([], $this->validator->validateResult($result(['user' => '', 'password' => 'pw'])));
+    self::assertNotSame([], $this->validator->validateResult($result(['user' => 'preview', 'password' => ''])));
+    self::assertNotSame([], $this->validator->validateResult($result(['user' => 'preview'])));
+    $extra = ['user' => 'preview', 'password' => 'pw', 'realm' => 'r'];
+    self::assertNotSame([], $this->validator->validateResult($result($extra)));
+  }
+
+  /**
    * A payload validates against its message's input, closed to extras.
    */
   public function testValidatesArgs(): void {

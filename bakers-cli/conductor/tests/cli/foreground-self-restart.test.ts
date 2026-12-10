@@ -32,7 +32,6 @@ import {
 } from '../../src/commands/conductor.js';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
 import { watchForRestart } from '../../src/core/self-restart.js';
-import { loadTools } from '../../src/plugins/tools.js';
 
 vi.mock('dropsh', async (orig) => {
   const actual = await orig<typeof import('dropsh')>();
@@ -220,102 +219,37 @@ describe('bakers conductor start --foreground self-restart', () => {
     expect(remote.statusWrites).toEqual([['mid-fg', 'offline']]);
   });
 
-  it('a passing change waits for active runs: claims pause, tools keep serving, then one re-exec', async () => {
+  it('a passing change re-execs on the next poll with active runs, claiming until then', async () => {
     const remote = new TickRemote();
-    let active = 1;
-    remote.activeRunCount = async () => active;
-    remote.machineCapacity = async () => ({
-      maxParallel: 5,
-      currentLoad: active,
-    });
+    remote.activeRunCount = async () => 3;
+    remote.machineCapacity = async () => ({ maxParallel: 5, currentLoad: 3 });
     let claims = 0;
     const claimNext = remote.claimNext.bind(remote);
     remote.claimNext = async (c) => {
       claims += 1;
       return claimNext(c);
     };
-    const h = harness(remote, async () => undefined, {
-      tools: await loadTools([]),
-    });
+    const h = harness(remote, async () => undefined);
     let execAt: number | undefined;
     h.execve.mockImplementation(() => {
       execAt = remote.ticks;
     });
-    const claimsAt: Record<number, number> = {};
-    let toolStatus: Promise<number> | undefined;
+    let claimsAtChange = 0;
     remote.onTick = (n) => {
-      claimsAt[n] = claims;
-      if (n === 3) void h.change();
-      if (n === 10) {
-        const endpoint = join(
-          process.env.BAKERS_HOME!,
-          'conductors',
-          'mid-fg.json',
-        );
-        const { url } = JSON.parse(readFileSync(endpoint, 'utf8')) as {
-          url: string;
-        };
-        toolStatus = fetch(url, { method: 'POST' }).then((r) => r.status);
+      if (n === 3) {
+        claimsAtChange = claims;
+        void h.change();
       }
-      if (n === 20) active = 0;
       if (n === 60 && execAt === undefined) process.emit('SIGTERM');
     };
 
     await h.run();
 
-    expect(claimsAt[3]).toBeGreaterThan(0);
-    expect(claimsAt[19]).toBe(claimsAt[5]);
-    expect(await toolStatus).toBe(401);
-    expect(execAt).toBeGreaterThanOrEqual(20);
+    expect(claimsAtChange).toBeGreaterThan(0);
     expect(h.execve).toHaveBeenCalledTimes(1);
+    expect(execAt).toBeLessThan(10);
     expect(remote.statusWrites).toEqual([]);
-    expect(log()).toContain(
-      'restart pending: 1 active runs; claiming nothing until they finish',
-    );
-  });
-
-  it('a failed check while a restart is pending cancels it and claims again', async () => {
-    const remote = new TickRemote();
-    let active = 1;
-    remote.activeRunCount = async () => active;
-    remote.machineCapacity = async () => ({ maxParallel: 5, currentLoad: 0 });
-    let claims = 0;
-    remote.claimNext = async () => {
-      claims += 1;
-      return null;
-    };
-    const results = [undefined, 'SyntaxError: Unexpected token }'];
-    const h = harness(remote, async () => results.shift());
-    let claimsAt5 = 0;
-    remote.onTick = (n) => {
-      if (n === 1) void h.change();
-      if (n === 4) void h.change();
-      if (n === 5) claimsAt5 = claims;
-      if (n === 8) active = 0;
-      if (n === 12) process.emit('SIGTERM');
-    };
-
-    await h.run();
-
-    expect(log()).toContain('pending restart cancelled; claiming again');
-    expect(claims).toBeGreaterThan(claimsAt5);
-    expect(h.execve).not.toHaveBeenCalled();
-  });
-
-  it('a stop during a restart pending on active runs stops: offline, no re-exec', async () => {
-    const remote = new TickRemote();
-    remote.activeRunCount = async () => 1;
-    const h = harness(remote, async () => undefined);
-    remote.onTick = (n) => {
-      if (n === 1) void h.change();
-      if (n === 5) process.emit('SIGTERM');
-    };
-
-    await h.run();
-
-    expect(log()).toContain('restart pending');
-    expect(h.execve).not.toHaveBeenCalled();
-    expect(remote.statusWrites).toEqual([['mid-fg', 'offline']]);
+    expect(log()).not.toContain('restart pending');
   });
 
   it('a stop requested after a passing check, during the drain, stops: offline, no re-exec', async () => {
@@ -764,6 +698,34 @@ describe('bakers conductor start --foreground self-restart', () => {
       expect(remote.statusWrites).toEqual([]);
       expect(log()).toContain(`CLI version changed ${START} → 99.0.0`);
       expect(log()).toContain('config check passed; restarting runner');
+    });
+
+    it('re-execs after migrate and check while runs are active', async () => {
+      const remote = new TickRemote();
+      remote.activeRunCount = async () => 3;
+      const calls: string[] = [];
+      const h = harness(
+        remote,
+        async () => {
+          calls.push('check');
+          return undefined;
+        },
+        { watch_paths: undefined },
+        true,
+        {
+          readCliVersion: reads('99.0.0', '99.0.0', '99.0.0', '99.0.0'),
+          migrateConfig: async () => {
+            calls.push('migrate');
+            return undefined;
+          },
+        },
+      );
+      h.execve.mockImplementation(() => calls.push('execve'));
+
+      await h.run();
+
+      expect(calls).toEqual(['migrate', 'check', 'execve']);
+      expect(log()).not.toContain('restart pending');
     });
 
     function watch(

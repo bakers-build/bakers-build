@@ -24,6 +24,9 @@ Without the `link` tool:
    never a raw port. Use the returned public origin and preserve path/query/fragment; verify
    links and redirects. For multiple aliased hosts, use the full per-host service key.
    The project owns public-hostname login. Apply the shared fallback when tools are unavailable.
+   A protected frp URL asks for credentials shown nowhere: a person reaches it only through a link
+   entry point, so without project links name the service in frp's `public` list or report it
+   unreachable for people.
 3. Disabled: share locally. Unknown policy or failure: state the reason and label the URL
    **local-only**.
 

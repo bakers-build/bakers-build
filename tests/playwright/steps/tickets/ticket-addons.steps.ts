@@ -316,6 +316,12 @@ Then('the addons card shows {string}', async ({ page }, text: string) => {
   await expect(card(page)).toContainText(text);
 });
 
+Then('I cannot open the disposable addons ticket', async ({ page }) => {
+  const response = await page.goto(subject(page).url);
+  expect([403, 404]).toContain(response?.status());
+  await expect(card(page)).toHaveCount(0);
+});
+
 Then('the addons card offers {string} from the {string} addon', async ({ page }, message: string, addon: string) => {
   await openAddon(page, addon);
   await expect(card(page).getByRole('link', { name: message, exact: true })).toBeVisible();
