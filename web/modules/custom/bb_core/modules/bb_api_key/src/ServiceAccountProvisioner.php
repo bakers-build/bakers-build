@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_api_key;
 
+use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -22,7 +23,9 @@ use Drupal\user\UserInterface;
  * workspace. A service account carrying the admin-set provisioner flag
  * manages only the bots it created, in any team of the workspace it is bound
  * to, reads and updates that workspace's team projects, and places projects
- * in the teams it owns or adopted (::placesInTeam()). The flag and
+ * in the teams it owns or adopted (::placesInTeam()). It manages the webhooks
+ * of the groups it owns or a workspace lead granted it
+ * (::managesGroupWebhooks()). The flag and
  * the creator are immutable (`ServiceAccountHooks::userPresave()`), and
  * `ServiceAccountManager::create()` lets only an administrator set the flag,
  * so a bot never provisions further bots.
@@ -41,9 +44,15 @@ final class ServiceAccountProvisioner {
    */
   public const string CREATOR_FIELD = 'bb_service_creator';
 
+  /**
+   * The provisioners a workspace lead lets manage a group's webhooks.
+   */
+  public const string WEBHOOK_GRANT_FIELD = 'webhook_provisioners';
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly MembershipWriter $membershipWriter,
+    private readonly Connection $database,
   ) {}
 
   /**
@@ -88,14 +97,20 @@ final class ServiceAccountProvisioner {
   }
 
   /**
-   * Whether the actor is an active provisioner owning this group.
+   * Whether the actor is an active provisioner managing this group's webhooks.
    *
-   * The group must lie in the workspace the provisioner is bound to, the same
+   * It does when it owns the group or a workspace lead listed it in
+   * ::WEBHOOK_GRANT_FIELD, and the group lies in its bound workspace, the same
    * rule ::mayManage() applies to teams.
    */
-  public function ownsGroup(AccountInterface $actor, BbGroupInterface $group): bool {
+  public function managesGroupWebhooks(AccountInterface $actor, BbGroupInterface $group): bool {
     $user = $this->activeProvisioner($actor);
-    return $user !== NULL && $this->ownsInBoundWorkspace($user, $group);
+    if ($user === NULL || !$this->inBoundWorkspace($user, $group)) {
+      return FALSE;
+    }
+    $uids = array_map('intval', array_column($group->get(self::WEBHOOK_GRANT_FIELD)->getValue(), 'target_id'));
+    $uids[] = (int) $group->get('owner_user_id')->target_id;
+    return in_array((int) $user->id(), $uids, TRUE);
   }
 
   /**
@@ -141,22 +156,103 @@ final class ServiceAccountProvisioner {
   }
 
   /**
-   * The groups an active provisioner owns in its bound workspace.
+   * The groups whose webhooks an active provisioner manages.
    *
    * @return array<int>
-   *   Group ids; empty for any other account.
+   *   Ids of the groups of its bound workspace it owns or was granted; empty
+   *   for any other account.
    */
-  public function ownedGroupIds(AccountInterface $actor): array {
+  public function webhookGroupIds(AccountInterface $actor): array {
     $user = $this->activeProvisioner($actor);
     if ($user === NULL) {
       return [];
     }
-    $ids = $this->entityTypeManager->getStorage('bb_group')->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('owner_user_id', $user->id())
+    $query = $this->entityTypeManager->getStorage('bb_group')->getQuery()->accessCheck(FALSE);
+    $ids = $query
       ->condition('workspace_id', $this->boundWorkspaceId($user))
+      ->condition($query->orConditionGroup()
+        ->condition('owner_user_id', $user->id())
+        ->condition(self::WEBHOOK_GRANT_FIELD, $user->id()))
       ->execute();
     return array_map('intval', array_values($ids));
+  }
+
+  /**
+   * The groups and teams a service account owns in its bound workspace.
+   *
+   * @return array<\Drupal\Core\Entity\ContentEntityInterface>
+   *   Groups first, then teams.
+   */
+  public function ownedBy(UserInterface $user): array {
+    $owned = [];
+    foreach (['bb_group', 'bb_team'] as $type) {
+      $storage = $this->entityTypeManager->getStorage($type);
+      $ids = $storage->getQuery()
+        ->accessCheck(FALSE)
+        ->condition('owner_user_id', $user->id())
+        ->condition('workspace_id', $this->boundWorkspaceId($user))
+        ->sort('id')
+        ->execute();
+      array_push($owned, ...array_values($storage->loadMultiple($ids)));
+    }
+    return array_filter($owned, static fn ($entity): bool => $entity instanceof ContentEntityInterface);
+  }
+
+  /**
+   * Hands groups and teams a provisioner owns to another one, as a lead.
+   *
+   * Only `owner_user_id` moves, so every ownership right moves with it;
+   * memberships stay. The predecessor may be disabled already.
+   *
+   * @param \Drupal\user\UserInterface $from
+   *   The provisioner owning the items.
+   * @param \Drupal\user\UserInterface $to
+   *   An active provisioner of the same workspace.
+   * @param array<\Drupal\Core\Entity\ContentEntityInterface> $items
+   *   Groups and teams $from owns; empty for all of them.
+   * @param \Drupal\Core\Session\AccountInterface $actor
+   *   A lead of the workspace.
+   *
+   * @return array<\Drupal\Core\Entity\ContentEntityInterface>
+   *   The items handed over.
+   *
+   * @throws \InvalidArgumentException
+   *   When the actor, the target or any item does not qualify; nothing moves.
+   */
+  public function handOver(UserInterface $from, UserInterface $to, array $items, AccountInterface $actor): array {
+    $this->assertHandOverParties($from, $to, $actor);
+    $items = $items === [] ? $this->ownedBy($from) : $items;
+    foreach ($items as $item) {
+      if (!in_array($item->getEntityTypeId(), ['bb_group', 'bb_team'], TRUE) || !$this->ownsInBoundWorkspace($from, $item)) {
+        throw new \InvalidArgumentException("'{$item->label()}' is not a group or team the provisioner owns in its workspace.");
+      }
+    }
+    $transaction = $this->database->startTransaction();
+    try {
+      foreach ($items as $item) {
+        $item->set('owner_user_id', $to->id())->save();
+      }
+    }
+    catch (\Throwable $error) {
+      $transaction->rollBack();
+      throw $error;
+    }
+    return $items;
+  }
+
+  /**
+   * Refuses a hand-over by a non-lead, or to anyone but a fellow provisioner.
+   *
+   * @throws \InvalidArgumentException
+   */
+  private function assertHandOverParties(UserInterface $from, UserInterface $to, AccountInterface $actor): void {
+    $workspace = $from->get(ServiceAccountManager::MARKER_FIELD)->entity;
+    if (!$workspace instanceof BbWorkspaceInterface || !$this->isProvisioner($from) || !$workspace->access('update', $actor)) {
+      throw new \InvalidArgumentException('Only a workspace lead hands over what a provisioner of the workspace owns.');
+    }
+    if ((int) $to->id() === (int) $from->id() || !$to->isActive() || !$this->isProvisioner($to) || $this->boundWorkspaceId($to) !== (int) $workspace->id()) {
+      throw new \InvalidArgumentException('The new owner must be another active provisioner of the same workspace.');
+    }
   }
 
   /**

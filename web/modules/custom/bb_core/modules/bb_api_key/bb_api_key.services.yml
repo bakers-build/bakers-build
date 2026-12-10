@@ -52,6 +52,7 @@ services:
     arguments:
       - '@entity_type.manager'
       - '@bb_core.membership_writer'
+      - '@database'
   Drupal\bb_api_key\ServiceAccountProvisioner: '@bb_api_key.service_account_provisioner'
   bb_api_key.service_account_access:
     class: Drupal\bb_api_key\Access\ServiceAccountAccess

@@ -10,6 +10,7 @@ use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Url;
 use Drupal\bb_api_key\ServiceAccountCleanupException;
 use Drupal\bb_api_key\ServiceAccountManager;
+use Drupal\bb_api_key\ServiceAccountProvisioner;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Form\TicketNavigation;
 use Drupal\user\UserInterface;
@@ -27,6 +28,7 @@ final class ServiceAccountDisableForm extends ConfirmFormBase {
   public function __construct(
     protected AccountProxyInterface $currentUserProxy,
     protected ServiceAccountManager $serviceAccountManager,
+    protected ServiceAccountProvisioner $provisioner,
   ) {}
 
   /**
@@ -36,6 +38,7 @@ final class ServiceAccountDisableForm extends ConfirmFormBase {
     return new static(
       $container->get('current_user'),
       $container->get(ServiceAccountManager::class),
+      $container->get(ServiceAccountProvisioner::class),
     );
   }
 
@@ -80,6 +83,26 @@ final class ServiceAccountDisableForm extends ConfirmFormBase {
   public function buildForm(array $form, FormStateInterface $form_state, ?UserInterface $user = NULL): array {
     $form = parent::buildForm($form, $form_state);
     $form_state->set('user', $user);
+    $owned = $user === NULL ? [] : $this->provisioner->ownedBy($user);
+    $workspace = $this->getRequest()->attributes->get('bb_workspace');
+    if ($owned !== [] && $workspace instanceof BbWorkspaceInterface) {
+      // Disabling moves nothing; the lead hands these over separately.
+      $form['owned'] = [
+        '#theme' => 'item_list',
+        '#title' => $this->t('It keeps owning these groups and teams:'),
+        '#items' => array_map(static fn ($item): string => (string) $item->label(), $owned),
+        '#weight' => -10,
+      ];
+      $form['hand_over'] = [
+        '#type' => 'link',
+        '#title' => $this->t('Hand them over to another provisioner'),
+        '#url' => Url::fromRoute('bb_api_key.service_account.hand_over', [
+          'bb_workspace' => $workspace->getSlug(),
+          'user' => $user->id(),
+        ]),
+        '#weight' => -9,
+      ];
+    }
     return $form;
   }
 

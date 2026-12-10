@@ -96,6 +96,82 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
   }
 
   /**
+   * A lead's grant lets it manage the webhooks of a group it does not own.
+   */
+  public function testManagesWebhookOfGrantedGroup(): void {
+    $group = $this->fixture('a', 'bb_group');
+    $group->set('webhook_provisioners', [$this->provisioner->id()])->save();
+    $leadsHook = $this->newWebhook('a', ['group_id' => $group->id()]);
+    $leadsHook->save();
+    $token = $this->token;
+
+    [, $document] = $this->jsonApi('GET', self::PATH, $token);
+    self::assertSame([$leadsHook->uuid()], array_column($document['data'] ?? [], 'id'));
+
+    [$status, $document] = $this->jsonApi('POST', self::PATH, $token, $this->document([
+      'workspace_id' => $this->fixture('a', 'bb_workspace'),
+      'group_id' => $group,
+    ], str_repeat('k', 64)));
+    self::assertSame(201, $status, (string) json_encode($document['errors'] ?? []));
+    self::assertArrayNotHasKey('secret', $document['data']['attributes']);
+
+    $path = self::PATH . '/' . $leadsHook->uuid();
+    [$status, $document] = $this->jsonApi('PATCH', $path, $token, $this->patchDocument((string) $leadsHook->uuid(), [
+      'url' => 'https://hooks.example.com/krew',
+      'secret' => str_repeat('r', 64),
+    ]));
+    self::assertSame(200, $status, (string) json_encode($document['errors'] ?? []));
+    self::assertArrayNotHasKey('secret', $document['data']['attributes']);
+    $stored = $this->reload((string) $leadsHook->uuid());
+    self::assertSame(str_repeat('r', 64), $stored->getSecret());
+
+    [$status] = $this->jsonApi('DELETE', $path, $token);
+    self::assertSame(204, $status);
+  }
+
+  /**
+   * Taking the grant away, or disabling the provisioner, refuses it again.
+   */
+  public function testRevokedOrDisabledGrantIsRefused(): void {
+    $group = $this->fixture('a', 'bb_group');
+    self::assertInstanceOf(BbGroupInterface::class, $group);
+    $group->set('webhook_provisioners', [$this->provisioner->id()])->save();
+    $webhook = $this->newWebhook('a', ['group_id' => $group->id()]);
+    $webhook->save();
+    $path = self::PATH . '/' . $webhook->uuid();
+    [, $document] = $this->jsonApi('GET', self::PATH, $this->token);
+    self::assertSame([$webhook->uuid()], array_column($document['data'] ?? [], 'id'), 'granted');
+
+    $group->set('webhook_provisioners', [])->save();
+    $this->assertRefused($path, (string) $webhook->uuid(), $group, 'revoked');
+
+    $group->set('webhook_provisioners', [$this->provisioner->id()])->save();
+    // Blocked alone, keys kept: the rule must refuse an inactive account.
+    $this->provisioner->block()->setSyncing(TRUE)->save();
+    $this->assertRefused($path, (string) $webhook->uuid(), $group, 'disabled');
+  }
+
+  /**
+   * The provisioner neither lists, reads, updates nor creates the webhook.
+   */
+  private function assertRefused(string $path, string $uuid, BbGroupInterface $group, string $case): void {
+    // Each real request starts with empty entity and access caches.
+    $this->container->get('entity.memory_cache')->deleteAll();
+    $this->container->get('entity_type.manager')->getAccessControlHandler('bb_webhook')->resetCache();
+    [, $document] = $this->jsonApi('GET', self::PATH, $this->token);
+    self::assertSame([], array_column($document['data'] ?? [], 'id'), "$case: listed");
+    [$status] = $this->jsonApi('GET', $path, $this->token);
+    self::assertContains($status, [401, 403], "$case: GET");
+    [$status] = $this->jsonApi('PATCH', $path, $this->token, $this->patchDocument($uuid, ['name' => 'taken']));
+    self::assertContains($status, [401, 403], "$case: PATCH");
+    [$status] = $this->jsonApi('POST', self::PATH, $this->token, $this->document([
+      'workspace_id' => $this->fixture('a', 'bb_workspace'),
+      'group_id' => $group,
+    ]));
+    self::assertContains($status, [401, 403, 422], "$case: POST");
+  }
+
+  /**
    * Creating a webhook anywhere but on its own group fails validation.
    *
    * Owning a group passes create access, so the create fence or the scope

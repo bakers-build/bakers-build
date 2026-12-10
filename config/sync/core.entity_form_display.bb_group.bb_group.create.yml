@@ -43,4 +43,5 @@ hidden:
   id: true
   owner_user_id: true
   uuid: true
+  webhook_provisioners: true
   workspace_id: true

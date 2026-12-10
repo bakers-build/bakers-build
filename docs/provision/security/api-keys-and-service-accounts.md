@@ -99,14 +99,20 @@ It reads and updates every team project of its workspace, also in teams it is no
 
 A team it adopted, one where it put one of its bots, takes its projects like a team it created: it may create a project in that team through `POST /jsonapi/bb_project/bb_project`, and add the team to an existing project of its workspace. It only adds teams to a project, never removes one, and gains no rank over the team's people.
 
-It also manages the webhooks of the groups it owns through the JSON:API resource `/jsonapi/bb_webhook/bb_webhook`: create, read, update and delete them, for example to connect a bridge to a group it just created. This needs no Admin rank; ownership of the group is the right. A provisioner that calls the tools above needs the Contributor rank, because a Guest cannot reach `/mcp`.
+It also manages a group's webhooks through `/jsonapi/bb_webhook/bb_webhook`: for groups it owns, and for groups where a workspace administrator ticked it under **Webhook provisioners** in the group's **Settings**, until unticked. The grant gives nothing else. A provisioner that calls the tools above needs the Contributor rank, because a Guest cannot reach `/mcp`.
+
+#### Hand over to another provisioner
+
+Ownership stays with the account that created a group or team. To replace a provisioner, choose **Hand over** in its actions menu under **Service accounts**, pick the items and the **New owner**, another active provisioner of the workspace, and confirm. A script calls `bakers_ownership_hand_over` with an administrator's key; without `items` it moves everything. The new owner gets every ownership right, the old account none; memberships stay.
+
+Disabling moves nothing: the confirmation lists what the account owns and links to the hand-over, which a disabled account still offers.
 
 | Limit | Value |
 |---|---|
 | Bots | Bound to the provisioner's workspace; Guest or Contributor there; Member or Reporter in a team |
 | Teams | Every team of its bound workspace, whoever created it; the settings and deletion of a team stay with its owner |
 | Projects | Placed only in teams it created or holds one of its bots in; teams are added, never removed |
-| Webhooks | Only webhooks of groups the provisioner owns; never project or workspace webhooks |
+| Webhooks | Only webhooks of groups the provisioner owns or was granted; never project or workspace webhooks |
 | Accounts | Only bots it created; never humans, other service accounts or itself |
 | Not allowed | Disabling bots, changing workspace ranks, owning or administering the workspace |
 | Further provisioning | Bots never carry the flag, so a bot cannot create bots |
@@ -120,6 +126,8 @@ Secrets appear only in the results of `bakers_service_account_create` and `baker
 **Verify:** with the provisioner's credentials, after `bakers_service_account_create` put a bot in a team a person created, `POST /jsonapi/bb_project/bb_project` with that team answers 201; with a team of another workspace it is refused (422).
 
 **Verify:** with the provisioner's credentials, `POST /jsonapi/bb_webhook/bb_webhook` for a group it created answers 201, without the secret in the response; for a group it did not create it is refused (422) and stores nothing.
+
+**Verify:** once you tick it under **Webhook provisioners** on another group, the same request answers 201; unticked, it is refused.
 
 ## Scopes and permissions
 

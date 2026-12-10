@@ -21,3 +21,15 @@ function bb_api_key_update_11001(): void {
     }
   }
 }
+
+/**
+ * Installs the per-group webhook grant for provisioners.
+ */
+function bb_api_key_update_11002(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $field = ServiceAccountProvisioner::WEBHOOK_GRANT_FIELD;
+  if ($manager->getFieldStorageDefinition($field, 'bb_group') === NULL) {
+    $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_group');
+    $manager->installFieldStorageDefinition($field, 'bb_group', 'bb_api_key', $definitions[$field]);
+  }
+}

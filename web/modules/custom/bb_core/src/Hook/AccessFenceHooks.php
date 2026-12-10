@@ -47,7 +47,8 @@ final class AccessFenceHooks {
       'name', 'description', 'image', 'billing_profile',
       RunLogPolicy::WORKSPACE_FIELD,
     ],
-    'bb_group' => ['name', 'description', 'image', 'billing_profile'],
+    // `webhook_provisioners` is bb_api_key's; it narrows edit to leads.
+    'bb_group' => ['name', 'description', 'image', 'billing_profile', 'webhook_provisioners'],
     'bb_project' => [
       'name', 'description', 'image', 'key', 'repository', 'env_vars',
       'coder_config', 'teams',

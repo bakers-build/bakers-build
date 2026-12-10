@@ -1,0 +1,7 @@
+uuid: 3d4c4ebd-fa72-47b1-b8d8-9a4156899bc2
+langcode: en
+status: true
+dependencies: {  }
+id: bakers_ownership_hand_over
+tool_id: bakers_ownership_hand_over
+description: null

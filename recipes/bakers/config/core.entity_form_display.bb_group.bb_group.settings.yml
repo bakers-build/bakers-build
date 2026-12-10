@@ -35,6 +35,12 @@ content:
       size: 60
       placeholder: ''
     third_party_settings: {  }
+  webhook_provisioners:
+    type: options_buttons
+    weight: 3
+    region: content
+    settings: {  }
+    third_party_settings: {  }
 hidden:
   billing_profile: true
   changed: true
