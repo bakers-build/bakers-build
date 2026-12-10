@@ -9,9 +9,13 @@ When the `link` tool is offered, the project's links (`hooks.links`) own preview
 **local-only**; use it for your own checks. A person gets the **entry point** instead:
 `<ticket url>/link/<key>?<arg>=<value>&…` (`<ticket url>/link/login?user=north-lead`), which
 creates a fresh link each time someone who may update the ticket opens it. Comments, outtakes and
-questions carry entry points only, never a URL `link` returned: at most one per persona and target,
-updated in place. The personas are the `login` key's enum values; a persona outside them is
-**missing**.
+questions carry entry points only, never a URL `link` returned: at most one per account and target,
+updated in place.
+
+`test_as` names accounts from the project's `test_accounts`, listed in the `link` tool's
+*Test accounts* block; an account's `expect` (`denied`, `read-only`) is its denial check. A person
+gets the ticket's *Test as* message or the entry point. An account outside the block is **missing**,
+never substituted. Without the block, the accounts are the `login` key's enum values.
 
 ## Tunnels
 

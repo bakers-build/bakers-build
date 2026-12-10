@@ -65,10 +65,36 @@ const LINKS_DEFINITION = {
   },
 };
 
-const DEFINITIONS: Record<string, typeof PORTS_DEFINITION | typeof LINKS_DEFINITION | typeof LOOSE_DEFINITION> = {
+/** The synthetic `test_accounts` addon: one `test_as` message choosing a test account. */
+const TEST_ACCOUNTS_DEFINITION = {
+  name: 'test_accounts',
+  version: VERSION,
+  contract: 2,
+  label: 'Test as',
+  messages: {
+    test_as: {
+      label: 'Test as',
+      access: 'update',
+      input: {
+        type: 'object',
+        required: ['account'],
+        properties: {
+          account: {
+            type: 'string',
+            enum: ['north-lead', 'north-guest'],
+            enumLabels: { 'north-lead': 'Northside lead', 'north-guest': 'Northside guest' },
+          },
+        },
+      },
+    },
+  },
+};
+
+const DEFINITIONS: Record<string, typeof PORTS_DEFINITION | typeof LINKS_DEFINITION | typeof LOOSE_DEFINITION | typeof TEST_ACCOUNTS_DEFINITION> = {
   ports: PORTS_DEFINITION,
   links: LINKS_DEFINITION,
   loose: LOOSE_DEFINITION,
+  test_accounts: TEST_ACCOUNTS_DEFINITION,
 };
 
 const disposable = new WeakMap<Page, { ticket: string; url: string; conductor?: string }>();
@@ -297,6 +323,10 @@ Then('a pending {string} message exists', async ({ page }, messageId: string) =>
 
 When('the conductor answers {string} with the link {string} labelled {string}', async ({ page }, messageId: string, url: string, label: string) => {
   answer(page, messageId, `[${label}](${url})`);
+});
+
+When('the conductor answers {string} with {string}', async ({ page }, messageId: string, markdown: string) => {
+  answer(page, messageId, markdown);
 });
 
 When('the conductor answers it with the shared URL {string}', async ({ page }, url: string) => {

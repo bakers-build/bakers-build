@@ -13,6 +13,8 @@ import {
 } from 'acorn';
 import type { ErrorObject, ValidateFunction } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import type { ProjectConfig } from '../config-types.generated.js';
+import { testAccountErrors } from '../test-accounts.js';
 import { defaultExportObject } from './config-source.js';
 import { resolveModuleEslintStyle } from './resolve-module.js';
 
@@ -257,8 +259,27 @@ export function validateConfig(
         ? 'value is computed; it is checked when the runner loads the file'
         : 'object has a spread; its keys are checked when the runner loads the file',
     }));
-  return [...schema, ...identityProblems, ...notChecked].sort((a, b) =>
-    a.key < b.key ? -1 : a.key > b.key ? 1 : 0,
+  // Only a literal hooks and test_accounts can be cross-checked.
+  const crossChecked =
+    kind === 'project' &&
+    ![...computed, ...partial].some(
+      (key) =>
+        key === 'hooks' ||
+        key.startsWith('hooks.links') ||
+        key === 'test_accounts' ||
+        under(key, 'test_accounts'),
+    );
+  const crossErrors: SchemaProblem[] =
+    crossChecked && !schema.some((p) => p.severity === 'error')
+      ? testAccountErrors(data as ProjectConfig).map((message) => ({
+          key: '',
+          code: 'invalid_value' as const,
+          severity: 'error' as const,
+          message,
+        }))
+      : [];
+  return [...schema, ...identityProblems, ...crossErrors, ...notChecked].sort(
+    (a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
   );
 }
 

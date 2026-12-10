@@ -185,6 +185,7 @@ export const SIDEBAR = {
       ["Slot catalogs", "/configuration/slot-catalogs"],
       ["Lifecycle hooks", "/configuration/project/hooks"],
       ["Links", "/configuration/project/links"],
+      ["Test accounts", "/configuration/project/test-accounts"],
       ["Runners and variants", "/configuration/project/runners-and-variants"],
     ]),
     group("Guides", [

@@ -42,17 +42,17 @@ Commands in the web container go through the runner's [`provision_exec`](/config
 hooks: { provision_exec: { phpcs: 'bash .bakers/provision.sh exec phpcs' } },
 ```
 
-A test persona's one-time login is a project [link](/configuration/project/links), opened from the ticket:
+A one-time login is a project [link](/configuration/project/links) whose `user` names a [test account](/configuration/project/test-accounts):
 
 ```js
 hooks: {
   links: {
     login: {
       command: 'bash .bakers/provision.sh link login',
-      description: 'Log in as a test persona',
+      description: 'Log in as a test account',
       secret: true,
       args: {
-        user: { enum: { 'north-lead': 'Northside lead', 'north-guest': 'Northside guest' } },
+        user: { test_account: true },
         path: { pattern: '^/', optional: true },
       },
     },

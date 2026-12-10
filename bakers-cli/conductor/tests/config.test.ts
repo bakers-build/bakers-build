@@ -2236,6 +2236,26 @@ describe('protected paths and host commands', () => {
     );
   });
 
+  it('adds the test_accounts inbox only when the project has test accounts', async () => {
+    const link = (args: string) =>
+      `hooks: { links: { login: { command: 'bash .bakers/provision.sh link login', description: 'Login'${args} } } },`;
+    const names = async (body: string) =>
+      (await load(body)).inboxAddons?.map((a) => a.name);
+    expect(await names(link(''))).toEqual(['links']);
+    expect(
+      await names(
+        `${link(', args: { who: { test_account: true } }')} test_accounts: { lead: { label: 'Lead', authenticate: 'login' } },`,
+      ),
+    ).toEqual(['links', 'test_accounts']);
+    const withAccounts = await load(
+      `${link(', args: { who: { test_account: true } }')} test_accounts: { lead: { label: 'Lead', authenticate: 'login' }, guest: { label: 'Guest', authenticate: 'login' } },`,
+    );
+    const links = withAccounts.inboxAddons?.find((a) => a.name === 'links');
+    expect(links?.messages.login?.input).toMatchObject({
+      properties: { who: { enum: ['lead', 'guest'] } },
+    });
+  });
+
   it('leaves host commands unchecked under runtime-host', async () => {
     const config = await load(`hooks: { before_run: 'pnpm install' },`, false);
     expect(config.runtime?.isolates ?? false).toBe(false);
