@@ -383,6 +383,7 @@ const renderChips = (picker) => {
     chip.setAttribute('data-option-picker-chip', '');
     chip.setAttribute('data-value', value);
     chip.className = 'inline-flex items-center gap-inline-xs h-6 max-w-40 px-1.5 rounded-full border border-control-border bg-app text-meta';
+    // shortcut: a chip rebuilt after a pick has no link until the autosave answer replaces the form; link it here if that gap shows.
     const text = document.createElement('span');
     text.className = 'min-w-0 truncate';
     text.title = label;

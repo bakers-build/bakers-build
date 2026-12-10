@@ -18,6 +18,7 @@ props:
   selected:
     - value: '4'
       label: Ada Lovelace
+      url: '#user-4'
     - value: '5'
       label: Alan Mathison Turing
   values:
