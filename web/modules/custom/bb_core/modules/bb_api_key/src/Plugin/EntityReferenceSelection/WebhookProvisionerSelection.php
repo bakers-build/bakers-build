@@ -19,7 +19,7 @@ use Drupal\user\Plugin\EntityReferenceSelection\UserSelection;
  */
 #[EntityReferenceSelection(
   id: 'bb_webhook_provisioner',
-  label: new TranslatableMarkup('Provisioners of the group\'s workspace'),
+  label: new TranslatableMarkup("Provisioners of the group's workspace"),
   entity_types: ['user'],
   group: 'bb_webhook_provisioner',
   weight: 0,

@@ -21,7 +21,8 @@ use Drupal\bb_core\Entity\BbGroupInterface;
  * The per-group grant letting provisioners manage that group's webhooks.
  *
  * Only a workspace lead (workspace `update`) edits it; its selection handler
- * admits only active provisioners bound to the group's workspace.
+ * admits only active provisioners bound to the group's workspace. Only the
+ * group's `settings` form display shows it.
  */
 final class WebhookGrantHooks {
 
@@ -36,6 +37,7 @@ final class WebhookGrantHooks {
     if ($entity_type->id() !== 'bb_group') {
       return [];
     }
+    $fields = [];
     $fields[ServiceAccountProvisioner::WEBHOOK_GRANT_FIELD] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Webhook provisioners'))
       ->setDescription(new TranslatableMarkup('Provisioner service accounts that may manage the webhooks of this group.'))
@@ -44,7 +46,6 @@ final class WebhookGrantHooks {
       ->setCardinality(FieldStorageDefinitionInterface::CARDINALITY_UNLIMITED)
       ->setTranslatable(FALSE)
       ->setRevisionable(FALSE)
-      ->setDisplayOptions('form', ['type' => 'options_buttons', 'weight' => 3])
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayConfigurable('view', FALSE);
     return $fields;

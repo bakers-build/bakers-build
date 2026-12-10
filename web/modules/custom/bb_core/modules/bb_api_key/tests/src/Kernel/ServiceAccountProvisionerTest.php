@@ -228,17 +228,17 @@ final class ServiceAccountProvisionerTest extends ProvisionerToolTestBase {
   /**
    * The stored entity, uncached.
    *
-   * @template T of \Drupal\Core\Entity\ContentEntityInterface
-   *
    * @param T $entity
    *   The entity.
    *
    * @return T
    *   Its stored copy.
+   *
+   * @template T of \Drupal\Core\Entity\ContentEntityInterface
    */
   private function reloadEntity(ContentEntityInterface $entity): ContentEntityInterface {
+    /** @var T $stored */
     $stored = $this->container->get('entity_type.manager')->getStorage($entity->getEntityTypeId())->loadUnchanged($entity->id());
-    assert($stored instanceof ContentEntityInterface);
     return $stored;
   }
 

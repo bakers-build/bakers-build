@@ -220,13 +220,7 @@ final class ServiceAccountProvisioner {
    *   When the actor, the target or any item does not qualify; nothing moves.
    */
   public function handOver(UserInterface $from, UserInterface $to, array $items, AccountInterface $actor): array {
-    $workspace = $from->get(ServiceAccountManager::MARKER_FIELD)->entity;
-    if (!$workspace instanceof BbWorkspaceInterface || !$this->isProvisioner($from) || !$workspace->access('update', $actor)) {
-      throw new \InvalidArgumentException('Only a workspace lead hands over what a provisioner of the workspace owns.');
-    }
-    if ((int) $to->id() === (int) $from->id() || !$to->isActive() || !$this->isProvisioner($to) || $this->boundWorkspaceId($to) !== (int) $workspace->id()) {
-      throw new \InvalidArgumentException('The new owner must be another active provisioner of the same workspace.');
-    }
+    $this->assertHandOverParties($from, $to, $actor);
     $items = $items === [] ? $this->ownedBy($from) : $items;
     foreach ($items as $item) {
       if (!in_array($item->getEntityTypeId(), ['bb_group', 'bb_team'], TRUE) || !$this->ownsInBoundWorkspace($from, $item)) {
@@ -244,6 +238,21 @@ final class ServiceAccountProvisioner {
       throw $error;
     }
     return $items;
+  }
+
+  /**
+   * Refuses a hand-over by a non-lead, or to anyone but a fellow provisioner.
+   *
+   * @throws \InvalidArgumentException
+   */
+  private function assertHandOverParties(UserInterface $from, UserInterface $to, AccountInterface $actor): void {
+    $workspace = $from->get(ServiceAccountManager::MARKER_FIELD)->entity;
+    if (!$workspace instanceof BbWorkspaceInterface || !$this->isProvisioner($from) || !$workspace->access('update', $actor)) {
+      throw new \InvalidArgumentException('Only a workspace lead hands over what a provisioner of the workspace owns.');
+    }
+    if ((int) $to->id() === (int) $from->id() || !$to->isActive() || !$this->isProvisioner($to) || $this->boundWorkspaceId($to) !== (int) $workspace->id()) {
+      throw new \InvalidArgumentException('The new owner must be another active provisioner of the same workspace.');
+    }
   }
 
   /**

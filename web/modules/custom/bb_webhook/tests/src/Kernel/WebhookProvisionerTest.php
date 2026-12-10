@@ -134,6 +134,7 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
    */
   public function testRevokedOrDisabledGrantIsRefused(): void {
     $group = $this->fixture('a', 'bb_group');
+    self::assertInstanceOf(BbGroupInterface::class, $group);
     $group->set('webhook_provisioners', [$this->provisioner->id()])->save();
     $webhook = $this->newWebhook('a', ['group_id' => $group->id()]);
     $webhook->save();
@@ -145,7 +146,7 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
     $this->assertRefused($path, (string) $webhook->uuid(), $group, 'revoked');
 
     $group->set('webhook_provisioners', [$this->provisioner->id()])->save();
-    // Blocked alone, keys kept: the rule itself must refuse an inactive account.
+    // Blocked alone, keys kept: the rule must refuse an inactive account.
     $this->provisioner->block()->setSyncing(TRUE)->save();
     $this->assertRefused($path, (string) $webhook->uuid(), $group, 'disabled');
   }

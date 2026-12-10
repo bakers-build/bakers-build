@@ -20,7 +20,8 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 /**
  * Restricts webhook listings to workspaces granting `view bb_webhook`.
  *
- * A provisioner also lists the webhooks of the groups it owns or was granted. Single-level
+ * A provisioner also lists the webhooks of the groups it owns or was
+ * granted. Single-level
  * `workspace_id IN (…) OR group_id IN (…)`, so it maps on entity queries and
  * Views.
  */

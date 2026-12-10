@@ -96,7 +96,10 @@ final class ServiceAccountDisableForm extends ConfirmFormBase {
       $form['hand_over'] = [
         '#type' => 'link',
         '#title' => $this->t('Hand them over to another provisioner'),
-        '#url' => Url::fromRoute('bb_api_key.service_account.hand_over', ['bb_workspace' => $workspace->getSlug(), 'user' => $user->id()]),
+        '#url' => Url::fromRoute('bb_api_key.service_account.hand_over', [
+          'bb_workspace' => $workspace->getSlug(),
+          'user' => $user->id(),
+        ]),
         '#weight' => -9,
       ];
     }

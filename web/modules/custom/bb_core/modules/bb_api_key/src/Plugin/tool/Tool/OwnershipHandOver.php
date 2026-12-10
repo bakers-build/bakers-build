@@ -84,7 +84,8 @@ final class OwnershipHandOver extends ServiceAccountToolBase {
   private function groupOrTeam(mixed $uuid): ContentEntityInterface {
     foreach (['bb_group', 'bb_team'] as $type) {
       $found = $this->entities->getStorage($type)->loadByProperties(['uuid' => (string) $uuid]);
-      if (($item = reset($found)) instanceof ContentEntityInterface) {
+      $item = reset($found);
+      if ($item instanceof ContentEntityInterface) {
         return $item;
       }
     }
