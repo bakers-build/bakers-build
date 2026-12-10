@@ -108,6 +108,10 @@ export abstract class MemberTicketsScreen extends ListScreen<
     return true;
   }
 
+  handlePaste(text: string, context: ScreenContext): boolean {
+    return this.search.handlePaste(text, context);
+  }
+
   override handleInput(input: string, context: ScreenContext): boolean {
     if (this.search.handleKey(input, context)) return true;
     if (input === 'x') {
