@@ -673,7 +673,9 @@ it('removes recorded secrets that are no longer configured', async () => {
 it('leaves secrets it did not create alone', async () => {
   await start(runtime(), 'run-1');
   expect(
-    sbx('secret').filter((c) => ['rm', 'set-custom'].includes(c.args[1] as string)),
+    sbx('secret').filter((c) =>
+      ['rm', 'set-custom'].includes(c.args[1] as string),
+    ),
   ).toEqual([]);
 });
 
@@ -702,4 +704,60 @@ it('holds dispatch when set-custom fails, naming the command and sbx version', a
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('allows each secret host without allowHosts listing it', async () => {
+  await start(runtime({ secrets }), 'run-1');
+  const name = [...sandboxes][0] as string;
+  expect(sbx('policy').map((c) => c.args)).toEqual([
+    ['policy', 'allow', 'network', '--sandbox', name, 'ftp.drupal.org'],
+    ['policy', 'allow', 'network', '--sandbox', name, 'registry.npmjs.org'],
+    ['policy', 'allow', 'network', '--sandbox', name, 'git.key-tec.de'],
+  ]);
+});
+
+it('allows secret hosts in a sandbox created before they were configured', async () => {
+  await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  calls = [];
+  await start(runtime({ secrets }), 'run-2');
+  expect(sbx('create')).toHaveLength(0);
+  expect(sbx('policy').map((c) => c.args)).toEqual([
+    ['policy', 'allow', 'network', '--sandbox', name, 'git.key-tec.de'],
+  ]);
+});
+
+it('hands the agent each secret as its placeholder, never the value', async () => {
+  // A real value handed out from an env file must not win over the placeholder.
+  const { wrapped } = await start(runtime({ secrets }), 'run-1', 'claude', {
+    env: { TOKEN: SECRET },
+  });
+  expect(wrapped.env.TOKEN).toBe('bakers-sbx-TOKEN');
+  expect(wrapped.command).toContain('-e TOKEN ');
+  expect(wrapped.command).not.toContain(SECRET);
+  expect(JSON.stringify(wrapped.env)).not.toContain(SECRET);
+  expectNoValue();
+});
+
+it('runs command tools with each secret as its placeholder', async () => {
+  const rt = runtime({ secrets });
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  const wrapped = rt.envCommand?.(workspace, 'printenv TOKEN', [
+    'BAKERS_WORKTREE_PATH',
+  ]) as string;
+  expect(wrapped).toBe(
+    `TOKEN='bakers-sbx-TOKEN' sbx exec -w '${workspace}' -e BAKERS_WORKTREE_PATH -e TOKEN '${name}' sh -c 'printenv TOKEN' sh "$@"`,
+  );
+  // The host's own value of the name never crosses.
+  const bin = join(root, 'fake-bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'sbx'), '#!/bin/sh\nprintf "%s" "$TOKEN"\n', {
+    mode: 0o755,
+  });
+  const seen = execFileSync('sh', ['-c', wrapped], {
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TOKEN: SECRET },
+    encoding: 'utf8',
+  });
+  expect(seen).toBe('bakers-sbx-TOKEN');
 });

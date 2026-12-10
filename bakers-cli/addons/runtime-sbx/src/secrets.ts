@@ -42,7 +42,13 @@ export async function syncSecrets(
   const configured = secrets ?? {};
   for (const name of recorded) {
     if (name in configured) continue;
-    await sbx(['secret', 'rm', '--placeholder', placeholderOf(name), '--force']);
+    await sbx([
+      'secret',
+      'rm',
+      '--placeholder',
+      placeholderOf(name),
+      '--force',
+    ]);
     owned.delete(name);
     save();
   }

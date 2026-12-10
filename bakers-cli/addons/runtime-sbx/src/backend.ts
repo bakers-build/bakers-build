@@ -152,6 +152,15 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   /** The parent ref the sandbox fetches the ticket branch from; nothing is pushed into it. */
   const syncRef = (name: string) => `refs/bakers/sync/${name}`;
   let tools: URL | undefined;
+  const secretNames = Object.keys(options.secrets ?? {});
+  /** Hosts the sbx proxy fills a secret in for; each sandbox must reach them. */
+  const secretHosts = [
+    ...new Set(Object.values(options.secrets ?? {}).flatMap((s) => s.hosts)),
+  ];
+  const allow = async (name: string, hosts: string[]) => {
+    for (const host of hosts)
+      await sbx(['policy', 'allow', 'network', '--sandbox', name, host]);
+  };
   // Config and env-file changes restart the runner, so one sync per runtime keeps sbx in line.
   let synced: Promise<void> | undefined = syncSecrets(options.secrets, deps);
   synced.catch(() => {}); // wrap reports it; never an unhandled rejection
@@ -208,6 +217,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         throw new Error(
           `runtime-sbx: sandbox ${name} was created with kits ${JSON.stringify(known.kits ?? [])}, configured ${kits}; remove it with \`sbx rm ${name}\` to recreate it`,
         );
+      // Once per runner process (`ready`): secrets may be configured after the sandbox was made.
+      await allow(name, secretHosts);
       return known;
     }
     // A half-made sandbox (a failed policy or remote step) starts over.
@@ -237,8 +248,9 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       checkout,
       ...mounts,
     ]);
-    for (const host of options.allowHosts ?? [])
-      await sbx(['policy', 'allow', 'network', '--sandbox', name, host]);
+    await allow(name, [
+      ...new Set([...(options.allowHosts ?? []), ...secretHosts]),
+    ]);
     // `--clone` registers the sandbox's Git daemon as a remote of the parent.
     const remote = (
       await deps.exec('git', [
@@ -344,7 +356,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         );
       const credentials = credentialsFor(launch);
       try {
-        await (synced ??= syncSecrets(options.secrets, deps));
+        synced ??= syncSecrets(options.secrets, deps);
+        await synced;
       } catch (err) {
         synced = undefined; // the claim after the hold syncs again
         const until = Date.now() + HOLD_MS;
@@ -425,6 +438,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       Object.assign(env, credentials);
       // The gateway sets the real header; the agent's config still expands the name.
       if (token) env.BAKERS_CONDUCTOR_TOKEN = 'sbx-gateway';
+      // Last: a real value handed out from an env file never reaches the sandbox.
+      for (const k of secretNames) env[k] = placeholderOf(k);
       // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
       const command = [
         'sbx',
@@ -516,10 +531,17 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       if (!state)
         throw new Error(`runtime-sbx: no sandbox for ${worktreePath} yet`);
       // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
-      const names = envNames.map((name) =>
+      const names = [
+        ...envNames.filter((name) => !secretNames.includes(name)),
+        ...secretNames,
+      ].map((name) =>
         /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : shellQuote(name),
       );
-      return `sbx exec -w ${shellQuote(worktreePath)}${names.map((n) => ` -e ${n}`).join('')} ${shellQuote(state.name)} sh -c ${shellQuote(command)} sh "$@"`;
+      // Placeholders set for sbx exec alone; the host's own value of a name never crosses.
+      const placeholders = secretNames
+        .map((name) => `${name}=${shellQuote(placeholderOf(name))} `)
+        .join('');
+      return `${placeholders}sbx exec -w ${shellQuote(worktreePath)}${names.map((n) => ` -e ${n}`).join('')} ${shellQuote(state.name)} sh -c ${shellQuote(command)} sh "$@"`;
     },
   };
 }
