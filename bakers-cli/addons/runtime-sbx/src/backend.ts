@@ -22,6 +22,7 @@ import {
   saveRunClone,
   shellQuote,
 } from '@bakers-build/core';
+import { placeholderOf, syncSecrets } from './secrets.js';
 
 export interface SbxOptions {
   /** Hosts each sandbox may reach beyond the sbx policy preset. */
@@ -151,6 +152,9 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   /** The parent ref the sandbox fetches the ticket branch from; nothing is pushed into it. */
   const syncRef = (name: string) => `refs/bakers/sync/${name}`;
   let tools: URL | undefined;
+  // Config and env-file changes restart the runner, so one sync per runtime keeps sbx in line.
+  let synced: Promise<void> | undefined = syncSecrets(options.secrets, deps);
+  synced.catch(() => {}); // wrap reports it; never an unhandled rejection
   const ready = new Map<string, Promise<TicketState>>();
   /** Sandboxes found to have `node`; a missing one is probed again on the next claim. */
   const withNode = new Set<string>();
@@ -339,6 +343,16 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           `runtime-sbx: the run needs ${launch.bindPaths.map((b) => b.target).join(', ')} bound from the host; a sandbox takes its credential from the env`,
         );
       const credentials = credentialsFor(launch);
+      try {
+        await (synced ??= syncSecrets(options.secrets, deps));
+      } catch (err) {
+        synced = undefined; // the claim after the hold syncs again
+        const until = Date.now() + HOLD_MS;
+        throw new DispatchBlocked(
+          err instanceof Error ? err.message : String(err),
+          () => Date.now() >= until,
+        );
+      }
       if (!ready.has(name))
         ready.set(
           name,

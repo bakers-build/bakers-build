@@ -40,6 +40,7 @@ let sandboxes: Set<string>;
 let failCreate: boolean;
 let failCleanup: boolean;
 let noNode: boolean;
+let failSetCustom: boolean;
 let warnings: unknown[][];
 
 beforeEach(() => {
@@ -70,6 +71,7 @@ beforeEach(() => {
   failCreate = false;
   failCleanup = false;
   noNode = false;
+  failSetCustom = false;
   warnings = [];
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -78,6 +80,9 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...opts });
   if (file === 'git') return { stdout: `${daemon}\n` };
   if (args[0] === 'ls') return { stdout: [...sandboxes].join('\n') };
+  if (args[0] === 'version') return { stdout: 'sbx version v0.51.0\n' };
+  if (failSetCustom && args[1] === 'set-custom')
+    throw new Error('sbx secret failed: experimental feature disabled');
   if (noNode && args.at(-1) === 'command -v node')
     throw new Error('sbx exec failed: exit status 1');
   if (args[0] === 'create' && failCreate)
@@ -611,4 +616,90 @@ it('does not probe a codex sandbox for node when the prompt names node', async (
   expect(
     sbx('exec').filter((c) => c.args.at(-1) === 'command -v node'),
   ).toHaveLength(0);
+});
+
+const SECRET = 'glpat-real-registry-token';
+const secrets = {
+  TOKEN: { value: SECRET, hosts: ['git.key-tec.de'] },
+};
+const record = () => join(root, 'cache', 'custom-secrets.json');
+/** No secret value in any argv, warning or the ownership record; stdin alone carries it. */
+const expectNoValue = () => {
+  expect(JSON.stringify(calls.map(({ input: _, ...c }) => c))).not.toContain(
+    SECRET,
+  );
+  expect(JSON.stringify(warnings)).not.toContain(SECRET);
+  if (existsSync(record()))
+    expect(readFileSync(record(), 'utf8')).not.toContain(SECRET);
+};
+
+it('syncs each configured secret with its value on stdin only', async () => {
+  await start(runtime({ secrets }), 'run-1');
+  const set = sbx('secret').filter((c) => c.args[1] === 'set-custom');
+  expect(set.map((c) => c.args)).toEqual([
+    [
+      'secret',
+      'set-custom',
+      '--no-input',
+      '--placeholder',
+      'bakers-sbx-TOKEN',
+      '--env',
+      'TOKEN',
+      '--host',
+      'git.key-tec.de',
+      '--value-stdin',
+    ],
+  ]);
+  expect(set[0]?.input).toBe(SECRET);
+  expect(JSON.parse(readFileSync(record(), 'utf8'))).toEqual(['TOKEN']);
+  expectNoValue();
+});
+
+it('removes recorded secrets that are no longer configured', async () => {
+  mkdirSync(join(root, 'cache'), { recursive: true });
+  writeFileSync(record(), JSON.stringify(['OLD', 'TOKEN']));
+  await start(runtime({ secrets }), 'run-1');
+  const rm = sbx('secret').filter((c) => c.args[1] === 'rm');
+  expect(rm.map((c) => c.args)).toContainEqual([
+    'secret',
+    'rm',
+    '--placeholder',
+    'bakers-sbx-OLD',
+    '--force',
+  ]);
+  expect(JSON.parse(readFileSync(record(), 'utf8'))).toEqual(['TOKEN']);
+});
+
+it('leaves secrets it did not create alone', async () => {
+  await start(runtime(), 'run-1');
+  expect(
+    sbx('secret').filter((c) => ['rm', 'set-custom'].includes(c.args[1] as string)),
+  ).toEqual([]);
+});
+
+it('holds dispatch when set-custom fails, naming the command and sbx version', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    failSetCustom = true;
+    const rt = runtime({ secrets });
+    const err = await start(rt, 'run-1').catch((e: unknown) => e);
+    expect(isDispatchBlocked(err)).toBe(true);
+    const message = (err as Error).message;
+    expect(message).toContain('sbx secret set-custom');
+    expect(message).toContain('experimental feature disabled');
+    expect(message).toContain('sbx version v0.51.0');
+    expect(message).not.toContain(SECRET);
+    expect(sbx('create')).toHaveLength(0);
+    if (!isDispatchBlocked(err)) return;
+    expect(await err.recheck()).toBe(false);
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    expect(await err.recheck()).toBe(true);
+    // The next claim syncs again instead of repeating the old failure.
+    failSetCustom = false;
+    await start(rt, 'run-2');
+    expect(sbx('create')).toHaveLength(1);
+    expectNoValue();
+  } finally {
+    vi.useRealTimers();
+  }
 });
