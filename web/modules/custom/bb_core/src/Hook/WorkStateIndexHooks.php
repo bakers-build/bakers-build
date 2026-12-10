@@ -18,8 +18,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * Keeps the indexed work_state and attention current.
  *
  * The work_state depends on the ticket's blockers and runs, the attention on
- * its runs and plan comments; Search API does not see either as dependencies
- * of the ticket, so the affected tickets are queued for re-indexing by hand.
+ * its runs, plan comments and review states; Search API does not see either
+ * as dependencies of the ticket, so the affected tickets are queued for
+ * re-indexing by hand.
  * Without Search API there is nothing to keep.
  */
 final class WorkStateIndexHooks {
@@ -64,6 +65,21 @@ final class WorkStateIndexHooks {
   }
 
   /**
+   * Implements hook_ENTITY_TYPE_update() for bb_comment.
+   *
+   * Only a review that changes state can change the attention.
+   */
+  #[Hook('bb_comment_update')]
+  public function commentUpdate(EntityInterface $comment): void {
+    $original = $comment instanceof ContentEntityInterface ? $comment->getOriginal() : NULL;
+    if ($original instanceof ContentEntityInterface
+      && $comment->hasField('review_state')
+      && !$comment->get('review_state')->equals($original->get('review_state'))) {
+      $this->trackCommentTicket($comment);
+    }
+  }
+
+  /**
    * Implements hook_ENTITY_TYPE_delete() for bb_comment.
    */
   #[Hook('bb_comment_delete')]
@@ -72,7 +88,7 @@ final class WorkStateIndexHooks {
   }
 
   /**
-   * Re-indexes the comment's ticket, whose plan comments may have changed.
+   * Re-indexes the comment's ticket, whose plans or reviews may have changed.
    */
   private function trackCommentTicket(EntityInterface $comment): void {
     if ($comment instanceof ContentEntityInterface && !$comment->get('ticket_id')->isEmpty()) {

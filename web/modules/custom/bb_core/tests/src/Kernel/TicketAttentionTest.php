@@ -13,8 +13,8 @@ use PHPUnit\Framework\Attributes\Group;
  * A ticket's attention says why it needs a person, or nothing.
  *
  * Rule order: closed gives nothing, then frozen with label Question, then a
- * plan ready to read (state plan, a plan comment, no claimed or running run),
- * then review.
+ * submitted review awaiting a decision, then a plan ready to read (state plan,
+ * a plan comment, no claimed or running run), then review.
  */
 #[Group('bb_core')]
 final class TicketAttentionTest extends ClaimKernelTestBase {
@@ -150,6 +150,88 @@ final class TicketAttentionTest extends ClaimKernelTestBase {
    */
   public function testWorkingNeedsNobody(): void {
     self::assertSame('', $this->attention($this->seedAssignedTicket('working')));
+  }
+
+  /**
+   * A submitted review waits for the assignee, in any state.
+   */
+  public function testSubmittedReviewNeedsAssignee(): void {
+    $ticket = $this->seedAssignedTicket('working');
+    $this->seedReview($ticket);
+    self::assertSame('review_submitted', $this->attention($ticket));
+  }
+
+  /**
+   * An accepted or rejected review needs nobody any more.
+   */
+  #[DataProvider('reviewDecisions')]
+  public function testDecidedReviewNeedsNobody(string $transition): void {
+    $ticket = $this->seedAssignedTicket('working');
+    $review = $this->seedReview($ticket);
+    $this->applyReviewTransition($review, $transition);
+    $review->save();
+    self::assertSame('', $this->attention($ticket));
+  }
+
+  /**
+   * Transitions that decide a submitted review.
+   *
+   * @return array<string, array{string}>
+   *   One transition per case.
+   */
+  public static function reviewDecisions(): array {
+    return ['accept' => ['accept'], 'reject' => ['reject']];
+  }
+
+  /**
+   * A draft review is not submitted yet.
+   */
+  public function testDraftReviewNeedsNobody(): void {
+    $ticket = $this->seedAssignedTicket('working');
+    $this->seedReview($ticket, FALSE);
+    self::assertSame('', $this->attention($ticket));
+  }
+
+  /**
+   * A question wins over a submitted review.
+   */
+  public function testQuestionWinsOverSubmittedReview(): void {
+    $ticket = $this->seedAssignedTicket('working');
+    $this->seedReview($ticket);
+    $this->label($ticket, 'Question');
+    $ticket->setFrozen(TRUE)->save();
+    self::assertSame('question', $this->attention($ticket));
+  }
+
+  /**
+   * A submitted review wins over a ready plan and over review.
+   */
+  #[DataProvider('statesBelowSubmittedReview')]
+  public function testSubmittedReviewWinsOverPlanReadyAndReview(string $state): void {
+    $ticket = $this->seedAssignedTicket($state);
+    $this->comment($ticket, 'plan');
+    $this->seedReview($ticket);
+    self::assertSame('review_submitted', $this->attention($ticket));
+  }
+
+  /**
+   * States whose own attention a submitted review outranks.
+   *
+   * @return array<string, array{string}>
+   *   One ticket state per case.
+   */
+  public static function statesBelowSubmittedReview(): array {
+    return ['plan' => ['plan'], 'review' => ['review']];
+  }
+
+  /**
+   * A closed ticket with a submitted review needs nobody.
+   */
+  public function testClosedWithSubmittedReviewNeedsNobody(): void {
+    $ticket = $this->seedAssignedTicket('working');
+    $this->seedReview($ticket);
+    $ticket->set('closed', TRUE)->save();
+    self::assertSame('', $this->attention($ticket));
   }
 
   /**
