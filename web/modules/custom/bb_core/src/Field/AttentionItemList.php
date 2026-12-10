@@ -9,7 +9,9 @@ use Drupal\Core\TypedData\ComputedItemListTrait;
 use Drupal\bb_core\Entity\BbTicketInterface;
 
 /**
- * Computes why a ticket needs a person: question, plan_ready, review or ''.
+ * Computes why a ticket needs a person.
+ *
+ * One of question, review_submitted, plan_ready, review or ''.
  */
 final class AttentionItemList extends FieldItemList {
 
@@ -35,9 +37,13 @@ final class AttentionItemList extends FieldItemList {
   }
 
   /**
-   * Rule order: closed, frozen with Question, a plan to read, review.
+   * Why the ticket needs a person, by the first rule that holds.
    *
-   * The comment and run lookups only run for a ticket in plan.
+   * Rule order: closed, frozen with Question, a submitted review awaiting a
+   * decision, a plan to read, review.
+   *
+   * The review lookup runs for every open ticket, the plan and run lookups
+   * only for a ticket in plan.
    */
   private function attention(BbTicketInterface $ticket): string {
     if ($ticket->get('closed')->value) {
@@ -45,6 +51,9 @@ final class AttentionItemList extends FieldItemList {
     }
     if ($ticket->isFrozen() && $this->hasQuestionLabel($ticket)) {
       return 'question';
+    }
+    if ($this->hasSubmittedReview($ticket)) {
+      return 'review_submitted';
     }
     $state = $ticket->get('state')->value;
     if ($state === 'plan' && $this->hasPlanAndNoOpenRun($ticket)) {
@@ -63,6 +72,19 @@ final class AttentionItemList extends FieldItemList {
       }
     }
     return FALSE;
+  }
+
+  /**
+   * Whether a review is submitted and not yet accepted or rejected.
+   */
+  private function hasSubmittedReview(BbTicketInterface $ticket): bool {
+    return !$ticket->isNew() && (bool) \Drupal::entityTypeManager()->getStorage('bb_comment')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('ticket_id', $ticket->id())
+      ->condition('bundle', 'review')
+      ->condition('review_state', 'submitted')
+      ->count()
+      ->execute();
   }
 
   /**

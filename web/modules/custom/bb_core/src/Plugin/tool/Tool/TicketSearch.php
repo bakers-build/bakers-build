@@ -33,7 +33,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'bakers_ticket_search',
   label: new TranslatableMarkup('Search tickets'),
-  description: new TranslatableMarkup('Finds up to 50 readable tickets whose title or description contains the query, or whose branch is exactly branch_name, newest first, optionally within one project. Each row names its branch, base branch and parent. Or, instead of query and branch_name (never together), filters and facets: filters narrow the rows (all must hold) and facets count the matching tickets per value, as the ticket list does, in all readable projects unless project is given; the response then adds total and facets. Needs me: filters {attention: [review, plan_ready, question], conductor_owner: [your user UUID from bakers_user_read], closed: false}, facets [project, attention]. My reviews: filters {reviewer: [your user UUID], closed: false}.'),
+  description: new TranslatableMarkup('Finds up to 50 readable tickets whose title or description contains the query, or whose branch is exactly branch_name, newest first, optionally within one project. Each row names its branch, base branch and parent. Or, instead of query and branch_name (never together), filters and facets: filters narrow the rows (all must hold) and facets count the matching tickets per value, as the ticket list does, in all readable projects unless project is given; the response then adds total and facets. Needs me: filters {attention: [review_submitted, review, plan_ready, question], conductor_owner: [your user UUID from bakers_user_read], closed: false}, facets [project, attention]. My reviews: filters {reviewer: [your user UUID], closed: false}.'),
   operation: ToolOperation::Read,
   permission: 'view bb_ticket',
   input_definitions: [
@@ -57,7 +57,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
     'filters' => new MapInputDefinition(
       label: new TranslatableMarkup('Filters'),
-      description: new TranslatableMarkup('Narrow the rows and counts; every given key must hold, any value within a key matches. Keys, each a list: assignee (user UUIDs, or none for tickets without an assignee), owner, conductor_owner, reviewer (user UUIDs); group, project, team, template, label, conductor (UUIDs); state, workflow (ids); priority (1, 2, 3); parent (ticket identifiers); attention (review, plan_ready, question). Booleans: closed, frozen. A null value counts as absent. Not with query or branch_name. An empty list, an unknown value or a UUID that does not exist is refused.'),
+      description: new TranslatableMarkup('Narrow the rows and counts; every given key must hold, any value within a key matches. Keys, each a list: assignee (user UUIDs, or none for tickets without an assignee), owner, conductor_owner, reviewer (user UUIDs); group, project, team, template, label, conductor (UUIDs); state, workflow (ids); priority (1, 2, 3); parent (ticket identifiers); attention (review_submitted, review, plan_ready, question). Booleans: closed, frozen. A null value counts as absent. Not with query or branch_name. An empty list, an unknown value or a UUID that does not exist is refused.'),
       required: FALSE,
       property_definitions: [
         'conductor' => new ListInputDefinition(
@@ -202,12 +202,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         ),
         'attention' => new ListInputDefinition(
           label: new TranslatableMarkup('Attention'),
-          description: new TranslatableMarkup('Why a ticket needs a person: review (in review), plan_ready (in plan with a plan comment and no claimed or running run), question (frozen with the label Question); any matches. A closed ticket has none.'),
+          description: new TranslatableMarkup('Why a ticket needs a person: review_submitted (a submitted review awaits accept or reject), review (in review), plan_ready (in plan with a plan comment and no claimed or running run), question (frozen with the label Question); any matches. A closed ticket has none.'),
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',
             label: new TranslatableMarkup('Attention value'),
-            description: new TranslatableMarkup('review, plan_ready or question.'),
+            description: new TranslatableMarkup('review_submitted, review, plan_ready or question.'),
           ),
         ),
         'closed' => new InputDefinition(

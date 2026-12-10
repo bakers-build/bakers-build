@@ -16,11 +16,11 @@ The filter keys and facet names are those of the ticket list, plus the runner, i
 | `state`, `workflow` | ids, e.g. `["plan", "review"]`, `["bb_work"]` | tickets in any of them |
 | `priority` | `1` (High), `2` (Medium), `3` (Low) | tickets with that priority |
 | `parent` | ticket identifiers, e.g. `["SHOP-12"]` | children of any of them |
-| `attention` | any of `review`, `plan_ready`, `question` | tickets that need a person for that reason |
+| `attention` | any of `review_submitted`, `review`, `plan_ready`, `question` | tickets that need a person for that reason |
 
 Two more filters take `true` or `false`: `closed` and `frozen`. Every given filter must hold. A `null` value counts as absent. An empty list, an unknown id or a UUID that does not exist is refused, never answered unfiltered; a `label` must be a label term.
 
-A ticket's `attention` is one value, checked in this order: a closed ticket has none; `question` when it is frozen with the label Question (any letter case); `plan_ready` in state plan with a `plan` comment and no claimed or running run; `review` in state review; otherwise none.
+A ticket's `attention` is one value, checked in this order: a closed ticket has none; `question` when it is frozen with the label Question (any letter case); `review_submitted` when a review is submitted and not yet accepted or rejected; `plan_ready` in state plan with a `plan` comment and no claimed or running run; `review` in state review; otherwise none.
 
 With `filters` or `facets` the response adds `total`, the count of all matching tickets, not capped at the 50 rows. `facets` lists any of the names above, and the response adds `facets`: per name, buckets `{value, label, count}`, most tickets first, then by label. `value` has the form the filter takes, so a bucket can be passed back as a filter; `label` is the name, title or option label the ticket list shows. A `conductor` bucket adds `owner` and `machine`, each `{uuid, name}` or `null`. A ticket without a value (no parent, runner, reviewer or attention) forms no bucket, except for `assignee`: its bucket `none`, labelled Unassigned, counts the tickets without an assignee; a ticket with two labels counts once in each.
 
@@ -28,7 +28,7 @@ With `filters` or `facets` the response adds `total`, the count of all matching 
 
 ```json
 {
-  "filters": {"attention": ["review", "plan_ready", "question"], "conductor_owner": ["<your user uuid>"], "closed": false},
+  "filters": {"attention": ["review_submitted", "review", "plan_ready", "question"], "conductor_owner": ["<your user uuid>"], "closed": false},
   "facets": ["project", "attention"]
 }
 ```

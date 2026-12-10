@@ -18,8 +18,9 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 /**
  * A reviewer submitted their review (draft to submitted).
  *
- * The row is addressed to the requester: the actor of the newest
- * review_requested row that named this reviewer, else the ticket's assignee.
+ * The row is addressed to the requester, the actor of the newest
+ * review_requested row that named this reviewer, and to the ticket's
+ * assignee: each once, never the reviewer.
  */
 #[BbActivityKind(
   id: ReviewCompleted::ID,
@@ -32,7 +33,7 @@ use Drupal\bb_core\Entity\BbTicketInterface;
   ],
   mail: TRUE,
   mail_label: new TranslatableMarkup('Review completed'),
-  mail_description: new TranslatableMarkup('A review you asked for is submitted.'),
+  mail_description: new TranslatableMarkup('A review you asked for, or on your ticket, is submitted.'),
 )]
 final class ReviewCompleted extends ActivityKindBase {
 
@@ -55,10 +56,11 @@ final class ReviewCompleted extends ActivityKindBase {
     if (!$ticket instanceof BbTicketInterface) {
       return NULL;
     }
-    $requester = $this->requester($ticket, $review);
+    $reviewer = (int) $review->getOwnerId();
+    $accounts = array_unique([$this->requester($ticket, $reviewer), (int) $ticket->get('assignee_user_id')->target_id]);
     return $this->save($ticket, [
       'comment_id' => $review->id(),
-      'accounts' => $requester > 0 ? [$requester] : [],
+      'accounts' => array_values(array_filter($accounts, static fn (int $uid): bool => $uid > 0 && $uid !== $reviewer)),
     ]);
   }
 
@@ -78,20 +80,19 @@ final class ReviewCompleted extends ActivityKindBase {
   /**
    * Who asked this reviewer for the review; 0 when nobody can be named.
    */
-  private function requester(BbTicketInterface $ticket, BbCommentInterface $review): int {
+  private function requester(BbTicketInterface $ticket, int $reviewer): int {
     $storage = $this->entityTypeManager->getStorage('bb_activity');
     $ids = $storage->getQuery()
       ->accessCheck(FALSE)
       ->condition('ticket_id', $ticket->id())
       ->condition('kind', ReviewRequested::ID)
-      ->condition('accounts', (int) $review->getOwnerId())
+      ->condition('accounts', $reviewer)
       ->sort('created', 'DESC')
       ->sort('id', 'DESC')
       ->range(0, 1)
       ->execute();
     $row = $ids === [] ? NULL : $storage->load(reset($ids));
-    $actor = $row instanceof BbActivity ? (int) $row->get('actor')->target_id : 0;
-    return $actor > 0 ? $actor : (int) $ticket->get('assignee_user_id')->target_id;
+    return $row instanceof BbActivity ? (int) $row->get('actor')->target_id : 0;
   }
 
 }
