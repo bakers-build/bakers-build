@@ -32,6 +32,7 @@ import {
   slotKeys,
   slotOptions,
   stemForConfigFile,
+  type TestAccount,
 } from '@bakers-build/core';
 import { readBbProjectSelection } from './cli/project-context.js';
 import {
@@ -44,7 +45,12 @@ import { validateMarketplaces } from './plugins/agent-home.js';
 import { commandRunner } from './plugins/commands.js';
 import type { HookListener, HookName } from './plugins/executor.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
-import { linksInbox, linkTools, resolveLinkWith } from './plugins/links.js';
+import {
+  linksInbox,
+  linkTools,
+  resolveLinkWith,
+  testAccountsInbox,
+} from './plugins/links.js';
 import { type LoadedInbox, loadInbox } from './plugins/message.js';
 import type {
   AgentCandidate,
@@ -327,6 +333,7 @@ type RawConfig = {
   capture_logs?: boolean;
   marketplaces?: unknown;
   hooks?: ConductorFileConfig['hooks'];
+  test_accounts?: Record<string, TestAccount>;
 };
 
 const HOOK_SLOTS: HookName[] = [
@@ -880,7 +887,12 @@ async function loadEngineConfig(
       commands,
       config.hooks?.provision_exec ? { exec: config.hooks.provision_exec } : {},
     ),
-    ...linkTools(config.hooks?.links ?? {}, resolveLink, commands),
+    ...linkTools(
+      config.hooks?.links ?? {},
+      resolveLink,
+      commands,
+      config.test_accounts,
+    ),
   ];
   let agentCatalog: AgentCatalog | undefined;
   const tools =
@@ -910,7 +922,24 @@ async function loadEngineConfig(
     Object.keys(links).length
       ? [
           ...discovered.addonInbox,
-          linksInbox(links, resolveCliVersion(), resolveLink, commands),
+          linksInbox(
+            links,
+            resolveCliVersion(),
+            resolveLink,
+            commands,
+            config.test_accounts,
+          ),
+          ...(Object.keys(config.test_accounts ?? {}).length
+            ? [
+                testAccountsInbox(
+                  config.test_accounts ?? {},
+                  links,
+                  resolveCliVersion(),
+                  resolveLink,
+                  commands,
+                ),
+              ]
+            : []),
         ]
       : discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),

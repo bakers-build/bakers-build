@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { type ParsedKey, parseKeypress } from '@opentui/core';
 import { createTestRenderer } from '@opentui/core/testing';
-import { keyEventToKeys } from '../src/Kernel/key-input.js';
+import { keyEventToKeys, pasteLine } from '../src/Kernel/key-input.js';
 
 /**
  * BB-326 — the cockpit's key vocabulary is OpenTUI's PARSED one, not the bytes.
@@ -330,4 +330,23 @@ describe('keyEventToKeys through a real renderer', () => {
       renderer.destroy();
     });
   }
+});
+
+/**
+ * BAKERS-547 — a bracketed paste is TEXT for one line (the `/` search), never
+ * keys: line breaks and tabs become one space, colour codes and other control
+ * characters vanish, the ends are trimmed.
+ */
+describe('pasteLine', () => {
+  const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+  test.each([
+    [' BAKERS-523\r\n\x1b[31mx\x1b[0m', 'BAKERS-523 x'],
+    ['a\tb', 'a b'],
+    ['a\rb\nc', 'a b c'],
+    ['a\x00b\x7fc\x07', 'abc'],
+    ['\r\n\t ', ''],
+  ])('%j becomes %j', (pasted, line) => {
+    expect(pasteLine(bytes(pasted))).toBe(line);
+  });
 });
