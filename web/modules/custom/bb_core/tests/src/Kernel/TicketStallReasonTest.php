@@ -6,7 +6,10 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\Core\Cache\CacheableDependencyInterface;
+use Drupal\Core\Cache\Cache;
+use Drupal\jsonapi\JsonApiResource\ResourceObject;
+use Drupal\jsonapi\Normalizer\Value\CacheableNormalization;
+use Drupal\jsonapi\ResourceType\ResourceType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -20,6 +23,17 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[Group('bb_core')]
 final class TicketStallReasonTest extends ClaimKernelTestBase {
+
+  /**
+   * {@inheritdoc}
+   *
+   * @var array<string>
+   */
+  protected static $modules = [
+    'system', 'user', 'options', 'entity', 'state_machine',
+    'field', 'og', 'file', 'image',
+    'link', 'text', 'serialization', 'jsonapi', 'bb_core',
+  ];
 
   /**
    * The resolver under test.
@@ -101,13 +115,22 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
   /**
    * The next attempt ends with time alone, so JSON:API must not cache it.
    */
-  public function testRetryAtIsNeverCached(): void {
+  public function testJsonApiDoesNotCacheTheNextAttempt(): void {
     $ticket = $this->seedAssignedTicket('plan');
     $this->tripTheBreaker($ticket, 1);
-    $retry_at = $this->reloadTicket($ticket)->get('retry_at');
-    // A cacheable response must not outlive the wait it names.
-    self::assertInstanceOf(CacheableDependencyInterface::class, $retry_at);
-    self::assertSame(0, $retry_at->getCacheMaxAge());
+    $normalization = $this->normalizeForJsonApi($this->reloadTicket($ticket));
+    $retry_at = $normalization->getNormalization()['attributes']['retry_at'] ?? NULL;
+    self::assertIsString($retry_at);
+    self::assertNotFalse(\DateTimeImmutable::createFromFormat(\DateTimeInterface::RFC3339, $retry_at));
+    self::assertSame(0, $normalization->getCacheMaxAge());
+  }
+
+  /**
+   * A ticket without a pending wait keeps its JSON:API normalization cacheable.
+   */
+  public function testJsonApiCachesHealthyTicket(): void {
+    $ticket = $this->seedAssignedTicket('plan');
+    self::assertSame(Cache::PERMANENT, $this->normalizeForJsonApi($ticket)->getCacheMaxAge());
   }
 
   /**
@@ -357,6 +380,21 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
     $ticket->set('blocked_by', [$blocker->id()]);
     $ticket->save();
     return $ticket;
+  }
+
+  /**
+   * Normalizes a ticket as the JSON:API resource response does.
+   */
+  private function normalizeForJsonApi(BbTicketInterface $ticket): CacheableNormalization {
+    $resource_type = $this->container->get('jsonapi.resource_type.repository')->get('bb_ticket', 'bb_ticket');
+    self::assertInstanceOf(ResourceType::class, $resource_type);
+    $normalization = $this->container->get('jsonapi.serializer')->normalize(
+      ResourceObject::createFromEntity($resource_type, $ticket),
+      'api_json',
+      ['account' => $this->container->get('current_user')],
+    );
+    self::assertInstanceOf(CacheableNormalization::class, $normalization);
+    return $normalization;
   }
 
   /**
