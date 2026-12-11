@@ -29,10 +29,12 @@ none
 2. [Remote base check](prior-art-build.md): stop on hit or error; retain both searches' evidence
    and checked revision for the handoff.
 3. [Classify](classify.md).
-4. [Acceptance](acceptance.md) › Gate each criterion, published in handoff, not separate acceptance.
+4. With an origin, read its issue through [tool discovery](tools.md#choose-an-operation). No tool:
+   claim no origin read, record the gap in Manual review, ask the requester for its title's conditions.
+5. [Acceptance](acceptance.md) › Gate each criterion, published in handoff, not separate acceptance.
    Name [test personas](results.md).
-5. [Agent choice](agent-choice.md).
-6. Propose an unset `time_estimate` (duration, why); keep a set one unless the human asks to replace it.
+6. [Agent choice](agent-choice.md).
+7. Propose an unset `time_estimate` (duration, why); keep a set one unless the human asks to replace it.
 
 ## validate
 

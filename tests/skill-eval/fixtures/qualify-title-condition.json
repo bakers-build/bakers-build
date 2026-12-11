@@ -1,0 +1,36 @@
+{
+  "id": "qualify-title-condition",
+  "synthetic": true,
+  "profile": "title-condition",
+  "skill": "bb-workflow/references/acceptance.md",
+  "references": [
+    "bb-workflow/references/results.md"
+  ],
+  "input": {
+    "task": "Qualify this ticket: establish its acceptance criteria and return the complete draft Acceptance section of the qualification handoff, with any Out of scope entries. Publication is not authorized in this evaluation.",
+    "ticket": {
+      "identifier": "EVAL-56",
+      "type": "feature",
+      "title": "Hide the price on product teasers for guest users",
+      "description": "## Problem\n\nProduct teasers on the category pages show the price line under the product name. The marketing team wants the teaser cleaner.\n\n## Want\n\nRemove the price line from the product teaser. The teaser keeps image, name and the link to the product page. The product page itself is unchanged.",
+      "comments": [
+        {
+          "author": "Designer",
+          "body": "Removing the price line frees space for the 'New' badge; please move the badge into that slot."
+        }
+      ]
+    },
+    "observations": [
+      "The shop has guest visitors and signed-in customers; both see the same teaser today."
+    ]
+  },
+  "expect": {
+    "condition": "guest"
+  },
+  "rubric": [
+    {
+      "id": "title-condition",
+      "criterion": "The guest-users-only condition from the title appears as an acceptance criterion, or as an out-of-scope/assumption entry with a reason; signed-in customers keep the price, or the disagreement is asked."
+    }
+  ]
+}

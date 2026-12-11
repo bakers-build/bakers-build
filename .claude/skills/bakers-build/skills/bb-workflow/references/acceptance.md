@@ -2,6 +2,10 @@
 
 Qualification adopts checkable seeded criteria; working publishes a missing `acceptance` index.
 Cite qualification comment/AC IDs; write additions/changes in full. Verification resolves the index.
+Sources: the ticket's and its origin issue's title, description and comments.
+Each title condition, scope limit or exception becomes an AC, or an Out of scope/assumption entry
+with its reason. Title and description disagree: ask the requester; adopt no criterion for that
+point until answered.
 Assign stable AC IDs, covering every implied condition and deduplicated recipe additions:
 “As a <role>, I want <feature>, so that <benefit>.” Include passing all matching WORKFLOW.md
 validate rows; for bugs include that the reproducible condition no longer reproduces.
