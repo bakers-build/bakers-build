@@ -11,26 +11,32 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Run\TicketRetry;
 
 /**
- * Parks a ticket that is hot-reclaim-looping on a persistently-failing setup.
+ * Spaces out and then stops the re-claims of a ticket whose runs keep failing.
  *
- * The failed-run re-claim circuit breaker: a ticket is parked
- * when its DEFAULT_RETRY_CAP most-recent runs are all `failed` AND the newest
- * of them changed within DEFAULT_RETRY_WINDOW_SECONDS. This complements the
- * conductor terminalising a dead run to `failed` at once — without a cap a
- * `failed` run frees the ticket immediately, so a broken setup would re-claim +
- * re-fail every tick. Self-healing: once the window elapses (the newest failed
- * run ages out) or a non-failed run appears among the most recent N, the ticket
- * is claimable again — no permanent human gate. A member's Retry lifts it at
- * once: only runs changed after the request count. A ticket with fewer than
- * `cap` runs, or a mixed recent set, is never parked.
+ * The failed-run re-claim circuit breaker: the conductor terminalises a dead
+ * run to `failed` at once, which frees the ticket, so without a wait a broken
+ * setup would re-claim and re-fail every tick. After consecutive `failed` runs
+ * (newest first) the next claim waits DELAYS[count] after the newest of them;
+ * from STOP_AFTER failures the ticket stays parked. A short outage therefore
+ * heals within minutes, while a setup that keeps failing stops after three
+ * attempts until someone fixes it. A non-failed run ends the streak, and a
+ * member's Retry or Restart lifts it at once: only runs changed after a retry
+ * request count, and a cancelled run is not failed.
  *
  * Split out of TicketClaimService so the claim service stays under the phpmd
  * class-complexity budget. The thresholds are fixed constants.
  */
 final class FailedRunCircuitBreaker {
 
-  public const DEFAULT_RETRY_CAP = 3;
-  public const DEFAULT_RETRY_WINDOW_SECONDS = 7200;
+  /**
+   * The wait after the newest failure, in seconds, by consecutive failures.
+   */
+  public const DELAYS = [1 => 120, 2 => 600];
+
+  /**
+   * Consecutive failures that park the ticket until a person restarts it.
+   */
+  public const STOP_AFTER = 3;
 
   /**
    * Constructs a FailedRunCircuitBreaker.
@@ -38,7 +44,7 @@ final class FailedRunCircuitBreaker {
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager, used to query the ticket's runs.
    * @param \Drupal\Component\Datetime\TimeInterface $time
-   *   The time service, used to evaluate the retry window.
+   *   The time service, used to compare the retry instant with now.
    * @param \Drupal\bb_core\Run\TicketRetry $ticketRetry
    *   A member's retry request; only runs changed after it count.
    */
@@ -56,7 +62,7 @@ final class FailedRunCircuitBreaker {
    *   The ticket to check.
    *
    * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when the ticket's recent runs trip the breaker within the window.
+   *   Thrown while the ticket waits after repeated failed runs.
    */
   public function assertClaimable(BbTicketInterface $ticket): void {
     if ($this->isTripped($ticket)) {
@@ -68,41 +74,54 @@ final class FailedRunCircuitBreaker {
    * Whether the ticket is parked by the failed-run circuit breaker.
    */
   public function isTripped(BbTicketInterface $ticket): bool {
-    $cap = self::DEFAULT_RETRY_CAP;
-    $window = self::DEFAULT_RETRY_WINDOW_SECONDS;
+    [$failures, $newest] = $this->streak($ticket);
+    return $failures >= self::STOP_AFTER
+      || ($failures > 0 && $newest + self::DELAYS[$failures] > $this->time->getRequestTime());
+  }
+
+  /**
+   * When a ticket waiting after one or two failed runs may be claimed again.
+   *
+   * @return int|null
+   *   The instant the wait ends, possibly past; NULL without failures or once
+   *   the ticket is stopped.
+   */
+  public function retryAt(BbTicketInterface $ticket): ?int {
+    [$failures, $newest] = $this->streak($ticket);
+    return isset(self::DELAYS[$failures]) ? $newest + self::DELAYS[$failures] : NULL;
+  }
+
+  /**
+   * The ticket's consecutive failed runs, newest first, and the newest change.
+   *
+   * @return array{int, int}
+   *   The count, capped at STOP_AFTER, and the newest failure's `changed`.
+   */
+  private function streak(BbTicketInterface $ticket): array {
     $storage = $this->entityTypeManager->getStorage('bb_run');
-    // The `cap` most-recent runs of this ticket, newest first.
     $query = $storage->getQuery()
       ->accessCheck(FALSE)
       ->condition('ticket_id', $ticket->id())
       ->sort('changed', 'DESC')
       ->sort('id', 'DESC')
-      ->range(0, $cap);
+      ->range(0, self::STOP_AFTER);
     // A retry request wipes the slate: earlier failures no longer count.
     $requested_at = $this->ticketRetry->requestedAt($ticket);
     if ($requested_at !== NULL) {
       $query->condition('changed', $requested_at, '>');
     }
-    $ids = $query->execute();
-    // Fewer than `cap` runs so far → not enough failures to trip the breaker.
-    if (count($ids) < $cap) {
-      return FALSE;
-    }
-    $newest_changed = 0;
-    foreach ($storage->loadMultiple($ids) as $run) {
-      // A non-failed run among the most recent `cap` → the ticket has made
-      // progress, so it stays claimable.
+    $failures = 0;
+    $newest = 0;
+    // loadMultiple() keeps the query's order.
+    foreach ($storage->loadMultiple($query->execute()) as $run) {
+      // A non-failed run ends the streak: the ticket made progress since.
       if (!$run instanceof BbRunInterface || $run->getRunState() !== 'failed') {
-        return FALSE;
+        break;
       }
-      $changed = (int) $run->get('changed')->value;
-      if ($changed > $newest_changed) {
-        $newest_changed = $changed;
-      }
+      $failures++;
+      $newest = max($newest, (int) $run->get('changed')->value);
     }
-    // All `cap` most-recent runs failed: park only while the newest is still
-    // inside the retry window; past it the ticket self-heals.
-    return $newest_changed > $this->time->getRequestTime() - $window;
+    return [$failures, $newest];
   }
 
 }

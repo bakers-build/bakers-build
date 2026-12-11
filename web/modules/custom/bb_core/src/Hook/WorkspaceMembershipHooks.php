@@ -8,6 +8,7 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityLastInstalledSchemaRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\bb_core\Access\BbRankCapabilityInterface;
 use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
@@ -37,6 +38,8 @@ final class WorkspaceMembershipHooks {
     private readonly LoggerInterface $logger,
     #[Autowire(service: 'bb_core.workspace_read_scope')]
     private readonly BbWorkspaceReadScopeInterface $readScope,
+    #[Autowire(service: 'bb_core.rank_capability')]
+    private readonly BbRankCapabilityInterface $rankCapability,
     #[Autowire(service: 'typed_data_manager')]
     private readonly TypedDataManagerInterface $typedDataManager,
     #[Autowire(service: 'entity_type.manager')]
@@ -280,10 +283,11 @@ final class WorkspaceMembershipHooks {
   }
 
   /**
-   * Drops the read-scope memo of the account whose membership just changed.
+   * Drops the memos of the account whose membership just changed.
    *
    * OG's own upsert resolves the read scope before writing, so without this
-   * the rest of the request reads a stale, empty scope. Scoped to the one
+   * the rest of the request reads a stale, empty scope, and ticket health
+   * judges a conductor owner by ranks it no longer holds. Scoped to the one
    * account whose memberships changed.
    *
    * @param \Drupal\Core\Entity\EntityInterface $membership
@@ -294,6 +298,7 @@ final class WorkspaceMembershipHooks {
       return;
     }
     $this->readScope->reset((int) $membership->getOwnerId());
+    $this->rankCapability->reset((int) $membership->getOwnerId());
   }
 
   /**

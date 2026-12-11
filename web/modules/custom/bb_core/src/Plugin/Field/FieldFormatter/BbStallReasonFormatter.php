@@ -36,7 +36,7 @@ final class BbStallReasonFormatter extends FormatterBase {
     $build = [
       '#type' => 'component',
       '#component' => 'bb_theme:badge',
-      '#props' => TicketStallReason::badge($reason, $ticket->getFrozenAt()),
+      '#props' => TicketStallReason::badge($reason, TicketStallReason::stamp($ticket)),
     ];
     TicketStallReason::cacheability($ticket)->addCacheContexts(['user'])->applyTo($build);
     return [0 => $build];

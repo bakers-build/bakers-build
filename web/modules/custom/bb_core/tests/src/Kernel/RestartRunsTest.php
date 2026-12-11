@@ -88,12 +88,18 @@ final class RestartRunsTest extends ClaimKernelTestBase {
   /**
    * A ticket's own set: its active runs and a newest run that failed.
    *
-   * The failed run need not park the ticket; a frozen or closed ticket and a
-   * ticket whose newest run succeeded have none.
+   * The failed run need not park the ticket or make it wait; a frozen or
+   * closed ticket and a ticket whose newest run succeeded have none.
    */
   public function testTicketCoversActiveRunsAndNewestFailedRun(): void {
     $failed = $this->seedAssignedTicket('plan');
     $failed_run = $this->seedRun($failed, 'plan', 'failed');
+    // Past the wait after one failure, so the ticket is claimable again.
+    $this->container->get('database')->update('bb_run')
+      ->fields(['changed' => $this->container->get('datetime.time')->getRequestTime() - 3600])
+      ->condition('id', $failed_run->id())
+      ->execute();
+    $this->container->get('entity_type.manager')->getStorage('bb_run')->resetCache();
     $running = $this->seedAssignedTicket('working');
     $running_run = $this->seedRun($running, 'working', 'running');
     $recovered = $this->seedAssignedTicket('plan');

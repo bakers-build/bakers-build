@@ -64,50 +64,87 @@ final class ParentTicketScope {
    *   Ticket UUID => "IDENTIFIER Title".
    */
   private function buildOptions(BbProjectInterface $project): array {
-    $storage = $this->entityTypeManager->getStorage('bb_ticket');
-    $ids = $storage->getQuery()
-      ->accessCheck(TRUE)
-      ->condition('project_id', $project->id())
-      ->sort('identifier')
-      ->sort('id')
-      ->execute();
-    $tickets = $storage->loadMultiple($ids);
-    $parent_ids = [];
-    foreach ($tickets as $ticket) {
-      if (!$ticket instanceof BbTicketInterface || !$this->inScope($ticket, $project)) {
-        continue;
-      }
-      $parent_id = $ticket->get('parent_id')->target_id;
-      if ($parent_id) {
-        $parent_ids[(string) $parent_id] = TRUE;
+    // Only tickets a child points at can qualify, so load those and their
+    // children instead of the whole project.
+    $ids = $this->referencedParentIds($project);
+    $parents = [];
+    foreach ($this->entityTypeManager->getStorage('bb_ticket')->loadMultiple($ids) as $id => $ticket) {
+      if ($ticket instanceof BbTicketInterface && $this->inScope($ticket, $project) && $this->isOpen($ticket)) {
+        $parents[(string) $id] = $ticket;
       }
     }
+    $with_child = $this->idsWithVisibleChild(array_keys($parents), $project);
     $options = [];
     foreach ($ids as $id) {
-      $ticket = $tickets[$id] ?? NULL;
-      if (!$ticket instanceof BbTicketInterface || !$this->inScope($ticket, $project)) {
-        continue;
+      $ticket = $parents[(string) $id] ?? NULL;
+      if ($ticket !== NULL && isset($with_child[(string) $id])) {
+        $options[(string) $ticket->uuid()] = $ticket->getIdentifier() . ' ' . $ticket->getTitle();
       }
-      if (!$this->isEligibleParent($ticket, $parent_ids)) {
-        continue;
-      }
-      $options[(string) $ticket->uuid()] = $ticket->getIdentifier() . ' ' . $ticket->getTitle();
     }
     return $options;
   }
 
   /**
-   * Whether this ticket may appear as a parent choice.
+   * Ids of this project's tickets that some ticket here names as parent.
    *
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   Candidate parent.
-   * @param array<string, true> $parent_ids
-   *   Ids that have at least one in-scope child.
+   * @return array<int|string, int|string>
+   *   Ticket ids, sorted by identifier, then id.
    */
-  private function isEligibleParent(BbTicketInterface $ticket, array $parent_ids): bool {
-    if (!isset($parent_ids[(string) $ticket->id()])) {
-      return FALSE;
+  private function referencedParentIds(BbProjectInterface $project): array {
+    $storage = $this->entityTypeManager->getStorage('bb_ticket');
+    $rows = $storage->getAggregateQuery()
+      ->accessCheck(TRUE)
+      ->condition('project_id', $project->id())
+      ->exists('parent_id')
+      ->groupBy('parent_id')
+      ->execute();
+    $referenced = array_column($rows, 'parent_id');
+    if ($referenced === []) {
+      return [];
     }
+    return $storage->getQuery()
+      ->accessCheck(TRUE)
+      ->condition('project_id', $project->id())
+      ->condition('id', $referenced, 'IN')
+      ->sort('identifier')
+      ->sort('id')
+      ->execute();
+  }
+
+  /**
+   * Which of these parents have a child the reader may see in scope.
+   *
+   * @param list<string> $parent_ids
+   *   Candidate parent ids.
+   * @param \Drupal\bb_core\Entity\BbProjectInterface $project
+   *   The board's project.
+   *
+   * @return array<string, true>
+   *   Parent ids with at least one in-scope child.
+   */
+  private function idsWithVisibleChild(array $parent_ids, BbProjectInterface $project): array {
+    if ($parent_ids === []) {
+      return [];
+    }
+    $storage = $this->entityTypeManager->getStorage('bb_ticket');
+    $child_ids = $storage->getQuery()
+      ->accessCheck(TRUE)
+      ->condition('project_id', $project->id())
+      ->condition('parent_id', $parent_ids, 'IN')
+      ->execute();
+    $with_child = [];
+    foreach ($storage->loadMultiple($child_ids) as $child) {
+      if ($child instanceof BbTicketInterface && $this->inScope($child, $project)) {
+        $with_child[(string) $child->get('parent_id')->target_id] = TRUE;
+      }
+    }
+    return $with_child;
+  }
+
+  /**
+   * Whether this ticket is open and not in a terminal state.
+   */
+  private function isOpen(BbTicketInterface $ticket): bool {
     if ($ticket->get('closed')->value) {
       return FALSE;
     }
