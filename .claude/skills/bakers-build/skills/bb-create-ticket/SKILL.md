@@ -14,7 +14,9 @@ the rest. The host may add a conversation link, a conductor and the wish to spec
    stops for a decision. Use the verbatim title, the Markdown description and the intake's recipe,
    type and parent; a requested priority goes in the `priority` field (1 High, 2 Medium, 3 Low)
    and the source issue URL the intake names in `origin`; read it back; add the conversation link.
-   An existing ticket is read, never replaced.
+   An existing ticket is read, never replaced. From an origin issue, compare its title with its
+   description and comments; write each condition, scope limit or exception only the title holds
+   into the description.
 2. **Specify** it based on your user, when the profile or the request says so, as
    [specify](../bb-workflow/references/specify.md) does.
 3. **Otherwise qualify** it based on the intake, its confirmation the approval: publish the

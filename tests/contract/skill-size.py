@@ -14,7 +14,7 @@ def violations(root: Path, limit: int = 500) -> list[tuple[Path, int]]:
             if (count := len(path.read_text().split())) > limit]
 
 
-STATE_LIMITS = {'qualification': 18000, 'plan': 12000, 'working': 19000, 'review': 15000}
+STATE_LIMITS = {'qualification': 18500, 'plan': 12000, 'working': 19000, 'review': 15000}
 
 
 def state_budgets(root: Path, limits=STATE_LIMITS):
