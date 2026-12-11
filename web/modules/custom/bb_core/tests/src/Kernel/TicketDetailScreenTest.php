@@ -1193,31 +1193,15 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The links are one Links group after a rule, between rows and Relations.
+   * The inspector has no Links group: links sit under the title instead.
    */
-  public function testTheLinksFollowTheProperties(): void {
+  public function testInspectorHasNoLinksGroup(): void {
     $this->giveTheTicketItsLinks();
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
-    self::assertSame(['properties', 'links', 'relations'], Element::children($form['inspector']));
-    self::assertTrue($form['inspector']['links']['#props']['rule']);
-    $links = $form['inspector']['links']['#slots']['content'];
-    self::assertSame('bb_theme:link-group', $links['#component']);
-    self::assertSame('Links', $links['#props']['label']);
-    self::assertCount(7, $links['#props']['links']);
+    self::assertSame(['properties', 'relations'], Element::children($form['inspector']));
     self::assertTrue($form['inspector']['relations']['#slots']['content']['#props']['open'], 'Relations is open.');
-  }
-
-  /**
-   * A ticket with no links renders no Links group at all.
-   */
-  public function testTheLinksGroupIsAbsentWithoutLinks(): void {
-    $this->container->get('theme_installer')->install(['bb_theme']);
-    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
-
-    self::assertArrayNotHasKey('links', $form['inspector']);
-    self::assertStringNotContainsString('bb_theme:link-group', $this->renderScreen());
   }
 
   /**

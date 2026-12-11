@@ -18,7 +18,6 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Plugin\Field\FieldWidget\DurationWidget;
 use Drupal\bb_core\Plugin\Field\FieldWidget\PickerWidgetInterface;
 use Drupal\bb_core\Ticket\TicketInspectorRows;
-use Drupal\bb_core\Ticket\TicketLinkGroups;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -230,10 +229,6 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    */
   private function withLinks(array $blocks, array $rows, BbTicketInterface $ticket): array {
     $ordered = array_diff_key($blocks, ['relations' => TRUE]);
-    $links = TicketLinkGroups::build($ticket->get('links')->access('view') ? $ticket->get('links')->getValue() : []);
-    if ($links !== []) {
-      $ordered['links'] = self::ruled($links[0]);
-    }
     if (isset($blocks['relations'])) {
       $blocks['relations']['#slots']['content'][] = [
         '#type' => 'view',
