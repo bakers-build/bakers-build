@@ -49,9 +49,10 @@ export interface PortsToolDeps {
     zone: string,
   ): Promise<ClaimedDiscovery>;
   readRecords(worktree: string): Promise<readonly TunnelDesiredRecord[]>;
-  bringUp(rule: TunnelRule, ctx: OperationContext): Promise<
-    OpResult & { readonly url?: string | undefined }
-  >;
+  bringUp(
+    rule: TunnelRule,
+    ctx: OperationContext,
+  ): Promise<OpResult & { readonly url?: string | undefined }>;
   takeDown(
     worktree: string,
     key: string | undefined,

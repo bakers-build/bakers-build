@@ -100,7 +100,10 @@ describe('ports tools', () => {
   });
 
   it('ports_up without a service answers one named link per shared service', async () => {
-    const { tools } = fixture([service({ key: 'web' }), service({ key: 'mail' })]);
+    const { tools } = fixture([
+      service({ key: 'web' }),
+      service({ key: 'mail' }),
+    ]);
     const result = await tools.ports_up!(request({}, 'BB-7'));
     expect(result.text).toBe(
       '- [web](https://bb-7-web.example.test)\n- [mail](https://bb-7-mail.example.test)',
