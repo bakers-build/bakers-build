@@ -179,8 +179,9 @@ props:
       description: >-
         One 36 px line for the project Overview: a 24 px avatar and who, what,
         ticket, title and detail, and when in fixed columns; no tag, no role
-        badge, no rich body. Only the project Overview passes it; every other
-        activity feed keeps the full entry.
+        badge, no rich body. The project Overview and the ticket's Activity
+        tab (with the `dot` marker) pass it; every other activity feed keeps
+        the full entry.
     marker:
       type: string
       title: Marker
