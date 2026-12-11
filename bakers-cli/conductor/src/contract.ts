@@ -67,11 +67,6 @@ export {
 } from './plugins/agent-home.js';
 export type { CommandRunOptions, EnvCommand } from './plugins/commands.js';
 export type {
-  ExposePort,
-  ExposePortContext,
-  UnexposePort,
-} from './plugins/expose.js';
-export type {
   BbExecutor,
   ConductorStartContext,
   ExecutorCapabilities,
@@ -87,6 +82,11 @@ export type {
   SpawnRunInput,
   WorktreeTeardown,
 } from './plugins/executor.js';
+export type {
+  ExposePort,
+  ExposePortContext,
+  UnexposePort,
+} from './plugins/expose.js';
 export type {
   DiscoveredInbox,
   InboxBinding,

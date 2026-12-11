@@ -21,6 +21,7 @@ import {
   commandRunner,
   type ShellResult,
 } from './commands.js';
+import type { ExposePort, UnexposePort } from './expose.js';
 import type { Ticket } from './remote.js';
 
 export type AgentCatalog = Pick<
@@ -56,6 +57,12 @@ export interface ToolDefinition {
    * the worktree's runtime places. Absent: a code tool, always on the host.
    */
   kind?: 'command';
+  /**
+   * A code tool that runs commands where a worktree's environment lives: it
+   * gets `request.run` under this placement key (`runtime.placement` may move
+   * it to the host), for its bound worktree or a named one.
+   */
+  placement?: string;
   /** Absent means a parameterless tool. Unknown arguments are refused. */
   input?: ToolInput;
 }
@@ -85,8 +92,15 @@ export interface ToolRequest extends ToolBinding {
   /** Command tools only: runs `command` in `sh -c` for this worktree, where its runtime places it; `args` are `"$@"`. */
   run?(
     command: string,
-    options?: Pick<CommandRunOptions, 'args' | 'timeoutMs'>,
+    options?: Pick<CommandRunOptions, 'args' | 'timeoutMs'> & {
+      /** Placed code tools only: another worktree than the bound one. */
+      worktreePath?: string;
+    },
   ): Promise<ShellResult>;
+  /** The addons' `expose_port` listeners combined; absent keeps every target. */
+  exposePort?: ExposePort;
+  /** The addons' `unexpose_port` listeners combined. */
+  unexposePort?: UnexposePort;
 }
 
 /** Throw to report a tool error; the message reaches the caller. */
@@ -280,6 +294,7 @@ export async function loadTools(
   found: readonly DiscoveredTools[],
   host?: ToolHost,
   runner: CommandRunner = commandRunner(),
+  hooks: Pick<ToolRequest, 'exposePort' | 'unexposePort'> = {},
 ): Promise<ToolRegistry> {
   const entries = new Map<
     string,
@@ -348,6 +363,7 @@ export async function loadTools(
         logger: options.logger ?? silent,
         callTool: (next, nextArgs) =>
           registry.call(next, nextArgs, binding, { ...options, signal }),
+        ...hooks,
         // The tool name is its placement key.
         ...(entry.def.kind === 'command'
           ? {
@@ -359,7 +375,20 @@ export async function loadTools(
                   signal,
                 }),
             }
-          : {}),
+          : entry.def.placement
+            ? {
+                run: (
+                  command: string,
+                  opts: CommandRunOptions & { worktreePath?: string } = {},
+                ) =>
+                  runner.run(
+                    entry.def.placement as string,
+                    opts.worktreePath ?? binding.worktreePath,
+                    command,
+                    { args: opts.args, timeoutMs: opts.timeoutMs, signal },
+                  ),
+              }
+            : {}),
       });
     },
   };

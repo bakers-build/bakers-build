@@ -44,6 +44,7 @@ import {
 import { validateMarketplaces } from './plugins/agent-home.js';
 import { commandRunner } from './plugins/commands.js';
 import type { HookListener, HookName } from './plugins/executor.js';
+import { exposePortWith, unexposePortWith } from './plugins/expose.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
 import {
   linksInbox,
@@ -841,6 +842,10 @@ async function loadEngineConfig(
   const resolveLink = resolveLinkWith(hookListeners, () =>
     readMachineContext(undefined, { project }).then((m) => m.tunnel === true),
   );
+  const exposeHooks = {
+    exposePort: exposePortWith(hookListeners),
+    unexposePort: unexposePortWith(hookListeners),
+  };
   // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
   // Tools load first so inbox bindings can be checked against them.
   const runtimeIsolation = new Map<string, boolean>();
@@ -867,6 +872,11 @@ async function loadEngineConfig(
       Object.entries(addon.tools.tools)
         .filter(([, def]) => def.kind === 'command')
         .map(([name]) => name),
+    ),
+    ...discovered.addonTools.flatMap((addon) =>
+      Object.values(addon.tools.tools).flatMap((def) =>
+        def.placement ? [def.placement] : [],
+      ),
     ),
   ];
   for (const key of Object.keys(placement))
@@ -911,6 +921,7 @@ async function loadEngineConfig(
             addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
           },
           commands,
+          exposeHooks,
         )
       : undefined;
   const addonEnvNames = Object.fromEntries([
