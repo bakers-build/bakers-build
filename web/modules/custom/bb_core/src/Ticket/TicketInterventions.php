@@ -141,10 +141,11 @@ final class TicketInterventions {
   }
 
   /**
-   * The newest failed run of a ticket the failed-run breaker parks, if any.
+   * The newest failed run of a ticket the failed-run breaker holds, if any.
    *
-   * Cancelling it restarts the ticket: a non-failed run among the newest
-   * three frees the next claim. Loaded without access checks.
+   * Held means waiting for its next attempt or parked. Cancelling the run
+   * restarts the ticket: a non-failed newest run ends the failure streak.
+   * Loaded without access checks.
    */
   public static function parkedRun(BbTicketInterface $ticket): ?BbRunInterface {
     if (!\Drupal::service('bb_core.failed_run_circuit_breaker')->isTripped($ticket)) {
