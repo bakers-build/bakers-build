@@ -6,9 +6,7 @@ dependencies:
     - bb_core.bb_comment_type.bb_comment
     - core.entity_view_mode.bb_comment.summary_band
   module:
-    - bb_core
     - display_builder
-    - text
   enforced:
     config:
       - bb_core.bb_vocabulary.label
