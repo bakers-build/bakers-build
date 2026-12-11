@@ -24,6 +24,11 @@ final class TicketLinkStripTest extends KernelTestBase {
   use UserCreationTrait;
 
   /**
+   * A test report artifact URL.
+   */
+  private const REPORT = 'https://gitlab.example.com/g/g/-/jobs/1/artifacts/file/playwright-report/index.html';
+
+  /**
    * {@inheritdoc}
    */
   protected static $modules = [
@@ -63,7 +68,7 @@ final class TicketLinkStripTest extends KernelTestBase {
       'links' => [
         ['uri' => 'https://github.com/o/r/pull/485', 'title' => 'PR #485'],
         ['uri' => 'https://example.com/spec', 'title' => 'Spec'],
-        ['uri' => 'https://gitlab.example.com/g/g/-/jobs/1/artifacts/file/playwright-report/index.html', 'title' => 'Report'],
+        ['uri' => self::REPORT, 'title' => 'Report'],
         ['uri' => 'https://bb-142.ddev.site/board', 'title' => 'Preview'],
       ],
     ]);
@@ -115,7 +120,7 @@ final class TicketLinkStripTest extends KernelTestBase {
     self::assertSame('bb_theme:link-group', $build['#component']);
     self::assertSame('Test links', $build['#props']['label']);
     self::assertSame(
-      ['https://gitlab.example.com/g/g/-/jobs/1/artifacts/file/playwright-report/index.html', 'https://bb-142.ddev.site/board'],
+      [self::REPORT, 'https://bb-142.ddev.site/board'],
       array_column($build['#props']['links'], 'url'),
     );
   }

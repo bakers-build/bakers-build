@@ -7,9 +7,10 @@ namespace Drupal\bb_core\Link;
 /**
  * Classifies a ticket link URI into a typed kind.
  *
- * The kind is derived at save time from the URI shape (GitLab and GitHub URL conventions)
- * and stored in the link item's `options.bakers.kind`. It is never authored by
- * agents or humans — handoff writes stay the plain `{uri, title}` shape.
+ * The kind is derived at save time from the URI shape (GitLab and GitHub URL
+ * conventions) and stored in the link item's `options.bakers.kind`. It is never
+ * authored by agents or humans — handoff writes stay the plain `{uri, title}`
+ * shape.
  *
  * Pure and side-effect free.
  */

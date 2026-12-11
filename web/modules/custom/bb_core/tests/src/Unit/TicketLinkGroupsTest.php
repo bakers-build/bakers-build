@@ -45,7 +45,12 @@ final class TicketLinkGroupsTest extends UnitTestCase {
     $groups = TicketLinkGroups::strip([], 'https://jira.example.com/browse/X-1');
 
     self::assertSame(
-      [['label' => 'Context', 'links' => [['url' => 'https://jira.example.com/browse/X-1', 'title' => 'Origin', 'kind' => LinkKind::DOC]]]],
+      [
+        [
+          'label' => 'Context',
+          'links' => [['url' => 'https://jira.example.com/browse/X-1', 'title' => 'Origin', 'kind' => LinkKind::DOC]],
+        ],
+      ],
       $groups,
     );
   }
@@ -123,7 +128,9 @@ final class TicketLinkGroupsTest extends UnitTestCase {
     self::assertSame(['url', 'title', 'kind'], array_keys($plain[0]));
 
     $counted = TicketLinkGroups::testLinks([
-      $this->link($uri, 'Report', ['bakers' => ['kind' => LinkKind::REPORT, 'passed' => 46, 'failed' => 2, 'duration' => '3m 41s']]),
+      $this->link($uri, 'Report', [
+        'bakers' => ['kind' => LinkKind::REPORT, 'passed' => 46, 'failed' => 2, 'duration' => '3m 41s'],
+      ]),
     ]);
     self::assertSame(46, $counted[0]['passed']);
     self::assertSame(2, $counted[0]['failed']);
