@@ -361,6 +361,7 @@ display:
           override: true
           sticky: false
           empty_table: false
+          class: ''
       row:
         type: fields
         options: {  }
