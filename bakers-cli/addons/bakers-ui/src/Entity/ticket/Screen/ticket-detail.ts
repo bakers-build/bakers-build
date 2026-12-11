@@ -2,6 +2,7 @@ import {
   flattenSections,
   type Section,
 } from '../../../Component/section-list/index.js';
+import { ticketLinkStrip } from '../../../lib/ticket-links.js';
 import type { RouteMetadata } from '../../../Routing/route.js';
 import type { ScreenContext } from '../../../Screen/screen.js';
 import type { TicketDetailDocument } from '../../../types.js';
@@ -61,14 +62,36 @@ export class TicketDetailScreen extends TicketContentScreen {
   ): string[] {
     const nowSeconds = context.nowSeconds?.() ?? Math.floor(Date.now() / 1000);
     const model = ticketContentModel(document, this.labels, nowSeconds);
-    // The canvas zones in order, then the Details groups: the page as placed.
-    const zones: Section[] = model.entries.map((entry) => ({
-      heading:
-        entry.metadata === undefined
-          ? entry.title
-          : `${entry.title} · ${entry.metadata}`,
-      lines: [...entry.expanded],
-    }));
+    // The link strip, the canvas zones in order, then the Details groups: the page as placed.
+    const strip = ticketLinkStrip(document);
+    const links: Section[] =
+      strip.length === 0
+        ? []
+        : [
+            {
+              heading: 'Links',
+              lines: strip.flatMap((group) => [
+                group.label,
+                ...group.links.map((link) => `* ${link.title}`),
+              ]),
+            },
+          ];
+    const zones: Section[] = model.zones.flatMap((zone) =>
+      zone.heading !== undefined
+        ? [
+            {
+              heading: zone.heading,
+              lines: zone.entries.map((entry) => entry.title),
+            },
+          ]
+        : zone.entries.map((entry) => ({
+            heading:
+              entry.metadata === undefined
+                ? entry.title
+                : `${entry.title} · ${entry.metadata}`,
+            lines: [...entry.expanded],
+          })),
+    );
     const details: Section[] = model.sidebar.groups.map((group) => ({
       heading: group.title,
       lines: group.items.map((item) => `${item.key}: ${item.value}`),
@@ -77,6 +100,7 @@ export class TicketDetailScreen extends TicketContentScreen {
       ...detailSections(document, this.labels, nowSeconds).filter(
         (section) => section.heading === 'State',
       ),
+      ...links,
       ...zones,
       ...details,
     ]).lines;

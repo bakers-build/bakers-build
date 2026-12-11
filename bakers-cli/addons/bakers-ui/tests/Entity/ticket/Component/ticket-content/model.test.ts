@@ -120,9 +120,10 @@ const value = (
 ): string | undefined => items.find((item) => item.key === key)?.value;
 
 describe('the main area follows the web canvas', () => {
-  it('places Description, Acceptance criteria, Runs, Documents in that order, with no Comments zone', () => {
+  it('places Description, Sub-tickets, Acceptance criteria, Runs, Documents in that order, with no Comments zone', () => {
     expect(model(document()).zones.map((item) => item.title)).toEqual([
       'Description',
+      'Sub-tickets',
       'Acceptance criteria',
       'Runs',
       'Documents',
@@ -300,12 +301,11 @@ describe('the Documents zone follows the web document tabs', () => {
 });
 
 describe('the sidebar follows the web inspector', () => {
-  it('holds Reviews, Properties, Code, then the TUI-only Relations and Status', () => {
+  it('holds Reviews, Properties, Code, then the TUI-only Status', () => {
     expect(model(document()).sidebar.groups.map((item) => item.title)).toEqual([
       'Reviews',
       'Properties',
       'Code',
-      'Relations',
       'Status',
     ]);
   });
@@ -370,25 +370,6 @@ describe('the sidebar follows the web inspector', () => {
       { key: 'branch', value: 'feat/a_b_c' },
       { key: 'base', value: 'develop' },
       { key: 'environments', value: 'none' },
-    ]);
-  });
-
-  it('lists the ticket URL, then pull requests, then other links, then related tickets under Relations', () => {
-    const doc = document({
-      url: 'https://bakers.test/ticket/bb-1',
-      links: [
-        { title: 'docs', uri: 'https://docs.test' },
-        { title: 'PR', uri: 'https://github.test/o/r/pull/7' },
-      ],
-    });
-    expect(
-      group(doc, 'Relations').map((item) => item.href ?? item.key),
-    ).toEqual([
-      'https://bakers.test/ticket/bb-1',
-      'https://github.test/o/r/pull/7',
-      'https://docs.test',
-      'sub-ticket',
-      'referenced',
     ]);
   });
 
@@ -511,5 +492,73 @@ describe('ticket content identity', () => {
     const ids = keys.map(ticketContentRowId);
     expect(new Set(ids).size).toBe(keys.length);
     for (const id of ids) expect(id.startsWith('ticket-content-')).toBe(true);
+  });
+});
+
+describe('the Sub-tickets zone follows the web child row', () => {
+  const child = (
+    id: string,
+    identifier: string,
+    state: string,
+    assignee?: string,
+  ): JsonApiResource => ({
+    id,
+    type: 'bb_ticket--bb_ticket',
+    attributes: {
+      identifier,
+      title: `Child ${identifier}`,
+      state,
+      ...(assignee === undefined ? {} : { assignee_name: assignee }),
+    },
+  });
+  const shipType: JsonApiResource = {
+    id: 'type-ship',
+    type: 'bb_term--type',
+    attributes: { name: 'ship' },
+  };
+
+  it('lists the readable sub-tickets, one selectable entry each, under N of M done', () => {
+    const doc = document(
+      {},
+      [child('a', 'BB-2', 'done', 'cw'), child('b', 'BB-3', 'coding')],
+      { sub_tickets: { data: [{ id: 'a' }, { id: 'hidden' }, { id: 'b' }] } },
+    );
+    const subTickets = model(doc).zones.find(
+      (item) => item.title === 'Sub-tickets',
+    );
+    expect(subTickets?.heading).toBe('Sub-tickets · 1 of 2 done');
+    expect(
+      subTickets?.entries.map((entry) => [entry.title, entry.ticketId]),
+    ).toEqual([
+      ['BB-2 · Child BB-2 · done · cw', 'a'],
+      ['BB-3 · Child BB-3 · coding · —', 'b'],
+    ]);
+    expect(model(doc).selectableKeys.slice(0, 3)).toEqual([
+      'section:Description',
+      'ticket:a',
+      'ticket:b',
+    ]);
+  });
+
+  it('lists the referenced tickets of a ship ticket, without a done count', () => {
+    const doc = document({}, [shipType, child('a', 'BB-2', 'done')], {
+      ticket_type: { data: { id: 'type-ship' } },
+      sub_tickets: { data: [] },
+      referenced_tickets: { data: [{ id: 'a' }] },
+    });
+    const subTickets = model(doc).zones.find(
+      (item) => item.title === 'Sub-tickets',
+    );
+    expect(subTickets?.heading).toBe('Tickets in this deployment');
+    expect(subTickets?.entries.map((entry) => entry.ticketId)).toEqual(['a']);
+  });
+
+  it('holds nothing without readable children', () => {
+    expect(
+      zone(
+        document({}, [], { sub_tickets: { data: [{ id: 'x' }] } }),
+        'Sub-tickets',
+      ),
+    ).toEqual([]);
   });
 });

@@ -166,7 +166,7 @@ const drawnRows = (tui: BootedTui): string[] => {
 /** The body rows: after chrome (incl. separator), before status. */
 const _bodyRows = (tui: BootedTui): string[] => {
   const all = drawnRows(tui);
-  return all.slice(chromeRowCount(chromeShape(2, true)), -1);
+  return all.slice(chromeRowCount(chromeShape(3, true)), -1);
 };
 
 /**
@@ -198,15 +198,15 @@ const ticketBar = (activeId: TabIdOf<'ticket'>): string =>
   );
 
 /**
- * The ticket's chrome: a FIVE-content-row header box (title, labels, state,
- * Assigned, Created by) with a bar under it.
+ * The ticket's chrome: a THREE-content-row header box (title, meta, and the
+ * link strip the fixture's MR link adds) with a bar under it.
  *
  * `headerRowCount()` is `childrenOf(header).length` and feeds `chromeHeight()`,
  * which sizes the body window BEFORE Yoga runs. Assigned and Created by are
  * extra identity rows, so the shape is stated once here and every expectation
  * below is derived from it.
  */
-const TICKET_SHAPE = chromeShape(2, true);
+const TICKET_SHAPE = chromeShape(3, true);
 /**
  * The bar's 1-based TERMINAL row — the unit {@link click} takes.
  *
@@ -253,7 +253,9 @@ describe('A1 — the ticket detail draws one bar, and it is the top one', () => 
     expect(rows[2]).toContain('coding');
     expect(rows[2]).not.toContain('Labels:');
     expect(rows[2]).not.toContain('State:');
-    expect(rows[3], 'the box bottom border').toContain('╰');
+    // The link strip: the fixture's one link sorts into Context.
+    expect(rows[3]).toContain('Context  MR');
+    expect(rows[4], 'the box bottom border').toContain('╰');
     await quit(tui);
   });
 

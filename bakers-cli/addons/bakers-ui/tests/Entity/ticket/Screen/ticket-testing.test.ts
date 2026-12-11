@@ -29,11 +29,12 @@ const comment = (
 
 const documentOf = (
   comments: ReturnType<typeof comment>[],
+  links: unknown[] = [],
 ): TicketDetailDocument => ({
   data: {
     type: 'bb_ticket--bb_ticket',
     id: 'ticket-1',
-    attributes: { identifier: 'BB-1', title: 'T', state: 'coding' },
+    attributes: { identifier: 'BB-1', title: 'T', state: 'coding', links },
     relationships: { comments: { data: comments.map(({ id }) => ({ id })) } },
   },
   included: comments,
@@ -61,6 +62,7 @@ const addon = (name: string, slot: string): TicketAddon => ({
 const open = async (
   comments: ReturnType<typeof comment>[],
   addons: TicketAddon[] = [],
+  links: unknown[] = [],
 ) => {
   const context: ScreenContext = {
     sessionGeneration: 1,
@@ -68,7 +70,7 @@ const open = async (
     isActive: () => true,
     params: { ticketId: 'ticket-1' },
     contexts: ContextBag.empty().set(ticketDetailInputContext, {
-      document: documentOf(comments),
+      document: documentOf(comments, links),
     }),
     nowSeconds: () => 0,
     services: {
@@ -140,6 +142,38 @@ describe('TicketTestingScreen', () => {
     ]);
     expect(text).toContain('the steps');
     expect(text).not.toContain('chatter');
+  });
+
+  it('lists the report and ddev links under Test links, below the instruction', async () => {
+    const { screen, context } = await open(
+      [
+        comment(
+          'a',
+          'testing_instruction',
+          '2026-01-01T00:00:00+00:00',
+          'the steps',
+        ),
+      ],
+      [],
+      [
+        { title: 'MR', uri: 'https://github.com/o/r/pull/1' },
+        { title: 'Report', uri: 'https://x.test/playwright-report/index.html' },
+        { title: '', uri: 'https://bb-1.ddev.site/board' },
+      ],
+    );
+    const rows = renderTree(screen.present(context).body);
+    const at = rows.indexOf('Test links');
+    expect(at).toBeGreaterThan(rows.indexOf('the steps'));
+    expect(rows.slice(at, at + 3)).toEqual([
+      'Test links',
+      '* Report',
+      '* bb-1.ddev.site',
+    ]);
+    expect(rows.join('\n')).not.toContain('* MR');
+  });
+
+  it('shows no Test links heading without such links', async () => {
+    expect(await bodyOf([])).not.toContain('Test links');
   });
 
   it('says Nothing to test yet. without one', async () => {

@@ -4,7 +4,13 @@ import {
   actionItem,
 } from '../../../Component/footer-actions/index.js';
 import { MarkdownLines } from '../../../Component/markdown/index.js';
-import { textNode } from '../../../lib/vnode.js';
+import { FOREGROUND_HIGHLIGHT } from '../../../lib/theme.js';
+import {
+  type KindedLink,
+  linkRuns,
+  ticketTestLinks,
+} from '../../../lib/ticket-links.js';
+import { paragraphNode, textNode } from '../../../lib/vnode.js';
 import type { RouteMetadata } from '../../../Routing/route.js';
 import { AsyncScreen } from '../../../Screen/async-screen.js';
 import type { FullScreenChrome } from '../../../Screen/full-screen.js';
@@ -30,6 +36,25 @@ import {
 } from '../Data/store.js';
 
 const INCLUDES = ['comments'];
+
+/** The web's Test links: the report and ddev links, one `* <title>` row each. */
+const testLinks = (links: readonly KindedLink[]): VNode[] =>
+  links.length === 0
+    ? []
+    : [
+        textNode({
+          id: 'ticket-testing-links-title',
+          content: 'Test links',
+          bold: true,
+        }),
+        ...links.map((link, index) =>
+          paragraphNode({
+            id: `ticket-testing-links-${index}`,
+            runs: linkRuns(link.href, link.title),
+            fg: FOREGROUND_HIGHLIGHT,
+          }),
+        ),
+      ];
 const EMPTY = 'Nothing to test yet.';
 
 /** The Testing tab: the newest testing_instruction comment and its add-on card. */
@@ -172,12 +197,22 @@ export class TicketTestingScreen extends AsyncScreen<TicketDetailDocument> {
         flexGrow: 1,
         gap: 2,
       },
-      item
-        ? MarkdownLines({
-            id: 'ticket-testing-body',
-            lines: item.bodyLines,
-          })
-        : textNode({ id: 'ticket-testing-empty', content: EMPTY }),
+      h(
+        BoxRenderable,
+        {
+          id: 'ticket-testing-main',
+          flexDirection: 'column',
+          width: '100%',
+          flexShrink: 1,
+        },
+        item
+          ? MarkdownLines({
+              id: 'ticket-testing-body',
+              lines: item.bodyLines,
+            })
+          : textNode({ id: 'ticket-testing-empty', content: EMPTY }),
+        ...testLinks(ticketTestLinks(document)),
+      ),
       ...(card ? [card] : []),
     );
   }

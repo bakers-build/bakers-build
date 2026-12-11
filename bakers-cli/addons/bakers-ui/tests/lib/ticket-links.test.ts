@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isPullRequest, ticketTopLinks } from '../../src/lib/ticket-links.js';
+import {
+  isPullRequest,
+  linkKind,
+  ticketLinkStrip,
+  ticketTestLinks,
+  ticketTopLinks,
+} from '../../src/lib/ticket-links.js';
 import type { TicketDetailDocument } from '../../src/types.js';
 
 const ticket = (
@@ -90,5 +96,141 @@ describe('ticketTopLinks', () => {
         pullRequest: false,
       },
     ]);
+  });
+});
+
+// The rows of `bb_core/tests/src/Unit/LinkKindTest.php` › `provideUris()`.
+describe('linkKind', () => {
+  it.each([
+    ['merge request', 'https://git.key-tec.de/g/p/-/merge_requests/42', 'mr'],
+    ['pipeline', 'https://git.key-tec.de/g/p/-/pipelines/99', 'ci'],
+    ['job', 'https://git.key-tec.de/g/p/-/jobs/7', 'ci'],
+    ['tree/branch', 'https://git.key-tec.de/g/p/-/tree/main', 'branch'],
+    ['commits', 'https://git.key-tec.de/g/p/-/commits/main', 'branch'],
+    ['branches', 'https://git.key-tec.de/g/p/-/branches', 'branch'],
+    ['arbitrary doc', 'https://example.com/spec.pdf', 'doc'],
+    ['gitlab project root', 'https://git.key-tec.de/g/p', 'doc'],
+    ['empty', '', 'doc'],
+    [
+      'bdd report artifact',
+      'https://git.key-tec.de/g/p/-/jobs/7/artifacts/file/playwright-report/index.html',
+      'report',
+    ],
+    [
+      'pages report',
+      'https://g.pages.key-tec.de/p/playwright-report/index.html',
+      'report',
+    ],
+    ['designbook', 'https://example.com/designbook/board-card', 'design'],
+    ['ddev board', 'https://bb-131.ddev.site/board', 'ddev'],
+    [
+      'ddev ticket surface',
+      'https://bb-131.ddev.site/admin/bakers/ticket/abc',
+      'ddev',
+    ],
+    [
+      'ddev-hosted merge request stays mr',
+      'https://bb-131.ddev.site/g/p/-/merge_requests/42',
+      'mr',
+    ],
+    [
+      'slack thread permalink',
+      'https://acme.slack.com/archives/C0123ABCD/p1700000000000100',
+      'chat',
+    ],
+    [
+      'slack permalink with thread query',
+      'https://acme.slack.com/archives/C0123ABCD/p1700000000000200?thread_ts=1700000000.000100&cid=C0123ABCD',
+      'chat',
+    ],
+    [
+      'slack non-archive page stays doc',
+      'https://acme.slack.com/team/U0123ABCD',
+      'doc',
+    ],
+    ['github pull', 'https://github.com/o/r/pull/485', 'mr'],
+    ['github actions run', 'https://github.com/o/r/actions/runs/123', 'ci'],
+    ['github checks', 'https://github.com/o/r/commit/abc/checks', 'ci'],
+    ['github tree', 'https://github.com/o/r/tree/feat/x', 'branch'],
+    ['github commit', 'https://github.com/o/r/commit/abc123', 'branch'],
+    ['github repo root stays doc', 'https://github.com/o/r', 'doc'],
+  ])('%s', (_name, uri, kind) => {
+    expect(linkKind(uri)).toBe(kind);
+  });
+
+  it('keeps a specific stored kind and derives a stored doc or unknown again', () => {
+    expect(linkKind('https://example.com/x', 'ci')).toBe('ci');
+    expect(linkKind('https://github.com/o/r/pull/1', 'doc')).toBe('mr');
+    expect(linkKind('https://github.com/o/r/pull/1', 'bogus')).toBe('mr');
+  });
+});
+
+describe('ticketLinkStrip and ticketTestLinks', () => {
+  const doc = ticket({
+    origin: 'https://acme.slack.com/archives/C1/p1',
+    links: [
+      { title: 'Spec', uri: 'https://example.com/spec' },
+      { title: 'MR', uri: 'https://github.com/o/r/pull/1' },
+      { title: '', url: 'https://ci.example.com/o/r/actions/runs/9' },
+      { title: 'Report', uri: 'https://x.test/playwright-report/index.html' },
+      { title: 'Board', uri: 'https://bb-1.ddev.site/board' },
+      {
+        title: 'Pinned',
+        uri: 'https://example.com/y',
+        options: { bakers: { kind: 'branch' } },
+      },
+    ],
+  });
+
+  it('groups Code and Context in field order, the origin last', () => {
+    expect(ticketLinkStrip(doc)).toEqual([
+      {
+        label: 'Code',
+        links: [
+          { title: 'MR', href: 'https://github.com/o/r/pull/1', kind: 'mr' },
+          {
+            title: 'ci.example.com',
+            href: 'https://ci.example.com/o/r/actions/runs/9',
+            kind: 'ci',
+          },
+          { title: 'Pinned', href: 'https://example.com/y', kind: 'branch' },
+        ],
+      },
+      {
+        label: 'Context',
+        links: [
+          { title: 'Spec', href: 'https://example.com/spec', kind: 'doc' },
+          {
+            title: 'Origin',
+            href: 'https://acme.slack.com/archives/C1/p1',
+            kind: 'doc',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('leaves out empty groups and a non-http origin', () => {
+    expect(
+      ticketLinkStrip(
+        ticket({
+          origin: 'slack:C1',
+          links: [{ title: 'MR', uri: 'https://github.com/o/r/pull/1' }],
+        }),
+      ).map((group) => group.label),
+    ).toEqual(['Code']);
+    expect(ticketLinkStrip(ticket({}))).toEqual([]);
+  });
+
+  it('lists the report and ddev links for the Testing tab', () => {
+    expect(ticketTestLinks(doc)).toEqual([
+      {
+        title: 'Report',
+        href: 'https://x.test/playwright-report/index.html',
+        kind: 'report',
+      },
+      { title: 'Board', href: 'https://bb-1.ddev.site/board', kind: 'ddev' },
+    ]);
+    expect(ticketTestLinks(ticket({}))).toEqual([]);
   });
 });

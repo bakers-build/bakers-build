@@ -159,9 +159,13 @@ and declared once in `src/Entity/ticket/placement.ts`. The main column holds the
 web canvas zones in order:
 
 1. **Description** — the ticket's description.
-2. **Runs** — one summary line (`N runs · newest <state> (<phase>), <age>`); expanded,
+2. **Sub-tickets** — `Sub-tickets · N of M done`, or **Tickets in this deployment** on a
+   ship ticket (its referenced tickets); one selectable row per child the reader may
+   view, `<identifier> · <title> · <state> · <assignee>`. `Enter` or a click opens
+   it. No children, no zone.
+3. **Runs** — one summary line (`N runs · newest <state> (<phase>), <age>`); expanded,
    the run trail. The **Runs** tab keeps the paged, selectable run table.
-3. **Documents** — one tab per comment the ticket's computed `documents` field
+4. **Documents** — one tab per comment the ticket's computed `documents` field
    names, in its order: **Summary**, **Acceptance**, **Spec**, **Plan**, **Test plan**.
    The server decides which comments are documents (the newest readable one per
    kind, `TicketDocuments`); the web block reads the same field, so a kind the
@@ -184,11 +188,9 @@ below it when narrower. It follows the web inspector's groups in order —
 **Reviews** (submitted reviews, then the assignee's pending ones), **Properties** in
 the web property form's order (assignee, reviewers, runner, priority, estimate,
 labels, recipe, type, parent, blocked by, origin) and **Code** (branch, base branch,
-environments) — then the TUI's own **Relations** (the ticket's web address, pull or
-merge requests and other links, each one line `* <title>` (`pull request` or `link` when untitled) with the URL as its terminal hyperlink, then
-sub-tickets and referenced tickets) and **Status** (closed, frozen, stall, time
-spent, created, changed, created by). Empty values read `none`. A click on a parent,
-blocker, sub-ticket or referenced row opens that ticket; a click on a URL value
+environments) — then the TUI's own **Status** (closed, frozen, stall, time
+spent, created, changed, created by). Empty values read `none`. A click on a parent
+or blocker row opens that ticket; a click on a URL value
 copies it. Every difference to the web page is listed under
 [Terminal deviations](#terminal-deviations).
 
@@ -203,12 +205,18 @@ The header box keeps identifier, title, labels, state, **Assigned** and
 **Created by** on screen while the body scrolls, on every ticket tab. Creator has no
 authoritative ticket field, so ordinary records show `Created by: unknown`.
 
+Under them, as on the web, one **link strip** row:
+`Code  <mr/branch/ci links>  │  Context  <design/doc/chat links> · Origin`, each entry a
+terminal hyperlink, at most three per group, then `+N`. Report and ddev links show on
+the **Testing** tab under **Test links**, below the testing instruction.
+
 The ticket's **labels** and its **state** are full-width rows of the header box, in
 that order under the title — each its own row rather than appended to the title,
 because `fitLine` truncates and a shared row would make them appear or vanish by
 terminal width. The
 flat `bakers ui <identifier> | cat` render has no header box, so it opens with a
-`State` section, then prints each zone's entries expanded, then each Details group.
+`State` section, then a `Links` section (every strip entry, one `* <title>` per line),
+then each zone's entries expanded, then each Details group.
 
 #### Markdown bodies render as Markdown
 
@@ -373,7 +381,6 @@ that is not listed here, and on a listed one that no longer exists. One line per
 - `tabs:runs` — the paged, selectable run table needs the full body height; the Overview's Runs zone keeps the summary and the trail.
 - `tabs:addons` — addon tabs are the TUI's extension point; the web has no slot for them.
 - `inspector:billing` — the CLI is not served the billing account; reading it would be a new public API.
-- `inspector:relations` — links, sub-tickets and referenced tickets have no place on the web inspector; they follow its groups.
 - `inspector:status` — closed, frozen, stall, time spent, created, changed and creator are the web page header's; the terminal header has no room for them.
 - `reviews:write` — writing a review is a web form; the TUI has none.
 - `code:env-vars` — the ticket read does not carry environment variables.

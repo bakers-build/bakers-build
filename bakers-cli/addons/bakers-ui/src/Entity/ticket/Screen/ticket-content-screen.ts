@@ -291,6 +291,14 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
       this.openAddons(context);
       return true;
     }
+    const ticketId = this.syncModel(context).entries.find(
+      (entry) => entry.key === key,
+    )?.ticketId;
+    if (ticketId !== undefined) {
+      this.selectedKey = key;
+      context.navigate?.('ticket.detail', { ticketId });
+      return true;
+    }
     const next = new Set(this.expanded);
     if (next.has(key)) next.delete(key);
     else next.add(key);

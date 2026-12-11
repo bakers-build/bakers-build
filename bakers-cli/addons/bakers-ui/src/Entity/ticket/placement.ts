@@ -12,6 +12,7 @@ export type Placement = Readonly<Record<string, readonly string[]>>;
 /** The main area: the web canvas zones, in order. */
 export const TICKET_CANVAS = [
   'Description',
+  'Sub-tickets',
   'Acceptance criteria',
   'Runs',
   'Documents',
@@ -39,7 +40,6 @@ export const TICKET_INSPECTOR = [
   'TICKET_OVERVIEW_SIDEBAR',
   'Properties',
   'Code',
-  'Relations',
   'Status',
 ] as const;
 export type InspectorGroup = Exclude<

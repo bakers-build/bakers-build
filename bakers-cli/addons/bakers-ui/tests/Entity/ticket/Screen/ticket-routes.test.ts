@@ -288,7 +288,6 @@ it('overview pipe prints the state, the canvas zones in order, then the Details 
     'Properties',
     'labels: none',
     'Code',
-    'Relations',
     'Status',
   ].map(at);
   expect(order.every((index) => index >= 0)).toBe(true);
@@ -310,4 +309,33 @@ it('keeps compact ticket views on Overview even with a runs-tab hint', () => {
       tab: 'runs',
     }).routeId,
   ).toBe('ticket.detail');
+});
+
+it('overview opens a selected sub-ticket with Enter, as a linked property does', () => {
+  const router = setup();
+  const parent: TicketDetailDocument = {
+    data: {
+      ...document.data,
+      relationships: {
+        ...document.data?.relationships,
+        sub_tickets: { data: [{ id: 'T2' }] },
+      },
+    },
+    included: [
+      ...(document.included ?? []),
+      {
+        id: 'T2',
+        type: 'bb_ticket--bb_ticket',
+        attributes: { identifier: 'TEST-2', title: 'Child', state: 'done' },
+      },
+    ],
+  };
+  router.navigate('ticket.detail', { ticketId: 'T1' }, false, {
+    document: parent,
+  });
+  const screen = activeScreen(router);
+  expect(screen.handleInput('down', router.context())).toBe(true);
+  expect(screen.handleInput('enter', router.context())).toBe(true);
+  expect(router.active?.id).toBe('ticket.detail');
+  expect(router.context().params?.ticketId).toBe('T2');
 });

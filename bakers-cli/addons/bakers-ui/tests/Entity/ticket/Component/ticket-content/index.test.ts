@@ -37,73 +37,65 @@ const doc: TicketDetailDocument = {
   included: [],
 };
 
-interface LinkRowProps {
-  content?:
-    | string
-    | { chunks: readonly { text: string; link?: { url: string } }[] };
-  onMouseDown?: unknown;
-  onMouse?: unknown;
-  wrapMode?: string;
-}
-
-const row = (index: number): LinkRowProps | undefined => {
-  const model = ticketContentModel(doc, undefined, 0);
-  const tree = TicketContent({
+const tree = (document: TicketDetailDocument, extra: object = {}) =>
+  TicketContent({
     id: 'ticket-content',
-    model,
+    model: ticketContentModel(document, undefined, 0),
     expandedKeys: new Set<string>(),
     select: noop,
     toggle: noop,
     activateProperty: noop,
     terminalColumns: 80,
     onDocumentTab: noop,
+    ...extra,
   });
-  // The links sit in the Details card's Relations group.
-  return nodeById(
-    tree,
-    `ticket-content-overview-sidebar-relations-links-${index}`,
-  )?.props as LinkRowProps | undefined;
-};
 
-const textOf = (props: LinkRowProps | undefined): string =>
-  typeof props?.content === 'object'
-    ? props.content.chunks.map((chunk) => chunk.text).join('')
-    : (props?.content ?? '');
-
-// One row per link: its title, or its type without one; the URL is the OSC 8
-// target only, and the row consumes no press — the terminal opens it.
-it('renders each link as one `* <title>` row with the URL as its OSC 8 target', () => {
-  for (const [index, [label, url]] of [
-    ['ticket', 'https://b.test/bakers/ticket/bakers-332'],
-    ['PR', 'https://github.com/o/r/pull/229'],
-    ['pull request', 'https://github.com/o/r/pull/230'],
-  ].entries()) {
-    const props = row(index);
-    expect(textOf(props)).toBe(`* ${label}`);
-    expect(textOf(props)).not.toContain('://');
-    const chunks =
-      typeof props?.content === 'object' ? props.content.chunks : [];
-    expect(
-      chunks.filter((c) => c.link).map((c) => [c.text, c.link?.url]),
-    ).toEqual([[label, url]]);
-    expect(props?.onMouseDown ?? props?.onMouse).toBeUndefined();
-  }
-});
-
-// Like lib/hyperlink.ts: only http(s) becomes a terminal hyperlink.
-it('writes a non-web link by its title without an OSC 8 target', () => {
-  const props = row(3);
-  expect(textOf(props)).toBe('* Node');
-  const chunks = typeof props?.content === 'object' ? props.content.chunks : [];
-  expect(chunks.some((c) => c.link)).toBe(false);
-});
-
-it('keeps a non-web origin out of the link rows: it is a property', () => {
-  expect(row(4)).toBeUndefined();
+// BAKERS-527: links moved to the header strip; the Details card holds none.
+it('lists no links in the Details card, and keeps a non-web origin a property', () => {
+  const text = renderTree(tree(doc)).join('\n');
+  expect(text).not.toContain('* PR');
+  expect(text).not.toContain('Relations');
   const origin = ticketContentModel(doc, undefined, 0)
     .sidebar.groups.find((group) => group.title === 'Properties')
     ?.items.find((item) => item.key === 'origin');
   expect(origin).toEqual({ key: 'origin', value: 'legacy-tracker#16' });
+});
+
+it('draws the Sub-tickets zone under its headline, a press opening the child', () => {
+  const parent: TicketDetailDocument = {
+    data: {
+      ...doc.data,
+      relationships: { sub_tickets: { data: [{ id: 'c' }] } },
+    },
+    included: [
+      {
+        id: 'c',
+        type: 'bb_ticket--bb_ticket',
+        attributes: { identifier: 'BB-2', title: 'Child', state: 'done' },
+      },
+    ],
+  };
+  const opened: unknown[] = [];
+  const selected: string[] = [];
+  const rendered = tree(parent, {
+    selectedKey: 'ticket:c',
+    select: (key: string) => selected.push(key),
+    activateProperty: (item: unknown) => opened.push(item),
+  });
+  expect(renderTree(rendered)).toContain('* Sub-tickets · 1 of 1 done');
+  const childRow = nodeById(rendered, ticketContentRowId('ticket:c'));
+  const text = nodeById(rendered, `${ticketContentRowId('ticket:c')}-text`);
+  expect(renderTree(childRow as VNode)).toEqual(['BB-2 · Child · done · —']);
+  expect(text?.props.fg).toBe(FOREGROUND_ACTIVE);
+  ((text as VNode).props.onMouseDown as (event: unknown) => void)({
+    type: 'down',
+    button: 0,
+    stopPropagation: noop,
+  });
+  expect(selected).toEqual(['ticket:c']);
+  expect(opened).toEqual([
+    { key: 'ticket:c', value: 'BB-2 · Child · done · —', ticketId: 'c' },
+  ]);
 });
 
 it('paints the selected zone headline in the active colour, the others plain', () => {
