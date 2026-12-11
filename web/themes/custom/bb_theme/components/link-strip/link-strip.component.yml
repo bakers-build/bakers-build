@@ -45,7 +45,7 @@ props:
                     (doc, chat) shows the link icon.
     max:
       type: integer
-      title: Visible links per group
+      title: Visible links
       description: Pills shown before the rest of a group folds behind +N.
       default: 3
 thirdPartySettings:
