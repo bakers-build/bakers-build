@@ -2,11 +2,11 @@
 
 **A ports transport that shares services through your own frp server under fixed names.**
 
-For teams that run their own [frp](https://gofrp.org/en/docs/) server. It is used by [Ports](/addons/ports).
+For teams running their own [frp](https://gofrp.org/en/docs/) server; used by [Ports](/addons/ports).
 
 ## Enable it
 
-Set it as the transport of the [Ports](/addons/ports) addon entry, usually in `~/.bakers/machine.config.js`. It is not an `addons` entry of its own.
+Set it as the [Ports](/addons/ports) entry's transport, usually in `~/.bakers/machine.config.js`, never as its own `addons` entry.
 
 ```js
 addons: [
@@ -56,7 +56,7 @@ The operator runs `frps` with a public-CA certificate behind a wildcard TLS prox
    frpc verifies the server certificate against `trustedCaFile`, the system CA bundle: `/etc/ssl/certs/ca-certificates.crt` (Debian, Ubuntu), `/etc/pki/tls/certs/ca-bundle.crt` (Fedora, RHEL) or `/etc/ssl/cert.pem` (macOS).
 4. **Create the `includes` directory, then run `frpc -c <client_config_path>` as a user service**: a `systemd --user` unit on Linux ([frp's guide](https://gofrp.org/en/docs/setup/systemd/)), a launchd agent on macOS.
 
-To undo it, stop and remove that service and delete `client_config_path`; `routes.json` and the ports entry stay.
+To undo it, remove that service and delete `client_config_path`; `routes.json` and the ports entry stay.
 
 ## Options
 
@@ -76,6 +76,7 @@ If sharing stays off, check in order:
 ## Good to know
 
 - The URL asks for a generated user and password, stable until `bakers ports down <service-key>` and shown nowhere. A browser gets in through the ticket's [link](/configuration/project/links) entry point, which hands them over in its redirect. Keys listed in `public` need none. Every route sends `noindex`.
+- frp forwards that header: bakers.build ignores it on cookie-only routes, other apps may reject it.
 
 - It writes only `<BAKERS_HOME>/frp/routes.json`, mode `600`. It never starts `frpc`. It reads the client config to validate it, but does not use its server-auth token.
 - A client config of the wrong shape is rejected before anything changes.
