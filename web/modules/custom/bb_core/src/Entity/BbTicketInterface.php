@@ -110,6 +110,16 @@ interface BbTicketInterface extends BbContentEntityInterface {
   public function hasBbConductor(): bool;
 
   /**
+   * The run problem as the runner line words it, NULL without one.
+   *
+   * `Bb` keeps it callable from the Twig sandbox.
+   *
+   * @return string|null
+   *   E.g. "stalled 8 h", "offline", "failed".
+   */
+  public function getBbRunProblem(): ?string;
+
+  /**
    * Assigns this ticket to a conductor (or clears the assignment with NULL).
    *
    * @param \Drupal\bb_core\Entity\BbConductorInterface|null $conductor

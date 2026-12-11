@@ -8,8 +8,10 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Deployment\DeploymentLookup;
+use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Run\RunSummary;
 use Drupal\bb_core\Time\BbDate;
@@ -18,14 +20,14 @@ use Drupal\ui_patterns\SourcePluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * A closed ticket's Result: runs, AI usage, time, and where it was delivered.
+ * A closed ticket's Result: runs, AI usage, time, rating, and delivery.
  *
  * Counts only the runs the reader may view. An open ticket has no Result.
  */
 #[Source(
   id: 'bb_ticket_result',
   label: new TranslatableMarkup('[bakers.build] Ticket result'),
-  description: new TranslatableMarkup("A closed ticket's runs, AI usage and time, with its merge request and deployments."),
+  description: new TranslatableMarkup("A closed ticket's runs, AI usage, time and rating, with its merge request and deployments."),
   prop_types: ['slot'],
   context_definitions: [
     'entity' => new EntityContextDefinition('entity:bb_ticket', label: new TranslatableMarkup('Ticket'), required: TRUE),
@@ -74,7 +76,9 @@ final class BbTicketResultSource extends SourcePluginBase implements ContainerFa
     }
     $cache = CacheableMetadata::createFromObject($ticket)
       ->addCacheTags(RunSummary::CACHE['tags'])
-      ->addCacheContexts(RunSummary::CACHE['contexts']);
+      ->addCacheContexts(RunSummary::CACHE['contexts'])
+      // The rater is the newest retro comment's author.
+      ->addCacheTags(['bb_comment_list']);
     $runs = $this->runTotals($ticket);
     $tiles = [
       $this->tile(
@@ -98,12 +102,13 @@ final class BbTicketResultSource extends SourcePluginBase implements ContainerFa
         '',
         ($estimate = $this->effort($ticket, 'time_estimate')) === '—' ? '' : (string) $this->t('of @estimate estimate', ['@estimate' => $estimate]),
       ),
+      $this->ratingTile($ticket),
     ];
     $content = [
       [
         '#type' => 'component',
         '#component' => 'bb_theme:zone',
-        '#props' => ['inset' => 'none', 'gap' => 'none', 'columns' => 3],
+        '#props' => ['inset' => 'none', 'gap' => 'none', 'columns' => 1, 'direction' => 'band'],
         '#slots' => ['content' => $tiles],
       ],
     ];
@@ -197,8 +202,53 @@ final class BbTicketResultSource extends SourcePluginBase implements ContainerFa
         // Required by the tile; a ticket's Result names no field path.
         'source' => '',
         'size' => 'kpi',
+        'grouped' => TRUE,
       ],
     ];
+  }
+
+  /**
+   * The rating tile: "4 of 5" by the newest retro's author, or "Not rated".
+   *
+   * @return array<string, mixed>
+   *   The `bb_theme:stat-tile` render array.
+   */
+  private function ratingTile(BbTicketInterface $ticket): array {
+    $score = NULL;
+    foreach ($ticket->get('metrics') as $metric) {
+      if ($metric->get('name')->getValue() === 'job_rating.score') {
+        $score = (float) $metric->get('value')->getValue();
+      }
+    }
+    if ($score === NULL) {
+      return $this->tile((string) $this->t('Rating'), '—', '', (string) $this->t('Not rated'));
+    }
+    $rater = $this->rater($ticket);
+    return $this->tile(
+      (string) $this->t('Rating'),
+      (string) round($score, 1),
+      (string) $this->t('of 5'),
+      $rater === NULL ? '' : (string) $this->t('by @name', ['@name' => $rater]),
+    );
+  }
+
+  /**
+   * The display name of the newest readable retro comment's author.
+   *
+   * Metrics store no author; the retro carries the rating's reason.
+   */
+  private function rater(BbTicketInterface $ticket): ?string {
+    $ids = $this->entityTypeManager->getStorage('bb_comment')->getQuery()
+      ->accessCheck(TRUE)
+      ->condition('ticket_id', $ticket->id())
+      ->condition('type', 'retro')
+      ->sort('created', 'DESC')
+      ->sort('id', 'DESC')
+      ->range(0, 1)
+      ->execute();
+    $comment = $ids === [] ? NULL : $this->entityTypeManager->getStorage('bb_comment')->load(reset($ids));
+    $author = $comment instanceof BbCommentInterface ? $comment->getOwner() : NULL;
+    return $author instanceof AccountInterface ? (string) $author->getDisplayName() : NULL;
   }
 
   /**
