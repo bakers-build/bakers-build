@@ -22,7 +22,7 @@
           "description": "The transport package's own settings, checked by that package's options.schema.json."
         }
       },
-      "description": "The tunnel transport; required for `bakers ports up`, `down`, `reap` and the Share tunnels message."
+      "description": "The tunnel transport; required for `bakers ports up`, `down`, `reap` and the Share services message."
     },
     "services": {
       "type": "array",

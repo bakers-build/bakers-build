@@ -117,7 +117,7 @@ The send-time version is recorded, but execution uses the addon's currently load
 
 ## Examples
 
-The [control-panel tutorial](/addons/build/extend-the-control-panel) owns the complete dirty-check example. Clean and dirty are successful answers; Git failures are failed answers. Shipped [Ports](/addons/ports) uses the same pattern: **Share tunnels** binds `tunnel` to `ports_up` with fixed `args: {}`, sharing all eligible services.
+The [control-panel tutorial](/addons/build/extend-the-control-panel) owns the complete dirty-check example. Clean and dirty are successful answers; Git failures are failed answers. Shipped [Ports](/addons/ports) uses the same pattern: **Share services** binds `tunnel` to `ports_up` with fixed `args: {}`, sharing all eligible services.
 
 For sensitive operations, prefer `update` access, validate targets inside the handler and return secrets only where the server's access model permits. Do not infer that a private result removes the need for authorization.
 

@@ -201,7 +201,12 @@ export async function bringUp(
   rule: TunnelRule,
   ctx: OperationContext,
   deps: TunnelOpsDeps,
-): Promise<OpResult & { readonly hostname?: string | undefined }> {
+): Promise<
+  OpResult & {
+    readonly hostname?: string | undefined;
+    readonly url?: string | undefined;
+  }
+> {
   return withLock(ctx, deps, async () => {
     const identity = {
       transport: ctx.transport.id,
@@ -279,6 +284,7 @@ export async function bringUp(
       ok: true,
       message: `shared at ${at}`,
       hostname: applied.hostname,
+      url: at,
     };
   });
 }

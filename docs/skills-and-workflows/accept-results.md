@@ -23,7 +23,7 @@ These steps are for the human reviewer.
 
 2. **Open the result.** At the top of the ticket's Overview, the **Your review** panel, shown only to listed reviewers, names what is due, the newest merge request and a link to the Testing tab. Open the ticket's **Testing** tab (`/<workspace>/ticket/<id>/testing`, between Overview and Comments; in `bakers ui` between Overview and Runs). It shows the agent's newest testing instruction: what changed, the steps, a login link per test account and the preview link. "Nothing to test yet." means the agent has not written one. Read the latest `summary` comment for the merge-request link; note the version being checked. Ask for any missing link, login or test instructions.
 
-   With Ports, **Share tunnels** beside the instruction on the Testing tab, or directly below **Reviews** on Overview, requests preview links. The operator must first start the service and configure the tunnel; [Ports](/addons/ports) explains setup. Reviewer assignment starts neither. A tunnel link may be public; the application can still require a login.
+   With Ports, **Share services** in the **Test services** panel on the Testing tab requests preview links. The operator must first start the service and configure the tunnel; [Ports](/addons/ports) explains setup. Reviewer assignment starts neither. A tunnel link may be public; the application can still require a login.
 
 3. **Try the task.** Follow the summary's walkthrough and compare the result with each acceptance criterion, including requested error and access checks. For documentation, read the pages and follow their links. Check the recorded test results too; name anything you could not verify.
 
