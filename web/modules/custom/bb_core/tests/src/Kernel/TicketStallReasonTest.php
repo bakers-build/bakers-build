@@ -6,6 +6,10 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\Core\Cache\Cache;
+use Drupal\jsonapi\JsonApiResource\ResourceObject;
+use Drupal\jsonapi\Normalizer\Value\CacheableNormalization;
+use Drupal\jsonapi\ResourceType\ResourceType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -19,6 +23,17 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[Group('bb_core')]
 final class TicketStallReasonTest extends ClaimKernelTestBase {
+
+  /**
+   * {@inheritdoc}
+   *
+   * @var array<string>
+   */
+  protected static $modules = [
+    'system', 'user', 'options', 'entity', 'state_machine',
+    'field', 'og', 'file', 'image',
+    'link', 'text', 'serialization', 'jsonapi', 'bb_core',
+  ];
 
   /**
    * The resolver under test.
@@ -72,6 +87,73 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
     $ticket = $this->seedAssignedTicket('plan');
     $this->tripTheBreaker($ticket);
     self::assertSame('failing', $this->reasons->reasonFor($this->reloadTicket($ticket)));
+  }
+
+  /**
+   * A waiting failing stall names when the next attempt can happen, uncached.
+   */
+  public function testFailingBadgeNamesTheNextAttempt(): void {
+    $now = $this->container->get('datetime.time')->getRequestTime();
+    $ticket = $this->seedAssignedTicket('plan');
+    // One failure 30 s ago: the next attempt is in 90 s, mid-"1 minute".
+    $this->tripTheBreaker($ticket, 1);
+    $ticket = $this->reloadTicket($ticket);
+    self::assertSame('failing', $this->reasons->reasonFor($ticket));
+    $retry_at = $now - 30 + 120;
+    self::assertSame($retry_at, (int) $ticket->get('retry_at')->value);
+    self::assertSame($retry_at, TicketStallReason::stamp($ticket));
+
+    $badge = TicketStallReason::badge('failing', TicketStallReason::stamp($ticket));
+    self::assertSame('failing', $badge['label']);
+    self::assertSame('in 1 minute', $badge['suffix']);
+    self::assertArrayHasKey('suffix_datetime', $badge);
+    self::assertArrayHasKey('suffix_title', $badge);
+    self::assertSame($retry_at, (new \DateTimeImmutable($badge['suffix_datetime']))->getTimestamp());
+    self::assertSame(0, TicketStallReason::cacheability($ticket)->getCacheMaxAge(), 'A relative label is uncacheable, like a freeze age.');
+  }
+
+  /**
+   * The next attempt ends with time alone, so JSON:API must not cache it.
+   */
+  public function testJsonApiDoesNotCacheTheNextAttempt(): void {
+    $ticket = $this->seedAssignedTicket('plan');
+    $this->tripTheBreaker($ticket, 1);
+    $normalization = $this->normalizeForJsonApi($this->reloadTicket($ticket));
+    $retry_at = $normalization->getNormalization()['attributes']['retry_at'] ?? NULL;
+    self::assertIsString($retry_at);
+    self::assertNotFalse(\DateTimeImmutable::createFromFormat(\DateTimeInterface::RFC3339, $retry_at));
+    self::assertSame(0, $normalization->getCacheMaxAge());
+  }
+
+  /**
+   * A ticket without a pending wait keeps its JSON:API normalization cacheable.
+   */
+  public function testJsonApiCachesHealthyTicket(): void {
+    $ticket = $this->seedAssignedTicket('plan');
+    self::assertSame(Cache::PERMANENT, $this->normalizeForJsonApi($ticket)->getCacheMaxAge());
+  }
+
+  /**
+   * A stopped ticket has no next attempt, so its failing stall names no time.
+   */
+  public function testStoppedTicketNamesNoNextAttempt(): void {
+    $ticket = $this->seedAssignedTicket('plan');
+    $this->tripTheBreaker($ticket);
+    $ticket = $this->reloadTicket($ticket);
+    self::assertNull($ticket->get('retry_at')->value);
+    self::assertNull(TicketStallReason::stamp($ticket));
+    $badge = TicketStallReason::badge('failing', TicketStallReason::stamp($ticket));
+    self::assertSame('', $badge['suffix']);
+    self::assertArrayNotHasKey('suffix_datetime', $badge);
+  }
+
+  /**
+   * A ticket that is not waiting on failed runs carries no retry time.
+   */
+  public function testHealthyTicketHasNoRetryTime(): void {
+    $ticket = $this->seedAssignedTicket('plan');
+    self::assertNull($ticket->get('retry_at')->value);
+    self::assertNull(TicketStallReason::stamp($ticket));
   }
 
   /**
@@ -173,7 +255,7 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
   public function testLapsedClaimedRunDoesNotHideTheReason(): void {
     $blocker = $this->seedAssignedTicket('working', 'GL-STALL-LAPSED-BLOCKER');
     $ticket = $this->seedBlockedTicket($blocker);
-    $expired = $this->container->get('datetime.time')->getRequestTime() - 60;
+    $expired = $this->container->get('datetime.time')->getRequestTime() - 90;
     $this->seedRun($ticket, 'working', 'claimed', $expired);
     self::assertSame('blocked', $this->reasons->reasonFor($this->reloadTicket($ticket)));
   }
@@ -194,7 +276,7 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
   public function testRunningWithLapsedLeaseStillShortCircuits(): void {
     $blocker = $this->seedAssignedTicket('working', 'GL-STALL-RUNNING-LAPSED-BLOCKER');
     $ticket = $this->seedBlockedTicket($blocker);
-    $expired = $this->container->get('datetime.time')->getRequestTime() - 60;
+    $expired = $this->container->get('datetime.time')->getRequestTime() - 90;
     $this->seedRun($ticket, 'working', 'running', $expired);
     self::assertSame('', $this->reasons->reasonFor($this->reloadTicket($ticket)));
   }
@@ -301,20 +383,39 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
   }
 
   /**
-   * Seeds enough recent failed runs to trip the failed-run circuit breaker.
+   * Normalizes a ticket as the JSON:API resource response does.
+   */
+  private function normalizeForJsonApi(BbTicketInterface $ticket): CacheableNormalization {
+    $resource_type = $this->container->get('jsonapi.resource_type.repository')->get('bb_ticket', 'bb_ticket');
+    self::assertInstanceOf(ResourceType::class, $resource_type);
+    $normalization = $this->container->get('jsonapi.serializer')->normalize(
+      ResourceObject::createFromEntity($resource_type, $ticket),
+      'api_json',
+      ['account' => $this->container->get('current_user')],
+    );
+    self::assertInstanceOf(CacheableNormalization::class, $normalization);
+    return $normalization;
+  }
+
+  /**
+   * Seeds recent failed runs that trip the failed-run circuit breaker.
    *
    * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
    *   The ticket whose runs should trip the breaker.
+   * @param int $failures
+   *   How many failed runs to seed; three stop the ticket.
    */
-  private function tripTheBreaker(BbTicketInterface $ticket): void {
-    $changed = $this->container->get('datetime.time')->getRequestTime() - 600;
-    for ($i = 0; $i < 3; $i++) {
+  private function tripTheBreaker(BbTicketInterface $ticket, int $failures = 3): void {
+    $changed = $this->container->get('datetime.time')->getRequestTime() - 30;
+    for ($i = 0; $i < $failures; $i++) {
       $run = $this->seedRun($ticket, 'plan', 'failed');
       $this->container->get('database')->update('bb_run')
         ->fields(['changed' => $changed])
         ->condition('id', $run->id())
         ->execute();
     }
+    // The runs were rewritten behind the storage; drop its stale copies.
+    $this->container->get('entity_type.manager')->getStorage('bb_run')->resetCache();
   }
 
 }

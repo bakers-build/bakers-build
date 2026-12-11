@@ -46,21 +46,31 @@ final class TicketStallReason {
    *
    * `wait` is the tone for nobody acting on this. `dot` keeps the colour in
    * words and as a mark. Empty `icon`/`suffix` satisfy the badge cell contract.
-   * A frozen reason carries the hold's age in `suffix` when a stamp exists.
+   * A dated reason carries its instant in `suffix` when a stamp exists: a
+   * frozen one the hold's age, a failing one when the next attempt can happen.
+   *
+   * @param string $reason
+   *   The stall reason.
+   * @param int|null $at
+   *   The reason's instant, from stamp().
    *
    * @return array{label: string, tone: string, dot: bool, icon: string, suffix: string, suffix_datetime?: string, suffix_title?: string}
    *   Props for `bb_theme:badge`; a dated suffix also names its instant.
    */
-  public static function badge(string $reason, ?int $frozenAt = NULL): array {
+  public static function badge(string $reason, ?int $at = NULL): array {
     $badge = [
       'label' => self::label($reason),
       'tone' => 'wait',
       'dot' => TRUE,
       'icon' => '',
-      'suffix' => $reason === 'frozen' ? self::since($frozenAt) : '',
+      'suffix' => match (TRUE) {
+        $reason === 'frozen' => self::since($at),
+        $reason === 'failing' && $at !== NULL => \Drupal::service(BbDate::class)->label($at),
+        default => '',
+      },
     ];
-    if ($badge['suffix'] !== '' && $frozenAt !== NULL) {
-      $time = \Drupal::service(BbDate::class)->cell($frozenAt);
+    if ($badge['suffix'] !== '' && $at !== NULL) {
+      $time = \Drupal::service(BbDate::class)->cell($at);
       $badge['suffix_datetime'] = $time['datetime'];
       $badge['suffix_title'] = $time['title'];
     }
@@ -68,16 +78,28 @@ final class TicketStallReason {
   }
 
   /**
+   * The instant a ticket's stall badge names: frozen since, or retry at.
+   */
+  public static function stamp(BbTicketInterface $ticket): ?int {
+    if ($ticket->isFrozen()) {
+      return $ticket->getFrozenAt();
+    }
+    $at = $ticket->get('retry_at')->value;
+    return $at === NULL ? NULL : (int) $at;
+  }
+
+  /**
    * Cacheability of anything that shows a ticket's stall reason.
    *
    * "blocked" depends on other tickets and runs, so the reason follows both
-   * list tags; "conductor no access" follows memberships; a freeze age is
-   * relative to now, so a frozen one is uncacheable.
+   * list tags; "conductor no access" follows memberships; a freeze age and the
+   * next attempt of a failing one are relative to now, so both are
+   * uncacheable.
    */
   public static function cacheability(BbTicketInterface $ticket): CacheableMetadata {
     $metadata = CacheableMetadata::createFromObject($ticket)
       ->addCacheTags(['bb_run_list', 'bb_ticket_list', 'og_membership_list']);
-    if ((string) $ticket->get('stall_reason')->value === 'frozen') {
+    if (in_array((string) $ticket->get('stall_reason')->value, ['frozen', 'failing'], TRUE)) {
       $metadata->setCacheMaxAge(0);
     }
     return $metadata;
