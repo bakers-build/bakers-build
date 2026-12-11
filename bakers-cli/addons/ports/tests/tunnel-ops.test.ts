@@ -324,6 +324,53 @@ describe('bringUp / takeDown / reap orchestration', () => {
     expect(seen).toBe('http://172.18.0.19:80');
   });
 
+  it('recordMatchesRule matches an exposed record by its discovered origin, never by direct', () => {
+    const exposed = {
+      service: 'https://127.0.0.1:32770',
+      discovered: 'https://127.0.0.1:443',
+      hostHeader: 'site.ddev.site',
+    };
+    const rule = {
+      key: 'web',
+      service: 'https://127.0.0.1:443',
+      hostHeader: 'site.ddev.site',
+      direct: 'http://172.18.0.19:80',
+    };
+    expect(recordMatchesRule(exposed, rule)).toBe(true);
+    expect(
+      recordMatchesRule(exposed, {
+        ...rule,
+        service: 'https://127.0.0.1:8443',
+      }),
+    ).toBe(false);
+  });
+
+  it('bringUp keeps the discovered target beside the exposed one', async () => {
+    const deps = fakeDeps();
+    let seen: unknown;
+    await bringUp(
+      {
+        key: 'web',
+        service: 'https://127.0.0.1:32770',
+        discovered: 'https://127.0.0.1:443',
+      },
+      ctxFor(
+        '/wt/pynq-42',
+        'pynq-42',
+        fakeTransport({
+          onReconcile: (records) => {
+            seen = records.find((r) => r.key === 'web');
+          },
+        }),
+      ),
+      deps,
+    );
+    expect(seen).toMatchObject({
+      service: 'https://127.0.0.1:32770',
+      discovered: 'https://127.0.0.1:443',
+    });
+  });
+
   it('takeDown removes the rule and leaves other worktrees untouched', async () => {
     const deps = fakeDeps();
     const transport = fakeTransport();

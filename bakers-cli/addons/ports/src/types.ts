@@ -119,6 +119,10 @@ export interface TunnelRule {
    *  (`http://<container IP>:<containerPort>`), reachable with the public
    *  Host kept; only transports that can dial container IPs (frp) use it. */
   readonly direct?: string;
+  /** Set when a runtime exposed the service (`expose_port`): the discovered
+   *  target, while `service` is the host-reachable one a transport dials.
+   *  Identity (staleness, links) compares this one. */
+  readonly discovered?: string;
 }
 
 export type ClaimStatus =

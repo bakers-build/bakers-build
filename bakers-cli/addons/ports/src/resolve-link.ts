@@ -18,10 +18,11 @@ export function matchesLink(
   target: {
     readonly service: string;
     readonly hostHeader?: string | undefined;
+    readonly discovered?: string | undefined;
   },
 ): boolean {
   return (
-    new URL(target.service).origin === link.origin ||
+    new URL(target.discovered ?? target.service).origin === link.origin ||
     target.hostHeader === link.host
   );
 }

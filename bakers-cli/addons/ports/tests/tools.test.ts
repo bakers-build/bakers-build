@@ -60,6 +60,10 @@ function fixture(
           hostname,
           url: `https://${hostname}`,
           service: rule.service,
+          ...(rule.hostHeader ? { hostHeader: rule.hostHeader } : {}),
+          ...(rule.insecureTls ? { insecureTls: rule.insecureTls } : {}),
+          ...(rule.discovered ? { discovered: rule.discovered } : {}),
+          ...(rule.direct ? { direct: rule.direct } : {}),
           ...(access ? { access } : {}),
           desired: 'present',
           applied: 'applied',
@@ -76,7 +80,15 @@ function fixture(
     branch: () => 'feat/bb-7-some-work',
     home: () => '/home/.bakers',
   };
-  return { tools: portsTools(deps), deps, calls };
+  return {
+    tools: portsTools(deps),
+    deps,
+    calls,
+    records: () => records,
+    setRecords: (next: TunnelDesiredRecord[]) => {
+      records = next;
+    },
+  };
 }
 
 function request(args: Record<string, unknown>, ticket?: string): ToolRequest {
@@ -290,6 +302,113 @@ describe('placed discovery', () => {
     expect(verdicts).toEqual([
       [gone, false],
       [kept, true],
+    ]);
+  });
+});
+
+describe('exposed services', () => {
+  const sandboxed = service({
+    key: 'web',
+    rules: [
+      {
+        key: 'web',
+        service: 'https://127.0.0.1:443',
+        hostHeader: 'site.ddev.site',
+        insecureTls: true,
+        direct: 'http://172.18.0.4:80',
+      },
+    ],
+  });
+  const hooks = () => {
+    const unexposed: unknown[] = [];
+    return {
+      unexposed,
+      exposePort: async (ctx: { service: string }) =>
+        ctx.service === 'https://127.0.0.1:443'
+          ? { service: 'https://127.0.0.1:32770' }
+          : undefined,
+      unexposePort: async (ctx: unknown) => {
+        unexposed.push(ctx);
+      },
+    };
+  };
+
+  it('tunnels the exposed target, keeps the discovered one and drops the container origin', async () => {
+    const { tools, records } = fixture([sandboxed]);
+    await tools.ports_up!({
+      ...request({ service: 'web' }, 'BB-7'),
+      ...hooks(),
+    });
+    expect(records()[0]).toMatchObject({
+      service: 'https://127.0.0.1:32770',
+      discovered: 'https://127.0.0.1:443',
+    });
+    expect(records()[0]).not.toHaveProperty('direct');
+  });
+
+  it('keeps the discovered rule unchanged without a listener', async () => {
+    const { tools, records } = fixture([sandboxed]);
+    await tools.ports_up!(request({ service: 'web' }, 'BB-7'));
+    expect(records()[0]).toMatchObject({
+      service: 'https://127.0.0.1:443',
+      direct: 'http://172.18.0.4:80',
+    });
+    expect(records()[0]).not.toHaveProperty('discovered');
+  });
+
+  it('an exposed record is not stale against its discovered rule', async () => {
+    const { tools } = fixture([sandboxed]);
+    await tools.ports_up!({
+      ...request({ service: 'web' }, 'BB-7'),
+      ...hooks(),
+    });
+    const [row] = JSON.parse((await tools.ports_status!(request({}))).text);
+    expect(row).not.toHaveProperty('stale');
+  });
+
+  it('ports_down ends the exposure of the services it took down', async () => {
+    const { tools } = fixture([sandboxed]);
+    const h = hooks();
+    await tools.ports_up!({ ...request({ service: 'web' }, 'BB-7'), ...h });
+    await tools.ports_down!({ ...request({ service: 'web' }), ...h });
+    expect(h.unexposed).toEqual([
+      expect.objectContaining({
+        worktreePath: '/nonexistent/wt',
+        key: 'web',
+        service: 'https://127.0.0.1:443',
+      }),
+    ]);
+  });
+
+  it('reap ends the exposure of a record it drops', async () => {
+    const gone = mkdtempSync(join(tmpdir(), 'bb-gone-'));
+    const { tools, deps } = fixture([]);
+    const h = hooks();
+    deps.reap = async (_ctx, isLive) => {
+      await isLive({
+        worktree: gone,
+        ticket: 'BB-7',
+        key: 'web',
+        service: 'https://127.0.0.1:32770',
+        discovered: 'https://127.0.0.1:443',
+        desired: 'present',
+        applied: 'applied',
+      });
+      return { ok: true, removedRecords: 1, message: 'reaped' };
+    };
+    await tools.ports_reap!({
+      ...request({}),
+      ...h,
+      run: async () => {
+        throw new Error('no sandbox');
+      },
+    });
+    expect(h.unexposed).toEqual([
+      expect.objectContaining({
+        worktreePath: gone,
+        key: 'web',
+        service: 'https://127.0.0.1:443',
+      }),
     ]);
   });
 });
