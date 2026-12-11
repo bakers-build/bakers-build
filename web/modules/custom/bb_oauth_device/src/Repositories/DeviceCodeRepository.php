@@ -74,6 +74,7 @@ class DeviceCodeRepository implements DeviceCodeRepositoryInterface {
       'approved' => $deviceCodeEntity->getUserApproved(),
       'last_polled' => $deviceCodeEntity->getLastPolledAt()?->getTimestamp(),
       'scopes' => $scopes,
+      'machine_label' => $deviceCodeEntity instanceof DeviceCodeEntity ? $deviceCodeEntity->getMachineLabel() : NULL,
     ];
 
     $store = $this->store();
@@ -84,7 +85,7 @@ class DeviceCodeRepository implements DeviceCodeRepositoryInterface {
   /**
    * {@inheritdoc}
    */
-  public function getDeviceCodeEntityByDeviceCode(string $deviceCodeEntity): ?DeviceCodeEntityInterface {
+  public function getDeviceCodeEntityByDeviceCode(string $deviceCodeEntity): ?DeviceCodeEntity {
     $state = $this->store()->get('code:' . $deviceCodeEntity);
 
     return is_array($state) ? $this->hydrate($deviceCodeEntity, $state) : NULL;
@@ -96,10 +97,27 @@ class DeviceCodeRepository implements DeviceCodeRepositoryInterface {
    * League defines no such lookup, but RFC 8628's verification step is driven
    * by the user code alone.
    */
-  public function getDeviceCodeEntityByUserCode(string $userCode): ?DeviceCodeEntityInterface {
+  public function getDeviceCodeEntityByUserCode(string $userCode): ?DeviceCodeEntity {
     $deviceCode = $this->store()->get('user:' . $userCode);
 
     return is_string($deviceCode) ? $this->getDeviceCodeEntityByDeviceCode($deviceCode) : NULL;
+  }
+
+  /**
+   * Records the label the asking machine sent with a freshly issued code.
+   *
+   * League persists the code inside its own request handling, which knows no
+   * label, so the caller stamps it afterwards; the code keeps its lifetime.
+   */
+  public function setMachineLabel(string $userCode, string $label): void {
+    $store = $this->store();
+    $deviceCode = $store->get('user:' . $userCode);
+    $state = is_string($deviceCode) ? $store->get('code:' . $deviceCode) : NULL;
+    if (!is_array($state) || $state['expires'] <= time()) {
+      return;
+    }
+    $state['machine_label'] = $label;
+    $store->setWithExpire('code:' . $deviceCode, $state, $state['expires'] - time() + self::EXPIRY_GRACE_SECONDS);
   }
 
   /**
@@ -124,7 +142,7 @@ class DeviceCodeRepository implements DeviceCodeRepositoryInterface {
   /**
    * Rebuilds the entity league handed us from the stored state.
    */
-  protected function hydrate(string $deviceCode, array $state): ?DeviceCodeEntityInterface {
+  protected function hydrate(string $deviceCode, array $state): ?DeviceCodeEntity {
     if ($deviceCode === '') {
       return NULL;
     }
@@ -142,6 +160,8 @@ class DeviceCodeRepository implements DeviceCodeRepositoryInterface {
     $entity->setClient($client);
     $entity->setExpiryDateTime((new \DateTimeImmutable())->setTimestamp($state['expires']));
     $entity->setUserApproved((bool) $state['approved']);
+    // Codes issued before machine labels existed carry no such key.
+    $entity->setMachineLabel($state['machine_label'] ?? NULL);
     if ($state['user_id'] !== NULL) {
       $entity->setUserIdentifier($state['user_id']);
     }

@@ -45,3 +45,9 @@ Feature: Device sign-in consent and result
     Then the address is "/oauth/device"
     And the device code field shows that code
     And the consent names the requesting client
+
+  Scenario: The consent names the machine that asks
+    Given I am logged in as the account "north-lead"
+    And a device code was requested by the CLI on machine "cw-framework"
+    When I open the device verification page for that code
+    Then the consent names the machine "cw-framework"
