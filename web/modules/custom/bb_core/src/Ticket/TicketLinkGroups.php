@@ -45,11 +45,11 @@ final class TicketLinkGroups {
    *   The groups that have links, in order.
    */
   public static function strip(array $values, string $origin): array {
-    $rows = array_map(self::row(...), $values);
+    $rows = self::rows($values);
     $groups = [];
     foreach (self::STRIP as $label => $kinds) {
       $links = array_values(array_filter($rows, static fn(array $row): bool => in_array($row['kind'], $kinds, TRUE)));
-      if ($label === 'Context' && $origin !== '') {
+      if ($label === 'Context' && self::isWeb($origin)) {
         $links[] = ['url' => $origin, 'title' => 'Origin', 'kind' => LinkKind::DOC];
       }
       if ($links !== []) {
@@ -70,9 +70,35 @@ final class TicketLinkGroups {
    */
   public static function testLinks(array $values): array {
     return array_values(array_filter(
-      array_map(self::row(...), $values),
+      self::rows($values),
       static fn(array $row): bool => in_array($row['kind'], self::TEST, TRUE),
     ));
+  }
+
+  /**
+   * The rows of the items whose URL is a web address.
+   *
+   * The field is also written outside the form's validation (JSON:API, older
+   * values), so a script or data URL must never reach an `href`.
+   *
+   * @param array<int, array<string, mixed>> $values
+   *   The raw `links` field value.
+   *
+   * @return list<array<string, mixed>>
+   *   The rows, in field order.
+   */
+  private static function rows(array $values): array {
+    return array_values(array_filter(
+      array_map(self::row(...), $values),
+      static fn(array $row): bool => self::isWeb($row['url']),
+    ));
+  }
+
+  /**
+   * Whether a URL is an http(s) address.
+   */
+  private static function isWeb(string $url): bool {
+    return in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], TRUE);
   }
 
   /**

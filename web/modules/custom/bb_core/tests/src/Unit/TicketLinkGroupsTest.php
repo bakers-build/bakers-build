@@ -101,6 +101,22 @@ final class TicketLinkGroupsTest extends UnitTestCase {
   }
 
   /**
+   * Only http(s) URLs become links: a stored script or data URL is left out.
+   */
+  public function testOnlyWebUrlsBecomeLinks(): void {
+    $values = [
+      ['uri' => 'javascript:alert(1)', 'title' => 'Script', 'options' => ['bakers' => ['kind' => LinkKind::MR]]],
+      ['uri' => 'data:text/html,x', 'title' => 'Data', 'options' => ['bakers' => ['kind' => LinkKind::REPORT]]],
+      $this->link('https://example.com/spec', 'Spec'),
+    ];
+
+    $groups = TicketLinkGroups::strip($values, 'javascript:alert(1)');
+    self::assertSame(['https://example.com/spec'], array_column($groups[0]['links'] ?? [], 'url'));
+    self::assertCount(1, $groups);
+    self::assertSame([], TicketLinkGroups::testLinks($values));
+  }
+
+  /**
    * A link without a title is named by its host, never left empty.
    */
   public function testUntitledLinkIsNamedByItsHost(): void {
