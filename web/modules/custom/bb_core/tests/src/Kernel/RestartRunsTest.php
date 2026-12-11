@@ -99,6 +99,7 @@ final class RestartRunsTest extends ClaimKernelTestBase {
       ->fields(['changed' => $this->container->get('datetime.time')->getRequestTime() - 3600])
       ->condition('id', $failed_run->id())
       ->execute();
+    $this->container->get('entity_type.manager')->getStorage('bb_run')->resetCache();
     $running = $this->seedAssignedTicket('working');
     $running_run = $this->seedRun($running, 'working', 'running');
     $recovered = $this->seedAssignedTicket('plan');

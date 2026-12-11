@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -95,6 +96,18 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
     self::assertArrayHasKey('suffix_title', $badge);
     self::assertSame($retry_at, (new \DateTimeImmutable($badge['suffix_datetime']))->getTimestamp());
     self::assertSame(0, TicketStallReason::cacheability($ticket)->getCacheMaxAge(), 'A relative label is uncacheable, like a freeze age.');
+  }
+
+  /**
+   * The next attempt ends with time alone, so JSON:API must not cache it.
+   */
+  public function testRetryAtIsNeverCached(): void {
+    $ticket = $this->seedAssignedTicket('plan');
+    $this->tripTheBreaker($ticket, 1);
+    $retry_at = $this->reloadTicket($ticket)->get('retry_at');
+    // A cacheable response must not outlive the wait it names.
+    self::assertInstanceOf(CacheableDependencyInterface::class, $retry_at);
+    self::assertSame(0, $retry_at->getCacheMaxAge());
   }
 
   /**
