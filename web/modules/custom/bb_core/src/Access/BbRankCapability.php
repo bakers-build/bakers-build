@@ -36,9 +36,9 @@ final class BbRankCapability implements BbRankCapabilityInterface {
   private array $permissions = [];
 
   /**
-   * Group permission answers, keyed by uid, group and permission.
+   * Group permission answers, keyed by uid, then group and permission.
    *
-   * @var array<string, bool>
+   * @var array<int, array<string, bool>>
    */
   private array $groupAnswers = [];
 
@@ -221,12 +221,23 @@ final class BbRankCapability implements BbRankCapabilityInterface {
     }
     // Memoised for the request like rankPermissions(): a page asks the same
     // question for every link and row.
-    $key = $account->id() . ':' . $group->getEntityTypeId() . ':' . $group->id() . ':' . $permission;
-    return $this->groupAnswers[$key] ??= $this->guard->resolving(
+    $key = $group->getEntityTypeId() . ':' . $group->id() . ':' . $permission;
+    return $this->groupAnswers[(int) $account->id()][$key] ??= $this->guard->resolving(
       fn (): bool => $this->ogAccess
         ->userAccess($group, $permission, $account, TRUE)
         ->isAllowed(),
     );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function reset(?int $uid = NULL): void {
+    if ($uid === NULL) {
+      $this->permissions = $this->groupAnswers = [];
+      return;
+    }
+    unset($this->permissions[$uid], $this->groupAnswers[$uid]);
   }
 
   /**

@@ -19,7 +19,7 @@ use Psr\Log\LoggerInterface;
  * A request asks OG about one group permission of one account once.
  *
  * Rendering a page asks the same question for every link and row; OG resolves
- * the membership each time.
+ * the membership each time. A membership change forgets the account's answers.
  */
 #[Group('bb_core')]
 final class BbRankCapabilityGroupPermissionTest extends UnitTestCase {
@@ -29,7 +29,7 @@ final class BbRankCapabilityGroupPermissionTest extends UnitTestCase {
    */
   public function testTheSameQuestionReachesOgOnce(): void {
     $og = $this->createMock(OgAccessInterface::class);
-    $og->expects(self::exactly(3))->method('userAccess')
+    $og->expects(self::exactly(4))->method('userAccess')
       ->willReturnCallback(static fn (EntityInterface $group, string $permission): AccessResult => AccessResult::allowedIf($permission === 'view'));
     $capability = new BbRankCapability(
       NULL,
@@ -49,6 +49,10 @@ final class BbRankCapabilityGroupPermissionTest extends UnitTestCase {
     self::assertTrue($capability->hasGroupPermission($account, 'view', $north));
     self::assertFalse($capability->hasGroupPermission($account, 'edit', $north));
     self::assertTrue($capability->hasGroupPermission($account, 'view', $south));
+
+    // A membership change resets the account's answers; OG is asked again.
+    $capability->reset(7);
+    self::assertTrue($capability->hasGroupPermission($account, 'view', $north));
   }
 
   /**
