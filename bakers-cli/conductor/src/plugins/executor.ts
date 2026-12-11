@@ -1,3 +1,4 @@
+import type { ExposePort, UnexposePort } from './expose.js';
 import type { ResolveLink } from './links.js';
 import type { Ticket } from './remote.js';
 
@@ -86,6 +87,10 @@ export type HookListener = { [K in HookName]?: HookListenerFn } & {
   ) => void | Promise<void>;
   /** Rewrites a link's local URL to a shared one; the first result wins. */
   resolve_link?: ResolveLink;
+  /** Makes a discovered service reachable on the host for a tunnel; the first result wins. */
+  expose_port?: ExposePort;
+  /** Ends what `expose_port` started, once the service's tunnel is down. */
+  unexpose_port?: UnexposePort;
   /** Names the listener in conductor logs. */
   id?: string;
 };

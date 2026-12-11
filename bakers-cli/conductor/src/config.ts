@@ -383,6 +383,8 @@ function validateHookListeners(value: unknown): HookListener[] {
       ...HOOK_SLOTS,
       'before_conductor_start',
       'resolve_link',
+      'expose_port',
+      'unexpose_port',
     ]) {
       if (listener[slot] !== undefined && typeof listener[slot] !== 'function')
         throw new Error(`hooks[${index}].${slot} must be a function`);
