@@ -141,42 +141,37 @@ Then('the page header offers {string} and a More menu', async ({ page }, name: s
   await expect(page.locator(`${HEADER} [data-action-menu] summary`)).toBeVisible();
 });
 
-Then('the inspector shows exactly the link groups {string}', async ({ page }, expected: string) => {
+Then('the page header shows the link groups {string}', async ({ page }, expected: string) => {
+  const groups = page.locator(`${HEADER} [role="group"]`);
   const wanted = expected.split(',').map((label) => label.trim());
-  // textContent, not innerText. The label carries Tailwind's `uppercase`, so
-  // innerText comes back as "CODE" — a rendering of the group name and not the
-  // name. What D5 fixes is the name the grouper emits ("Code"), and a scenario
-  // that spelled it in caps would start failing the day the type scale changed
-  // its mind about case, which is not this criterion.
-  const labels = await page.locator(`${LINKS} .link-group__label`).allTextContents();
-  expect(labels.map((label) => label.trim())).toEqual(wanted);
+  await expect(groups).toHaveCount(wanted.length);
+  expect(await groups.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual(wanted);
 });
 
-Then('the Links group sits between the property rows and Relations', async ({ page }) => {
-  // Document order of the first property row, the group and the last relation.
-  const order = await page.locator(LINKS).evaluate((inspector) => {
-    const at = (el: Element | null | undefined) => (el ? [...inspector.querySelectorAll('*')].indexOf(el) : -1);
-    const labels = [...inspector.querySelectorAll('[data-cell="label"]')];
-    return [at(labels.find((l) => l.textContent?.trim() === 'Assignee')), at(inspector.querySelector('.link-group')), at(labels.find((l) => l.textContent?.trim() === 'Origin'))];
-  });
-  expect(order.every((index) => index >= 0)).toBe(true);
-  expect(order).toEqual([...order].sort((a, b) => a - b));
+Then('the link group {string} under the title links {string}', async ({ page }, group: string, url: string) => {
+  await expect(page.locator(`${HEADER} [role="group"][aria-label="${group}"] a[href="${url}"]`)).toHaveCount(1);
 });
 
-Then(
-  'the link group {string} has an underlined row for {string} without an icon',
-  async ({ page }, group: string, url: string) => {
-    // The group by its label's text (not innerText: the label is uppercased by CSS).
-    const groupEl = page
-      .locator(`${LINKS} .link-group`)
-      .filter({ has: page.locator('.link-group__label', { hasText: new RegExp(`^\\s*${group}\\s*$`) }) });
-    await expect(groupEl).toHaveCount(1);
-    const row = groupEl.locator('.link-row').filter({ has: page.locator(`a[href="${url}"]`) });
-    await expect(row).toHaveCount(1);
-    await expect(row.locator('svg')).toHaveCount(0);
-    await expect(row.locator(`a[href="${url}"]`)).toHaveCSS('text-decoration-line', /underline/);
-  },
-);
+Then('the page header does not link {string}', async ({ page }, url: string) => {
+  await expect(page.locator(`${HEADER} a[href="${url}"]`)).toHaveCount(0);
+});
+
+Then('the inspector shows no link group', async ({ page }) => {
+  await expect(page.locator(`${LINKS} .link-group`)).toHaveCount(0);
+});
+
+When('I visit the Testing tab of the ticket {string}', async ({ page }, identifier: string) => {
+  await page.goto(`${ticketUrl(identifier)}/testing`);
+  await markDocument(page);
+});
+
+Then('the link group {string} links {string}', async ({ page }, group: string, url: string) => {
+  // The group by its label's text (not innerText: the label is uppercased by CSS).
+  const groupEl = page
+    .locator(`${MAIN_REGION} .link-group`)
+    .filter({ has: page.locator('.link-group__label', { hasText: new RegExp(`^\\s*${group}\\s*$`) }) });
+  await expect(groupEl.locator(`a[href="${url}"]`)).toHaveCount(1);
+});
 
 // ---------------------------------------------------------------------------
 // The tab row (AC 8).
@@ -609,16 +604,14 @@ Given('the disposable ticket has an open and a closed sub-ticket', async ({ page
   Drush.exec('search-api:index bb_tickets');
 });
 
-When('I open the Relations block', async ({ page }) => {
-  // Open by default; a click would close it.
-  const details = page.locator('[data-canvas-region="inspector"] details').filter({ has: page.locator('summary', { hasText: /^\s*Relations/ }) });
-  if ((await details.getAttribute('open')) === null) {
-    await details.locator('summary').click();
-  }
+Then('the main area shows {string} with {string}', async ({ page }, heading: string, progress: string) => {
+  const zone = page.locator(`${MAIN_REGION} section`).filter({ has: page.getByRole('heading', { name: heading, exact: true }) });
+  await expect(zone).toContainText(progress);
 });
 
-Then('the inspector offers no {string} link', async ({ page }, name: string) => {
-  await expect(page.locator('[data-canvas-region="inspector"]').getByRole('link', { name, exact: true })).toHaveCount(0);
+Then('the page offers no {string} link', async ({ page }, name: string) => {
+  await expect(page.locator(MAIN_REGION).getByRole('link', { name, exact: true })).toHaveCount(0);
+  await expect(page.locator(LINKS).getByRole('link', { name, exact: true })).toHaveCount(0);
 });
 
 Then('the list shows the parent filter for the disposable ticket and exactly its sub-tickets', async ({ page }) => {

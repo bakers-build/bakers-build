@@ -1,3 +1,10 @@
+perl: warning: Setting locale failed.
+perl: warning: Please check that your locale settings:
+	LANGUAGE = (unset),
+	LC_ALL = (unset),
+	LANG = "de_DE.UTF-8"
+    are supported and installed on your system.
+perl: warning: Falling back to the standard locale ("C").
 @feature:ticket-detail
 Feature: The ticket detail screen is one canvas inside the shell's island
   BB-414 D9. The screen a developer works in: the shell's page header names
@@ -87,34 +94,39 @@ Feature: The ticket detail screen is one canvas inside the shell's island
       | Quote "here" title                        |
       | <img src=x onerror="window.__bbXss=1">    |
 
-  # The ticket's links are ONE group, Links, at the top of the inspector;
-  # BB-142 carries six links spanning mr, ci, report, design, ddev and chat.
-  # The origin is a Relations row, not a link group.
-  Scenario: The links form one group between the property rows and Relations
+  # The ticket's links sit under its title in two groups, Code and Context; the
+  # origin is Context's last link. BB-142 carries six links spanning mr, ci,
+  # report, design, ddev and chat; report and ddev belong to the Testing tab.
+  Scenario: Ticket links sit under the title, grouped Code and Context
     When I visit the ticket "BB-142"
-    Then the inspector shows exactly the link groups "Links"
-    And the Links group sits between the property rows and Relations
+    Then the page header shows the link groups "Code, Context"
+    And the link group "Code" under the title links "https://gitlab.example.com/bakers/bakers/-/merge_requests/88"
+    And the link group "Context" under the title links "https://example.slack.com/archives/C0123ABCD/p1700000000000100"
+    And the link group "Context" under the title links "https://gitlab.example.com/bakers/bakers/-/issues/142"
+    And the page header does not link "https://bb-142.ddev.site/board"
+    And the inspector shows no link group
 
-  # A Slack thread permalink is a chat link: listed under Links with the inbox
-  # icon, not the doc icon.
-  Scenario: A Slack thread permalink is an underlined row under Links
-    When I visit the ticket "BB-142"
-    Then the link group "Links" has an underlined row for "https://example.slack.com/archives/C0123ABCD/p1700000000000100" without an icon
+  Scenario: Test links sit below the instruction on the Testing tab
+    When I visit the Testing tab of the ticket "BB-142"
+    Then the link group "Test links" links "https://bb-142.ddev.site/board"
+    And the link group "Test links" links "https://gitlab.example.com/bakers/bakers/-/jobs/9001/artifacts/file/playwright-report/index.html"
+    And the inspector shows no link group
 
   # BAKERS-56 AC-14: the link opens the project list on the ticket's direct
   # sub-tickets, closed ones included; without sub-tickets there is no link.
+  # The sub-tickets sit in the main area, below Description.
   Scenario: Show in list opens the sub-tickets in the project list
     Given a disposable ticket titled "Parent of two"
     And the disposable ticket has an open and a closed sub-ticket
     When I visit the disposable ticket
-    And I open the Relations block
-    And I open "Show in list →"
+    Then the main area shows "Sub-tickets" with "1 of 2 done"
+    When I open "Show in list →"
     Then the list shows the parent filter for the disposable ticket and exactly its sub-tickets
 
   Scenario: A ticket without sub-tickets offers no Show in list link
     Given a disposable ticket titled "Childless"
     When I visit the disposable ticket
-    Then the inspector offers no "Show in list →" link
+    Then the page offers no "Show in list →" link
 
   # The state is a badge in words, not colour alone, and it is the ticket's own.
   Scenario: The page header names the ticket's state
