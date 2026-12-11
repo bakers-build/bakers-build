@@ -50,20 +50,13 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
   tip, fetched from the parent's read-only mount `/run/sandbox/source`; uncommitted
   work does not carry over.
 - **Provisioning:** `provision_up` and `provision_exec` run inside the sandbox.
+- **Tunnels:** `bakers ports` shares DDEV via `sbx ports`; restart DDEV once for `router_bind_all_interfaces`.
 - **Commits:** the host fetches them from the sandbox's Git remote, checks them and pushes with
   `forge_push`; nothing is pushed into the sandbox: the forge tools return a `git fetch` from that
   mount to run inside.
 - **Run token:** stays on the host; tools go through the sbx MCP gateway.
 - **Credentials:** only as [sbx secrets](/addons/runtime-sbx/secrets); a subscription token is the
   exception.
-
-## Tunnel links
-
-`bakers ports list` and `up` see the DDEV services in a ticket's sandbox: the DDEV claimer runs inside it, and the runtime publishes each shared port with `sbx ports <sandbox> --publish <port>/tcp4`; the tunnel dials the host port sbx binds, with DDEV's host header. `ports down` unpublishes it; removing the sandbox ends every publication.
-
-Each run sets `router_bind_all_interfaces: true` in the sandbox's DDEV global config, so sbx can reach the router. It takes effect at the next `ddev start` or `ddev restart`.
-
-Unverified (sbx 0.51): the `sbx ports` listing layout the host port is read from, and `--unpublish`.
 
 ## Limits
 
@@ -72,4 +65,4 @@ Unverified (sbx 0.51): the `sbx ports` listing layout the host port is read from
 - After a runner restart, provisioning runs on the host until the ticket's next run.
 
 Unverified: the `codex` workload on sbx 0.51, the commit transfer back and `forge_push`, the
-mount fetch after `forge_update_branch`, `-t` and `--kit` with `--clone`, and macOS.
+mount fetch after `forge_update_branch`, `-t` and `--kit` with `--clone`, `sbx ports` output, and macOS.

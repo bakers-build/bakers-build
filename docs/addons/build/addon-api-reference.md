@@ -103,17 +103,13 @@ Terminal UI tabs are layered. The three lists concatenate in the order machine, 
 4. Declare the contract packages you use as peer dependencies with compatible published versions. You can also use them as development dependencies for local type checking. Keep preset imports light: commands return lazy module descriptors, UI entries return module specifiers, and tool/message handler factories load their implementation only when needed.
 5. Make the package resolvable from the configuration directory, working directory or CLI installation. Add it to the correct `addons` list, validate configuration and restart the runner. Listing a package never installs it.
 
-Do not export project identity, scheduler settings or shell-hook configuration from a preset; those belong to the project's configuration. For hooks, use the listener accumulator and its [lifecycle contract](/provision/add-lifecycle-hooks#add-a-listener-from-an-addon).
+Do not export project identity, scheduler settings or shell-hook configuration from a preset; those belong to the project's configuration. For hooks, use the listener accumulator and its [lifecycle contract](/provision/add-lifecycle-hooks#add-a-listener-from-an-addon). Runtimes may add `expose_port` (a tunnel's host-reachable `{ service }`) and `unexpose_port`.
 
 Validate the actual example through its loader and input/result validators, then exercise it on a disposable ticket. A successful type check or config report does not prove runtime behavior. Specialized [executor/workspace contracts](/addons/build/executor-and-workspace-api) also require lifecycle and cleanup tests.
 
 ## Addon inbox messages
 
 An addon can offer messages that run on the runner's machine and are triggered from the message card inline in the ticket detail page's right column (web UI) or the ticket's own right-hand-column card in `bakers ui`. The preset exports them as `inbox` (contract 2): message definitions — a label, who may send it, an optional flat `input` — plus lazy `InboxMessageHandler`s or tool `bindings`, each giving one `{ markdown }` answer. Registration is unique per `(workspace, name, version)` and definition: two runners of one workspace registering an identical definition share one record, and a differing definition gets its own, so each runner's messages keep the access levels and input it declared. [Write an addon with inbox messages](/addons/build/messages) is the guide and holds the contract and the lifecycle.
-
-## Port exposure
-
-`hooks` may define `expose_port(ctx)` and `unexpose_port(ctx)` for a runtime whose services the host cannot reach. `ctx` holds `worktreePath`, `key`, the discovered `service` (`https://127.0.0.1:443`), `hostHeader` (expose only) and `signal`. `expose_port` returns `{ service }`, a host-reachable target the tunnel dials instead, or `undefined`; the first result wins. Ports calls `unexpose_port` once the service's tunnel is down or reaped. A failing listener is logged and skipped. Answer only for worktrees and ports your runtime owns.
 
 ## Before runner start
 
