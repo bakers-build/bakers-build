@@ -10,6 +10,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Deployment\DeploymentLookup;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Plugin\views\area\BbSubTicketsLink;
+use Drupal\bb_core\Ticket\TicketInspectorRows;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -18,8 +19,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * The route ticket's sub-tickets, or a deployment's tickets, as one zone.
  *
  * Sub-tickets are the project list's table with "N of M done"; a deployment's
- * tickets are chips with "N of M deployed". Only the tickets the reader may
- * view are listed and counted; with none left, nothing renders.
+ * tickets are linked identifier chips with "N of M deployed". Only the tickets
+ * the reader may view are listed and counted; with none left, nothing renders.
  */
 #[Source(
   id: 'bb_ticket_child_tickets',
@@ -35,11 +36,17 @@ final class BbTicketChildTicketsSource extends SourcePluginBase implements Conta
   protected DeploymentLookup $deployments;
 
   /**
+   * Draws a deployment's tickets as linked chips.
+   */
+  protected TicketInspectorRows $inspectorRows;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->deployments = $container->get('bb_core.deployment_lookup');
+    $instance->inspectorRows = $container->get('bb_core.ticket_inspector_rows');
     return $instance;
   }
 
@@ -73,10 +80,10 @@ final class BbTicketChildTicketsSource extends SourcePluginBase implements Conta
           '@done' => count(array_filter($children, static fn(BbTicketInterface $child): bool => $child->getState()->getId() === 'done')),
           '@total' => count($ids),
         ]);
-      $list = [
+      $list = $ship ? $this->inspectorRows->ticketChips($children) : [
         '#type' => 'view',
         '#name' => 'ticket_relations',
-        '#display_id' => $ship ? 'carried_tickets' : 'child_tickets',
+        '#display_id' => 'child_tickets',
         '#arguments' => [implode('+', $ids)],
       ];
       $build += [

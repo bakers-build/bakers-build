@@ -63,123 +63,12 @@ display:
       contexts:
         - 'languages:language_interface'
       tags: {  }
-  carried_tickets:
-    id: carried_tickets
-    display_title: 'Carried tickets'
-    display_plugin: block
-    position: 4
-    display_options:
-      display_description: 'The given tickets as chips, oldest first: what a deployment carries.'
-      arguments:
-        id:
-          id: id
-          table: bb_ticket
-          field: id
-          relationship: none
-          group_type: group
-          admin_label: Tickets
-          entity_type: bb_ticket
-          entity_field: id
-          plugin_id: numeric
-          default_action: empty
-          break_phrase: true
-          not: false
-      sorts:
-        created:
-          id: created
-          table: bb_ticket
-          field: created
-          relationship: none
-          group_type: group
-          entity_type: bb_ticket
-          entity_field: created
-          plugin_id: date
-          order: ASC
-          granularity: second
-        id:
-          id: id
-          table: bb_ticket
-          field: id
-          relationship: none
-          group_type: group
-          entity_type: bb_ticket
-          entity_field: id
-          plugin_id: standard
-          order: ASC
-      row:
-        type: 'entity:bb_ticket'
-        options:
-          relationship: none
-          view_mode: chip
-      defaults:
-        row: false
-        sorts: false
-        arguments: false
-        header: false
-        footer: false
-      header: {  }
-      footer: {  }
-      display_extenders: {  }
-      block_hide_empty: true
-    cache_metadata:
-      max-age: -1
-      contexts:
-        - 'languages:language_interface'
-        - url
-      tags: {  }
   child_tickets:
     id: child_tickets
     display_title: 'Child tickets'
     display_plugin: block
     position: 3
     display_options:
-      display_description: "The given tickets as the project list's table, without the Runner column."
-      arguments:
-        id:
-          id: id
-          table: bb_ticket
-          field: id
-          relationship: none
-          group_type: group
-          admin_label: Tickets
-          entity_type: bb_ticket
-          entity_field: id
-          plugin_id: numeric
-          default_action: empty
-          break_phrase: true
-          not: false
-      sorts:
-        priority:
-          id: priority
-          table: bb_ticket
-          field: priority
-          relationship: none
-          group_type: group
-          entity_type: bb_ticket
-          entity_field: priority
-          plugin_id: standard
-          order: ASC
-        created:
-          id: created
-          table: bb_ticket
-          field: created
-          relationship: none
-          group_type: group
-          entity_type: bb_ticket
-          entity_field: created
-          plugin_id: date
-          order: ASC
-          granularity: second
-        id:
-          id: id
-          table: bb_ticket
-          field: id
-          relationship: none
-          group_type: group
-          entity_type: bb_ticket
-          entity_field: id
-          plugin_id: standard
-          order: ASC
       fields:
         title:
           id: title
@@ -217,19 +106,52 @@ display:
           label: Assignee
           type: bb_ticket_assignee_cell
           settings: {  }
-        changed:
-          id: changed
+      sorts:
+        priority:
+          id: priority
           table: bb_ticket
-          field: changed
+          field: priority
           relationship: none
           group_type: group
           entity_type: bb_ticket
-          entity_field: changed
-          plugin_id: field
-          label: Updated
-          type: bb_time
-          settings:
-            date_only: false
+          entity_field: priority
+          plugin_id: standard
+          order: ASC
+        created:
+          id: created
+          table: bb_ticket
+          field: created
+          relationship: none
+          group_type: group
+          entity_type: bb_ticket
+          entity_field: created
+          plugin_id: date
+          order: ASC
+          granularity: second
+        id:
+          id: id
+          table: bb_ticket
+          field: id
+          relationship: none
+          group_type: group
+          entity_type: bb_ticket
+          entity_field: id
+          plugin_id: standard
+          order: ASC
+      arguments:
+        id:
+          id: id
+          table: bb_ticket
+          field: id
+          relationship: none
+          group_type: group
+          admin_label: Tickets
+          entity_type: bb_ticket
+          entity_field: id
+          plugin_id: numeric
+          default_action: empty
+          break_phrase: true
+          not: false
       style:
         type: table
         options:
@@ -238,7 +160,6 @@ display:
             title: title
             state: state
             assignee: assignee
-            changed: changed
           default: '-1'
           info: {  }
           override: true
@@ -249,13 +170,14 @@ display:
         type: fields
         options: {  }
       defaults:
-        sorts: false
-        arguments: false
-        fields: false
         style: false
         row: false
+        fields: false
+        sorts: false
+        arguments: false
         header: false
         footer: false
+      display_description: "The given tickets as the project list's table, without the Runner and Updated columns."
       header: {  }
       footer: {  }
       display_extenders: {  }
@@ -263,9 +185,9 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
+        - 'languages:language_content'
         - 'languages:language_interface'
         - url
-        - user.permissions
       tags: {  }
   deployments:
     id: deployments

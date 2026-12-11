@@ -132,6 +132,26 @@ final class TicketInspectorRows extends InspectorRows {
   ];
 
   /**
+   * Tickets as one wrapping row of linked identifier chips, a label list.
+   *
+   * @param list<\Drupal\bb_core\Entity\BbTicketInterface> $tickets
+   *   Tickets the reader may view; the caller filters.
+   *
+   * @return array<string, mixed>
+   *   A plain `list` with the one row.
+   */
+  public function ticketChips(array $tickets): array {
+    $chips = array_map(
+      fn(BbTicketInterface $ticket): array => $this->badge($ticket->getIdentifier(), 'neutral', ['mono' => TRUE])
+        + ['url' => $ticket->toUrl()->toString()],
+      $tickets,
+    );
+    $row = $this->chipsRow('', $chips);
+    unset($row['cells']['label']);
+    return $this->list([$row]);
+  }
+
+  /**
    * The rail's editable block.
    *
    * @param array<string, array<string, mixed>> $rows

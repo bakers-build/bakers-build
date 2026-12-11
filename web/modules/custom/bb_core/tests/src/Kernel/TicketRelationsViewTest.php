@@ -160,7 +160,7 @@ final class TicketRelationsViewTest extends KernelTestBase {
    * The child table lists exactly the given tickets, as the list's table.
    *
    * Priority, then creation, as the sub-tickets; the columns are the project
-   * list's without Runner, and each row names its state.
+   * list's without Runner and Updated, and each row names its state.
    */
   public function testChildTicketsShowAsTheListTable(): void {
     $late = $this->ticket(['priority' => 2, 'created' => 1000, 'state' => 'done']);
@@ -176,10 +176,11 @@ final class TicketRelationsViewTest extends KernelTestBase {
     self::assertIsArray($build);
     $html = (string) $this->container->get('renderer')->renderInIsolation($build);
     self::assertStringContainsString('data-component-id="bb_theme:table"', $html);
-    foreach (['Ticket', 'State', 'Assignee', 'Updated'] as $column) {
+    foreach (['Ticket', 'State', 'Assignee'] as $column) {
       self::assertMatchesRegularExpression('#<th[^>]*>\s*' . $column . '\s*</th>#', $html, $column);
     }
     self::assertStringNotContainsString('Runner', $html);
+    self::assertStringNotContainsString('>Updated<', $html, 'The table fits the main column.');
     self::assertStringContainsString('Done', $html, 'A finished child names its state.');
   }
 

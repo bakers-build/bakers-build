@@ -98,7 +98,7 @@ final class TicketChildRowTest extends KernelTestBase {
   }
 
   /**
-   * A deployment lists the tickets it carries as chips, with how many shipped.
+   * A deployment lists its tickets as linked chips, with how many shipped.
    *
    * A ticket counts as deployed once a closed deployment carries it.
    */
@@ -107,6 +107,8 @@ final class TicketChildRowTest extends KernelTestBase {
     $ship->save();
     $shipped = $this->ticket();
     $pending = $this->ticket();
+    self::assertInstanceOf(BbTicketInterface::class, $shipped);
+    self::assertInstanceOf(BbTicketInterface::class, $pending);
     $this->ticket(['parent_id' => $this->ticket->id()]);
     $this->ticket->set('ticket_type', $ship->id())->set('referenced_tickets', [$shipped->id(), $pending->id()])->save();
     $earlier = $this->ticket(['ticket_type' => $ship->id(), 'referenced_tickets' => [$shipped->id()]]);
@@ -117,8 +119,9 @@ final class TicketChildRowTest extends KernelTestBase {
     $row = $this->row();
     self::assertSame('Tickets in this deployment', $row['#slots']['heading']['#plain_text']);
     self::assertSame('1 of 2 deployed', $row['#slots']['actions']['#plain_text']);
-    self::assertSame([$shipped->id(), $pending->id()], $this->lineIds($row));
-    self::assertSame('carried_tickets', $row['#slots']['content'][0]['#display_id']);
+    $chips = array_values($row['#slots']['content'][0]['#props']['items'][0]['cells']);
+    self::assertSame([$shipped->getIdentifier(), $pending->getIdentifier()], array_column($chips, 'label'));
+    self::assertSame($pending->toUrl()->toString(), $chips[1]['url']);
     self::assertCount(1, $row['#slots']['content'], 'No Show in list for a deployment.');
   }
 
