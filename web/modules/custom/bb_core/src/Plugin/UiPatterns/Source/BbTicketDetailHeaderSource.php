@@ -15,6 +15,8 @@ use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Deployment\DeploymentLookup;
 use Drupal\Core\Template\Attribute;
+use Drupal\bb_core\Run\RunSign;
+use Drupal\bb_core\Run\RunSummary;
 use Drupal\bb_core\Time\BbDate;
 use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
 use Drupal\state_machine\Plugin\Workflow\WorkflowInterface;
@@ -201,15 +203,12 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
           'tone' => 'neutral',
           'dot' => FALSE,
           'icon' => self::STALL_ICONS[$stall] ?? '',
-        ] + TicketStallReason::badge($stall, $ticket->getFrozenAt()),
+        ] + TicketStallReason::badge($stall, TicketStallReason::stamp($ticket)),
       ];
     }
-    $runs = \Drupal::service('bb_core.ticket_run_summary')->forTicket($ticket->id());
-    $latest = $runs?->buildLatest(\Drupal::service(BbDate::class), \Drupal::time()->getRequestTime()) ?? [];
-    if ($latest !== []) {
-      // The newest run qualifies the state pill: a dot and plain text.
-      $latest['#props'] = ['dot' => TRUE, 'plain' => TRUE, 'icon' => '', 'run' => TRUE] + $latest['#props'];
-      $parts[] = $latest;
+    $run = self::runBadge($ticket);
+    if ($run !== []) {
+      $parts[] = $run;
     }
     $type = $ticket->get('ticket_type')->entity;
     if ($type !== NULL) {
@@ -221,6 +220,46 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
       $parts[] = \Drupal::service(BbDate::class)->age((int) $ticket->get('created')->value);
     }
     return $parts;
+  }
+
+  /**
+   * The run dot beside the state pill, as RunSign decides it.
+   *
+   * A run problem names itself in red ("Run stalled 8 h"); a running run
+   * pulses green with its duration; any other ticket shows no run badge.
+   *
+   * @return array<string, mixed>
+   *   A `bb_theme:badge` render array, or empty.
+   */
+  private static function runBadge(BbTicketInterface $ticket): array {
+    $runs = \Drupal::service('bb_core.ticket_run_summary')->forTicket($ticket->id());
+    $now = \Drupal::time()->getRequestTime();
+    $cache = TicketStallReason::cacheability($ticket)
+      ->addCacheTags(RunSummary::CACHE['tags'])
+      ->addCacheContexts(RunSummary::CACHE['contexts']);
+    $build = [];
+    $tone = RunSign::tone($ticket, $runs);
+    $problem = $tone === 'attention' ? RunSign::headline($ticket, $now) : NULL;
+    if ($problem !== NULL) {
+      $build = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:badge',
+        '#props' => ['label' => $problem, 'tone' => 'wait'],
+      ];
+      // "Run stalled 8 h" counts hours.
+      $cache->mergeCacheMaxAge(3600);
+    }
+    elseif ($tone === 'running' && $runs !== NULL) {
+      $build = $runs->buildLatest(\Drupal::service(BbDate::class), $now);
+      $build['#props'] = ['pulse' => TRUE] + $build['#props'];
+    }
+    if ($build === []) {
+      return [];
+    }
+    // The run qualifies the state pill: a dot and plain text.
+    $build['#props'] = ['dot' => TRUE, 'plain' => TRUE, 'icon' => '', 'run' => TRUE] + $build['#props'];
+    $cache->merge(CacheableMetadata::createFromRenderArray($build))->applyTo($build);
+    return $build;
   }
 
   /**
@@ -311,7 +350,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:badge',
-      '#props' => TicketStallReason::badge($reason, $ticket->getFrozenAt()),
+      '#props' => TicketStallReason::badge($reason, TicketStallReason::stamp($ticket)),
     ];
   }
 

@@ -139,6 +139,7 @@ export const SIDEBAR = {
       ["Bubblewrap runtime", "/addons/runtime-bwrap"],
       ["microsandbox runtime", "/addons/runtime-microsandbox"],
       ["sbx runtime", "/addons/runtime-sbx"],
+      ["sbx secrets", "/addons/runtime-sbx/secrets"],
     ]),
     group("Runtimes", [
       ["DDEV", "/addons/ddev"],

@@ -4,6 +4,7 @@ import {
   type ConductorLogger,
   DispatchBlocked,
   type EnvFiles,
+  envsDir,
   isDispatchBlocked,
   killRunProcesses,
   layeredEnv,
@@ -58,6 +59,7 @@ import {
   runtimeAgentFailure,
 } from '../plugins/runtime.js';
 import {
+  executorFailures,
   runtimeSandboxWarning,
   sandboxFailures,
 } from '../plugins/sandbox-preflight.js';
@@ -700,7 +702,25 @@ export class Conductor {
         { conductorId: this.id },
         'no runtime configured; runs start on the host (system)',
       );
-    for (const line of await sandboxFailures(this.agents)) {
+    for (const [alias, plugin] of Object.entries(this.runtimes.entries)) {
+      if (plugin.runtimeEnvFile !== false) continue;
+      const file = join(envsDir(), 'runtime', `.bakers-${alias}.env`);
+      const model = new Set(
+        this.agents.flatMap((a) => Object.keys(a.agent.modelApi?.auth ?? {})),
+      );
+      const names = Object.keys(this.envFiles[file] ?? {})
+        .filter((name) => !model.has(name))
+        .sort();
+      if (names.length)
+        this.logger.warn(
+          { conductorId: this.id },
+          `${file}: ignored ${names.join(', ')} under runtime ${alias}; configure them as secrets of the runtime addon`,
+        );
+    }
+    for (const line of [
+      ...(await sandboxFailures(this.agents)),
+      ...(await executorFailures(this.config.executor)),
+    ]) {
       this.logger.error({ conductorId: this.id }, line);
     }
   }
@@ -813,10 +833,15 @@ export class Conductor {
       this.logger,
       this.queue,
     );
-    // A run that cannot start its sandbox would only fail and count against
-    // the retry cap; claim nothing until every enabled agent can start.
+    // A run that cannot start its sandbox or executor would only fail and count
+    // against the retry cap; claim nothing until both can start.
     const unavailable =
-      machineLoad < maxParallel ? await sandboxFailures(this.agents) : [];
+      machineLoad < maxParallel
+        ? [
+            ...(await sandboxFailures(this.agents)),
+            ...(await executorFailures(this.config.executor)),
+          ]
+        : [];
     for (const line of unavailable) {
       this.logger.warn({ conductorId: this.id }, `claims withheld: ${line}`);
     }
@@ -2226,15 +2251,26 @@ export class Conductor {
     const toolsUrl = tools
       ? (runtime.toolsUrl?.(tools.url) ?? tools.url)
       : undefined;
+    const envKey = {
+      project: this.config.project,
+      runtime: runtimeChoice.alias,
+      harness: chosen.agent.id,
+      alias: chosen.alias ?? chosen.id,
+    };
+    const optedOut = this.runtimePlugin(run.runUuid).runtimeEnvFile === false;
+    // An opted-out runtime's file is skipped like an unknown one, except for the model credential.
     const layered = layeredEnv(
-      {
-        project: this.config.project,
-        runtime: runtimeChoice.alias,
-        harness: chosen.agent.id,
-        alias: chosen.alias ?? chosen.id,
-      },
+      optedOut ? { ...envKey, runtime: '' } : envKey,
       this.envFiles,
     );
+    if (optedOut) {
+      const full = layeredEnv(envKey, this.envFiles);
+      for (const name of Object.keys(chosen.agent.modelApi?.auth ?? {}))
+        if (full.values[name] !== undefined) {
+          layered.values[name] = full.values[name];
+          layered.sources[name] = full.sources[name] as string;
+        }
+    }
     // Declared names go through secrets; a value exported in the shell wins.
     const declared = chosen.agent.secretEnv ?? [];
     const secrets = pickSecrets(declared, layered.values);
@@ -2245,6 +2281,12 @@ export class Conductor {
         ? { installCommand: chosen.agent.installCommand }
         : {}),
       ...(chosen.agent.modelApi ? { modelApi: chosen.agent.modelApi } : {}),
+      ...(chosen.agent.proxyServices
+        ? { proxyServices: chosen.agent.proxyServices }
+        : {}),
+      ...(chosen.agent.launchRequires
+        ? { launchRequires: chosen.agent.launchRequires }
+        : {}),
       secrets,
     };
     const isolates = this.runtimePlugin(run.runUuid).isolates === true;

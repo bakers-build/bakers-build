@@ -81,7 +81,7 @@ final class NotificationSettingsPageTest extends KernelTestBase {
     );
     self::assertSame('Ticket assigned', (string) $group['#options']['assigned']);
     self::assertSame('A ticket is assigned to you.', (string) $group['assigned']['#description']);
-    self::assertSame('A review you asked for is submitted.', (string) $group['review_completed']['#description']);
+    self::assertSame('A review you asked for, or on your ticket, is submitted.', (string) $group['review_completed']['#description']);
   }
 
   /**

@@ -22,6 +22,8 @@ import {
   saveRunClone,
   shellQuote,
 } from '@bakers-build/core';
+import { DDEV_PROXY_SCRIPT, ddevProxyArgs } from './ddev-proxy.js';
+import { placeholderOf, syncSecrets } from './secrets.js';
 
 export interface SbxOptions {
   /** Hosts each sandbox may reach beyond the sbx policy preset. */
@@ -38,6 +40,8 @@ export interface SbxOptions {
   kitArgs?: Record<string, string>;
   /** Run clones borrow the parent's objects (`git clone --shared`). */
   shared?: boolean;
+  /** Per sandbox variable name: the real value and the hosts the sbx proxy puts it in headers for. */
+  secrets?: Record<string, { value: string; hosts: string[] }>;
 }
 
 export interface SbxDeps {
@@ -62,8 +66,10 @@ interface TicketState {
   checkout: string;
   remote: string;
   mounts: string[];
-  /** The sbx workload it was created with; absent for sandboxes made before workloads varied (claude). */
+  /** The sbx workload (the agent's harness id) it was created with; absent in records made before workloads varied. */
   workload?: string;
+  /** What the creating agent's launch needs inside (`launchRequires`), for preflight. */
+  launchRequires?: string[];
   /** The `kits` it was created with; absent for sandboxes made before kits were recorded. */
   kits?: string[];
 }
@@ -72,20 +78,19 @@ interface TicketState {
 const GATEWAY_URL = 'http://mcp-gateway.docker.internal/mcp';
 /** Where sbx mounts the parent repository read-only inside; the clone's `origin` stays the forge. */
 const SOURCE = '/run/sandbox/source';
-/**
- * The sbx workload each agent harness runs as; sbx picks it once, at `sbx create`.
- * unverified (sbx 0.51): the `codex` workload name, taken from `sbx run codex`.
- */
-const WORKLOADS: Record<
-  string,
-  { workload: string; keys?: readonly string[] }
-> = {
-  claude: { workload: 'claude' },
-  // Mirrors CODEX_SECRET_ENV in addon-codex, without depending on that package.
-  codex: { workload: 'codex', keys: ['CODEX_API_KEY', 'OPENAI_API_KEY'] },
-};
+/** What a sandbox gets for a key the sbx proxy carries (the harness's `proxyServices`). */
+const DUMMY_KEY = 'sk-bakers-sbx-proxy';
 /** How long a ticket whose sandbox could not be set up is held before it is claimed again. */
 const HOLD_MS = 5 * 60_000;
+/** Held, not reclaimed at once: an immediate retry fails the same way. */
+const held = (err: unknown, cause?: string) => {
+  const until = Date.now() + HOLD_MS;
+  const message = err instanceof Error ? err.message : String(err);
+  return new DispatchBlocked(
+    `${cause ? `runtime-sbx: ${cause}: ` : ''}${message}`,
+    () => Date.now() >= until,
+  );
+};
 /** Host values that mean nothing inside the sandbox; the sbx client on the host needs its own. */
 const HOST_ONLY = (key: string) =>
   key === 'PATH' ||
@@ -149,6 +154,18 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   /** The parent ref the sandbox fetches the ticket branch from; nothing is pushed into it. */
   const syncRef = (name: string) => `refs/bakers/sync/${name}`;
   let tools: URL | undefined;
+  const secretNames = Object.keys(options.secrets ?? {});
+  /** Hosts the sbx proxy fills a secret in for; each sandbox must reach them. */
+  const secretHosts = [
+    ...new Set(Object.values(options.secrets ?? {}).flatMap((s) => s.hosts)),
+  ];
+  const allow = async (name: string, hosts: string[]) => {
+    for (const host of hosts)
+      await sbx(['policy', 'allow', 'network', '--sandbox', name, host]);
+  };
+  // Config and env-file changes restart the runner, so one sync per runtime keeps sbx in line.
+  let synced: Promise<void> | undefined = syncSecrets(options.secrets, deps);
+  synced.catch(() => {}); // wrap reports it; never an unhandled rejection
   const ready = new Map<string, Promise<TicketState>>();
   /** Sandboxes found to have `node`; a missing one is probed again on the next claim. */
   const withNode = new Set<string>();
@@ -165,6 +182,16 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         () => false,
       );
     return credentials;
+  };
+  /** What the agent prepares with: a key the proxy carries becomes the dummy, and the other credentials stay out. */
+  const sandboxCredentials = (agent: AgentRuntimeInfo) => {
+    const credentials = credentialsFor(agent);
+    const proxied = Object.keys(agent.proxyServices ?? {}).filter(
+      (k) => credentials[k],
+    );
+    return proxied.length
+      ? Object.fromEntries(proxied.map((k) => [k, DUMMY_KEY]))
+      : credentials;
   };
 
   /** The ticket's sandbox: created and recorded once, then reused. */
@@ -190,8 +217,13 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     const listed = (await sbx(['ls'])).stdout.split(/\s+/).includes(name);
     const known = readState(name);
     if (known && listed) {
+      if (!known.workload) {
+        // shortcut: a record from before workloads varied adopts the first agent that reuses it; a wrong guess fails at launch, then recreate it with `sbx rm`.
+        known.workload = workload;
+        writeFileSync(stateFile(name), JSON.stringify(known), { mode: 0o600 });
+      }
       // Another agent's mounts differ too: let wrap name the workload, the real reason.
-      if ((known.workload ?? 'claude') !== workload) return known;
+      if (known.workload !== workload) return known;
       const missing = mounts.filter((m) => !known.mounts.includes(m));
       if (missing.length)
         throw new Error(
@@ -202,6 +234,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         throw new Error(
           `runtime-sbx: sandbox ${name} was created with kits ${JSON.stringify(known.kits ?? [])}, configured ${kits}; remove it with \`sbx rm ${name}\` to recreate it`,
         );
+      // Once per runner process (`ready`): secrets may be configured after the sandbox was made.
+      await allow(name, secretHosts);
       return known;
     }
     // A half-made sandbox (a failed policy or remote step) starts over.
@@ -231,8 +265,9 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       checkout,
       ...mounts,
     ]);
-    for (const host of options.allowHosts ?? [])
-      await sbx(['policy', 'allow', 'network', '--sandbox', name, host]);
+    await allow(name, [
+      ...new Set([...(options.allowHosts ?? []), ...secretHosts]),
+    ]);
     // `--clone` registers the sandbox's Git daemon as a remote of the parent.
     const remote = (
       await deps.exec('git', [
@@ -252,6 +287,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       remote,
       mounts,
       workload,
+      launchRequires: [...(launch.launchRequires ?? [])],
       kits: options.kits ?? [],
     };
     writeFileSync(stateFile(name), JSON.stringify(state), { mode: 0o600 });
@@ -310,63 +346,58 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     async prepareRun(run, agent) {
       const homePath = homeOf(run);
       mkdirSync(homePath, { recursive: true, mode: 0o700 });
-      return { homePath, env: credentialsFor(agent) };
+      return { homePath, env: sandboxCredentials(agent) };
     },
     toolsUrl(hostUrl) {
       tools = new URL(hostUrl);
       return GATEWAY_URL;
     },
     async wrap(launch) {
-      const agent = WORKLOADS[launch.harness];
-      if (!agent)
-        throw new Error(
-          `runtime-sbx: agent ${launch.harness} has no sbx workload; supported: ${Object.keys(WORKLOADS).join(', ')}`,
-        );
+      // sbx names its agent workloads like the harness ids; an unknown one fails at `sbx create`.
+      const workload = launch.harness;
       const name = nameOf(launch.run);
       const home = homeOf(launch.run);
       if (launch.homePath !== home)
         throw new Error('runtime-sbx: private run home was not prepared');
-      if (agent.keys && !agent.keys.some((k) => launch.env[k]))
-        // Env files are read at start: like a missing Claude credential, never released.
+      if (launch.bindPaths?.length)
+        // A login file cannot follow the run inside; env files are read at start, so never released.
         throw new DispatchBlocked(
-          `runtime-sbx: set ${agent.keys.join(' or ')} in the runner environment; a ChatGPT login (auth.json) cannot reach a sandbox`,
+          `runtime-sbx: the run needs ${launch.bindPaths.map((b) => b.target).join(', ')} bound from the host; a sandbox takes its credential from the env, so set the agent's API key in the runner environment`,
           () => false,
         );
-      if (launch.bindPaths?.length)
-        throw new Error(
-          `runtime-sbx: the run needs ${launch.bindPaths.map((b) => b.target).join(', ')} bound from the host; a sandbox takes its credential from the env`,
-        );
       const credentials = credentialsFor(launch);
+      try {
+        synced ??= syncSecrets(options.secrets, deps);
+        await synced;
+      } catch (err) {
+        synced = undefined; // the claim after the hold syncs again
+        throw held(err);
+      }
       if (!ready.has(name))
         ready.set(
           name,
-          ensureSandbox(name, launch, agent.workload).catch((err) => {
+          ensureSandbox(name, launch, workload).catch((err) => {
             ready.delete(name);
-            // Held, not reclaimed at once: an immediate retry fails the same way.
-            const until = Date.now() + HOLD_MS;
-            throw new DispatchBlocked(
-              err instanceof Error ? err.message : String(err),
-              () => Date.now() >= until,
-            );
+            throw held(err);
           }),
         );
       const state = await ready.get(name);
       if (!state) throw new Error(`runtime-sbx: sandbox ${name} is not ready`);
-      const created = state.workload ?? 'claude';
-      if (created !== agent.workload) {
+      const created = state.workload ?? workload;
+      if (created !== workload) {
         // sbx picks the workload only at create; removing the sandbox would lose its state.
         // Re-check on retry: the operator may have run `sbx rm` meanwhile.
         ready.delete(name);
         const until = Date.now() + HOLD_MS;
         throw new DispatchBlocked(
-          `runtime-sbx: sandbox ${name} runs the ${created} workload, this run needs ${agent.workload}; remove it with \`sbx rm ${name}\` to recreate it`,
+          `runtime-sbx: sandbox ${name} runs the ${created} workload, this run needs ${workload}; remove it with \`sbx rm ${name}\` to recreate it`,
           () => Date.now() >= until,
         );
       }
-      // The image and kits bring the tools; addon-claude's launch runs its wrappers with `node`.
-      // Only claude: the regex also matches a prompt that names node (as preflight decides by workload).
+      // The image and kits bring the tools; an agent declares what its launch runs besides itself.
+      // The declaration gates the regex, which also matches a prompt that names node.
       if (
-        agent.workload === 'claude' &&
+        launch.launchRequires?.includes('node') &&
         NEEDS_NODE.test(launch.command) &&
         !withNode.has(name)
       ) {
@@ -384,6 +415,19 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         withNode.add(name);
       }
       await syncBranch(state, launch.workspacePath);
+      // Only with secrets: forcing the proxy on DDEV could break hosts that work by direct egress.
+      if (secretNames.length)
+        await sbx([
+          'exec',
+          name,
+          'sh',
+          '-c',
+          DDEV_PROXY_SCRIPT,
+          'sh',
+          ...ddevProxyArgs(secretNames),
+        ]).catch((err) => {
+          throw held(err, `the DDEV proxy setup in sandbox ${name} failed`);
+        });
       const token = launch.env.BAKERS_CONDUCTOR_TOKEN;
       if (tools && token) {
         const server = serverOf(launch.run.uuid);
@@ -409,6 +453,46 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       Object.assign(env, credentials);
       // The gateway sets the real header; the agent's config still expands the name.
       if (token) env.BAKERS_CONDUCTOR_TOKEN = 'sbx-gateway';
+      // A key the proxy carries goes in as the sandbox's service secret; the agent gets the dummy.
+      const services = launch.proxyServices ?? {};
+      const used = new Set<string>();
+      for (const [k, service] of Object.entries(services)) {
+        const value = credentials[k] ?? env[k];
+        if (!value || value === DUMMY_KEY) continue;
+        await sbx(
+          ['secret', 'set', '--force', '--sandbox', name, service],
+          value,
+        ).catch((err) => {
+          throw held(
+            err,
+            `sbx secret set ${service} for sandbox ${name} failed`,
+          );
+        });
+        env[k] = DUMMY_KEY;
+        used.add(service);
+      }
+      // With a key behind the proxy the model API's other credentials are not needed and stay out.
+      if (used.size)
+        for (const k of Object.keys(launch.modelApi?.auth ?? {}))
+          if (env[k] !== DUMMY_KEY) delete env[k];
+      // A stale service secret would make the proxy replace this run's own credential header.
+      for (const service of new Set(Object.values(services)))
+        if (!used.has(service))
+          await sbx([
+            'secret',
+            'rm',
+            '--force',
+            '--sandbox',
+            name,
+            service,
+          ]).catch((err: unknown) =>
+            deps.logger.warn(
+              { sandbox: name, err: String(err) },
+              `runtime-sbx: could not remove the ${service} secret of sandbox ${name}; a stale key there makes the proxy replace this run's credential`,
+            ),
+          );
+      // Last: a real value handed out from an env file never reaches the sandbox.
+      for (const k of secretNames) env[k] = placeholderOf(k);
       // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
       const command = [
         'sbx',
@@ -500,10 +584,17 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       if (!state)
         throw new Error(`runtime-sbx: no sandbox for ${worktreePath} yet`);
       // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
-      const names = envNames.map((name) =>
+      const names = [
+        ...envNames.filter((name) => !secretNames.includes(name)),
+        ...secretNames,
+      ].map((name) =>
         /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : shellQuote(name),
       );
-      return `sbx exec -w ${shellQuote(worktreePath)}${names.map((n) => ` -e ${n}`).join('')} ${shellQuote(state.name)} sh -c ${shellQuote(command)} sh "$@"`;
+      // Placeholders set for sbx exec alone; the host's own value of a name never crosses.
+      const placeholders = secretNames
+        .map((name) => `${name}=${shellQuote(placeholderOf(name))} `)
+        .join('');
+      return `${placeholders}sbx exec -w ${shellQuote(worktreePath)}${names.map((n) => ` -e ${n}`).join('')} ${shellQuote(state.name)} sh -c ${shellQuote(command)} sh "$@"`;
     },
   };
 }

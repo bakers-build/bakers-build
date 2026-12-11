@@ -8,6 +8,7 @@ use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\Core\Field\TypedData\FieldItemDataDefinition;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Access\BbOgMembershipAccessControlHandler;
@@ -29,6 +30,7 @@ use Drupal\bb_core\Field\OwnerInitialsItemList;
 use Drupal\bb_core\Field\OwnerNameItemList;
 use Drupal\bb_core\Field\PersonMarkItemList;
 use Drupal\bb_core\Field\RecipientProfileItemList;
+use Drupal\bb_core\Field\RetryAtItemList;
 use Drupal\bb_core\Field\RunDurationItemList;
 use Drupal\bb_core\Field\SinceLabelItemList;
 use Drupal\bb_core\Field\RowAccentItemList;
@@ -36,6 +38,7 @@ use Drupal\bb_core\Field\RunSummaryItemList;
 use Drupal\bb_core\Field\StallReasonItemList;
 use Drupal\bb_core\Field\StateFlowItemList;
 use Drupal\bb_core\Field\TicketUrlItemList;
+use Drupal\bb_core\Field\UncachedTimestampItem;
 use Drupal\bb_core\Field\WorkStateItemList;
 use Drupal\bb_core\Plugin\Validation\Constraint\BbGroupScopeConstraint;
 use Drupal\bb_core\Plugin\views\field\BbEntityOperations;
@@ -494,7 +497,7 @@ final class EntitySchemaHooks {
         ->setDisplayConfigurable('view', TRUE);
       $fields['attention'] = BaseFieldDefinition::create('string')
         ->setLabel(new TranslatableMarkup('Attention'))
-        ->setDescription(new TranslatableMarkup('Why this ticket needs a person: question, plan_ready, review, or empty.'))
+        ->setDescription(new TranslatableMarkup('Why this ticket needs a person: question, review_submitted, plan_ready, review, or empty.'))
         ->setComputed(TRUE)
         ->setClass(AttentionItemList::class);
       $fields['stall_reason'] = BaseFieldDefinition::create('string')
@@ -503,6 +506,14 @@ final class EntitySchemaHooks {
         ->setComputed(TRUE)
         ->setClass(StallReasonItemList::class)
         ->setDisplayConfigurable('view', TRUE);
+      $fields['retry_at'] = BaseFieldDefinition::create('timestamp')
+        ->setLabel(new TranslatableMarkup('Retry at'))
+        ->setDescription(new TranslatableMarkup('When a ticket waiting after repeated failed runs may be claimed again; empty otherwise.'))
+        ->setComputed(TRUE)
+        ->setClass(RetryAtItemList::class);
+      $item_definition = $fields['retry_at']->getItemDefinition();
+      assert($item_definition instanceof FieldItemDataDefinition);
+      $item_definition->setClass(UncachedTimestampItem::class);
       // The listing row's status rail and run summary; per reader, so not in
       // JSON:API.
       $fields['row_accent'] = BaseFieldDefinition::create('string')

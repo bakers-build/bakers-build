@@ -306,6 +306,10 @@ const statusItems = (
   // `property()` reads a leading "no " as empty; `no runner` is a real reason.
   if (stall !== undefined)
     items.push({ key: 'stall', value: stallLabel(stall) });
+  // Named only for `failing`, as on the web; the server also sets it under other stalls.
+  const retryAt = asString(attributes.retry_at);
+  if (stall === 'failing' && retryAt !== undefined)
+    items.push(property('retry at', retryAt));
   const spent = sectionValues(byHeading.get('Time')).get('spent');
   items.push(property('spent', spent ?? ''));
   const created = asString(attributes.created);

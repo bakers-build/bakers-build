@@ -438,7 +438,7 @@ final class TicketInspectorRows extends InspectorRows {
     }
     return ['kind' => 'badge'] + TicketStallReason::badge(
       $reason,
-      $ticket->getFrozenAt(),
+      TicketStallReason::stamp($ticket),
     );
   }
 
