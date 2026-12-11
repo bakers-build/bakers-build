@@ -521,6 +521,33 @@ describe('resolveLinkWith', () => {
     expect(warn.mock.calls[0]?.[0]).not.toMatch(/secret/);
   });
 
+  it("hands listeners the worktree's placed ports run and the expose hooks", async () => {
+    const listener = vi.fn(async () => undefined);
+    const exposePort = vi.fn(async () => undefined);
+    const unexposePort = vi.fn(async () => {});
+    const runs: string[] = [];
+    await resolveLinkWith([{ resolve_link: listener }], off, vi.fn(), {
+      run: (worktreePath) => async (command) => {
+        runs.push(`${worktreePath}:${command}`);
+        return { exitCode: 0, output: '' };
+      },
+      exposePort,
+      unexposePort,
+    })(ctx);
+    const seen = listener.mock.calls[0]?.[0] as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(seen).toMatchObject({
+      ...ctx,
+      tunnel: false,
+      exposePort,
+      unexposePort,
+    });
+    await (seen.run as (c: string) => Promise<unknown>)('docker ps');
+    expect(runs).toEqual(['/w:docker ps']);
+  });
+
   it('keeps the link local without a result', async () => {
     expect(await resolveLinkWith([], off)(ctx)).toBeUndefined();
   });

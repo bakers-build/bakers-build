@@ -838,14 +838,6 @@ async function loadEngineConfig(
     }
   }
   const hookListeners = validateHookListeners(discovered.hooks);
-  // The machine's tunnel opt-in is re-read per link request, like `tunnel` per run.
-  const resolveLink = resolveLinkWith(hookListeners, () =>
-    readMachineContext(undefined, { project }).then((m) => m.tunnel === true),
-  );
-  const exposeHooks = {
-    exposePort: exposePortWith(hookListeners),
-    unexposePort: unexposePortWith(hookListeners),
-  };
   // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
   // Tools load first so inbox bindings can be checked against them.
   const runtimeIsolation = new Map<string, boolean>();
@@ -892,6 +884,30 @@ async function loadEngineConfig(
     isolates,
     placement,
   });
+  const exposeHooks = {
+    exposePort: exposePortWith(hookListeners),
+    unexposePort: unexposePortWith(hookListeners),
+  };
+  // The machine's tunnel opt-in is re-read per link request, like `tunnel` per run.
+  // A shared link discovers and exposes on the ports tools' path.
+  const resolveLink = resolveLinkWith(
+    hookListeners,
+    () =>
+      readMachineContext(undefined, { project }).then((m) => m.tunnel === true),
+    undefined,
+    {
+      ...exposeHooks,
+      run:
+        (worktreePath, signal) =>
+        (command, opts = {}) =>
+          commands.run('ports', opts.worktreePath ?? worktreePath, command, {
+            args: opts.args,
+            timeoutMs: opts.timeoutMs,
+            maxBytes: opts.maxBytes,
+            signal,
+          }),
+    },
+  );
   const toolSets = [
     ...discovered.addonTools,
     ...provisionTools(

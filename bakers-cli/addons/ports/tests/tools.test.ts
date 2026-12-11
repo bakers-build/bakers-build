@@ -193,6 +193,27 @@ describe('shareLinkService', () => {
     expect(calls).toContain('discover:/nonexistent/wt:BB-7');
   });
 
+  it('shares through the placed run and the exposed target, like ports_up', async () => {
+    const { deps, records } = fixture([service({ key: 'web' })]);
+    let placed: unknown;
+    const discover = deps.discover;
+    deps.discover = async (worktree, ticket, zone, run) => {
+      placed = run;
+      return discover(worktree, ticket, zone);
+    };
+    expect(
+      await shareLinkService(deps, link('https://127.0.0.1:443/user/1'), {
+        run: async () => ({ exitCode: 0, output: '' }),
+        exposePort: async () => ({ service: 'https://127.0.0.1:32770' }),
+      }),
+    ).toBe(true);
+    expect(placed).toBeTypeOf('function');
+    expect(records()[0]).toMatchObject({
+      service: 'https://127.0.0.1:32770',
+      discovered: 'https://127.0.0.1:443',
+    });
+  });
+
   it('matches by host header when the port differs', async () => {
     const { deps, calls } = fixture([
       service({

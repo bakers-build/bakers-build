@@ -7,8 +7,9 @@ import { type MessageInput, validateArgs } from '@bakers-build/message';
 import type { LinkDefinition } from '../types.js';
 import { type CommandRunner, commandRunner } from './commands.js';
 import type { HookListener } from './executor.js';
+import type { ExposePort, UnexposePort } from './expose.js';
 import type { DiscoveredInbox } from './message.js';
-import type { DiscoveredTools } from './tools.js';
+import type { DiscoveredTools, ToolRequest } from './tools.js';
 
 export const LINK_TIMEOUT_MS = 25_000;
 
@@ -25,6 +26,10 @@ export interface ResolveLinkContext {
   tunnel: boolean;
   /** The request's signal; a listener that starts a tunnel stops with it. */
   signal: AbortSignal;
+  /** The worktree's placed run under the `ports` key, as the ports tools get it. */
+  run?: NonNullable<ToolRequest['run']>;
+  exposePort?: ExposePort;
+  unexposePort?: UnexposePort;
 }
 
 type SharedLink = { url: string; shared: true; access?: LinkAccess };
@@ -34,10 +39,21 @@ export type ResolveLink = (
   ctx: ResolveLinkContext,
 ) => Promise<SharedLink | undefined>;
 
-/** The listeners combined; it reads the machine policy itself. */
+/** The listeners combined; it reads the machine policy itself and adds the placed run and expose hooks. */
 export type LinkResolver = (
-  ctx: Omit<ResolveLinkContext, 'tunnel'>,
+  ctx: Pick<ResolveLinkContext, 'url' | 'worktreePath' | 'signal'>,
 ) => Promise<SharedLink | undefined>;
+
+/** What `resolveLinkWith` adds to every request beside the machine policy. */
+export interface LinkResolverContext {
+  /** The placed run for a worktree. */
+  run?: (
+    worktreePath: string,
+    signal: AbortSignal,
+  ) => NonNullable<ToolRequest['run']>;
+  exposePort?: ExposePort;
+  unexposePort?: UnexposePort;
+}
 
 export interface LinkContext {
   worktreePath: string;
@@ -87,9 +103,16 @@ export function resolveLinkWith(
   listeners: readonly HookListener[],
   tunnel: () => Promise<boolean>,
   warn: (message: string) => void = console.warn,
+  extra: LinkResolverContext = {},
 ): LinkResolver {
   return async (request) => {
-    const ctx = { ...request, tunnel: await tunnel().catch(() => false) };
+    const { run, ...hooks } = extra;
+    const ctx = {
+      ...request,
+      ...hooks,
+      ...(run ? { run: run(request.worktreePath, request.signal) } : {}),
+      tunnel: await tunnel().catch(() => false),
+    };
     for (const listener of listeners) {
       try {
         const shared = await listener.resolve_link?.(ctx);

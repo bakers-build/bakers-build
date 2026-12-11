@@ -2,9 +2,17 @@
 // service this worktree shares is rewritten to the running tunnel.
 
 import { realpathSync } from 'node:fs';
+import type { ToolRequest } from '@bakers-build/conductor/contract';
 import { homeBbDir } from '@bakers-build/core';
 import { readMachineTunnelRecords, type TunnelDesiredRecord } from './core.js';
 import { nodeTunnelOpsDeps } from './deps-node.js';
+
+/** The conductor's `resolve_link` context as ports reads it. */
+type LinkRequest = {
+  url: string;
+  worktreePath: string;
+  signal: AbortSignal;
+} & Pick<ToolRequest, 'run' | 'exposePort' | 'unexposePort'>;
 
 type SharedLink = {
   url: string;
@@ -53,11 +61,7 @@ export function tunnelLink(
 export interface ResolveLinkIo {
   records(worktree: string): Promise<readonly TunnelDesiredRecord[]>;
   /** Shares the worktree service the link points at; false when none matches. */
-  share(link: {
-    url: string;
-    worktreePath: string;
-    signal: AbortSignal;
-  }): Promise<boolean>;
+  share(link: LinkRequest): Promise<boolean>;
 }
 
 function liveIo(options: unknown): ResolveLinkIo {
@@ -65,9 +69,10 @@ function liveIo(options: unknown): ResolveLinkIo {
     records: (worktree) =>
       readMachineTunnelRecords(worktree, homeBbDir(), nodeTunnelOpsDeps),
     // Loaded on first share only; tools.js also imports this module.
+    // The link's placed run and expose hooks: discovered and exposed like `ports_up`.
     share: (link) =>
       import('./tools.js').then((m) =>
-        m.shareLinkService(m.portsDeps(options), link),
+        m.shareLinkService(m.portsDeps(options), link, link),
       ),
   };
 }
@@ -78,12 +83,7 @@ function liveIo(options: unknown): ResolveLinkIo {
  * first; a failed share rejects and the conductor keeps the link local.
  */
 export async function resolveLink(
-  ctx: {
-    url: string;
-    worktreePath: string;
-    tunnel: boolean;
-    signal: AbortSignal;
-  },
+  ctx: LinkRequest & { tunnel: boolean },
   options: unknown,
   io: ResolveLinkIo = liveIo(options),
 ): Promise<SharedLink | undefined> {
