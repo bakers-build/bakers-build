@@ -99,7 +99,7 @@ final class BbRunInspectorRows extends InspectorRows {
     if ($ticket instanceof BbTicketInterface) {
       $stall = TicketInterventions::retryStall($run, $ticket);
       if ($stall !== '') {
-        $rows[] = $this->row('Stall', ['kind' => 'badge'] + TicketStallReason::badge($stall, $ticket->getFrozenAt()));
+        $rows[] = $this->row('Stall', ['kind' => 'badge'] + TicketStallReason::badge($stall, TicketStallReason::stamp($ticket)));
       }
       $buttons = $this->buttons($run, $ticket);
     }
