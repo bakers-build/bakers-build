@@ -213,7 +213,7 @@ final class WorkspaceSlugTest extends KernelTestBase {
    * Every rendered link checks its route's access and upcasts `{bb_workspace}`
    * again; one query per link made long lists slow.
    */
-  public function testTheConverterLooksASlugUpOncePerRequest(): void {
+  public function testTheConverterLooksEachSlugUpOncePerRequest(): void {
     $workspace = $this->makeWorkspace('North', 'north');
     $workspace->save();
     $converter = $this->container->get('bb_core.paramconverter.workspace_slug');
