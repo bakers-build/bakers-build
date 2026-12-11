@@ -34,6 +34,7 @@ import {
   selectService,
   staleKeys,
 } from './index.js';
+import { type PlacedRun, placedClaimerDeps } from './placed.js';
 import { matchesLink } from './resolve-link.js';
 import { serviceRules } from './service-config.js';
 import type { OpResult, ReapLiveness, ReapResult } from './tunnel-ops.js';
@@ -43,10 +44,12 @@ export interface PortsToolDeps {
     | { readonly ok: true; readonly transport: PortsTransport }
     | { readonly ok: false; readonly message: string }
   >;
+  /** `run`: the placed run bound to `worktree`; claimers discover through it. */
   discover(
     worktree: string,
     ticket: string,
     zone: string,
+    run?: PlacedRun,
   ): Promise<ClaimedDiscovery>;
   readRecords(worktree: string): Promise<readonly TunnelDesiredRecord[]>;
   bringUp(rule: TunnelRule, ctx: OperationContext): Promise<OpResult>;
@@ -89,18 +92,41 @@ function ticketOf(
   return resolved.identifier;
 }
 
+/** The caller's placed run, bound to `worktree`. */
+function placedAt(
+  run: ToolRequest['run'],
+  worktree: string,
+): PlacedRun | undefined {
+  return (
+    run &&
+    ((command, opts = {}) => run(command, { ...opts, worktreePath: worktree }))
+  );
+}
+
 function reapAll(
   deps: PortsToolDeps,
   transport: PortsTransport,
   signal: AbortSignal,
+  run: ToolRequest['run'],
 ) {
   return deps.reap({ home: deps.home(), transport, signal }, async (record) => {
     if (!existsSync(record.worktree)) return { live: false };
+    const at = placedAt(run, record.worktree);
+    // A worktree no runtime can place any more (its sandbox removed) is gone like a vanished one.
+    if (
+      at &&
+      !(await at('true').then(
+        () => true,
+        () => false,
+      ))
+    )
+      return { live: false };
     try {
       const discovery = await deps.discover(
         record.worktree,
         record.ticket,
         transport.zone ?? '',
+        at,
       );
       return liveTunnel(record, discovery);
     } catch {
@@ -118,12 +144,18 @@ function reapAll(
 export async function shareLinkService(
   deps: PortsToolDeps,
   link: { url: string; worktreePath: string; signal: AbortSignal },
+  run?: ToolRequest['run'],
 ): Promise<boolean> {
   const transport = await transportOf(deps);
   const worktree = canonicalPath(link.worktreePath);
   const ticket = ticketOf(deps, undefined, worktree);
-  await reapAll(deps, transport, link.signal);
-  const discovery = await deps.discover(worktree, ticket, transport.zone ?? '');
+  await reapAll(deps, transport, link.signal, run);
+  const discovery = await deps.discover(
+    worktree,
+    ticket,
+    transport.zone ?? '',
+    placedAt(run, worktree),
+  );
   const url = new URL(link.url);
   const rule = discovery.services
     .map((claimed) => claimed.rules[0])
@@ -150,7 +182,7 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
       // A container IP reused by another project after a container restart
       // would serve that project under a stale route, so every `up` first
       // re-checks every recorded route machine-wide, exactly like `reap`.
-      const recheck = await reapAll(deps, transport, req.signal);
+      const recheck = await reapAll(deps, transport, req.signal, req.run);
       if (
         !recheck.ok ||
         recheck.removedRecords > 0 ||
@@ -161,6 +193,7 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         worktree,
         ticket,
         transport.zone ?? '',
+        placedAt(req.run, worktree),
       );
       const ctx: OperationContext = {
         worktree,
@@ -224,7 +257,12 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         try {
           stale = staleKeys(
             records,
-            await deps.discover(worktree, first.ticket, ''),
+            await deps.discover(
+              worktree,
+              first.ticket,
+              '',
+              placedAt(req.run, worktree),
+            ),
           );
         } catch {
           // Without discovery nothing is known to be stale.
@@ -244,7 +282,12 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
     },
 
     ports_reap: async (req) => {
-      const result = await reapAll(deps, await transportOf(deps), req.signal);
+      const result = await reapAll(
+        deps,
+        await transportOf(deps),
+        req.signal,
+        req.run,
+      );
       if (!result.ok) throw new Error(result.message);
       return { text: result.message };
     },
@@ -275,8 +318,9 @@ export function portsDeps(options: unknown): PortsToolDeps {
         };
       }
     },
-    discover: async (worktree, ticket, zone) =>
+    discover: async (worktree, ticket, zone, run) =>
       discoverClaimedServices(worktree, nodeDeps, {
+        ...(run ? { claimerDeps: placedClaimerDeps(run, worktree) } : {}),
         ticket,
         zone,
         probe: nodeHttpProbe,

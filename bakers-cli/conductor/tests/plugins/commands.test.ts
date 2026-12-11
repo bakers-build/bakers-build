@@ -32,6 +32,16 @@ describe('commandRunner', () => {
     );
   });
 
+  it('keeps the last 64 KiB of output, or the last maxBytes when given', async () => {
+    const dir = await tempDir();
+    const big = 'head -c 100000 /dev/zero | tr "\\0" x';
+    const runner = commandRunner();
+    expect((await runner.run('k', dir, big)).output).toHaveLength(64 * 1024);
+    expect(
+      (await runner.run('k', dir, big, { maxBytes: 200_000 })).output,
+    ).toHaveLength(100_000);
+  });
+
   it('never puts env values into the wrapped command', async () => {
     const seen: string[] = [];
     const runner = commandRunner({

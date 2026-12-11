@@ -43,6 +43,8 @@ export interface CommandRunOptions {
   env?: Record<string, string>;
   signal?: AbortSignal;
   timeoutMs?: number | undefined;
+  /** How much of the output's tail is kept; default 64 KiB. */
+  maxBytes?: number | undefined;
   /** Join a running identical call of the worktree; the call's signal is then ignored. */
   join?: boolean;
 }
@@ -93,6 +95,7 @@ export function commandRunner(opts: CommandRunnerOptions = {}): CommandRunner {
           timeoutMs,
           env,
           args,
+          options.maxBytes,
         );
       if (!options.join)
         return start(options.signal ?? new AbortController().signal);
@@ -148,6 +151,7 @@ export function shell(
   timeoutMs: number,
   env: Record<string, string> = {},
   args: readonly string[] = [],
+  maxBytes = OUTPUT_CAP,
 ): Promise<ShellResult> {
   return new Promise((done, fail) => {
     // `args` become "$@": positional parameters, never shell text.
@@ -172,7 +176,7 @@ export function shell(
     else signal.addEventListener('abort', kill, { once: true });
     let output = '';
     const collect = (chunk: Buffer) => {
-      output = (output + chunk.toString('utf8')).slice(-OUTPUT_CAP);
+      output = (output + chunk.toString('utf8')).slice(-maxBytes);
     };
     child.stdout.on('data', collect);
     child.stderr.on('data', collect);

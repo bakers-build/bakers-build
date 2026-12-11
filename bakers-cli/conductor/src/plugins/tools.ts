@@ -95,6 +95,8 @@ export interface ToolRequest extends ToolBinding {
     options?: Pick<CommandRunOptions, 'args' | 'timeoutMs'> & {
       /** Placed code tools only: another worktree than the bound one. */
       worktreePath?: string;
+      /** Placed code tools only: the output tail kept, default 64 KiB. */
+      maxBytes?: number;
     },
   ): Promise<ShellResult>;
   /** The addons' `expose_port` listeners combined; absent keeps every target. */
@@ -385,7 +387,12 @@ export async function loadTools(
                     entry.def.placement as string,
                     opts.worktreePath ?? binding.worktreePath,
                     command,
-                    { args: opts.args, timeoutMs: opts.timeoutMs, signal },
+                    {
+                      args: opts.args,
+                      timeoutMs: opts.timeoutMs,
+                      maxBytes: opts.maxBytes,
+                      signal,
+                    },
                   ),
               }
             : {}),

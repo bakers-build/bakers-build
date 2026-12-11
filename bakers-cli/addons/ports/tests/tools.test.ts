@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { ToolRequest } from '@bakers-build/conductor/contract';
 import { describe, expect, it } from 'vitest';
 import type { ClaimedService } from '../src/claims.js';
@@ -233,5 +236,60 @@ describe('shareLinkService', () => {
       ),
     ).rejects.toThrow('no transport');
     expect(calls).toEqual([]);
+  });
+});
+
+describe('placed discovery', () => {
+  const ran: string[] = [];
+  const placed =
+    (gone: string): NonNullable<ToolRequest['run']> =>
+    async (command, options = {}) => {
+      const at = options.worktreePath ?? '/nonexistent/wt';
+      if (at === gone) throw new Error(`runtime of ${at} unknown`);
+      ran.push(`${at}:${(options.args ?? []).slice(1).join(' ')}`);
+      return { exitCode: 0, output: '' };
+    };
+
+  it("discovers through the caller's placed run, bound to its worktree", async () => {
+    const { tools, deps } = fixture([service({ key: 'web' })]);
+    const seen: unknown[] = [];
+    const discover = deps.discover;
+    deps.discover = async (worktree, ticket, zone, run) => {
+      seen.push(run);
+      await run?.('true', { args: ['/x', 'docker', 'ps'] });
+      return discover(worktree, ticket, zone);
+    };
+    ran.length = 0;
+    await tools.ports_up!({
+      ...request({ service: 'web' }, 'BB-7'),
+      run: placed('/none'),
+    });
+    expect(seen.at(-1)).toBeTypeOf('function');
+    expect(ran).toContain('/nonexistent/wt:docker ps');
+  });
+
+  it('reap drops a record whose worktree can no longer be placed (sandbox gone), keeps the others', async () => {
+    const gone = mkdtempSync(join(tmpdir(), 'bb-gone-'));
+    const kept = mkdtempSync(join(tmpdir(), 'bb-kept-'));
+    const { tools, deps } = fixture([service({ key: 'web' })]);
+    const record = (worktree: string): TunnelDesiredRecord => ({
+      worktree,
+      ticket: 'BB-7',
+      key: 'web',
+      service: 'https://127.0.0.1:443',
+      desired: 'present',
+      applied: 'applied',
+    });
+    const verdicts: Array<[string, boolean]> = [];
+    deps.reap = async (_ctx, isLive) => {
+      for (const r of [record(gone), record(kept)])
+        verdicts.push([r.worktree, (await isLive(r)).live]);
+      return { ok: true, removedRecords: 0, message: 'reaped' };
+    };
+    await tools.ports_reap!({ ...request({}), run: placed(gone) });
+    expect(verdicts).toEqual([
+      [gone, false],
+      [kept, true],
+    ]);
   });
 });
