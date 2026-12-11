@@ -21,6 +21,7 @@ use Drupal\bb_core\Form\BbTicketForm;
 use Drupal\bb_core\Link\LinkNormalizer;
 use Drupal\bb_core\ListBuilder\BbTicketListBuilder;
 use Drupal\bb_core\Routing\BbTicketRouteProvider;
+use Drupal\bb_core\Run\RunSign;
 use Drupal\bb_core\Ticket\BranchName;
 use Drupal\bb_core\Ticket\TicketClosure;
 use Drupal\bb_core\Ticket\TicketInterventions;
@@ -868,8 +869,7 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
    * The general phase of this ticket, or NULL when its state has drifted.
    *
    * The phase comes from `bb_core.workflows.yml` via TypeWorkflows. The
-   * list rail asks `hasBbConductor()` for occupancy and this method
-   * only for the review exception. The `Bb` infix satisfies the
+   * `Bb` infix satisfies the
    * Twig sandbox without colliding with contrib methods. A state that
    * drifted out of its workflow yields NULL rather than letting `phase()`
    * throw and a listing 500.
@@ -892,6 +892,13 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
    */
   public function hasBbConductor(): bool {
     return !$this->get('conductor_id')->isEmpty();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getBbRunProblem(): ?string {
+    return RunSign::reason($this, \Drupal::time()->getRequestTime());
   }
 
 }
