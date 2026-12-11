@@ -1,10 +1,3 @@
-perl: warning: Setting locale failed.
-perl: warning: Please check that your locale settings:
-	LANGUAGE = (unset),
-	LC_ALL = (unset),
-	LANG = "de_DE.UTF-8"
-    are supported and installed on your system.
-perl: warning: Falling back to the standard locale ("C").
 @feature:ticket-detail
 Feature: The ticket detail screen is one canvas inside the shell's island
   BB-414 D9. The screen a developer works in: the shell's page header names
