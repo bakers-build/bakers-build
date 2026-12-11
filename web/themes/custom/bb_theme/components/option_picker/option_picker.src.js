@@ -752,6 +752,8 @@ export default function optionPicker() {
       const row = this.$refs.panel?.querySelector(isMultiple(this.$root)
         ? `[role="option"][data-value="${CSS.escape(value)}"]`
         : '[role="option"][data-option-list-clear]');
+      // shortcut: a single-value picker without a clear row has a dead ✕; every
+      // such picker today (Parent) has one, hide the ✕ in twig when one does not.
       if (!row) {
         return;
       }

@@ -9,6 +9,7 @@ use Drupal\Core\Entity\Entity\EntityFormDisplay;
 use Drupal\Core\Form\FormState;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Form\BbTicketPropertyForm;
+use Drupal\bb_core\Plugin\Field\FieldWidget\PickedReferences;
 use Drupal\bb_core\Ticket\TicketInspectorRows;
 use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\Group;
@@ -169,6 +170,27 @@ final class TicketPropertyRelationsTest extends KernelTestBase {
     self::assertSame($this->load('b1')->toUrl()->toString(), $cells['Parent']['selected'][0]['url'] ?? NULL);
     $urls = array_column($cells['Blocked by']['selected'], 'url', 'value');
     self::assertSame([$this->tickets['closed'] => $this->load('closed')->toUrl()->toString()], $urls);
+  }
+
+  /**
+   * A picked ticket the editor may not view gets no link of its own.
+   *
+   * Isolates the link's own access check: the ticket stays in the picker's
+   * read scope, and only its entity view access is denied.
+   */
+  public function testUnviewableLabelledCandidateGetsNoUrl(): void {
+    $this->enableModules(['bb_property_access_test']);
+    $this->container->get('state')->set('bb_property_access_test.denied_tickets', [(int) $this->tickets['a2']]);
+    $definition = $this->container->get('entity_field.manager')->getBaseFieldDefinitions('bb_ticket')['blocked_by'];
+    $picked = new PickedReferences($this->container->get('entity_type.manager'), $definition);
+    $rows = [
+      ['value' => $this->tickets['a2'], 'label' => 'A-2'],
+      ['value' => $this->tickets['closed'], 'label' => 'A-closed'],
+    ];
+
+    $linked = $picked->linked($rows, [$this->tickets['a2'], $this->tickets['closed']], $this->load('host'));
+    self::assertArrayNotHasKey('url', $linked[0]);
+    self::assertSame($this->load('closed')->toUrl()->toString(), $linked[1]['url']);
   }
 
   /**
