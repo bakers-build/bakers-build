@@ -638,7 +638,7 @@ Then('the page heading shows the whole title of the disposable ticket as text, a
 // ---------------------------------------------------------------------------
 
 Then('every report row names its source before its counts', async ({ page }) => {
-  const rows = page.locator(`${LINKS} .link-report-row`);
+  const rows = page.locator(`${MAIN_REGION} .link-report-row`);
   const count = await rows.count();
   expect(count, 'the band shows no report row').toBeGreaterThan(0);
   for (let i = 0; i < count; i++) {

@@ -126,9 +126,9 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     When I visit the ticket "BB-142"
     Then the page header names the state of ticket "BB-142"
 
-  # A test result names its source before its counts.
+  # A test result names its source before its counts, among the Testing tab's test links.
   Scenario: The report row leads with its source
-    When I visit the ticket "BB-142"
+    When I visit the Testing tab of the ticket "BB-142"
     Then every report row names its source before its counts
 
   # The ticket screen carries its Overview, Testing, Comments, Runs and Activity tabs
