@@ -1,0 +1,53 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Link Strip
+status: stable
+group: Data Display
+description: >-
+  A ticket's links as one wrapping row of pills under its title, grouped (Code,
+  Context) with a thin rule between groups. Each pill opens its link in a new
+  tab and shows a kind icon and the title, truncated with the full title on
+  hover. A group with more links than `max` shows the first `max` pills and
+  folds the rest behind a native details/summary reading +N, so the disclosure
+  is keyboard-operable without script. Renders nothing when no group has a link.
+provider: bb_theme
+props:
+  type: object
+  properties:
+    groups:
+      type: array
+      title: Groups
+      description: Labelled link groups in display order. A group without links is skipped.
+      items:
+        type: object
+        properties:
+          label:
+            type: string
+            title: Label
+            description: Group name, the accessible name of its role=group element.
+          links:
+            type: array
+            title: Links
+            items:
+              type: object
+              properties:
+                url:
+                  type: string
+                  title: URL
+                title:
+                  type: string
+                  title: Title
+                kind:
+                  type: string
+                  title: Kind
+                  description: >-
+                    mr, branch, ci and design pick their own icon; anything else
+                    (doc, chat) shows the link icon.
+    max:
+      type: integer
+      title: Visible links per group
+      description: Pills shown before the rest of a group folds behind +N.
+      default: 3
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true

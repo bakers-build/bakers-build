@@ -1,0 +1,35 @@
+{# A ticket's links as one wrapping row of pills, grouped with a thin rule
+   between groups. A group over `max` folds the rest behind a native
+   details/summary reading +N, so the disclosure needs no script and is
+   keyboard-operable. Renders nothing when no group has a link.
+
+   EMPTINESS IS TESTED WITH `is not empty`, not bare truthiness: the Storybook
+   renderer is JavaScript, where `[]` is truthy (see link-group). #}
+{% import _self as strip %}
+{% macro pill(link) %}
+  {%- set icons = { mr: 'merge-request', branch: 'branch', ci: 'pipeline', design: 'palette' } -%}
+  <a href="{{ link.url }}" target="_blank" rel="noopener" title="{{ link.title }}" class="inline-flex items-center gap-inline-xs min-w-0 max-w-40 px-inline py-inline-xs rounded-full border border-border bg-surface text-meta text-text transition-colors duration-fast hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+    <span class="inline-flex shrink-0 text-text-faint" aria-hidden="true">{{ include('bb_theme:icon', { name: icons[link.kind]|default('link'), size: 'sm' }, with_context = false) }}</span>
+    <span class="truncate">{{ link.title }}</span><span class="sr-only"> (opens in a new tab)</span>
+  </a>
+{% endmacro %}
+{% set max = max|default(3) %}
+{% set filled = groups|default([])|filter(group => group.links|default([]) is not empty) %}
+{% if filled is not empty %}
+  <div{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-wrap', 'items-center', 'gap-x-stack', 'gap-y-inline']) }}>
+    {% for group in filled %}
+      {% if not loop.first %}<span class="self-stretch border-l border-border" aria-hidden="true"></span>{% endif %}
+      <div role="group" aria-label="{{ group.label }}" class="flex flex-wrap items-center gap-inline min-w-0">
+        {% for link in group.links|slice(0, max) %}{{ strip.pill(link) }}{% endfor %}
+        {% if group.links|length > max %}
+          <details class="relative">
+            <summary class="inline-flex items-center px-inline py-inline-xs list-none rounded-full border border-border bg-surface text-meta text-text-light cursor-pointer transition-colors duration-fast hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">+{{ group.links|length - max }}</summary>
+            <div class="absolute left-0 top-full z-10 flex flex-col items-start gap-inline-xs p-inline-xs rounded-sm border border-border bg-surface shadow-shadow-3">
+              {% for link in group.links|slice(max) %}{{ strip.pill(link) }}{% endfor %}
+            </div>
+          </details>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}

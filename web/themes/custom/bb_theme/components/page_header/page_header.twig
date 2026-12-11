@@ -64,6 +64,7 @@
   {%- set heading_content %}{% block heading %}{{ heading }}{% endblock %}{% endset %}
   {%- set breadcrumb_content %}{% block breadcrumb %}{{ breadcrumb }}{% endblock %}{% endset %}
   {%- set tabs_content %}{% block tabs %}{{ tabs }}{% endblock %}{% endset %}
+  {%- set links_content %}{% block links %}{{ links }}{% endblock %}{% endset %}
   {%- set subline_content %}{% block subline %}{{ subline }}{% endblock %}{% endset %}
   {%- set has_subline = subline_content|trim is not empty %}
   {%- set editable = heading_content|trim is not empty %}
@@ -111,6 +112,10 @@
       {%- block actions %}{% if actions %}{{ actions }}{% endif %}{% endblock %}
     </div>
   </div>
+  {#- The ticket's link strip: its own row under the title row, above the tabs. -#}
+  {%- if links_content|trim is not empty %}
+    <div class="px-group xl:px-gutter pb-group">{{ links_content }}</div>
+  {% endif %}
   {#- The tab row sits BELOW the title row and ABOVE this header's bottom border,
       so the active tab reads as attached to the body it reveals. No bottom padding:
       the active tab's underline sits on that bottom rule. Absent on every screen
