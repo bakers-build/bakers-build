@@ -1897,6 +1897,11 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertStringNotContainsString('Show in list', $relations);
     self::assertStringContainsString('Sub-tickets', $html);
     self::assertStringContainsString('0 of 1 done', $html);
+    preg_match('#0 of 1 done(.*?)Show in list#s', $html, $zone);
+    // Not the default theme here: no table component, but the list's cells.
+    self::assertStringContainsString('<table', $zone[1] ?? '', 'The sub-tickets are a table.');
+    self::assertStringContainsString('data-component-id="bb_theme:state-chip"', $zone[1] ?? '', 'Each row names its state.');
+    self::assertStringContainsString('Child', $zone[1] ?? '');
   }
 
   /**

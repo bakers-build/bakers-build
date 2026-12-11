@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
 use Drupal\Core\Cache\CacheableMetadata;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\bb_core\Deployment\DeploymentLookup;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Plugin\views\area\BbSubTicketsLink;
 use Drupal\ui_patterns\Attribute\Source;
@@ -17,8 +17,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * The route ticket's sub-tickets, or a deployment's tickets, as one zone.
  *
- * Only the tickets the reader may view are listed and counted; with none
- * left, nothing renders.
+ * Sub-tickets are the project list's table with "N of M done"; a deployment's
+ * tickets are chips with "N of M deployed". Only the tickets the reader may
+ * view are listed and counted; with none left, nothing renders.
  */
 #[Source(
   id: 'bb_ticket_child_tickets',
@@ -29,16 +30,16 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 final class BbTicketChildTicketsSource extends SourcePluginBase implements ContainerFactoryPluginInterface {
 
   /**
-   * The entity type manager.
+   * Tells which carried tickets a closed deployment shipped.
    */
-  protected EntityTypeManagerInterface $entityTypeManager;
+  protected DeploymentLookup $deployments;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->deployments = $container->get('bb_core.deployment_lookup');
     return $instance;
   }
 
@@ -62,21 +63,30 @@ final class BbTicketChildTicketsSource extends SourcePluginBase implements Conta
       }
     }
     if ($children !== []) {
-      $done = count(array_filter($children, static fn(BbTicketInterface $child): bool => $child->getState()->getId() === 'done'));
-      $view = $this->entityTypeManager->getViewBuilder('bb_ticket');
+      $ids = array_map(static fn(BbTicketInterface $child): int => (int) $child->id(), $children);
+      $progress = $ship
+        ? $this->t('@done of @total deployed', [
+          '@done' => count($this->deployments->deployedAmong($ids)),
+          '@total' => count($ids),
+        ])
+        : $this->t('@done of @total done', [
+          '@done' => count(array_filter($children, static fn(BbTicketInterface $child): bool => $child->getState()->getId() === 'done')),
+          '@total' => count($ids),
+        ]);
+      $list = [
+        '#type' => 'view',
+        '#name' => 'ticket_relations',
+        '#display_id' => $ship ? 'carried_tickets' : 'child_tickets',
+        '#arguments' => [implode('+', $ids)],
+      ];
       $build += [
         '#type' => 'component',
         '#component' => 'bb_theme:zone',
         '#props' => ['inset' => 'none', 'gap' => 'sm', 'columns' => 1],
         '#slots' => [
           'heading' => ['#plain_text' => $ship ? (string) $this->t('Tickets in this deployment') : (string) $this->t('Sub-tickets')],
-          'actions' => $ship ? [] : [
-            '#plain_text' => (string) $this->t('@done of @total done', ['@done' => $done, '@total' => count($children)]),
-          ],
-          'content' => [
-            ...array_map(static fn(BbTicketInterface $child): array => $view->view($child, 'list_item_compact'), $children),
-            ...($ship ? [] : [BbSubTicketsLink::link($ticket)]),
-          ],
+          'actions' => ['#plain_text' => (string) $progress],
+          'content' => $ship ? [$list] : [$list, BbSubTicketsLink::link($ticket)],
         ],
       ];
     }

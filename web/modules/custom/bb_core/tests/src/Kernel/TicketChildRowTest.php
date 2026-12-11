@@ -69,7 +69,7 @@ final class TicketChildRowTest extends KernelTestBase {
   }
 
   /**
-   * Sub-tickets under their heading, with progress, each in its compact line.
+   * Sub-tickets under their heading, with progress, as the list's table.
    */
   public function testEpicShowsSubTicketsWithProgress(): void {
     $done = $this->ticket(['parent_id' => $this->ticket->id(), 'state' => 'done']);
@@ -80,7 +80,7 @@ final class TicketChildRowTest extends KernelTestBase {
     self::assertSame('Sub-tickets', $row['#slots']['heading']['#plain_text']);
     self::assertSame('1 of 2 done', $row['#slots']['actions']['#plain_text']);
     self::assertSame([$done->id(), $open->id()], $this->lineIds($row));
-    self::assertSame('list_item_compact', $row['#slots']['content'][0]['#view_mode']);
+    self::assertSame('child_tickets', $row['#slots']['content'][0]['#display_id']);
   }
 
   /**
@@ -98,18 +98,28 @@ final class TicketChildRowTest extends KernelTestBase {
   }
 
   /**
-   * A deployment lists the tickets it carries instead.
+   * A deployment lists the tickets it carries as chips, with how many shipped.
+   *
+   * A ticket counts as deployed once a closed deployment carries it.
    */
-  public function testShipShowsItsTickets(): void {
+  public function testShipShowsItsTicketsAndHowManyAreDeployed(): void {
     $ship = BbTerm::create(['vid' => 'type', 'name' => 'ship']);
     $ship->save();
-    $carried = $this->ticket();
+    $shipped = $this->ticket();
+    $pending = $this->ticket();
     $this->ticket(['parent_id' => $this->ticket->id()]);
-    $this->ticket->set('ticket_type', $ship->id())->set('referenced_tickets', [$carried->id()])->save();
+    $this->ticket->set('ticket_type', $ship->id())->set('referenced_tickets', [$shipped->id(), $pending->id()])->save();
+    $earlier = $this->ticket(['ticket_type' => $ship->id(), 'referenced_tickets' => [$shipped->id()]]);
+    self::assertInstanceOf(BbTicketInterface::class, $earlier);
+    $earlier->markClosed(1000);
+    $earlier->save();
 
     $row = $this->row();
     self::assertSame('Tickets in this deployment', $row['#slots']['heading']['#plain_text']);
-    self::assertSame([$carried->id()], $this->lineIds($row));
+    self::assertSame('1 of 2 deployed', $row['#slots']['actions']['#plain_text']);
+    self::assertSame([$shipped->id(), $pending->id()], $this->lineIds($row));
+    self::assertSame('carried_tickets', $row['#slots']['content'][0]['#display_id']);
+    self::assertCount(1, $row['#slots']['content'], 'No Show in list for a deployment.');
   }
 
   /**
@@ -165,10 +175,9 @@ final class TicketChildRowTest extends KernelTestBase {
    *   The ids, in order.
    */
   private function lineIds(array $row): array {
-    return array_values(array_map(
-      static fn(array $line): int|string => $line['#bb_ticket']->id(),
-      array_filter($row['#slots']['content'], static fn(array $line): bool => isset($line['#bb_ticket'])),
-    ));
+    $view = $row['#slots']['content'][0];
+    self::assertSame('ticket_relations', $view['#name']);
+    return explode('+', (string) $view['#arguments'][0]);
   }
 
   /**
