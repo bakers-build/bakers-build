@@ -1480,9 +1480,10 @@ content:
           type: string
           title: Row accent
           description: >-
-            Computed, internal: the listing row's accent rail, attention in the
-            review phase, running while a runner holds the ticket, otherwise
-            none.
+            Computed, internal: the listing row's accent rail and run dot,
+            attention for a run or runner problem (stalled, offline, failed,
+            no access, failing), running while a run of the ticket runs,
+            otherwise none.
           required: false
           multiple: false
           computed: true
