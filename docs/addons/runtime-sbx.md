@@ -57,11 +57,18 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 - **Credentials:** only as [sbx secrets](/addons/runtime-sbx/secrets); a subscription token is the
   exception.
 
+## Tunnel links
+
+`bakers ports list` and `up` see the DDEV services in a ticket's sandbox: the DDEV claimer runs inside it, and the runtime publishes each shared port with `sbx ports <sandbox> --publish <port>/tcp4`; the tunnel dials the host port sbx binds, with DDEV's host header. `ports down` unpublishes it; removing the sandbox ends every publication.
+
+Each run sets `router_bind_all_interfaces: true` in the sandbox's DDEV global config, so sbx can reach the router. It takes effect at the next `ddev start` or `ddev restart`.
+
+Unverified (sbx 0.51): the `sbx ports` listing layout the host port is read from, and `--unpublish`.
+
 ## Limits
 
 - A first `ddev start` takes about 6 minutes.
 - A sandbox keeps 4.5–5.4 GiB after a Drupal setup: about 10 tickets fit a 60 GiB host.
-- `bakers ports up` cannot see its services; publish them with `sbx ports <sandbox> --publish 443`.
 - After a runner restart, provisioning runs on the host until the ticket's next run.
 
 Unverified: the `codex` workload on sbx 0.51, the commit transfer back and `forge_push`, the
