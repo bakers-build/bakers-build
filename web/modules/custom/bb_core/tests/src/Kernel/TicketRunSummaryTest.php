@@ -47,7 +47,7 @@ final class TicketRunSummaryTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'bb_workspace', 'bb_group', 'bb_project', 'bb_ticket', 'bb_run', 'bb_term',
-      'bb_conductor', 'bb_team', 'file', 'user', 'og_membership',
+      'bb_conductor', 'bb_team', 'file', 'user', 'og_membership', 'bb_comment',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -101,11 +101,30 @@ final class TicketRunSummaryTest extends KernelTestBase {
     $ticket->set('closed', TRUE)->set('time_estimate', 14400)->save();
     self::assertTrue($ticket->isClosed());
     $source->setContextValue('entity', $ticket);
-    $tiles = array_column($source->getPropValue()['#slots']['content'][0]['#slots']['content'], '#props');
+    $band = $source->getPropValue()['#slots']['content'][0];
+    self::assertSame('band', $band['#props']['direction'], 'One bordered band with dividers.');
+    $tiles = array_column($band['#slots']['content'], '#props');
+    self::assertSame(['Runs', 'AI usage', 'Time', 'Rating'], array_column($tiles, 'label'));
+    self::assertSame([TRUE, TRUE, TRUE, TRUE], array_column($tiles, 'grouped'), 'No tile draws its own border.');
     self::assertSame(['2', '1.6 M', '—'], [$tiles[0]['value'], $tiles[1]['value'], $tiles[2]['value']]);
     self::assertSame('1 failed · 2 h', $tiles[0]['detail']);
     self::assertSame('of 4 h estimate', $tiles[2]['detail']);
-    self::assertSame(['', '', ''], array_column($tiles, 'source'), 'No tile prints a field path.');
+    self::assertSame(['—', 'Not rated'], [$tiles[3]['value'], $tiles[3]['detail']], 'An unrated ticket keeps the cell.');
+    self::assertSame(['', '', '', ''], array_column($tiles, 'source'), 'No tile prints a field path.');
+
+    // The rater is the newest retro's author; metrics store none.
+    $rater = $this->createUser([], 'Maya Lindqvist');
+    self::assertInstanceOf(UserInterface::class, $rater);
+    $this->container->get('entity_type.manager')->getStorage('bb_comment')->create([
+      'ticket_id' => $ticket->id(),
+      'author' => $rater->id(),
+      'body' => ['value' => 'Rated 4 of 5.', 'format' => 'plain_text'],
+      'type' => 'retro',
+    ])->save();
+    $ticket->set('metrics', [['name' => 'job_rating.score', 'value' => 4]])->save();
+    $source->setContextValue('entity', $ticket);
+    $rating = $source->getPropValue()['#slots']['content'][0]['#slots']['content'][3]['#props'];
+    self::assertSame(['4', 'of 5', 'by Maya Lindqvist'], [$rating['value'], $rating['unit'], $rating['detail']]);
   }
 
   /**
