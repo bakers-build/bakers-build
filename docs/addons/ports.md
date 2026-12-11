@@ -8,7 +8,7 @@ The `bakers ports` commands ship with the CLI. The addon entry adds the **Share 
 
 ## Enable it
 
-1. Add the package to `addons` with one tunnel transport in its `with.transport`, usually in `~/.bakers/machine.config.js`: [Named Cloudflare](/addons/ports-cloudflare) and [frp](/addons/ports-frp) give a fixed name (`https://<ticket>-<key>.<zone>`), [Cloudflare Quick](/addons/ports-cloudflare-quick) an allocated `trycloudflare.com` URL. Named Cloudflare and frp also need their connector running on that machine.
+1. Add the package to `addons` with one tunnel transport in its `with.transport`, usually in `~/.bakers/machine.config.js`: [Named Cloudflare](/addons/ports-cloudflare) and [frp](/addons/ports-frp) give a fixed name (`https://<ticket>-<key>.<zone>`), [Cloudflare Quick](/addons/ports-cloudflare-quick) an allocated `trycloudflare.com` URL. Named Cloudflare and frp also need their connector running there.
 
    ```js
    addons: [
@@ -21,7 +21,7 @@ The `bakers ports` commands ship with the CLI. The addon entry adds the **Share 
 
    It may also go in the project's `.bakers/project.config.js`; with both, a machine setting replaces the project's setting of the same name as a whole, `transport` included, and only `services` merge by key ([merge rules](/addons/ports-services#options)). This merge is deprecated and warns at every load. Restart the runner after a change.
 
-The runner registers the addon; a **Share tunnels** message then appears directly below **Reviews** and on the **Testing** tab of every ticket it works, also in `bakers ui`. Anyone who may read the ticket may send it.
+The runner registers the addon; a **Share tunnels** message appears below **Reviews** and on the **Testing** tab of every ticket it works, also in `bakers ui`. Anyone who may read the ticket may send it.
 
 ## Options
 
@@ -29,11 +29,11 @@ The runner registers the addon; a **Share tunnels** message then appears directl
 
 `services`, `all_node` and `claimers` are described in [Shared processes](/addons/ports-services); `transport.with` on each transport's page and in [Shared service tunnels](/configuration/machine#shared-service-tunnels-bakers-ports).
 
-Without a ports entry with `transport.use`, tunnel commands refuse with `bakers ports needs '@bakers-build/addon-ports' in addons[] …`; `bakers ports list` still works. Projects naming different transports are refused at runtime. A top-level `ports` key in the machine file fails as an unknown key; move it into the entry by hand.
+Without a ports entry with `transport.use`, tunnel commands refuse with `bakers ports needs '@bakers-build/addon-ports' in addons[] …`; `bakers ports list` still works. Projects naming different transports are refused at runtime. A top-level `ports` key in the machine file fails as unknown; move it into the entry.
 
 ## Check it works
 
-Start the intended service in the ticket worktree first. **Share tunnels** invokes the same `ports_up` tool an agent can call and returns URLs or an error.
+Start the service in the ticket worktree first. **Share tunnels** invokes the same `ports_up` tool an agent can call and returns URLs or an error.
 
 ::: details Per CLI
 ```sh
@@ -52,8 +52,8 @@ bakers ports reap                         # machine-wide reconciliation
 
 - Only claimed services get a tunnel: host processes by [`services`](/addons/ports-services), runtime services by `claimers`. A service key comes from `list`, never a raw port; `up` alone shares every eligible one.
 - In `bakers ui`, select the message card on Overview or Testing to send **Share tunnels**.
-- Reap is no message: run `bakers ports reap` or wire the [`after_done` hook](/provision/add-lifecycle-hooks#clean-up-a-preview), so a finished ticket leaves no tunnel behind.
-- A public URL is reachable from the internet while the tunnel lives.
+- Reap is no message: run `bakers ports reap` or wire the [`after_done` hook](/provision/add-lifecycle-hooks#clean-up-a-preview), so finished tickets leave no tunnel.
+- A public URL is reachable from the internet while the tunnel lives. A protecting transport's Basic auth header is ignored on cookie-only routes.
 - A [link](/configuration/project/links) to a shared service's origin opens through its tunnel.
 
 ::: tip Ask your AI
