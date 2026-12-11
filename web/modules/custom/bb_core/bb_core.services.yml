@@ -81,6 +81,10 @@ services:
     class: Drupal\bb_core\EventSubscriber\BbWorkspaceNotFoundSubscriber
     tags:
       - { name: event_subscriber }
+  bb_core.retryable_failure_subscriber:
+    class: Drupal\bb_core\EventSubscriber\RetryableFailureSubscriber
+    tags:
+      - { name: event_subscriber }
   bb_core.mcp_permission_denied_subscriber:
     class: Drupal\bb_core\EventSubscriber\McpPermissionDeniedSubscriber
     arguments: ['@current_user', '@current_route_match']
@@ -652,3 +656,10 @@ services:
     arguments: ['@database', '@file_system']
     tags:
       - { name: bb_core.workspace_transfer_step, priority: 40 }
+  bb_core.normalizer.uncached_timestamp:
+    class: Drupal\bb_core\JsonApi\UncachedTimestampNormalizer
+    # Optional: both exist only when the serialization module is enabled.
+    arguments: ['@?serializer.normalizer.timestamp']
+    tags:
+      # Above serializer.normalizer.timestamp, which handles the parent class.
+      - { name: normalizer, priority: 21 }

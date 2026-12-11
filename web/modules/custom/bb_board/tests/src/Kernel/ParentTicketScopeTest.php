@@ -211,6 +211,23 @@ final class ParentTicketScopeTest extends KernelTestBase {
   }
 
   /**
+   * Options load parents and their children, never the whole project.
+   */
+  public function testOptionsLoadOnlyParentsAndTheirChildren(): void {
+    $this->ticket('LONE1', NULL, 'coding');
+    $this->ticket('LONE2', NULL, 'review');
+    $this->container->get('entity_type.manager')->getStorage('bb_ticket')->resetCache();
+
+    $options = $this->scope()->options($this->project);
+
+    self::assertEqualsCanonicalizing([$this->tickets['A']->uuid(), $this->tickets['P']->uuid()], array_keys($options));
+    $memory = $this->container->get('entity.memory_cache');
+    foreach (['LONE1', 'LONE2', 'LEAF', 'U'] as $name) {
+      self::assertFalse((bool) $memory->get('values:bb_ticket:' . $this->tickets[$name]->id()), $name . ' has no child and is not loaded.');
+    }
+  }
+
+  /**
    * A child the reader cannot inspect does not reveal its parent.
    */
   public function testHiddenChildrenDoNotQualifyTheirParent(): void {

@@ -201,7 +201,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
           'tone' => 'neutral',
           'dot' => FALSE,
           'icon' => self::STALL_ICONS[$stall] ?? '',
-        ] + TicketStallReason::badge($stall, $ticket->getFrozenAt()),
+        ] + TicketStallReason::badge($stall, TicketStallReason::stamp($ticket)),
       ];
     }
     $runs = \Drupal::service('bb_core.ticket_run_summary')->forTicket($ticket->id());
@@ -311,7 +311,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:badge',
-      '#props' => TicketStallReason::badge($reason, $ticket->getFrozenAt()),
+      '#props' => TicketStallReason::badge($reason, TicketStallReason::stamp($ticket)),
     ];
   }
 

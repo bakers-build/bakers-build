@@ -271,8 +271,13 @@ final class TicketActionFormTest extends KernelTestBase {
     $ticket = $this->ticket('bb_work', 'working');
     self::assertTrue(TicketInterventions::mayCancelRun($this->createRun($ticket, 'claimed'), $ticket));
     self::assertTrue(TicketInterventions::mayCancelRun($this->createRun($ticket, 'running'), $ticket));
-    foreach (['done', 'failed', 'expired', 'cancelled'] as $state) {
-      self::assertFalse(TicketInterventions::mayCancelRun($this->createRun($ticket, $state), $ticket), $state);
+    // Created first, so a newer non-failed run keeps the ticket from waiting.
+    $runs = [];
+    foreach (['failed', 'done', 'expired', 'cancelled'] as $state) {
+      $runs[$state] = $this->createRun($ticket, $state);
+    }
+    foreach ($runs as $state => $run) {
+      self::assertFalse(TicketInterventions::mayCancelRun($run, $ticket), $state);
     }
   }
 

@@ -76,6 +76,11 @@ export interface RuntimePlugin {
   readonly isolates: boolean;
   /** Run clones borrow the parent's objects (`git clone --shared`); undefined = the workspace decides. */
   readonly shared?: boolean;
+  /**
+   * `false`: no value of the runtime's env file (`envs/runtime/.bakers-<alias>.env`) reaches
+   * a run, declared or not; the runtime hands credentials over its own way.
+   */
+  readonly runtimeEnvFile?: false;
   readonly requiredModules: string[];
   /** Why this runtime cannot start `agent`, or undefined; asked before a dispatch and by `bakers runner check`. */
   agentFailure?(agent: {
