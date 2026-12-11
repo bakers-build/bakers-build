@@ -103,12 +103,7 @@ final class TicketPropertyRelationsTest extends KernelTestBase {
    * Parent and Blocked by no longer fill the Relations block.
    */
   public function testRelationsBlockNoLongerCarriesParentOrBlockedBy(): void {
-    $host = $this->load('host');
-    $host->set('parent_id', $this->tickets['a2'])->set('blocked_by', [$this->tickets['a2']])->save();
-    $rows = $this->container->get('bb_core.ticket_inspector_rows');
-    assert($rows instanceof TicketInspectorRows);
-
-    self::assertSame([], $rows->groupBlock('relations', $rows->build($this->load('host'))));
+    self::assertArrayNotHasKey('relations', TicketInspectorRows::GROUPS, 'No read-only Relations group is left.');
   }
 
   /**
@@ -190,7 +185,7 @@ final class TicketPropertyRelationsTest extends KernelTestBase {
 
     $linked = $picked->linked($rows, [$this->tickets['a2'], $this->tickets['closed']], $this->load('host'));
     self::assertArrayNotHasKey('url', $linked[0]);
-    self::assertSame($this->load('closed')->toUrl()->toString(), $linked[1]['url']);
+    self::assertSame($this->load('closed')->toUrl()->toString(), $linked[1]['url'] ?? NULL);
   }
 
   /**

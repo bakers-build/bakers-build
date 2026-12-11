@@ -149,7 +149,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
    */
   protected function readOnly(): array {
     $rows = $this->inspectorRows->build($this->entity);
-    return $this->withLinks($this->inspectorRows->propertiesBlock($rows), $rows, $this->entity);
+    return self::withRuledRelations($this->inspectorRows->propertiesBlock($rows));
   }
 
   /**
@@ -185,7 +185,7 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     }
     // `#parents` lets the form error handler walk this display-only element
     // after a rejected save.
-    $element['inspector'] = self::displayOnly($this->withLinks($this->inspectorRows->propertiesBlock($rows), $rows, $entity)) + [
+    $element['inspector'] = self::displayOnly(self::withRuledRelations($this->inspectorRows->propertiesBlock($rows))) + [
       '#weight' => -100,
       '#parents' => ['inspector'],
     ];
@@ -210,36 +210,23 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
   }
 
   /**
-   * The rail's blocks in order: properties, a rule, Links, a rule, Relations.
+   * The rail's blocks: properties, then a rule and Relations.
    *
-   * Relations is collapsed and also holds what the Related group showed: the
-   * sub-tickets and the referenced tickets.
+   * Links sit under the title and child tickets in the main area, so
+   * Relations holds Parent, Blocked by and Origin only.
    *
    * @param array<string, mixed> $blocks
    *   The blocks as TicketInspectorRows::propertiesBlock() returns them.
-   * @param array<string, array<string, mixed>> $rows
-   *   The `list` items keyed by field, as TicketInspectorRows::build()
-   *   returns them.
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The ticket.
    *
    * @return array<string, mixed>
-   *   The blocks keyed `properties`, `links` and `relations`, each when it
-   *   has something to show.
+   *   The blocks keyed `properties` and `relations`, each when it has
+   *   something to show.
    */
-  private function withLinks(array $blocks, array $rows, BbTicketInterface $ticket): array {
-    $ordered = array_diff_key($blocks, ['relations' => TRUE]);
+  private static function withRuledRelations(array $blocks): array {
     if (isset($blocks['relations'])) {
-      $blocks['relations']['#slots']['content'][] = [
-        '#type' => 'view',
-        '#name' => 'ticket_relations',
-        '#display_id' => 'sub_tickets',
-        '#arguments' => [(string) $ticket->id()],
-      ];
-      $blocks['relations']['#slots']['content'][] = $this->inspectorRows->groupRows('relations', $rows);
-      $ordered['relations'] = self::ruled($blocks['relations']);
+      $blocks['relations'] = self::ruled($blocks['relations']);
     }
-    return $ordered;
+    return $blocks;
   }
 
   /**

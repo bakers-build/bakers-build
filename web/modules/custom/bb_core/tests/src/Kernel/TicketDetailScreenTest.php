@@ -1205,6 +1205,18 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
+   * Relations holds Parent, Blocked by and Origin only: no children list.
+   */
+  public function testInspectorNoLongerListsChildren(): void {
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
+
+    $content = $form['inspector']['relations']['#slots']['content']['#slots']['content'];
+    self::assertNotContains('view', array_column($content, '#type'), 'No sub-tickets view.');
+    self::assertCount(1, $content, 'One list: Parent, Blocked by, Origin.');
+  }
+
+  /**
    * Every row's label cell is a faint `text` cell — the rail's quiet column.
    */
   public function testEveryRowLabelIsFaintTextCell(): void {
@@ -1723,10 +1735,15 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
     $this->enrichTheTicket();
     $rows = $rows_service->build($this->ticket);
-    $relations = $rows_service->groupBlock('relations', $rows);
+    $relations = $rows_service->propertiesBlock($rows)['relations'];
     self::assertTrue($relations['#props']['open'], 'Relations are open.');
     $chips = [];
-    foreach ($relations['#slots']['content']['#props']['items'] as $item) {
+    $items = array_merge(...array_map(static fn (array $list): array => $list['#props']['items'], $relations['#slots']['content']));
+    $tickets = array_filter(
+      $items,
+      static fn (array $item): bool => in_array($item['cells']['label']['value'] ?? '', ['Parent', 'Blocked by'], TRUE),
+    );
+    foreach ($tickets as $item) {
       foreach ($item['cells'] as $key => $cell) {
         if ($key !== 'label') {
           self::assertSame('badge', $cell['kind']);
@@ -1865,9 +1882,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The Relations block also holds the sub-tickets view.
+   * Sub-tickets sit in the main area; Relations keeps Parent and Blocked by.
    */
-  public function testRelationsHoldTheSubTicketsView(): void {
+  public function testSubTicketsSitInTheMainArea(): void {
     $this->enrichTheTicket();
     $html = $this->renderScreen();
     // The label is the summary's plain text, before its chevron.
@@ -1876,9 +1893,10 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
     self::assertIsString($relations, 'The Relations block renders.');
     self::assertStringContainsString('Blocked by', $relations);
-    self::assertStringContainsString('Sub-tickets', $relations);
-    self::assertStringContainsString('Show in list →', $relations);
-    self::assertStringContainsString('Referenced', $relations);
+    self::assertStringNotContainsString('Sub-tickets', $relations);
+    self::assertStringNotContainsString('Show in list', $relations);
+    self::assertStringContainsString('Sub-tickets', $html);
+    self::assertStringContainsString('0 of 1 done', $html);
   }
 
   /**

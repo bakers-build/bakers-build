@@ -109,9 +109,6 @@ final class TicketInspectorRows extends InspectorRows {
   public const array GROUPS = [
     'effort' => ['time_logged'],
     'code' => ['branch_name', 'base_branch', 'environments', 'env_vars'],
-    // Parent and Blocked by are editable properties, in the Properties block;
-    // sub-tickets and deployments come from the ticket_relations view.
-    'relations' => ['referenced_tickets'],
   ];
 
   /**
@@ -119,7 +116,7 @@ final class TicketInspectorRows extends InspectorRows {
    *
    * Each group is its own plain list, so the gap between two lists separates
    * them. Stall and creator are the page header's, the runs the Runs zone's;
-   * sub-tickets are the Related block's.
+   * sub-tickets are the main area's.
    */
   public const array PROPERTY_BLOCKS = [
     'properties' => [
@@ -128,7 +125,7 @@ final class TicketInspectorRows extends InspectorRows {
       ['conductor_id', 'recipe'],
       ['time_estimate', 'time_logged'],
     ],
-    // Open, below the Links group.
+    // Open, below a rule.
     'relations' => [
       ['parent_id', 'blocked_by', 'origin'],
     ],
