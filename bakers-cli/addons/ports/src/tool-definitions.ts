@@ -9,6 +9,11 @@ const service = {
 } as const;
 
 export const PORTS_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
+  ports_list: {
+    description:
+      "This worktree's claimed services, one per line (key, claimer, local origin, status), then listeners no addon claims.",
+    placement: 'ports',
+  },
   ports_up: {
     description:
       "Share one of this worktree's claimed services over the tunnel and return its URL; every eligible service when `service` is omitted.",

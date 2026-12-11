@@ -412,3 +412,34 @@ describe('exposed services', () => {
     ]);
   });
 });
+
+describe('ports_list', () => {
+  it('lists the claimed and unclaimed services of the worktree, discovered through its placed run', async () => {
+    const { tools, deps } = fixture([service({ key: 'web' })]);
+    let placed: unknown;
+    const discover = deps.discover;
+    deps.discover = async (worktree, ticket, zone, run) => {
+      placed = run;
+      return {
+        ...(await discover(worktree, ticket, zone)),
+        unclaimed: [{ containerId: 'abc', containerPort: 5432 } as never],
+      };
+    };
+    const { text } = await tools.ports_list!({
+      ...request({}, 'BB-7'),
+      run: async () => ({ exitCode: 0, output: '' }),
+    });
+    expect(text).toBe(
+      'web\tcontainer\thttps://web.site.test\t[healthy]\ncontainer:abc:5432\tno addon',
+    );
+    expect(placed).toBeTypeOf('function');
+  });
+
+  it('says when nothing is claimed, and when sharing is off', async () => {
+    const { tools, deps } = fixture([]);
+    deps.loadTransport = async () => ({ ok: false, message: 'no transport' });
+    expect((await tools.ports_list!(request({}, 'BB-7'))).text).toBe(
+      'tunnel sharing off (no transport) — listing only\nNo claimed services for this worktree.',
+    );
+  });
+});

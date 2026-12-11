@@ -32,7 +32,9 @@ import {
   liveTunnel,
   resolveTicketIdentifier,
   selectService,
+  serviceLine,
   staleKeys,
+  unclaimedLine,
 } from './index.js';
 import { type PlacedRun, placedClaimerDeps } from './placed.js';
 import { matchesLink } from './resolve-link.js';
@@ -294,6 +296,28 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
       lines.push(result.message);
       if (claimed.limitation) lines.push(claimed.limitation);
       if (!result.ok) throw new Error(lines.join('\n'));
+      return { text: lines.join('\n') };
+    },
+
+    ports_list: async (req) => {
+      const worktree = canonicalPath(req.worktreePath);
+      const ticket = ticketOf(deps, req.ticket, worktree);
+      const loaded = await deps.loadTransport();
+      const discovery = await deps.discover(
+        worktree,
+        ticket,
+        loaded.ok ? (loaded.transport.zone ?? '') : '',
+        placedAt(req.run, worktree),
+      );
+      const lines = [
+        ...(loaded.ok
+          ? []
+          : [`tunnel sharing off (${loaded.message}) — listing only`]),
+        ...discovery.services.map(serviceLine),
+        ...discovery.unclaimed.map((port) => unclaimedLine(port, false)),
+      ];
+      if (discovery.services.length + discovery.unclaimed.length === 0)
+        lines.push('No claimed services for this worktree.');
       return { text: lines.join('\n') };
     },
 

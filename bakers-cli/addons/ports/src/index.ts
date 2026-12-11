@@ -20,31 +20,15 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import type { BbCommandHost, BbCommandPlugin } from '@bakers-build/core';
 import { homeBbDir, loadRunClone } from '@bakers-build/core';
 import type { Command } from 'commander';
-import { servicesToShare, shareAll } from './claim-share.js';
 import type { ClaimedDiscovery, ClaimedService, TunnelRule } from './claims.js';
-import {
-  bringUpTunnel,
-  discoverClaimedServices,
-  loadClaimers,
-  loadPortsTransport,
-  type OperationContext,
-  type PortsTransport,
-  portsSettings,
-  readMachineTunnelRecords,
-  readPortsSettings,
-  reapTunnels,
-  takeDownTunnel,
-} from './core.js';
+import { readPortsSettings } from './core.js';
 import {
   isOwnedByCurrentUser,
   listCloudflaredProcesses,
   nodeDeps,
-  nodeHttpProbe,
-  nodeTunnelOpsDeps,
   processStartTime,
   readLegacyTunnelPids,
 } from './deps-node.js';
-import { serviceRules } from './service-config.js';
 import { recordMatchesRule } from './tunnel-ops.js';
 import type { TunnelDesiredRecord } from './tunnel-state.js';
 import type { RawPort } from './types.js';
@@ -247,65 +231,7 @@ export function currentBranch(worktree: string): string | null {
   }
 }
 
-/** Resolve the ports addon entry's transport for `worktree` via the SAME shared
- *  loader the conductor tools use (`config.ts`'s `loadPortsTransport`) — one code
- *  path for both, so a missing package, invalid settings, or unsupported
- *  contract always yields the same bounded, redacted diagnostic no matter
- *  which entry point asked. Never falls back to another transport: a
- *  misconfigured/unselected transport fails closed. */
-async function resolveTransport(
-  worktree: string,
-): Promise<
-  | { readonly ok: true; readonly transport: PortsTransport }
-  | { readonly ok: false; readonly message: string }
-> {
-  try {
-    const settings = await portsSettings(worktree);
-    const transport = await loadPortsTransport(settings, homeBbDir());
-    return { ok: true, transport };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : String(err),
-    };
-  }
-}
-
-/** Claim `worktree`'s services under its own ports settings; throws for a
- *  malformed settings entry (see `readPortsSettings`). */
-async function discover(
-  worktree: string,
-  ticket: string,
-  zone: string,
-): Promise<ClaimedDiscovery> {
-  const settings = await readPortsSettings(worktree);
-  return discoverClaimedServices(worktree, nodeDeps, {
-    ticket,
-    zone,
-    probe: nodeHttpProbe,
-    rules: serviceRules(settings),
-    claimers: await loadClaimers(settings, homeBbDir()),
-  });
-}
-
-/** `discover`, or print its error and set a failing exit code. */
-async function discoverOrFail(
-  worktree: string,
-  ticket: string,
-  zone: string,
-): Promise<ClaimedDiscovery | undefined> {
-  try {
-    return await discover(worktree, ticket, zone);
-  } catch (err) {
-    process.stdout.write(
-      `${err instanceof Error ? err.message : String(err)}\n`,
-    );
-    process.exitCode = 1;
-    return undefined;
-  }
-}
-
-function serviceLine(service: ClaimedService): string {
+export function serviceLine(service: ClaimedService): string {
   const flags: string[] = [service.status];
   if (service.rules.length === 0) flags.push('no addon tunnel');
   const limitation = service.limitation ? ` — ${service.limitation}` : '';
@@ -317,7 +243,7 @@ const ANSI_RESET = '\u001b[0m';
 
 /** An unclaimed raw port's `list` row: literally "no addon" (spec), dimmed
  *  only in a TTY — plain text otherwise, so piped/CI output stays parseable. */
-function unclaimedLine(port: RawPort, dim: boolean): string {
+export function unclaimedLine(port: RawPort, dim: boolean): string {
   const label = port.cwd ?? `container:${port.containerId ?? 'unknown'}`;
   const where = port.hostPort ?? port.containerPort ?? port.routerPort ?? '?';
   const line = `${label}:${where}\tno addon`;
@@ -488,32 +414,8 @@ export function registerPorts(program: Command, worktree: () => string): void {
         process.exitCode = 1;
         return;
       }
-      const cfg = await resolveTransport(wt);
-      const ticket = resolveTicketIdentifier(opts.ticket, currentBranch(wt));
-      if (!cfg.ok) {
-        process.stdout.write(
-          `tunnel sharing off (${cfg.message}) — listing only\n`,
-        );
-      }
-      const zone = cfg.ok ? (cfg.transport.zone ?? '') : '';
-      if (!ticket.ok) {
-        process.stdout.write(`${ticket.message}\n`);
-        process.exitCode = 1;
-        return;
-      }
-      const discovery = await discoverOrFail(wt, ticket.identifier, zone);
-      if (!discovery) return;
-      if (discovery.services.length === 0 && discovery.unclaimed.length === 0) {
-        process.stdout.write('No claimed services for this worktree.\n');
-        return;
-      }
-      for (const service of discovery.services) {
-        process.stdout.write(`${serviceLine(service)}\n`);
-      }
-      const dim = Boolean(process.stdout.isTTY);
-      for (const port of discovery.unclaimed) {
-        process.stdout.write(`${unclaimedLine(port, dim)}\n`);
-      }
+      // The conductor discovers where the worktree's services run (its runtime).
+      await viaConductor(wt, 'ports_list', {}, opts.ticket);
     });
 
   ports

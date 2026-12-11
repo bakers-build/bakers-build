@@ -625,32 +625,6 @@ describe('quickTunnelNotice', () => {
   });
 });
 
-describe('ports list without a ports addon entry', () => {
-  it('ports list works without an entry', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'bakers-ports-list-'));
-    vi.stubEnv('BAKERS_HOME', home);
-    const out: string[] = [];
-    const spy = vi
-      .spyOn(process.stdout, 'write')
-      .mockImplementation((chunk: string | Uint8Array) => {
-        out.push(String(chunk));
-        return true;
-      });
-    try {
-      const program = new Command();
-      registerPorts(program, () => home);
-      await program.parseAsync(['ports', 'list'], { from: 'user' });
-    } finally {
-      spy.mockRestore();
-      vi.unstubAllEnvs();
-    }
-    expect(out[0]).toBe(
-      `tunnel sharing off (${PORTS_NEEDS_ENTRY}) — listing only\n`,
-    );
-    process.exitCode = undefined;
-  });
-});
-
 describe('ports list with a malformed ports entry', () => {
   it('list fails naming the file and key for a malformed entry', async () => {
     const home = mkdtempSync(join(tmpdir(), 'bakers-ports-list-'));
@@ -685,39 +659,7 @@ describe('ports list with a malformed ports entry', () => {
   });
 });
 
-describe('ports list with the retired machine ports key', () => {
-  it('still lists in listing-only mode', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'bakers-ports-list-'));
-    const wt = mkdtempSync(join(tmpdir(), 'bakers-ports-wt-'));
-    writeFileSync(
-      join(home, 'machine.config.js'),
-      "export default { machine_id: 'm1', label: 'test', ports: { transport: { use: 'old-t' } } };",
-    );
-    vi.stubEnv('BAKERS_HOME', home);
-    const out: string[] = [];
-    const spy = vi
-      .spyOn(process.stdout, 'write')
-      .mockImplementation((chunk: string | Uint8Array) => {
-        out.push(String(chunk));
-        return true;
-      });
-    try {
-      const program = new Command();
-      registerPorts(program, () => wt);
-      await program.parseAsync(['ports', 'list'], { from: 'user' });
-    } finally {
-      spy.mockRestore();
-      vi.unstubAllEnvs();
-    }
-    // The machine schema refuses the old key at load.
-    expect(out[0]).toBe(
-      `tunnel sharing off (${join(home, 'machine.config.js')}: ports unknown key) — listing only\n`,
-    );
-    process.exitCode = undefined;
-  });
-});
-
-describe('ports up/down/status/reap through the conductor (AC5, AC6)', () => {
+describe('ports list/up/down/status/reap through the conductor (AC5, AC6)', () => {
   async function run(args: string[], wt: string, home: string) {
     vi.stubEnv('BAKERS_HOME', home);
     const out: string[] = [];
@@ -748,7 +690,13 @@ describe('ports up/down/status/reap through the conductor (AC5, AC6)', () => {
   it('fails naming the conductor and writes no state when none runs', async () => {
     const home = mkdtempSync(join(tmpdir(), 'bakers-ports-home-'));
     const wt = mkdtempSync(join(tmpdir(), 'bakers-ports-wt-'));
-    for (const args of [['up', 'web'], ['down'], ['status'], ['reap']]) {
+    for (const args of [
+      ['list'],
+      ['up', 'web'],
+      ['down'],
+      ['status'],
+      ['reap'],
+    ]) {
       const { out, exitCode } = await run(args, wt, home);
       expect(out).toMatch(/no running runner.*bakers runner start/);
       expect(exitCode).toBe(1);
@@ -823,6 +771,16 @@ describe('ports up/down/status/reap through the conductor (AC5, AC6)', () => {
         url: '/call',
         tool: 'ports_up',
         args: { service: 'web' },
+        worktree: wt,
+        ticket: 'BB-7',
+      });
+      expect(await run(['list', '--ticket', 'BB-7'], wt, home)).toEqual({
+        out: 'shared at https://u\n',
+        exitCode: undefined,
+      });
+      expect(seen.at(-1)).toMatchObject({
+        tool: 'ports_list',
+        args: {},
         worktree: wt,
         ticket: 'BB-7',
       });
