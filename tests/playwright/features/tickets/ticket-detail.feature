@@ -105,21 +105,15 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     And the link group "Test links" links "https://gitlab.example.com/bakers/bakers/-/jobs/9001/artifacts/file/playwright-report/index.html"
     And the inspector shows no link group
 
-  # BAKERS-56 AC-14: the link opens the project list on the ticket's direct
-  # sub-tickets, closed ones included; without sub-tickets there is no link.
-  # The sub-tickets sit in the main area, below Description.
-  Scenario: Show in list opens the sub-tickets in the project list
+  # The sub-tickets sit in the main area, below Description, as the project
+  # list's table, closed ones included; there is no "Show in list" link.
+  Scenario: The Sub-tickets table lists open and closed sub-tickets
     Given a disposable ticket titled "Parent of two"
     And the disposable ticket has an open and a closed sub-ticket
     When I visit the disposable ticket
     Then the main area shows "Sub-tickets" with "1 of 2 done"
-    When I open "Show in list →"
-    Then the list shows the parent filter for the disposable ticket and exactly its sub-tickets
-
-  Scenario: A ticket without sub-tickets offers no Show in list link
-    Given a disposable ticket titled "Childless"
-    When I visit the disposable ticket
-    Then the page offers no "Show in list →" link
+    And the Sub-tickets table lists the open and the closed sub-ticket
+    And the page offers no "Show in list →" link
 
   # The state is a badge in words, not colour alone, and it is the ticket's own.
   Scenario: The page header names the ticket's state

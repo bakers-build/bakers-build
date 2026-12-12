@@ -587,7 +587,7 @@ Given('a disposable ticket titled {string}', async ({ page }, title: string) => 
   createDisposableTicket(page, 'bb_work', 'working', null, title);
 });
 
-// BAKERS-56 AC-14: "Show in list →" under the sub-tickets.
+// Sub-tickets in the main area, closed ones included.
 Given('the disposable ticket has an open and a closed sub-ticket', async ({ page }) => {
   const { ticket } = subject(page);
   const output = php(
@@ -614,10 +614,9 @@ Then('the page offers no {string} link', async ({ page }, name: string) => {
   await expect(page.locator(LINKS).getByRole('link', { name, exact: true })).toHaveCount(0);
 });
 
-Then('the list shows the parent filter for the disposable ticket and exactly its sub-tickets', async ({ page }) => {
-  const { identifier, title } = subject(page);
-  await expect(page.locator('[data-facet]').filter({ hasText: `Parent is ${identifier} · ${title}` })).toHaveCount(1);
-  const rows = page.locator('[data-component-id="bb_theme:table"] tr[data-table-row]');
+Then('the Sub-tickets table lists the open and the closed sub-ticket', async ({ page }) => {
+  const { identifier } = subject(page);
+  const rows = page.locator(`${MAIN_REGION} [data-component-id="bb_theme:table"] tr[data-table-row]`);
   await expect(rows.filter({ hasText: `Sub-ticket open ${identifier}` })).toHaveCount(1);
   await expect(rows.filter({ hasText: `Sub-ticket closed ${identifier}` })).toHaveCount(1);
   await expect(rows).toHaveCount(2);
