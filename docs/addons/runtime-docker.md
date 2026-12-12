@@ -37,7 +37,7 @@ Container `bb-run-<run uuid>`, under your uid, mounts:
 - the bakers CLI package, read-only, never the global `node_modules`; a root containing your home
   refuses to start;
 - `$XDG_CACHE_HOME/bakers/runtime/<run uuid>` at its host path;
-- the agent's own preparation: plugins read-only, its transcript folder writable, and Claude's host login file read-write (only with `network: host` and no API credential).
+- the agent's own preparation: plugins read-only, its transcript folder writable, and its host login file read-write (Claude: only with `network: host` and no API credential; Codex: a private copy without refresh token).
 
 No `~/.ssh`, `~/.bakers` or Docker socket. Secrets use `-e KEY`, never values in argv.
 
