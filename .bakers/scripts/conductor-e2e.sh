@@ -16,11 +16,16 @@ workspace="$root/workspaces/bakers-playground"
 bakers="$root/bakers-cli/bin/bakers"
 
 # The playground is a machine of its own: its own home and machine id, nothing read from the host's
-# ~/.bakers and nothing from the calling run's environment. Inherited, the run's BAKERS_PROJECT,
-# BAKERS_URL and machine id named the host's real runner, which `conductor stop --now` then killed.
+# ~/.bakers. Its commands run without the calling run's BAKERS_* environment: inherited, the run's
+# BAKERS_PROJECT, BAKERS_URL and machine id named the host's real runner, which `conductor stop
+# --now` then killed. Only setup keeps the caller's environment, to read the source ticket's parent.
 playground_home="$root/workspaces/.bakers-playground-home"
-while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep '^BAKERS_' || true)
 export BAKERS_HOME="$playground_home"
+playground() {
+  local drop=()
+  while IFS= read -r name; do [ "$name" = BAKERS_HOME ] || drop+=(-u "$name"); done < <(compgen -e | grep '^BAKERS_' || true)
+  env "${drop[@]}" "$@"
+}
 mkdir -p "$playground_home"
 # Written once, so the machine id stays stable; edit it to give playground runs a runtime or more agents.
 if [ ! -f "$playground_home/machine.config.js" ]; then
@@ -42,13 +47,13 @@ fi
 
 teardown() {
   [ -d "$workspace" ] || return 0
-  bash "$root/.bakers/scripts/teardown-test-project.sh"
+  playground bash "$root/.bakers/scripts/teardown-test-project.sh"
 }
 
 # start: `conductor start` returns once the detached conductor's first heartbeat arrived.
 start() {
   local out id
-  out="$(cd "$workspace" && "$bakers" conductor start)"
+  out="$(cd "$workspace" && playground "$bakers" conductor start)"
   echo "$out"
   # Only a fresh start counts: "already running" can be a record whose heartbeat outlived its process.
   id="$(sed -n 's/^started \(conductor\|runner\) \([^ ]*\) .*/\2/p' <<<"$out" | head -1)"
@@ -65,7 +70,7 @@ EOF
 
 case "${1:-}" in
   teardown) teardown; exit 0 ;;
-  stop) cd "$workspace" && "$bakers" conductor stop; exit 0 ;;
+  stop) cd "$workspace" && playground "$bakers" conductor stop; exit 0 ;;
   start) start; exit 0 ;;
   '') ;;
   *) echo "usage: $0 [start|stop|teardown]" >&2; exit 2 ;;
