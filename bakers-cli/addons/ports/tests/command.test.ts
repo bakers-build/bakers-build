@@ -815,6 +815,11 @@ describe('ports list/up/down/status/reap through the conductor (AC5, AC6)', () =
         body += c;
       });
       req.on('end', () => {
+        // The client's SSE GET and session DELETE carry no body; a stateless server refuses them.
+        if (!body) {
+          res.writeHead(405).end();
+          return;
+        }
         const msg = JSON.parse(body);
         if (msg.id === undefined) {
           res.writeHead(202).end();
