@@ -61,3 +61,20 @@ awk -v own="$own" -v sq="'" -v keep="$c.keep" '
 mv "$c.tmp" "$c"
 rm -f "$c.new" "$c.keep"
 `;
+
+/**
+ * Run in the sandbox (`sh -c`): DDEV's router listens on every interface of the
+ * VM, so `sbx ports --publish` can reach it (sbx forwards to the VM's eth0, the
+ * router binds loopback by default). Idempotent, other settings kept; takes
+ * effect at the next `ddev start` or `restart`.
+ */
+export const DDEV_ROUTER_BIND_SCRIPT = `set -eu
+g="$HOME/.ddev"
+if [ ! -d "$g" ] && [ -n "\${XDG_CONFIG_HOME:-}" ] && [ -d "$XDG_CONFIG_HOME/ddev" ]; then g="$XDG_CONFIG_HOME/ddev"; fi
+mkdir -p "$g"
+c="$g/global_config.yaml"
+touch "$c"
+grep -v '^router_bind_all_interfaces:' "$c" > "$c.new" || true
+echo 'router_bind_all_interfaces: true' >> "$c.new"
+mv "$c.new" "$c"
+`;

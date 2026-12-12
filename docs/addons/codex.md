@@ -18,7 +18,7 @@ Add the package to `addons` in `~/.bakers/machine.config.js`; agent harnesses ma
 addons: ['@bakers-build/addon-codex'],
 ```
 
-Without a `model` it publishes `codex` (your locally configured Codex model) plus four named variants: `astra`, `sol`, `terra` and `luna`. With a `model` it publishes only `codex`.
+Without a `model` it publishes `codex` (your Codex default) plus `astra`, `sol`, `terra`, `luna`: each family's newest model in `codex debug models`, else the default. A CLI update and runner restart bring new models. A `model` publishes only `codex`.
 
 ## Options
 
