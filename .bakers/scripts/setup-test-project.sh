@@ -251,7 +251,8 @@ parent_branch_for() {
   # No `project`: the ticket lives on the source connection, not in ${PROJECT}.
   args="$(mktemp)"
   jq -n --arg branch "$1" '{branch_name: $branch}' >"$args"
-  response="$(bakers tools tool_api__bakers_ticket_search --data "@${args}")" \
+  # BAKERS_HOME may already be the playground's own home (conductor-e2e.sh), which has no connection.
+  response="$(unset BAKERS_HOME; bakers tools tool_api__bakers_ticket_search --data "@${args}")" \
     || { rm -f "$args"; die "cannot resolve parent for $key"; }
   rm -f "$args"
   # `bakers tools` may print [message, JSON text]; read the JSON part then.

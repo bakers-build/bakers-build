@@ -21,7 +21,10 @@ import {
 } from '@bakers-build/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { type SbxDeps, sbxRuntime } from '../src/backend.js';
-import { DDEV_PROXY_SCRIPT } from '../src/ddev-proxy.js';
+import {
+  DDEV_PROXY_SCRIPT,
+  DDEV_ROUTER_BIND_SCRIPT,
+} from '../src/ddev-proxy.js';
 
 const TOKEN = 'run-token-0123456789';
 const git = (cwd: string, ...args: string[]) =>
@@ -221,7 +224,12 @@ it('sets nothing up inside the sandbox and allows the configured hosts', async (
   expect(sbx('exec').map((c) => c.args)).not.toContainEqual(
     expect.arrayContaining(['root']),
   );
-  expect(JSON.stringify(calls)).not.toContain('ddev');
+  // Only the router bind, a user setting that lets `sbx ports` reach DDEV.
+  expect(
+    JSON.stringify(
+      calls.filter((c) => !c.args.includes(DDEV_ROUTER_BIND_SCRIPT)),
+    ),
+  ).not.toContain('ddev');
   expect(sbx('policy').map((c) => c.args)).toEqual([
     ['policy', 'allow', 'network', '--sandbox', name, 'ftp.drupal.org'],
     ['policy', 'allow', 'network', '--sandbox', name, 'registry.npmjs.org'],
@@ -775,7 +783,9 @@ it('runs command tools with each secret as its placeholder', async () => {
 
 it('configures DDEV in the sandbox only when secrets are set', async () => {
   const isDdev = (c: { args: string[] }) =>
-    c.args[0] === 'exec' && c.args.join(' ').includes('global_config.yaml');
+    c.args[0] === 'exec' &&
+    !c.args.includes(DDEV_ROUTER_BIND_SCRIPT) &&
+    c.args.join(' ').includes('global_config.yaml');
   await start(runtime(), 'run-1');
   expect(calls.filter(isDdev)).toHaveLength(0);
   rmSync(join(root, 'cache'), { recursive: true, force: true });
@@ -896,4 +906,16 @@ it('warns, naming the sandbox, when a stale service secret cannot be removed', a
   expect(wrapped.env.MODEL_TOKEN).toBe('token-real');
   expect(JSON.stringify(warnings)).toContain(name);
   expect(JSON.stringify(warnings)).toContain('model-svc');
+});
+
+it('binds the DDEV router to all sandbox interfaces on each start; a failure only warns', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const binds = () =>
+    sbx('exec').filter((c) => c.args.includes(DDEV_ROUTER_BIND_SCRIPT));
+  expect(binds()).toHaveLength(1);
+  expect(binds()[0]?.args.slice(0, 2)).toEqual(['exec', [...sandboxes][0]]);
+  failOn = (args) => args.includes(DDEV_ROUTER_BIND_SCRIPT);
+  await start(rt, 'run-2');
+  expect(warnings.flat().join(' ')).toContain('router');
 });

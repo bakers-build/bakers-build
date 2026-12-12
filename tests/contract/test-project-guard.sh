@@ -518,4 +518,15 @@ pass "the plugin marketplace manifest validates"
   || fail "setup introduces a separate assignment identity"
 pass "assignment uses the existing worker connection"
 
+# The teardown scopes its cleanup to the machine of the home it runs under (BAKERS_HOME),
+# so a playground with its own home never derives the host machine's conductor.
+mh="$(mktemp -d)"
+printf 'export default { machine_id: "ABCDEF00-0000-0000-0000-000000000001" };\n' >"${mh}/machine.config.js"
+got="$(BAKERS_HOME="${mh}" with_fn "${TEARDOWN}" 'machine_uuid' 'machine_uuid')" \
+  || fail "teardown machine_uuid() failed under BAKERS_HOME"
+rm -rf "${mh}"
+[ "${got}" = 'abcdef00-0000-0000-0000-000000000001' ] \
+  || fail "teardown reads the machine from '${got}', not from BAKERS_HOME"
+pass "teardown derives the machine from BAKERS_HOME"
+
 echo "OK: test-project scripts contract"

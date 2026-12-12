@@ -44,6 +44,7 @@ import {
 import { validateMarketplaces } from './plugins/agent-home.js';
 import { commandRunner } from './plugins/commands.js';
 import type { HookListener, HookName } from './plugins/executor.js';
+import { exposePortWith, unexposePortWith } from './plugins/expose.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
 import {
   linksInbox,
@@ -383,6 +384,8 @@ function validateHookListeners(value: unknown): HookListener[] {
       ...HOOK_SLOTS,
       'before_conductor_start',
       'resolve_link',
+      'expose_port',
+      'unexpose_port',
     ]) {
       if (listener[slot] !== undefined && typeof listener[slot] !== 'function')
         throw new Error(`hooks[${index}].${slot} must be a function`);
@@ -560,6 +563,8 @@ async function loadRuntimeCatalog(
   bases: string[],
   /** An entry's `with` with the runtime slot keys it reads. */
   slotWith: (use: string, own: unknown) => unknown,
+  /** Receives each entry's hooks, e.g. runtime-sbx's `expose_port`. */
+  hooks: unknown[] = [],
 ): Promise<SlotCatalog<RuntimePlugin>> {
   const entries: Record<string, RuntimePlugin> = { system: hostRuntime };
   if (preset) entries[preset.id] = preset;
@@ -569,7 +574,7 @@ async function loadRuntimeCatalog(
         "runtime catalog: alias 'system' is reserved for the built-in host runtime",
       );
     const options = slotWith(entry.use, entry.with);
-    const found = narrowConductorContributions(
+    const contributed = narrowConductorContributions(
       await discoverAddons(
         [
           {
@@ -579,9 +584,11 @@ async function loadRuntimeCatalog(
         ],
         'conductor',
         bases,
-        { only: ['runtimes'] },
+        { only: ['runtimes', 'hooks'] },
       ),
-    ).runtimes.at(-1);
+    );
+    hooks.push(...contributed.hooks);
+    const found = contributed.runtimes.at(-1);
     if (found?.kind !== 'runtime')
       throw new Error(
         `runtime.catalog[${index}] '${entry.use}' contributes no runtime`,
@@ -817,12 +824,14 @@ async function loadEngineConfig(
     | { read_only?: string[]; enabled?: string[]; default?: string }
     | undefined;
   const readOnly = projectRuntime?.read_only;
+  const catalogHooks: unknown[] = [];
   const runtimes = await loadRuntimeCatalog(
     wired.runtime,
     machineCtx.runtime,
     projectRuntime,
     machineBases,
     (use, own) => slotKeyOptions.with('runtime', use, machineBases, own),
+    catalogHooks,
   ).catch((error: Error) => {
     throw new Error(`${configPath}: ${error.message}`);
   });
@@ -834,11 +843,10 @@ async function loadEngineConfig(
       throw new Error(`${configPath}: ${(error as Error).message}`);
     }
   }
-  const hookListeners = validateHookListeners(discovered.hooks);
-  // The machine's tunnel opt-in is re-read per link request, like `tunnel` per run.
-  const resolveLink = resolveLinkWith(hookListeners, () =>
-    readMachineContext(undefined, { project }).then((m) => m.tunnel === true),
-  );
+  const hookListeners = validateHookListeners([
+    ...discovered.hooks,
+    ...catalogHooks,
+  ]);
   // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
   // Tools load first so inbox bindings can be checked against them.
   const runtimeIsolation = new Map<string, boolean>();
@@ -866,6 +874,11 @@ async function loadEngineConfig(
         .filter(([, def]) => def.kind === 'command')
         .map(([name]) => name),
     ),
+    ...discovered.addonTools.flatMap((addon) =>
+      Object.values(addon.tools.tools).flatMap((def) =>
+        def.placement ? [def.placement] : [],
+      ),
+    ),
   ];
   for (const key of Object.keys(placement))
     if (!commandKeys.includes(key))
@@ -880,6 +893,33 @@ async function loadEngineConfig(
     isolates,
     placement,
   });
+  const exposeHooks = {
+    exposePort: exposePortWith(hookListeners, undefined, (worktreePath) =>
+      commands.wraps('ports', worktreePath),
+    ),
+    unexposePort: unexposePortWith(hookListeners),
+  };
+  // The machine's tunnel opt-in is re-read per link request, like `tunnel` per run.
+  // A shared link discovers and exposes on the ports tools' path.
+  const resolveLink = resolveLinkWith(
+    hookListeners,
+    () =>
+      readMachineContext(undefined, { project }).then((m) => m.tunnel === true),
+    undefined,
+    {
+      ...exposeHooks,
+      run:
+        (worktreePath, signal) =>
+        (command, opts = {}) =>
+          commands.run('ports', opts.worktreePath ?? worktreePath, command, {
+            args: opts.args,
+            timeoutMs: opts.timeoutMs,
+            maxBytes: opts.maxBytes,
+            stdoutOnly: opts.stdoutOnly,
+            signal,
+          }),
+    },
+  );
   const toolSets = [
     ...discovered.addonTools,
     ...provisionTools(
@@ -909,6 +949,7 @@ async function loadEngineConfig(
             addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
           },
           commands,
+          exposeHooks,
         )
       : undefined;
   const addonEnvNames = Object.fromEntries([

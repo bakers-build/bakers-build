@@ -50,6 +50,8 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
   tip, fetched from the parent's read-only mount `/run/sandbox/source`; uncommitted
   work does not carry over.
 - **Provisioning:** `provision_up` and `provision_exec` run inside the sandbox.
+- **Tunnels:** `bakers ports` shares DDEV via `sbx ports`; an older router (before
+  `router_bind_all_interfaces`) needs `ddev poweroff`.
 - **Commits:** the host fetches them from the sandbox's Git remote, checks them and pushes with
   `forge_push`; nothing is pushed into the sandbox: the forge tools return a `git fetch` from that
   mount to run inside.
@@ -61,7 +63,6 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 
 - A first `ddev start` takes about 6 minutes.
 - A sandbox keeps 4.5–5.4 GiB after a Drupal setup: about 10 tickets fit a 60 GiB host.
-- `bakers ports up` cannot see its services; publish them with `sbx ports <sandbox> --publish 443`.
 - After a runner restart, provisioning runs on the host until the ticket's next run.
 
 Unverified: the `codex` workload on sbx 0.51, the commit transfer back and `forge_push`, the

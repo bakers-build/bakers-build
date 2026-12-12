@@ -83,6 +83,11 @@ export type {
   WorktreeTeardown,
 } from './plugins/executor.js';
 export type {
+  ExposePort,
+  ExposePortContext,
+  UnexposePort,
+} from './plugins/expose.js';
+export type {
   DiscoveredInbox,
   InboxBinding,
   InboxMessageHandler,

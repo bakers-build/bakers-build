@@ -103,7 +103,7 @@ Terminal UI tabs are layered. The three lists concatenate in the order machine, 
 4. Declare the contract packages you use as peer dependencies with compatible published versions. You can also use them as development dependencies for local type checking. Keep preset imports light: commands return lazy module descriptors, UI entries return module specifiers, and tool/message handler factories load their implementation only when needed.
 5. Make the package resolvable from the configuration directory, working directory or CLI installation. Add it to the correct `addons` list, validate configuration and restart the runner. Listing a package never installs it.
 
-Do not export project identity, scheduler settings or shell-hook configuration from a preset; those belong to the project's configuration. For hooks, use the listener accumulator and its [lifecycle contract](/provision/add-lifecycle-hooks#add-a-listener-from-an-addon).
+Do not export project identity, scheduler settings or shell-hook configuration from a preset; those belong to the project's configuration. For hooks, use the listener accumulator and its [lifecycle contract](/provision/add-lifecycle-hooks#add-a-listener-from-an-addon). Runtimes may add `expose_port` (a tunnel's host-reachable `{ service }`) and `unexpose_port`.
 
 Validate the actual example through its loader and input/result validators, then exercise it on a disposable ticket. A successful type check or config report does not prove runtime behavior. Specialized [executor/workspace contracts](/addons/build/executor-and-workspace-api) also require lifecycle and cleanup tests.
 

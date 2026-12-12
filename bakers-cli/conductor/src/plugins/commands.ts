@@ -43,8 +43,12 @@ export interface CommandRunOptions {
   env?: Record<string, string>;
   signal?: AbortSignal;
   timeoutMs?: number | undefined;
+  /** How much of the output's tail is kept; default 64 KiB. */
+  maxBytes?: number | undefined;
   /** Join a running identical call of the worktree; the call's signal is then ignored. */
   join?: boolean;
+  /** Only the command's stdout, e.g. for output that is parsed; stderr is dropped. */
+  stdoutOnly?: boolean | undefined;
 }
 
 export interface CommandRunner {
@@ -54,6 +58,8 @@ export interface CommandRunner {
     command: string,
     options?: CommandRunOptions,
   ): Promise<ShellResult>;
+  /** Whether `key`'s run of the worktree goes through its runtime; rejects as `run` does for an unknown one. */
+  wraps(key: string, worktreePath: string): Promise<boolean>;
   /** Kills the joinable runs of one worktree, or all; resolves once they closed. */
   stop(worktreePath?: string): Promise<void>;
 }
@@ -93,6 +99,8 @@ export function commandRunner(opts: CommandRunnerOptions = {}): CommandRunner {
           timeoutMs,
           env,
           args,
+          options.maxBytes,
+          options.stdoutOnly,
         );
       if (!options.join)
         return start(options.signal ?? new AbortController().signal);
@@ -106,6 +114,9 @@ export function commandRunner(opts: CommandRunnerOptions = {}): CommandRunner {
       const forget = () => running.delete(id);
       done.then(forget, forget);
       return done;
+    },
+    async wraps(key, worktreePath) {
+      return (await placed(key, worktreePath, 'true', [])) !== 'true';
     },
     async stop(worktreePath) {
       const ending = [...running.values()].filter(
@@ -138,7 +149,7 @@ export function envFor(
 }
 
 /**
- * `sh -c` with stdout and stderr interleaved, the tail kept. Its own process
+ * `sh -c` with stdout and stderr interleaved (stdout alone when asked), the tail kept. Its own process
  * group, killed whole at the timeout or abort, so no child outlives it.
  */
 export function shell(
@@ -148,6 +159,8 @@ export function shell(
   timeoutMs: number,
   env: Record<string, string> = {},
   args: readonly string[] = [],
+  maxBytes = OUTPUT_CAP,
+  stdoutOnly = false,
 ): Promise<ShellResult> {
   return new Promise((done, fail) => {
     // `args` become "$@": positional parameters, never shell text.
@@ -155,7 +168,7 @@ export function shell(
       cwd,
       env: { ...process.env, ...env },
       detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['ignore', 'pipe', stdoutOnly ? 'ignore' : 'pipe'],
     });
     let killed = false;
     const kill = () => {
@@ -172,10 +185,10 @@ export function shell(
     else signal.addEventListener('abort', kill, { once: true });
     let output = '';
     const collect = (chunk: Buffer) => {
-      output = (output + chunk.toString('utf8')).slice(-OUTPUT_CAP);
+      output = (output + chunk.toString('utf8')).slice(-maxBytes);
     };
-    child.stdout.on('data', collect);
-    child.stderr.on('data', collect);
+    child.stdout?.on('data', collect);
+    child.stderr?.on('data', collect);
     child.on('error', (err) => {
       clearTimeout(timer);
       fail(err);

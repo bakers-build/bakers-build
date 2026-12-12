@@ -45,7 +45,7 @@ bakers ports down [service-key]
 bakers ports reap                         # machine-wide reconciliation
 ```
 
-`list` shows a claimed service; `up` returns a public URL. Others need the [runner](/addons/build/tools).
+`list` shows a claimed service; `up` returns a public URL. All need the [runner](/addons/build/tools).
 :::
 
 ## Good to know
