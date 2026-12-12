@@ -1,0 +1,24 @@
+component: bb_theme:link-strip
+name: Default
+props:
+  groups:
+    - label: Code
+      links:
+        - url: https://gitlab.example.com/bakers/bakers-build/-/merge_requests/485
+          title: 'PR #485'
+          kind: mr
+        - url: >-
+            https://gitlab.example.com/bakers/bakers-build/-/tree/feat/bakers-527
+          title: feat/bakers-527
+          kind: branch
+    - label: Context
+      links:
+        - url: https://www.figma.com/design/bakers-ticket-page
+          title: Ticket page design
+          kind: design
+        - url: https://docs.example.com/bakers/ticket-links
+          title: Ticket links spec
+          kind: doc
+        - url: /tickets/BAKERS-480
+          title: Origin
+          kind: doc

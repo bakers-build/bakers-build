@@ -187,6 +187,10 @@ placements:
                 source: {  }
               - source_id: bb_ticket_breadcrumb
                 source: {  }
+          links:
+            sources:
+              - source_id: bb_ticket_link_strip
+                source: {  }
           tabs:
             sources:
               - source_id: block

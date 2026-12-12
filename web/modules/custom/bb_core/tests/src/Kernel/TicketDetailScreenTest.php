@@ -1193,31 +1193,27 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The links are one Links group after a rule, between rows and Relations.
+   * The inspector has no Links group: links sit under the title instead.
    */
-  public function testTheLinksFollowTheProperties(): void {
+  public function testInspectorHasNoLinksGroup(): void {
     $this->giveTheTicketItsLinks();
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
-    self::assertSame(['properties', 'links', 'relations'], Element::children($form['inspector']));
-    self::assertTrue($form['inspector']['links']['#props']['rule']);
-    $links = $form['inspector']['links']['#slots']['content'];
-    self::assertSame('bb_theme:link-group', $links['#component']);
-    self::assertSame('Links', $links['#props']['label']);
-    self::assertCount(7, $links['#props']['links']);
+    self::assertSame(['properties', 'relations'], Element::children($form['inspector']));
     self::assertTrue($form['inspector']['relations']['#slots']['content']['#props']['open'], 'Relations is open.');
   }
 
   /**
-   * A ticket with no links renders no Links group at all.
+   * Relations holds Parent, Blocked by and Origin only: no children list.
    */
-  public function testTheLinksGroupIsAbsentWithoutLinks(): void {
+  public function testInspectorNoLongerListsChildren(): void {
     $this->container->get('theme_installer')->install(['bb_theme']);
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
-    self::assertArrayNotHasKey('links', $form['inspector']);
-    self::assertStringNotContainsString('bb_theme:link-group', $this->renderScreen());
+    $content = $form['inspector']['relations']['#slots']['content']['#slots']['content'];
+    self::assertNotContains('view', array_column($content, '#type'), 'No sub-tickets view.');
+    self::assertCount(1, $content, 'One list: Parent, Blocked by, Origin.');
   }
 
   /**
@@ -1739,10 +1735,15 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
     $this->enrichTheTicket();
     $rows = $rows_service->build($this->ticket);
-    $relations = $rows_service->groupBlock('relations', $rows);
+    $relations = $rows_service->propertiesBlock($rows)['relations'];
     self::assertTrue($relations['#props']['open'], 'Relations are open.');
     $chips = [];
-    foreach ($relations['#slots']['content']['#props']['items'] as $item) {
+    $items = array_merge(...array_map(static fn (array $list): array => $list['#props']['items'], $relations['#slots']['content']));
+    $tickets = array_filter(
+      $items,
+      static fn (array $item): bool => in_array($item['cells']['label']['value'] ?? '', ['Parent', 'Blocked by'], TRUE),
+    );
+    foreach ($tickets as $item) {
       foreach ($item['cells'] as $key => $cell) {
         if ($key !== 'label') {
           self::assertSame('badge', $cell['kind']);
@@ -1881,9 +1882,9 @@ final class TicketDetailScreenTest extends KernelTestBase {
   }
 
   /**
-   * The Relations block also holds the sub-tickets view.
+   * Sub-tickets sit in the main area; Relations keeps Parent and Blocked by.
    */
-  public function testRelationsHoldTheSubTicketsView(): void {
+  public function testSubTicketsSitInTheMainArea(): void {
     $this->enrichTheTicket();
     $html = $this->renderScreen();
     // The label is the summary's plain text, before its chevron.
@@ -1892,9 +1893,15 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
     self::assertIsString($relations, 'The Relations block renders.');
     self::assertStringContainsString('Blocked by', $relations);
-    self::assertStringContainsString('Sub-tickets', $relations);
-    self::assertStringContainsString('Show in list →', $relations);
-    self::assertStringContainsString('Referenced', $relations);
+    self::assertStringNotContainsString('Sub-tickets', $relations);
+    self::assertStringNotContainsString('Show in list', $relations);
+    self::assertStringContainsString('Sub-tickets', $html);
+    self::assertStringContainsString('0 of 1 done', $html);
+    preg_match('#0 of 1 done(.*?)Show in list#s', $html, $zone);
+    // Not the default theme here: no table component, but the list's cells.
+    self::assertStringContainsString('<table', $zone[1] ?? '', 'The sub-tickets are a table.');
+    self::assertStringContainsString('data-component-id="bb_theme:state-chip"', $zone[1] ?? '', 'Each row names its state.');
+    self::assertStringContainsString('Child', $zone[1] ?? '');
   }
 
   /**

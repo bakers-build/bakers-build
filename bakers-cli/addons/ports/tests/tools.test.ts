@@ -62,7 +62,11 @@ function fixture(
           applied: 'applied',
         },
       ];
-      return { ok: true, message: `shared at https://${hostname}` };
+      return {
+        ok: true,
+        message: `shared at https://${hostname}`,
+        url: `https://${hostname}`,
+      };
     },
     takeDown: async (worktree, key) => {
       calls.push(`down:${worktree}:${key}`);
@@ -93,6 +97,17 @@ describe('ports tools', () => {
     const result = await tools.ports_up!(request({ service: 'web' }, 'BB-7'));
     expect(result.text).toContain('https://bb-7-web.example.test');
     expect(calls).toContain('up:/nonexistent/wt:web');
+  });
+
+  it('ports_up without a service answers one named link per shared service', async () => {
+    const { tools } = fixture([
+      service({ key: 'web' }),
+      service({ key: 'mail' }),
+    ]);
+    const result = await tools.ports_up!(request({}, 'BB-7'));
+    expect(result.text).toBe(
+      '- [web](https://bb-7-web.example.test)\n- [mail](https://bb-7-mail.example.test)',
+    );
   });
 
   it('ports_up refuses an unclaimed service, a URL or an IP and lists the claimed keys', async () => {

@@ -7,16 +7,14 @@ vi.mock('../src/resolve-link.js', () => ({
 }));
 
 describe('ports inbox', () => {
-  it('declares the overview and testing sidebars', () => {
-    expect(inbox?.slots).toEqual([
-      { slot: 'TICKET_OVERVIEW_SIDEBAR' },
-      { slot: 'TICKET_TESTING_SIDEBAR' },
-    ]);
+  it('shows on the Testing tab only, titled Test services', () => {
+    expect(inbox?.label).toBe('Test services');
+    expect(inbox?.slots).toEqual([{ slot: 'TICKET_TESTING_SIDEBAR' }]);
   });
 
-  it('answers Share tunnels through the ports_up tool', () => {
+  it('answers Share services through the ports_up tool', () => {
     expect(inbox?.messages.tunnel).toEqual({
-      label: 'Share tunnels',
+      label: 'Share services',
       access: 'view',
     });
     expect(inbox?.bindings).toEqual({ tunnel: { tool: 'ports_up', args: {} } });

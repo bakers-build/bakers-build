@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\views\area;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\views\Attribute\ViewsArea;
@@ -45,7 +46,17 @@ final class BbSubTicketsLink extends AreaPluginBase {
     }
     $ticket = $this->view->argument['parent_id']->argument ?? NULL;
     $ticket = $ticket === NULL ? NULL : $this->entityTypeManager->getStorage('bb_ticket')->load($ticket);
-    if (!$ticket instanceof BbTicketInterface || $ticket->getProjectId() === NULL || $ticket->getIdentifier() === '') {
+    return $ticket instanceof BbTicketInterface ? self::link($ticket) : [];
+  }
+
+  /**
+   * The link for a ticket, also below the sub-tickets in its main area.
+   *
+   * @return array<string, mixed>
+   *   A plain `list` with the one link, or nothing without project or key.
+   */
+  public static function link(BbTicketInterface $ticket): array {
+    if ($ticket->getProjectId() === NULL || $ticket->getIdentifier() === '') {
       return [];
     }
     $url = Url::fromRoute(
@@ -59,7 +70,11 @@ final class BbSubTicketsLink extends AreaPluginBase {
       '#props' => [
         'layout' => 'plain',
         'items' => [
-          ['cells' => ['value' => ['kind' => 'link', 'value' => (string) $this->t('Show in list →'), 'url' => $url]]],
+          [
+            'cells' => [
+              'value' => ['kind' => 'link', 'value' => (string) new TranslatableMarkup('Show in list →'), 'url' => $url],
+            ],
+          ],
         ],
       ],
       '#cache' => ['tags' => $ticket->getCacheTags()],

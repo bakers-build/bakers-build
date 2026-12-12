@@ -62,6 +62,132 @@ display:
       contexts:
         - 'languages:language_interface'
       tags: {  }
+  child_tickets:
+    id: child_tickets
+    display_title: 'Child tickets'
+    display_plugin: block
+    position: 3
+    display_options:
+      fields:
+        title:
+          id: title
+          table: bb_ticket
+          field: title
+          relationship: none
+          group_type: group
+          entity_type: bb_ticket
+          entity_field: title
+          plugin_id: field
+          label: Ticket
+          type: bb_ticket_cell
+          settings: {  }
+        state:
+          id: state
+          table: bb_ticket
+          field: state
+          relationship: none
+          group_type: group
+          entity_type: bb_ticket
+          entity_field: state
+          plugin_id: field
+          label: State
+          type: bb_ticket_state_cell
+          settings: {  }
+        assignee:
+          id: assignee
+          table: bb_ticket
+          field: assignee_user_id
+          relationship: none
+          group_type: group
+          entity_type: bb_ticket
+          entity_field: assignee_user_id
+          plugin_id: field
+          label: Assignee
+          type: bb_ticket_assignee_cell
+          settings: {  }
+      sorts:
+        priority:
+          id: priority
+          table: bb_ticket
+          field: priority
+          relationship: none
+          group_type: group
+          entity_type: bb_ticket
+          entity_field: priority
+          plugin_id: standard
+          order: ASC
+        created:
+          id: created
+          table: bb_ticket
+          field: created
+          relationship: none
+          group_type: group
+          entity_type: bb_ticket
+          entity_field: created
+          plugin_id: date
+          order: ASC
+          granularity: second
+        id:
+          id: id
+          table: bb_ticket
+          field: id
+          relationship: none
+          group_type: group
+          entity_type: bb_ticket
+          entity_field: id
+          plugin_id: standard
+          order: ASC
+      arguments:
+        id:
+          id: id
+          table: bb_ticket
+          field: id
+          relationship: none
+          group_type: group
+          admin_label: Tickets
+          entity_type: bb_ticket
+          entity_field: id
+          plugin_id: numeric
+          default_action: empty
+          break_phrase: true
+          not: false
+      style:
+        type: table
+        options:
+          grouping: {  }
+          columns:
+            title: title
+            state: state
+            assignee: assignee
+          default: '-1'
+          info: {  }
+          override: true
+          sticky: false
+          empty_table: false
+          class: ''
+      row:
+        type: fields
+        options: {  }
+      defaults:
+        style: false
+        row: false
+        fields: false
+        sorts: false
+        arguments: false
+        header: false
+        footer: false
+      display_description: "The given tickets as the project list's table, without the Runner and Updated columns."
+      header: {  }
+      footer: {  }
+      display_extenders: {  }
+      block_hide_empty: true
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+      tags: {  }
   deployments:
     id: deployments
     display_title: Deployments

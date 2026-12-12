@@ -274,9 +274,13 @@ const drawnRows = (tui: BootedTui): string[] => {
   return all.slice(0, all.findLastIndex((row) => row !== '') + 1);
 };
 
-/** First body index — chrome ends at the composed row count (incl. separator). */
+/**
+ * First body index — chrome ends at the composed row count (incl. separator).
+ * Three header rows: title, meta and the link strip of TICKET's MR link; a
+ * linkless ticket's frame top then lands here and `bodyRows` skips no row.
+ */
 const firstBodyIndex = (_rows: string[]): number =>
-  chromeRowCount(chromeShape(2, true));
+  chromeRowCount(chromeShape(3, true));
 
 /** The body content rows: inside region-body frame, above footer. */
 const bodyRows = (tui: BootedTui): string[] => {
@@ -515,7 +519,7 @@ describe('Overview — collapsed Description, header identity, no carets', () =>
 });
 
 describe('Overview — parent and links on the Details card', () => {
-  it('links sit under Relations as `* <title>` rows; parent is a property', async () => {
+  it('links sit in the header strip, not on the Details card; parent is a property', async () => {
     const tui = await boot(TICKET_ROUTE);
     await tui.press('\r');
     const chrome = drawnRows(tui).join('\n');
@@ -525,10 +529,11 @@ describe('Overview — parent and links on the Details card', () => {
     expect(chrome).not.toContain('Created by:');
     expect(bodyRows(tui).join('\n')).toMatch(/parent\s+:\s+BB-200/);
     const body = bodyRows(tui);
-    // No links headline in the main column; one `* <title>` row each, in Relations.
+    // BAKERS-527: the header's link strip carries the link; the body has none.
+    expect(chrome).toContain('Context  MR');
     expect(body.some((row) => row.includes(' links'))).toBe(false);
-    expect(body.join('\n')).toContain('Relations');
-    expect(body.join('\n')).toContain('* MR');
+    expect(body.join('\n')).not.toContain('Relations');
+    expect(body.join('\n')).not.toContain('* MR');
     expect(body.join('\n')).not.toContain('git.example/mr/255');
     expect(body.join('\n')).not.toContain('MR:');
     await quit(tui);
@@ -546,14 +551,16 @@ describe('Overview — parent and links on the Details card', () => {
 });
 
 describe('BB-255 AC-5 — relations live on the Details card', () => {
-  it('Details lists the parent, sub-tickets and referenced, with no inner tab', async () => {
+  it('Details lists the parent, with no inner tab and no Relations group', async () => {
     const tui = await boot(TICKET_ROUTE);
     const text = bodyRows(tui).join('\n');
     expect(text).not.toContain('Related');
     expect(text).toMatch(/parent\s+:/);
     expect(text).toContain('BB-200');
-    expect(text).toMatch(/sub-ticket/i);
-    expect(text).toMatch(/referenced/i);
+    // BAKERS-527: sub-tickets moved to the main area, links to the header.
+    expect(text).not.toContain('Relations');
+    expect(text).not.toMatch(/sub-ticket\s*:/i);
+    expect(text).not.toMatch(/referenced\s*:/i);
     await quit(tui);
   });
 });
@@ -781,7 +788,7 @@ describe('BB-255 AC-9 — the chrome geometry at the new header height', () => {
     // 5 to 6, one below where every OTHER level's bar sits. Derived from the shape
     // rather than written as `6`, so the next header row carries it along.
     expect(barRow, 'the bar row is the chrome’s').toBe(
-      chromeRowOf(chromeShape(2, true), TAB_BAR_ID),
+      chromeRowOf(chromeShape(3, true), TAB_BAR_ID),
     );
     // The SECOND off-by-one proof, and the sharper one: the tab bar occupies
     // exactly this row. Only the row the bar is DRAWN on carries a tab node —
@@ -819,7 +826,7 @@ describe('BB-255 AC-9 — the chrome geometry at the new header height', () => {
   it('the ticket screen’s body starts exactly after its own chrome', async () => {
     const tui = await boot(TICKET_ROUTE);
     const all = drawnRows(tui);
-    const chrome = chromeRowCount(chromeShape(2, true));
+    const chrome = chromeRowCount(chromeShape(3, true));
     expect(
       all[firstBodyIndex(all)],
       'the first body row is not empty',

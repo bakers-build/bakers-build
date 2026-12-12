@@ -1,0 +1,50 @@
+component: bb_theme:page_header
+name: Ticket links
+props:
+  title: >-
+    BB-142 · Add designbook entity view-mode for bb_ticket so designers can
+    preview every ticket detail layout, its summary band, the run history and
+    the comment timeline without hitting live Drupal data, in every workflow
+    state and at both densities, with the handoff stream closed on arrival
+  description: >-
+    bakers.build Platform · bb_work · assigned to north-lead · created by admin
+    · 3 weeks ago
+slots:
+  subline:
+    - type: element
+      tag: span
+      value: >-
+        bakers.build Platform · bb_work · assigned to north-lead · created by
+        admin · 
+    - type: component
+      component: bb_theme:time
+      props:
+        label: 3 weeks ago
+        datetime: '2026-10-21T09:00:00+02:00'
+        title: Wed, 21 Oct 2026, 09:00 CEST
+  links:
+    - type: component
+      component: bb_theme:link-strip
+      props:
+        groups:
+          - label: Code
+            links:
+              - url: >-
+                  https://gitlab.example.com/bakers/bakers-build/-/merge_requests/485
+                title: 'PR #485'
+                kind: mr
+              - url: >-
+                  https://gitlab.example.com/bakers/bakers-build/-/tree/feat/bakers-527
+                title: feat/bakers-527
+                kind: branch
+          - label: Context
+            links:
+              - url: https://www.figma.com/design/bakers-ticket-page
+                title: Ticket page design
+                kind: design
+              - url: https://docs.example.com/bakers/ticket-links
+                title: Ticket links spec
+                kind: doc
+              - url: /tickets/BAKERS-480
+                title: Origin
+                kind: doc

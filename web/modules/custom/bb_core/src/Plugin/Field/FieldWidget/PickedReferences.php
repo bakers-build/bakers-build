@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\Field\FieldWidget;
 
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -47,6 +48,37 @@ final class PickedReferences {
       }
     }
     return $options;
+  }
+
+  /**
+   * Picked rows, each ticket the current account may view linked to its page.
+   *
+   * A new host's rows stay plain: following a link would drop its form.
+   *
+   * @param array<int, array{value: string, label: string}> $rows
+   *   The selected rows.
+   * @param array<int|string, string> $values
+   *   The picked values the reader may see.
+   * @param \Drupal\Core\Entity\EntityInterface $host
+   *   The entity the picker edits.
+   *
+   * @return array<int, array{value: string, label: string, url?: string}>
+   *   The rows, a viewable ticket's with `url`.
+   */
+  public function linked(array $rows, array $values, EntityInterface $host): array {
+    if ($host->isNew() || $values === [] || $this->fieldDefinition->getType() !== 'entity_reference'
+      || $this->fieldDefinition->getSetting('target_type') !== 'bb_ticket') {
+      return $rows;
+    }
+    $tickets = $this->entityTypeManager->getStorage('bb_ticket')->loadMultiple($values);
+    foreach ($rows as &$row) {
+      $ticket = $tickets[$row['value']] ?? NULL;
+      if ($ticket?->access('view')) {
+        $row['url'] = $ticket->toUrl()->toString();
+      }
+    }
+    unset($row);
+    return $rows;
   }
 
   /**

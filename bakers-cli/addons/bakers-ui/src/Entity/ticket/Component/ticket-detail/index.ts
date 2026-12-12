@@ -34,11 +34,19 @@ import {
 import { copyThrough } from '../../../../lib/clipboard.js';
 import { asString, formatDuration } from '../../../../lib/format.js';
 import {
+  type LinkGroup,
+  ticketLinkStrip,
+} from '../../../../lib/ticket-links.js';
+import {
   type BORDER,
   columnNode,
   DEFAULT_FOREGROUND,
+  DIM,
   FOREGROUND_HIGHLIGHT,
+  paragraphNode,
+  plainRun,
   type StyledLine,
+  type StyledRun,
   textNode,
 } from '../../../../lib/vnode.js';
 import type {
@@ -100,6 +108,27 @@ function headerLineNodes(
   );
 }
 
+/** Entries per strip group before the rest folds into `+N`. */
+const STRIP_ENTRIES = 3;
+
+/** `Code  <a> · <b>  │  Context  <c> · Origin`, each entry an OSC 8 link. */
+const linkStripRuns = (groups: readonly LinkGroup[]): StyledRun[] =>
+  groups.flatMap((group, index) => [
+    ...(index > 0 ? [plainRun('  │  ', DIM)] : []),
+    plainRun(`${group.label}  `, DIM),
+    ...group.links
+      .slice(0, STRIP_ENTRIES)
+      .flatMap((link, at) => [
+        ...(at > 0 ? [plainRun(' · ')] : []),
+        /^https?:\/\//.test(link.href)
+          ? { ...plainRun(link.title), link: link.href }
+          : plainRun(link.title),
+      ]),
+    ...(group.links.length > STRIP_ENTRIES
+      ? [plainRun(` +${group.links.length - STRIP_ENTRIES}`, DIM)]
+      : []),
+  ]);
+
 export function ticketHeaderTree(
   document: TicketDetailDocument,
   identifier: string,
@@ -120,6 +149,7 @@ export function ticketHeaderTree(
   ]
     .filter((part) => part !== '' && part !== '—')
     .join('  ·  ');
+  const strip = ticketLinkStrip(document);
   return columnNode(
     'ticket-detail-header',
     textNode({
@@ -135,6 +165,16 @@ export function ticketHeaderTree(
           meta,
           FOREGROUND_HIGHLIGHT,
         )),
+    ...(strip.length === 0
+      ? []
+      : [
+          paragraphNode({
+            id: 'ticket-detail-header-links',
+            runs: linkStripRuns(strip),
+            fg: FOREGROUND_HIGHLIGHT,
+            wrapMode: 'none',
+          }),
+        ]),
     ...lastRow,
   );
 }

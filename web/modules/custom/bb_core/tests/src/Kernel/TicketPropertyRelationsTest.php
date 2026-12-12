@@ -9,6 +9,7 @@ use Drupal\Core\Entity\Entity\EntityFormDisplay;
 use Drupal\Core\Form\FormState;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Form\BbTicketPropertyForm;
+use Drupal\bb_core\Plugin\Field\FieldWidget\PickedReferences;
 use Drupal\bb_core\Ticket\TicketInspectorRows;
 use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\Group;
@@ -102,12 +103,7 @@ final class TicketPropertyRelationsTest extends KernelTestBase {
    * Parent and Blocked by no longer fill the Relations block.
    */
   public function testRelationsBlockNoLongerCarriesParentOrBlockedBy(): void {
-    $host = $this->load('host');
-    $host->set('parent_id', $this->tickets['a2'])->set('blocked_by', [$this->tickets['a2']])->save();
-    $rows = $this->container->get('bb_core.ticket_inspector_rows');
-    assert($rows instanceof TicketInspectorRows);
-
-    self::assertSame([], $rows->groupBlock('relations', $rows->build($this->load('host'))));
+    self::assertArrayNotHasKey('relations', TicketInspectorRows::GROUPS, 'No read-only Relations group is left.');
   }
 
   /**
@@ -156,6 +152,47 @@ final class TicketPropertyRelationsTest extends KernelTestBase {
       [$this->load('closed')->getIdentifier(), 'Unavailable selection (' . $this->tickets['c1'] . ')'],
       $cells['Blocked by']['value_labels'],
     );
+  }
+
+  /**
+   * Picked Parent and Blocked by link to the tickets the editor may view.
+   */
+  public function testPickedRelationsLinkViewableTickets(): void {
+    $host = $this->load('host');
+    $host->set('parent_id', $this->tickets['b1'])->set('blocked_by', [$this->tickets['closed'], $this->tickets['c1']])->save();
+    $cells = $this->propertyCells($this->load('host'));
+
+    self::assertSame($this->load('b1')->toUrl()->toString(), $cells['Parent']['selected'][0]['url'] ?? NULL);
+    $urls = array_column($cells['Blocked by']['selected'], 'url', 'value');
+    self::assertSame([$this->tickets['closed'] => $this->load('closed')->toUrl()->toString()], $urls);
+  }
+
+  /**
+   * A picked ticket the editor may not view gets no link of its own.
+   *
+   * Isolates the link's own access check: the ticket stays in the picker's
+   * read scope, and only its entity view access is denied.
+   */
+  public function testUnviewableLabelledCandidateGetsNoUrl(): void {
+    $this->enableModules(['bb_property_access_test']);
+    $this->container->get('state')->set('bb_property_access_test.denied_tickets', [(int) $this->tickets['a2']]);
+    $definition = $this->container->get('entity_field.manager')->getBaseFieldDefinitions('bb_ticket')['blocked_by'];
+    $picked = new PickedReferences($this->container->get('entity_type.manager'), $definition);
+    $rows = [
+      ['value' => $this->tickets['a2'], 'label' => 'A-2'],
+      ['value' => $this->tickets['closed'], 'label' => 'A-closed'],
+    ];
+
+    $linked = $picked->linked($rows, [$this->tickets['a2'], $this->tickets['closed']], $this->load('host'));
+    self::assertArrayNotHasKey('url', $linked[0]);
+    self::assertSame($this->load('closed')->toUrl()->toString(), $linked[1]['url'] ?? NULL);
+  }
+
+  /**
+   * Parent shows its value as a chip beside the trigger, like Blocked by.
+   */
+  public function testParentIsChipPicker(): void {
+    self::assertTrue($this->propertyCells($this->load('host'))['Parent']['selected_chips']);
   }
 
   /**

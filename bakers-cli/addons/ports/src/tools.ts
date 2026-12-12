@@ -49,7 +49,10 @@ export interface PortsToolDeps {
     zone: string,
   ): Promise<ClaimedDiscovery>;
   readRecords(worktree: string): Promise<readonly TunnelDesiredRecord[]>;
-  bringUp(rule: TunnelRule, ctx: OperationContext): Promise<OpResult>;
+  bringUp(
+    rule: TunnelRule,
+    ctx: OperationContext,
+  ): Promise<OpResult & { readonly url?: string | undefined }>;
   takeDown(
     worktree: string,
     key: string | undefined,
@@ -177,8 +180,13 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         const outcomes = await shareAll(toShare, (claimed) =>
           deps.bringUp(claimed.rules[0]!, ctx),
         );
+        // A shared service is a named Markdown link; a failure stays plain text.
         for (const { service: claimed, result } of outcomes)
-          lines.push(`${claimed.key}: ${result.message}`);
+          lines.push(
+            result.ok && result.url
+              ? `- [${claimed.key}](${result.url})`
+              : `${claimed.key}: ${result.message}`,
+          );
         if (outcomes.some(({ result }) => !result.ok))
           throw new Error(lines.join('\n'));
         return { text: lines.join('\n') };

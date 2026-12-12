@@ -97,6 +97,10 @@ third_party_settings:
                                 node_id: zone_about_body
                     node_id: zone_about
                   -
+                    source_id: bb_ticket_child_tickets
+                    source: {  }
+                    node_id: ticket_child_tickets
+                  -
                     source_id: component
                     source:
                       component:

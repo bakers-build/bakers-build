@@ -317,6 +317,10 @@ display:
                           source_id: view_rows
                           source: {  }
                           node_id: ticket_testing_testing_rows
+                        -
+                          source_id: bb_ticket_test_links
+                          source: {  }
+                          node_id: ticket_testing_testing_test_links
                     inspector:
                       sources:
                         -

@@ -19,6 +19,7 @@ describe('ticket detail placement', () => {
     // drift below, this only proves the parser reads the right nodes.
     expect(web.canvas).toEqual([
       'Description',
+      'Sub-tickets',
       'Acceptance criteria',
       'Runs',
       'Documents',

@@ -627,11 +627,11 @@ describe('resize while scrolled', () => {
   );
 });
 
-// The links live in the Details card's Relations group; the group and its
-// rows survive a resize across the 100-column breakpoint.
-describe('Relations links across the breakpoint', () => {
+// The links live in the header's link strip (BAKERS-527); the strip survives
+// a resize across the 100-column breakpoint.
+describe('the link strip across the breakpoint', () => {
   it(
-    'shows the PR beside the documents at 160 and keeps the nodes through 80',
+    'shows the PR in the header at 160 and keeps the node through 80',
     async () => {
       const document = ticketDocument({
         identifier: 'BAKERS-332',
@@ -643,14 +643,11 @@ describe('Relations links across the breakpoint', () => {
         links: [{ title: 'PR', uri: 'https://github.com/o/r/pull/229' }],
       });
       const tui = await bootDocument(document, 160, 60);
-      const links = 'ticket-content-overview-sidebar-relations';
-      const prRow = `${links}-links-1`;
+      const links = 'ticket-detail-header-links';
       try {
-        expect(tui.frame()).toContain('* PR');
+        expect(tui.frame()).toContain('Code  PR');
         const node = tui.renderer.root.findDescendantById(links);
-        expect(node, 'links section is mounted').toBeDefined();
-        const prNode = tui.renderer.root.findDescendantById(prRow);
-        expect(prNode, 'PR row is mounted').toBeDefined();
+        expect(node, 'link strip is mounted').toBeDefined();
         for (const columns of [80, 160]) {
           tui.resize(columns, 60);
           await settle();
@@ -658,10 +655,6 @@ describe('Relations links across the breakpoint', () => {
           expect(
             tui.renderer.root.findDescendantById(links) === node,
             `same links node at ${columns} columns`,
-          ).toBe(true);
-          expect(
-            tui.renderer.root.findDescendantById(prRow) === prNode,
-            `same PR row at ${columns} columns`,
           ).toBe(true);
         }
         await quit(tui);

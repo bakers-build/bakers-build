@@ -157,6 +157,34 @@ final class TicketRelationsViewTest extends KernelTestBase {
   }
 
   /**
+   * The child table lists exactly the given tickets, as the list's table.
+   *
+   * Priority, then creation, as the sub-tickets; the columns are the project
+   * list's without Runner and Updated, and each row names its state.
+   */
+  public function testChildTicketsShowAsTheListTable(): void {
+    $late = $this->ticket(['priority' => 2, 'created' => 1000, 'state' => 'done']);
+    $first = $this->ticket(['priority' => 1, 'created' => 3000]);
+    $this->ticket(['priority' => 1]);
+    $ids = $late->id() . '+' . $first->id();
+
+    self::assertSame([$first->id(), $late->id()], $this->viewResultIds('ticket_relations', [$ids], 'child_tickets'));
+
+    $view = Views::getView('ticket_relations');
+    self::assertNotNull($view);
+    $build = $view->buildRenderable('child_tickets', [$ids]);
+    self::assertIsArray($build);
+    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    self::assertStringContainsString('data-component-id="bb_theme:table"', $html);
+    foreach (['Ticket', 'State', 'Assignee'] as $column) {
+      self::assertMatchesRegularExpression('#<th[^>]*>\s*' . $column . '\s*</th>#', $html, $column);
+    }
+    self::assertStringNotContainsString('Runner', $html);
+    self::assertStringNotContainsString('>Updated<', $html, 'The table fits the main column.');
+    self::assertStringContainsString('Done', $html, 'A finished child names its state.');
+  }
+
+  /**
    * Sub-tickets offer "Show in list →", the parent-filtered list with closed.
    */
   public function testSubTicketsOfferShowInList(): void {
@@ -174,6 +202,17 @@ final class TicketRelationsViewTest extends KernelTestBase {
     self::assertStringContainsString('Sub-tickets', $html);
     self::assertStringContainsString('Show in list →', $html);
     self::assertStringContainsString(htmlspecialchars($expected), $html);
+  }
+
+  /**
+   * Each sub-ticket links to its own page.
+   */
+  public function testSubTicketRowsLinkTheirTickets(): void {
+    $this->installTicketNavigationViews();
+    $this->container->get('router.builder')->rebuild();
+    $child = $this->ticket(['parent_id' => $this->ticket->id()]);
+
+    self::assertStringContainsString('href="' . $child->toUrl()->toString() . '"', $this->renderDisplay('sub_tickets'));
   }
 
   /**
