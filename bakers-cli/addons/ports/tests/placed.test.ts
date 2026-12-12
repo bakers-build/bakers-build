@@ -5,12 +5,17 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type PlacedRun, placedClaimerDeps } from '../src/placed.js';
 
-// Like the conductor's runner: `sh -c` with "$@", stdout and stderr interleaved.
+// Like the conductor's runner around `sbx exec`: `sh -c` with "$@", the
+// wrapper's and the command's stderr interleaved unless `stdoutOnly`.
 const run: PlacedRun = async (command, options = {}) => {
   const r = spawnSync('sh', ['-c', command, 'sh', ...(options.args ?? [])], {
     encoding: 'utf8',
   });
-  return { exitCode: r.status ?? 124, output: r.stdout + r.stderr };
+  const stderr = `sbx: warning\n${r.stderr}`;
+  return {
+    exitCode: r.status ?? 124,
+    output: options.stdoutOnly ? r.stdout : stderr + r.stdout,
+  };
 };
 
 describe('placedClaimerDeps', () => {
@@ -24,7 +29,7 @@ describe('placedClaimerDeps', () => {
     expect((await deps.run('pwd', [], '/')).stdout.trim()).toBe('/');
   });
 
-  it("keeps the command's stderr out of its stdout and reports a failure", async () => {
+  it("keeps the command's and the runtime wrapper's stderr out of its stdout and reports a failure", async () => {
     const r = await deps.run('sh', ['-c', 'echo out; echo err >&2; exit 3']);
     expect(r).toMatchObject({ ok: false, stdout: 'out\n', exitCode: 3 });
   });

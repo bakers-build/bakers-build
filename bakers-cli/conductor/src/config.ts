@@ -885,7 +885,9 @@ async function loadEngineConfig(
     placement,
   });
   const exposeHooks = {
-    exposePort: exposePortWith(hookListeners),
+    exposePort: exposePortWith(hookListeners, undefined, (worktreePath) =>
+      commands.wraps('ports', worktreePath),
+    ),
     unexposePort: unexposePortWith(hookListeners),
   };
   // The machine's tunnel opt-in is re-read per link request, like `tunnel` per run.
@@ -904,6 +906,7 @@ async function loadEngineConfig(
             args: opts.args,
             timeoutMs: opts.timeoutMs,
             maxBytes: opts.maxBytes,
+            stdoutOnly: opts.stdoutOnly,
             signal,
           }),
     },

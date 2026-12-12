@@ -139,3 +139,47 @@ describe('commandRunner with an asynchronous runtime lookup', () => {
     expect((await host.run('after_done', dir, 'echo d')).output).toBe('d\n');
   });
 });
+
+describe('commandRunner stdoutOnly', () => {
+  // Like `sbx exec` warning on its own stderr around the placed command.
+  const noisy: EnvCommand = (_w, command) =>
+    `echo "sbx: warning" >&2; sh -c '${command.replaceAll("'", `'\\''`)}' sh "$@"`;
+
+  it("keeps the wrapper's stderr out of the output it returns", async () => {
+    const runner = commandRunner({ envCommand: () => noisy });
+    const dir = await tempDir();
+    expect(
+      (await runner.run('ports', dir, 'echo "[]"', { stdoutOnly: true }))
+        .output,
+    ).toBe('[]\n');
+    expect((await runner.run('ports', dir, 'echo "[]"')).output).toContain(
+      'sbx: warning',
+    );
+  });
+});
+
+describe('commandRunner wraps', () => {
+  it("tells whether the key's run of a worktree goes through a runtime", async () => {
+    const dir = await tempDir();
+    expect(await commandRunner().wraps('ports', dir)).toBe(false);
+    expect(
+      await commandRunner({ envCommand: () => marking }).wraps('ports', dir),
+    ).toBe(true);
+    expect(
+      await commandRunner({
+        envCommand: () => marking,
+        placement: { ports: 'host' },
+      }).wraps('ports', dir),
+    ).toBe(false);
+  });
+
+  it('refuses an isolating worktree whose runtime is unknown', async () => {
+    const runner = commandRunner({
+      envCommand: () => undefined,
+      isolates: true,
+    });
+    await expect(runner.wraps('ports', await tempDir())).rejects.toThrow(
+      /unknown since the runner restarted/,
+    );
+  });
+});

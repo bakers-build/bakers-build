@@ -97,6 +97,8 @@ export interface ToolRequest extends ToolBinding {
       worktreePath?: string;
       /** Placed code tools only: the output tail kept, default 64 KiB. */
       maxBytes?: number;
+      /** Placed code tools only: stdout alone, the runtime wrapper's stderr dropped. */
+      stdoutOnly?: boolean;
     },
   ): Promise<ShellResult>;
   /** The addons' `expose_port` listeners combined; absent keeps every target. */
@@ -391,6 +393,7 @@ export async function loadTools(
                       args: opts.args,
                       timeoutMs: opts.timeoutMs,
                       maxBytes: opts.maxBytes,
+                      stdoutOnly: opts.stdoutOnly,
                       signal,
                     },
                   ),

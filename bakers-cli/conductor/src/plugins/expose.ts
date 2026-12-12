@@ -27,10 +27,14 @@ export type UnexposePort = (
 const reason = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
 
-/** The `expose_port` listeners in addon order: the first result wins, a failing one is logged and skipped. */
+/**
+ * The `expose_port` listeners in addon order: the first result wins, a failing one is logged and skipped.
+ * With none exposing, a worktree `wraps` places in a runtime is refused: its discovered target is not on the host.
+ */
 export function exposePortWith(
   listeners: readonly HookListener[],
   warn: (message: string) => void = console.warn,
+  wraps: (worktreePath: string) => Promise<boolean> = async () => false,
 ): ExposePort {
   return async (ctx) => {
     for (const listener of listeners) {
@@ -43,6 +47,10 @@ export function exposePortWith(
         );
       }
     }
+    if (await wraps(ctx.worktreePath))
+      throw new Error(
+        `${ctx.key} (${ctx.service}) runs in the worktree's runtime and is not reachable from the host: no expose_port listener exposed it`,
+      );
     return undefined;
   };
 }

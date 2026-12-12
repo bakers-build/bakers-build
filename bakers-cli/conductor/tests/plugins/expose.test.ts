@@ -66,3 +66,37 @@ describe('unexposePortWith', () => {
     );
   });
 });
+
+describe('exposePortWith for a worktree a runtime wraps', () => {
+  const failing = {
+    id: 'sbx',
+    expose_port: async () => {
+      throw new Error('no host port');
+    },
+  };
+
+  it('refuses the discovered target when no listener exposed it, never dialling it on the host', async () => {
+    const wraps = vi.fn(async () => true);
+    const expose = exposePortWith([failing], () => {}, wraps);
+    await expect(expose(ctx)).rejects.toThrow(
+      /web .*not reachable from the host/,
+    );
+    expect(wraps).toHaveBeenCalledWith('/w');
+  });
+
+  it('keeps the discovered target of a worktree on the host', async () => {
+    const expose = exposePortWith([failing], () => {}, async () => false);
+    expect(await expose(ctx)).toBeUndefined();
+  });
+
+  it('asks no runtime once a listener exposed the target', async () => {
+    const wraps = vi.fn(async () => true);
+    const expose = exposePortWith(
+      [{ id: 'sbx', expose_port: async () => ({ service: 'h' }) }],
+      () => {},
+      wraps,
+    );
+    expect(await expose(ctx)).toEqual({ service: 'h' });
+    expect(wraps).not.toHaveBeenCalled();
+  });
+});

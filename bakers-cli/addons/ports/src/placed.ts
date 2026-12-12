@@ -19,22 +19,21 @@ export function placedClaimerDeps(
 ): ClaimerDeps {
   return {
     run: async (cmd, args, cwd) => {
-      // argv travels as "$@"; stderr stays out of the output a claimer parses.
-      const { exitCode, output } = await run(
-        'cd "$1" && shift && exec "$@" 2>/dev/null',
-        {
-          args: [cwd ?? worktree, cmd, ...args],
-          maxBytes: MAX_BYTES,
-          timeoutMs: TIMEOUT_MS,
-        },
-      );
+      // argv travels as "$@"; stderr, the runtime wrapper's too, stays out of the output a claimer parses.
+      const { exitCode, output } = await run('cd "$1" && shift && exec "$@"', {
+        args: [cwd ?? worktree, cmd, ...args],
+        maxBytes: MAX_BYTES,
+        timeoutMs: TIMEOUT_MS,
+        stdoutOnly: true,
+      });
       return { stdout: output, ok: exitCode === 0, exitCode };
     },
     readFile: async (path) => {
-      const { exitCode, output } = await run('cat -- "$1" 2>/dev/null', {
+      const { exitCode, output } = await run('cat -- "$1"', {
         args: [path],
         maxBytes: MAX_BYTES,
         timeoutMs: TIMEOUT_MS,
+        stdoutOnly: true,
       });
       return exitCode === 0 ? output : null;
     },

@@ -720,6 +720,20 @@ describe('command tools', () => {
     expect(where).toEqual([here.worktreePath, '/']);
   });
 
+  it("drops the runtime wrapper's stderr from a placed run that asks for stdout alone", async () => {
+    const registry = await loadTools(
+      placedTool(async (req) => {
+        const run = req.run as NonNullable<ToolRequest['run']>;
+        return { text: (await run('echo out', { stdoutOnly: true })).output };
+      }),
+      undefined,
+      commandRunner({
+        envCommand: () => (_, command) => `echo noise >&2; ${command}`,
+      }),
+    );
+    expect((await registry.call('look', {}, here)).text).toBe('out\n');
+  });
+
   it('refuses a placed run for an isolating worktree whose runtime is unknown, never the host', async () => {
     const registry = await loadTools(
       placedTool(async (req) => {
