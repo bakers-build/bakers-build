@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\Sql\SqlContentEntityStorage;
 use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbTerm;
@@ -187,21 +188,31 @@ final class TicketRelationsViewTest extends KernelTestBase {
   /**
    * The child table pages at the project list's size and keeps its rail.
    *
-   * Closed tickets are rows like any other. A ticket in review carries the
-   * list's `attention` rail; a finished one only its state badge.
+   * Closed tickets are rows like any other. The rail is the project list's:
+   * a run problem draws `attention`, a ticket in review alone none, and a
+   * finished one only its state badge.
    */
   public function testChildTicketsPageAndCarryTheListRail(): void {
     $review = $this->ticket(['priority' => 1, 'state' => 'review']);
     $done = $this->ticket(['priority' => 1, 'state' => 'done']);
-    $ids = [$review->id(), $done->id()];
-    for ($i = 0; $i < 19; $i++) {
+    $failed = $this->ticket(['priority' => 1, 'state' => 'review']);
+    // Stored as the health check would, the project list's run problem.
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
+    self::assertInstanceOf(SqlContentEntityStorage::class, $storage);
+    $this->container->get('database')->update($storage->getDataTable() ?: $storage->getBaseTable())
+      ->fields(['health' => 'critical', 'health_reason' => 'run_failed'])
+      ->condition('id', $failed->id())
+      ->execute();
+    $storage->resetCache([$failed->id()]);
+    $ids = [$review->id(), $done->id(), $failed->id()];
+    for ($i = 0; $i < 18; $i++) {
       $ids[] = $this->ticket(['priority' => 3])->id();
     }
     $argument = [implode('+', $ids)];
 
     $page = $this->viewResultIds('ticket_relations', $argument, 'child_tickets');
     self::assertCount(20, $page, 'The project list page size.');
-    self::assertSame([$review->id(), $done->id()], array_slice($page, 0, 2), 'Closed tickets are listed.');
+    self::assertSame([$review->id(), $done->id(), $failed->id()], array_slice($page, 0, 3), 'Closed tickets are listed.');
 
     $view = Views::getView('ticket_relations');
     self::assertNotNull($view);
@@ -209,7 +220,7 @@ final class TicketRelationsViewTest extends KernelTestBase {
     self::assertIsArray($build);
     $html = (string) $this->container->get('renderer')->renderInIsolation($build);
     self::assertStringContainsString('data-component-id="bb_theme:pager"', $html, 'A second page is reachable.');
-    self::assertSame(1, substr_count($html, 'bg-state-attention-mark'), 'Only the ticket in review has a rail.');
+    self::assertSame(1, substr_count($html, 'bg-state-attention-mark'), 'Only the run problem has a rail.');
   }
 
   /**
