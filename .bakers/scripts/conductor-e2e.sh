@@ -15,37 +15,30 @@ root="$(cd "$(dirname "$0")/../.." && pwd -P)"
 workspace="$root/workspaces/bakers-playground"
 bakers="$root/bakers-cli/bin/bakers"
 
-# Keep the playground's unsandboxed, host-runtime agents separate from the real machine policy.
+# The playground is a machine of its own: its own home and machine id, nothing read from the host's
+# ~/.bakers and nothing from the calling run's environment. Inherited, the run's BAKERS_PROJECT,
+# BAKERS_URL and machine id named the host's real runner, which `conductor stop --now` then killed.
 playground_home="$root/workspaces/.bakers-playground-home"
-mkdir -p "$playground_home"
-if [ "${BAKERS_HOME:-}" != "$playground_home" ]; then
-node --input-type=module - "${BAKERS_HOME:-${HOME}/.bakers}/machine.config.js" "$playground_home/machine.config.js" "$root/workspaces/.playground-isolated" <<'JS'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
-const [source, target, marker] = process.argv.slice(2);
-const keep_runtime = existsSync(marker);
-// Each line of the marker is a host path the Bubblewrap runtime exposes read-only in playground runs.
-const expose = keep_runtime ? readFileSync(marker, 'utf8').split('\n').map(line => line.trim()).filter(Boolean) : [];
-writeFileSync(target, `import machine from ${JSON.stringify(pathToFileURL(source).href)};
-const stripSandbox = value => Array.isArray(value) ? value.map(stripSandbox)
-  : value && typeof value === 'object'
-    ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'sandbox').map(([key, item]) => [key, stripSandbox(item)]))
-    : value;
-// The playground runs on the host unless workspaces/.playground-isolated asks for the machine's runtime.
-const isRuntime = entry => (typeof entry === 'string' ? entry : entry?.use ?? '').startsWith('@bakers-build/addon-runtime-');
-const playground = stripSandbox(machine);
-const expose = ${JSON.stringify(expose)};
-const nameOf = entry => typeof entry === 'string' ? entry : entry?.use ?? '';
-const exposed = entry => !expose.length || nameOf(entry) !== '@bakers-build/addon-runtime-bwrap' ? entry
-  : { use: nameOf(entry), with: { ...(entry.with ?? {}), readPaths: [...(entry.with?.readPaths ?? []), ...expose] } };
-export default !playground.addons ? playground
-  : { ...playground, addons: ${keep_runtime} ? playground.addons.map(exposed) : playground.addons.filter(entry => !isRuntime(entry)) };
-`, { mode: 0o600 });
-JS
-ln -sfn "${BAKERS_HOME:-${HOME}/.bakers}/connections" "$playground_home/connections"
-ln -sfn "$workspace/node_modules" "$playground_home/node_modules"
-fi
+while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep '^BAKERS_' || true)
 export BAKERS_HOME="$playground_home"
+mkdir -p "$playground_home"
+# Written once, so the machine id stays stable; edit it to give playground runs a runtime or more agents.
+if [ ! -f "$playground_home/machine.config.js" ]; then
+  (umask 077 && cat >"$playground_home/machine.config.js" <<JS
+// @bakers-schema-version 1
+// The playground's own machine (.bakers/scripts/conductor-e2e.sh): runs start on the host.
+export default {
+  schema_version: 1,
+  machine_id: '$(node -p 'crypto.randomUUID()')',
+  label: 'bakers-playground',
+  addons: ['@bakers-build/addon-claude'],
+  agents: { routes: { default: { '*': 'opus' } } },
+  permissions: { mode: 'yolo' },
+  runtime: { allow_unsandboxed: true },
+};
+JS
+  )
+fi
 
 teardown() {
   [ -d "$workspace" ] || return 0

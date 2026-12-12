@@ -319,8 +319,9 @@ mounted read-only in the run. While a run is open, the parent must not be pruned
 This repository's `conductor-e2e` provision profile builds the run's CLI and starts it as a
 runner on the host. By maintainer decision it stays, as the one documented exception to "the
 host runs only protected code". The exception includes its teardown in `after_done`, which stops
-a playground with the run's CLI, and the run-writable marker `workspaces/.playground-isolated`,
-which names host paths that playground runs see read-only.
+a playground with the run's CLI. The playground is a machine of its own: its home
+`workspaces/.bakers-playground-home` holds its own machine id and config, and the run's `BAKERS_*`
+environment is dropped, so it never reaches the host's `~/.bakers` or the host's runners.
 
 ### Residual risks
 

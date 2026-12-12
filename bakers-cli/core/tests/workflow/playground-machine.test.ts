@@ -1,7 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import {
+  chmodSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -10,13 +13,28 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
-it('removes sandbox settings and isolating runtimes only in the playground machine configuration', () => {
+const machineOf = (file: string): Record<string, unknown> =>
+  JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        'const {default: m} = await import(process.argv[1]); console.log(JSON.stringify(m));',
+        file,
+      ],
+      { encoding: 'utf8' },
+    ),
+  );
+
+it('gives the playground its own machine and home, nothing taken from the host machine or the calling run', () => {
   const root = mkdtempSync(join(tmpdir(), 'playground-machine-'));
   try {
     const scripts = join(root, '.bakers/scripts');
-    const sourceHome = join(root, 'real-machine');
+    const hostHome = join(root, 'real-machine');
     mkdirSync(scripts, { recursive: true });
-    mkdirSync(sourceHome);
+    mkdirSync(hostHome);
+    mkdirSync(join(root, 'workspaces/bakers-playground'), { recursive: true });
     const script = join(scripts, 'conductor-e2e.sh');
     writeFileSync(
       script,
@@ -27,80 +45,48 @@ it('removes sandbox settings and isolating runtimes only in the playground machi
         ),
       ),
     );
-    const machine = {
-      machine_id: 'fixture-machine',
-      permissions: { mode: 'system' },
-      addons: [
-        { use: 'claude', with: { model: 'opus', sandbox: { network: false } } },
-        '@bakers-build/addon-runtime-bwrap',
-        {
-          use: '@bakers-build/addon-runtime-docker',
-          with: { network: 'host' },
-        },
-      ],
-      agents: {
-        catalog: [{ alias: 'worker', with: { sandbox: {}, model: 'other' } }],
-      },
-    };
-    const original = `export default ${JSON.stringify(machine)};`;
-    const source = join(sourceHome, 'machine.config.js');
-    writeFileSync(source, original);
-    execFileSync('bash', [script, 'teardown'], {
-      env: { ...process.env, BAKERS_HOME: sourceHome },
-    });
-    const testHome = join(root, 'workspaces/.bakers-playground-home');
-    // A child conductor inherits this home; it must not replace it with a self-import.
-    execFileSync('bash', [script, 'teardown'], {
-      env: { ...process.env, BAKERS_HOME: testHome },
-    });
-    const result = JSON.parse(
-      execFileSync(
-        process.execPath,
-        [
-          '--input-type=module',
-          '-e',
-          'const {default: m} = await import(process.argv[1]); console.log(JSON.stringify(m));',
-          join(testHome, 'machine.config.js'),
-        ],
-        { encoding: 'utf8' },
-      ),
-    );
-    expect(result).toEqual({
-      machine_id: 'fixture-machine',
-      permissions: { mode: 'system' },
-      addons: [{ use: 'claude', with: { model: 'opus' } }],
-      agents: { catalog: [{ alias: 'worker', with: { model: 'other' } }] },
-    });
-    expect(readFileSync(source, 'utf8')).toBe(original);
-    // The marker keeps the machine's runtime for an isolated playground.
+    // The teardown it calls records the environment it was given.
+    const seen = join(root, 'teardown-env');
     writeFileSync(
-      join(root, 'workspaces/.playground-isolated'),
-      '/opt/host-hooks\n',
+      join(scripts, 'teardown-test-project.sh'),
+      `env > ${JSON.stringify(seen)}\n`,
     );
-    execFileSync('bash', [script, 'teardown'], {
-      env: { ...process.env, BAKERS_HOME: sourceHome },
-    });
-    const isolated = JSON.parse(
-      execFileSync(
-        process.execPath,
-        [
-          '--input-type=module',
-          '-e',
-          'const {default: m} = await import(process.argv[1]); console.log(JSON.stringify(m.addons));',
-          join(testHome, 'machine.config.js'),
-        ],
-        { encoding: 'utf8' },
+    chmodSync(join(scripts, 'teardown-test-project.sh'), 0o755);
+    const original = `export default ${JSON.stringify({ machine_id: 'host-machine', addons: ['@bakers-build/addon-runtime-docker'] })};`;
+    const hostMachine = join(hostHome, 'machine.config.js');
+    writeFileSync(hostMachine, original);
+    const run = {
+      ...process.env,
+      BAKERS_HOME: hostHome,
+      BAKERS_PROJECT: 'bakers',
+      BAKERS_URL: 'https://app.example',
+      BAKERS_CONDUCTOR_ID: 'host-machine-bakers-conductor',
+    };
+
+    execFileSync('bash', [script, 'teardown'], { env: run });
+
+    const home = join(root, 'workspaces/.bakers-playground-home');
+    const file = join(home, 'machine.config.js');
+    const machine = machineOf(file);
+    expect(machine.machine_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(readFileSync(file, 'utf8')).not.toContain(hostHome);
+    expect(
+      readdirSync(home).filter((name) =>
+        lstatSync(join(home, name)).isSymbolicLink(),
       ),
-    );
-    // Its lines are host paths the Bubblewrap runtime exposes read-only.
-    expect(isolated).toContainEqual({
-      use: '@bakers-build/addon-runtime-bwrap',
-      with: { readPaths: ['/opt/host-hooks'] },
+    ).toEqual([]);
+    const env = readFileSync(seen, 'utf8').split('\n');
+    expect(env.filter((line) => line.startsWith('BAKERS_'))).toEqual([
+      `BAKERS_HOME=${home}`,
+    ]);
+    expect(readFileSync(hostMachine, 'utf8')).toBe(original);
+
+    // A second call, and a child conductor inheriting this home, keep the same machine.
+    execFileSync('bash', [script, 'teardown'], { env: run });
+    execFileSync('bash', [script, 'teardown'], {
+      env: { ...process.env, BAKERS_HOME: home },
     });
-    expect(isolated).toContainEqual({
-      use: '@bakers-build/addon-runtime-docker',
-      with: { network: 'host' },
-    });
+    expect(machineOf(file).machine_id).toBe(machine.machine_id);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
