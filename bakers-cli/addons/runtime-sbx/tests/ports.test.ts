@@ -12,21 +12,32 @@ let published: Map<number, number>;
 const worktree = '/work/bb-7';
 const signal = new AbortController().signal;
 
-// shortcut: the `sbx ports` output format is assumed (sbx 0.51 unverified); the host check on cw-framework confirms it.
+// `sbx ports <name> [--json]` as sbx v0.51.0 prints it (recorded on cw-framework).
 const exec: SbxDeps['exec'] = async (file, args) => {
   calls.push([file, ...args]);
   const [verb, , flag, spec] = args;
   if (verb !== 'ports') return { stdout: '' };
   const port = Number(spec?.split('/')[0]);
   if (flag === '--publish') {
-    published.set(port, 32770 + published.size);
-    return { stdout: '' };
+    const host = 32797 + published.size;
+    published.set(port, host);
+    return { stdout: `Published 127.0.0.1:${host} -> ${port}/tcp4\n` };
   }
-  if (flag === '--unpublish') published.delete(port);
+  if (flag === '--unpublish') {
+    published.delete(port);
+    return { stdout: `Unpublish requested for all host ports -> ${port}/tcp4\n` };
+  }
+  const rows = [...published].map(([inside, host]) => ({
+    host_ip: '127.0.0.1',
+    host_port: host,
+    sandbox_port: inside,
+    protocol: 'tcp4',
+  }));
+  if (flag === '--json') return { stdout: JSON.stringify(rows, null, 2) };
   return {
-    stdout: [...published]
-      .map(([inside, host]) => `127.0.0.1:${host} -> ${inside}/tcp`)
-      .join('\n'),
+    stdout: rows.length
+      ? `HOST IP     HOST PORT   SANDBOX PORT   PROTOCOL\n${rows.map((r) => `127.0.0.1   ${r.host_port}       ${r.sandbox_port}           tcp4`).join('\n')}\n`
+      : 'No published ports\n',
   };
 };
 
@@ -54,7 +65,7 @@ const web = {
 
 it('publishes the sandbox port and returns the host port sbx bound, the scheme kept', async () => {
   expect(await hooks().expose_port?.(web)).toEqual({
-    service: 'https://127.0.0.1:32770',
+    service: 'https://127.0.0.1:32797',
   });
   expect(calls).toContainEqual([
     'sbx',
@@ -68,7 +79,7 @@ it('publishes the sandbox port and returns the host port sbx bound, the scheme k
 it('reuses an existing publication of the same port', async () => {
   await hooks().expose_port?.(web);
   expect(await hooks().expose_port?.(web)).toEqual({
-    service: 'https://127.0.0.1:32770',
+    service: 'https://127.0.0.1:32797',
   });
   expect(calls.filter((c) => c.includes('--publish'))).toHaveLength(1);
 });
@@ -99,9 +110,29 @@ it('unpublishes the sandbox port, and does nothing when it is not published', as
   expect(published.size).toBe(0);
 });
 
-it('reads the host port from either listing direction, never from a longer port number', () => {
-  expect(hostPortIn('443/tcp -> 127.0.0.1:32770', 443)).toBe(32770);
-  expect(hostPortIn('127.0.0.1:32771   8026/tcp4', 8026)).toBe(32771);
-  expect(hostPortIn('127.0.0.1:4443 -> 8443/tcp', 443)).toBeUndefined();
-  expect(hostPortIn('SANDBOX PORT  HOST\n', 443)).toBeUndefined();
+it('reads the loopback host port of the sandbox port from the recorded `sbx ports --json`', () => {
+  const recorded = `[
+  {
+    "host_ip": "127.0.0.1",
+    "host_port": 32797,
+    "sandbox_port": 8443,
+    "protocol": "tcp4"
+  }
+]`;
+  expect(hostPortIn(recorded, 8443)).toBe(32797);
+  expect(hostPortIn(recorded, 443)).toBeUndefined();
+  expect(hostPortIn('[]', 8443)).toBeUndefined();
+  expect(
+    hostPortIn(
+      '[{"host_ip":"0.0.0.0","host_port":1,"sandbox_port":8443,"protocol":"tcp4"}]',
+      8443,
+    ),
+  ).toBeUndefined();
+  // The plain table never parses as a listing.
+  expect(
+    hostPortIn(
+      'HOST IP     HOST PORT   SANDBOX PORT   PROTOCOL\n127.0.0.1   32797       8443           tcp4\n',
+      8443,
+    ),
+  ).toBeUndefined();
 });

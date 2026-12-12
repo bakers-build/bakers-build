@@ -26,24 +26,29 @@ function sandboxPort(
 }
 
 /**
- * The host port a `sbx ports` listing binds for sandbox port `port`: a line
- * naming a loopback `host:port` and, besides it, the sandbox port.
- * unverified (sbx 0.51): the listing's exact layout; any `127.0.0.1:<host>`
- * with the sandbox port elsewhere on its line counts.
+ * The loopback host port `sbx ports <name> --json` (sbx 0.51:
+ * `[{host_ip, host_port, sandbox_port, protocol}]`) binds for sandbox port `port`.
  */
-export function hostPortIn(listing: string, port: number): number | undefined {
-  for (const line of listing.split('\n')) {
-    const host = /(?:127\.0\.0\.1|localhost):(\d+)/.exec(line);
-    if (!host) continue;
-    const rest = line.replace(host[0], ' ');
-    if (new RegExp(`(^|\\D)${port}(\\D|$)`).test(rest)) return Number(host[1]);
+export function hostPortIn(json: string, port: number): number | undefined {
+  let rows: unknown;
+  try {
+    rows = JSON.parse(json);
+  } catch {
+    return undefined;
   }
-  return undefined;
+  if (!Array.isArray(rows)) return undefined;
+  const row = rows.find(
+    (r) => r?.sandbox_port === port && r?.host_ip === '127.0.0.1',
+  );
+  return typeof row?.host_port === 'number' ? row.host_port : undefined;
 }
 
 export function sbxPortHooks(deps: SbxPortDeps): HookListener {
   const listed = async (name: string, port: number) =>
-    hostPortIn((await deps.exec('sbx', ['ports', name])).stdout, port);
+    hostPortIn(
+      (await deps.exec('sbx', ['ports', name, '--json'])).stdout,
+      port,
+    );
   const resolve = (worktreePath: string, service: string) => {
     const name = sandboxFor(deps.cachePath, worktreePath);
     const target = sandboxPort(service);
@@ -58,7 +63,7 @@ export function sbxPortHooks(deps: SbxPortDeps): HookListener {
       // An existing publication of the port is reused: one per sandbox port.
       let host = await listed(name, port);
       if (host === undefined) {
-        // sbx publishes on the host loopback (ticket observation, sbx 0.51).
+        // sbx publishes on the host loopback; a second publish would add a second host port.
         await deps.exec('sbx', ['ports', name, '--publish', `${port}/tcp4`]);
         host = await listed(name, port);
       }
@@ -70,7 +75,7 @@ export function sbxPortHooks(deps: SbxPortDeps): HookListener {
       const found = resolve(worktreePath, service);
       if (!found || (await listed(found.name, found.port)) === undefined)
         return;
-      // unverified (sbx 0.51): `--unpublish` mirrors `--publish`.
+      // Ends every host port of that sandbox port (sbx 0.51, host check).
       await deps.exec('sbx', [
         'ports',
         found.name,
