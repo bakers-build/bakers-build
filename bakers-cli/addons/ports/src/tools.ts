@@ -153,7 +153,11 @@ async function unexposed(
   }
 }
 
-/** Exposes and brings up one rule; an exposure without a tunnel is ended again. */
+/**
+ * Exposes and brings up one rule. A refused exposure is this rule's failure, not
+ * the others'. An exposure no record holds after a failed bring-up is ended again;
+ * a recorded failure keeps it for reap's retry and `down`.
+ */
 async function upExposed(
   deps: PortsToolDeps,
   rule: TunnelRule,
@@ -161,7 +165,15 @@ async function upExposed(
   hooks: Hooks,
   signal: AbortSignal,
 ): Promise<OpResult> {
-  const target = await exposed(rule, ctx.worktree, hooks, signal);
+  let target: TunnelRule;
+  try {
+    target = await exposed(rule, ctx.worktree, hooks, signal);
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : String(err),
+    };
+  }
   const end = () =>
     unexposed(
       deps,

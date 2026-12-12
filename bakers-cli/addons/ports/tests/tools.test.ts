@@ -477,6 +477,23 @@ describe('exposure lifecycle', () => {
     expect(calls.some((c) => c.startsWith('up:'))).toBe(false);
   });
 
+  it('a bare ports_up still shares the other services when one cannot be exposed', async () => {
+    const mail = service({
+      key: 'mail',
+      rules: [{ key: 'mail', service: 'http://127.0.0.1:8025' }],
+    });
+    const { tools, calls } = fixture([sandboxed, mail]);
+    const up = tools.ports_up!({
+      ...request({}, 'BB-7'),
+      ...hooks(async (ctx) => {
+        if (ctx.key === 'web') throw new Error('web refused');
+        return { service: 'http://127.0.0.1:32771' };
+      }),
+    });
+    await expect(up).rejects.toThrow(/web: web refused[\s\S]*mail: shared/);
+    expect(calls).toContain('up:/nonexistent/wt:mail');
+  });
+
   it('ports_down keeps the exposure another record of the worktree still tunnels', async () => {
     const { tools, setRecords } = fixture([]);
     setRecords([
