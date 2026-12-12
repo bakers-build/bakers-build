@@ -668,6 +668,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertSame(['parent_id'], array_keys($state->getErrors()));
     $snapshot = json_decode(base64_decode(strtr($form['property_baseline']['#value'], '-_', '+/')), TRUE);
     self::assertEquals(2, $snapshot['priority'][0]['value']);
+    // The answer keeps Relations open: the person is working in it.
+    self::assertTrue($form['inspector']['relations']['#slots']['content']['#props']['open']);
   }
 
   /**

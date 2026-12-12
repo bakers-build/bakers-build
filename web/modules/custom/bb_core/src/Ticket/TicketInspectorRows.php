@@ -160,6 +160,24 @@ final class TicketInspectorRows extends InspectorRows {
   }
 
   /**
+   * Opens the collapsed Relations block when one of its fields is named.
+   *
+   * @param array<string, mixed> $blocks
+   *   The blocks as propertiesBlock() returns them.
+   * @param list<string> $fields
+   *   Fields the form just answered for.
+   *
+   * @return array<string, mixed>
+   *   The blocks.
+   */
+  public static function openRelationsFor(array $blocks, array $fields): array {
+    if (isset($blocks['relations']) && array_intersect($fields, self::PROPERTY_BLOCKS['relations'][0])) {
+      $blocks['relations']['#props']['open'] = TRUE;
+    }
+    return $blocks;
+  }
+
+  /**
    * The rail's editable block.
    *
    * @param array<string, array<string, mixed>> $rows

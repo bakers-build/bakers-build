@@ -185,7 +185,9 @@ final class BbTicketPropertyForm extends BbPropertyFormBase implements TrustedCa
     }
     // `#parents` lets the form error handler walk this display-only element
     // after a rejected save.
-    $element['inspector'] = self::displayOnly(self::withRuledRelations($this->inspectorRows->propertiesBlock($rows))) + [
+    // An answer to a Relations field keeps it open: the person works there.
+    $blocks = TicketInspectorRows::openRelationsFor($this->inspectorRows->propertiesBlock($rows), array_keys($statuses));
+    $element['inspector'] = self::displayOnly(self::withRuledRelations($blocks)) + [
       '#weight' => -100,
       '#parents' => ['inspector'],
     ];

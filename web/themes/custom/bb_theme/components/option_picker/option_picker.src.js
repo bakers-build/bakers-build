@@ -127,7 +127,8 @@ const positionPanel = (picker) => {
   // BAKERS-520: an inline picker always opens downward from its trigger's start, never flipping up.
   const inline = picker.getAttribute('data-option-picker-variant') === 'inline';
   const upward = !inline && below < Math.min(280, panel.scrollHeight) && above > below;
-  panel.style.maxHeight = (inline ? 280 : Math.min(280, upward ? above : below)) + 'px';
+  // An inline panel shrinks to the room below, down to 160px, rather than leave the window.
+  panel.style.maxHeight = (inline ? Math.min(280, Math.max(160, below)) : Math.min(280, upward ? above : below)) + 'px';
   const bounds = panel.getBoundingClientRect();
   const preferredLeft = anchor.left;
   const left = Math.max(leftEdge, Math.min(preferredLeft, rightEdge - bounds.width));
