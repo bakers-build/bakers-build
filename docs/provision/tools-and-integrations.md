@@ -28,7 +28,7 @@ Hooks get the 30-minute limit of `provision_up`. Under `runtime-sbx` the shell p
 
 Switching runtimes stays a one-line `runtime.default` change: project config, `WORKFLOW.md` and skills stay the same. Under a runtime with `envCommand` a command tool never falls back to the host. Before the first dispatch creates the ticket's environment the call fails; after a runner restart the runner places it by the runtime that dispatched the worktree, and fails the call when that runtime is gone or holds no environment for it.
 
-Only the [machine config](/configuration/machine) may move a command tool back to the host, by key: `runtime: { placement: { 'provision_exec.deploy': 'host' } }`. A key is a hook name, `provision_up`, `provision_exec.<key>`, `link.<key>` or an addon command tool's name; the value is always `host`. An unknown key stops the runner at start, and so does `runtime.placement` in a project config: a project cannot weaken isolation.
+Only the [machine config](/configuration/machine) may move a command tool back to the host, by key: `runtime: { placement: { 'provision_exec.deploy': 'host' } }`. A key is a hook name, `provision_up`, `provision_exec.<key>`, `link.<key>`, an addon command tool's name or a code tool's placement key (`ports` for the ports claimers' discovery); the value is always `host`. An unknown key stops the runner at start, and so does `runtime.placement` in a project config: a project cannot weaken isolation.
 
 ## Caution
 

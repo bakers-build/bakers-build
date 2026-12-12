@@ -44,6 +44,18 @@ describe('tunnelLink', () => {
     ).toEqual({ url: 'https://web-t-1.example.com/node/1?x=1', shared: true });
   });
 
+  it('matches an exposed tunnel by its discovered origin, not the exposed one', () => {
+    const exposed = record({
+      service: 'https://127.0.0.1:32770',
+      discovered: 'https://127.0.0.1:443',
+      hostHeader: 'other.ddev.site',
+    });
+    expect(tunnelLink('https://127.0.0.1:443/x', [exposed])?.url).toBe(
+      'https://web-t-1.example.com/x',
+    );
+    expect(tunnelLink('https://127.0.0.1:32770/x', [exposed])).toBeUndefined();
+  });
+
   it('carries the credentials of a protected tunnel', () => {
     const access = { user: 'preview', password: 'pw-example' };
     expect(

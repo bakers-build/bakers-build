@@ -360,12 +360,14 @@ export async function discoverClaimedServices(
     readonly probe: HttpProbe;
     readonly rules: ServiceRules;
     readonly claimers?: readonly Claimer[];
+    /** Where the claimers look (the worktree's placed run); default `deps`. */
+    readonly claimerDeps?: ClaimerDeps;
   },
 ): Promise<ClaimedDiscovery> {
   const claimers = opts.claimers ?? [];
   const [host, ...found] = await Promise.all([
     discoverHostPorts(worktree, deps),
-    ...claimers.map((c) => c.discover(worktree, deps)),
+    ...claimers.map((c) => c.discover(worktree, opts.claimerDeps ?? deps)),
   ]);
   const raw: RawDiscovery = {
     ports: [host, ...found].flatMap((d) => d.ports),
