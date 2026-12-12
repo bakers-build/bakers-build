@@ -50,7 +50,8 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
   tip, fetched from the parent's read-only mount `/run/sandbox/source`; uncommitted
   work does not carry over.
 - **Provisioning:** `provision_up` and `provision_exec` run inside the sandbox.
-- **Tunnels:** `bakers ports` shares DDEV via `sbx ports`; restart DDEV once for `router_bind_all_interfaces`.
+- **Tunnels:** `bakers ports` shares DDEV via `sbx ports`; an older router (before
+  `router_bind_all_interfaces`) needs `ddev poweroff`.
 - **Commits:** the host fetches them from the sandbox's Git remote, checks them and pushes with
   `forge_push`; nothing is pushed into the sandbox: the forge tools return a `git fetch` from that
   mount to run inside.
@@ -65,4 +66,4 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 - After a runner restart, provisioning runs on the host until the ticket's next run.
 
 Unverified: the `codex` workload on sbx 0.51, the commit transfer back and `forge_push`, the
-mount fetch after `forge_update_branch`, `-t` and `--kit` with `--clone`, `sbx ports` output, and macOS.
+mount fetch after `forge_update_branch`, `-t` and `--kit` with `--clone`, and macOS.
