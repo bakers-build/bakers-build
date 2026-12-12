@@ -322,8 +322,10 @@ export interface SecurityOptions {
  * the project and machine config; every harness addon passes it on here.
  */
 export const SHARED_SECURITY_KEY = 'shared_permissions';
-/** A list element that inserts the value of the layer below. */
-const INHERIT = '$inherit';
+/** The former list placeholder for the layer below; it now fails loading. */
+export const REMOVED_INHERIT = '$inherit';
+export const INHERIT_REMOVED_MESSAGE =
+  "'$inherit' was removed; a set list replaces the layer below, so write the full list";
 const SHARED_MODES = ['sandbox', 'system', 'yolo'] as const;
 const SHARED_LIST_KEYS = [
   'deny_read',
@@ -392,7 +394,7 @@ export function validateSharedSecurity(
     )) {
       if (!SHARED_LIST_KEYS.includes(key as SharedListKey))
         throw new Error(`${layer} permissions.sandbox: unknown key ${key}`);
-      sandbox[key as SharedListKey] = validateStringList(
+      sandbox[key as SharedListKey] = validateSandboxList(
         list,
         `${layer} permissions.sandbox.${key}`,
       );
@@ -415,6 +417,14 @@ function validateStringList(value: unknown, field: string): string[] {
   return [...value];
 }
 
+/** A permission list; the removed `'$inherit'` is never taken as a value. */
+function validateSandboxList(value: unknown, field: string): string[] {
+  const list = validateStringList(value, field);
+  if (list.includes(REMOVED_INHERIT))
+    throw new Error(`${field}: ${INHERIT_REMOVED_MESSAGE}`);
+  return list;
+}
+
 function validatePlainObject(
   value: unknown,
   field: string,
@@ -429,7 +439,7 @@ function validatePlainObject(
  * Validate the permission options an agent addon takes in `with` and resolve
  * them over the harness defaults and the shared project and machine layers
  * (`with.shared_permissions`): default → project → machine → entry, a set key
- * replaces the layer below and `'$inherit'` inserts it. Any misconfiguration
+ * replaces the layer below. Any misconfiguration
  * of the entry is a load error, so a run never starts with rights the operator
  * did not choose; a shared key in `unsupported` is reported, not applied.
  */
@@ -510,12 +520,10 @@ export function resolveSecurityOptions(
     if (given[key] !== undefined)
       stack.push({
         source: 'agent',
-        list: validateStringList(given[key], `sandbox.${key}`),
+        list: validateSandboxList(given[key], `sandbox.${key}`),
       });
     for (const { source, list } of stack) {
-      const next = list.flatMap((value) =>
-        value === INHERIT ? entries : [{ value, source }],
-      );
+      const next = list.map((value) => ({ value, source }));
       entries = next.filter(
         (e, i) => next.findIndex((o) => o.value === e.value) === i,
       );

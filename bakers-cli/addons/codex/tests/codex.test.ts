@@ -532,7 +532,7 @@ describe('CodexAgent security: shared project and machine layers', () => {
     const options = {
       permissions: 'sandbox',
       shared_permissions: {
-        project: { sandbox: { trusted_commands: ['$inherit', 'make'] } },
+        project: { sandbox: { trusted_commands: ['make'] } },
         machine: {
           sandbox: { allow_write: ['/srv/cache'], deny_read: ['~/.aws'] },
         },
@@ -552,7 +552,7 @@ describe('CodexAgent security: shared project and machine layers', () => {
         new CodexAgent({
           permissions: 'sandbox',
           shared_permissions: { machine: { sandbox: { deny_read: ['~/.a'] } } },
-          sandbox: { deny_read: ['$inherit', '~/.b'] },
+          sandbox: { deny_read: ['~/.b'] },
         } as never),
     ).toThrow(/Codex does not support sandbox.deny_read/);
   });

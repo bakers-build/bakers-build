@@ -263,7 +263,7 @@ container; only checked commits come back.
    files return as `stash@{0}` on the previous run's tip, built in the new Git directory. herdr opens
    the clone with `herdr worktree open` and shows it under its repository.
 2. **Protected paths from the project only.** `runtime: { read_only: [...] }` in
-   `.bakers/project.config.js`, plus the fixed `.bakers`. No machine key, addon default, `'$inherit'`
+   `.bakers/project.config.js`, plus the fixed `.bakers`. No machine key, addon default
    or runtime-entry option. bakers mounts them read-only in the run; the project protects them in
    its own containers (here `.ddev/docker-compose.protection.yaml`).
 3. **Host commands start in a protected path.** Under an isolating runtime every project hook and

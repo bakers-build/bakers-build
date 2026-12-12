@@ -5,7 +5,7 @@ import {
 } from '../../src/plugins/agent-args.js';
 
 // Run permissions are layered: harness default → project → machine → agent entry.
-// A layer that sets a key replaces the one below; '$inherit' inserts it.
+// A layer that sets a key replaces the one below; there is no placeholder.
 
 const DEFAULTS: Required<SandboxOptions> = {
   trusted_commands: ['bakers', 'git'],
@@ -26,26 +26,33 @@ const resolve = (
   );
 
 describe('shared run permissions layers', () => {
-  it('a project list with $inherit adds to the harness default', () => {
+  it('a project list replaces the harness default', () => {
     const r = resolve({
       permissions: 'sandbox',
       shared_permissions: {
-        project: { sandbox: { trusted_commands: ['$inherit', 'make'] } },
+        project: { sandbox: { trusted_commands: ['make'] } },
       },
     });
-    expect(r.sandbox.trusted_commands).toEqual(['bakers', 'git', 'make']);
+    expect(r.sandbox.trusted_commands).toEqual(['make']);
     expect(r.report.sandbox.trusted_commands.entries).toEqual([
-      { value: 'bakers', source: 'default' },
-      { value: 'git', source: 'default' },
       { value: 'make', source: 'project' },
     ]);
+  });
+
+  it('a project deny_read drops the harness defaults', () => {
+    const r = resolve({
+      permissions: 'sandbox',
+      shared_permissions: { project: { sandbox: { deny_read: ['~/.aws'] } } },
+    });
+    expect(r.sandbox.deny_read).toEqual(['~/.aws']);
+    expect(r.report.sandbox.deny_read.removed).toEqual(['~/.ssh', '~/.bakers']);
   });
 
   it('the machine replaces the project, and [] vetoes its grant', () => {
     const r = resolve({
       permissions: 'sandbox',
       shared_permissions: {
-        project: { sandbox: { trusted_commands: ['$inherit', 'make'] } },
+        project: { sandbox: { trusted_commands: ['make'] } },
         machine: { sandbox: { trusted_commands: [] } },
       },
     });
@@ -56,20 +63,23 @@ describe('shared run permissions layers', () => {
     ]);
   });
 
-  it('machine $inherit keeps the project grant; duplicates are dropped', () => {
+  it('a machine list replaces the project; duplicates are dropped', () => {
     const r = resolve({
       permissions: 'sandbox',
       shared_permissions: {
-        project: { sandbox: { allow_write: ['~/.designbook'] } },
-        machine: { sandbox: { allow_write: ['$inherit', '~/.designbook'] } },
+        project: { sandbox: { trusted_commands: ['make'] } },
+        machine: {
+          sandbox: { trusted_commands: ['x'], allow_write: ['~/.x', '~/.x'] },
+        },
       },
     });
+    expect(r.sandbox.trusted_commands).toEqual(['x']);
     expect(r.report.sandbox.allow_write.entries).toEqual([
-      { value: '~/.designbook', source: 'project' },
+      { value: '~/.x', source: 'machine' },
     ]);
   });
 
-  it('an entry list without $inherit replaces every shared layer', () => {
+  it('an entry list replaces every shared layer', () => {
     const r = resolve({
       permissions: 'sandbox',
       shared_permissions: { machine: { sandbox: { deny_read: ['~/.aws'] } } },
@@ -78,20 +88,24 @@ describe('shared run permissions layers', () => {
     expect(r.sandbox.deny_read).toEqual(['~/.gnupg']);
   });
 
-  it('an entry list with $inherit adds to the machine layer', () => {
-    const r = resolve({
-      permissions: 'sandbox',
-      shared_permissions: {
-        machine: { sandbox: { deny_read: ['$inherit', '~/.aws'] } },
-      },
-      sandbox: { deny_read: ['$inherit', '~/.gnupg'] },
-    });
-    expect(r.report.sandbox.deny_read.entries).toEqual([
-      { value: '~/.ssh', source: 'default' },
-      { value: '~/.bakers', source: 'default' },
-      { value: '~/.aws', source: 'machine' },
-      { value: '~/.gnupg', source: 'agent' },
-    ]);
+  it.each([
+    'project',
+    'machine',
+    'entry',
+  ] as const)("rejects '$inherit' on the %s layer for every list key", (layer) => {
+    for (const key of ['deny_read', 'allow_write', 'trusted_commands']) {
+      const list = { [key]: ['$inherit', '~/.x'] };
+      const input =
+        layer === 'entry'
+          ? { permissions: 'sandbox', sandbox: list }
+          : {
+              permissions: 'sandbox',
+              shared_permissions: { [layer]: { sandbox: list } },
+            };
+      expect(() => resolve(input)).toThrow(
+        `sandbox.${key}: '$inherit' was removed; a set list replaces the layer below, so write the full list`,
+      );
+    }
   });
 
   it('mode: entry over machine over project over the system default', () => {
@@ -172,9 +186,9 @@ describe('shared run permissions layers', () => {
   it('without shared layers the entry behaves as before', () => {
     const r = resolve({
       permissions: 'sandbox',
-      sandbox: { trusted_commands: ['$inherit', 'make'] },
+      sandbox: { trusted_commands: ['make'] },
     });
-    expect(r.sandbox.trusted_commands).toEqual(['bakers', 'git', 'make']);
+    expect(r.sandbox.trusted_commands).toEqual(['make']);
     expect(resolve({ permissions: 'sandbox' }).sandbox).toEqual(DEFAULTS);
   });
 });

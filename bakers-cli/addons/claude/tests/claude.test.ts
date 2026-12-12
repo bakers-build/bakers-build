@@ -413,11 +413,11 @@ function flagValue(argv: string[], flag: string): string {
 
 describe('ClaudeAgent security: shared project and machine layers', () => {
   const shared_permissions = {
-    project: { sandbox: { trusted_commands: ['$inherit', 'make'] } },
+    project: { sandbox: { trusted_commands: ['make'] } },
     machine: {
       sandbox: {
         allow_write: ['/srv/cache'],
-        deny_read: ['$inherit', '~/.aws'],
+        deny_read: ['~/.ssh', '~/.bakers', '~/.aws'],
       },
     },
   };
