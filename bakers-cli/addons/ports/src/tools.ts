@@ -210,7 +210,7 @@ async function reapAll(
     // A worktree no runtime can place any more (its sandbox removed) is gone like a vanished one.
     if (
       at &&
-      !(await at('true').then(
+      !(await at('true', { timeoutMs: 30_000 }).then(
         () => true,
         () => false,
       ))

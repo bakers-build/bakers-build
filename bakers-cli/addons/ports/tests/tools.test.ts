@@ -325,6 +325,31 @@ describe('placed discovery', () => {
       [kept, true],
     ]);
   });
+
+  it('bounds the reap liveness probe, so a hung runtime cannot stall reap for the provision timeout', async () => {
+    const wt = mkdtempSync(join(tmpdir(), 'bb-hung-'));
+    const { tools, deps } = fixture([service({ key: 'web' })]);
+    const probes: Array<number | undefined> = [];
+    deps.reap = async (_ctx, isLive) => {
+      await isLive({
+        worktree: wt,
+        ticket: 'BB-7',
+        key: 'web',
+        service: 'https://127.0.0.1:443',
+        desired: 'present',
+        applied: 'applied',
+      });
+      return { ok: true, removedRecords: 0, message: 'reaped' };
+    };
+    await tools.ports_reap!({
+      ...request({}),
+      run: async (command, options = {}) => {
+        if (command === 'true') probes.push(options.timeoutMs);
+        return { exitCode: 0, output: '' };
+      },
+    });
+    expect(probes).toEqual([30_000]);
+  });
 });
 
 describe('exposed services', () => {
