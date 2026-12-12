@@ -360,6 +360,22 @@ async function viaConductor(
     return undefined;
   };
   const endpoint = conductorEndpoint(worktree);
+  // Inside a run's sandbox no operator file is visible: the run's own tool server answers.
+  const runUrl = process.env.BAKERS_CONDUCTOR_URL;
+  const runToken = process.env.BAKERS_CONDUCTOR_TOKEN;
+  if (!endpoint && runUrl && runToken) {
+    try {
+      const { callRunTool } = await import('@bakers-build/conductor/contract');
+      const { text, isError } = await callRunTool(runUrl, runToken, tool, args);
+      if (isError) return fail(text);
+      if (print && text !== '') process.stdout.write(`${text}\n`);
+      return text;
+    } catch (err) {
+      return fail(
+        `${NO_CONDUCTOR}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
   if (!endpoint) return fail(NO_CONDUCTOR);
   let body: { text?: unknown; error?: unknown };
   try {

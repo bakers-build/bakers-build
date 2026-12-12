@@ -660,8 +660,16 @@ describe('ports list with a malformed ports entry', () => {
 });
 
 describe('ports list/up/down/status/reap through the conductor (AC5, AC6)', () => {
-  async function run(args: string[], wt: string, home: string) {
+  async function run(
+    args: string[],
+    wt: string,
+    home: string,
+    runEnv: { url?: string; token?: string } = {},
+  ) {
     vi.stubEnv('BAKERS_HOME', home);
+    // The test process may itself run inside a conductor run.
+    vi.stubEnv('BAKERS_CONDUCTOR_URL', runEnv.url);
+    vi.stubEnv('BAKERS_CONDUCTOR_TOKEN', runEnv.token);
     const out: string[] = [];
     const spy = vi
       .spyOn(process.stdout, 'write')
@@ -788,6 +796,64 @@ describe('ports list/up/down/status/reap through the conductor (AC5, AC6)', () =
         'web\thttps://u\tapplied\ndocs\thttps://d\tapplied\n',
       );
       expect(await run(['down', 'web'], wt, home)).toEqual({
+        out: 'nothing to stop\n',
+        exitCode: 1,
+      });
+    } finally {
+      server.close();
+    }
+  });
+
+  it("calls the run's MCP tool server with the run token when no operator endpoint is visible (inside a sandbox)", async () => {
+    const home = mkdtempSync(join(tmpdir(), 'bakers-ports-home-'));
+    const wt = mkdtempSync(join(tmpdir(), 'bakers-ports-wt-'));
+    const calls: { auth?: string; params: unknown }[] = [];
+    // A minimal stateless MCP server answering JSON, like the conductor's tool server.
+    const server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => {
+        body += c;
+      });
+      req.on('end', () => {
+        const msg = JSON.parse(body);
+        if (msg.id === undefined) {
+          res.writeHead(202).end();
+          return;
+        }
+        const result =
+          msg.method === 'initialize'
+            ? {
+                protocolVersion: msg.params.protocolVersion,
+                capabilities: { tools: {} },
+                serverInfo: { name: 'fake', version: '1' },
+              }
+            : msg.params.name === 'ports_down'
+              ? {
+                  content: [{ type: 'text', text: 'nothing to stop' }],
+                  isError: true,
+                }
+              : { content: [{ type: 'text', text: 'web\tddev\t[healthy]' }] };
+        if (msg.method === 'tools/call')
+          calls.push({ auth: req.headers.authorization, params: msg.params });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }));
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const { port } = server.address() as { port: number };
+    const runEnv = { url: `http://127.0.0.1:${port}/mcp`, token: 'run-token' };
+    try {
+      expect(await run(['list'], wt, home, runEnv)).toEqual({
+        out: 'web\tddev\t[healthy]\n',
+        exitCode: undefined,
+      });
+      expect(calls).toEqual([
+        {
+          auth: 'Bearer run-token',
+          params: { name: 'ports_list', arguments: {} },
+        },
+      ]);
+      expect(await run(['down', 'web'], wt, home, runEnv)).toEqual({
         out: 'nothing to stop\n',
         exitCode: 1,
       });

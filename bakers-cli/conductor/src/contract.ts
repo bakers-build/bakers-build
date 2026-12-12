@@ -17,6 +17,7 @@ export {
   type ResolvedBbProjectContext,
   resolveBbProjectContext,
 } from './bakers-project-context.js';
+export { callRunTool } from './commands/oven-tools.js';
 export {
   type AgentFootprint,
   type AgentModelApi,
