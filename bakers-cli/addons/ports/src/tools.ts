@@ -167,7 +167,7 @@ async function upExposed(
   ctx: OperationContext,
   hooks: Hooks,
   signal: AbortSignal,
-): Promise<OpResult> {
+): ReturnType<PortsToolDeps['bringUp']> {
   let target: TunnelRule;
   try {
     target = await exposed(rule, ctx.worktree, hooks, signal);
@@ -190,7 +190,7 @@ async function upExposed(
       hooks,
       signal,
     );
-  let result: OpResult;
+  let result: Awaited<ReturnType<PortsToolDeps['bringUp']>>;
   try {
     result = await deps.bringUp(target, ctx);
   } catch (err) {

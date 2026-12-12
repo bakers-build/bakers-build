@@ -530,7 +530,9 @@ describe('exposure lifecycle', () => {
         return { service: 'http://127.0.0.1:32771' };
       }),
     });
-    await expect(up).rejects.toThrow(/web: web refused[\s\S]*mail: shared/);
+    await expect(up).rejects.toThrow(
+      /web: web refused[\s\S]*- \[mail\]\(https:/,
+    );
     expect(calls).toContain('up:/nonexistent/wt:mail');
   });
 
