@@ -1,6 +1,6 @@
 // Device consent and its visible result.
 import { Given, When, Then } from '../../bdd.fixtures';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { markDocument } from '../../support/shell';
 
 /** The public device client the e2e recipe seeds. */
@@ -12,13 +12,22 @@ const RESULT_BODY = `${GATE_CONTENT} p[data-component-id="bb_theme:text"]`;
 
 let userCode = '';
 
-Given('a device code was requested by the CLI', async ({ page }) => {
+/** Posts the CLI's device authorization request, with any extra fields. */
+async function requestDeviceCode(page: Page, extra: Record<string, string> = {}): Promise<void> {
   const response = await page.request.post('/oauth/device_authorization', {
-    form: { client_id: DEVICE_CLIENT, scope: 'bb:session' },
+    form: { client_id: DEVICE_CLIENT, scope: 'bb:session', ...extra },
   });
   expect(response.status(), await response.text()).toBe(200);
   userCode = (await response.json()).user_code;
   expect(userCode).toBeTruthy();
+}
+
+Given('a device code was requested by the CLI', async ({ page }) => {
+  await requestDeviceCode(page);
+});
+
+Given('a device code was requested by the CLI on machine {string}', async ({ page }, machine: string) => {
+  await requestDeviceCode(page, { machine_label: machine });
 });
 
 Given('the viewport is {int} pixels wide', async ({ page }, width: number) => {
@@ -57,6 +66,10 @@ Then('the device result offers no {string} action', async ({ page }, label: stri
 
 Then('the consent names the requesting client', async ({ page }) => {
   await expect(page.locator(GATE_CONTENT).getByText(/wants to sign in/)).toBeVisible();
+});
+
+Then('the consent names the machine {string}', async ({ page }, machine: string) => {
+  await expect(page.locator(GATE_CONTENT).getByText(` on ${machine} wants to sign in`)).toBeVisible();
 });
 
 Then('the device code field shows that code', async ({ page }) => {
