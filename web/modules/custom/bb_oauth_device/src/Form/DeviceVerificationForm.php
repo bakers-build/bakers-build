@@ -153,12 +153,17 @@ class DeviceVerificationForm extends FormBase {
     }
     $client = $this->drupalConsumer($device_code);
     $site = (string) $this->config('system.site')->get('name');
-    $form['consent'] = $this->text($this->t('@client wants to sign in to @site (@host) as @account.', [
+    $args = [
       '@client' => $client->label(),
       '@site' => $site,
       '@host' => $this->getRequest()->getHost(),
       '@account' => $this->currentUser->getDisplayName(),
-    ]));
+    ];
+    // The machine names itself; the page repeats that claim, never vouches.
+    $machine = $device_code->getMachineLabel();
+    $form['consent'] = $this->text($machine === NULL
+      ? $this->t('@client wants to sign in to @site (@host) as @account.', $args)
+      : $this->t('@client on @machine wants to sign in to @site (@host) as @account.', $args + ['@machine' => $machine]));
     $memberships = $this->membershipBlocks();
     $form['consent_access'] = $this->text($memberships
       ? $this->t('If you confirm, the device can do everything you can do on @site, in your workspaces and teams, with your roles there.', ['@site' => $site])

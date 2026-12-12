@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_oauth_device\Kernel;
 
+use Drupal\Core\KeyValueStore\KeyValueStoreExpirableInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\consumers\Entity\Consumer;
 use Drupal\simple_oauth\Entities\ClientEntity;
@@ -112,6 +113,38 @@ class DeviceCodeRepositoryTest extends KernelTestBase {
     $this->assertSame('7', $reloaded->getUserIdentifier());
     $this->assertTrue($reloaded->getUserApproved());
     $this->assertSame(1700000000, $reloaded->getLastPolledAt()->getTimestamp());
+  }
+
+  /**
+   * A machine label stamped by user code survives later persists.
+   */
+  public function testMachineLabelIsStampedAndKept(): void {
+    $code = $this->repository->getNewDeviceCode();
+    $code->setIdentifier('DEVICECODE6');
+    $code->setUserCode('LABELLED');
+    $code->setClient($this->client);
+    $code->setInterval(5);
+    $code->setVerificationUri('https://example.com/oauth/device');
+    $code->setExpiryDateTime(new \DateTimeImmutable('+10 minutes'));
+    $this->repository->persistDeviceCode($code);
+    // A code issued before labels existed has no such key in its state.
+    $store = $this->container->get('keyvalue.expirable')->get('bb_oauth_device_code');
+    $this->assertInstanceOf(KeyValueStoreExpirableInterface::class, $store);
+    $state = $store->get('code:DEVICECODE6');
+    unset($state['machine_label']);
+    $store->setWithExpire('code:DEVICECODE6', $state, 600);
+    $this->assertNull($this->repository->getDeviceCodeEntityByUserCode('LABELLED')->getMachineLabel());
+
+    $this->repository->setMachineLabel('LABELLED', 'cw-framework');
+
+    $stamped = $this->repository->getDeviceCodeEntityByUserCode('LABELLED');
+    $this->assertSame('cw-framework', $stamped->getMachineLabel());
+    $this->assertSame($code->getExpiryDateTime()->getTimestamp(), $stamped->getExpiryDateTime()->getTimestamp());
+
+    // League persists the hydrated entity again on every poll and decision.
+    $stamped->setUserIdentifier('7');
+    $this->repository->persistDeviceCode($stamped);
+    $this->assertSame('cw-framework', $this->repository->getDeviceCodeEntityByDeviceCode('DEVICECODE6')->getMachineLabel());
   }
 
   /**

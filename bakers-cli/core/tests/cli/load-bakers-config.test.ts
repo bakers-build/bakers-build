@@ -410,6 +410,48 @@ export const mkComposite = () => ([{ id: 'child-a' }, { id: 'child-b' }]);\n`,
     });
   });
 
+  it('a device-code connection sends the machine label with its device request', async () => {
+    const home = join(tmp, 'home');
+    mkdirSync(join(home, '.bakers'), { recursive: true });
+    writeFileSync(
+      join(home, '.bakers', 'machine.config.js'),
+      `export default { machine_id: '0b6f3c1e-9a2d-4e57-8c41-2f7d9e5a1b30', label: 'lab-box' };\n`,
+    );
+    writeFileSync(
+      join(bakersDir(), 'connection.config.js'),
+      `export default { site: { base_url: 'https://x.test' }, plugins: [
+        { plugin: '@dropsh/plugin-oauth2', export: 'oauth2Plugin', with: {
+          id: 'bakers', default: true, type: "oauth2_device_code", scope: 'bb:session',
+          client_id: "bakers-cli", device_authorization_url: "https://x.test/oauth/device_authorization",
+          token_url: "https://x.test/oauth/token" } },
+      ] };\n`,
+    );
+    const cfg = await loadBbConnectionBootstrap(host, { cwd: tmp, home });
+    const sent: { url: string; body?: unknown }[] = [];
+    const login = cfg.plugins[0]?.authProvider?.login({
+      http: {
+        send: async (req: { url: string; body?: unknown }) => {
+          sent.push(req);
+          throw new Error('stop after the device request');
+        },
+      },
+      stdout: () => {},
+      now: () => 0,
+    } as never);
+    await expect(login).rejects.toThrow(
+      /Device authorization request rejected/,
+    );
+    expect(sent.map((req) => req.url)).toEqual([
+      'https://x.test/oauth/device_authorization',
+    ]);
+    const params = new URLSearchParams(String(sent[0]?.body));
+    expect(Object.fromEntries(params)).toEqual({
+      client_id: 'bakers-cli',
+      scope: 'bb:session',
+      machine_label: 'lab-box',
+    });
+  });
+
   it('throws when site.base_url is missing', async () => {
     const d = bakersDir();
     writeFileSync(
