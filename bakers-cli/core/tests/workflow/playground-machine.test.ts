@@ -79,6 +79,8 @@ it('gives the playground its own machine and home, nothing taken from the host m
     expect(env.filter((line) => line.startsWith('BAKERS_'))).toEqual([
       `BAKERS_HOME=${home}`,
     ]);
+    // runtime-sbx keeps its sandbox prefix and secret record under the cache, not BAKERS_HOME.
+    expect(env).toContain(`XDG_CACHE_HOME=${join(home, 'cache')}`);
     expect(readFileSync(hostMachine, 'utf8')).toBe(original);
 
     // A second call, and a child conductor inheriting this home, keep the same machine.

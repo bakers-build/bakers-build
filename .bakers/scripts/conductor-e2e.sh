@@ -24,7 +24,8 @@ export BAKERS_HOME="$playground_home"
 playground() {
   local drop=()
   while IFS= read -r name; do [ "$name" = BAKERS_HOME ] || drop+=(-u "$name"); done < <(compgen -e | grep '^BAKERS_' || true)
-  env "${drop[@]}" "$@"
+  # runtime-sbx keeps sandbox prefix, state and its secret record under XDG_CACHE_HOME, not BAKERS_HOME.
+  env "${drop[@]}" XDG_CACHE_HOME="$playground_home/cache" "$@"
 }
 mkdir -p "$playground_home"
 # Written once, so the machine id stays stable; edit it to give playground runs a runtime or more agents.

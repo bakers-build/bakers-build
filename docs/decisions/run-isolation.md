@@ -321,7 +321,9 @@ runner on the host. By maintainer decision it stays, as the one documented excep
 host runs only protected code". The exception includes its teardown in `after_done`, which stops
 a playground with the run's CLI. The playground is a machine of its own: its home
 `workspaces/.bakers-playground-home` holds its own machine id and config, and the run's `BAKERS_*`
-environment is dropped, so it never reaches the host's `~/.bakers` or the host's runners.
+environment is dropped, so it never reaches the host's `~/.bakers` or the host's runners. Its
+`XDG_CACHE_HOME` lies in that home too: runtime-sbx keys its sandbox prefix, state and sbx secret
+record by the cache, and a shared record let a playground remove the host's sbx secrets.
 
 ### Residual risks
 
