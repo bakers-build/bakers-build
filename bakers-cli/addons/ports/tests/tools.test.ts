@@ -502,7 +502,12 @@ describe('exposure lifecycle', () => {
       );
       expect(verdict.rule?.discovered).toBe('https://127.0.0.1:443');
       setRecords([exposedRecord(wt, 'web', 'https://127.0.0.1:443')]);
-      return { ok: true, removedRecords: 0, refreshedRecords: 1, message: 'refreshed' };
+      return {
+        ok: true,
+        removedRecords: 0,
+        refreshedRecords: 1,
+        message: 'refreshed',
+      };
     };
     await tools.ports_reap!({ ...request({}), ...h });
     expect(h.unexposed).toEqual([

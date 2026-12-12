@@ -25,7 +25,9 @@ const exec: SbxDeps['exec'] = async (file, args) => {
   }
   if (flag === '--unpublish') {
     published.delete(port);
-    return { stdout: `Unpublish requested for all host ports -> ${port}/tcp4\n` };
+    return {
+      stdout: `Unpublish requested for all host ports -> ${port}/tcp4\n`,
+    };
   }
   const rows = [...published].map(([inside, host]) => ({
     host_ip: '127.0.0.1',

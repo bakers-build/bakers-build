@@ -85,7 +85,11 @@ describe('exposePortWith for a worktree a runtime wraps', () => {
   });
 
   it('keeps the discovered target of a worktree on the host', async () => {
-    const expose = exposePortWith([failing], () => {}, async () => false);
+    const expose = exposePortWith(
+      [failing],
+      () => {},
+      async () => false,
+    );
     expect(await expose(ctx)).toBeUndefined();
   });
 

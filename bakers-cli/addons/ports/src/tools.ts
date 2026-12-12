@@ -165,7 +165,13 @@ async function upExposed(
   const end = () =>
     unexposed(
       deps,
-      [{ worktree: ctx.worktree, key: rule.key, discovered: target.discovered }],
+      [
+        {
+          worktree: ctx.worktree,
+          key: rule.key,
+          discovered: target.discovered,
+        },
+      ],
       hooks,
       signal,
     );
