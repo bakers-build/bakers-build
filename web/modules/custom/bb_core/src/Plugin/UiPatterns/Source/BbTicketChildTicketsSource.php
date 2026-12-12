@@ -61,44 +61,113 @@ final class BbTicketChildTicketsSource extends SourcePluginBase implements Conta
     }
     $cache = CacheableMetadata::createFromRenderArray($build)->addCacheableDependency($ticket);
     $ship = mb_strtolower((string) $ticket->get('ticket_type')->entity?->label()) === 'ship';
+    $children = $this->viewableChildren($ticket, $ship ? 'referenced_tickets' : 'sub_tickets', $cache);
+    if ($children !== []) {
+      $build += $ship ? $this->deploymentZone($children) : $this->subTicketsZone($ticket, $children);
+    }
+    $cache->applyTo($build);
+    return $build;
+  }
+
+  /**
+   * The tickets of a reference field the reader may view.
+   *
+   * @return list<\Drupal\bb_core\Entity\BbTicketInterface>
+   *   The viewable tickets, in field order.
+   */
+  private function viewableChildren(BbTicketInterface $ticket, string $field, CacheableMetadata $cache): array {
     $children = [];
-    foreach ($ticket->get($ship ? 'referenced_tickets' : 'sub_tickets')->referencedEntities() as $child) {
+    foreach ($ticket->get($field)->referencedEntities() as $child) {
       $access = $child->access('view', NULL, TRUE);
       $cache->addCacheableDependency($access);
       if ($access->isAllowed() && $child instanceof BbTicketInterface) {
         $children[] = $child;
       }
     }
-    if ($children !== []) {
-      $ids = array_map(static fn(BbTicketInterface $child): int => (int) $child->id(), $children);
-      $progress = $ship
-        ? $this->t('@done of @total deployed', [
-          '@done' => count($this->deployments->deployedAmong($ids)),
-          '@total' => count($ids),
-        ])
-        : $this->t('@done of @total done', [
-          '@done' => count(array_filter($children, static fn(BbTicketInterface $child): bool => $child->getState()->getId() === 'done')),
-          '@total' => count($ids),
-        ]);
-      $list = $ship ? $this->inspectorRows->ticketChips($children) : [
-        '#type' => 'view',
-        '#name' => 'ticket_relations',
-        '#display_id' => 'child_tickets',
-        '#arguments' => [implode('+', $ids)],
-      ];
-      $build += [
-        '#type' => 'component',
-        '#component' => 'bb_theme:zone',
-        '#props' => ['inset' => 'none', 'gap' => 'sm', 'columns' => 1],
-        '#slots' => [
-          'heading' => ['#plain_text' => $ship ? (string) $this->t('Tickets in this deployment') : (string) $this->t('Sub-tickets')],
-          'actions' => ['#plain_text' => (string) $progress],
-          'content' => $ship ? [$list] : [$list, BbSubTicketsLink::link($ticket)],
-        ],
-      ];
-    }
-    $cache->applyTo($build);
-    return $build;
+    return $children;
+  }
+
+  /**
+   * A deployment's tickets as chips, with how many shipped.
+   *
+   * @param list<\Drupal\bb_core\Entity\BbTicketInterface> $children
+   *   The viewable carried tickets.
+   *
+   * @return array<string, mixed>
+   *   The zone render array.
+   */
+  private function deploymentZone(array $children): array {
+    $ids = self::ids($children);
+    $progress = $this->t('@done of @total deployed', [
+      '@done' => count($this->deployments->deployedAmong($ids)),
+      '@total' => count($ids),
+    ]);
+    return self::zone((string) $this->t('Tickets in this deployment'), (string) $progress, [$this->inspectorRows->ticketChips($children)]);
+  }
+
+  /**
+   * The sub-tickets as the list's table, with how many are done.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The parent ticket.
+   * @param list<\Drupal\bb_core\Entity\BbTicketInterface> $children
+   *   The viewable sub-tickets.
+   *
+   * @return array<string, mixed>
+   *   The zone render array.
+   */
+  private function subTicketsZone(BbTicketInterface $ticket, array $children): array {
+    $ids = self::ids($children);
+    $progress = $this->t('@done of @total done', [
+      '@done' => count(array_filter($children, static fn(BbTicketInterface $child): bool => $child->getState()->getId() === 'done')),
+      '@total' => count($ids),
+    ]);
+    $table = [
+      '#type' => 'view',
+      '#name' => 'ticket_relations',
+      '#display_id' => 'child_tickets',
+      '#arguments' => [implode('+', $ids)],
+    ];
+    return self::zone((string) $this->t('Sub-tickets'), (string) $progress, [$table, BbSubTicketsLink::link($ticket)]);
+  }
+
+  /**
+   * The ids of tickets.
+   *
+   * @param list<\Drupal\bb_core\Entity\BbTicketInterface> $tickets
+   *   The tickets.
+   *
+   * @return list<int>
+   *   Their ids.
+   */
+  private static function ids(array $tickets): array {
+    return array_map(static fn(BbTicketInterface $ticket): int => (int) $ticket->id(), $tickets);
+  }
+
+  /**
+   * A zone with a heading, a progress text and content.
+   *
+   * @param string $heading
+   *   The heading.
+   * @param string $progress
+   *   The progress text beside it.
+   * @param list<array<string, mixed>> $content
+   *   The content render arrays.
+   *
+   * @return array<string, mixed>
+   *   The zone render array.
+   */
+  private static function zone(string $heading, string $progress, array $content): array {
+    return [
+      '#type' => 'component',
+      '#component' => 'bb_theme:zone',
+      '#props' => ['inset' => 'none', 'gap' => 'sm', 'columns' => 1],
+      '#slots' => [
+        'heading' => ['#plain_text' => $heading],
+        'actions' => ['#plain_text' => $progress],
+        'content' => $content,
+      ],
+    ];
   }
 
 }
