@@ -34,12 +34,20 @@ export function latestFamilyModels(
   return result;
 }
 
-/** Stdout of `codex debug models`; throws with the cause when it cannot run. */
+/** Stdout of `codex debug models`; throws a one-line cause when it cannot run (it ends up in alias descriptions). */
 export async function readCodexModels(): Promise<string> {
-  // The list is about 1 MB, right at execFile's default maxBuffer.
-  const { stdout } = await promisify(execFile)('codex', ['debug', 'models'], {
-    timeout: 10_000,
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  return stdout;
+  try {
+    // The list is about 1 MB and can outgrow execFile's 1 MiB default maxBuffer.
+    const { stdout } = await promisify(execFile)('codex', ['debug', 'models'], {
+      timeout: 10_000,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return stdout;
+  } catch (error) {
+    const e = error as NodeJS.ErrnoException & { killed?: boolean };
+    if (e.killed) throw new Error('codex debug models timed out after 10 s');
+    if (typeof e.code === 'number')
+      throw new Error(`codex debug models exited with ${e.code}`);
+    throw new Error(String(e.message).split('\n')[0]);
+  }
 }

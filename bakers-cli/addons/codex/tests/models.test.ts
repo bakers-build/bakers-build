@@ -66,6 +66,19 @@ describe('readCodexModels', () => {
     vi.stubEnv('PATH', `${dir}:${process.env.PATH}`);
     expect((await readCodexModels()).length).toBe(2 * 1024 * 1024);
   });
+  it('reports a failing codex in one line', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'codex-models-'));
+    const bin = join(dir, 'codex');
+    await writeFile(
+      bin,
+      `#!/bin/sh\necho 'line one' >&2\necho 'line two' >&2\nexit 3\n`,
+    );
+    await chmod(bin, 0o755);
+    vi.stubEnv('PATH', `${dir}:${process.env.PATH}`);
+    await expect(readCodexModels()).rejects.toThrow(
+      /^codex debug models exited with 3$/,
+    );
+  });
   it('fails with the cause when codex is missing', async () => {
     dir = await mkdtemp(join(tmpdir(), 'codex-models-'));
     vi.stubEnv('PATH', dir);
