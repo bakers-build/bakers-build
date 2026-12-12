@@ -5,6 +5,7 @@ import {
   type SectionLine,
   styledOf,
 } from '../../../../Component/section-list/index.js';
+import { ticketLinkStrip } from '../../../../lib/ticket-links.js';
 import type { TicketDetailDocument } from '../../../../types.js';
 import { listTableRows } from '../../../collection.js';
 import { TICKET_RUN_TABLE, ticketRunRows } from '../../../run/Data/runs.js';
@@ -243,6 +244,16 @@ const propertyItems = (
   );
 };
 
+/** The Links group: one line per strip link, its group named on the first. */
+const linkItems = (document: TicketDetailDocument): TicketProperty[] =>
+  ticketLinkStrip(document).flatMap((group) =>
+    group.links.map((link, at) => ({
+      key: at === 0 ? group.label : '',
+      value: link.title,
+      href: link.href,
+    })),
+  );
+
 /** The Code group: branch, base branch, environments. */
 const codeItems = (byHeading: Map<string, Section>): TicketProperty[] => {
   const branch = sectionValues(byHeading.get('Branch'));
@@ -325,16 +336,17 @@ const sidebarModel = (
   const groups: Record<InspectorGroup, () => TicketProperty[]> = {
     Reviews: () => reviewItems(byHeading, items, nowSeconds),
     Properties: () => propertyItems(byHeading, document),
+    Links: () => linkItems(document),
     Code: () => codeItems(byHeading),
     Status: () => statusItems(byHeading, document, labels),
   };
   // The inspector's add-on slots are drawn by the view, not modelled here.
   const isGroup = (title: string): title is InspectorGroup => title in groups;
   return {
-    groups: TICKET_INSPECTOR.filter(isGroup).map((title) => ({
-      title,
-      items: groups[title](),
-    })),
+    groups: TICKET_INSPECTOR.filter(isGroup)
+      .map((title) => ({ title, items: groups[title]() }))
+      // A ticket without links has no Links group.
+      .filter((group) => group.title !== 'Links' || group.items.length > 0),
   };
 };
 
@@ -365,7 +377,7 @@ const childZone = (
   ).length;
   return {
     heading: ship
-      ? 'Tickets in this deployment'
+      ? 'Tickets in this shipment'
       : `Sub-tickets · ${done} of ${children.length} done`,
     entries: children.map((child) => {
       const title = [

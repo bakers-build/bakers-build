@@ -2,7 +2,6 @@ import {
   flattenSections,
   type Section,
 } from '../../../Component/section-list/index.js';
-import { ticketLinkStrip } from '../../../lib/ticket-links.js';
 import type { RouteMetadata } from '../../../Routing/route.js';
 import type { ScreenContext } from '../../../Screen/screen.js';
 import type { TicketDetailDocument } from '../../../types.js';
@@ -62,20 +61,7 @@ export class TicketDetailScreen extends TicketContentScreen {
   ): string[] {
     const nowSeconds = context.nowSeconds?.() ?? Math.floor(Date.now() / 1000);
     const model = ticketContentModel(document, this.labels, nowSeconds);
-    // The link strip, the canvas zones in order, then the Details groups: the page as placed.
-    const strip = ticketLinkStrip(document);
-    const links: Section[] =
-      strip.length === 0
-        ? []
-        : [
-            {
-              heading: 'Links',
-              lines: strip.flatMap((group) => [
-                group.label,
-                ...group.links.map((link) => `* ${link.title}`),
-              ]),
-            },
-          ];
+    // The canvas zones in order, then the Details groups: the page as placed.
     const zones: Section[] = model.zones.flatMap((zone) =>
       zone.heading !== undefined
         ? [
@@ -94,13 +80,17 @@ export class TicketDetailScreen extends TicketContentScreen {
     );
     const details: Section[] = model.sidebar.groups.map((group) => ({
       heading: group.title,
-      lines: group.items.map((item) => `${item.key}: ${item.value}`),
+      // Links: each group's name on a line of its own, then one `* <title>` per link.
+      lines: group.items.flatMap((item) =>
+        group.title === 'Links'
+          ? [...(item.key === '' ? [] : [item.key]), `* ${item.value}`]
+          : [`${item.key}: ${item.value}`],
+      ),
     }));
     return flattenSections([
       ...detailSections(document, this.labels, nowSeconds).filter(
         (section) => section.heading === 'State',
       ),
-      ...links,
       ...zones,
       ...details,
     ]).lines;

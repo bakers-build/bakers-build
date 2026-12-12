@@ -1,7 +1,7 @@
 import { pipeReport } from '../pipe-report.js';
 // Whole-ticket pipe fixtures exercise the kernel composer. The ticket page
-// prints as the web places it: State, the Links strip, the canvas zones in order
-// (Description, Sub-tickets, Runs, Documents), then the Details groups;
+// prints as the web places it: State, the canvas zones in order
+// (Description, Sub-tickets, Runs, Documents), then the Details groups with Links below Properties;
 // the Runs tab adds its own block. Body rows are unchanged by that move.
 // Compact views and individual addon reports remain single-screen checks.
 
@@ -215,10 +215,6 @@ const MARKDOWN = [
   'State',
   '—',
   '',
-  'Links',
-  'Context',
-  '* *starred*',
-  '',
   'Description',
   'Goal',
   'A bold word and an em one.',
@@ -258,6 +254,10 @@ const MARKDOWN = [
   'parent: none',
   'blocked by: none',
   'origin: none',
+  '',
+  'Links',
+  'Context',
+  '* *starred*',
   '',
   'Code',
   'branch: feat/a_b_c',
@@ -407,11 +407,6 @@ const RICH = [
   'State',
   '—',
   '',
-  'Links',
-  'Context',
-  '* MR',
-  '* example.test',
-  '',
   'Description',
   'Context',
   '',
@@ -455,6 +450,11 @@ const RICH = [
   'parent: BB-322 · Evaluate the renderer',
   'blocked by: none',
   'origin: none',
+  '',
+  'Links',
+  'Context',
+  '* MR',
+  '* example.test',
   '',
   'Code',
   'branch: feat/bb-340',

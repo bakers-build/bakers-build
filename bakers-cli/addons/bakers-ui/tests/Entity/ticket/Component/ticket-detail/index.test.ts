@@ -1,4 +1,3 @@
-import type { VNode } from '@opentui/core';
 import { expect, it } from 'vitest';
 import {
   markdownLines,
@@ -2828,52 +2827,20 @@ it('BB-381 D2: Overview selectable is 2 / 3 / 4; entry 0 stays Latest summary', 
   ]);
 });
 
-// BAKERS-527 — the web's link strip under the title: Code, then Context with
-// the origin last; each entry an OSC 8 link, at most three per group.
-it('draws the link strip as one header row of OSC 8 links', () => {
+// BAKERS-527 — the links left the header box for the Details card's Links
+// group; the header keeps title and meta only.
+it('draws no link strip in the header', () => {
   const doc: TicketDetailDocument = {
     data: {
       type: 'bb_ticket--bb_ticket',
       id: 't',
       attributes: {
         origin: 'https://acme.slack.com/archives/C1/p1',
-        links: [
-          { title: 'MR', uri: 'https://github.com/o/r/pull/1' },
-          { title: 'B1', uri: 'https://github.com/o/r/tree/a' },
-          { title: 'B2', uri: 'https://github.com/o/r/tree/b' },
-          { title: 'B3', uri: 'https://github.com/o/r/tree/c' },
-          { title: 'B4', uri: 'https://github.com/o/r/tree/d' },
-          { title: 'Spec', uri: 'https://example.com/spec' },
-          { title: 'Report', uri: 'https://x.test/playwright-report/i.html' },
-        ],
+        links: [{ title: 'MR', uri: 'https://github.com/o/r/pull/1' }],
       },
     },
   };
   const header = ticketHeaderTree(doc, 'BB-1', 'T', []);
-  const strip = nodeById(header, 'ticket-detail-header-links');
-  expect(renderTree(strip as VNode).join('')).toBe(
-    'Code  MR · B1 · B2 +2  │  Context  Spec · Origin',
-  );
-  const chunks = (
-    (strip as VNode).props as {
-      content: { chunks: { text: string; link?: { url: string } }[] };
-    }
-  ).content.chunks;
-  expect(chunks.find((chunk) => chunk.text === 'Origin')?.link?.url).toBe(
-    'https://acme.slack.com/archives/C1/p1',
-  );
-  expect(chunks.find((chunk) => chunk.text === 'MR')?.link?.url).toBe(
-    'https://github.com/o/r/pull/1',
-  );
-  expect(
-    nodeById(
-      ticketHeaderTree(
-        { data: { type: 'bb_ticket--bb_ticket', id: 't' } },
-        'BB-1',
-        'T',
-        [],
-      ),
-      'ticket-detail-header-links',
-    ),
-  ).toBeUndefined();
+  expect(nodeById(header, 'ticket-detail-header-links')).toBeUndefined();
+  expect(renderTree(header).join('\n')).not.toContain('MR');
 });

@@ -627,11 +627,11 @@ describe('resize while scrolled', () => {
   );
 });
 
-// The links live in the header's link strip (BAKERS-527); the strip survives
-// a resize across the 100-column breakpoint.
-describe('the link strip across the breakpoint', () => {
+// The links live in the Details card's Links group (BAKERS-527); the group
+// survives a resize across the 100-column breakpoint.
+describe('the Links group across the breakpoint', () => {
   it(
-    'shows the PR in the header at 160 and keeps the node through 80',
+    'shows the PR under Links at 160 and keeps the node through 80',
     async () => {
       const document = ticketDocument({
         identifier: 'BAKERS-332',
@@ -643,11 +643,11 @@ describe('the link strip across the breakpoint', () => {
         links: [{ title: 'PR', uri: 'https://github.com/o/r/pull/229' }],
       });
       const tui = await bootDocument(document, 160, 60);
-      const links = 'ticket-detail-header-links';
+      const links = 'ticket-content-overview-sidebar-links';
       try {
-        expect(tui.frame()).toContain('Code  PR');
+        expect(tui.frame()).toMatch(/Code\s+PR/);
         const node = tui.renderer.root.findDescendantById(links);
-        expect(node, 'link strip is mounted').toBeDefined();
+        expect(node, 'Links group is mounted').toBeDefined();
         for (const columns of [80, 160]) {
           tui.resize(columns, 60);
           await settle();

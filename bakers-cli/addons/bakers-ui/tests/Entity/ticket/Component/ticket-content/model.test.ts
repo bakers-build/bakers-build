@@ -310,6 +310,41 @@ describe('the sidebar follows the web inspector', () => {
     ]);
   });
 
+  // BAKERS-527 — the ticket links leave the header: a Links group below
+  // Properties, one line per link by its title, Code then Context.
+  it('puts the links in a Links group below Properties, one line each', () => {
+    const doc = document({
+      origin: 'https://acme.slack.com/archives/C1/p1',
+      links: [
+        { title: 'MR', uri: 'https://github.com/o/r/pull/1' },
+        { title: 'B1', uri: 'https://github.com/o/r/tree/a' },
+        { title: 'B2', uri: 'https://github.com/o/r/tree/b' },
+        { title: 'B3', uri: 'https://github.com/o/r/tree/c' },
+        { title: 'B4', uri: 'https://github.com/o/r/tree/d' },
+        { title: 'Spec', uri: 'https://example.com/spec' },
+        { title: 'Report', uri: 'https://x.test/playwright-report/i.html' },
+      ],
+    });
+    expect(model(doc).sidebar.groups.map((item) => item.title)).toEqual([
+      'Reviews',
+      'Properties',
+      'Links',
+      'Code',
+      'Status',
+    ]);
+    expect(
+      group(doc, 'Links').map((item) => [item.key, item.value, item.href]),
+    ).toEqual([
+      ['Code', 'MR', 'https://github.com/o/r/pull/1'],
+      ['', 'B1', 'https://github.com/o/r/tree/a'],
+      ['', 'B2', 'https://github.com/o/r/tree/b'],
+      ['', 'B3', 'https://github.com/o/r/tree/c'],
+      ['', 'B4', 'https://github.com/o/r/tree/d'],
+      ['Context', 'Spec', 'https://example.com/spec'],
+      ['', 'Origin', 'https://acme.slack.com/archives/C1/p1'],
+    ]);
+  });
+
   it('lists the properties in the web property form order', () => {
     expect(group(document(), 'Properties').map((item) => item.key)).toEqual([
       'assignee',
@@ -549,7 +584,7 @@ describe('the Sub-tickets zone follows the web child row', () => {
     const subTickets = model(doc).zones.find(
       (item) => item.title === 'Sub-tickets',
     );
-    expect(subTickets?.heading).toBe('Tickets in this deployment');
+    expect(subTickets?.heading).toBe('Tickets in this shipment');
     expect(subTickets?.entries.map((entry) => entry.ticketId)).toEqual(['a']);
   });
 

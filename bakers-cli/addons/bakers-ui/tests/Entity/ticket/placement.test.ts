@@ -132,9 +132,15 @@ describe('drift detection', () => {
     ).toEqual(['canvas:time']);
   });
 
-  it('refuses TUI-only items between the web items', () => {
+  it('refuses unnamed TUI-only items between the web items', () => {
+    expect(
+      placementDrift({ r: ['A', 'B'] }, { r: ['A', 'X', 'B'] }, []),
+    ).toEqual(['r:x', 'r:interleaved']);
+  });
+
+  it('lets a named TUI-only item sit between the web items', () => {
     expect(
       placementDrift({ r: ['A', 'B'] }, { r: ['A', 'X', 'B'] }, ['r:x']),
-    ).toEqual(['r:interleaved']);
+    ).toEqual([]);
   });
 });
