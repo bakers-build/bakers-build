@@ -563,6 +563,8 @@ async function loadRuntimeCatalog(
   bases: string[],
   /** An entry's `with` with the runtime slot keys it reads. */
   slotWith: (use: string, own: unknown) => unknown,
+  /** Receives each entry's hooks, e.g. runtime-sbx's `expose_port`. */
+  hooks: unknown[] = [],
 ): Promise<SlotCatalog<RuntimePlugin>> {
   const entries: Record<string, RuntimePlugin> = { system: hostRuntime };
   if (preset) entries[preset.id] = preset;
@@ -572,7 +574,7 @@ async function loadRuntimeCatalog(
         "runtime catalog: alias 'system' is reserved for the built-in host runtime",
       );
     const options = slotWith(entry.use, entry.with);
-    const found = narrowConductorContributions(
+    const contributed = narrowConductorContributions(
       await discoverAddons(
         [
           {
@@ -582,9 +584,11 @@ async function loadRuntimeCatalog(
         ],
         'conductor',
         bases,
-        { only: ['runtimes'] },
+        { only: ['runtimes', 'hooks'] },
       ),
-    ).runtimes.at(-1);
+    );
+    hooks.push(...contributed.hooks);
+    const found = contributed.runtimes.at(-1);
     if (found?.kind !== 'runtime')
       throw new Error(
         `runtime.catalog[${index}] '${entry.use}' contributes no runtime`,
@@ -820,12 +824,14 @@ async function loadEngineConfig(
     | { read_only?: string[]; enabled?: string[]; default?: string }
     | undefined;
   const readOnly = projectRuntime?.read_only;
+  const catalogHooks: unknown[] = [];
   const runtimes = await loadRuntimeCatalog(
     wired.runtime,
     machineCtx.runtime,
     projectRuntime,
     machineBases,
     (use, own) => slotKeyOptions.with('runtime', use, machineBases, own),
+    catalogHooks,
   ).catch((error: Error) => {
     throw new Error(`${configPath}: ${error.message}`);
   });
@@ -837,7 +843,10 @@ async function loadEngineConfig(
       throw new Error(`${configPath}: ${(error as Error).message}`);
     }
   }
-  const hookListeners = validateHookListeners(discovered.hooks);
+  const hookListeners = validateHookListeners([
+    ...discovered.hooks,
+    ...catalogHooks,
+  ]);
   // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
   // Tools load first so inbox bindings can be checked against them.
   const runtimeIsolation = new Map<string, boolean>();

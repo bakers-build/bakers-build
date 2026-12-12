@@ -2450,6 +2450,18 @@ describe('slot catalogs for runtime, executor and workspace', () => {
     expect(cfg.allow_unsandboxed).toBe(true);
   });
 
+  it("registers a catalog runtime's hooks, so a sandbox runtime exposes its ports", async () => {
+    const dir = writeMachine(
+      `runtime: { catalog: [{ alias: 'box', use: './box.js' }] },`,
+    );
+    writeFileSync(
+      join(dir, 'box.js'),
+      `${runtimeModule('box', true)}\nexport const hooks = acc => [...acc, { id: 'box-ports', expose_port: async () => ({ service: 'http://127.0.0.1:9' }) }];`,
+    );
+    const cfg = await load();
+    expect(cfg.hookListeners?.map((hook) => hook.id)).toContain('box-ports');
+  });
+
   it('refuses a machine runtime select that is not a function', async () => {
     writeMachine(`runtime: { select: 'box' },`);
     await expect(load()).rejects.toThrow(/runtime\.select.*function/);
