@@ -11,7 +11,6 @@ use Drupal\bb_activity\Activity\ActivityKindBase;
 use Drupal\bb_activity\Activity\FeedMessage;
 use Drupal\bb_activity\Attribute\BbActivityKind;
 use Drupal\bb_activity\Entity\BbActivity;
-use Drupal\bb_core\Workflow\TypeWorkflows;
 
 /**
  * A ticket was created, with its workflow and first state.
@@ -40,15 +39,16 @@ final class Created extends ActivityKindBase {
   /**
    * {@inheritdoc}
    *
+   * "created in Qualification", or "created" when no state was recorded.
+   *
    * @SuppressWarnings("PHPMD.UnusedFormalParameter")
    */
   public function messages(BbActivity $activity, AccountInterface $reader, string $langcode): array {
-    $workflow = (string) ($activity->get('workflow')->value ?? '');
-    $about = implode(', ', array_filter([
-      TypeWorkflows::ticketWorkflowOptions()[$workflow] ?? (string) preg_replace('/^bb_/', '', $workflow),
-      $this->stateLabel($activity, 'new_state'),
-    ]));
-    return [new FeedMessage('created', 'created' . ($about !== '' ? ' (' . $about . ')' : ''))];
+    $state = $this->stateLabel($activity, 'new_state');
+    $sentence = $state === ''
+      ? new TranslatableMarkup('created')
+      : new TranslatableMarkup('created in @state', ['@state' => $state]);
+    return [new FeedMessage('created', (string) $sentence)];
   }
 
 }

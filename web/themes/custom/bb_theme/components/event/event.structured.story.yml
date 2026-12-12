@@ -14,6 +14,6 @@ props:
     - cw-framework
     - 40 min
   links:
-    - title: Run
+    - title: "Run #24"
       url: '#run'
   detail: 'Error: ddev phpunit exited with status 2'
