@@ -645,7 +645,7 @@ describe('the Links group across the breakpoint', () => {
       const tui = await bootDocument(document, 160, 60);
       const links = 'ticket-content-overview-sidebar-links';
       try {
-        expect(tui.frame()).toMatch(/Code\s+PR/);
+        expect(tui.frame()).toMatch(/Code\s+:\s+PR/);
         const node = tui.renderer.root.findDescendantById(links);
         expect(node, 'Links group is mounted').toBeDefined();
         for (const columns of [80, 160]) {

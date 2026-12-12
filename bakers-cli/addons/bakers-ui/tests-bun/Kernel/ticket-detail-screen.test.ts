@@ -276,11 +276,11 @@ const drawnRows = (tui: BootedTui): string[] => {
 
 /**
  * First body index — chrome ends at the composed row count (incl. separator).
- * Three header rows: title, meta and the link strip of TICKET's MR link; a
+ * Two header rows: title and meta (TICKET's MR link sits under Links); a
  * linkless ticket's frame top then lands here and `bodyRows` skips no row.
  */
 const firstBodyIndex = (_rows: string[]): number =>
-  chromeRowCount(chromeShape(3, true));
+  chromeRowCount(chromeShape(2, true));
 
 /** The body content rows: inside region-body frame, above footer. */
 const bodyRows = (tui: BootedTui): string[] => {
@@ -519,7 +519,7 @@ describe('Overview — collapsed Description, header identity, no carets', () =>
 });
 
 describe('Overview — parent and links on the Details card', () => {
-  it('links sit in the header strip, not on the Details card; parent is a property', async () => {
+  it('links sit under Links on the Details card, not in the header; parent is a property', async () => {
     const tui = await boot(TICKET_ROUTE);
     await tui.press('\r');
     const chrome = drawnRows(tui).join('\n');
@@ -529,8 +529,11 @@ describe('Overview — parent and links on the Details card', () => {
     expect(chrome).not.toContain('Created by:');
     expect(bodyRows(tui).join('\n')).toMatch(/parent\s+:\s+BB-200/);
     const body = bodyRows(tui);
-    // BAKERS-527: the header's link strip carries the link; the body has none.
-    expect(chrome).toContain('Context  MR');
+    // The Links group below Properties carries the link, one line by its title;
+    // the header box above the bar has none.
+    expect(body.join('\n')).toMatch(/Links[\s\S]*Context\s+:\s+MR/);
+    const header = drawnRows(tui).slice(0, firstBodyIndex(drawnRows(tui)));
+    expect(header.join('\n')).not.toContain('MR');
     expect(body.some((row) => row.includes(' links'))).toBe(false);
     expect(body.join('\n')).not.toContain('Relations');
     expect(body.join('\n')).not.toContain('* MR');
@@ -788,7 +791,7 @@ describe('BB-255 AC-9 — the chrome geometry at the new header height', () => {
     // 5 to 6, one below where every OTHER level's bar sits. Derived from the shape
     // rather than written as `6`, so the next header row carries it along.
     expect(barRow, 'the bar row is the chrome’s').toBe(
-      chromeRowOf(chromeShape(3, true), TAB_BAR_ID),
+      chromeRowOf(chromeShape(2, true), TAB_BAR_ID),
     );
     // The SECOND off-by-one proof, and the sharper one: the tab bar occupies
     // exactly this row. Only the row the bar is DRAWN on carries a tab node —
@@ -826,7 +829,7 @@ describe('BB-255 AC-9 — the chrome geometry at the new header height', () => {
   it('the ticket screen’s body starts exactly after its own chrome', async () => {
     const tui = await boot(TICKET_ROUTE);
     const all = drawnRows(tui);
-    const chrome = chromeRowCount(chromeShape(3, true));
+    const chrome = chromeRowCount(chromeShape(2, true));
     expect(
       all[firstBodyIndex(all)],
       'the first body row is not empty',
