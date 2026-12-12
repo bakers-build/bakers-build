@@ -18,9 +18,7 @@ Add the package to `addons` in `~/.bakers/machine.config.js`; agent harnesses ma
 addons: ['@bakers-build/addon-codex'],
 ```
 
-Without a `model` it publishes `codex` (your locally configured Codex model) plus four named variants: `astra`, `sol`, `terra` and `luna`. With a `model` it publishes only `codex`.
-
-Each variant is a model family, not a version. When the conductor loads its configuration, it reads `codex debug models` once and gives each family its newest listed model that has no upgrade. To move to newer models, update the Codex CLI (`npm install -g @openai/codex@latest`) and restart the conductor; no bakers.build release is needed. If the list cannot be read, or a family has no current model, that variant runs your Codex default model, and `bakers agents` shows the reason in its description.
+Without a `model` it publishes `codex` (your Codex default) plus `astra`, `sol`, `terra`, `luna`: each family's newest model in `codex debug models`, else the default. A CLI update and runner restart bring new models. A `model` publishes only `codex`.
 
 ## Options
 

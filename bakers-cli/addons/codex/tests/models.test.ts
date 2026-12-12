@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { latestFamilyModels, readCodexModels } from '../src/models.js';
 
 const fixture = () =>
-  readFile(join(import.meta.dirname, 'fixtures/debug-models-0.177.3.json'), 'utf8');
+  readFile(
+    join(import.meta.dirname, 'fixtures/debug-models-0.177.3.json'),
+    'utf8',
+  );
 
 const list = (...models: object[]) => JSON.stringify({ models });
 
@@ -20,13 +23,23 @@ describe('latestFamilyModels', () => {
   });
   it('skips hidden and upgraded slugs', () => {
     const json = list(
-      { slug: 'gpt-5.6-sol', priority: 1, visibility: 'list', upgrade: { model: 'gpt-6-sol' } },
+      {
+        slug: 'gpt-5.6-sol',
+        priority: 1,
+        visibility: 'list',
+        upgrade: { model: 'gpt-6-sol' },
+      },
       { slug: 'gpt-7-sol', priority: 2, visibility: 'hide', upgrade: null },
     );
     expect(latestFamilyModels(json).sol).toBeUndefined();
   });
   it('leaves a missing family out', () => {
-    const json = list({ slug: 'gpt-6-sol', priority: 1, visibility: 'list', upgrade: null });
+    const json = list({
+      slug: 'gpt-6-sol',
+      priority: 1,
+      visibility: 'list',
+      upgrade: null,
+    });
     expect(latestFamilyModels(json)).toEqual({ sol: 'gpt-6-sol' });
   });
   it('rejects a changed format', () => {

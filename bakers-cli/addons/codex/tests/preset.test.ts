@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { codexAgents } from '../src/preset.js';
 
 const fixture = () =>
-  readFile(join(import.meta.dirname, 'fixtures/debug-models-0.177.3.json'), 'utf8');
+  readFile(
+    join(import.meta.dirname, 'fixtures/debug-models-0.177.3.json'),
+    'utf8',
+  );
 
 describe('codex catalog', () => {
   it('resolves each family to its newest slug', async () => {
@@ -36,7 +39,12 @@ describe('codex catalog', () => {
       Promise.reject(new Error('spawn codex ENOENT')),
     )([], undefined);
     const families = candidates.slice(1);
-    expect(families.map((c) => c.alias)).toEqual(['astra', 'sol', 'terra', 'luna']);
+    expect(families.map((c) => c.alias)).toEqual([
+      'astra',
+      'sol',
+      'terra',
+      'luna',
+    ]);
     for (const candidate of families) {
       expect(candidate.model).toBeUndefined();
       const agent = await candidate.agent.createAgent({} as never);
@@ -57,9 +65,9 @@ describe('codex catalog', () => {
   });
   it('keeps custom model options in the catalog', async () => {
     const read = vi.fn(fixture);
-    expect(await codexAgents(read)([], { model: 'custom-model' })).toMatchObject([
-      { alias: 'codex', model: 'custom-model' },
-    ]);
+    expect(
+      await codexAgents(read)([], { model: 'custom-model' }),
+    ).toMatchObject([{ alias: 'codex', model: 'custom-model' }]);
     expect(read).not.toHaveBeenCalled();
   });
 });

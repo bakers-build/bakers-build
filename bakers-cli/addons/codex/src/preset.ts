@@ -67,7 +67,9 @@ export function codexAgents(
           alias,
           description: description + note,
           ...(slug !== undefined ? { model: slug } : {}),
-          agent: codexAgent(slug !== undefined ? { ...opts, model: slug } : opts),
+          agent: codexAgent(
+            slug !== undefined ? { ...opts, model: slug } : opts,
+          ),
         };
       }),
     ];
