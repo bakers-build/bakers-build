@@ -22,7 +22,11 @@ import {
   saveRunClone,
   shellQuote,
 } from '@bakers-build/core';
-import { DDEV_PROXY_SCRIPT, ddevProxyArgs } from './ddev-proxy.js';
+import {
+  DDEV_PROXY_SCRIPT,
+  DDEV_ROUTER_BIND_SCRIPT,
+  ddevProxyArgs,
+} from './ddev-proxy.js';
 import { placeholderOf, syncSecrets } from './secrets.js';
 
 export interface SbxOptions {
@@ -116,11 +120,34 @@ const shortHash = (text: string) =>
 const within = (path: string, root: string) =>
   path === root || path.startsWith(root + sep);
 
+/** One sbx daemon can serve several conductors: names carry this conductor's scope. */
+export const sandboxPrefix = (cachePath: string) =>
+  `bb-${shortHash(resolve(cachePath))}-`;
+
+/** The sandbox recorded for `worktreePath` (its state file), if any. */
+export function sandboxFor(
+  cachePath: string,
+  worktreePath: string,
+): string | undefined {
+  const prefix = sandboxPrefix(cachePath);
+  if (!existsSync(cachePath)) return undefined;
+  for (const file of readdirSync(cachePath)) {
+    if (!file.startsWith(prefix) || !file.endsWith('.json')) continue;
+    try {
+      const state = JSON.parse(readFileSync(join(cachePath, file), 'utf8'));
+      if (state.worktreePath === worktreePath && typeof state.name === 'string')
+        return state.name;
+    } catch {
+      // A half-written record names no sandbox.
+    }
+  }
+  return undefined;
+}
+
 export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   const sbx = (args: string[], input?: string) =>
     deps.exec('sbx', args, input === undefined ? undefined : { input });
-  // One sbx daemon can serve several conductors: names carry this conductor's scope.
-  const prefix = `bb-${shortHash(resolve(deps.cachePath))}-`;
+  const prefix = sandboxPrefix(deps.cachePath);
   const stateFile = (name: string) => join(deps.cachePath, `${name}.json`);
   const ticketDir = (name: string) => join(deps.cachePath, name);
   const nameOf = (run: RuntimeRun) => {
@@ -415,6 +442,14 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         withNode.add(name);
       }
       await syncBranch(state, launch.workspacePath);
+      // `ports up` reaches DDEV through `sbx ports`; a sandbox without DDEV only gets an unused setting.
+      await sbx(['exec', name, 'sh', '-c', DDEV_ROUTER_BIND_SCRIPT]).catch(
+        (err: unknown) =>
+          deps.logger.warn(
+            { sandbox: name, err: String(err) },
+            `runtime-sbx: could not bind the DDEV router to all interfaces in sandbox ${name}; its tunnel links will not answer`,
+          ),
+      );
       // Only with secrets: forcing the proxy on DDEV could break hosts that work by direct egress.
       if (secretNames.length)
         await sbx([

@@ -60,11 +60,13 @@ select_workspace_branch "$TMP/playground" feat/bakers-6-test ''
 # Exercise the ticket lookup at its external command boundary.
 bakers() {
   [ "$1 $2 $3" = 'tools tool_api__bakers_ticket_search --data' ] || return 99
+  # The source ticket is read through the caller's normal home, never the playground's.
+  [ -z "${BAKERS_HOME+x}" ] || return 97
   [ "$(jq -c . "${4#@}")" = '{"branch_name":"feat/shop-27-cart"}' ] || return 98
   printf '%s\n' "$LOOKUP_JSON"
 }
 LOOKUP_JSON='{"tickets":[{"identifier":"SHOP-27","base_branch":"feat/shop-9-checkout","parent":"SHOP-9"}]}'
-[ "$(parent_branch_for feat/shop-27-cart)" = feat/shop-9-checkout ] || fail 'parent is not read from ticket metadata'
+[ "$(BAKERS_HOME=/playground-home parent_branch_for feat/shop-27-cart)" = feat/shop-9-checkout ] || fail 'parent is not read from ticket metadata through the caller home'
 LOOKUP_JSON='{"tickets":[{"identifier":"SHOP-27","base_branch":"develop","parent":null}]}'
 [ -z "$(parent_branch_for feat/shop-27-cart)" ] || fail 'root ticket invented a parent'
 # `bakers tools` prints [message, JSON text], as the installed CLI does.

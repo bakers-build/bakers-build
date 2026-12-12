@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
+import type { HookListener } from '@bakers-build/conductor/contract';
 import { expect, it } from 'vitest';
 import { preflight } from '../src/index.js';
-import { runtimes, scopes } from '../src/preset.js';
+import { hooks, runtimes, scopes } from '../src/preset.js';
 
 it('contributes an isolating runtime only at machine scope', () => {
   expect(scopes).toEqual(['machine']);
@@ -98,4 +99,11 @@ it('fails the check for a listed agent sandbox without node, naming it', () => {
       sbx: (args) => (args[0] === 'ls' ? 'bb-1-yf-6' : ''),
     }),
   ).toEqual({ ok: true });
+});
+
+it('contributes the port exposure listeners', () => {
+  const [listener] = hooks!([], {}) as HookListener[];
+  expect(listener?.id).toBe('runtime-sbx');
+  expect(listener?.expose_port).toBeTypeOf('function');
+  expect(listener?.unexpose_port).toBeTypeOf('function');
 });

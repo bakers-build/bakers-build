@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { ToolRequest } from '@bakers-build/conductor/contract';
 import { describe, expect, it } from 'vitest';
 import type { ClaimedService } from '../src/claims.js';
@@ -57,6 +60,10 @@ function fixture(
           hostname,
           url: `https://${hostname}`,
           service: rule.service,
+          ...(rule.hostHeader ? { hostHeader: rule.hostHeader } : {}),
+          ...(rule.insecureTls ? { insecureTls: rule.insecureTls } : {}),
+          ...(rule.discovered ? { discovered: rule.discovered } : {}),
+          ...(rule.direct ? { direct: rule.direct } : {}),
           ...(access ? { access } : {}),
           desired: 'present',
           applied: 'applied',
@@ -73,7 +80,15 @@ function fixture(
     branch: () => 'feat/bb-7-some-work',
     home: () => '/home/.bakers',
   };
-  return { tools: portsTools(deps), deps, calls };
+  return {
+    tools: portsTools(deps),
+    deps,
+    calls,
+    records: () => records,
+    setRecords: (next: TunnelDesiredRecord[]) => {
+      records = next;
+    },
+  };
 }
 
 function request(args: Record<string, unknown>, ticket?: string): ToolRequest {
@@ -178,6 +193,27 @@ describe('shareLinkService', () => {
     expect(calls).toContain('discover:/nonexistent/wt:BB-7');
   });
 
+  it('shares through the placed run and the exposed target, like ports_up', async () => {
+    const { deps, records } = fixture([service({ key: 'web' })]);
+    let placed: unknown;
+    const discover = deps.discover;
+    deps.discover = async (worktree, ticket, zone, run) => {
+      placed = run;
+      return discover(worktree, ticket, zone);
+    };
+    expect(
+      await shareLinkService(deps, link('https://127.0.0.1:443/user/1'), {
+        run: async () => ({ exitCode: 0, output: '' }),
+        exposePort: async () => ({ service: 'https://127.0.0.1:32770' }),
+      }),
+    ).toBe(true);
+    expect(placed).toBeTypeOf('function');
+    expect(records()[0]).toMatchObject({
+      service: 'https://127.0.0.1:32770',
+      discovered: 'https://127.0.0.1:443',
+    });
+  });
+
   it('matches by host header when the port differs', async () => {
     const { deps, calls } = fixture([
       service({
@@ -233,5 +269,360 @@ describe('shareLinkService', () => {
       ),
     ).rejects.toThrow('no transport');
     expect(calls).toEqual([]);
+  });
+});
+
+describe('placed discovery', () => {
+  const ran: string[] = [];
+  const placed =
+    (gone: string): NonNullable<ToolRequest['run']> =>
+    async (command, options = {}) => {
+      const at = options.worktreePath ?? '/nonexistent/wt';
+      if (at === gone) throw new Error(`runtime of ${at} unknown`);
+      ran.push(`${at}:${(options.args ?? []).slice(1).join(' ')}`);
+      return { exitCode: 0, output: '' };
+    };
+
+  it("discovers through the caller's placed run, bound to its worktree", async () => {
+    const { tools, deps } = fixture([service({ key: 'web' })]);
+    const seen: unknown[] = [];
+    const discover = deps.discover;
+    deps.discover = async (worktree, ticket, zone, run) => {
+      seen.push(run);
+      await run?.('true', { args: ['/x', 'docker', 'ps'] });
+      return discover(worktree, ticket, zone);
+    };
+    ran.length = 0;
+    await tools.ports_up!({
+      ...request({ service: 'web' }, 'BB-7'),
+      run: placed('/none'),
+    });
+    expect(seen.at(-1)).toBeTypeOf('function');
+    expect(ran).toContain('/nonexistent/wt:docker ps');
+  });
+
+  it('reap drops a record whose worktree can no longer be placed (sandbox gone), keeps the others', async () => {
+    const gone = mkdtempSync(join(tmpdir(), 'bb-gone-'));
+    const kept = mkdtempSync(join(tmpdir(), 'bb-kept-'));
+    const { tools, deps } = fixture([service({ key: 'web' })]);
+    const record = (worktree: string): TunnelDesiredRecord => ({
+      worktree,
+      ticket: 'BB-7',
+      key: 'web',
+      service: 'https://127.0.0.1:443',
+      desired: 'present',
+      applied: 'applied',
+    });
+    const verdicts: Array<[string, boolean]> = [];
+    deps.reap = async (_ctx, isLive) => {
+      for (const r of [record(gone), record(kept)])
+        verdicts.push([r.worktree, (await isLive(r)).live]);
+      return { ok: true, removedRecords: 0, message: 'reaped' };
+    };
+    await tools.ports_reap!({ ...request({}), run: placed(gone) });
+    expect(verdicts).toEqual([
+      [gone, false],
+      [kept, true],
+    ]);
+  });
+
+  it('bounds the reap liveness probe, so a hung runtime cannot stall reap for the provision timeout', async () => {
+    const wt = mkdtempSync(join(tmpdir(), 'bb-hung-'));
+    const { tools, deps } = fixture([service({ key: 'web' })]);
+    const probes: Array<number | undefined> = [];
+    deps.reap = async (_ctx, isLive) => {
+      await isLive({
+        worktree: wt,
+        ticket: 'BB-7',
+        key: 'web',
+        service: 'https://127.0.0.1:443',
+        desired: 'present',
+        applied: 'applied',
+      });
+      return { ok: true, removedRecords: 0, message: 'reaped' };
+    };
+    await tools.ports_reap!({
+      ...request({}),
+      run: async (command, options = {}) => {
+        if (command === 'true') probes.push(options.timeoutMs);
+        return { exitCode: 0, output: '' };
+      },
+    });
+    expect(probes).toEqual([30_000]);
+  });
+});
+
+describe('exposed services', () => {
+  const sandboxed = service({
+    key: 'web',
+    rules: [
+      {
+        key: 'web',
+        service: 'https://127.0.0.1:443',
+        hostHeader: 'site.ddev.site',
+        insecureTls: true,
+        direct: 'http://172.18.0.4:80',
+      },
+    ],
+  });
+  const hooks = () => {
+    const unexposed: unknown[] = [];
+    return {
+      unexposed,
+      exposePort: async (ctx: { service: string }) =>
+        ctx.service === 'https://127.0.0.1:443'
+          ? { service: 'https://127.0.0.1:32770' }
+          : undefined,
+      unexposePort: async (ctx: unknown) => {
+        unexposed.push(ctx);
+      },
+    };
+  };
+
+  it('tunnels the exposed target, keeps the discovered one and drops the container origin', async () => {
+    const { tools, records } = fixture([sandboxed]);
+    await tools.ports_up!({
+      ...request({ service: 'web' }, 'BB-7'),
+      ...hooks(),
+    });
+    expect(records()[0]).toMatchObject({
+      service: 'https://127.0.0.1:32770',
+      discovered: 'https://127.0.0.1:443',
+    });
+    expect(records()[0]).not.toHaveProperty('direct');
+  });
+
+  it('keeps the discovered rule unchanged without a listener', async () => {
+    const { tools, records } = fixture([sandboxed]);
+    await tools.ports_up!(request({ service: 'web' }, 'BB-7'));
+    expect(records()[0]).toMatchObject({
+      service: 'https://127.0.0.1:443',
+      direct: 'http://172.18.0.4:80',
+    });
+    expect(records()[0]).not.toHaveProperty('discovered');
+  });
+
+  it('an exposed record is not stale against its discovered rule', async () => {
+    const { tools } = fixture([sandboxed]);
+    await tools.ports_up!({
+      ...request({ service: 'web' }, 'BB-7'),
+      ...hooks(),
+    });
+    const [row] = JSON.parse((await tools.ports_status!(request({}))).text);
+    expect(row).not.toHaveProperty('stale');
+  });
+
+  it('ports_down ends the exposure of the services it took down', async () => {
+    const { tools } = fixture([sandboxed]);
+    const h = hooks();
+    await tools.ports_up!({ ...request({ service: 'web' }, 'BB-7'), ...h });
+    await tools.ports_down!({ ...request({ service: 'web' }), ...h });
+    expect(h.unexposed).toEqual([
+      expect.objectContaining({
+        worktreePath: '/nonexistent/wt',
+        key: 'web',
+        service: 'https://127.0.0.1:443',
+      }),
+    ]);
+  });
+
+  it('reap ends the exposure of a record it drops', async () => {
+    const gone = mkdtempSync(join(tmpdir(), 'bb-gone-'));
+    const { tools, deps } = fixture([]);
+    const h = hooks();
+    deps.reap = async (_ctx, isLive) => {
+      await isLive({
+        worktree: gone,
+        ticket: 'BB-7',
+        key: 'web',
+        service: 'https://127.0.0.1:32770',
+        discovered: 'https://127.0.0.1:443',
+        desired: 'present',
+        applied: 'applied',
+      });
+      return { ok: true, removedRecords: 1, message: 'reaped' };
+    };
+    await tools.ports_reap!({
+      ...request({}),
+      ...h,
+      run: async () => {
+        throw new Error('no sandbox');
+      },
+    });
+    expect(h.unexposed).toEqual([
+      expect.objectContaining({
+        worktreePath: gone,
+        key: 'web',
+        service: 'https://127.0.0.1:443',
+      }),
+    ]);
+  });
+});
+
+describe('exposure lifecycle', () => {
+  const sandboxed = service({
+    key: 'web',
+    rules: [{ key: 'web', service: 'https://127.0.0.1:443' }],
+  });
+  const exposedRecord = (
+    worktree: string,
+    key: string,
+    discovered: string,
+  ): TunnelDesiredRecord => ({
+    worktree,
+    ticket: 'BB-7',
+    key,
+    service: 'https://127.0.0.1:32770',
+    discovered,
+    desired: 'present',
+    applied: 'applied',
+  });
+  const hooks = (expose: ToolRequest['exposePort']) => {
+    const unexposed: Array<{ key: string; service: string }> = [];
+    return {
+      unexposed,
+      exposePort: expose,
+      unexposePort: async (ctx: { key: string; service: string }) => {
+        unexposed.push({ key: ctx.key, service: ctx.service });
+      },
+    };
+  };
+  const exposing = async () => ({ service: 'https://127.0.0.1:32770' });
+
+  it('ports_up refuses a service no runtime could expose and brings nothing up', async () => {
+    const { tools, calls } = fixture([sandboxed]);
+    await expect(
+      tools.ports_up!({
+        ...request({ service: 'web' }, 'BB-7'),
+        ...hooks(async () => {
+          throw new Error('web is not reachable from the host');
+        }),
+      }),
+    ).rejects.toThrow(/not reachable/);
+    expect(calls.some((c) => c.startsWith('up:'))).toBe(false);
+  });
+
+  it('a bare ports_up still shares the other services when one cannot be exposed', async () => {
+    const mail = service({
+      key: 'mail',
+      rules: [{ key: 'mail', service: 'http://127.0.0.1:8025' }],
+    });
+    const { tools, calls } = fixture([sandboxed, mail]);
+    const up = tools.ports_up!({
+      ...request({}, 'BB-7'),
+      ...hooks(async (ctx) => {
+        if (ctx.key === 'web') throw new Error('web refused');
+        return { service: 'http://127.0.0.1:32771' };
+      }),
+    });
+    await expect(up).rejects.toThrow(/web: web refused[\s\S]*mail: shared/);
+    expect(calls).toContain('up:/nonexistent/wt:mail');
+  });
+
+  it('ports_down keeps the exposure another record of the worktree still tunnels', async () => {
+    const { tools, setRecords } = fixture([]);
+    setRecords([
+      exposedRecord('/nonexistent/wt', 'web', 'https://127.0.0.1:443'),
+      exposedRecord('/nonexistent/wt', 'web-shop', 'https://127.0.0.1:443'),
+    ]);
+    const h = hooks(exposing);
+    await tools.ports_down!({ ...request({ service: 'web' }), ...h });
+    expect(h.unexposed).toEqual([]);
+    await tools.ports_down!({ ...request({ service: 'web-shop' }), ...h });
+    expect(h.unexposed).toEqual([
+      { key: 'web-shop', service: 'https://127.0.0.1:443' },
+    ]);
+  });
+
+  it('a refresh to a changed origin ends the exposure of the old one', async () => {
+    const wt = mkdtempSync(join(tmpdir(), 'bb-refresh-'));
+    const { tools, deps, setRecords } = fixture([sandboxed]);
+    const h = hooks(exposing);
+    deps.reap = async (_ctx, isLive) => {
+      const verdict = await isLive(
+        exposedRecord(wt, 'web', 'https://127.0.0.1:8443'),
+      );
+      expect(verdict.rule?.discovered).toBe('https://127.0.0.1:443');
+      setRecords([exposedRecord(wt, 'web', 'https://127.0.0.1:443')]);
+      return {
+        ok: true,
+        removedRecords: 0,
+        refreshedRecords: 1,
+        message: 'refreshed',
+      };
+    };
+    await tools.ports_reap!({ ...request({}), ...h });
+    expect(h.unexposed).toEqual([
+      { key: 'web', service: 'https://127.0.0.1:8443' },
+    ]);
+  });
+
+  it('a refresh whose new origin cannot be exposed keeps the record', async () => {
+    const wt = mkdtempSync(join(tmpdir(), 'bb-refresh-'));
+    const { tools, deps } = fixture([sandboxed]);
+    const verdicts: unknown[] = [];
+    deps.reap = async (_ctx, isLive) => {
+      verdicts.push(
+        await isLive(exposedRecord(wt, 'web', 'https://127.0.0.1:8443')),
+      );
+      return { ok: true, removedRecords: 0, message: 'nothing' };
+    };
+    await tools.ports_reap!({
+      ...request({}),
+      ...hooks(async () => {
+        throw new Error('sbx down');
+      }),
+    });
+    expect(verdicts).toEqual([{ live: true }]);
+  });
+
+  it('ends the exposure when the bring-up fails or throws', async () => {
+    for (const bringUp of [
+      async () => ({ ok: false, message: 'transport refused' }),
+      async () => {
+        throw new Error('transport crashed');
+      },
+    ]) {
+      const { tools, deps } = fixture([sandboxed]);
+      deps.bringUp = bringUp;
+      const h = hooks(exposing);
+      await expect(
+        tools.ports_up!({ ...request({ service: 'web' }, 'BB-7'), ...h }),
+      ).rejects.toThrow(/transport/);
+      expect(h.unexposed).toEqual([
+        { key: 'web', service: 'https://127.0.0.1:443' },
+      ]);
+    }
+  });
+});
+
+describe('ports_list', () => {
+  it('lists the claimed and unclaimed services of the worktree, discovered through its placed run', async () => {
+    const { tools, deps } = fixture([service({ key: 'web' })]);
+    let placed: unknown;
+    const discover = deps.discover;
+    deps.discover = async (worktree, ticket, zone, run) => {
+      placed = run;
+      return {
+        ...(await discover(worktree, ticket, zone)),
+        unclaimed: [{ containerId: 'abc', containerPort: 5432 } as never],
+      };
+    };
+    const { text } = await tools.ports_list!({
+      ...request({}, 'BB-7'),
+      run: async () => ({ exitCode: 0, output: '' }),
+    });
+    expect(text).toBe(
+      'web\tcontainer\thttps://web.site.test\t[healthy]\ncontainer:abc:5432\tno addon',
+    );
+    expect(placed).toBeTypeOf('function');
+  });
+
+  it('says when nothing is claimed, and when sharing is off', async () => {
+    const { tools, deps } = fixture([]);
+    deps.loadTransport = async () => ({ ok: false, message: 'no transport' });
+    expect((await tools.ports_list!(request({}, 'BB-7'))).text).toBe(
+      'tunnel sharing off (no transport) — listing only\nNo claimed services for this worktree.',
+    );
   });
 });
