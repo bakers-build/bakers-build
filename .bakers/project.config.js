@@ -116,6 +116,10 @@ export default {
         command: 'bash .bakers/provision.sh link preview',
         description: 'Open the site',
       },
+      docs: {
+        command: 'bash .bakers/provision.sh link docs',
+        description: 'Open the docs preview',
+      },
     },
   },
   // Under an isolating runtime a run sees these read-only and cannot change
