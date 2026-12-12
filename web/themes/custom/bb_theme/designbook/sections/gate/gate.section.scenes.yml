@@ -644,7 +644,7 @@ scenes:
                         - component: bb_theme:text
                           props:
                             text: >-
-                              bakers.build CLI wants to sign in to bakers.build
+                              bakers.build CLI on cw-framework wants to sign in to bakers.build
                               (app.bakers.build) as Ada Lovelace.
                         - component: bb_theme:zone
                           props:
