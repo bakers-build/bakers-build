@@ -89,11 +89,12 @@ html:not(.landing-page) .VPNavBar:not(.home) {
 html:not(.landing-page) .VPNavBar:not(.home) .content-body {
   background-color: transparent;
 }
-/* Over the content column the theme's own divider carries the rule. */
-html:not(.landing-page) .VPNavBar .divider-line {
-  height: 0;
-  background: none;
-  border-top: 1.5px dashed var(--lp-rule);
+/* The nav's own border is the one rule; VitePress's divider and the title's border would double it. */
+html:not(.landing-page) .VPNavBar:not(.home) .divider {
+  display: none;
+}
+html:not(.landing-page) .VPNavBarTitle.has-sidebar .title {
+  border-bottom-color: transparent;
 }
 
 /* ---------- reading column: 720px beside the aside ---------- */
