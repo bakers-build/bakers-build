@@ -84,17 +84,12 @@ final class TicketChildRowTest extends KernelTestBase {
   }
 
   /**
-   * Sub-tickets end with "Show in list →", the parent-filtered list.
+   * The sub-tickets table is the zone's only content: no "Show in list →".
    */
-  public function testSubTicketsOfferShowInList(): void {
+  public function testSubTicketsAreTheTableAlone(): void {
     $this->ticket(['parent_id' => $this->ticket->id()]);
 
-    $content = $this->row()['#slots']['content'];
-    $cell = end($content)['#props']['items'][0]['cells']['value'] ?? [];
-    self::assertSame('Show in list →', $cell['value'] ?? NULL);
-    self::assertInstanceOf(BbTicketInterface::class, $this->ticket);
-    self::assertStringContainsString('parent=' . $this->ticket->getIdentifier(), $cell['url'] ?? '');
-    self::assertStringContainsString('closed=all', $cell['url'] ?? '');
+    self::assertCount(1, $this->row()['#slots']['content']);
   }
 
   /**
@@ -117,12 +112,15 @@ final class TicketChildRowTest extends KernelTestBase {
     $earlier->save();
 
     $row = $this->row();
-    self::assertSame('Tickets in this deployment', $row['#slots']['heading']['#plain_text']);
-    self::assertSame('1 of 2 deployed', $row['#slots']['actions']['#plain_text']);
+    self::assertSame('Tickets in this shipment', $row['#slots']['heading']['#plain_text']);
+    self::assertSame('2 tickets into main · 1 of 2 shipped', $row['#slots']['actions']['#plain_text']);
     $chips = array_values($row['#slots']['content'][0]['#props']['items'][0]['cells']);
     self::assertSame([$shipped->getIdentifier(), $pending->getIdentifier()], array_column($chips, 'label'));
     self::assertSame($pending->toUrl()->toString(), $chips[1]['url']);
-    self::assertCount(1, $row['#slots']['content'], 'No Show in list for a deployment.');
+    // Equal width: every chip is sized by the longest identifier.
+    $longest = array_reduce(array_column($chips, 'label'), static fn (string $a, string $b): string => mb_strlen($b) > mb_strlen($a) ? $b : $a, '');
+    self::assertSame([$longest, $longest], array_column($chips, 'sizer'));
+    self::assertCount(1, $row['#slots']['content'], 'No Show in list for a shipment.');
   }
 
   /**

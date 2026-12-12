@@ -185,6 +185,34 @@ final class TicketRelationsViewTest extends KernelTestBase {
   }
 
   /**
+   * The child table pages at the project list's size and keeps its rail.
+   *
+   * Closed tickets are rows like any other. A ticket in review carries the
+   * list's `attention` rail; a finished one only its state badge.
+   */
+  public function testChildTicketsPageAndCarryTheListRail(): void {
+    $review = $this->ticket(['priority' => 1, 'state' => 'review']);
+    $done = $this->ticket(['priority' => 1, 'state' => 'done']);
+    $ids = [$review->id(), $done->id()];
+    for ($i = 0; $i < 19; $i++) {
+      $ids[] = $this->ticket(['priority' => 3])->id();
+    }
+    $argument = [implode('+', $ids)];
+
+    $page = $this->viewResultIds('ticket_relations', $argument, 'child_tickets');
+    self::assertCount(20, $page, 'The project list page size.');
+    self::assertSame([$review->id(), $done->id()], array_slice($page, 0, 2), 'Closed tickets are listed.');
+
+    $view = Views::getView('ticket_relations');
+    self::assertNotNull($view);
+    $build = $view->buildRenderable('child_tickets', $argument);
+    self::assertIsArray($build);
+    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    self::assertStringContainsString('data-component-id="bb_theme:pager"', $html, 'A second page is reachable.');
+    self::assertSame(1, substr_count($html, 'bg-state-attention-mark'), 'Only the ticket in review has a rail.');
+  }
+
+  /**
    * Sub-tickets offer "Show in list →", the parent-filtered list with closed.
    */
   public function testSubTicketsOfferShowInList(): void {

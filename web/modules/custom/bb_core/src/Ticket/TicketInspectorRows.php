@@ -125,14 +125,14 @@ final class TicketInspectorRows extends InspectorRows {
       ['conductor_id', 'recipe'],
       ['time_estimate', 'time_logged'],
     ],
-    // Open, below a rule.
+    // Collapsed, below a rule.
     'relations' => [
       ['parent_id', 'blocked_by', 'origin'],
     ],
   ];
 
   /**
-   * Tickets as one wrapping row of linked identifier chips, a label list.
+   * Tickets as one wrapping row of equal-width linked identifier chips.
    *
    * @param list<\Drupal\bb_core\Entity\BbTicketInterface> $tickets
    *   Tickets the reader may view; the caller filters.
@@ -141,9 +141,17 @@ final class TicketInspectorRows extends InspectorRows {
    *   A plain `list` with the one row.
    */
   public function ticketChips(array $tickets): array {
+    // Every chip is as wide as the longest identifier.
+    $sizer = '';
+    foreach ($tickets as $ticket) {
+      $sizer = mb_strlen($ticket->getIdentifier()) > mb_strlen($sizer) ? $ticket->getIdentifier() : $sizer;
+    }
     $chips = array_map(
-      fn(BbTicketInterface $ticket): array => $this->badge($ticket->getIdentifier(), 'neutral', ['mono' => TRUE])
-        + ['url' => $ticket->toUrl()->toString()],
+      fn(BbTicketInterface $ticket): array => $this->badge($ticket->getIdentifier(), 'neutral', [
+        'mono' => TRUE,
+        'sizer' => $sizer,
+        'url' => $ticket->toUrl()->toString(),
+      ]),
       $tickets,
     );
     $row = $this->chipsRow('', $chips);
@@ -181,7 +189,7 @@ final class TicketInspectorRows extends InspectorRows {
       $blocks[$block] = $block === 'relations' ? [
         '#type' => 'component',
         '#component' => 'bb_theme:collapsible',
-        '#props' => ['open' => TRUE, 'tone' => 'inspector', 'summary' => $this->summary($groups, $rows)],
+        '#props' => ['open' => FALSE, 'tone' => 'inspector', 'summary' => $this->summary($groups, $rows)],
         '#slots' => ['label' => ['#plain_text' => 'Relations'], 'content' => $lists],
       ] : [
         '#type' => 'component',

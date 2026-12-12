@@ -386,6 +386,12 @@ props:
                     identifier, a branch, a key, the machine holding a lease.
                     The face is the information: it says the string is to be
                     matched character by character rather than read.
+                sizer:
+                  type: string
+                  title: Badge width of
+                  description: >-
+                    A `badge` cell's `sizer`: text the badge is at least as
+                    wide as, so chips given the longest label share one width.
                 full_load:
                   type: boolean
                   title: Full document load

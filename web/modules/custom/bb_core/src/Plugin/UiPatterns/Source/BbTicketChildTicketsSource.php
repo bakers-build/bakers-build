@@ -9,23 +9,23 @@ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Deployment\DeploymentLookup;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\Plugin\views\area\BbSubTicketsLink;
 use Drupal\bb_core\Ticket\TicketInspectorRows;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * The route ticket's sub-tickets, or a deployment's tickets, as one zone.
+ * The route ticket's sub-tickets, or a shipment's tickets, as one zone.
  *
- * Sub-tickets are the project list's table with "N of M done"; a deployment's
- * tickets are linked identifier chips with "N of M deployed". Only the tickets
- * the reader may view are listed and counted; with none left, nothing renders.
+ * Sub-tickets are the project list's paged table with "N of M done"; a
+ * shipment's tickets are equal-width linked identifier chips, with how many,
+ * the target branch and "N of M shipped". Only the tickets the reader may view
+ * are listed and counted; with none left, nothing renders.
  */
 #[Source(
   id: 'bb_ticket_child_tickets',
   label: new TranslatableMarkup('[bakers.build] Ticket child tickets'),
-  description: new TranslatableMarkup("The ticket's sub-tickets with progress, or a deployment's tickets."),
+  description: new TranslatableMarkup("The ticket's sub-tickets with progress, or a shipment's tickets."),
   prop_types: ['slot'],
 )]
 final class BbTicketChildTicketsSource extends SourcePluginBase implements ContainerFactoryPluginInterface {
@@ -63,7 +63,7 @@ final class BbTicketChildTicketsSource extends SourcePluginBase implements Conta
     $ship = mb_strtolower((string) $ticket->get('ticket_type')->entity?->label()) === 'ship';
     $children = $this->viewableChildren($ticket, $ship ? 'referenced_tickets' : 'sub_tickets', $cache);
     if ($children !== []) {
-      $build += $ship ? $this->deploymentZone($children) : $this->subTicketsZone($ticket, $children);
+      $build += $ship ? $this->shipmentZone($ticket, $children) : $this->subTicketsZone($children);
     }
     $cache->applyTo($build);
     return $build;
@@ -88,35 +88,36 @@ final class BbTicketChildTicketsSource extends SourcePluginBase implements Conta
   }
 
   /**
-   * A deployment's tickets as chips, with how many shipped.
+   * A shipment's tickets as chips: how many, where to and how many shipped.
    *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ship ticket.
    * @param list<\Drupal\bb_core\Entity\BbTicketInterface> $children
    *   The viewable carried tickets.
    *
    * @return array<string, mixed>
    *   The zone render array.
    */
-  private function deploymentZone(array $children): array {
+  private function shipmentZone(BbTicketInterface $ticket, array $children): array {
     $ids = self::ids($children);
-    $progress = $this->t('@done of @total deployed', [
-      '@done' => count($this->deployments->deployedAmong($ids)),
+    $summary = $this->t('@total tickets into @branch · @done of @total shipped', [
       '@total' => count($ids),
+      '@branch' => (string) $ticket->get('target_branch')->value,
+      '@done' => count($this->deployments->deployedAmong($ids)),
     ]);
-    return self::zone((string) $this->t('Tickets in this deployment'), (string) $progress, [$this->inspectorRows->ticketChips($children)]);
+    return self::zone((string) $this->t('Tickets in this shipment'), (string) $summary, [$this->inspectorRows->ticketChips($children)]);
   }
 
   /**
    * The sub-tickets as the list's table, with how many are done.
    *
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The parent ticket.
    * @param list<\Drupal\bb_core\Entity\BbTicketInterface> $children
    *   The viewable sub-tickets.
    *
    * @return array<string, mixed>
    *   The zone render array.
    */
-  private function subTicketsZone(BbTicketInterface $ticket, array $children): array {
+  private function subTicketsZone(array $children): array {
     $ids = self::ids($children);
     $progress = $this->t('@done of @total done', [
       '@done' => count(array_filter($children, static fn(BbTicketInterface $child): bool => $child->getState()->getId() === 'done')),
@@ -128,7 +129,7 @@ final class BbTicketChildTicketsSource extends SourcePluginBase implements Conta
       '#display_id' => 'child_tickets',
       '#arguments' => [implode('+', $ids)],
     ];
-    return self::zone((string) $this->t('Sub-tickets'), (string) $progress, [$table, BbSubTicketsLink::link($ticket)]);
+    return self::zone((string) $this->t('Sub-tickets'), (string) $progress, [$table]);
   }
 
   /**

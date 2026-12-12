@@ -302,7 +302,7 @@ third_party_settings:
                                       open:
                                         source_id: checkbox
                                         source:
-                                          value: true
+                                          value: false
                                       tone:
                                         source_id: select
                                         source:
@@ -351,7 +351,7 @@ third_party_settings:
                                       open:
                                         source_id: checkbox
                                         source:
-                                          value: true
+                                          value: false
                                       tone:
                                         source_id: select
                                         source:

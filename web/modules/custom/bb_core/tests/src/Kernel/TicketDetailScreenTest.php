@@ -1201,7 +1201,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $form = $this->container->get('entity.form_builder')->getForm($this->ticket, 'property');
 
     self::assertSame(['properties', 'relations'], Element::children($form['inspector']));
-    self::assertTrue($form['inspector']['relations']['#slots']['content']['#props']['open'], 'Relations is open.');
+    self::assertFalse($form['inspector']['relations']['#slots']['content']['#props']['open'], 'Relations starts collapsed.');
   }
 
   /**
@@ -1736,7 +1736,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $this->enrichTheTicket();
     $rows = $rows_service->build($this->ticket);
     $relations = $rows_service->propertiesBlock($rows)['relations'];
-    self::assertTrue($relations['#props']['open'], 'Relations are open.');
+    self::assertFalse($relations['#props']['open'], 'Relations start collapsed.');
     $chips = [];
     $items = array_merge(...array_map(static fn (array $list): array => $list['#props']['items'], $relations['#slots']['content']));
     $tickets = array_filter(
@@ -1897,7 +1897,8 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertStringNotContainsString('Show in list', $relations);
     self::assertStringContainsString('Sub-tickets', $html);
     self::assertStringContainsString('0 of 1 done', $html);
-    preg_match('#0 of 1 done(.*?)Show in list#s', $html, $zone);
+    self::assertStringNotContainsString('Show in list', $html, 'The table is the zone: no Show in list.');
+    preg_match('#0 of 1 done(.*?</table>)#s', $html, $zone);
     // Not the default theme here: no table component, but the list's cells.
     self::assertStringContainsString('<table', $zone[1] ?? '', 'The sub-tickets are a table.');
     self::assertStringContainsString('data-component-id="bb_theme:state-chip"', $zone[1] ?? '', 'Each row names its state.');
