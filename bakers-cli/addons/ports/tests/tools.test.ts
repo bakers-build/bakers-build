@@ -434,6 +434,121 @@ describe('exposed services', () => {
   });
 });
 
+describe('exposure lifecycle', () => {
+  const sandboxed = service({
+    key: 'web',
+    rules: [{ key: 'web', service: 'https://127.0.0.1:443' }],
+  });
+  const exposedRecord = (
+    worktree: string,
+    key: string,
+    discovered: string,
+  ): TunnelDesiredRecord => ({
+    worktree,
+    ticket: 'BB-7',
+    key,
+    service: 'https://127.0.0.1:32770',
+    discovered,
+    desired: 'present',
+    applied: 'applied',
+  });
+  const hooks = (expose: ToolRequest['exposePort']) => {
+    const unexposed: Array<{ key: string; service: string }> = [];
+    return {
+      unexposed,
+      exposePort: expose,
+      unexposePort: async (ctx: { key: string; service: string }) => {
+        unexposed.push({ key: ctx.key, service: ctx.service });
+      },
+    };
+  };
+  const exposing = async () => ({ service: 'https://127.0.0.1:32770' });
+
+  it('ports_up refuses a service no runtime could expose and brings nothing up', async () => {
+    const { tools, calls } = fixture([sandboxed]);
+    await expect(
+      tools.ports_up!({
+        ...request({ service: 'web' }, 'BB-7'),
+        ...hooks(async () => {
+          throw new Error('web is not reachable from the host');
+        }),
+      }),
+    ).rejects.toThrow(/not reachable/);
+    expect(calls.some((c) => c.startsWith('up:'))).toBe(false);
+  });
+
+  it('ports_down keeps the exposure another record of the worktree still tunnels', async () => {
+    const { tools, setRecords } = fixture([]);
+    setRecords([
+      exposedRecord('/nonexistent/wt', 'web', 'https://127.0.0.1:443'),
+      exposedRecord('/nonexistent/wt', 'web-shop', 'https://127.0.0.1:443'),
+    ]);
+    const h = hooks(exposing);
+    await tools.ports_down!({ ...request({ service: 'web' }), ...h });
+    expect(h.unexposed).toEqual([]);
+    await tools.ports_down!({ ...request({ service: 'web-shop' }), ...h });
+    expect(h.unexposed).toEqual([
+      { key: 'web-shop', service: 'https://127.0.0.1:443' },
+    ]);
+  });
+
+  it('a refresh to a changed origin ends the exposure of the old one', async () => {
+    const wt = mkdtempSync(join(tmpdir(), 'bb-refresh-'));
+    const { tools, deps, setRecords } = fixture([sandboxed]);
+    const h = hooks(exposing);
+    deps.reap = async (_ctx, isLive) => {
+      const verdict = await isLive(
+        exposedRecord(wt, 'web', 'https://127.0.0.1:8443'),
+      );
+      expect(verdict.rule?.discovered).toBe('https://127.0.0.1:443');
+      setRecords([exposedRecord(wt, 'web', 'https://127.0.0.1:443')]);
+      return { ok: true, removedRecords: 0, refreshedRecords: 1, message: 'refreshed' };
+    };
+    await tools.ports_reap!({ ...request({}), ...h });
+    expect(h.unexposed).toEqual([
+      { key: 'web', service: 'https://127.0.0.1:8443' },
+    ]);
+  });
+
+  it('a refresh whose new origin cannot be exposed keeps the record', async () => {
+    const wt = mkdtempSync(join(tmpdir(), 'bb-refresh-'));
+    const { tools, deps } = fixture([sandboxed]);
+    const verdicts: unknown[] = [];
+    deps.reap = async (_ctx, isLive) => {
+      verdicts.push(
+        await isLive(exposedRecord(wt, 'web', 'https://127.0.0.1:8443')),
+      );
+      return { ok: true, removedRecords: 0, message: 'nothing' };
+    };
+    await tools.ports_reap!({
+      ...request({}),
+      ...hooks(async () => {
+        throw new Error('sbx down');
+      }),
+    });
+    expect(verdicts).toEqual([{ live: true }]);
+  });
+
+  it('ends the exposure when the bring-up fails or throws', async () => {
+    for (const bringUp of [
+      async () => ({ ok: false, message: 'transport refused' }),
+      async () => {
+        throw new Error('transport crashed');
+      },
+    ]) {
+      const { tools, deps } = fixture([sandboxed]);
+      deps.bringUp = bringUp;
+      const h = hooks(exposing);
+      await expect(
+        tools.ports_up!({ ...request({ service: 'web' }, 'BB-7'), ...h }),
+      ).rejects.toThrow(/transport/);
+      expect(h.unexposed).toEqual([
+        { key: 'web', service: 'https://127.0.0.1:443' },
+      ]);
+    }
+  });
+});
+
 describe('ports_list', () => {
   it('lists the claimed and unclaimed services of the worktree, discovered through its placed run', async () => {
     const { tools, deps } = fixture([service({ key: 'web' })]);

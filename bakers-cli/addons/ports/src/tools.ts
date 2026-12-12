@@ -128,20 +128,56 @@ async function exposed(
   return { ...rest, service: target.service, discovered: rule.service };
 }
 
-/** Ends the exposure of records whose tunnels are gone. */
+type Exposure = Pick<TunnelDesiredRecord, 'worktree' | 'key' | 'discovered'>;
+
+/** Ends the exposure of tunnels that are gone, unless a present record of the worktree still dials it (`web` and its aliases share one). */
 async function unexposed(
-  records: readonly TunnelDesiredRecord[],
+  deps: PortsToolDeps,
+  ended: readonly Exposure[],
   hooks: Hooks,
   signal: AbortSignal,
 ): Promise<void> {
-  for (const r of records)
-    if (r.discovered !== undefined)
-      await hooks.unexposePort?.({
+  for (const r of ended) {
+    if (r.discovered === undefined || !hooks.unexposePort) continue;
+    const still = (await deps.readRecords(r.worktree)).some(
+      (other) =>
+        other.desired === 'present' && other.discovered === r.discovered,
+    );
+    if (!still)
+      await hooks.unexposePort({
         worktreePath: r.worktree,
         key: r.key,
         service: r.discovered,
         signal,
       });
+  }
+}
+
+/** Exposes and brings up one rule; an exposure without a tunnel is ended again. */
+async function upExposed(
+  deps: PortsToolDeps,
+  rule: TunnelRule,
+  ctx: OperationContext,
+  hooks: Hooks,
+  signal: AbortSignal,
+): Promise<OpResult> {
+  const target = await exposed(rule, ctx.worktree, hooks, signal);
+  const end = () =>
+    unexposed(
+      deps,
+      [{ worktree: ctx.worktree, key: rule.key, discovered: target.discovered }],
+      hooks,
+      signal,
+    );
+  let result: OpResult;
+  try {
+    result = await deps.bringUp(target, ctx);
+  } catch (err) {
+    await end();
+    throw err;
+  }
+  if (!result.ok) await end();
+  return result;
 }
 
 async function reapAll(
@@ -182,23 +218,30 @@ async function reapAll(
       found.rule &&
       record.discovered !== undefined &&
       !recordMatchesRule(record, found.rule)
-    )
-      return {
-        live: true,
-        rule: await exposed(found.rule, record.worktree, hooks, signal),
-      };
+    ) {
+      let rule: TunnelRule;
+      try {
+        rule = await exposed(found.rule, record.worktree, hooks, signal);
+      } catch {
+        // No exposure is no evidence the route is gone: keep it as it is.
+        return { live: true };
+      }
+      ended.push(record);
+      return { live: true, rule };
+    }
     return found;
   };
-  const dropped: TunnelDesiredRecord[] = [];
+  // Dropped records, and refreshed ones for their old origin.
+  const ended: TunnelDesiredRecord[] = [];
   const result = await deps.reap(
     { home: deps.home(), transport, signal },
     async (record) => {
       const verdict = await liveness(record);
-      if (!verdict.live) dropped.push(record);
+      if (!verdict.live) ended.push(record);
       return verdict;
     },
   );
-  await unexposed(dropped, hooks, signal);
+  await unexposed(deps, ended, hooks, signal);
   return result;
 }
 
@@ -227,9 +270,12 @@ export async function shareLinkService(
     .map((claimed) => claimed.rules[0])
     .find((r) => r !== undefined && matchesLink(url, r));
   if (!rule) return false;
-  const result = await deps.bringUp(
-    await exposed(rule, worktree, hooks, link.signal),
+  const result = await upExposed(
+    deps,
+    rule,
     { worktree, ticket, home: deps.home(), transport, signal: link.signal },
+    hooks,
+    link.signal,
   );
   if (!result.ok) throw new Error(result.message);
   return true;
@@ -270,11 +316,8 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         const toShare = servicesToShare(discovery);
         if (toShare.length === 0)
           return { text: 'no eligible service to share' };
-        const outcomes = await shareAll(toShare, async (claimed) =>
-          deps.bringUp(
-            await exposed(claimed.rules[0]!, worktree, req, req.signal),
-            ctx,
-          ),
+        const outcomes = await shareAll(toShare, (claimed) =>
+          upExposed(deps, claimed.rules[0]!, ctx, req, req.signal),
         );
         for (const { service: claimed, result } of outcomes)
           lines.push(`${claimed.key}: ${result.message}`);
@@ -289,9 +332,12 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         throw new Error(
           `${claimed.key} cannot be shared (${claimed.status}${claimed.limitation ? `: ${claimed.limitation}` : ''})`,
         );
-      const result = await deps.bringUp(
-        await exposed(claimed.rules[0]!, worktree, req, req.signal),
+      const result = await upExposed(
+        deps,
+        claimed.rules[0]!,
         ctx,
+        req,
+        req.signal,
       );
       lines.push(result.message);
       if (claimed.limitation) lines.push(claimed.limitation);
@@ -336,7 +382,7 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         signal: req.signal,
       });
       if (!result.ok) throw new Error(result.message);
-      await unexposed(going, req, req.signal);
+      await unexposed(deps, going, req, req.signal);
       return { text: result.message };
     },
 
