@@ -111,20 +111,20 @@ Feature: Entity detail pages show read-only cards; Settings edit
     Then the Activities list the ticket "run failed in Plan"
     And the document was not reloaded
     And the Activities do not list the ticket "started work in Plan"
-    And the Activities do not list the ticket "moved this from Qualification to Plan"
+    And the Activities do not list the ticket "moved from Qualification to Plan"
     When I open the second conductor detail page
     Then the Activities list the ticket "run failed in Plan"
     And the Activities do not list the ticket "started work in Plan"
-    And the Activities do not list the ticket "moved this from Qualification to Plan"
+    And the Activities do not list the ticket "moved from Qualification to Plan"
     When I open the machine detail page
     Then the Activities list the ticket "started work in Plan"
     And the Activities do not list the ticket "run failed in Plan"
-    And the Activities do not list the ticket "moved this from Qualification to Plan"
+    And the Activities do not list the ticket "moved from Qualification to Plan"
     When I open the conductor detail page
     Then the Activities list the ticket "started work in Plan"
     And the Activities do not list the ticket "run failed in Plan"
-    And the Activities do not list the ticket "moved this from Qualification to Plan"
+    And the Activities do not list the ticket "moved from Qualification to Plan"
     When I open the project detail page
     Then the Activities list the ticket "started work in Plan"
     And the Activities list the ticket "run failed in Plan"
-    And the Activities list the ticket "moved this from Qualification to Plan"
+    And the Activities list the ticket "moved from Qualification to Plan"
