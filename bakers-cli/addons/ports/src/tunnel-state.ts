@@ -30,6 +30,8 @@ export interface TunnelDesiredRecord {
   /** Plain-HTTP container origin a transport may dial instead of `service`
    *  (see `TunnelRule.direct`); optional, so schema-2 files stay valid. */
   readonly direct?: string | undefined;
+  /** See `TunnelRule.discovered`; absent unless a runtime exposed the service. */
+  readonly discovered?: string | undefined;
   /** The requested hostname, when the transport is zone-based (Named
    *  Cloudflare). Absent for an allocated-URL transport (Quick-style). */
   readonly hostname?: string | undefined;
@@ -132,6 +134,7 @@ const ALLOWED_RECORD_KEYS = new Set([
   'hostHeader',
   'insecureTls',
   'direct',
+  'discovered',
   'hostname',
   'url',
   'data',
@@ -175,6 +178,7 @@ function isRecord(v: unknown): v is TunnelDesiredRecord {
     (obj.hostHeader === undefined || typeof obj.hostHeader === 'string') &&
     (obj.insecureTls === undefined || typeof obj.insecureTls === 'boolean') &&
     (obj.direct === undefined || typeof obj.direct === 'string') &&
+    (obj.discovered === undefined || typeof obj.discovered === 'string') &&
     (obj.error === undefined || typeof obj.error === 'string') &&
     (obj.data === undefined ||
       (typeof obj.data === 'object' && obj.data !== null)) &&

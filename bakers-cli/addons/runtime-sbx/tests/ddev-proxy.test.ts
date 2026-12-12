@@ -9,7 +9,11 @@ import {
 import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { DDEV_PROXY_SCRIPT, ddevProxyArgs } from '../src/ddev-proxy.js';
+import {
+  DDEV_PROXY_SCRIPT,
+  DDEV_ROUTER_BIND_SCRIPT,
+  ddevProxyArgs,
+} from '../src/ddev-proxy.js';
 
 let home: string;
 let pem: string;
@@ -110,4 +114,20 @@ it('still configures DDEV when mkcert cannot name its CA root', () => {
   writeFileSync(join(bin, 'mkcert'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   run({ PATH: `${bin}:${process.env.PATH}` });
   expect(config()).toContain('  - "TOKEN=bakers-sbx-TOKEN"\n');
+});
+
+it('binds the DDEV router to all interfaces of the sandbox once, other settings kept', () => {
+  mkdirSync(join(home, '.ddev'));
+  writeFileSync(
+    join(home, '.ddev/global_config.yaml'),
+    'router_bind_all_interfaces: false\ninstrumentation_opt_in: false\n',
+  );
+  for (let i = 0; i < 2; i++)
+    execFileSync('sh', ['-c', DDEV_ROUTER_BIND_SCRIPT], {
+      env: { PATH: process.env.PATH as string, HOME: home },
+      stdio: 'pipe',
+    });
+  expect(config()).toBe(
+    'instrumentation_opt_in: false\nrouter_bind_all_interfaces: true\n',
+  );
 });

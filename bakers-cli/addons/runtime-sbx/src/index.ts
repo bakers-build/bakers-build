@@ -25,6 +25,8 @@ import {
 
 export { type SbxDeps, type SbxOptions, sbxRuntime } from './backend.js';
 
+import { sbxPortHooks } from './ports.js';
+
 export interface PreflightDeps {
   platform: NodeJS.Platform;
   /** True when `/dev/kvm` is readable and writable for this user. */
@@ -193,3 +195,7 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
     },
   };
 }
+
+/** The `expose_port`/`unexpose_port` listeners over this host's sandbox records. */
+export const sbxPortListener = () =>
+  sbxPortHooks({ exec, cachePath: cachePath() });

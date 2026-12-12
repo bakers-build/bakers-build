@@ -17,6 +17,7 @@ export {
   type ResolvedBbProjectContext,
   resolveBbProjectContext,
 } from './bakers-project-context.js';
+export { callRunTool } from './commands/oven-tools.js';
 export {
   type AgentFootprint,
   type AgentModelApi,
@@ -82,6 +83,11 @@ export type {
   SpawnRunInput,
   WorktreeTeardown,
 } from './plugins/executor.js';
+export type {
+  ExposePort,
+  ExposePortContext,
+  UnexposePort,
+} from './plugins/expose.js';
 export type {
   DiscoveredInbox,
   InboxBinding,

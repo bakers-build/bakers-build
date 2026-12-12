@@ -54,6 +54,33 @@ function parseData(data: string | undefined): Record<string, unknown> | string {
   }
 }
 
+/** Call one tool on the run's tool server; throws on a transport or token failure. */
+export async function callRunTool(
+  url: string,
+  token: string,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{ text: string; isError: boolean }> {
+  const client = new Client({ name: 'bakers-run-tool', version: '1.0.0' });
+  try {
+    const transport = new StreamableHTTPClientTransport(new URL(url), {
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    });
+    // The SDK's own types disagree under exactOptionalPropertyTypes.
+    await client.connect(transport as Parameters<Client['connect']>[0]);
+    const result = await client.callTool({ name, arguments: args }, undefined, {
+      timeout: CONDUCTOR_TOOL_TIMEOUT_MS,
+    });
+    const text = ((result.content ?? []) as { type: string; text?: string }[])
+      .filter((c) => c.type === 'text')
+      .map((c) => c.text)
+      .join('\n');
+    return { text, isError: result.isError === true };
+  } finally {
+    await client.close().catch(() => undefined);
+  }
+}
+
 /** List the tools, print one's schema, or call it; returns the exit code. */
 export async function ovenTools(
   name: string | undefined,

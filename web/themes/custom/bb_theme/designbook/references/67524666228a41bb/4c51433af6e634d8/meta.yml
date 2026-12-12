@@ -1,0 +1,32 @@
+{
+ "role": "actual",
+ "source": {
+  "kind": "storybook",
+  "identity": "http://localhost:6006/iframe.html?id=bb-theme-layout-page-header--ticket-run-active&viewMode=story",
+  "revision": "fa8c3c6d"
+ },
+ "prelude_digest": "1dacaf2071d1ce018c4361c290a1dc427342432fb3fcd1c3b0ff4d1c21558943",
+ "elements": [
+  {
+   "id": "component-ticket-header-run-active",
+   "locator": {
+    "kind": "css",
+    "value": "body > div:nth-of-type(5) > header"
+   },
+   "states": [
+    {
+     "name": "default",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1456,
+     "height": 900
+    }
+   ]
+  }
+ ],
+ "assets_dir": "assets"
+}

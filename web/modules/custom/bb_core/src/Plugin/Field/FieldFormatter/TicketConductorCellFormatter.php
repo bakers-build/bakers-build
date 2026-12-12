@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Plugin\Field\FieldFormatter;
 
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Run\RunSign;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
@@ -91,7 +92,7 @@ final class TicketConductorCellFormatter extends TicketReferenceCellFormatterBas
     if ($line === [] && !$ticket->isClosed() && $reason !== '') {
       $line[] = ['kind' => 'text', 'value' => (string) new TranslatableMarkup('No runner'), 'emphasis' => 'faint'];
     }
-    $status = $ticket->isClosed() ? NULL : $this->runStatus($ticket, $reason);
+    $status = RunSign::reason($ticket, $this->time->getRequestTime());
     if ($status !== NULL) {
       if ($line !== []) {
         $line[] = ['kind' => 'text', 'value' => '·', 'emphasis' => 'faint'];
@@ -106,32 +107,6 @@ final class TicketConductorCellFormatter extends TicketReferenceCellFormatterBas
     $element = $this->cellElement(['kind' => 'stack', 'lines' => [$line]]);
     $cache->applyTo($element);
     return [0 => $element];
-  }
-
-  /**
-   * The short status of a run or runner that needs action, or NULL.
-   *
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The ticket.
-   * @param string $reason
-   *   Its stall reason.
-   *
-   * @return string|null
-   *   E.g. "stalled 8 h", "offline", "failed".
-   */
-  private function runStatus(BbTicketInterface $ticket, string $reason): ?string {
-    if (in_array($reason, ['conductor no access', 'failing'], TRUE)) {
-      return TicketStallReason::label($reason);
-    }
-    $moved = (int) $ticket->get('health_moved')->value;
-    return match ((string) $ticket->get('health_reason')->value) {
-      'run_stalled' => (string) new TranslatableMarkup('stalled @count h', [
-        '@count' => intdiv(max(0, $this->time->getRequestTime() - $moved), 3600),
-      ]),
-      'conductor_offline' => (string) new TranslatableMarkup('offline'),
-      'run_failed' => (string) new TranslatableMarkup('failed'),
-      default => NULL,
-    };
   }
 
 }

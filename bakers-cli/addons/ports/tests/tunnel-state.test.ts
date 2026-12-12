@@ -118,6 +118,20 @@ describe('readMachineTunnelState', () => {
     });
   });
 
+  it('keeps the discovered target of an exposed record through a round-trip', async () => {
+    const deps = fakeDeps();
+    const exposed = record({ discovered: 'https://127.0.0.1:443' });
+    await writeMachineTunnelState(
+      '/home/.bakers',
+      { schemaVersion: 2, ...IDENTITY, records: [exposed] },
+      deps,
+    );
+    expect(await readMachineTunnelState('/home/.bakers', deps)).toMatchObject({
+      ok: true,
+      state: { records: [exposed] },
+    });
+  });
+
   it('keeps preview access credentials through a round-trip', async () => {
     const deps = fakeDeps();
     const withAccess = record({
