@@ -31,7 +31,7 @@ The command may start its environment first and has 25 seconds; a slower cold st
 
 | Where | Who | Gets |
 |---|---|---|
-| The [tool](/addons/build/tools) `link(key, args?)` | Agents in a run of the ticket | The URL, marked `(local only — no tunnel runs)` without a tunnel. Its description lists the keys, args and enum labels. |
+| The [tool](/addons/build/tools) `link(key, args?)` | Agents in a run of the ticket | Two URLs. The entry point, for people (comments, outtakes, questions and testing instructions), built from the ticket's URL, the key and the set args in declared order; without a ticket URL it says that no entry point exists. The direct URL, for the agent's own checks only, marked `(local only — no tunnel runs)` without a tunnel. Its description lists the keys, args and enum labels. |
 | *Links* under the ticket's *More → Addons* | Anyone who may update the ticket | One form per key, enum labels as choices. The answer links to the URL and is visible only to the sender, the runner's owner and site administrators. |
 | `<ticket url>/link/<key>?<arg>=<value>…` | Anyone who may update the ticket | A redirect to a fresh URL on every open. An offline runner, an unknown key or invalid arguments show a notice; a failed or timed-out answer, or one without a usable link, shows a notice with a retry. |
 
@@ -41,4 +41,4 @@ A failed link shows the command's output, URLs cut to their origin, to the perso
 
 ## Verify
 
-Run `bakers config check --scope project`, then run each link's command in a worktree with its `BAKERS_LINK_*` variables set and open the URL it prints last. On a ticket the runner works, open `<ticket url>/link/<key>` as someone who may update the ticket.
+Run `bakers config check --scope project`, then run each link's command in a worktree with its `BAKERS_LINK_*` variables set and open the URL it prints last. On a ticket the runner works, call `link(<key>, args)` and open the entry point it returns as someone who may update the ticket.
