@@ -170,7 +170,7 @@ BB_OAUTH_GOOGLE_CLIENT_SECRET=
 | `DOMAIN` | The public hostname, e.g. `bakers.example.org`. |
 | `ADMIN_EMAIL` | The first administrator's email address. |
 | `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `HASH_SALT` | Three random values, e.g. from `openssl rand -hex 32`. Keep them; an update needs the same ones. |
-| `MAIL_SMTP_DSN`, `MAIL_FROM_ADDRESS` | Your SMTP URL, e.g. `smtp://user%40example.org:password@smtp.example.org:587`, and its sender address. For Gmail see [Google Workspace](#google-workspace). |
+| `MAIL_SMTP_DSN`, `MAIL_FROM_ADDRESS` | Your SMTP URL, e.g. `smtp://user%40example.org:password@smtp.example.org:587`, and its sender address. For Gmail see [Google Workspace](#google-workspace), for a transactional provider [Brevo](#brevo). |
 | `FEATURE_FLAG_RUN_LOG_STORAGE` | See [Run-log storage](#run-log-storage). |
 | `HTTP_PORT` | Loopback port your proxy forwards to. |
 | `INTERNAL_SUBNET` | Change only if `172.30.42.0/24` is already used on the host. |
@@ -192,6 +192,24 @@ To send through Gmail from an address on a second domain:
 - Publish SPF (`v=spf1 include:_spf.google.com ~all`) and the DKIM key from Admin console ›
   Gmail › Authenticate email as TXT records of the sending domain, then start authentication
   for that domain there; DMARC is recommended.
+
+Outlook may still file mail sent through Gmail as junk although SPF, DKIM and DMARC pass,
+whichever Gmail route sends it (user account or Workspace SMTP relay). A transactional provider
+such as [Brevo](#brevo) is the alternative. Mail from a recently registered domain can still land
+in junk there until the domain has a sending history.
+
+### Brevo
+
+- Add your sending domain under Senders, Domains & Dedicated IPs › Domains and authenticate it
+  yourself: publish the `brevo-code` TXT record and the two DKIM CNAME records it lists
+  (`brevo1._domainkey`, `brevo2._domainkey`). On Cloudflare, set the CNAME records to DNS only.
+  Existing SPF, DKIM and DMARC records of other senders stay.
+- Create an SMTP key under SMTP & API › SMTP. Set
+  `MAIL_SMTP_DSN=smtp://<login>%40smtp-brevo.com:<smtp-key>@smtp-relay.brevo.com:587`, with the
+  SMTP login shown there and `@` encoded as `%40`.
+- Set `MAIL_FROM_ADDRESS` to an address on the authenticated domain, e.g. `noreply@example.net`.
+  Brevo signs with your domain's DKIM key, so DMARC passes.
+- The free plan sends at most 300 mails a day, sign-in mails included.
 
 ## Install
 
