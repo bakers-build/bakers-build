@@ -25,7 +25,7 @@ Direct URL (own checks only, never in comments): <one-time login URL> (local onl
 Without a ticket URL the result says that no entry point exists; then report it, never build one.
 
 The entry point opens for everyone who may update the ticket; the ticket's *Addons* card offers the
-same login as the *Links* form. `anonymous` gets the `<ticket url>/link/preview` entry point. A persona whose
+same login as the *Links* form. `anonymous` gets the entry point that `link('preview')` returns. A persona whose
 `expect` is `denied` or `read-only` still gets its entry point: the denial is what the reviewer
 should see. A person may also use the ticket's *Test as* message. A persona outside
 `test_accounts` is reported as **missing**; never log in as an administrator or another persona
