@@ -15,16 +15,17 @@ import {
 import {
   type FrpDeps,
   type FrpReconcileConfig,
-  previewPassword,
+  derivePreviewPassword,
   reconcileFrp,
 } from './reconcile.js';
+import { loadPreviewSalt } from './salt.js';
 
 export type { FrpSettings } from './frp.js';
 export { FrpConfigError, FrpUnverifiedHttpsError, toFrpProxy } from './frp.js';
 export type { FrpDeps, FrpReconcileConfig } from './reconcile.js';
 export { reconcileFrp } from './reconcile.js';
 
-const nodeFrpDeps: FrpDeps = {
+const nodeFrpDeps: Omit<FrpDeps, 'previewSecret'> = {
   readFile: (path) => readFile(path, 'utf8'),
   writeFile: async (path, data, mode) => {
     await writeFile(path, data, { encoding: 'utf8', mode });
@@ -51,7 +52,6 @@ const nodeFrpDeps: FrpDeps = {
       socket.once('timeout', () => done(false));
       socket.once('error', () => done(false));
     }),
-  randomSecret: previewPassword,
 };
 
 /** Allowlisted provider state for this transport: only the generation
@@ -102,12 +102,26 @@ export default async function createTransport(
     publicKeys: cfg.publicKeys,
   };
 
+  // Loaded on first use, so building a transport (validation) writes nothing.
+  const saltPath = join(context.home, 'frp', 'preview-salt');
+  let salt: Promise<Buffer> | undefined;
+  const deps: FrpDeps = {
+    ...nodeFrpDeps,
+    previewSecret: async (ticket, key) => {
+      salt ??= loadPreviewSalt(saltPath).catch((err: unknown) => {
+        salt = undefined;
+        throw err;
+      });
+      return derivePreviewPassword(await salt, ticket, key);
+    },
+  };
+
   return {
     id: 'frp',
     identity: reconcileCfg.identity,
     zone: cfg.zone,
     validateData,
     reconcile: (records, { checkpoint }) =>
-      reconcileFrp(records, reconcileCfg, nodeFrpDeps, { checkpoint }),
+      reconcileFrp(records, reconcileCfg, deps, { checkpoint }),
   };
 }
