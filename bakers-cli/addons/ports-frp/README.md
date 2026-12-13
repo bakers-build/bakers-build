@@ -12,7 +12,7 @@ Cloudflare.
   proxy list for every worktree on this machine, including each protected
   route's Basic Auth user and password (`public` keys excepted), atomic
   0600 write.
-- **Owns:** `<BAKERS_HOME>/frp/preview-salt`, 32 random bytes created once
+- **Owns:** `<BAKERS_HOME>/frp/preview-salt`, 32 random bytes (base64url) created once
   with mode 0600, never sent anywhere. A protected route's password is
   `HMAC-SHA256(salt, JSON [ticket, key])`, cut to 128 bits, base64url. It
   stays the same when the route's record is reaped and created again.
