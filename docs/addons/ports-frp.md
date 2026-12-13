@@ -75,10 +75,10 @@ If sharing stays off, check in order:
 
 ## Good to know
 
-- The URL asks for a generated user and password, stable until `bakers ports down <service-key>` and shown nowhere. A browser gets in through the ticket's [link](/configuration/project/links) entry point, which hands them over in its redirect. Keys listed in `public` need none. Every route sends `noindex`.
+- The URL asks for a user and password, fixed per ticket and service until `preview-salt` is deleted, and shown nowhere. The ticket's [link](/configuration/project/links) entry point hands them over in its redirect. Keys in `public` need none. Every route sends `noindex`.
 - frp forwards that header: bakers.build ignores it on cookie-only routes, other apps may reject it.
 
-- It writes only `<BAKERS_HOME>/frp/routes.json`, mode `600`. It never starts `frpc`. It reads the client config to validate it, but does not use its server-auth token.
+- It writes only `routes.json` and `preview-salt` in `<BAKERS_HOME>/frp/`, mode `600`. It never starts `frpc`. It reads the client config to validate it, but does not use its server-auth token.
 - A client config of the wrong shape is rejected before anything changes.
 - A service whose claim names a container address is proxied straight to that IP. An unreachable IP, for example on Docker Desktop, fails that service; OrbStack works.
 - An HTTPS origin is shared only when its rule allows skipping certificate checks, because frp's `http2https` plugin cannot verify it.
