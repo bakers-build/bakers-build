@@ -21,7 +21,7 @@ through `provision_exec('designbook', …)`; the host only edits files. A Design
 process. Its plan, task-list and result files live under `web/themes/custom/bb_theme/designbook/`,
 paths relative to the theme, because the container does not see a host scratch directory. Captures of
 Drupal (`sync-verify`'s actual side) name `<persona>@<path>` as their target after
-`provision_exec('designbook', ['session', <persona>])`; the key's other forms are listed in `.bakers/provision.sh`. `ddev_status`/`ddev_start` replace
+`provision_exec('designbook', ['session', <persona>])`; the key's other forms are listed in `.bakers/provision.sh`. `ddev_status`/`ddev_start`, or the `ddev` tool where it is offered, replace
 project inspection and startup. Provisioning profiles use the fixed, protected `.bakers/provision.sh`
 entry point; their implementation is read from that file on each call.
 Under an isolating runtime (`BAKERS_RUNTIME_ISOLATES=1`) the run installs and builds itself:
