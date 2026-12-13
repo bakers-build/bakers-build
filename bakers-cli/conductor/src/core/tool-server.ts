@@ -186,7 +186,10 @@ export async function startToolServer(
       { capabilities: { tools: {} } },
     );
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
-      tools: [...registry.list(), ...((await site?.list()) ?? [])].map((t) => ({
+      tools: [
+        ...registry.list(binding.worktreePath),
+        ...((await site?.list()) ?? []),
+      ].map((t) => ({
         name: t.name,
         description: t.description,
         inputSchema: t.inputSchema as { type: 'object' },

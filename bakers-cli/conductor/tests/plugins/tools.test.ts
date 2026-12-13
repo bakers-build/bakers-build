@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { commandRunner } from '../../src/plugins/commands.js';
+import type { RuntimeTraits } from '../../src/plugins/runtime.js';
 import {
   type DiscoveredTools,
   loadTools,
@@ -10,6 +11,13 @@ import {
   type ToolHandler,
   type ToolRequest,
 } from '../../src/plugins/tools.js';
+
+/** An isolating runtime with the environment on the host, or the host itself. */
+const traits = (isolates: boolean): RuntimeTraits => ({
+  isolates,
+  boundary: isolates ? 'container' : 'none',
+  environment: 'host',
+});
 
 function addon(
   name: string,
@@ -432,7 +440,7 @@ describe('provision_exec', () => {
     isolates = false,
   ) =>
     loadTools(
-      provisionTools(undefined, commandRunner({ isolates }), {
+      provisionTools(undefined, commandRunner({ runtime: traits(isolates) }), {
         exec: commands,
       }),
     );
@@ -528,9 +536,13 @@ describe('provision_exec', () => {
     const show = 'echo "$BAKERS_WORKTREE_PATH $BAKERS_RUNTIME_ISOLATES"';
     for (const isolates of [true, false]) {
       const registry = await loadTools(
-        provisionTools({ up: show }, commandRunner({ isolates }), {
-          exec: { show },
-        }),
+        provisionTools(
+          { up: show },
+          commandRunner({ runtime: traits(isolates) }),
+          {
+            exec: { show },
+          },
+        ),
       );
       const expected = `exit 0\n${dir} ${isolates ? 1 : 0}\n`;
       const binding = { worktreePath: dir };
@@ -551,7 +563,9 @@ describe('provision_exec', () => {
     const registry = await loadTools(
       provisionTools(
         show,
-        commandRunner({ isolates: (worktreePath) => worktreePath === dir }),
+        commandRunner({
+          runtime: (worktreePath) => traits(worktreePath === dir),
+        }),
       ),
     );
     const other = await realpath(await mkdtemp(join(tmpdir(), 'bb-other-')));
@@ -741,7 +755,7 @@ describe('command tools', () => {
         return { text: (await run('echo host')).output };
       }),
       undefined,
-      commandRunner({ envCommand: () => undefined, isolates: true }),
+      commandRunner({ envCommand: () => undefined, runtime: traits(true) }),
     );
     await expect(registry.call('look', {}, here)).rejects.toThrow(
       /runtime of .* unknown/,
@@ -778,5 +792,80 @@ describe('command tools', () => {
     );
     expect(seen[0]).not.toHaveProperty('run');
     expect(seen[1]?.run).toBeTypeOf('function');
+  });
+});
+
+describe('tools by where the environment runs', () => {
+  const inRun = (w: string): RuntimeTraits =>
+    w === '/work/sbx'
+      ? { isolates: true, boundary: 'microvm', environment: 'run' }
+      : traits(true);
+  const load = () =>
+    loadTools(
+      [
+        {
+          name: 'env',
+          version: '1',
+          tools: {
+            contract: 1,
+            tools: {
+              inside: { description: 'In the run', environment: 'run' },
+              outside: { description: 'On the host', environment: 'host' },
+              anywhere: { description: 'Everywhere' },
+            },
+            handlers: async () => ({
+              inside: async () => ({ text: 'in' }),
+              outside: async () => ({ text: 'out' }),
+              anywhere: async () => ({ text: 'any' }),
+            }),
+          },
+        },
+        ...provisionTools('true', commandRunner(), {
+          exec: { ok: 'true' },
+        }),
+      ],
+      undefined,
+      commandRunner({ runtime: inRun }),
+    );
+
+  it("lists only the tools offered where the worktree's environment runs", async () => {
+    const registry = await load();
+    const names = (w?: string) => registry.list(w).map((t) => t.name);
+    expect(names('/work/sbx')).toEqual([
+      'inside',
+      'anywhere',
+      'provision_up',
+      'provision_exec',
+    ]);
+    expect(names('/work/docker')).toEqual([
+      'outside',
+      'anywhere',
+      'provision_up',
+      'provision_exec',
+    ]);
+    expect(names()).toEqual([
+      'inside',
+      'outside',
+      'anywhere',
+      'provision_up',
+      'provision_exec',
+    ]);
+  });
+
+  it('refuses a call to a tool not offered where the environment runs', async () => {
+    const registry = await load();
+    await expect(
+      registry.call('outside', {}, { worktreePath: '/work/sbx' }),
+    ).rejects.toThrow(
+      "outside is not offered where this run's environment runs (run)",
+    );
+    await expect(
+      registry.call('inside', {}, { worktreePath: '/work/docker' }),
+    ).rejects.toThrow(
+      "inside is not offered where this run's environment runs (host)",
+    );
+    expect(
+      (await registry.call('inside', {}, { worktreePath: '/work/sbx' })).text,
+    ).toBe('in');
   });
 });

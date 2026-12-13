@@ -20,7 +20,7 @@ import type {
   WorkspacePlugin,
 } from './plugins/plugins.js';
 import type { Ticket } from './plugins/remote.js';
-import type { RuntimePlugin } from './plugins/runtime.js';
+import type { RuntimePlugin, RuntimeTraits } from './plugins/runtime.js';
 import type { SlotCatalog } from './plugins/slot-catalog.js';
 import type { ProvisionHook, ToolRegistry } from './plugins/tools.js';
 
@@ -158,8 +158,8 @@ export interface ConductorFileConfig extends ConductorSettings {
   };
   /** Machine `runtime.allow_unsandboxed`: a label may choose a runtime that does not isolate. */
   allow_unsandboxed?: boolean;
-  /** Whether the run in a worktree isolates, by worktree path; provision tools read it. */
-  runtime_isolation?: Map<string, boolean>;
+  /** The traits of the runtime of the run in a worktree, by worktree path; command tools read them. */
+  runtime_isolation?: Map<string, RuntimeTraits>;
   /**
    * The dispatched runtime's `envCommand` per worktree, `null` for a runtime without
    * one; kept until the ticket's teardown. The command runner reads it.
