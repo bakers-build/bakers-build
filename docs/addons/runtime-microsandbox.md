@@ -12,6 +12,8 @@ still manage the terminal. Machine scope only:
 { use: '@bakers-build/addon-runtime-microsandbox', with: { msbHome: '/srv/msb' } }
 ```
 
+It declares `boundary: microvm` and `environment: host`: DDEV and the site stay on the host, reached through `provision_*` and `ddev_status`/`ddev_start`.
+
 ## Requirements
 
 - Linux with read-write `/dev/kvm` for the runner user. macOS is refused until measured.
