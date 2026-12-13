@@ -412,6 +412,9 @@ export class DrupalBbRemote implements BbRemote {
         ? { effectiveEnvVars: attrs.effective_env_vars }
         : {}),
       ...(issueUrl ? { issueUrl } : {}),
+      ...(typeof attrs.url === 'string' && attrs.url !== ''
+        ? { url: attrs.url }
+        : {}),
       ...(projectRef ? { projectId: projectRef.id } : {}),
       ...(projectName ? { projectName } : {}),
       ...(workspaceRef ? { workspaceId: workspaceRef.id } : {}),
