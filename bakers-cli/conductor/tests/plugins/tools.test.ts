@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { commandRunner } from '../../src/plugins/commands.js';
+import type { RuntimeTraits } from '../../src/plugins/runtime.js';
 import {
   type DiscoveredTools,
   loadTools,
@@ -10,6 +11,13 @@ import {
   type ToolHandler,
   type ToolRequest,
 } from '../../src/plugins/tools.js';
+
+/** An isolating runtime with the environment on the host, or the host itself. */
+const traits = (isolates: boolean): RuntimeTraits => ({
+  isolates,
+  boundary: isolates ? 'container' : 'none',
+  environment: 'host',
+});
 
 function addon(
   name: string,
@@ -432,7 +440,7 @@ describe('provision_exec', () => {
     isolates = false,
   ) =>
     loadTools(
-      provisionTools(undefined, commandRunner({ isolates }), {
+      provisionTools(undefined, commandRunner({ runtime: traits(isolates) }), {
         exec: commands,
       }),
     );
@@ -528,9 +536,13 @@ describe('provision_exec', () => {
     const show = 'echo "$BAKERS_WORKTREE_PATH $BAKERS_RUNTIME_ISOLATES"';
     for (const isolates of [true, false]) {
       const registry = await loadTools(
-        provisionTools({ up: show }, commandRunner({ isolates }), {
-          exec: { show },
-        }),
+        provisionTools(
+          { up: show },
+          commandRunner({ runtime: traits(isolates) }),
+          {
+            exec: { show },
+          },
+        ),
       );
       const expected = `exit 0\n${dir} ${isolates ? 1 : 0}\n`;
       const binding = { worktreePath: dir };
@@ -551,7 +563,9 @@ describe('provision_exec', () => {
     const registry = await loadTools(
       provisionTools(
         show,
-        commandRunner({ isolates: (worktreePath) => worktreePath === dir }),
+        commandRunner({
+          runtime: (worktreePath) => traits(worktreePath === dir),
+        }),
       ),
     );
     const other = await realpath(await mkdtemp(join(tmpdir(), 'bb-other-')));
@@ -741,7 +755,7 @@ describe('command tools', () => {
         return { text: (await run('echo host')).output };
       }),
       undefined,
-      commandRunner({ envCommand: () => undefined, isolates: true }),
+      commandRunner({ envCommand: () => undefined, runtime: traits(true) }),
     );
     await expect(registry.call('look', {}, here)).rejects.toThrow(
       /runtime of .* unknown/,

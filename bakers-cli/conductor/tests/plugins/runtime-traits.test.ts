@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   hostRuntime,
   type RuntimePlugin,
+  recordedTraits,
   runtimeTraits,
 } from '../../src/plugins/runtime.js';
 
@@ -38,6 +39,42 @@ describe('runtimeTraits', () => {
   });
 
   it('declares the host runtime as none/host', () => {
-    expect(hostRuntime).toMatchObject({ boundary: 'none', environment: 'host' });
+    expect(hostRuntime).toMatchObject({
+      boundary: 'none',
+      environment: 'host',
+    });
+  });
+});
+
+describe('recordedTraits', () => {
+  const sbx = plugin({
+    id: 'sbx',
+    isolates: true,
+    boundary: 'microvm',
+    environment: 'run',
+  });
+
+  it('reads the runtime a run clone records after a restart', () => {
+    expect(recordedTraits({ runtime: 'box' }, { box: sbx })).toEqual({
+      isolates: true,
+      boundary: 'microvm',
+      environment: 'run',
+    });
+  });
+
+  it('treats a worktree without a run clone as the host', () => {
+    expect(recordedTraits(undefined, { box: sbx })).toEqual({
+      isolates: false,
+      boundary: 'none',
+      environment: 'host',
+    });
+  });
+
+  it('keeps a run clone of an unknown runtime isolated, the environment on the host', () => {
+    expect(recordedTraits({ runtime: 'gone' }, { box: sbx })).toEqual({
+      isolates: true,
+      boundary: 'container',
+      environment: 'host',
+    });
   });
 });

@@ -132,6 +132,22 @@ export function runtimeTraits(plugin: RuntimePlugin): RuntimeTraits {
   };
 }
 
+/**
+ * The traits of a worktree no dispatch of this process recorded (a restart):
+ * an isolating run always has a run clone, which records its runtime alias; a
+ * host run never.
+ */
+export function recordedTraits(
+  clone: { runtime?: string } | undefined,
+  entries: Readonly<Record<string, RuntimePlugin>>,
+): RuntimeTraits {
+  if (!clone) return runtimeTraits(hostRuntime);
+  const plugin = clone.runtime ? entries[clone.runtime] : undefined;
+  return plugin
+    ? { ...runtimeTraits(plugin), isolates: true }
+    : { isolates: true, boundary: 'container', environment: 'host' };
+}
+
 /** The default: runs start on the host exactly as the executor launches them. */
 export const hostRuntime: RuntimePlugin = {
   kind: 'runtime',

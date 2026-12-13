@@ -65,7 +65,12 @@ import {
   narrowConductorContributions,
 } from './plugins/preset.js';
 import type { Ticket } from './plugins/remote.js';
-import { hostRuntime, type RuntimePlugin } from './plugins/runtime.js';
+import {
+  hostRuntime,
+  type RuntimePlugin,
+  type RuntimeTraits,
+  recordedTraits,
+} from './plugins/runtime.js';
 import type { SlotCatalog, SlotName } from './plugins/slot-catalog.js';
 import {
   type AgentCatalog,
@@ -849,12 +854,11 @@ async function loadEngineConfig(
   ]);
   // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
   // Tools load first so inbox bindings can be checked against them.
-  const runtimeIsolation = new Map<string, boolean>();
-  // A run dispatched before a restart is not in the map; an isolating
-  // run always has a run clone, a host run never.
-  const isolates = (worktreePath: string) =>
+  const runtimeIsolation = new Map<string, RuntimeTraits>();
+  // A run dispatched before a restart is not in the map: its run clone tells.
+  const runtimeAt = (worktreePath: string) =>
     runtimeIsolation.get(worktreePath) ??
-    loadRunClone(worktreePath) !== undefined;
+    recordedTraits(loadRunClone(worktreePath), runtimes.entries);
   const runtimeEnvCommand: NonNullable<
     ConductorFileConfig['runtime_env_command']
   > = new Map();
@@ -890,7 +894,7 @@ async function loadEngineConfig(
       runtimeEnvCommand.has(worktreePath)
         ? runtimeEnvCommand.get(worktreePath)
         : runtimeEnvProbe.find?.(worktreePath),
-    isolates,
+    runtime: runtimeAt,
     placement,
   });
   const exposeHooks = {
