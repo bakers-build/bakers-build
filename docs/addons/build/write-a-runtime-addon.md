@@ -19,6 +19,14 @@ A `RuntimePlugin` has `kind: 'runtime'`, `id`, `isolates`, optional `boundary`, 
 
 Declare two traits. `boundary` is the boundary between the agent and the host: `none`, `container` (namespaces on the host kernel, as Docker and Bubblewrap) or `microvm` (its own guest kernel). `environment` is where the project environment (DDEV, the site, Storybook) runs: `run`, inside your boundary, or `host`, reached through command tools. Undeclared, `boundary` is `container` when `isolates` is true and `none` otherwise, and `environment` is `host`. The runner exports both to the run, hooks and command tools as `BAKERS_RUNTIME_BOUNDARY` and `BAKERS_RUNTIME_ENVIRONMENT`, and offers addon tools by `environment`: under `run` the [DDEV addon](/addons/ddev#agent-tools) offers its free `ddev` tool instead of `ddev_status` and `ddev_start`. Declare `run` only when the agent may control that environment freely; `provision_up` and `provision_exec` stay offered either way.
 
+| Runtime | `boundary` | `environment` |
+|---|---|---|
+| host (no runtime) | `none` | `host` |
+| [Docker](/addons/runtime-docker) | `container` | `host` |
+| [Bubblewrap](/addons/runtime-bwrap) | `container` | `host` |
+| [microsandbox](/addons/runtime-microsandbox) | `microvm` | `host` |
+| [sbx](/addons/runtime-sbx) | `microvm` | `run` |
+
 | Member | Your responsibility |
 |---|---|
 | `id` | Identify the runtime |

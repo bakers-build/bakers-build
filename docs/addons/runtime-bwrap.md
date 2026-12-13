@@ -13,8 +13,6 @@ the terminal. Machine scope only:
 { use: '@bakers-build/addon-runtime-bwrap' }
 ```
 
-It declares `boundary: container` (namespaces on the host kernel) and `environment: host`: DDEV and the site stay on the host, reached through `provision_*` and `ddev_status`/`ddev_start`.
-
 ## Requirements
 
 Install `bwrap` on the runner host and enable unprivileged user namespaces. Startup refuses

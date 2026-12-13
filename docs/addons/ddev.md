@@ -27,19 +27,17 @@ Existing Ports installations also need this claimer entry.
 
 ## Agent tools
 
-The addon provides these tools for the run's worktree, the DDEV approot. Claude and Codex receive them through MCP; other harnesses can call them through `bakers tools` inside a run. See [Tools and integrations](/provision/tools-and-integrations).
+Tools for the run's worktree, the DDEV approot, over MCP or `bakers tools`; see [Tools and integrations](/provision/tools-and-integrations).
 
-| Tool | Offered where the environment runs | Does |
-|---|---|---|
-| `ddev_status()` | on the host | `ddev describe` as a summary: name, status, primary URL, services. |
-| `ddev_start()` | on the host | `ddev start`, up to 10 minutes. |
-| `ddev(args)` | in the run | `ddev` with any arguments, flags included, passed as argv without a shell; up to 30 minutes. |
-
-The run's runtime declares where its project environment runs (`environment`, see [write a runtime addon](/addons/build/write-a-runtime-addon)). On the host, as under `runtime-docker`, DDEV lies outside the run, so it is reached only through `ddev_status`, `ddev_start` and the project's fixed `provision_exec` keys. In the run, as under `runtime-sbx`, the run owns its DDEV, so `ddev` may do everything and the keys are shortcuts.
+| Tool | Does |
+|---|---|
+| `ddev_status()` | `ddev describe` summarized: name, status, primary URL, services. |
+| `ddev_start()` | `ddev start`, up to 10 minutes. |
+| `ddev(args)` | Replaces both where the [runtime](/addons/build/write-a-runtime-addon) runs the environment in the run: any `ddev` argv, no shell, up to 30 minutes. |
 
 All are [command tools](/provision/tools-and-integrations#where-tools-run). Answers carry the exit code and the last 64 KB of output; a non-zero exit is a tool error. The runner's [`provision_up`](/provision/add-lifecycle-hooks#provision-on-an-agent-s-request) tool runs the DDEV script in [Set up DDEV](/addons/ddev/setup#provision-on-an-agent-s-request).
 
-Where the environment runs on the host, commands in the web container go through the runner's [`provision_exec`](/configuration/project/hooks#run-a-configured-command) tool, with one fixed key per command your project configures:
+Commands in the web container go through the runner's [`provision_exec`](/configuration/project/hooks#run-a-configured-command) tool, with one fixed key per command your project configures:
 
 ```js
 hooks: { provision_exec: { phpcs: 'bash .bakers/provision.sh exec phpcs' } },

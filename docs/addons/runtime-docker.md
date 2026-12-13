@@ -11,8 +11,6 @@ starting each run in a container at host paths. Machine scope:
 { use: '@bakers-build/addon-runtime-docker', with: { docker: 'podman' } }
 ```
 
-It declares `boundary: container` and `environment: host`: DDEV and the site stay on the host, reached through `provision_*` and `ddev_status`/`ddev_start`.
-
 ## Before the first run
 
 - `image` ([slot key](/configuration/slot-catalogs#slot-keys)) supplies an installed agent; otherwise the first run installs the agent's `installCommand`.

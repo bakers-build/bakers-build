@@ -22,8 +22,8 @@ import {
   type ShellResult,
 } from './commands.js';
 import type { ExposePort, UnexposePort } from './expose.js';
-import type { RuntimeEnvironment } from './runtime.js';
 import type { Ticket } from './remote.js';
+import type { RuntimeEnvironment } from './runtime.js';
 
 export type AgentCatalog = Pick<
   ConductorEngineConfig,

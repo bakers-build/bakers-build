@@ -1167,6 +1167,8 @@ describe('Conductor', () => {
       BAKERS_BRANCH_NAME: 'bakers/bb-1',
       BAKERS_TUNNEL: '0',
       BAKERS_RUNTIME_ISOLATES: '0',
+      BAKERS_RUNTIME_BOUNDARY: 'none',
+      BAKERS_RUNTIME_ENVIRONMENT: 'host',
       BAKERS_WORKTREE_PATH: '/fake/BB-1',
       WORKSPACE_ROOT: CHECKOUT,
       TICKET_URL: 'https://issues/1',

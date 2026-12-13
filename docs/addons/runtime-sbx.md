@@ -16,10 +16,6 @@
 }
 ```
 
-It declares `boundary: microvm` and `environment: run`: the run owns its DDEV, so the
-[DDEV addon](/addons/ddev#agent-tools) offers the free `ddev` tool and the `provision_exec` keys are
-shortcuts.
-
 ## Requirements
 
 - Linux with read-write `/dev/kvm` for the runner user.
