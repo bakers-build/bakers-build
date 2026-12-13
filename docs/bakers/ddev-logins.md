@@ -13,13 +13,16 @@ call it again:
 link('login', { user: 'north-lead', path: '/bakers/tickets' })
 ```
 
-It returns a one-time login URL, already on the running tunnel or marked local only. That URL is
-for the run's own checks. A reviewer gets the ticket's entry point instead, which creates a fresh
-link each time they open it:
+It returns two URLs. The direct URL, a one-time login already on the running tunnel or marked
+local only, is for the run's own checks. A reviewer gets the entry point it returns beside it, which
+creates a fresh link each time they open it:
 
 ```text
-<ticket url>/link/login?user=north-lead&path=/bakers/tickets
+Entry point (for people: comments, outtakes, questions and testing instructions): <ticket url>/link/login?user=north-lead&path=%2Fbakers%2Ftickets
+Direct URL (own checks only, never in comments): <one-time login URL> (local only — no tunnel runs)
 ```
+
+Without a ticket URL the result says that no entry point exists; then report it, never build one.
 
 The entry point opens for everyone who may update the ticket; the ticket's *Addons* card offers the
 same login as the *Links* form. `anonymous` gets the `<ticket url>/link/preview` entry point. A persona whose
