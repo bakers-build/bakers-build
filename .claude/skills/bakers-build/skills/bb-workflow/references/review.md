@@ -60,9 +60,10 @@ Verdict: `Status: **OK**` or `Status: **Not OK**`.
 
 OK: pass the ticket's `identifier` to the authorized [merge](merge.md) once and apply its Caller
 handoff. Verified merge permits done; a failed gate holds review with next action.
-Not OK without criterion cause: return to working once for a finding outside closed repairs.
-Any criterion cause, including mixed: hold review; show causes/rewrite for operator decision.
+Not OK, no criterion cause: return to working once for a finding outside closed repairs.
+Any criterion cause, mixed too: hold review; show causes/rewrite for operator decision.
 Never auto-route qualification.
 Unattended: publish and stop.
 Authorized: [origin status](origin-status.md) if present, final [state write](transition-ticket.md),
 STOP. Holds write nothing.
+Last on every path: print the newest `testing_instruction` comment verbatim, or `none`.
