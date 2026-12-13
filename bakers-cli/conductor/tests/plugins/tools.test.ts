@@ -794,3 +794,78 @@ describe('command tools', () => {
     expect(seen[1]?.run).toBeTypeOf('function');
   });
 });
+
+describe('tools by where the environment runs', () => {
+  const inRun = (w: string): RuntimeTraits =>
+    w === '/work/sbx'
+      ? { isolates: true, boundary: 'microvm', environment: 'run' }
+      : traits(true);
+  const load = () =>
+    loadTools(
+      [
+        {
+          name: 'env',
+          version: '1',
+          tools: {
+            contract: 1,
+            tools: {
+              inside: { description: 'In the run', environment: 'run' },
+              outside: { description: 'On the host', environment: 'host' },
+              anywhere: { description: 'Everywhere' },
+            },
+            handlers: async () => ({
+              inside: async () => ({ text: 'in' }),
+              outside: async () => ({ text: 'out' }),
+              anywhere: async () => ({ text: 'any' }),
+            }),
+          },
+        },
+        ...provisionTools('true', commandRunner(), {
+          exec: { ok: 'true' },
+        }),
+      ],
+      undefined,
+      commandRunner({ runtime: inRun }),
+    );
+
+  it("lists only the tools offered where the worktree's environment runs", async () => {
+    const registry = await load();
+    const names = (w?: string) => registry.list(w).map((t) => t.name);
+    expect(names('/work/sbx')).toEqual([
+      'inside',
+      'anywhere',
+      'provision_up',
+      'provision_exec',
+    ]);
+    expect(names('/work/docker')).toEqual([
+      'outside',
+      'anywhere',
+      'provision_up',
+      'provision_exec',
+    ]);
+    expect(names()).toEqual([
+      'inside',
+      'outside',
+      'anywhere',
+      'provision_up',
+      'provision_exec',
+    ]);
+  });
+
+  it('refuses a call to a tool not offered where the environment runs', async () => {
+    const registry = await load();
+    await expect(
+      registry.call('outside', {}, { worktreePath: '/work/sbx' }),
+    ).rejects.toThrow(
+      "outside is not offered where this run's environment runs (run)",
+    );
+    await expect(
+      registry.call('inside', {}, { worktreePath: '/work/docker' }),
+    ).rejects.toThrow(
+      "inside is not offered where this run's environment runs (host)",
+    );
+    expect(
+      (await registry.call('inside', {}, { worktreePath: '/work/sbx' })).text,
+    ).toBe('in');
+  });
+});

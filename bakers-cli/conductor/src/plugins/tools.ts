@@ -22,6 +22,7 @@ import {
   type ShellResult,
 } from './commands.js';
 import type { ExposePort, UnexposePort } from './expose.js';
+import type { RuntimeEnvironment } from './runtime.js';
 import type { Ticket } from './remote.js';
 
 export type AgentCatalog = Pick<
@@ -63,6 +64,8 @@ export interface ToolDefinition {
    * it to the host), for its bound worktree or a named one.
    */
   placement?: string;
+  /** Offered only where the worktree's environment runs there (`RuntimePlugin.environment`); absent: everywhere. */
+  environment?: RuntimeEnvironment;
   /** Absent means a parameterless tool. Unknown arguments are refused. */
   input?: ToolInput;
 }
@@ -139,7 +142,8 @@ export interface ListedTool {
 }
 
 export interface ToolRegistry {
-  list(): ListedTool[];
+  /** With a worktree: only the tools offered where its environment runs. */
+  list(worktreePath?: string): ListedTool[];
   call(
     name: string,
     args: Record<string, unknown> | undefined,
@@ -340,17 +344,29 @@ export async function loadTools(
         throw fail(`handler ${name} is not declared`);
   }
 
+  const offered = (def: ToolDefinition, worktreePath: string) =>
+    !def.environment ||
+    def.environment === runner.runtime(worktreePath).environment;
   const registry: ToolRegistry = {
-    list: () =>
-      [...entries].map(([name, { addon, def }]) => ({
-        name,
-        addon,
-        description: def.description,
-        inputSchema: payloadSchema(def.input as MessageInput | undefined),
-      })),
+    list: (worktreePath) =>
+      [...entries]
+        .filter(
+          ([, { def }]) =>
+            worktreePath === undefined || offered(def, worktreePath),
+        )
+        .map(([name, { addon, def }]) => ({
+          name,
+          addon,
+          description: def.description,
+          inputSchema: payloadSchema(def.input as MessageInput | undefined),
+        })),
     call: async (name, args, binding, options = {}) => {
       const entry = entries.get(name);
       if (!entry) throw new Error(`unknown tool ${name}`);
+      if (!offered(entry.def, binding.worktreePath))
+        throw new Error(
+          `${name} is not offered where this run's environment runs (${runner.runtime(binding.worktreePath).environment})`,
+        );
       const valid = validateArgs(
         entry.def.input as MessageInput | undefined,
         args,
