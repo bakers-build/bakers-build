@@ -13,9 +13,9 @@ import {
   validateSettings,
 } from './frp.js';
 import {
+  derivePreviewPassword,
   type FrpDeps,
   type FrpReconcileConfig,
-  derivePreviewPassword,
   reconcileFrp,
 } from './reconcile.js';
 import { loadPreviewSalt } from './salt.js';

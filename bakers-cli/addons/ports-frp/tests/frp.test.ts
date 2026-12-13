@@ -957,9 +957,9 @@ describe('derivePreviewPassword', () => {
     const a = derivePreviewPassword(salt, 'bb-99', 'docs');
     expect(derivePreviewPassword(salt, 'bb-98', 'docs')).not.toBe(a);
     expect(derivePreviewPassword(salt, 'bb-99', 'storybook')).not.toBe(a);
-    expect(derivePreviewPassword(Buffer.alloc(32, 2), 'bb-99', 'docs')).not.toBe(
-      a,
-    );
+    expect(
+      derivePreviewPassword(Buffer.alloc(32, 2), 'bb-99', 'docs'),
+    ).not.toBe(a);
   });
 });
 
