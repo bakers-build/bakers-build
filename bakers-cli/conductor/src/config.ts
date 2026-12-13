@@ -875,7 +875,10 @@ async function loadEngineConfig(
     ...Object.keys(config.hooks?.links ?? {}).map((key) => `link.${key}`),
     ...discovered.addonTools.flatMap((addon) =>
       Object.entries(addon.tools.tools)
-        .filter(([, def]) => def.kind === 'command')
+        // A tool offered only inside the run must never run unwrapped on the host.
+        .filter(
+          ([, def]) => def.kind === 'command' && def.environment !== 'run',
+        )
         .map(([name]) => name),
     ),
     ...discovered.addonTools.flatMap((addon) =>
