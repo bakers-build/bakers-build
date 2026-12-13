@@ -294,7 +294,7 @@ final class ConductorActivityFeedTest extends KernelTestBase {
    * How an event row names its ticket.
    */
   private function row(BbTicketInterface $ticket): string {
-    return '>' . $ticket->getIdentifier() . '</a> started work in Working';
+    return '>' . $ticket->getIdentifier() . '</a> ' . $ticket->label() . ' started work in Working';
   }
 
   /**

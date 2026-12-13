@@ -86,6 +86,12 @@ slots:
       Right-aligned actions this screen owns — typically the icon-only primary
       add action. Leave it empty on a screen that cannot add, and the affordance
       is then absent rather than disabled.
+  links:
+    title: Links
+    description: >-
+      The ticket's link strip under the sub-line — normally a `link-strip`
+      component. Renders as its own row below the title row and above the tabs.
+      Empty renders no row.
   tabs:
     title: Tabs
     description: >-

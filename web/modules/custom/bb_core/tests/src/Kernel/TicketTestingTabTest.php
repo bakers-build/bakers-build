@@ -206,6 +206,23 @@ final class TicketTestingTabTest extends KernelTestBase {
   }
 
   /**
+   * The test links sit below the instruction; the sidebar lists no link.
+   */
+  public function testTestLinksSitBelowTheInstructions(): void {
+    $root = dirname(DRUPAL_ROOT);
+    foreach (['/recipes/bakers/config/', '/config/sync/'] as $home) {
+      $view = Yaml::decode((string) file_get_contents($root . $home . 'views.view.ticket_testing.yml'));
+      $canvas = $view['display']['testing']['display_options']['display_extenders']['display_builder']['sources'][0];
+      $main = $canvas['source']['component']['slots']['main']['sources'];
+      self::assertSame(['view_rows', 'bb_ticket_test_links'], array_column($main, 'source_id'), $home);
+
+      $sidebar = Yaml::decode((string) file_get_contents($root . $home . 'core.entity_view_display.bb_ticket.bb_ticket.testing_sidebar.yml'));
+      self::assertArrayNotHasKey('links', $sidebar['content'], $home);
+      self::assertNotContains('field', array_column($sidebar['third_party_settings']['display_builder']['sources'], 'source_id'), $home);
+    }
+  }
+
+  /**
    * The row ids of the Testing tab.
    *
    * @return list<string>

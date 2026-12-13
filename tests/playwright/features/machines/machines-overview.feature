@@ -58,7 +58,7 @@ Feature: User Machines listing and View
   Scenario: A machine lists the claims of its conductors' runs
     Given I am signed in as a member of the "bakers" workspace
     When I visit the machine "e2e default host"
-    Then the Activities list "BB-142 started work in Plan"
+    Then the Activities list "BB-142 Add designbook entity view-mode for bb_ticket started work in Plan"
 
   Scenario: The owner sees its conductors and opens Restart runs behind a confirmation
     Given I am signed in as a member of the "bakers" workspace

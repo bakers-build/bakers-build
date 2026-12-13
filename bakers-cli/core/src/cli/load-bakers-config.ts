@@ -18,13 +18,14 @@ import {
 import type { BbCommandHost } from './commands.js';
 import { inspectConfigSource } from './config-source.js';
 import { assertValidConfig } from './config-validate.js';
+import { labelDeviceLogin, machineLabel } from './device-label.js';
 import { importConfig } from './import-config.js';
 import {
   machineUiConfigPath,
   projectConductorConfigPath,
   readUiEntryLayers,
 } from './layered-ui-entries.js';
-import { assertSchemaVersion } from './machine-context.js';
+import { assertSchemaVersion, readMachineContext } from './machine-context.js';
 import { resolveModuleEslintStyle } from './resolve-module.js';
 
 /**
@@ -345,11 +346,18 @@ async function resolvePlugins(
   raw: unknown,
   bases: string[],
   globals: BbConnectionGlobals,
+  label: () => Promise<string | undefined>,
 ): Promise<DropSHPlugin[]> {
   if (!Array.isArray(raw)) return [];
   const resolved = await Promise.all(
-    raw.map((entry) =>
-      isPluginDescriptor(entry) ? loadDescriptor(entry, bases, globals) : entry,
+    raw.map(async (entry) =>
+      isPluginDescriptor(entry)
+        ? labelDeviceLogin(
+            entry,
+            await loadDescriptor(entry, bases, globals),
+            label,
+          )
+        : entry,
     ),
   );
   return resolved.flat() as DropSHPlugin[];
@@ -425,7 +433,10 @@ export async function loadBbConnectionBootstrap(
   // the legacy `plugins:[]` descriptor array AND the Storybook-style `addons:[]`
   // discovered via the shared engine (connection surface = the auth/renderer
   // plugins). Concatenate legacy first, then discovered.
-  const legacy = await resolvePlugins(raw.plugins, bases, globals);
+  // Read at login time, from the machine config the UI layer reads too.
+  const label = () =>
+    machineLabel(() => readMachineContext(machineUiConfigPath(opts.home)));
+  const legacy = await resolvePlugins(raw.plugins, bases, globals, label);
   const discovered = Array.isArray(raw.addons)
     ? await discoverAddons(raw.addons as AddonEntry[], 'connection', bases, {
         globals,

@@ -511,6 +511,43 @@ class DeviceAuthorizationFlowTest extends EntityKernelTestBase {
   }
 
   /**
+   * The consent names the machine that asked, trimmed and escaped as text.
+   */
+  public function testConsentNamesTheAskingMachine(): void {
+    $this->config('system.site')->set('name', 'bakers.build')->save();
+    $user = $this->createConsentingUser();
+
+    $text = $this->textOf($this->consentPage(['machine_label' => '  m1  ']));
+    $this->assertStringContainsString('Device functional client on m1 wants to sign in to bakers.build (localhost) as ' . $user->getDisplayName() . '.', $text);
+
+    $html = $this->consentPage(['machine_label' => '<em>box</em>']);
+    $this->assertStringContainsString('on &lt;em&gt;box&lt;/em&gt; wants to sign in', $html);
+    $this->assertStringNotContainsString('<em>box</em>', $html);
+
+    // Without a label, or with an empty one, the sentence stays as it was.
+    foreach ([[], ['machine_label' => '   ']] as $params) {
+      $this->assertStringContainsString('Device functional client wants to sign in to bakers.build (localhost) as ', $this->textOf($this->consentPage($params)));
+    }
+  }
+
+  /**
+   * A machine label too long or holding control characters is refused.
+   */
+  public function testInvalidMachineLabelIsRejected(): void {
+    foreach ([str_repeat('a', 256), "a\nb"] as $label) {
+      $response = $this->httpKernel->handle(Request::create('/oauth/device_authorization', 'POST', [
+        'client_id' => 'device-functional',
+        'machine_label' => $label,
+      ]));
+      $this->assertSame(400, $response->getStatusCode());
+      $this->assertSame('invalid_request', Json::decode((string) $response->getContent())['error']);
+    }
+    $this->assertSame([], $this->container->get('keyvalue.expirable')->get('bb_oauth_device_code')->getAll(), 'No code was issued.');
+
+    $this->assertArrayHasKey('device_code', $this->requestDeviceAuthorization(['machine_label' => str_repeat('ä', 255)]));
+  }
+
+  /**
    * The consent says a confirmed device cannot be signed out by its owner yet.
    */
   public function testConsentStatesRevokeGap(): void {
@@ -748,8 +785,8 @@ class DeviceAuthorizationFlowTest extends EntityKernelTestBase {
   /**
    * Opens the consent for a fresh device code and returns the page HTML.
    */
-  protected function consentPage(): string {
-    $body = $this->requestDeviceAuthorization();
+  protected function consentPage(array $params = []): string {
+    $body = $this->requestDeviceAuthorization($params);
     $request = Request::create('/oauth/device', 'GET', ['user_code' => $body['user_code']]);
     return (string) $this->httpKernel->handle($request)->getContent();
   }

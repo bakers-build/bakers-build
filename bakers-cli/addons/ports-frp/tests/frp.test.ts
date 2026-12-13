@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { TunnelDesiredRecord } from '@bakers-build/addon-ports/transport';
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,9 +14,10 @@ import {
 import type { FrpDeps, FrpReconcileConfig } from '../src/reconcile.js';
 import {
   computeGeneration,
-  previewPassword,
+  derivePreviewPassword,
   reconcileFrp,
 } from '../src/reconcile.js';
+import { loadPreviewSalt } from '../src/salt.js';
 
 const NOINDEX = {
   set: { 'X-Robots-Tag': 'noindex, nofollow, noarchive' },
@@ -236,8 +240,6 @@ function fakeWorld(
   let statusCallCount = 0;
   const statusSequence = opts.statusSequence ?? [];
   const probes: [string, number, number][] = [];
-  let secrets = 0;
-
   const deps: FrpDeps = {
     readFile: async (path) => {
       const content = files.get(path);
@@ -285,10 +287,7 @@ function fakeWorld(
       probes.push([host, port, timeoutMs]);
       return opts.reachable ?? true;
     },
-    randomSecret: () => {
-      secrets += 1;
-      return `secret-${secrets}`;
-    },
+    previewSecret: async (ticket, key) => `secret-${ticket}-${key}`,
   };
   return {
     deps,
@@ -815,13 +814,13 @@ describe('reconcileFrp preview protection', () => {
       noopCheckpoint,
     );
     expect(result.records.map((r) => r.access)).toEqual([
-      { user: 'preview', password: 'secret-1' },
-      { user: 'preview', password: 'secret-2' },
+      { user: 'preview', password: 'secret-bb-99-storybook' },
+      { user: 'preview', password: 'secret-bb-99-docs' },
     ]);
     const written = JSON.parse(writes[0]!.data).proxies;
     expect(written[0]).toMatchObject({
       httpUser: 'preview',
-      httpPassword: 'secret-1',
+      httpPassword: 'secret-bb-99-storybook',
       responseHeaders: NOINDEX,
     });
   });
@@ -892,7 +891,38 @@ describe('reconcileFrp preview protection', () => {
     expect(JSON.parse(writes[0]!.data).proxies[0].httpUser).toBe('preview');
   });
 
-  it('keeps freshly minted credentials when the reload fails, so a retry reuses them', async () => {
+  it('gives a reaped and re-created route the same password', async () => {
+    const { deps } = fakeWorld({ statusSequence: running });
+    const first = await reconcileFrp(
+      [record()],
+      baseCfg(),
+      deps,
+      noopCheckpoint,
+    );
+    const recreated = await reconcileFrp(
+      [record()],
+      baseCfg(),
+      deps,
+      noopCheckpoint,
+    );
+    expect(recreated.records[0]?.access).toEqual(first.records[0]?.access);
+  });
+
+  it('moves stored credentials to the derived password', async () => {
+    const { deps } = fakeWorld({ statusSequence: running });
+    const result = await reconcileFrp(
+      [record({ access: { user: 'preview', password: 'old' } })],
+      baseCfg(),
+      deps,
+      noopCheckpoint,
+    );
+    expect(result.records[0]?.access).toEqual({
+      user: 'preview',
+      password: 'secret-bb-99-storybook',
+    });
+  });
+
+  it('derives the same credentials on a retry after a failed reload', async () => {
     const { deps } = fakeWorld({ reload: 'fail' });
     const failed = await reconcileFrp(
       [record()],
@@ -909,14 +939,58 @@ describe('reconcileFrp preview protection', () => {
     );
     expect(retry.records[0]?.access).toEqual({
       user: 'preview',
-      password: 'secret-1',
+      password: 'secret-bb-99-storybook',
     });
   });
+});
 
-  it('mints a 128-bit url-safe password', () => {
-    const a = previewPassword();
+describe('derivePreviewPassword', () => {
+  const salt = Buffer.alloc(32, 1);
+
+  it('is a 128-bit url-safe password, the same for the same salt, ticket and key', () => {
+    const a = derivePreviewPassword(salt, 'bb-99', 'docs');
     expect(a).toMatch(/^[A-Za-z0-9_-]{22}$/);
-    expect(previewPassword()).not.toBe(a);
+    expect(derivePreviewPassword(salt, 'bb-99', 'docs')).toBe(a);
+  });
+
+  it('differs per ticket, per key and per salt', () => {
+    const a = derivePreviewPassword(salt, 'bb-99', 'docs');
+    expect(derivePreviewPassword(salt, 'bb-98', 'docs')).not.toBe(a);
+    expect(derivePreviewPassword(salt, 'bb-99', 'storybook')).not.toBe(a);
+    expect(
+      derivePreviewPassword(Buffer.alloc(32, 2), 'bb-99', 'docs'),
+    ).not.toBe(a);
+  });
+});
+
+describe('loadPreviewSalt', () => {
+  const tempPath = async () =>
+    join(await mkdtemp(join(tmpdir(), 'frp-salt-')), 'frp', 'preview-salt');
+
+  it('creates a missing salt once with mode 0600 and reuses it', async () => {
+    const path = await tempPath();
+    const salt = await loadPreviewSalt(path);
+    expect(salt.length).toBe(32);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+    expect(await loadPreviewSalt(path)).toEqual(salt);
+  });
+
+  it('gives concurrent first callers the same salt', async () => {
+    const path = await tempPath();
+    const [a, b, c] = await Promise.all([
+      loadPreviewSalt(path),
+      loadPreviewSalt(path),
+      loadPreviewSalt(path),
+    ]);
+    expect(b).toEqual(a);
+    expect(c).toEqual(a);
+  });
+
+  it('rejects a too-short salt file and says how to rotate', async () => {
+    const path = await tempPath();
+    await loadPreviewSalt(path);
+    writeFileSync(path, 'c2hvcnQ');
+    await expect(loadPreviewSalt(path)).rejects.toThrow(/delete/i);
   });
 });
 

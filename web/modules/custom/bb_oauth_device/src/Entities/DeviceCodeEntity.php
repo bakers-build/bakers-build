@@ -18,4 +18,23 @@ class DeviceCodeEntity implements DeviceCodeEntityInterface {
   use TokenEntityTrait;
   use DeviceCodeTrait;
 
+  /**
+   * The label the asking machine gave itself, unverified.
+   */
+  protected ?string $machineLabel = NULL;
+
+  /**
+   * The label the asking machine gave itself, if any.
+   */
+  public function getMachineLabel(): ?string {
+    return $this->machineLabel;
+  }
+
+  /**
+   * Sets the label the asking machine gave itself.
+   */
+  public function setMachineLabel(?string $machineLabel): void {
+    $this->machineLabel = $machineLabel;
+  }
+
 }
