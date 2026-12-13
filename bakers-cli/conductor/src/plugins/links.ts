@@ -195,6 +195,21 @@ export async function runLink(
   );
 }
 
+/** The ticket's entry point for people: `<ticketUrl>/link/<key>?…`, the set args in declared order. Built from key and args alone, so it never holds what the command printed. */
+export function entryPoint(
+  ticketUrl: string,
+  key: string,
+  def: LinkDefinition,
+  args: Record<string, unknown>,
+): string {
+  const query = new URLSearchParams(
+    Object.keys(def.args ?? {})
+      .filter((name) => args[name] !== undefined && args[name] !== '')
+      .map((name) => [name, String(args[name])]),
+  ).toString();
+  return `${ticketUrl.replace(/\/+$/, '')}/link/${encodeURIComponent(key)}${query ? `?${query}` : ''}`;
+}
+
 /** The core `link(key, args?)` tool, offered only when the project has links. */
 export function linkTools(
   links: Record<string, LinkDefinition>,
@@ -241,7 +256,7 @@ export function linkTools(
         contract: 1,
         tools: {
           link: {
-            description: `Get a URL from one of the project's configured links (${keys.join(', ')}) for this worktree; the command may start the environment first and gets up to 25 seconds; when the machine allows tunnels, the URL's service of this worktree may be shared first. Returns the URL, marked local only when no tunnel runs. A [secret] URL grants access: use it, never copy it into comments, outtakes or ticket links.${listed}${accountList ? `\nTest accounts (test_as):${accountList}` : ''}`,
+            description: `Get a URL from one of the project's configured links (${keys.join(', ')}) for this worktree; the command may start the environment first and gets up to 25 seconds; when the machine allows tunnels, the URL's service of this worktree may be shared first. Returns two URLs: the entry point, for people (comments, outtakes, questions and testing instructions), and the direct URL, for your own checks only, marked local only when no tunnel runs; without a ticket URL it says no entry point exists. A [secret] URL grants access: use it, never copy it into comments, outtakes or ticket links.${listed}${accountList ? `\nTest accounts (test_as):${accountList}` : ''}`,
             input: {
               type: 'object',
               required: ['key'],
@@ -255,10 +270,12 @@ export function linkTools(
         handlers: async () => ({
           link: async (req) => {
             const key = String(req.args.key);
+            const args =
+              (req.args.args as Record<string, unknown> | undefined) ?? {};
             const { url, shared } = await runLink(
               links[key] as LinkDefinition,
               key,
-              (req.args.args as Record<string, unknown> | undefined) ?? {},
+              args,
               {
                 worktreePath: req.worktreePath,
                 signal: req.signal,
@@ -267,8 +284,13 @@ export function linkTools(
                 ...(runner ? { runner } : {}),
               },
             );
+            // runLink validated args and key, so the entry point is built from checked values only.
+            const ticketUrl = req.ticket?.url;
+            const entry = ticketUrl
+              ? `Entry point (for people: comments, outtakes, questions and testing instructions): ${entryPoint(ticketUrl, key, links[key] as LinkDefinition, args)}`
+              : 'Entry point: none — this call knows no ticket URL; do not build one by hand.';
             return {
-              text: shared ? url : `${url} (local only — no tunnel runs)`,
+              text: `${entry}\nDirect URL (own checks only, never in comments): ${url}${shared ? '' : ' (local only — no tunnel runs)'}`,
             };
           },
         }),

@@ -5,6 +5,7 @@ import { validateMessageDefinition } from '@bakers-build/message';
 import { describe, expect, it, vi } from 'vitest';
 import { commandRunner, type EnvCommand } from '../../src/plugins/commands.js';
 import {
+  entryPoint,
   LINK_TIMEOUT_MS,
   linkInput,
   linkTools,
@@ -452,7 +453,7 @@ describe('linkTools', () => {
         { worktreePath: c.worktreePath },
       ),
     ).resolves.toEqual({
-      text: 'https://site.test/guest (local only — no tunnel runs)',
+      text: 'Entry point: none — this call knows no ticket URL; do not build one by hand.\nDirect URL (own checks only, never in comments): https://site.test/guest (local only — no tunnel runs)',
     });
     await expect(
       tools.call('link', { key: 'nope' }, { worktreePath: c.worktreePath }),
@@ -475,7 +476,111 @@ describe('linkTools', () => {
     );
     await expect(
       tools.call('link', { key: 'preview' }, { worktreePath: c.worktreePath }),
-    ).resolves.toEqual({ text: 'https://t.example/' });
+    ).resolves.toEqual({
+      text: 'Entry point: none — this call knows no ticket URL; do not build one by hand.\nDirect URL (own checks only, never in comments): https://t.example/',
+    });
+  });
+
+  it('returns the entry point beside the direct URL', async () => {
+    const c = await ctx();
+    const tools = await loadTools(
+      linkTools(
+        { login: login('echo "http://site.test/one-time/SECRET"') },
+        local,
+      ),
+    );
+    const { text } = await tools.call(
+      'link',
+      { key: 'login', args: { user: 'lead' } },
+      {
+        worktreePath: c.worktreePath,
+        ticket: {
+          identifier: 'ACME-7',
+          url: 'https://app.example/acme/ticket/acme-7',
+        },
+      },
+    );
+    expect(text).toBe(
+      'Entry point (for people: comments, outtakes, questions and testing instructions): https://app.example/acme/ticket/acme-7/link/login?user=lead\nDirect URL (own checks only, never in comments): http://site.test/one-time/SECRET (local only — no tunnel runs)',
+    );
+  });
+
+  it("a secret link's entry point holds no token", async () => {
+    const c = await ctx();
+    const tools = await loadTools(
+      linkTools(
+        { login: login('echo "http://site.test/one-time/SECRET"') },
+        local,
+      ),
+    );
+    const { text } = await tools.call(
+      'link',
+      { key: 'login', args: { user: 'lead', path: '/x' } },
+      {
+        worktreePath: c.worktreePath,
+        ticket: { identifier: 'ACME-7', url: 'https://app.example/t/acme-7' },
+      },
+    );
+    const entry = text.split('\n')[0] ?? '';
+    expect(entry).toContain('https://app.example/t/acme-7/link/login?');
+    expect(entry).not.toMatch(/SECRET|one-time|site\.test/);
+  });
+
+  it('says no entry point exists without a ticket URL', async () => {
+    const c = await ctx();
+    const tools = await loadTools(
+      linkTools({ login: login('echo "http://site.test/x"') }, local),
+    );
+    for (const binding of [
+      { worktreePath: c.worktreePath },
+      { worktreePath: c.worktreePath, ticket: { identifier: 'ACME-7' } },
+    ]) {
+      const { text } = await tools.call(
+        'link',
+        { key: 'login', args: { user: 'lead' } },
+        binding,
+      );
+      expect(text).toContain('Entry point: none');
+      expect(text).not.toContain('/link/');
+    }
+  });
+
+  it('labels both URLs in the description', async () => {
+    const [tool] = (
+      await loadTools(linkTools({ login: login('echo x') }, local))
+    ).list();
+    expect(tool?.description).toContain('own checks only');
+    expect(tool?.description).toContain(
+      'comments, outtakes, questions and testing instructions',
+    );
+  });
+});
+
+describe('entryPoint', () => {
+  it('encodes args in declared order and drops unset optional ones', () => {
+    const def = login('echo x');
+    expect(
+      entryPoint('https://app.example/acme/ticket/acme-7/', 'login', def, {
+        path: '/a b&c/ü',
+        user: 'lead',
+      }),
+    ).toBe(
+      'https://app.example/acme/ticket/acme-7/link/login?user=lead&path=%2Fa+b%26c%2F%C3%BC',
+    );
+    expect(
+      entryPoint('https://app.example/acme/ticket/acme-7', 'login', def, {
+        user: 'lead',
+        path: '',
+      }),
+    ).toBe('https://app.example/acme/ticket/acme-7/link/login?user=lead');
+    expect(
+      entryPoint(
+        'https://app.example/t/1',
+        'preview',
+        { command: 'x', description: 'Home' },
+        {},
+      ),
+    ).toBe('https://app.example/t/1/link/preview');
   });
 });
 
