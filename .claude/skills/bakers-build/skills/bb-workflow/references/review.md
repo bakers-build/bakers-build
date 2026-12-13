@@ -66,4 +66,4 @@ Never auto-route qualification.
 Unattended: publish and stop.
 Authorized: [origin status](origin-status.md) if present, final [state write](transition-ticket.md),
 STOP. Holds write nothing.
-Last on every path: print the newest `testing_instruction` comment verbatim, or `none`.
+Last on every path: publish and print `testing_instruction` as [working](working.md) outtake does.
