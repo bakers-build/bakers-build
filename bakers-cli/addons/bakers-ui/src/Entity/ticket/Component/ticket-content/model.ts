@@ -5,7 +5,7 @@ import {
   type SectionLine,
   styledOf,
 } from '../../../../Component/section-list/index.js';
-import { ticketTopLinks } from '../../../../lib/ticket-links.js';
+import { ticketLinkStrip } from '../../../../lib/ticket-links.js';
 import type { TicketDetailDocument } from '../../../../types.js';
 import { listTableRows } from '../../../collection.js';
 import { TICKET_RUN_TABLE, ticketRunRows } from '../../../run/Data/runs.js';
@@ -26,6 +26,7 @@ import {
   commentItems,
   descriptionSummary,
   detailSections,
+  headerAssignee,
   headerCreatedBy,
   headerLabels,
   toManyIds,
@@ -40,6 +41,8 @@ export interface TicketContentEntry {
   readonly expanded: readonly SectionLine[];
   /** A truncated body's `… +N more lines` row, drawn apart from the body. */
   readonly more?: string;
+  /** The ticket this entry opens instead of expanding (a Sub-tickets row). */
+  readonly ticketId?: string;
 }
 
 export interface TicketProperty {
@@ -62,6 +65,8 @@ export interface TicketSidebar {
 /** One canvas zone and the entries it holds, in `TICKET_CANVAS` order. */
 export interface TicketZone {
   readonly title: CanvasZone;
+  /** A headline drawn above the entries (Sub-tickets only). */
+  readonly heading?: string;
   readonly entries: readonly TicketContentEntry[];
 }
 
@@ -239,6 +244,16 @@ const propertyItems = (
   );
 };
 
+/** The Links group: one line per strip link, its group named on the first. */
+const linkItems = (document: TicketDetailDocument): TicketProperty[] =>
+  ticketLinkStrip(document).flatMap((group) =>
+    group.links.map((link, at) => ({
+      key: at === 0 ? group.label : '',
+      value: link.title,
+      href: link.href,
+    })),
+  );
+
 /** The Code group: branch, base branch, environments. */
 const codeItems = (byHeading: Map<string, Section>): TicketProperty[] => {
   const branch = sectionValues(byHeading.get('Branch'));
@@ -272,15 +287,6 @@ const reviewItems = (
   const all = [...reviews, ...pending];
   return all.length > 0 ? all : [property('reviews', '')];
 };
-
-/** Relations: links, sub-tickets and referenced tickets (TUI only). */
-const relationItems = (document: TicketDetailDocument): TicketProperty[] => [
-  ...ticketTopLinks(document).map(({ key, href }) =>
-    property(key, href, { href }),
-  ),
-  ...relatedTicketProperties(document, 'sub_tickets', 'sub-ticket'),
-  ...relatedTicketProperties(document, 'referenced_tickets', 'referenced'),
-];
 
 /** Status: what the web page header shows (TUI only). */
 const statusItems = (
@@ -330,17 +336,63 @@ const sidebarModel = (
   const groups: Record<InspectorGroup, () => TicketProperty[]> = {
     Reviews: () => reviewItems(byHeading, items, nowSeconds),
     Properties: () => propertyItems(byHeading, document),
+    Links: () => linkItems(document),
     Code: () => codeItems(byHeading),
-    Relations: () => relationItems(document),
     Status: () => statusItems(byHeading, document, labels),
   };
   // The inspector's add-on slots are drawn by the view, not modelled here.
   const isGroup = (title: string): title is InspectorGroup => title in groups;
   return {
-    groups: TICKET_INSPECTOR.filter(isGroup).map((title) => ({
-      title,
-      items: groups[title](),
-    })),
+    groups: TICKET_INSPECTOR.filter(isGroup)
+      .map((title) => ({ title, items: groups[title]() }))
+      // A ticket without links has no Links group.
+      .filter((group) => group.title !== 'Links' || group.items.length > 0),
+  };
+};
+
+/**
+ * The web's child row: the sub-tickets, or a ship ticket's referenced tickets,
+ * one selectable entry each. Ids not sideloaded are skipped: the reader may not
+ * view them.
+ */
+const childZone = (
+  document: TicketDetailDocument,
+  byHeading: Map<string, Section>,
+  labels: AssignmentLabels | undefined,
+): Pick<TicketZone, 'heading' | 'entries'> => {
+  const ship = firstLine(byHeading.get('Type')).trim() === 'ship';
+  const children = relationshipIds(
+    document,
+    ship ? 'referenced_tickets' : 'sub_tickets',
+  ).flatMap((id) => {
+    const child = (document.included ?? []).find(
+      (resource) =>
+        resource.id === id && resource.type === 'bb_ticket--bb_ticket',
+    );
+    return child === undefined ? [] : [{ ...child, id }];
+  });
+  if (children.length === 0) return { entries: [] };
+  const done = children.filter(
+    (child) => child.attributes?.state === 'done',
+  ).length;
+  return {
+    heading: ship
+      ? 'Tickets in this shipment'
+      : `Sub-tickets · ${done} of ${children.length} done`,
+    entries: children.map((child) => {
+      const title = [
+        ticketLabel(document, child.id),
+        asString(child.attributes?.state) ?? '—',
+        headerAssignee(
+          { data: child, included: document.included ?? [] },
+          labels,
+        ),
+      ].join(' · ');
+      return {
+        ...contentEntry(`ticket:${child.id}`, title, false, [], []),
+        ticketId: child.id,
+      };
+    }),
   };
 };
 
@@ -417,6 +469,7 @@ export function ticketContentModel(
         'No description.',
       ),
     ],
+    'Sub-tickets': () => [...children.entries],
     // The newest acceptance comment, as the web's latest_acceptance block.
     'Acceptance criteria': () => {
       const latest = items
@@ -444,8 +497,10 @@ export function ticketContentModel(
     Runs: () => [runsEntry(document, nowSeconds)],
     Documents: () => documentEntries(document, items, nowSeconds),
   };
-  const zones = TICKET_CANVAS.map((title) => ({
+  const children = childZone(document, byHeading, labels);
+  const zones: TicketZone[] = TICKET_CANVAS.map((title) => ({
     title,
+    ...(title === 'Sub-tickets' ? children : {}),
     entries: zoneEntries[title](),
   }));
   const entries = zones.flatMap((zone) => zone.entries);

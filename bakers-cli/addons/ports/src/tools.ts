@@ -55,7 +55,10 @@ export interface PortsToolDeps {
     run?: PlacedRun,
   ): Promise<ClaimedDiscovery>;
   readRecords(worktree: string): Promise<readonly TunnelDesiredRecord[]>;
-  bringUp(rule: TunnelRule, ctx: OperationContext): Promise<OpResult>;
+  bringUp(
+    rule: TunnelRule,
+    ctx: OperationContext,
+  ): Promise<OpResult & { readonly url?: string | undefined }>;
   takeDown(
     worktree: string,
     key: string | undefined,
@@ -164,7 +167,7 @@ async function upExposed(
   ctx: OperationContext,
   hooks: Hooks,
   signal: AbortSignal,
-): Promise<OpResult> {
+): ReturnType<PortsToolDeps['bringUp']> {
   let target: TunnelRule;
   try {
     target = await exposed(rule, ctx.worktree, hooks, signal);
@@ -187,7 +190,7 @@ async function upExposed(
       hooks,
       signal,
     );
-  let result: OpResult;
+  let result: Awaited<ReturnType<PortsToolDeps['bringUp']>>;
   try {
     result = await deps.bringUp(target, ctx);
   } catch (err) {
@@ -337,8 +340,13 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         const outcomes = await shareAll(toShare, (claimed) =>
           upExposed(deps, claimed.rules[0]!, ctx, req, req.signal),
         );
+        // A shared service is a named Markdown link; a failure stays plain text.
         for (const { service: claimed, result } of outcomes)
-          lines.push(`${claimed.key}: ${result.message}`);
+          lines.push(
+            result.ok && result.url
+              ? `- [${claimed.key}](${result.url})`
+              : `${claimed.key}: ${result.message}`,
+          );
         if (outcomes.some(({ result }) => !result.ok))
           throw new Error(lines.join('\n'));
         return { text: lines.join('\n') };

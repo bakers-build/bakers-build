@@ -109,9 +109,6 @@ final class TicketInspectorRows extends InspectorRows {
   public const array GROUPS = [
     'effort' => ['time_logged'],
     'code' => ['branch_name', 'base_branch', 'environments', 'env_vars'],
-    // Parent and Blocked by are editable properties, in the Properties block;
-    // sub-tickets and deployments come from the ticket_relations view.
-    'relations' => ['referenced_tickets'],
   ];
 
   /**
@@ -119,7 +116,7 @@ final class TicketInspectorRows extends InspectorRows {
    *
    * Each group is its own plain list, so the gap between two lists separates
    * them. Stall and creator are the page header's, the runs the Runs zone's;
-   * sub-tickets are the Related block's.
+   * sub-tickets are the main area's.
    */
   public const array PROPERTY_BLOCKS = [
     'properties' => [
@@ -128,11 +125,57 @@ final class TicketInspectorRows extends InspectorRows {
       ['conductor_id', 'recipe'],
       ['time_estimate', 'time_logged'],
     ],
-    // Open, below the Links group.
+    // Collapsed, below a rule.
     'relations' => [
       ['parent_id', 'blocked_by', 'origin'],
     ],
   ];
+
+  /**
+   * Tickets as one wrapping row of equal-width linked identifier chips.
+   *
+   * @param list<\Drupal\bb_core\Entity\BbTicketInterface> $tickets
+   *   Tickets the reader may view; the caller filters.
+   *
+   * @return array<string, mixed>
+   *   A plain `list` with the one row.
+   */
+  public function ticketChips(array $tickets): array {
+    // Every chip is as wide as the longest identifier.
+    $sizer = '';
+    foreach ($tickets as $ticket) {
+      $sizer = mb_strlen($ticket->getIdentifier()) > mb_strlen($sizer) ? $ticket->getIdentifier() : $sizer;
+    }
+    $chips = array_map(
+      fn(BbTicketInterface $ticket): array => $this->badge($ticket->getIdentifier(), 'neutral', [
+        'mono' => TRUE,
+        'sizer' => $sizer,
+        'url' => $ticket->toUrl()->toString(),
+      ]),
+      $tickets,
+    );
+    $row = $this->chipsRow('', $chips);
+    unset($row['cells']['label']);
+    return $this->list([$row]);
+  }
+
+  /**
+   * Opens the collapsed Relations block when one of its fields is named.
+   *
+   * @param array<string, mixed> $blocks
+   *   The blocks as propertiesBlock() returns them.
+   * @param list<string> $fields
+   *   Fields the form just answered for.
+   *
+   * @return array<string, mixed>
+   *   The blocks.
+   */
+  public static function openRelationsFor(array $blocks, array $fields): array {
+    if (isset($blocks['relations']) && array_intersect($fields, self::PROPERTY_BLOCKS['relations'][0])) {
+      $blocks['relations']['#props']['open'] = TRUE;
+    }
+    return $blocks;
+  }
 
   /**
    * The rail's editable block.
@@ -164,7 +207,7 @@ final class TicketInspectorRows extends InspectorRows {
       $blocks[$block] = $block === 'relations' ? [
         '#type' => 'component',
         '#component' => 'bb_theme:collapsible',
-        '#props' => ['open' => TRUE, 'tone' => 'inspector', 'summary' => $this->summary($groups, $rows)],
+        '#props' => ['open' => FALSE, 'tone' => 'inspector', 'summary' => $this->summary($groups, $rows)],
         '#slots' => ['label' => ['#plain_text' => 'Relations'], 'content' => $lists],
       ] : [
         '#type' => 'component',

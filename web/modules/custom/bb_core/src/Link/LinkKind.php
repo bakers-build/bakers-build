@@ -7,9 +7,10 @@ namespace Drupal\bb_core\Link;
 /**
  * Classifies a ticket link URI into a typed kind.
  *
- * The kind is derived at save time from the URI shape (GitLab URL conventions)
- * and stored in the link item's `options.bakers.kind`. It is never authored by
- * agents or humans — handoff writes stay the plain `{uri, title}` shape.
+ * The kind is derived at save time from the URI shape (GitLab and GitHub URL
+ * conventions) and stored in the link item's `options.bakers.kind`. It is never
+ * authored by agents or humans — handoff writes stay the plain `{uri, title}`
+ * shape.
  *
  * Pure and side-effect free.
  */
@@ -71,14 +72,17 @@ final class LinkKind {
    */
   public static function fromUri(string $uri): string {
     return match (TRUE) {
-      str_contains($uri, '/-/merge_requests/') => self::MR,
+      str_contains($uri, '/-/merge_requests/'), str_contains($uri, '/pull/') => self::MR,
       // Report before CI: a report artifact URL also contains '/-/jobs/'.
       str_contains($uri, '/artifacts/'), str_contains($uri, 'playwright-report') => self::REPORT,
       str_contains($uri, 'designbook') => self::DESIGN,
-      str_contains($uri, '/-/pipelines/'), str_contains($uri, '/-/jobs/') => self::CI,
+      str_contains($uri, '/-/pipelines/'), str_contains($uri, '/-/jobs/'),
+      str_contains($uri, '/actions/runs/'), str_contains($uri, '/checks') => self::CI,
       str_contains($uri, '/-/tree/'),
       str_contains($uri, '/-/commits/'),
-      str_contains($uri, '/-/branches') => self::BRANCH,
+      str_contains($uri, '/-/branches'),
+      // GitHub: a tree or a single commit.
+      str_contains($uri, '/tree/'), str_contains($uri, '/commit/') => self::BRANCH,
       // A Slack thread permalink; other Slack pages stay doc.
       str_contains($uri, '.slack.com/archives/') => self::CHAT,
       // Least-specific host match, placed last before the fallback: any page

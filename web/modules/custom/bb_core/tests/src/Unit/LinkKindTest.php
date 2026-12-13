@@ -60,6 +60,13 @@ final class LinkKindTest extends UnitTestCase {
         LinkKind::CHAT,
       ],
       'slack non-archive page stays doc' => ['https://acme.slack.com/team/U0123ABCD', LinkKind::DOC],
+      // GitHub shapes, so a GitHub project's links sort into Code.
+      'github pull' => ['https://github.com/o/r/pull/485', LinkKind::MR],
+      'github actions run' => ['https://github.com/o/r/actions/runs/123', LinkKind::CI],
+      'github checks' => ['https://github.com/o/r/commit/abc/checks', LinkKind::CI],
+      'github tree' => ['https://github.com/o/r/tree/feat/x', LinkKind::BRANCH],
+      'github commit' => ['https://github.com/o/r/commit/abc123', LinkKind::BRANCH],
+      'github repo root stays doc' => ['https://github.com/o/r', LinkKind::DOC],
     ];
   }
 

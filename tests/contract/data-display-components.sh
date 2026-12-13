@@ -389,7 +389,11 @@ DELETED_ALLOWLIST=''
 # 81, BAKERS-520: `inline_edit`, click-to-edit text or duration for inspector
 # values (Estimate); Form (snake_case). 80 + 1 = 81.
 # 80: `status_bar` removed; the shell has no bottom bar any more. 81 - 1 = 80.
-TARGET_COMPONENT_COUNT=80
+# 81, BAKERS-527: `link-strip`, a ticket's links under its title, grouped
+# Code/Context, with a +N disclosure for a group past its limit. `page_header`
+# places it in its `links` slot; `link-group` stacks rows for the inspector and
+# cannot run as one wrapping row of pills. Data Display (kebab-case). 80 + 1 = 81.
+TARGET_COMPONENT_COUNT=81
 
 # The three containers and the props that make them containers (D2).
 CONTAINER_COMPONENTS='table list form'

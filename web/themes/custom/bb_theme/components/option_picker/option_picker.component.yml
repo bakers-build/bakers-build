@@ -181,14 +181,18 @@ props:
       type: array
       title: Selected identities
       description: >-
-        The currently selected values as `{value, label}` rows. Used when
-        selected_chips is on so a removal names the account it will drop.
+        The currently selected values as `{value, label, url?}` rows. Used when
+        selected_chips is on so a removal names the account it will drop. A
+        row with `url` renders its chip label as a link to that page, beside
+        the trigger.
       items:
         type: object
         properties:
           value:
             type: string
           label:
+            type: string
+          url:
             type: string
     autosave:
       type: boolean

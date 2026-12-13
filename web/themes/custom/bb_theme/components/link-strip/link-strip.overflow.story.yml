@@ -1,0 +1,24 @@
+component: bb_theme:link-strip
+name: Overflow
+props:
+  max: 3
+  groups:
+    - label: Code
+      links:
+        - url: https://gitlab.example.com/bakers/bakers-build/-/merge_requests/485
+          title: 'PR #485'
+          kind: mr
+        - url: >-
+            https://gitlab.example.com/bakers/bakers-build/-/tree/feat/bakers-527
+          title: feat/bakers-527
+          kind: branch
+        - url: https://gitlab.example.com/bakers/bakers-build/-/pipelines/90412
+          title: 'Pipeline #90412'
+          kind: ci
+        - url: https://gitlab.example.com/bakers/bakers-build/-/merge_requests/479
+          title: 'PR #479 extract the ticket link groups into their own service'
+          kind: mr
+        - url: >-
+            https://gitlab.example.com/bakers/bakers-build/-/tree/feat/bakers-479
+          title: feat/bakers-479
+          kind: branch

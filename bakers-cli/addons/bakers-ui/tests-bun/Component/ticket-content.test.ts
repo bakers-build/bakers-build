@@ -11,7 +11,6 @@ import {
 import { ticketContentModel } from '../../src/Entity/ticket/Component/ticket-content/model.js';
 import type { AssignmentLabels } from '../../src/Entity/ticket/Component/ticket-detail/index.js';
 import type { TicketAddons } from '../../src/Entity/ticket/Data/addons.js';
-import { UNDERLINE } from '../../src/lib/vnode.js';
 import type { JsonApiResource, TicketDetailDocument } from '../../src/types.js';
 import { type PaintedSpan, paintTree } from '../paint-tree.js';
 
@@ -240,14 +239,7 @@ describe('TicketContent', () => {
 
   it('paints every Details group and property without collapsing', async () => {
     const painted = await paintPage(document(), undefined, 80, 80);
-    for (const group of [
-      'Details',
-      'Reviews',
-      'Properties',
-      'Code',
-      'Relations',
-      'Status',
-    ])
+    for (const group of ['Details', 'Reviews', 'Properties', 'Code', 'Status'])
       expect(painted.frame, group).toContain(group);
     expect(painted.frame).toContain('feat/a_b_c');
     expect(painted.frame).toContain('runner-1');
@@ -312,73 +304,45 @@ describe('TicketContent', () => {
     expect(wide.frame).not.toContain('[Links]');
     expect(wide.frame).not.toContain(' links');
     expect(wide.frame).toContain('feat/a_b_c');
-    // One `* <title>` row under Relations; the URL is its hyperlink.
-    expect(wide.frame).toContain('* Result');
-    expect(wide.frame).not.toContain('https://example.test/result');
-    expect(wide.frame.indexOf('* Result')).toBeGreaterThan(
-      wide.frame.indexOf('Relations'),
-    );
+    // BAKERS-527: links are the header strip's, not the page's.
+    expect(wide.frame).not.toContain('* Result');
+    expect(wide.frame).not.toContain('Relations');
     expect(wide.frame).toContain('runner-1');
     expect(wide.frame).not.toMatch(/… \+\d+ more lines/);
   });
 
-  /** The `* <title>` rows of the Relations group (zone headlines also start `* `). */
-  const linkRows = (rows: readonly string[]): string[] =>
-    rows
-      .slice(rows.findIndex((row) => row.includes('Relations')))
-      .map(bare)
-      .filter((row) => row.startsWith('* '));
-
-  // The links sit in the Relations group at both widths, once, as one-line
-  // `* <title>` rows: ticket, PR, then the other links; no URL text.
+  // The web's child row: one line per readable sub-ticket under its headline.
   for (const width of [80, 120]) {
-    it(`paints the ticket URL, the PR and the other links under Relations at ${width} columns`, async () => {
+    it(`paints the sub-tickets under their headline at ${width} columns`, async () => {
+      const doc = document({}, [
+        {
+          id: 'c-1',
+          type: 'bb_ticket--bb_ticket',
+          attributes: { identifier: 'BB-2', title: 'Child', state: 'done' },
+        },
+      ]);
       const painted = await paintPage(
-        document({
-          identifier: 'BAKERS-332',
-          url: 'https://b.test/bakers/ticket/bakers-332',
-          origin: 'https://tracker.test/16',
-          links: [
-            { title: 'Result', uri: 'https://example.test/result' },
-            { title: 'PR', uri: 'https://github.com/o/r/pull/229' },
-          ],
-        }),
+        {
+          ...doc,
+          data: {
+            ...doc.data,
+            relationships: {
+              ...doc.data?.relationships,
+              sub_tickets: { data: [{ id: 'c-1' }] },
+            },
+          },
+        },
         undefined,
         width,
         80,
       );
-      const relations = painted.rows.findIndex((row) =>
-        row.includes('Relations'),
+      const headline = painted.rows.findIndex((row) =>
+        row.includes('* Sub-tickets · 1 of 1 done'),
       );
-      expect(relations).toBeGreaterThan(0);
-      expect(linkRows(painted.rows)).toEqual(['* ticket', '* PR', '* Result']);
-      // No URL text, no key, no underline on the link rows.
-      expect(painted.frame).not.toContain('example.test/result');
-      expect(painted.frame).not.toContain('github.com/o/r');
-      expect(painted.frame).not.toContain('PR #229');
-      expect(painted.frame).not.toContain('Result:');
-      for (const [index, row] of painted.spans.entries())
-        if (index >= relations && bare(painted.rows[index]).startsWith('* '))
-          for (const span of row)
-            expect(span.attributes & UNDERLINE, span.text).toBe(0);
-      // The origin is a property, not a link row.
-      // Wrapped where the sidebar is narrow, so only its start is matched.
-      expect(painted.frame).toMatch(/origin\s+:\s+https:\/\/tracker\./);
+      expect(headline).toBeGreaterThan(0);
+      expect(painted.rows[headline + 1]).toContain('BB-2 · Child · done · —');
     });
   }
-
-  it('keeps a long URL to one `* <title>` row at 60 columns', async () => {
-    const url = `https://example.test/${'segment/'.repeat(12)}end`;
-    expect(url.length).toBeGreaterThan(100);
-    const painted = await paintPage(
-      document({ links: [{ title: 'Docs', uri: url }] }),
-      undefined,
-      60,
-      80,
-    );
-    expect(linkRows(painted.rows)).toEqual(['* Docs']);
-    expect(painted.frame).not.toContain('segment/');
-  });
 
   it('gives a non-web origin one property line', async () => {
     const painted = await paintPage(
@@ -389,22 +353,6 @@ describe('TicketContent', () => {
     );
     const at = painted.rows.findIndex((row) => /origin\s+:/.test(row));
     expect(bare(painted.rows[at])).toMatch(/^origin\s+:\s+legacy-tracker#16$/);
-    expect(linkRows(painted.rows)).toEqual([]);
-  });
-
-  // AC-3: only the ticket row, no `none` placeholder for links.
-  it('paints only the ticket row for a linkless ticket', async () => {
-    const painted = await paintPage(
-      document({
-        identifier: 'BAKERS-1',
-        url: 'https://b.test/bakers/ticket/bakers-1',
-        links: [],
-      }),
-      undefined,
-      80,
-      80,
-    );
-    expect(linkRows(painted.rows)).toEqual(['* ticket']);
   });
 
   it('keeps feat/a_b_c literal in the Code group and document metadata', async () => {
