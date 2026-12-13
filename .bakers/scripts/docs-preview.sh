@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # provision_up('docs-preview'): build docs/ and serve the built site detached, outside the agent
 # sandbox, so `ports_up docs` can share it. One preview per worktree: a call replaces it with a new
-# build. `stop` (the after_done hook) ends it.
+# build. `stop` (the after_done hook) ends it; `url` prints the running preview's URL.
 # Under an isolating runtime (BAKERS_RUNTIME_ISOLATES=1) the run can write docs/, so its build runs
 # in the DDEV web container and the host serves only the built files.
 set -euo pipefail
@@ -44,6 +44,15 @@ stop() {
 if [ "${1:-}" = stop ]; then
   stop
   exit 0
+fi
+
+if [ "${1:-}" = url ]; then
+  for pid in $(previews); do
+    port="$(tr '\0' '\n' < "/proc/$pid/cmdline" | sed -n '/^--port$/{n;p;q}')"
+    [ -z "$port" ] || { echo "http://127.0.0.1:$port/"; exit 0; }
+  done
+  echo 'No docs preview runs in this worktree.' >&2
+  exit 1
 fi
 
 # Stop first: the build empties dist/, which a running preview serves.
