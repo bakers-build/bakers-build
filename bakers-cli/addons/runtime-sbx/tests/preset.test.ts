@@ -12,6 +12,8 @@ it('contributes an isolating runtime only at machine scope', () => {
     kind: 'runtime',
     id: 'sbx',
     isolates: true,
+    boundary: 'microvm',
+    environment: 'run',
     // Its credentials go in as sbx secrets, never from .bakers-sbx.env.
     runtimeEnvFile: false,
   });

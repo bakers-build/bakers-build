@@ -13,6 +13,8 @@ it('contributes an isolating runtime only at machine scope', () => {
     kind: 'runtime',
     id: 'microsandbox',
     isolates: true,
+    boundary: 'microvm',
+    environment: 'host',
   });
   expect(runtimes!([], { shared: true })[0]?.shared).toBe(true);
   expect(runtimes!([], {})[0]?.shared).toBeUndefined();
