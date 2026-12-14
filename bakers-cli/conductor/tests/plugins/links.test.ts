@@ -117,7 +117,7 @@ describe('test accounts', () => {
   it('lists the accounts in the tool description', async () => {
     const links = { login: loginAs('x') };
     const [tool] = (
-      await loadTools(linkTools(links, local, undefined, accounts))
+      await loadTools(linkTools(links, accounts))
     ).list();
     expect(tool?.description).toContain('user (north-lead (Northside lead)');
     expect(tool?.description).toContain(
@@ -149,7 +149,7 @@ describe('test accounts', () => {
   ])('leaves the output unchanged without accounts (%j)', async (none) => {
     const links = { login: login('x') };
     const describeWith = async (list?: object) =>
-      (await loadTools(linkTools(links, local, undefined, list))).list()[0]
+      (await loadTools(linkTools(links, list))).list()[0]
         ?.description;
     expect(await describeWith(none)).toBe(await describeWith());
     expect(await describeWith()).not.toContain('Test accounts');
@@ -426,20 +426,26 @@ describe('runLink', () => {
 });
 
 describe('linkTools', () => {
+  const ENTRY =
+    'Entry point (for people: comments, outtakes, questions and testing instructions): ';
+  const NONE =
+    'Entry point: none — this call knows no ticket URL; do not build one by hand.';
+  const ticket = {
+    identifier: 'ACME-7',
+    url: 'https://app.example/acme/ticket/acme-7',
+  };
+
   it('offers no tool without links', () => {
-    expect(linkTools({}, local)).toEqual([]);
+    expect(linkTools({})).toEqual([]);
   });
 
   it('offers link(key, args) listing keys, args and labels', async () => {
     const c = await ctx();
     const tools = await loadTools(
-      linkTools(
-        {
-          login: login('echo "https://site.test/$BAKERS_LINK_USER"'),
-          preview: { command: 'echo https://site.test/', description: 'Home' },
-        },
-        local,
-      ),
+      linkTools({
+        login: login('echo "https://site.test/$BAKERS_LINK_USER"'),
+        preview: { command: 'echo https://site.test/', description: 'Home' },
+      }),
     );
     const [tool] = tools.list();
     expect(tool?.name).toBe('link');
@@ -452,66 +458,61 @@ describe('linkTools', () => {
         { key: 'login', args: { user: 'guest' } },
         { worktreePath: c.worktreePath },
       ),
-    ).resolves.toEqual({
-      text: 'Entry point: none — this call knows no ticket URL; do not build one by hand.\nDirect URL (own checks only, never in comments): https://site.test/guest (local only — no tunnel runs)',
-    });
+    ).resolves.toEqual({ text: NONE });
     await expect(
       tools.call('link', { key: 'nope' }, { worktreePath: c.worktreePath }),
     ).rejects.toThrow(/invalid arguments/);
   });
 
-  it('answers the shared URL without the tunnel credentials', async () => {
+  it('returns only the entry point', async () => {
     const c = await ctx();
     const tools = await loadTools(
-      linkTools(
-        {
-          preview: { command: 'echo https://site.test/', description: 'Home' },
-        },
-        async () => ({
-          url: 'https://t.example/',
-          shared: true,
-          access: { user: 'preview', password: 'pw-example' },
-        }),
-      ),
-    );
-    await expect(
-      tools.call('link', { key: 'preview' }, { worktreePath: c.worktreePath }),
-    ).resolves.toEqual({
-      text: 'Entry point: none — this call knows no ticket URL; do not build one by hand.\nDirect URL (own checks only, never in comments): https://t.example/',
-    });
-  });
-
-  it('returns the entry point beside the direct URL', async () => {
-    const c = await ctx();
-    const tools = await loadTools(
-      linkTools(
-        { login: login('echo "http://site.test/one-time/SECRET"') },
-        local,
-      ),
+      linkTools({ login: login('echo "http://site.test/one-time/SECRET"') }),
     );
     const { text } = await tools.call(
       'link',
       { key: 'login', args: { user: 'lead' } },
-      {
-        worktreePath: c.worktreePath,
-        ticket: {
-          identifier: 'ACME-7',
-          url: 'https://app.example/acme/ticket/acme-7',
-        },
-      },
+      { worktreePath: c.worktreePath, ticket },
     );
     expect(text).toBe(
-      'Entry point (for people: comments, outtakes, questions and testing instructions): https://app.example/acme/ticket/acme-7/link/login?user=lead\nDirect URL (own checks only, never in comments): http://site.test/one-time/SECRET (local only — no tunnel runs)',
+      `${ENTRY}https://app.example/acme/ticket/acme-7/link/login?user=lead`,
     );
+  });
+
+  it('never runs the command', async () => {
+    const c = await ctx();
+    const marker = join(c.worktreePath, 'ran');
+    const tools = await loadTools(
+      linkTools({ login: login(`touch ${marker}; echo http://site.test/x`) }),
+    );
+    await tools.call(
+      'link',
+      { key: 'login', args: { user: 'lead' } },
+      { worktreePath: c.worktreePath, ticket },
+    );
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
+  });
+
+  it('rejects invalid args without running anything', async () => {
+    const c = await ctx();
+    const marker = join(c.worktreePath, 'ran');
+    const tools = await loadTools(
+      linkTools({ login: login(`touch ${marker}`) }),
+    );
+    await expect(
+      tools.call(
+        'link',
+        { key: 'login', args: { user: 'stranger' } },
+        { worktreePath: c.worktreePath, ticket },
+      ),
+    ).rejects.toThrow(/^link login: invalid arguments: /);
+    await expect(readFile(marker)).rejects.toThrow(/ENOENT/);
   });
 
   it("a secret link's entry point holds no token", async () => {
     const c = await ctx();
     const tools = await loadTools(
-      linkTools(
-        { login: login('echo "http://site.test/one-time/SECRET"') },
-        local,
-      ),
+      linkTools({ login: login('echo "http://site.test/one-time/SECRET"') }),
     );
     const { text } = await tools.call(
       'link',
@@ -521,15 +522,14 @@ describe('linkTools', () => {
         ticket: { identifier: 'ACME-7', url: 'https://app.example/t/acme-7' },
       },
     );
-    const entry = text.split('\n')[0] ?? '';
-    expect(entry).toContain('https://app.example/t/acme-7/link/login?');
-    expect(entry).not.toMatch(/SECRET|one-time|site\.test/);
+    expect(text).toContain('https://app.example/t/acme-7/link/login?');
+    expect(text).not.toMatch(/SECRET|one-time|site\.test/);
   });
 
   it('says no entry point exists without a ticket URL', async () => {
     const c = await ctx();
     const tools = await loadTools(
-      linkTools({ login: login('echo "http://site.test/x"') }, local),
+      linkTools({ login: login('echo "http://site.test/x"') }),
     );
     for (const binding of [
       { worktreePath: c.worktreePath },
@@ -540,19 +540,16 @@ describe('linkTools', () => {
         { key: 'login', args: { user: 'lead' } },
         binding,
       );
-      expect(text).toContain('Entry point: none');
-      expect(text).not.toContain('/link/');
+      expect(text).toBe(NONE);
     }
   });
 
-  it('labels both URLs in the description', async () => {
-    const [tool] = (
-      await loadTools(linkTools({ login: login('echo x') }, local))
-    ).list();
-    expect(tool?.description).toContain('own checks only');
+  it('the description names the entry point only', async () => {
+    const [tool] = (await loadTools(linkTools({ login: login('echo x') }))).list();
     expect(tool?.description).toContain(
-      'comments, outtakes, questions and testing instructions',
+      'entry point for people (comments, outtakes, questions and testing instructions)',
     );
+    expect(tool?.description).not.toMatch(/own checks only|direct URL/i);
   });
 });
 

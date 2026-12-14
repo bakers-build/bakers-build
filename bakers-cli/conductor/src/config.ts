@@ -927,12 +927,7 @@ async function loadEngineConfig(
       commands,
       config.hooks?.provision_exec ? { exec: config.hooks.provision_exec } : {},
     ),
-    ...linkTools(
-      config.hooks?.links ?? {},
-      resolveLink,
-      commands,
-      config.test_accounts,
-    ),
+    ...linkTools(config.hooks?.links ?? {}, config.test_accounts),
   ];
   let agentCatalog: AgentCatalog | undefined;
   const tools =
