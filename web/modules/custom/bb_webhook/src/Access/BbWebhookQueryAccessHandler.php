@@ -20,8 +20,8 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 /**
  * Restricts webhook listings to workspaces granting `view bb_webhook`.
  *
- * A provisioner also lists the webhooks of the groups it owns or was
- * granted. Single-level
+ * A provisioner also lists the webhooks of every group of its workspace.
+ * Single-level
  * `workspace_id IN (…) OR group_id IN (…)`, so it maps on entity queries and
  * Views.
  */
@@ -77,8 +77,8 @@ final class BbWebhookQueryAccessHandler extends QueryAccessHandler {
     if ($granting !== []) {
       $conditions->addCondition('workspace_id', $granting);
     }
-    // A provisioner's owned or granted groups; validation keeps them in their
-    // workspace.
+    // The groups of a provisioner's workspace; validation keeps webhooks in
+    // their group's workspace.
     $managed = $this->provisioner->webhookGroupIds($account);
     if ($managed !== []) {
       $conditions->addCondition('group_id', $managed)->addCacheTags(['bb_group_list']);

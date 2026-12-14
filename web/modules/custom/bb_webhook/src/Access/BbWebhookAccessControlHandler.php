@@ -25,12 +25,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * The secret is write-only: nobody views it through field access, editing it
  * follows the webhook's update access. The add form shows it once.
  *
- * A provisioner service account also manages the webhooks of the groups it
- * owns or a workspace lead granted it. That is a grant, not a permission, so
- * the rank fence keeps it and no workspace-lead right comes with it. Create
- * has no entity yet, so it opens to a provisioner managing any group; the
- * create fence
- * (::grantsAnchor()) then admits only a webhook on one of those groups.
+ * A provisioner service account also manages the webhooks of every group of
+ * its bound workspace. That is a grant, not a permission, so the rank fence
+ * keeps it and no workspace-lead right comes with it. Create has no entity
+ * yet, so it opens to a provisioner whose workspace has any group; the create
+ * fence (::grantsAnchor()) then admits only a webhook on one of those groups.
  */
 final class BbWebhookAccessControlHandler extends EntityAccessControlHandler implements EntityHandlerInterface, BbAnchorGrantInterface {
 
@@ -91,7 +90,7 @@ final class BbWebhookAccessControlHandler extends EntityAccessControlHandler imp
   }
 
   /**
-   * Allowed for a webhook on a group the provisioner owns or was granted.
+   * Allowed for a webhook on a group of the provisioner's workspace.
    *
    * BbWebhook::validateScope() keeps a group webhook free of a project.
    */
