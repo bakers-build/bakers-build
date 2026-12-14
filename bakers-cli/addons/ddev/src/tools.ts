@@ -13,6 +13,7 @@ import { resolve } from 'node:path';
 export const OUTPUT_CAP = 64 * 1024;
 const START_TIMEOUT_MS = 10 * 60_000;
 const TIMEOUT_MS = 5 * 60_000;
+const RUN_TIMEOUT_MS = 30 * 60_000;
 
 export interface Request {
   worktreePath: string;
@@ -21,7 +22,7 @@ export interface Request {
   /** The conductor's command runner, set for command tools. */
   run?(
     command: string,
-    options?: { timeoutMs?: number },
+    options?: { timeoutMs?: number; args?: readonly string[] },
   ): Promise<{ exitCode: number; output: string }>;
 }
 export type Handler = (req: Request) => Promise<{ text: string }>;
@@ -36,10 +37,18 @@ const real = (path: string) => {
 };
 
 export function ddevTools(): Record<string, Handler> {
-  const ddev = async (req: Request, args: string, timeoutMs = TIMEOUT_MS) => {
+  const ddev = async (
+    req: Request,
+    args: string,
+    timeoutMs = TIMEOUT_MS,
+    argv?: readonly string[],
+  ) => {
     if (!req.run)
       throw new Error('ddev tools run only through the runner command runner');
-    const { exitCode, output } = await req.run(`ddev ${args}`, { timeoutMs });
+    const { exitCode, output } = await req.run(`ddev ${args}`, {
+      timeoutMs,
+      ...(argv ? { args: argv } : {}),
+    });
     const text = `exit ${exitCode}\n${tail(output)}`;
     if (exitCode !== 0) throw new Error(text);
     return { exitCode, output, text };
@@ -79,5 +88,10 @@ export function ddevTools(): Record<string, Handler> {
       await ownProject(req);
       return { text: (await ddev(req, 'start', START_TIMEOUT_MS)).text };
     },
+    // Offered only where the environment runs inside the run, which owns its only DDEV project.
+    ddev: async (req) => ({
+      text: (await ddev(req, '"$@"', RUN_TIMEOUT_MS, req.args.args as string[]))
+        .text,
+    }),
   };
 }

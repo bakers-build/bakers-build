@@ -13,7 +13,8 @@ link('login', { user: 'north-lead', path: '/bakers/tickets' })
 
 It returns one URL, the entry point, and runs nothing. A reviewer who opens it is signed in on this
 worktree's site with a fresh login each time, the site started first; the login gets 25 seconds, so
-start a stopped site with `ddev_start` before handing the entry point over:
+start a stopped site (with the `ddev` tool `ddev(['start'])` when it is offered, otherwise
+`ddev_start`) before handing the entry point over:
 
 ```text
 Entry point (for people: comments, outtakes, questions and testing instructions): <ticket url>/link/login?user=north-lead&path=%2Fbakers%2Ftickets
@@ -31,5 +32,6 @@ instead, and create no account here.
 Hand over one entry point per persona and page, with persona and environment, and update it in place
 when the page changes; one-time URLs expire and stay out of comments and evidence.
 
-Without the `link` tool, `provision_exec('uli', ['north-lead', '<url>'])` issues the one-time link
-against a base URL the reviewer can reach, the tunnel from `ports_status` when one runs.
+Without the `link` tool, `ddev(['drush', 'uli', '--name=north-lead', '--uri=<url>'])` when the `ddev` tool is
+offered, otherwise `provision_exec('uli', ['north-lead', '<url>'])`, issues the one-time link against a base URL
+the reviewer can reach, the tunnel from `ports_status` when one runs.

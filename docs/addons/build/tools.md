@@ -15,6 +15,7 @@ Export a `tools` value from the preset. Its type is `Preset['tools']` from `@bak
 | `tools.<name>.description` | Explains the operation to the agent. |
 | `tools.<name>.input` | Optional input schema; the dirty check omits it and accepts no arguments. |
 | `tools.<name>.kind` | Optional `'command'`: a [command tool](/provision/tools-and-integrations#where-tools-run) whose handler runs processes only through `run`. Absent: a code tool, always on the host. |
+| `tools.<name>.environment` | Optional `'run'` or `'host'`: offered only to runs whose [runtime](/addons/build/write-a-runtime-addon) runs the environment there; a call elsewhere is refused. Absent: offered everywhere. |
 | `handlers(options)` | Async factory returning one implementation per declared tool name. |
 
 Use the [flat input schema](/addons/build/messages#contract-2). With no `input`, the tool accepts no arguments. Unknown keys and invalid values are refused before the handler runs; defaults do not fill in missing required arguments.

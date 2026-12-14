@@ -9,6 +9,8 @@ describe('runtime-docker preset', () => {
       kind: 'runtime',
       id: 'docker',
       isolates: true,
+      boundary: 'container',
+      environment: 'host',
     });
     expect(scopes).toEqual(['machine']);
   });

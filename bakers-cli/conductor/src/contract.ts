@@ -148,9 +148,13 @@ export { ConductorTakeoverRequired } from './plugins/remote.js';
 export {
   type BbRuntime,
   hostRuntime,
+  type RuntimeBoundary,
+  type RuntimeEnvironment,
   type RuntimeLaunch,
   type RuntimePlugin,
   type RuntimeRun,
+  type RuntimeTraits,
+  runtimeTraits,
 } from './plugins/runtime.js';
 export {
   installCommand,
