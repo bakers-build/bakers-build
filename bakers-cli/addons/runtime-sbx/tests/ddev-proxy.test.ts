@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import {
   DDEV_PROXY_SCRIPT,
   DDEV_ROUTER_BIND_SCRIPT,
+  DDEV_WEB_BIND_SCRIPT,
   ddevProxyArgs,
 } from '../src/ddev-proxy.js';
 
@@ -130,4 +131,37 @@ it('binds the DDEV router to all interfaces of the sandbox once, other settings 
   expect(config()).toBe(
     'instrumentation_opt_in: false\nrouter_bind_all_interfaces: true\n',
   );
+});
+
+it('binds the DDEV web ports of a DDEV project to all interfaces through a git-excluded file, once', () => {
+  const project = join(home, 'project');
+  mkdirSync(join(project, '.ddev'), { recursive: true });
+  execFileSync('git', ['init', '-q', project]);
+  const bind = (cwd: string) =>
+    execFileSync('sh', ['-c', DDEV_WEB_BIND_SCRIPT, 'sh', cwd], {
+      env: { PATH: process.env.PATH as string, HOME: home },
+      stdio: 'pipe',
+    });
+  bind(project);
+  expect(() =>
+    readFileSync(join(project, '.ddev/config.bakers-sbx.yaml')),
+  ).toThrow();
+  writeFileSync(join(project, '.ddev/config.yaml'), 'name: site\n');
+  bind(project);
+  bind(project);
+  expect(
+    readFileSync(join(project, '.ddev/config.bakers-sbx.yaml'), 'utf8'),
+  ).toBe('bind_all_interfaces: true\n');
+  const exclude = readFileSync(join(project, '.git/info/exclude'), 'utf8');
+  expect(exclude.match(/config\.bakers-sbx\.yaml/g)).toHaveLength(1);
+  expect(
+    execFileSync(
+      'git',
+      ['status', '--porcelain', '--', '.ddev/config.bakers-sbx.yaml'],
+      {
+        cwd: project,
+        encoding: 'utf8',
+      },
+    ),
+  ).toBe('');
 });

@@ -24,6 +24,7 @@ import { type SbxDeps, sbxRuntime } from '../src/backend.js';
 import {
   DDEV_PROXY_SCRIPT,
   DDEV_ROUTER_BIND_SCRIPT,
+  DDEV_WEB_BIND_SCRIPT,
 } from '../src/ddev-proxy.js';
 
 const TOKEN = 'run-token-0123456789';
@@ -224,12 +225,25 @@ it('sets nothing up inside the sandbox and allows the configured hosts', async (
   expect(sbx('exec').map((c) => c.args)).not.toContainEqual(
     expect.arrayContaining(['root']),
   );
-  // Only the router bind, a user setting that lets `sbx ports` reach DDEV.
+  // Only the router and web binds, which let `sbx ports` reach DDEV.
   expect(
     JSON.stringify(
-      calls.filter((c) => !c.args.includes(DDEV_ROUTER_BIND_SCRIPT)),
+      calls.filter(
+        (c) =>
+          !c.args.includes(DDEV_ROUTER_BIND_SCRIPT) &&
+          !c.args.includes(DDEV_WEB_BIND_SCRIPT),
+      ),
     ),
   ).not.toContain('ddev');
+  expect(sbx('exec').map((c) => c.args)).toContainEqual([
+    'exec',
+    name,
+    'sh',
+    '-c',
+    DDEV_WEB_BIND_SCRIPT,
+    'sh',
+    workspace,
+  ]);
   expect(sbx('policy').map((c) => c.args)).toEqual([
     ['policy', 'allow', 'network', '--sandbox', name, 'ftp.drupal.org'],
     ['policy', 'allow', 'network', '--sandbox', name, 'registry.npmjs.org'],
@@ -785,6 +799,7 @@ it('configures DDEV in the sandbox only when secrets are set', async () => {
   const isDdev = (c: { args: string[] }) =>
     c.args[0] === 'exec' &&
     !c.args.includes(DDEV_ROUTER_BIND_SCRIPT) &&
+    !c.args.includes(DDEV_WEB_BIND_SCRIPT) &&
     c.args.join(' ').includes('global_config.yaml');
   await start(runtime(), 'run-1');
   expect(calls.filter(isDdev)).toHaveLength(0);
