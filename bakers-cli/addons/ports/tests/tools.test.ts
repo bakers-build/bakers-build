@@ -407,6 +407,44 @@ describe('exposed services', () => {
     expect(records()[0]).not.toHaveProperty('direct');
   });
 
+  it('hands the runtime the container origin and keeps the host-reachable one it returns', async () => {
+    const { tools, records } = fixture([sandboxed]);
+    const seen: unknown[] = [];
+    await tools.ports_up!({
+      ...request({ service: 'web' }, 'BB-7'),
+      exposePort: async (ctx) => {
+        seen.push(ctx.direct);
+        return {
+          service: 'https://127.0.0.1:32770',
+          direct: 'http://127.0.0.1:32771',
+        };
+      },
+    });
+    expect(seen).toEqual(['http://172.18.0.4:80']);
+    expect(records()[0]).toMatchObject({
+      service: 'https://127.0.0.1:32770',
+      discovered: 'https://127.0.0.1:443',
+      direct: 'http://127.0.0.1:32771',
+    });
+  });
+
+  it('ports_down hands the runtime the exposed direct origin to end', async () => {
+    const { tools } = fixture([sandboxed]);
+    const h = hooks();
+    await tools.ports_up!({
+      ...request({ service: 'web' }, 'BB-7'),
+      ...h,
+      exposePort: async () => ({
+        service: 'https://127.0.0.1:32770',
+        direct: 'http://127.0.0.1:32771',
+      }),
+    });
+    await tools.ports_down!({ ...request({ service: 'web' }), ...h });
+    expect(h.unexposed).toEqual([
+      expect.objectContaining({ direct: 'http://127.0.0.1:32771' }),
+    ]);
+  });
+
   it('keeps the discovered rule unchanged without a listener', async () => {
     const { tools, records } = fixture([sandboxed]);
     await tools.ports_up!(request({ service: 'web' }, 'BB-7'));

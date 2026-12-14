@@ -123,15 +123,24 @@ async function exposed(
     key: rule.key,
     service: rule.service,
     ...(rule.hostHeader ? { hostHeader: rule.hostHeader } : {}),
+    ...(rule.direct ? { direct: rule.direct } : {}),
     signal,
   });
   if (!target) return rule;
-  // A container origin inside the runtime is unreachable from the host.
+  // A container origin inside the runtime is unreachable from the host, unless the runtime exposed it too.
   const { direct: _, ...rest } = rule;
-  return { ...rest, service: target.service, discovered: rule.service };
+  return {
+    ...rest,
+    service: target.service,
+    discovered: rule.service,
+    ...(target.direct ? { direct: target.direct } : {}),
+  };
 }
 
-type Exposure = Pick<TunnelDesiredRecord, 'worktree' | 'key' | 'discovered'>;
+type Exposure = Pick<
+  TunnelDesiredRecord,
+  'worktree' | 'key' | 'discovered' | 'direct'
+>;
 
 /** Ends the exposure of tunnels that are gone, unless a present record of the worktree still dials it (`web` and its aliases share one). */
 async function unexposed(
@@ -151,6 +160,7 @@ async function unexposed(
         worktreePath: r.worktree,
         key: r.key,
         service: r.discovered,
+        ...(r.direct ? { direct: r.direct } : {}),
         signal,
       });
   }
@@ -185,6 +195,7 @@ async function upExposed(
           worktree: ctx.worktree,
           key: rule.key,
           discovered: target.discovered,
+          direct: target.direct,
         },
       ],
       hooks,
