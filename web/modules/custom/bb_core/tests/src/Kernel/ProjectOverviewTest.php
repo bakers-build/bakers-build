@@ -363,7 +363,7 @@ final class ProjectOverviewTest extends KernelTestBase {
   }
 
   /**
-   * An epic shows the progress of its direct children by work state.
+   * The Epics zone shows an epic's progress over its direct children only.
    */
   public function testEpicProgress(): void {
     $conductor = $this->conductor();
@@ -375,7 +375,7 @@ final class ProjectOverviewTest extends KernelTestBase {
     $this->workTicket('Still open');
     $this->indexTickets();
 
-    $html = $this->renderMode('full');
+    $html = $this->renderMode('epics');
     self::assertStringContainsString('Epics', $html);
     self::assertStringContainsString('Ship the Overview tab', $html);
     self::assertStringContainsString('href="' . $epic->toUrl()->toString() . '"', $html);

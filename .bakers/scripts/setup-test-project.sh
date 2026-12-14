@@ -251,7 +251,8 @@ parent_branch_for() {
   # No `project`: the ticket lives on the source connection, not in ${PROJECT}.
   args="$(mktemp)"
   jq -n --arg branch "$1" '{branch_name: $branch}' >"$args"
-  response="$(bakers tools tool_api__bakers_ticket_search --data "@${args}")" \
+  # BAKERS_HOME may already be the playground's own home (conductor-e2e.sh), which has no connection.
+  response="$(unset BAKERS_HOME; bakers tools tool_api__bakers_ticket_search --data "@${args}")" \
     || { rm -f "$args"; die "cannot resolve parent for $key"; }
   rm -f "$args"
   # `bakers tools` may print [message, JSON text]; read the JSON part then.
@@ -744,7 +745,7 @@ assert_current() {
 # in it like the rest: an unbuilt kernel fails at import time in the workspace,
 # which reads as a config problem.
 # Every executor and workspace addon a playground config may select is linked.
-LINKED_ADDONS=(herdr herdr-core workspace-git claude codex remote-drupal essentials ports runtime-bwrap runtime-docker)
+LINKED_ADDONS=(herdr herdr-core workspace-git claude codex remote-drupal essentials ports runtime-bwrap runtime-docker runtime-sbx)
 BUILD_UNITS=(
   "${BB_CLI}/host/src|${BB_CLI}/host/dist/src/host.js|the bakers host"
   "${BB_CLI}/conductor/src|${BB_CLI}/conductor/dist/src/index.js|the conductor"

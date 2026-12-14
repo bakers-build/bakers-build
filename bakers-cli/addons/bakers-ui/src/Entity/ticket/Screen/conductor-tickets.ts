@@ -120,6 +120,10 @@ export class ConductorTicketsScreen extends ListScreen<TicketRow, number> {
     return true;
   }
 
+  handlePaste(text: string, context: ScreenContext): boolean {
+    return this.search.handlePaste(text, context);
+  }
+
   override handleInput(input: string, context: ScreenContext): boolean {
     if (super.handleInput(input, context)) return true;
     if (this.search.handleKey(input, context)) return true;

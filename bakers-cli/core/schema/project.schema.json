@@ -76,6 +76,38 @@
       "type": "boolean",
       "description": "Upload transcripts where the server allows it. Default true."
     },
+    "test_accounts": {
+      "description": "Accounts testers and agents can log in as, by name. Each logs in through the hooks.links entry named by authenticate.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["label", "authenticate"],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "authenticate": {
+            "description": "Key of the hooks.links entry that logs in; it has a test_account arg and no other required arg.",
+            "type": "string",
+            "minLength": 1
+          },
+          "expect": {
+            "description": "What the account should meet: denied or read-only.",
+            "enum": ["denied", "read-only"]
+          },
+          "state": {
+            "description": "A free trait name such as unconfirmed; a label only, the project sets the state up.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "hooks": {
       "type": "object",
       "description": "Shell commands the conductor runs in a ticket's worktree.",
@@ -216,6 +248,10 @@
                       "minLength": 1
                     },
                     "optional": {
+                      "type": "boolean"
+                    },
+                    "test_account": {
+                      "description": "The arg takes a key of test_accounts; they become its allowed values. Excludes enum.",
                       "type": "boolean"
                     }
                   },

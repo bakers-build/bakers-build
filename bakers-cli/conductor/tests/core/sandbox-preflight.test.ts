@@ -48,7 +48,11 @@ function agentWith(results: SandboxPreflight[]) {
   return agent;
 }
 
-function setup(agent: BbAgent, runtime?: RuntimePlugin) {
+function setup(
+  agent: BbAgent,
+  runtime?: RuntimePlugin,
+  executorPreflight?: () => Promise<SandboxPreflight>,
+) {
   const root = mkdtempSync(join(tmpdir(), 'bakers-preflight-test-'));
   roots.push(root);
   const worktree = join(root, 'worktree');
@@ -100,7 +104,9 @@ function setup(agent: BbAgent, runtime?: RuntimePlugin) {
   const config: ConductorFileConfig = {
     site: { base_url: 'http://web', jsonapi_prefix: '/jsonapi' },
     remote: fakeRemote(),
-    executor: fakeExecutor(),
+    executor: executorPreflight
+      ? { ...fakeExecutor(), preflight: executorPreflight }
+      : fakeExecutor(),
     agent: [],
     runtime,
     workspace: fakeWorkspace(),
@@ -216,5 +222,99 @@ describe('sandbox preflight gate', () => {
     await conductor.start();
     await conductor.tick();
     expect(remote.calls.markRunning[0]).toMatchObject({ runUuid: 'r-1' });
+  });
+});
+
+const HERDR_DOWN: SandboxPreflight = {
+  ok: false,
+  cause: 'herdr server is not running',
+  fix: 'start it with `herdr`',
+};
+const EXECUTOR_LINE =
+  'executor unavailable: fake: herdr server is not running — start it with `herdr`';
+
+/** Answers from `results`, one per call, the last repeating; counts calls. */
+function probeOf(results: SandboxPreflight[]) {
+  const probe = async () =>
+    results[Math.min(probe.calls++, results.length - 1)] as SandboxPreflight;
+  probe.calls = 0;
+  return probe;
+}
+
+describe('executor preflight gate', () => {
+  it('start logs the unavailable executor at error', async () => {
+    const { conductor, logs } = setup(
+      agentWith([{ ok: true }]),
+      undefined,
+      probeOf([HERDR_DOWN]),
+    );
+    await conductor.start();
+    expect(logs).toContainEqual({ level: 'error', msg: EXECUTOR_LINE });
+  });
+
+  it('a tick withholds claims while the executor is unavailable, then claims on the next tick', async () => {
+    const { conductor, remote, logs } = setup(
+      agentWith([{ ok: true }]),
+      undefined,
+      probeOf([HERDR_DOWN, HERDR_DOWN, { ok: true }]),
+    );
+    await conductor.start();
+    await conductor.tick();
+    expect(remote.queue).toHaveLength(1);
+    expect(remote.calls.markRunning).toEqual([]);
+    expect(remote.calls.markFailed).toEqual([]);
+    expect(logs).toContainEqual({
+      level: 'warn',
+      msg: `claims withheld: ${EXECUTOR_LINE}`,
+    });
+
+    await conductor.tick();
+    expect(remote.queue).toHaveLength(0);
+    expect(remote.calls.markRunning[0]).toMatchObject({ runUuid: 'r-1' });
+  });
+
+  it('a preflight that throws withholds claims with its message', async () => {
+    const { conductor, remote, logs } = setup(
+      agentWith([{ ok: true }]),
+      undefined,
+      async () => {
+        throw new Error('probe crashed');
+      },
+    );
+    await conductor.start();
+    await conductor.tick();
+    expect(remote.queue).toHaveLength(1);
+    expect(logs).toContainEqual({
+      level: 'warn',
+      msg: expect.stringMatching(
+        /^claims withheld: executor unavailable: fake: .*probe crashed/,
+      ),
+    });
+  });
+
+  it('a passing executor preflight claims as before', async () => {
+    const { conductor, remote } = setup(
+      agentWith([{ ok: true }]),
+      undefined,
+      probeOf([{ ok: true }]),
+    );
+    await conductor.start();
+    await conductor.tick();
+    expect(remote.calls.markRunning[0]).toMatchObject({ runUuid: 'r-1' });
+  });
+
+  it('a tick at capacity does not probe the executor', async () => {
+    const probe = probeOf([HERDR_DOWN]);
+    const { conductor, remote, logs } = setup(
+      agentWith([{ ok: true }]),
+      undefined,
+      probe,
+    );
+    await conductor.start();
+    remote.seedMachineLoad('test-box', { currentLoad: 1, maxParallel: 1 });
+    probe.calls = 0;
+    await conductor.tick();
+    expect(probe.calls).toBe(0);
+    expect(logs.some((l) => l.msg?.startsWith('claims withheld'))).toBe(false);
   });
 });

@@ -8,15 +8,15 @@ use Drupal\Core\Cache\Cache;
 use Drupal\bb_core\Claim\ClaimConflictException;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Verifies the failed-run re-claim circuit breaker (BB-149, AC-4).
  *
- * A ticket is parked when its three most-recent runs are all
- * `failed` and the newest changed within two hours; it
- * self-heals once the window elapses or a non-failed run appears. The cap and
- * window (3 / 7200s) are FailedRunCircuitBreaker constants, not configuration.
+ * After one consecutive `failed` run a ticket waits 2 min, after two 10 min;
+ * the third stops it until a restart, a retry or a non-failed run. The
+ * thresholds are FailedRunCircuitBreaker constants, not configuration.
  */
 #[Group('bb_core')]
 final class ClaimCircuitBreakerTest extends ClaimKernelTestBase {
@@ -43,55 +43,69 @@ final class ClaimCircuitBreakerTest extends ClaimKernelTestBase {
   }
 
   /**
-   * Cap consecutive failures inside the window → the ticket is parked.
+   * The third consecutive failure stops the ticket, however long ago it was.
    */
-  public function testParkedAfterCapFailuresInsideWindow(): void {
+  public function testStoppedAfterThirdFailure(): void {
     $ticket = $this->seedAssignedTicket('plan');
     for ($i = 0; $i < 3; $i++) {
-      $this->seedFailedRun($ticket, $this->now() - 600);
+      $this->seedFailedRun($ticket, $this->now() - 86400);
     }
+    $ticket = $this->reloadTicket($ticket);
+    $breaker = $this->container->get('bb_core.failed_run_circuit_breaker');
+    $this->assertTrue($breaker->isTripped($ticket));
+    $this->assertNull($breaker->retryAt($ticket), 'A stopped ticket has no next attempt.');
     $this->expectException(ClaimConflictException::class);
-    $this->claimService->claim($this->reloadTicket($ticket), $this->conductor);
+    $this->claimService->claim($ticket, $this->conductor);
   }
 
   /**
-   * Newest failure older than the window → the ticket is claimable again.
+   * One or two failures wait before the next attempt, then free the claim.
    */
-  public function testClaimableWhenNewestFailurePastWindow(): void {
+  #[DataProvider('delays')]
+  public function testFailuresWaitBeforeTheNextAttempt(int $failures, int $delay): void {
+    $breaker = $this->container->get('bb_core.failed_run_circuit_breaker');
+    // Newest failure one second short of the delay: still waiting.
     $ticket = $this->seedAssignedTicket('plan');
-    // All three failed, but the newest is > 7200s old (default window).
-    for ($i = 0; $i < 3; $i++) {
-      $this->seedFailedRun($ticket, $this->now() - 10800);
+    for ($i = 0; $i < $failures; $i++) {
+      $this->seedFailedRun($ticket, $this->now() - $delay + 1);
+    }
+    $ticket = $this->reloadTicket($ticket);
+    $this->assertSame($this->now() + 1, $breaker->retryAt($ticket));
+    $this->assertTrue($breaker->isTripped($ticket));
+    // Newest failure exactly the delay ago: claimable.
+    $ticket = $this->seedAssignedTicket('plan');
+    for ($i = 0; $i < $failures; $i++) {
+      $this->seedFailedRun($ticket, $this->now() - $delay);
     }
     $run = $this->claimService->claim($this->reloadTicket($ticket), $this->conductor);
     $this->assertSame('claimed', $run->getRunState());
   }
 
   /**
-   * Fewer than cap failures → the ticket stays claimable.
+   * Consecutive failures and the wait after the newest, in seconds.
+   *
+   * @return array<string, array{int, int}>
+   *   One case per failure count.
    */
-  public function testClaimableBelowCap(): void {
-    $ticket = $this->seedAssignedTicket('plan');
-    // Only two failed runs (cap is 3).
-    $this->seedFailedRun($ticket, $this->now() - 300);
-    $this->seedFailedRun($ticket, $this->now() - 300);
-    $run = $this->claimService->claim($this->reloadTicket($ticket), $this->conductor);
-    $this->assertSame('claimed', $run->getRunState());
+  public static function delays(): array {
+    return [
+      '1 failure' => [1, 120],
+      '2 failures' => [2, 600],
+    ];
   }
 
   /**
-   * A non-failed run among the most-recent cap → claimable (progress was made).
+   * A non-failed newest run ends the streak, so the ticket stays claimable.
    */
-  public function testClaimableWithMixedRecentRuns(): void {
+  public function testClaimableWhenTheNewestRunDidNotFail(): void {
     $ticket = $this->seedAssignedTicket('plan');
-    // A done run, then two failures — the newest three are not all failed.
+    $this->seedFailedRun($ticket, $this->now() - 300);
+    $this->seedFailedRun($ticket, $this->now() - 200);
     $done = $this->seedRun($ticket, 'plan', 'done');
     $this->container->get('database')->update('bb_run')
-      ->fields(['changed' => $this->now() - 200])
+      ->fields(['changed' => $this->now() - 100])
       ->condition('id', $done->id())
       ->execute();
-    $this->seedFailedRun($ticket, $this->now() - 100);
-    $this->seedFailedRun($ticket, $this->now() - 50);
     $run = $this->claimService->claim($this->reloadTicket($ticket), $this->conductor);
     $this->assertSame('claimed', $run->getRunState());
   }
@@ -102,7 +116,7 @@ final class ClaimCircuitBreakerTest extends ClaimKernelTestBase {
   public function testRetryLiftsTrippedBreaker(): void {
     $ticket = $this->seedAssignedTicket('plan');
     for ($i = 0; $i < 3; $i++) {
-      $this->seedFailedRun($ticket, $this->now() - 600);
+      $this->seedFailedRun($ticket, $this->now() - 60);
     }
     $breaker = $this->container->get('bb_core.failed_run_circuit_breaker');
     $this->assertTrue($breaker->isTripped($this->reloadTicket($ticket)));
@@ -117,22 +131,24 @@ final class ClaimCircuitBreakerTest extends ClaimKernelTestBase {
   }
 
   /**
-   * Failures after a retry count again: three of them trip the breaker anew.
+   * Failures after a retry count from one again: the third stops anew.
    */
-  public function testThreeFailuresAfterRetryTripAgain(): void {
+  public function testThreeFailuresAfterRetryStopAgain(): void {
     $ticket = $this->seedAssignedTicket('plan');
     for ($i = 0; $i < 3; $i++) {
-      $this->seedFailedRun($ticket, $this->now() - 600);
+      $this->seedFailedRun($ticket, $this->now() - 60);
     }
     $this->container->get('bb_core.ticket_retry')->request($ticket);
     $breaker = $this->container->get('bb_core.failed_run_circuit_breaker');
+    $this->assertFalse($breaker->isTripped($this->reloadTicket($ticket)));
 
-    // Two new failures are below the cap: the older ones no longer count.
+    // Two new failures only wait: the older ones no longer count.
     $this->seedFailedRun($ticket, $this->now() + 1);
     $this->seedFailedRun($ticket, $this->now() + 2);
-    $this->assertFalse($breaker->isTripped($this->reloadTicket($ticket)));
+    $this->assertSame($this->now() + 2 + 600, $breaker->retryAt($this->reloadTicket($ticket)));
     $this->seedFailedRun($ticket, $this->now() + 3);
     $this->assertTrue($breaker->isTripped($this->reloadTicket($ticket)));
+    $this->assertNull($breaker->retryAt($this->reloadTicket($ticket)));
   }
 
   /**

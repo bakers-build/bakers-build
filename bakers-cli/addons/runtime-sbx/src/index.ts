@@ -25,13 +25,15 @@ import {
 
 export { type SbxDeps, type SbxOptions, sbxRuntime } from './backend.js';
 
+import { sbxPortHooks } from './ports.js';
+
 export interface PreflightDeps {
   platform: NodeJS.Platform;
   /** True when `/dev/kvm` is readable and writable for this user. */
   kvmAccess(): boolean;
   /** Runs `sbx <args>` and returns its output; throws when it fails. */
   sbx(args: string[]): string;
-  /** Recorded sandboxes whose agent launch runs `node` (claude). */
+  /** Recorded sandboxes whose agent launch runs `node` (its `launchRequires`). */
   sandboxes?: () => string[];
 }
 
@@ -121,10 +123,8 @@ const hostPreflight = (withSandboxes: boolean) =>
         .flatMap((f) => {
           try {
             const state = JSON.parse(readFileSync(join(dir, f), 'utf8'));
-            // Only addon-claude's launch runs `node`; a record without a workload is claude.
-            return (state.workload ?? 'claude') === 'claude'
-              ? [state.name]
-              : [];
+            // shortcut: a record from before launchRequires was kept is skipped here; wrap still probes it per run.
+            return state.launchRequires?.includes('node') ? [state.name] : [];
           } catch {
             return [];
           }
@@ -169,6 +169,10 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
     kind: 'runtime',
     id: 'sbx',
     isolates: true,
+    boundary: 'microvm',
+    environment: 'run',
+    // Credentials go in as sbx secrets; .bakers-sbx.env would hand them over in plain text.
+    runtimeEnvFile: false,
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     requiredModules: [],
     preflight: async () => hostPreflight(true),
@@ -193,3 +197,7 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
     },
   };
 }
+
+/** The `expose_port`/`unexpose_port` listeners over this host's sandbox records. */
+export const sbxPortListener = () =>
+  sbxPortHooks({ exec, cachePath: cachePath() });

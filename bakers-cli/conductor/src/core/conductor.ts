@@ -4,6 +4,7 @@ import {
   type ConductorLogger,
   DispatchBlocked,
   type EnvFiles,
+  envsDir,
   isDispatchBlocked,
   killRunProcesses,
   layeredEnv,
@@ -28,7 +29,7 @@ import {
   type RunEnvPolicy,
 } from '../plugins/agent.js';
 import { homeKey, homePath } from '../plugins/agent-home.js';
-import type { EnvCommand } from '../plugins/commands.js';
+import { type EnvCommand, runtimeEnv } from '../plugins/commands.js';
 import type {
   BbExecutor,
   HookListenerContext,
@@ -55,9 +56,13 @@ import {
   type BbRuntime,
   hostRuntime,
   type RuntimePlugin,
+  type RuntimeTraits,
+  recordedTraits,
   runtimeAgentFailure,
+  runtimeTraits,
 } from '../plugins/runtime.js';
 import {
+  executorFailures,
   runtimeSandboxWarning,
   sandboxFailures,
 } from '../plugins/sandbox-preflight.js';
@@ -544,14 +549,13 @@ export class Conductor {
   }
 
   /**
-   * Whether the run isolates. A run this process did not dispatch (before a
-   * restart) is read from its worktree: an isolating run always has a run
-   * clone, a host run never.
+   * The run's runtime traits. A run this process did not dispatch (before a
+   * restart) is read from its worktree's run clone.
    */
-  private runIsolates(runUuid?: string, worktreePath?: string): boolean {
+  private runTraits(runUuid?: string, worktreePath?: string): RuntimeTraits {
     if (worktreePath && !(runUuid && this.runRuntimes.has(runUuid)))
-      return loadRunClone(worktreePath) !== undefined;
-    return this.runtimePlugin(runUuid).isolates === true;
+      return recordedTraits(loadRunClone(worktreePath), this.runtimes.entries);
+    return runtimeTraits(this.runtimePlugin(runUuid));
   }
 
   /**
@@ -700,7 +704,25 @@ export class Conductor {
         { conductorId: this.id },
         'no runtime configured; runs start on the host (system)',
       );
-    for (const line of await sandboxFailures(this.agents)) {
+    for (const [alias, plugin] of Object.entries(this.runtimes.entries)) {
+      if (plugin.runtimeEnvFile !== false) continue;
+      const file = join(envsDir(), 'runtime', `.bakers-${alias}.env`);
+      const model = new Set(
+        this.agents.flatMap((a) => Object.keys(a.agent.modelApi?.auth ?? {})),
+      );
+      const names = Object.keys(this.envFiles[file] ?? {})
+        .filter((name) => !model.has(name))
+        .sort();
+      if (names.length)
+        this.logger.warn(
+          { conductorId: this.id },
+          `${file}: ignored ${names.join(', ')} under runtime ${alias}; configure them as secrets of the runtime addon`,
+        );
+    }
+    for (const line of [
+      ...(await sandboxFailures(this.agents)),
+      ...(await executorFailures(this.config.executor)),
+    ]) {
       this.logger.error({ conductorId: this.id }, line);
     }
   }
@@ -813,10 +835,15 @@ export class Conductor {
       this.logger,
       this.queue,
     );
-    // A run that cannot start its sandbox would only fail and count against
-    // the retry cap; claim nothing until every enabled agent can start.
+    // A run that cannot start its sandbox or executor would only fail and count
+    // against the retry cap; claim nothing until both can start.
     const unavailable =
-      machineLoad < maxParallel ? await sandboxFailures(this.agents) : [];
+      machineLoad < maxParallel
+        ? [
+            ...(await sandboxFailures(this.agents)),
+            ...(await executorFailures(this.config.executor)),
+          ]
+        : [];
     for (const line of unavailable) {
       this.logger.warn({ conductorId: this.id }, `claims withheld: ${line}`);
     }
@@ -1742,9 +1769,7 @@ export class Conductor {
       ...(t.branchName ? { BAKERS_BRANCH_NAME: t.branchName } : {}),
       BAKERS_TUNNEL: (await this.currentTunnel()) ? '1' : '0',
       // Host scripts skip what an isolated run does in its own container.
-      BAKERS_RUNTIME_ISOLATES: this.runIsolates(runUuid, worktreePath)
-        ? '1'
-        : '0',
+      ...runtimeEnv(this.runTraits(runUuid, worktreePath)),
       WORKSPACE_ROOT: this.checkoutRoot,
       ...(t.issueUrl ? { TICKET_URL: t.issueUrl } : {}),
       ...(t.projectName ? { BAKERS_PROJECT: t.projectName } : {}),
@@ -2088,7 +2113,7 @@ export class Conductor {
     // kept past the run: after_run, after_done and operator links still run there.
     this.config.runtime_isolation?.set(
       ws.path,
-      this.runtimePlugin(run.runUuid).isolates === true,
+      runtimeTraits(this.runtimePlugin(run.runUuid)),
     );
     this.config.runtime_env_command?.set(
       ws.path,
@@ -2226,15 +2251,26 @@ export class Conductor {
     const toolsUrl = tools
       ? (runtime.toolsUrl?.(tools.url) ?? tools.url)
       : undefined;
+    const envKey = {
+      project: this.config.project,
+      runtime: runtimeChoice.alias,
+      harness: chosen.agent.id,
+      alias: chosen.alias ?? chosen.id,
+    };
+    const optedOut = this.runtimePlugin(run.runUuid).runtimeEnvFile === false;
+    // An opted-out runtime's file is skipped like an unknown one, except for the model credential.
     const layered = layeredEnv(
-      {
-        project: this.config.project,
-        runtime: runtimeChoice.alias,
-        harness: chosen.agent.id,
-        alias: chosen.alias ?? chosen.id,
-      },
+      optedOut ? { ...envKey, runtime: '' } : envKey,
       this.envFiles,
     );
+    if (optedOut) {
+      const full = layeredEnv(envKey, this.envFiles);
+      for (const name of Object.keys(chosen.agent.modelApi?.auth ?? {}))
+        if (full.values[name] !== undefined) {
+          layered.values[name] = full.values[name];
+          layered.sources[name] = full.sources[name] as string;
+        }
+    }
     // Declared names go through secrets; a value exported in the shell wins.
     const declared = chosen.agent.secretEnv ?? [];
     const secrets = pickSecrets(declared, layered.values);
@@ -2245,6 +2281,12 @@ export class Conductor {
         ? { installCommand: chosen.agent.installCommand }
         : {}),
       ...(chosen.agent.modelApi ? { modelApi: chosen.agent.modelApi } : {}),
+      ...(chosen.agent.proxyServices
+        ? { proxyServices: chosen.agent.proxyServices }
+        : {}),
+      ...(chosen.agent.launchRequires
+        ? { launchRequires: chosen.agent.launchRequires }
+        : {}),
       secrets,
     };
     const isolates = this.runtimePlugin(run.runUuid).isolates === true;

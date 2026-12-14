@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\Sql\SqlContentEntityStorage;
 use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbTerm;
@@ -157,6 +158,72 @@ final class TicketRelationsViewTest extends KernelTestBase {
   }
 
   /**
+   * The child table lists exactly the given tickets, as the list's table.
+   *
+   * Priority, then creation, as the sub-tickets; the columns are the project
+   * list's without Runner and Updated, and each row names its state.
+   */
+  public function testChildTicketsShowAsTheListTable(): void {
+    $late = $this->ticket(['priority' => 2, 'created' => 1000, 'state' => 'done']);
+    $first = $this->ticket(['priority' => 1, 'created' => 3000]);
+    $this->ticket(['priority' => 1]);
+    $ids = $late->id() . '+' . $first->id();
+
+    self::assertSame([$first->id(), $late->id()], $this->viewResultIds('ticket_relations', [$ids], 'child_tickets'));
+
+    $view = Views::getView('ticket_relations');
+    self::assertNotNull($view);
+    $build = $view->buildRenderable('child_tickets', [$ids]);
+    self::assertIsArray($build);
+    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    self::assertStringContainsString('data-component-id="bb_theme:table"', $html);
+    foreach (['Ticket', 'State', 'Assignee'] as $column) {
+      self::assertMatchesRegularExpression('#<th[^>]*>\s*' . $column . '\s*</th>#', $html, $column);
+    }
+    self::assertStringNotContainsString('Runner', $html);
+    self::assertStringNotContainsString('>Updated<', $html, 'The table fits the main column.');
+    self::assertStringContainsString('Done', $html, 'A finished child names its state.');
+  }
+
+  /**
+   * The child table pages at the project list's size and keeps its rail.
+   *
+   * Closed tickets are rows like any other. The rail is the project list's:
+   * a run problem draws `attention`, a ticket in review alone none, and a
+   * finished one only its state badge.
+   */
+  public function testChildTicketsPageAndCarryTheListRail(): void {
+    $review = $this->ticket(['priority' => 1, 'state' => 'review']);
+    $done = $this->ticket(['priority' => 1, 'state' => 'done']);
+    $failed = $this->ticket(['priority' => 1, 'state' => 'review']);
+    // Stored as the health check would, the project list's run problem.
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
+    self::assertInstanceOf(SqlContentEntityStorage::class, $storage);
+    $this->container->get('database')->update($storage->getDataTable() ?: $storage->getBaseTable())
+      ->fields(['health' => 'critical', 'health_reason' => 'run_failed'])
+      ->condition('id', $failed->id())
+      ->execute();
+    $storage->resetCache([$failed->id()]);
+    $ids = [$review->id(), $done->id(), $failed->id()];
+    for ($i = 0; $i < 18; $i++) {
+      $ids[] = $this->ticket(['priority' => 3])->id();
+    }
+    $argument = [implode('+', $ids)];
+
+    $page = $this->viewResultIds('ticket_relations', $argument, 'child_tickets');
+    self::assertCount(20, $page, 'The project list page size.');
+    self::assertSame([$review->id(), $done->id(), $failed->id()], array_slice($page, 0, 3), 'Closed tickets are listed.');
+
+    $view = Views::getView('ticket_relations');
+    self::assertNotNull($view);
+    $build = $view->buildRenderable('child_tickets', $argument);
+    self::assertIsArray($build);
+    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    self::assertStringContainsString('data-component-id="bb_theme:pager"', $html, 'A second page is reachable.');
+    self::assertSame(1, substr_count($html, 'bg-state-attention-mark'), 'Only the run problem has a rail.');
+  }
+
+  /**
    * Sub-tickets offer "Show in list →", the parent-filtered list with closed.
    */
   public function testSubTicketsOfferShowInList(): void {
@@ -174,6 +241,17 @@ final class TicketRelationsViewTest extends KernelTestBase {
     self::assertStringContainsString('Sub-tickets', $html);
     self::assertStringContainsString('Show in list →', $html);
     self::assertStringContainsString(htmlspecialchars($expected), $html);
+  }
+
+  /**
+   * Each sub-ticket links to its own page.
+   */
+  public function testSubTicketRowsLinkTheirTickets(): void {
+    $this->installTicketNavigationViews();
+    $this->container->get('router.builder')->rebuild();
+    $child = $this->ticket(['parent_id' => $this->ticket->id()]);
+
+    self::assertStringContainsString('href="' . $child->toUrl()->toString() . '"', $this->renderDisplay('sub_tickets'));
   }
 
   /**

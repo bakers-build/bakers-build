@@ -2,12 +2,14 @@
 // worktree, such as a one-time login. The caller picks the key and the args,
 // never the command; args reach it as env variables, never as shell text.
 
+import type { TestAccount } from '@bakers-build/core';
 import { type MessageInput, validateArgs } from '@bakers-build/message';
 import type { LinkDefinition } from '../types.js';
 import { type CommandRunner, commandRunner } from './commands.js';
 import type { HookListener } from './executor.js';
+import type { ExposePort, UnexposePort } from './expose.js';
 import type { DiscoveredInbox } from './message.js';
-import type { DiscoveredTools } from './tools.js';
+import type { DiscoveredTools, ToolRequest } from './tools.js';
 
 export const LINK_TIMEOUT_MS = 25_000;
 
@@ -17,22 +19,56 @@ export interface LinkAccess {
   password: string;
 }
 
-/** Rewrites a local URL to a shared one (a tunnel); undefined keeps it local. */
-export type ResolveLink = (ctx: {
+export interface ResolveLinkContext {
   url: string;
   worktreePath: string;
-}) => Promise<{ url: string; shared: true; access?: LinkAccess } | undefined>;
+  /** The machine allows tunnels (`tunnel: true` in machine.config.js), read for this request. */
+  tunnel: boolean;
+  /** The request's signal; a listener that starts a tunnel stops with it. */
+  signal: AbortSignal;
+  /** The worktree's placed run under the `ports` key, as the ports tools get it. */
+  run?: NonNullable<ToolRequest['run']>;
+  exposePort?: ExposePort;
+  unexposePort?: UnexposePort;
+}
+
+type SharedLink = { url: string; shared: true; access?: LinkAccess };
+
+/** Rewrites a local URL to a shared one (a tunnel); undefined keeps it local. */
+export type ResolveLink = (
+  ctx: ResolveLinkContext,
+) => Promise<SharedLink | undefined>;
+
+/** The listeners combined; it reads the machine policy itself and adds the placed run and expose hooks. */
+export type LinkResolver = (
+  ctx: Pick<ResolveLinkContext, 'url' | 'worktreePath' | 'signal'>,
+) => Promise<SharedLink | undefined>;
+
+/** What `resolveLinkWith` adds to every request beside the machine policy. */
+export interface LinkResolverContext {
+  /** The placed run for a worktree. */
+  run?: (
+    worktreePath: string,
+    signal: AbortSignal,
+  ) => NonNullable<ToolRequest['run']>;
+  exposePort?: ExposePort;
+  unexposePort?: UnexposePort;
+}
 
 export interface LinkContext {
   worktreePath: string;
   signal: AbortSignal;
-  resolve: ResolveLink;
+  resolve: LinkResolver;
   /** Runs the link command as `link.<key>`; default: on the host. */
   runner?: CommandRunner;
+  accounts?: Record<string, TestAccount> | undefined;
 }
 
-/** The link's args as a message input: enum values with their labels, else free text. */
-export function linkInput(def: LinkDefinition): MessageInput {
+/** The link's args as a message input: enum values with their labels (a `test_account` arg takes the accounts), else free text. */
+export function linkInput(
+  def: LinkDefinition,
+  accounts?: Record<string, TestAccount>,
+): MessageInput {
   const args = Object.entries(def.args ?? {});
   return {
     type: 'object',
@@ -43,9 +79,15 @@ export function linkInput(def: LinkDefinition): MessageInput {
         {
           type: 'string',
           ...(arg.description ? { description: arg.description } : {}),
-          ...(arg.enum
-            ? { enum: Object.keys(arg.enum), enumLabels: arg.enum }
-            : { maxLength: 2048 }),
+          // No accounts is an empty enum, never free text.
+          ...(arg.test_account
+            ? {
+                enum: Object.keys(accounts ?? {}),
+                enumLabels: accountLabels(accounts ?? {}),
+              }
+            : arg.enum
+              ? { enum: Object.keys(arg.enum), enumLabels: arg.enum }
+              : { maxLength: 2048 }),
           ...(arg.pattern ? { pattern: arg.pattern } : {}),
         },
       ]),
@@ -53,12 +95,24 @@ export function linkInput(def: LinkDefinition): MessageInput {
   };
 }
 
-/** The addons' `resolve_link` listeners in addon order: the first result wins, a failing one is logged and skipped. */
+const accountLabels = (accounts: Record<string, TestAccount>) =>
+  Object.fromEntries(Object.entries(accounts).map(([n, a]) => [n, a.label]));
+
+/** The addons' `resolve_link` listeners in addon order: the first result wins, a failing one is logged and skipped. `tunnel` is read once per request; a failing read counts as false. */
 export function resolveLinkWith(
   listeners: readonly HookListener[],
+  tunnel: () => Promise<boolean>,
   warn: (message: string) => void = console.warn,
-): ResolveLink {
-  return async (ctx) => {
+  extra: LinkResolverContext = {},
+): LinkResolver {
+  return async (request) => {
+    const { run, ...hooks } = extra;
+    const ctx = {
+      ...request,
+      ...hooks,
+      ...(run ? { run: run(request.worktreePath, request.signal) } : {}),
+      tunnel: await tunnel().catch(() => false),
+    };
     for (const listener of listeners) {
       try {
         const shared = await listener.resolve_link?.(ctx);
@@ -104,7 +158,7 @@ export async function runLink(
   args: Record<string, unknown>,
   ctx: LinkContext,
 ): Promise<{ url: string; shared: boolean; access?: LinkAccess }> {
-  const valid = validateArgs(linkInput(def), args);
+  const valid = validateArgs(linkInput(def, ctx.accounts), args);
   if (!valid.ok)
     throw new Error(
       `link ${key}: invalid arguments: ${valid.errors.join('; ')}`,
@@ -130,7 +184,11 @@ export async function runLink(
   if (!url)
     throw new Error(`link ${key}: no URL in the output\n${redacted(output)}`);
   return (
-    (await ctx.resolve({ url, worktreePath: ctx.worktreePath })) ?? {
+    (await ctx.resolve({
+      url,
+      worktreePath: ctx.worktreePath,
+      signal: ctx.signal,
+    })) ?? {
       url,
       shared: false,
     }
@@ -140,8 +198,9 @@ export async function runLink(
 /** The core `link(key, args?)` tool, offered only when the project has links. */
 export function linkTools(
   links: Record<string, LinkDefinition>,
-  resolve: ResolveLink,
+  resolve: LinkResolver,
   runner?: CommandRunner,
+  accounts?: Record<string, TestAccount>,
 ): DiscoveredTools[] {
   const keys = Object.keys(links);
   if (keys.length === 0) return [];
@@ -150,8 +209,12 @@ export function linkTools(
       const args = Object.entries(def.args ?? {}).map(
         ([name, arg]) =>
           `${name}${arg.optional ? '?' : ''}${
-            arg.enum
-              ? ` (${Object.entries(arg.enum)
+            arg.enum || (arg.test_account && accounts)
+              ? ` (${Object.entries(
+                  arg.test_account && accounts
+                    ? accountLabels(accounts)
+                    : (arg.enum ?? {}),
+                )
                   .map(([value, label]) => `${value} (${label})`)
                   .join(', ')})`
               : arg.pattern
@@ -164,6 +227,12 @@ export function linkTools(
       }`;
     })
     .join('');
+  const accountList = Object.entries(accounts ?? {})
+    .map(
+      ([name, a]) =>
+        `\n- ${name} (${a.label}) via ${a.authenticate}${a.expect ? `, expect ${a.expect}` : ''}${a.state ? `, state ${a.state}` : ''}`,
+    )
+    .join('');
   return [
     {
       name: 'conductor',
@@ -172,7 +241,7 @@ export function linkTools(
         contract: 1,
         tools: {
           link: {
-            description: `Get a URL from one of the project's configured links (${keys.join(', ')}) for this worktree; the command may start the environment first and gets up to 25 seconds. Returns the URL, marked local only when no tunnel runs. A [secret] URL grants access: use it, never copy it into comments, outtakes or ticket links.${listed}`,
+            description: `Get a URL from one of the project's configured links (${keys.join(', ')}) for this worktree; the command may start the environment first and gets up to 25 seconds; when the machine allows tunnels, the URL's service of this worktree may be shared first. Returns the URL, marked local only when no tunnel runs. A [secret] URL grants access: use it, never copy it into comments, outtakes or ticket links.${listed}${accountList ? `\nTest accounts (test_as):${accountList}` : ''}`,
             input: {
               type: 'object',
               required: ['key'],
@@ -194,6 +263,7 @@ export function linkTools(
                 worktreePath: req.worktreePath,
                 signal: req.signal,
                 resolve,
+                accounts,
                 ...(runner ? { runner } : {}),
               },
             );
@@ -207,12 +277,78 @@ export function linkTools(
   ];
 }
 
+const mdEscaped = (text: string) => text.replace(/[\\[\]]/g, (c) => `\\${c}`);
+
+/** The `test_as` ticket message: a login link for one configured test account. */
+export function testAccountsInbox(
+  accounts: Record<string, TestAccount>,
+  links: Record<string, LinkDefinition>,
+  version: string,
+  resolve: LinkResolver,
+  runner?: CommandRunner,
+): DiscoveredInbox {
+  const input: MessageInput = {
+    type: 'object',
+    required: ['account'],
+    properties: {
+      account: {
+        type: 'string',
+        enum: Object.keys(accounts),
+        enumLabels: accountLabels(accounts),
+      },
+    },
+  };
+  return {
+    name: 'test_accounts',
+    version,
+    inbox: {
+      contract: 2,
+      label: 'Test as',
+      messages: { test_as: { label: 'Test as', access: 'update', input } },
+      handlers: async () => ({
+        test_as: async (req) => {
+          const payload =
+            (req.payload as Record<string, unknown> | undefined) ?? {};
+          const valid = validateArgs(input, payload);
+          if (!valid.ok)
+            throw new Error(
+              `test_as: invalid arguments: ${valid.errors.join('; ')}`,
+            );
+          const account = String(payload.account);
+          const { label, authenticate } = accounts[account] as TestAccount;
+          const def = links[authenticate] as LinkDefinition;
+          // Load-time checks guarantee exactly one test_account arg.
+          const arg = Object.entries(def.args ?? {}).find(
+            ([, a]) => a.test_account,
+          )?.[0] as string;
+          const { url, shared } = await runLink(
+            def,
+            authenticate,
+            { [arg]: account },
+            {
+              worktreePath: req.worktreePath,
+              signal: req.signal,
+              resolve,
+              accounts,
+              ...(runner ? { runner } : {}),
+            },
+          );
+          return {
+            markdown: `Test here as ${mdEscaped(label)} (\`${account}\`) with this login link: [${mdEscaped(def.description)}](<${url.replace(/[<>]/g, encodeURIComponent)}>)${shared ? '' : '\n\n_local only — no tunnel runs_'}`,
+          };
+        },
+      }),
+    },
+  };
+}
+
 /** The links as ticket messages, one per key; the registration never carries `command`. */
 export function linksInbox(
   links: Record<string, LinkDefinition>,
   version: string,
-  resolve: ResolveLink,
+  resolve: LinkResolver,
   runner?: CommandRunner,
+  accounts?: Record<string, TestAccount>,
 ): DiscoveredInbox {
   return {
     name: 'links',
@@ -223,7 +359,11 @@ export function linksInbox(
       messages: Object.fromEntries(
         Object.entries(links).map(([key, def]) => [
           key,
-          { label: def.description, access: 'update', input: linkInput(def) },
+          {
+            label: def.description,
+            access: 'update',
+            input: linkInput(def, accounts),
+          },
         ]),
       ),
       handlers: async () =>
@@ -239,6 +379,7 @@ export function linksInbox(
                   worktreePath: req.worktreePath,
                   signal: req.signal,
                   resolve,
+                  accounts,
                   ...(runner ? { runner } : {}),
                 },
               );

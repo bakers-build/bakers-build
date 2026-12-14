@@ -231,7 +231,7 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
     if ($ticket instanceof BbTicketInterface) {
       $stall = TicketInterventions::retryStall($run, $ticket);
       if ($stall !== '') {
-        $cells['stall'] = ['kind' => 'badge'] + TicketStallReason::badge($stall, $ticket->getFrozenAt());
+        $cells['stall'] = ['kind' => 'badge'] + TicketStallReason::badge($stall, TicketStallReason::stamp($ticket));
       }
       if (TicketInterventions::mayRetryRun($run, $ticket)) {
         $cells['retry'] = $this->runAction($ticket, $run, TicketInterventions::RETRY, (string) $this->t('Retry'), 'neutral', 'play');

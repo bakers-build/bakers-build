@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\ParamConverter;
 
+use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\ParamConverter\ParamConverterInterface;
 use Symfony\Component\Routing\Route;
@@ -31,6 +32,13 @@ final class BbWorkspaceSlugConverter implements ParamConverterInterface {
   public const TYPE = 'bb_workspace_slug';
 
   /**
+   * Workspace IDs by slug, found in this request.
+   *
+   * @var array<string, int|string>
+   */
+  private array $ids = [];
+
+  /**
    * Constructs a BbWorkspaceSlugConverter.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
@@ -49,6 +57,12 @@ final class BbWorkspaceSlugConverter implements ParamConverterInterface {
       return NULL;
     }
     $storage = $this->entityTypeManager->getStorage('bb_workspace');
+    // Every link on a page upcasts the slug again; look each up once.
+    $workspace = isset($this->ids[$value]) ? $storage->load($this->ids[$value]) : NULL;
+    if ($workspace instanceof BbWorkspaceInterface && $workspace->getSlug() === $value) {
+      return $workspace;
+    }
+    unset($this->ids[$value]);
     $ids = $storage->getQuery()
       ->accessCheck(FALSE)
       ->condition('slug', $value)
@@ -57,7 +71,8 @@ final class BbWorkspaceSlugConverter implements ParamConverterInterface {
     if ($ids === []) {
       return NULL;
     }
-    return $storage->load(reset($ids));
+    $this->ids[$value] = reset($ids);
+    return $storage->load($this->ids[$value]);
   }
 
   /**

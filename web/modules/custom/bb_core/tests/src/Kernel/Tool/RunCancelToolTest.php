@@ -116,11 +116,35 @@ final class RunCancelToolTest extends BakersToolTestBase {
   }
 
   /**
-   * Failed runs that do not park the ticket are not cancelled.
+   * A ticket waiting after one failed run is restarted at once.
+   */
+  public function testWaitingTicketCancelsNewestFailedRun(): void {
+    $ticket = $this->ticket('RUN-9');
+    [$run] = $this->seedFailedRuns($ticket, 1);
+    $breaker = $this->container->get('bb_core.failed_run_circuit_breaker');
+    self::assertTrue($breaker->isTripped($ticket));
+
+    $outputs = $this->outputs($this->runTool('bakers_run_cancel', [
+      'ticket' => $ticket->getIdentifier(),
+      'reason' => 'ddev fixed',
+    ]));
+
+    self::assertSame([$run->uuid()], $outputs['runs']);
+    self::assertSame('cancelled', $this->reloadRun($run)->getRunState());
+    self::assertFalse($breaker->isTripped($ticket));
+  }
+
+  /**
+   * Failed runs past their wait do not park the ticket: none is cancelled.
    */
   public function testUnparkedFailedRunsAreRefused(): void {
     $ticket = $this->ticket('RUN-7');
     $runs = $this->seedFailedRuns($ticket, 2);
+    $this->container->get('database')->update('bb_run')
+      ->fields(['changed' => $this->container->get('datetime.time')->getRequestTime() - 3600])
+      ->condition('ticket_id', $ticket->id())
+      ->execute();
+    $this->container->get('entity_type.manager')->getStorage('bb_run')->resetCache();
 
     $this->assertFailure($this->runTool('bakers_run_cancel', ['ticket' => $ticket->getIdentifier(), 'reason' => 'stop']), 'has no active run');
     foreach ($runs as $run) {

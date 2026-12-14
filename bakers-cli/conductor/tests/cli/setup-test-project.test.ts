@@ -105,6 +105,7 @@ esac
         'ports',
         'runtime-bwrap',
         'runtime-docker',
+        'runtime-sbx',
       ].map((n) => `addons/${n}`),
     ]) {
       mkdirSync(join(root, 'bakers-cli', unit, 'src'), { recursive: true });

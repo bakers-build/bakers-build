@@ -95,7 +95,8 @@ export class FieldTextarea extends TextareaRenderable {
     return false;
   }
 
-  /** …and a bracketed paste is just a very fast sequence of them. */
+  /** A bracketed paste is one `paste` event, not keys; the kernel offers it to
+   *  `Screen.handlePaste`, and form fields do not take it yet. */
   override handlePaste(): void {}
 
   get value(): string {

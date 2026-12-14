@@ -1,4 +1,10 @@
-import { type KeyEvent, type ParsedKey, parseKeypress } from '@opentui/core';
+import {
+  decodePasteBytes,
+  type KeyEvent,
+  type ParsedKey,
+  parseKeypress,
+  stripAnsiSequences,
+} from '@opentui/core';
 import { isPrintableKey } from '../lib/key-vocabulary.js';
 
 const ESC = '\x1b';
@@ -152,4 +158,20 @@ export function keyEventToKeys(event: KeyEvent): string[] {
   const tail = parseKeypress(rest, { useKittyKeyboard: true });
   keys.push(tail !== null ? canonicalKey(tail) : rest);
   return keys;
+}
+
+/**
+ * BAKERS-547 — a bracketed paste as ONE line of text. OpenTUI delivers the
+ * whole paste as a single `paste` event, never as keypresses, and the only
+ * field that takes it (the `/` search) holds one line: each line break or tab
+ * becomes a space, colour codes and every other control character vanish.
+ */
+export function pasteLine(bytes: Uint8Array): string {
+  return (
+    stripAnsiSequences(decodePasteBytes(bytes))
+      .replace(/\r\n|[\r\n\t]/g, ' ')
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: dropping them is the point
+      .replace(/[\x00-\x1f\x7f-\x9f]/g, '')
+      .trim()
+  );
 }

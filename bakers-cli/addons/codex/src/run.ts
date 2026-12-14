@@ -4,7 +4,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
-  realpathSync,
+  readFileSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -12,7 +12,6 @@ import { dirname, join } from 'node:path';
 import type {
   AgentRunContext,
   AgentRunPreparation,
-  RunBind,
 } from '@bakers-build/conductor/contract';
 
 /**
@@ -24,6 +23,9 @@ const SHARED = ['plugins', 'skills', 'packages', '.tmp/marketplaces'];
 
 /** The model credentials a Codex run may receive from the secrets file. */
 export const CODEX_SECRET_ENV = ['CODEX_API_KEY', 'OPENAI_API_KEY'] as const;
+
+/** Stands in for the host's refresh token in a run's login copy. */
+const NO_REFRESH = 'bakers-no-refresh';
 
 /** Prepare Codex's files in the home supplied by any execution backend. */
 export function prepareCodexRun(
@@ -61,25 +63,36 @@ export function prepareCodexRun(
   }
   const keys = CODEX_SECRET_ENV;
   const env: Record<string, string> = { CODEX_HOME: home };
-  const bindPaths: RunBind[] = [];
   if (!keys.some((key) => context.env[key])) {
     const key = keys.find((name) => hostEnv[name]);
     if (key) env[key] = hostEnv[key] as string;
     else if (existsSync(join(source, 'auth.json'))) {
-      // The run shares the host's login file, never a copy: a refresh in one
-      // copy rotates the token and logs every other copy out.
-      const login = join(home, 'auth.json');
-      writeFileSync(login, '', { mode: 0o600 });
-      bindPaths.push({
-        source: realpathSync(join(source, 'auth.json')),
-        target: login,
-      });
+      // A private copy whose refresh token is a placeholder: a refresh in the
+      // run can never rotate the host's token and log the host out.
+      // shortcut: the run lives on the host's access token (~10 days); a run
+      // that outlasts it fails until the host refreshes (any host codex call);
+      // upgrade when Codex accepts a ChatGPT access token without a refresh token.
+      const file = join(source, 'auth.json');
+      const raw = readFileSync(file, 'utf8');
+      let login: { tokens?: Record<string, unknown> } | null;
+      try {
+        login = JSON.parse(raw);
+      } catch (error) {
+        throw new Error(`Codex login ${file} is not valid JSON`, {
+          cause: error,
+        });
+      }
+      writeFileSync(
+        join(home, 'auth.json'),
+        login?.tokens
+          ? JSON.stringify({
+              ...login,
+              tokens: { ...login.tokens, refresh_token: NO_REFRESH },
+            })
+          : raw,
+        { mode: 0o600 },
+      );
     }
   }
-  return {
-    env,
-    readPaths,
-    writePaths: [sessions],
-    ...(bindPaths.length ? { bindPaths } : {}),
-  };
+  return { env, readPaths, writePaths: [sessions] };
 }

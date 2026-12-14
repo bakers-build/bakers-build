@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Workflow\TypeWorkflows;
+use Drupal\Tests\bb_core\Kernel\ReviewStateTrait;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -31,6 +33,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
 final class TicketSearchFacetsToolTest extends BakersToolTestBase {
+
+  use ReviewStateTrait;
 
   /**
    * {@inheritdoc}
@@ -192,7 +196,7 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
   public function testNeedsMeAcrossProjects(): void {
     $out = $this->search([
       'filters' => [
-        'attention' => ['review', 'plan_ready', 'question'],
+        'attention' => ['review_submitted', 'review', 'plan_ready', 'question'],
         'conductor_owner' => [$this->actor->uuid()],
         'closed' => FALSE,
       ],
@@ -208,6 +212,34 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
       ['value' => 'review', 'label' => 'Review', 'count' => 2],
       ['value' => 'plan_ready', 'label' => 'Plan ready', 'count' => 1],
       ['value' => 'question', 'label' => 'Question', 'count' => 1],
+    ], $out['facets']['attention']);
+  }
+
+  /**
+   * A submitted review is its own attention value, filtered and counted.
+   */
+  public function testSubmittedReviewIsFilteredAndCounted(): void {
+    $this->tickets['t5']->set('reviewers', [$this->actor->id()])->save();
+    $review = $this->container->get('entity_type.manager')->getStorage('bb_comment')->create([
+      'bundle' => 'review',
+      'ticket_id' => $this->tickets['t5']->id(),
+      'author' => $this->actor->id(),
+      'body' => ['value' => 'looks good', 'format' => 'plain_text'],
+      'type' => 'comment',
+    ]);
+    assert($review instanceof BbCommentInterface);
+    $review->save();
+    $this->applyReviewTransition($review, 'submit');
+    $review->save();
+    $this->container->get('search_api.post_request_indexing')->destruct();
+
+    $out = $this->search([
+      'filters' => ['attention' => ['review_submitted']],
+      'facets' => ['attention'],
+    ]);
+    self::assertSame(['t5'], array_column($out['tickets'], 'title'));
+    self::assertSame([
+      ['value' => 'review_submitted', 'label' => 'Review submitted', 'count' => 1],
     ], $out['facets']['attention']);
   }
 

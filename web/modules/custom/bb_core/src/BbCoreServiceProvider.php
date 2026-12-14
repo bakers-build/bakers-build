@@ -6,6 +6,7 @@ namespace Drupal\bb_core;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\DependencyInjection\ServiceProviderBase;
+use Drupal\bb_core\EventSubscriber\ForwardedBasicAuthSubscriber;
 use Drupal\bb_core\Hook\LoadedEntityChecksumHooks;
 use Drupal\bb_core\JsonApi\BbResourceTypeRepository;
 use Drupal\bb_core\JsonApi\FreshNormalizationCacher;
@@ -13,7 +14,7 @@ use Drupal\bb_core\Storage\PreviewSampleEntityGenerator;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
- * Supplies the optional JSON:API and UI Patterns service implementations.
+ * Swaps in the authentication subscriber, JSON:API and UI Patterns services.
  *
  * A class swap rather than a decorator, because the method that has to change
  * — ResourceTypeRepository::createResourceType() — is protected and a decorator
@@ -26,6 +27,11 @@ final class BbCoreServiceProvider extends ServiceProviderBase {
    * {@inheritdoc}
    */
   public function alter(ContainerBuilder $container): void {
+    // A class swap: both the authentication and the post-routing filter step
+    // of the same subscriber change.
+    $container->getDefinition('authentication_subscriber')
+      ->setClass(ForwardedBasicAuthSubscriber::class)
+      ->addArgument(new Reference('session_configuration'));
     // has()/findDefinition() follow the alias ui_patterns 2.0.23 made of it.
     if ($container->has('ui_patterns.sample_entity_generator')) {
       $container->findDefinition('ui_patterns.sample_entity_generator')

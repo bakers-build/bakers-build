@@ -206,6 +206,14 @@ export interface AgentRuntimeInfo {
   readonly secretEnv?: readonly string[];
   /** The declared values the conductor hands this run; never logged. */
   readonly secrets?: Readonly<Record<string, string>>;
+  /**
+   * Credential env names a credential-injecting proxy can carry, mapped to the provider
+   * id it knows them by (e.g. `ANTHROPIC_API_KEY: 'anthropic'`). A runtime with such a
+   * proxy gives the run a dummy value instead of the key.
+   */
+  readonly proxyServices?: Readonly<Record<string, string>>;
+  /** Commands the launch command runs inside the runtime besides the agent itself (e.g. `node`). */
+  readonly launchRequires?: readonly string[];
 }
 
 export interface BbAgent extends AgentRuntimeInfo {

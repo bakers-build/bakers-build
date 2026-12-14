@@ -10,8 +10,10 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\ContentEntityForm;
 use Drupal\Core\Entity\Display\EntityFormDisplayInterface;
 use Drupal\Core\Entity\Entity\EntityFormDisplay;
+use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Template\Attribute;
+use Drupal\bb_core\RetryableFailure;
 use Drupal\bb_core\Plugin\Field\FieldWidget\PickerWidgetInterface;
 use Drupal\island\Form\WrappedDialogFormTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -186,12 +188,32 @@ abstract class BbCreateDialogFormBase extends ContentEntityForm {
   }
 
   /**
+   * Saves, or shows a retryable failure and keeps the dialog open.
+   */
+  public function save(array $form, FormStateInterface $form_state): int {
+    try {
+      return parent::save($form, $form_state);
+    }
+    catch (EntityStorageException $error) {
+      $retryable = RetryableFailure::find($error) ?? throw $error;
+      // The failed insert left an id on the rolled-back entity; a retry
+      // must insert again.
+      $this->entity = $this->entity->createDuplicate();
+      $this->messenger()->addError($retryable->getMessage());
+      $form_state->setRebuild();
+      return 0;
+    }
+  }
+
+  /**
    * Finishes a successful save through the shared dialog response mechanism.
    *
    * @SuppressWarnings("PHPMD.UnusedFormalParameter")
    */
   public function landAtReturnUrl(array &$form, FormStateInterface $form_state): void {
-    $this->respondAtReturnUrl($form_state);
+    if (!$form_state->isRebuilding()) {
+      $this->respondAtReturnUrl($form_state);
+    }
   }
 
   /**

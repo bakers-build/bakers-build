@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\ui_patterns\SourcePluginBase;
 use Drupal\Core\Cache\Cache;
+use Drupal\Core\Entity\Sql\SqlContentEntityStorage;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -289,6 +290,106 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
 
     self::assertStringNotContainsString('assigned to', $description);
     self::assertStringContainsString('created by Ada Lovelace', $description);
+  }
+
+  /**
+   * A running run pulses green beside the state: "Run running · 12 min".
+   */
+  public function testRunningRunPulses(): void {
+    $ticket = $this->ticketWithRun('working', 'running', 720);
+
+    $badge = $this->runBadge($ticket);
+    self::assertSame('Run running', $badge['label']);
+    self::assertSame('12 min', $badge['suffix']);
+    self::assertTrue($badge['pulse']);
+    self::assertTrue($badge['dot']);
+  }
+
+  /**
+   * A run problem is a static red badge in its own words, never "Run running".
+   */
+  public function testRunProblemsNameThemselvesInRed(): void {
+    foreach ([
+      'run_stalled' => 'Run stalled 8 h',
+      'conductor_offline' => 'Runner offline',
+      'run_failed' => 'Run failed',
+    ] as $reason => $label) {
+      $ticket = $this->ticketWithRun('working', 'running', 600);
+      $this->setHealthReason($ticket, $reason, 8 * 3600);
+      $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->load($ticket->id());
+      self::assertInstanceOf(BbTicketInterface::class, $ticket);
+
+      $badge = $this->runBadge($ticket);
+      self::assertSame($label, $badge['label'], $reason);
+      self::assertSame('wait', $badge['tone'], $reason);
+      self::assertArrayNotHasKey('pulse', $badge, $reason);
+      self::assertStringNotContainsString('Run running', $this->headerDescription($ticket), $reason);
+    }
+  }
+
+  /**
+   * A review ticket whose runner is healthy and idle carries no run badge.
+   */
+  public function testReviewWithHealthyRunnerHasNoRunBadge(): void {
+    $ticket = $this->ticketWithRun('review', 'done', 3600);
+
+    self::assertNull($this->runBadge($ticket));
+    self::assertStringNotContainsString('Run done', $this->headerDescription($ticket));
+  }
+
+  /**
+   * A ticket in the given state with one run, as a run administrator reads it.
+   *
+   * @param string $state
+   *   The ticket state.
+   * @param string $run_state
+   *   The run state.
+   * @param int $age
+   *   Seconds since the run was created.
+   */
+  private function ticketWithRun(string $state, string $run_state, int $age): BbTicketInterface {
+    $viewer = $this->createUser(['administer bakers']);
+    self::assertInstanceOf(UserInterface::class, $viewer);
+    $this->container->get('current_user')->setAccount($viewer);
+    $ticket = $this->createTicket(['state' => $state]);
+    $this->container->get('entity_type.manager')->getStorage('bb_run')->create([
+      'ticket_id' => $ticket->id(),
+      'state' => $run_state,
+      'created' => $this->container->get('datetime.time')->getRequestTime() - $age,
+    ])->save();
+    return $ticket;
+  }
+
+  /**
+   * Stores a health reason as the health check would, without re-evaluating.
+   */
+  private function setHealthReason(BbTicketInterface $ticket, string $reason, int $age): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
+    self::assertInstanceOf(SqlContentEntityStorage::class, $storage);
+    $this->container->get('database')->update($storage->getDataTable() ?: $storage->getBaseTable())
+      ->fields([
+        'health' => 'critical',
+        'health_reason' => $reason,
+        'health_moved' => $this->container->get('datetime.time')->getRequestTime() - $age,
+      ])
+      ->condition('id', $ticket->id())
+      ->execute();
+    $storage->resetCache([$ticket->id()]);
+  }
+
+  /**
+   * The props of the sub-line's run badge, NULL without one.
+   *
+   * @return array<string, mixed>|null
+   *   The badge props.
+   */
+  private function runBadge(BbTicketInterface $ticket): ?array {
+    foreach (BbTicketDetailHeaderSource::sublineElement($ticket) as $part) {
+      if (is_array($part) && ($part['#props']['run'] ?? FALSE) === TRUE) {
+        return $part['#props'];
+      }
+    }
+    return NULL;
   }
 
   /**

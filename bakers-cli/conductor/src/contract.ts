@@ -17,6 +17,7 @@ export {
   type ResolvedBbProjectContext,
   resolveBbProjectContext,
 } from './bakers-project-context.js';
+export { callRunTool } from './commands/oven-tools.js';
 export {
   type AgentFootprint,
   type AgentModelApi,
@@ -83,6 +84,11 @@ export type {
   WorktreeTeardown,
 } from './plugins/executor.js';
 export type {
+  ExposePort,
+  ExposePortContext,
+  UnexposePort,
+} from './plugins/expose.js';
+export type {
   DiscoveredInbox,
   InboxBinding,
   InboxMessageHandler,
@@ -142,9 +148,13 @@ export { ConductorTakeoverRequired } from './plugins/remote.js';
 export {
   type BbRuntime,
   hostRuntime,
+  type RuntimeBoundary,
+  type RuntimeEnvironment,
   type RuntimeLaunch,
   type RuntimePlugin,
   type RuntimeRun,
+  type RuntimeTraits,
+  runtimeTraits,
 } from './plugins/runtime.js';
 export {
   installCommand,

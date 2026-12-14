@@ -80,6 +80,7 @@ function validateTransportOutput(
       hostHeader: r.hostHeader,
       insecureTls: r.insecureTls,
       direct: r.direct,
+      discovered: r.discovered,
       hostname: r.hostname,
       url: r.url,
       data: r.data,
@@ -162,10 +163,20 @@ export function sameOrigin(
 export function recordMatchesRule(
   record: Pick<
     TunnelDesiredRecord,
-    'service' | 'hostHeader' | 'insecureTls' | 'direct'
+    'service' | 'hostHeader' | 'insecureTls' | 'direct' | 'discovered'
   >,
   rule: TunnelRule,
 ): boolean {
+  // An exposed record is the same route as its discovered rule; it never dials `direct`.
+  if (record.discovered !== undefined || rule.discovered !== undefined)
+    return (
+      (record.discovered ?? record.service) ===
+        (rule.discovered ?? rule.service) &&
+      sameOrigin(
+        { ...record, direct: undefined },
+        { ...rule, direct: undefined },
+      )
+    );
   return record.service === rule.service && sameOrigin(record, rule);
 }
 
@@ -201,7 +212,12 @@ export async function bringUp(
   rule: TunnelRule,
   ctx: OperationContext,
   deps: TunnelOpsDeps,
-): Promise<OpResult & { readonly hostname?: string | undefined }> {
+): Promise<
+  OpResult & {
+    readonly hostname?: string | undefined;
+    readonly url?: string | undefined;
+  }
+> {
   return withLock(ctx, deps, async () => {
     const identity = {
       transport: ctx.transport.id,
@@ -246,6 +262,7 @@ export async function bringUp(
       hostHeader: rule.hostHeader,
       insecureTls: rule.insecureTls,
       direct: rule.direct,
+      discovered: rule.discovered,
       data: existing?.data,
       // Same credentials for the same route across every `up`, origin changes included.
       access: existing?.access,
@@ -279,6 +296,7 @@ export async function bringUp(
       ok: true,
       message: `shared at ${at}`,
       hostname: applied.hostname,
+      url: at,
     };
   });
 }
@@ -406,6 +424,7 @@ export async function reap(
           hostHeader: rule.hostHeader,
           insecureTls: rule.insecureTls,
           direct: rule.direct,
+          discovered: rule.discovered,
           applied: 'pending',
           error: undefined,
         });

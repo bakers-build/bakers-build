@@ -62,6 +62,7 @@ import type {
 } from '../plugins/remote.js';
 import { hostRuntime, runtimeAgentFailure } from '../plugins/runtime.js';
 import {
+  executorFailures,
   runtimeSandboxWarning,
   sandboxFailures,
 } from '../plugins/sandbox-preflight.js';
@@ -575,6 +576,13 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
       ),
     );
     if (!checked.ok) process.exitCode = 1;
+  }
+  if (config.executor.preflight) {
+    const [unavailable] = await executorFailures(config.executor);
+    console.log(
+      hideEnvValues(unavailable ?? `executor ${config.executor.id}: ok`),
+    );
+    if (unavailable) process.exitCode = 1;
   }
   for (const agent of deps.agents ?? (await selectAgents(config))) {
     const name = agent.alias ?? agent.id;
@@ -1764,7 +1772,7 @@ Examples:
   conductor
     .command('check')
     .description(
-      'check that every enabled agent can start its sandbox on this machine (exit 1 if one cannot)',
+      'check that the executor and every enabled agent can start runs on this machine (exit 1 if one cannot)',
     )
     .action(async () => {
       await cmdCheck(deps);

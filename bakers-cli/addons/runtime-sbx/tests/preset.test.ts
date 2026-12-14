@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
+import type { HookListener } from '@bakers-build/conductor/contract';
 import { expect, it } from 'vitest';
 import { preflight } from '../src/index.js';
-import { runtimes, scopes } from '../src/preset.js';
+import { hooks, runtimes, scopes } from '../src/preset.js';
 
 it('contributes an isolating runtime only at machine scope', () => {
   expect(scopes).toEqual(['machine']);
@@ -11,11 +12,15 @@ it('contributes an isolating runtime only at machine scope', () => {
     kind: 'runtime',
     id: 'sbx',
     isolates: true,
+    boundary: 'microvm',
+    environment: 'run',
+    // Its credentials go in as sbx secrets, never from .bakers-sbx.env.
+    runtimeEnvFile: false,
   });
   expect(runtimes!([], { shared: true })[0]?.shared).toBe(true);
 });
 
-it('declares allowHosts, memory, cpus, image, kits, kitArgs and shared as its only options', () => {
+it('declares allowHosts, memory, cpus, image, kits, kitArgs, secrets and shared as its only options', () => {
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
   );
@@ -26,6 +31,7 @@ it('declares allowHosts, memory, cpus, image, kits, kitArgs and shared as its on
     'kitArgs',
     'kits',
     'memory',
+    'secrets',
     'shared',
   ]);
 });
@@ -95,4 +101,11 @@ it('fails the check for a listed agent sandbox without node, naming it', () => {
       sbx: (args) => (args[0] === 'ls' ? 'bb-1-yf-6' : ''),
     }),
   ).toEqual({ ok: true });
+});
+
+it('contributes the port exposure listeners', () => {
+  const [listener] = hooks!([], {}) as HookListener[];
+  expect(listener?.id).toBe('runtime-sbx');
+  expect(listener?.expose_port).toBeTypeOf('function');
+  expect(listener?.unexpose_port).toBeTypeOf('function');
 });

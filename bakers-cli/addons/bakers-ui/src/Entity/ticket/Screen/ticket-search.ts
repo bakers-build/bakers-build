@@ -74,6 +74,21 @@ export class TicketSearch {
     else if (input.length === 1 && input >= ' ')
       this.host.searchQuery = query + input;
     else return true;
+    this.changed(context);
+    return true;
+  }
+
+  /** Appends a pasted line to the query, exactly as if it had been typed; only
+   *  while the field is open (BAKERS-547). */
+  handlePaste(text: string, context: ScreenContext): boolean {
+    if (!this.open || text === '') return false;
+    this.host.searchQuery += text;
+    this.changed(context);
+    return true;
+  }
+
+  /** Narrow locally, then re-read the new query once the typing settles. */
+  private changed(context: ScreenContext): void {
     if (this.host.rows !== undefined) {
       const needle = this.host.searchQuery.toLocaleLowerCase();
       this.host.showRows(
@@ -103,7 +118,6 @@ export class TicketSearch {
       );
     }, 200);
     context.requestDraw();
-    return true;
   }
 
   /** Close the field and drop a pending reload — on leave and reset. */

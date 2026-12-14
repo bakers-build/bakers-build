@@ -26,11 +26,8 @@ final class ProjectBillingProfileHooks {
    * entity storage save() wraps presave/insert/postSave in one database
    * transaction, so a failure here rolls the project creation back with it.
    * Insert-only: ordinary project saves never reach this hook again.
-   *
-   * ponytail: the account save takes the global, non-waiting assignments
-   * lock, so a project created while another account write holds it fails
-   * and rolls back ("Refresh and retry"); give the lock a short wait if
-   * concurrent project creation becomes common.
+   * The account save waits briefly for the site-wide assignments lock; past
+   * that wait the creation rolls back with a retryable LockContention.
    */
   #[Hook('bb_project_insert')]
   public function createDefault(EntityInterface $project): void {

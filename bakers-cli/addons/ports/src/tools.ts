@@ -32,23 +32,33 @@ import {
   liveTunnel,
   resolveTicketIdentifier,
   selectService,
+  serviceLine,
   staleKeys,
+  unclaimedLine,
 } from './index.js';
+import { type PlacedRun, placedClaimerDeps } from './placed.js';
+import { matchesLink } from './resolve-link.js';
 import { serviceRules } from './service-config.js';
 import type { OpResult, ReapLiveness, ReapResult } from './tunnel-ops.js';
+import { recordMatchesRule } from './tunnel-ops.js';
 
 export interface PortsToolDeps {
   loadTransport(): Promise<
     | { readonly ok: true; readonly transport: PortsTransport }
     | { readonly ok: false; readonly message: string }
   >;
+  /** `run`: the placed run bound to `worktree`; claimers discover through it. */
   discover(
     worktree: string,
     ticket: string,
     zone: string,
+    run?: PlacedRun,
   ): Promise<ClaimedDiscovery>;
   readRecords(worktree: string): Promise<readonly TunnelDesiredRecord[]>;
-  bringUp(rule: TunnelRule, ctx: OperationContext): Promise<OpResult>;
+  bringUp(
+    rule: TunnelRule,
+    ctx: OperationContext,
+  ): Promise<OpResult & { readonly url?: string | undefined }>;
   takeDown(
     worktree: string,
     key: string | undefined,
@@ -71,44 +81,249 @@ function canonicalPath(path: string): string {
   }
 }
 
-export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
-  const transportOf = async (): Promise<PortsTransport> => {
-    const loaded = await deps.loadTransport();
-    if (!loaded.ok) throw new Error(loaded.message);
-    return loaded.transport;
+async function transportOf(deps: PortsToolDeps): Promise<PortsTransport> {
+  const loaded = await deps.loadTransport();
+  if (!loaded.ok) throw new Error(loaded.message);
+  return loaded.transport;
+}
+
+function ticketOf(
+  deps: PortsToolDeps,
+  ticket: ToolRequest['ticket'],
+  worktree: string,
+): string {
+  if (ticket) return ticket.identifier;
+  const resolved = resolveTicketIdentifier(undefined, deps.branch(worktree));
+  if (!resolved.ok) throw new Error(resolved.message);
+  return resolved.identifier;
+}
+
+/** The caller's placed run, bound to `worktree`. */
+function placedAt(
+  run: ToolRequest['run'],
+  worktree: string,
+): PlacedRun | undefined {
+  return (
+    run &&
+    ((command, opts = {}) => run(command, { ...opts, worktreePath: worktree }))
+  );
+}
+
+type Hooks = Pick<ToolRequest, 'run' | 'exposePort' | 'unexposePort'>;
+
+/** The rule as a transport must dial it: the runtime's exposed target, if any, the discovered one kept beside it. */
+async function exposed(
+  rule: TunnelRule,
+  worktreePath: string,
+  hooks: Hooks,
+  signal: AbortSignal,
+): Promise<TunnelRule> {
+  const target = await hooks.exposePort?.({
+    worktreePath,
+    key: rule.key,
+    service: rule.service,
+    ...(rule.hostHeader ? { hostHeader: rule.hostHeader } : {}),
+    ...(rule.direct ? { direct: rule.direct } : {}),
+    signal,
+  });
+  if (!target) return rule;
+  // A container origin inside the runtime is unreachable from the host, unless the runtime exposed it too.
+  const { direct: _, ...rest } = rule;
+  return {
+    ...rest,
+    service: target.service,
+    discovered: rule.service,
+    ...(target.direct ? { direct: target.direct } : {}),
   };
-  const ticketOf = (req: ToolRequest, worktree: string): string => {
-    if (req.ticket) return req.ticket.identifier;
-    const resolved = resolveTicketIdentifier(undefined, deps.branch(worktree));
-    if (!resolved.ok) throw new Error(resolved.message);
-    return resolved.identifier;
-  };
-  const reapAll = (transport: PortsTransport, signal: AbortSignal) =>
-    deps.reap({ home: deps.home(), transport, signal }, async (record) => {
-      if (!existsSync(record.worktree)) return { live: false };
-      try {
-        const discovery = await deps.discover(
+}
+
+type Exposure = Pick<
+  TunnelDesiredRecord,
+  'worktree' | 'key' | 'discovered' | 'direct'
+>;
+
+/** Ends the exposure of tunnels that are gone, unless a present record of the worktree still dials it (`web` and its aliases share one). */
+async function unexposed(
+  deps: PortsToolDeps,
+  ended: readonly Exposure[],
+  hooks: Hooks,
+  signal: AbortSignal,
+): Promise<void> {
+  for (const r of ended) {
+    if (r.discovered === undefined || !hooks.unexposePort) continue;
+    const still = (await deps.readRecords(r.worktree)).some(
+      (other) =>
+        other.desired === 'present' && other.discovered === r.discovered,
+    );
+    if (!still)
+      await hooks.unexposePort({
+        worktreePath: r.worktree,
+        key: r.key,
+        service: r.discovered,
+        ...(r.direct ? { direct: r.direct } : {}),
+        signal,
+      });
+  }
+}
+
+/**
+ * Exposes and brings up one rule. A refused exposure is this rule's failure, not
+ * the others'. An exposure no record holds after a failed bring-up is ended again;
+ * a recorded failure keeps it for reap's retry and `down`.
+ */
+async function upExposed(
+  deps: PortsToolDeps,
+  rule: TunnelRule,
+  ctx: OperationContext,
+  hooks: Hooks,
+  signal: AbortSignal,
+): ReturnType<PortsToolDeps['bringUp']> {
+  let target: TunnelRule;
+  try {
+    target = await exposed(rule, ctx.worktree, hooks, signal);
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : String(err),
+    };
+  }
+  const end = () =>
+    unexposed(
+      deps,
+      [
+        {
+          worktree: ctx.worktree,
+          key: rule.key,
+          discovered: target.discovered,
+          direct: target.direct,
+        },
+      ],
+      hooks,
+      signal,
+    );
+  let result: Awaited<ReturnType<PortsToolDeps['bringUp']>>;
+  try {
+    result = await deps.bringUp(target, ctx);
+  } catch (err) {
+    await end();
+    throw err;
+  }
+  if (!result.ok) await end();
+  return result;
+}
+
+async function reapAll(
+  deps: PortsToolDeps,
+  transport: PortsTransport,
+  signal: AbortSignal,
+  hooks: Hooks,
+) {
+  const liveness = async (record: TunnelDesiredRecord) => {
+    if (!existsSync(record.worktree)) return { live: false };
+    const at = placedAt(hooks.run, record.worktree);
+    // A worktree no runtime can place any more (its sandbox removed) is gone like a vanished one.
+    if (
+      at &&
+      !(await at('true', { timeoutMs: 30_000 }).then(
+        () => true,
+        () => false,
+      ))
+    )
+      return { live: false };
+    let found: ReturnType<typeof liveTunnel>;
+    try {
+      found = liveTunnel(
+        record,
+        await deps.discover(
           record.worktree,
           record.ticket,
           transport.zone ?? '',
-        );
-        return liveTunnel(record, discovery);
+          at,
+        ),
+      );
+    } catch {
+      // Unreadable settings are no evidence the route is gone: keep it.
+      return { live: true };
+    }
+    // An exposed record whose origin changed is refreshed exposed, never to the unreachable target.
+    if (
+      found.rule &&
+      record.discovered !== undefined &&
+      !recordMatchesRule(record, found.rule)
+    ) {
+      let rule: TunnelRule;
+      try {
+        rule = await exposed(found.rule, record.worktree, hooks, signal);
       } catch {
-        // Unreadable settings are no evidence the route is gone: keep it.
+        // No exposure is no evidence the route is gone: keep it as it is.
         return { live: true };
       }
-    });
+      ended.push(record);
+      return { live: true, rule };
+    }
+    return found;
+  };
+  // Dropped records, and refreshed ones for their old origin.
+  const ended: TunnelDesiredRecord[] = [];
+  const result = await deps.reap(
+    { home: deps.home(), transport, signal },
+    async (record) => {
+      const verdict = await liveness(record);
+      if (!verdict.live) ended.push(record);
+      return verdict;
+    },
+  );
+  await unexposed(deps, ended, hooks, signal);
+  return result;
+}
 
+/**
+ * Shares the one claimed service of the worktree a link points at, through the
+ * same steps as `ports_up`. False when no shareable service matches the link;
+ * throws when the transport is missing or the bring-up fails.
+ */
+export async function shareLinkService(
+  deps: PortsToolDeps,
+  link: { url: string; worktreePath: string; signal: AbortSignal },
+  hooks: Hooks = {},
+): Promise<boolean> {
+  const transport = await transportOf(deps);
+  const worktree = canonicalPath(link.worktreePath);
+  const ticket = ticketOf(deps, undefined, worktree);
+  await reapAll(deps, transport, link.signal, hooks);
+  const discovery = await deps.discover(
+    worktree,
+    ticket,
+    transport.zone ?? '',
+    placedAt(hooks.run, worktree),
+  );
+  const url = new URL(link.url);
+  const rule = discovery.services
+    .map((claimed) => claimed.rules[0])
+    .find((r) => r !== undefined && matchesLink(url, r));
+  if (!rule) return false;
+  const result = await upExposed(
+    deps,
+    rule,
+    { worktree, ticket, home: deps.home(), transport, signal: link.signal },
+    hooks,
+    link.signal,
+  );
+  if (!result.ok) throw new Error(result.message);
+  return true;
+}
+
+export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
   return {
     ports_up: async (req) => {
-      const transport = await transportOf();
+      const transport = await transportOf(deps);
       const worktree = canonicalPath(req.worktreePath);
-      const ticket = ticketOf(req, worktree);
+      const ticket = ticketOf(deps, req.ticket, worktree);
       const lines: string[] = [];
       // A container IP reused by another project after a container restart
       // would serve that project under a stale route, so every `up` first
       // re-checks every recorded route machine-wide, exactly like `reap`.
-      const recheck = await reapAll(transport, req.signal);
+      const recheck = await reapAll(deps, transport, req.signal, req);
       if (
         !recheck.ok ||
         recheck.removedRecords > 0 ||
@@ -119,6 +334,7 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         worktree,
         ticket,
         transport.zone ?? '',
+        placedAt(req.run, worktree),
       );
       const ctx: OperationContext = {
         worktree,
@@ -133,10 +349,15 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         if (toShare.length === 0)
           return { text: 'no eligible service to share' };
         const outcomes = await shareAll(toShare, (claimed) =>
-          deps.bringUp(claimed.rules[0]!, ctx),
+          upExposed(deps, claimed.rules[0]!, ctx, req, req.signal),
         );
+        // A shared service is a named Markdown link; a failure stays plain text.
         for (const { service: claimed, result } of outcomes)
-          lines.push(`${claimed.key}: ${result.message}`);
+          lines.push(
+            result.ok && result.url
+              ? `- [${claimed.key}](${result.url})`
+              : `${claimed.key}: ${result.message}`,
+          );
         if (outcomes.some(({ result }) => !result.ok))
           throw new Error(lines.join('\n'));
         return { text: lines.join('\n') };
@@ -148,28 +369,57 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         throw new Error(
           `${claimed.key} cannot be shared (${claimed.status}${claimed.limitation ? `: ${claimed.limitation}` : ''})`,
         );
-      const result = await deps.bringUp(claimed.rules[0]!, ctx);
+      const result = await upExposed(
+        deps,
+        claimed.rules[0]!,
+        ctx,
+        req,
+        req.signal,
+      );
       lines.push(result.message);
       if (claimed.limitation) lines.push(claimed.limitation);
       if (!result.ok) throw new Error(lines.join('\n'));
       return { text: lines.join('\n') };
     },
 
-    ports_down: async (req) => {
-      const transport = await transportOf();
+    ports_list: async (req) => {
       const worktree = canonicalPath(req.worktreePath);
-      const result = await deps.takeDown(
+      const ticket = ticketOf(deps, req.ticket, worktree);
+      const loaded = await deps.loadTransport();
+      const discovery = await deps.discover(
         worktree,
-        req.args.service as string | undefined,
-        {
-          worktree,
-          ticket: '',
-          home: deps.home(),
-          transport,
-          signal: req.signal,
-        },
+        ticket,
+        loaded.ok ? (loaded.transport.zone ?? '') : '',
+        placedAt(req.run, worktree),
       );
+      const lines = [
+        ...(loaded.ok
+          ? []
+          : [`tunnel sharing off (${loaded.message}) — listing only`]),
+        ...discovery.services.map(serviceLine),
+        ...discovery.unclaimed.map((port) => unclaimedLine(port, false)),
+      ];
+      if (discovery.services.length + discovery.unclaimed.length === 0)
+        lines.push('No claimed services for this worktree.');
+      return { text: lines.join('\n') };
+    },
+
+    ports_down: async (req) => {
+      const transport = await transportOf(deps);
+      const worktree = canonicalPath(req.worktreePath);
+      const key = req.args.service as string | undefined;
+      const going = (await deps.readRecords(worktree)).filter(
+        (r) => key === undefined || r.key === key,
+      );
+      const result = await deps.takeDown(worktree, key, {
+        worktree,
+        ticket: '',
+        home: deps.home(),
+        transport,
+        signal: req.signal,
+      });
       if (!result.ok) throw new Error(result.message);
+      await unexposed(deps, going, req, req.signal);
       return { text: result.message };
     },
 
@@ -182,7 +432,12 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         try {
           stale = staleKeys(
             records,
-            await deps.discover(worktree, first.ticket, ''),
+            await deps.discover(
+              worktree,
+              first.ticket,
+              '',
+              placedAt(req.run, worktree),
+            ),
           );
         } catch {
           // Without discovery nothing is known to be stale.
@@ -202,7 +457,12 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
     },
 
     ports_reap: async (req) => {
-      const result = await reapAll(await transportOf(), req.signal);
+      const result = await reapAll(
+        deps,
+        await transportOf(deps),
+        req.signal,
+        req,
+      );
       if (!result.ok) throw new Error(result.message);
       return { text: result.message };
     },
@@ -211,7 +471,12 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
 
 /** The live tools for the conductor's effective ports entry `with`. */
 export function toolsFor(options: unknown): Record<string, ToolHandler> {
-  return portsTools({
+  return portsTools(portsDeps(options));
+}
+
+/** The live deps for the conductor's effective ports entry `with`. */
+export function portsDeps(options: unknown): PortsToolDeps {
+  return {
     loadTransport: async () => {
       const [problem] = withProblems(options);
       if (problem) return { ok: false, message: problem };
@@ -228,8 +493,9 @@ export function toolsFor(options: unknown): Record<string, ToolHandler> {
         };
       }
     },
-    discover: async (worktree, ticket, zone) =>
+    discover: async (worktree, ticket, zone, run) =>
       discoverClaimedServices(worktree, nodeDeps, {
+        ...(run ? { claimerDeps: placedClaimerDeps(run, worktree) } : {}),
         ticket,
         zone,
         probe: nodeHttpProbe,
@@ -244,5 +510,5 @@ export function toolsFor(options: unknown): Record<string, ToolHandler> {
     reap: (ctx, isLive) => reapTunnels(ctx, isLive, nodeTunnelOpsDeps),
     branch: currentBranch,
     home: () => homeBbDir(),
-  });
+  };
 }

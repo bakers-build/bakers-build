@@ -324,7 +324,7 @@ done
 # is printed last, a stopped site started first.
 case=provision-link
 links="$(cd "$root" && node --input-type=module -e 'const l = (await import("./.bakers/project.config.js")).default.hooks.links; for (const [k, v] of Object.entries(l)) console.log(`${k}|${v.command}`)')"
-[ "$links" = "$(printf '%s\n' 'login|bash .bakers/provision.sh link login' 'preview|bash .bakers/provision.sh link preview')" ] || fail "unstable entry points: $links"
+[ "$links" = "$(printf '%s\n' 'login|bash .bakers/provision.sh link login' 'preview|bash .bakers/provision.sh link preview' 'docs|bash .bakers/provision.sh link docs')" ] || fail "unstable entry points: $links"
 BAKERS_LINK_USER=north-lead BAKERS_LINK_PATH=/bakers/tickets dispatch link login
 [ "$rc" = 0 ] || fail "exit $rc: $out"
 [ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 2 describe -j;ddev-own-project.sh;ddev 10 exec --raw -- drush uli --name north-lead --uri https://x.ddev.site /bakers/tickets' ] || fail "calls: $(cat "$TRACE")"
@@ -333,6 +333,11 @@ touch "$TRACE.stopped"; BAKERS_LINK_USER=north-lead BAKERS_LINK_PATH= dispatch l
 [ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 2 describe -j;ddev 1 start;ddev 2 describe -j;ddev-own-project.sh;ddev 9 exec --raw -- drush uli --name north-lead --uri https://x.ddev.site' ] || fail "stopped: calls: $(cat "$TRACE")"
 dispatch link preview
 [ "$rc" = 0 ] && [ "$out" = https://x.ddev.site ] || fail "preview: exit $rc: $out"
+dispatch link docs
+[ "$rc" = 0 ] && [ "$(paste -sd ';' "$TRACE")" = 'docs-preview.sh url' ] || fail "docs: exit $rc: $(cat "$TRACE")"
+# No running preview: build one, then print its URL; a failed build fails the link.
+FAIL_COMMAND=docs-preview.sh dispatch link docs
+[ "$rc" != 0 ] && [ "$(paste -sd ';' "$TRACE")" = 'docs-preview.sh url;worktree-deps.sh --all;docs-preview.sh' ] || fail "docs fallback: exit $rc: $(cat "$TRACE")"
 for env in 'BAKERS_LINK_USER=' 'BAKERS_LINK_USER=--uid=1' 'BAKERS_LINK_USER=a;id' 'BAKERS_LINK_PATH=x BAKERS_LINK_USER=north-lead' 'BAKERS_LINK_PATH=-x BAKERS_LINK_USER=north-lead'; do
   # shellcheck disable=SC2086
   env $env bash -c ': > "$TRACE"; cd "$1" && PATH="$1/bin:$PATH" bash .bakers/provision.sh link login' link "$provision_tree" >/dev/null 2>&1 && fail "invalid link ran: $env"

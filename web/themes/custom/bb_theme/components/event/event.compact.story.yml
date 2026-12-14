@@ -5,10 +5,10 @@ props:
   author_name: Christian Wiedemann
   author_initials: CW
   author_color: attention
-  statement: claimed
+  statement: moved from Plan to Working
   subject_label: BB-142
+  subject_title: Add designbook entity view-mode for bb_ticket
   subject_url: '#'
-  detail: at coding
   timestamp: 2h ago
   datetime: '2026-11-10T10:00:00Z'
   timestamp_title: Tue, 10 Nov 2026, 10:00 UTC

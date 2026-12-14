@@ -21,7 +21,9 @@ import {
   commandRunner,
   type ShellResult,
 } from './commands.js';
+import type { ExposePort, UnexposePort } from './expose.js';
 import type { Ticket } from './remote.js';
+import type { RuntimeEnvironment } from './runtime.js';
 
 export type AgentCatalog = Pick<
   ConductorEngineConfig,
@@ -56,6 +58,14 @@ export interface ToolDefinition {
    * the worktree's runtime places. Absent: a code tool, always on the host.
    */
   kind?: 'command';
+  /**
+   * A code tool that runs commands where a worktree's environment lives: it
+   * gets `request.run` under this placement key (`runtime.placement` may move
+   * it to the host), for its bound worktree or a named one.
+   */
+  placement?: string;
+  /** Offered only where the worktree's environment runs there (`RuntimePlugin.environment`); absent: everywhere. */
+  environment?: RuntimeEnvironment;
   /** Absent means a parameterless tool. Unknown arguments are refused. */
   input?: ToolInput;
 }
@@ -85,8 +95,19 @@ export interface ToolRequest extends ToolBinding {
   /** Command tools only: runs `command` in `sh -c` for this worktree, where its runtime places it; `args` are `"$@"`. */
   run?(
     command: string,
-    options?: Pick<CommandRunOptions, 'args' | 'timeoutMs'>,
+    options?: Pick<CommandRunOptions, 'args' | 'timeoutMs'> & {
+      /** Placed code tools only: another worktree than the bound one. */
+      worktreePath?: string;
+      /** Placed code tools only: the output tail kept, default 64 KiB. */
+      maxBytes?: number;
+      /** Placed code tools only: stdout alone, the runtime wrapper's stderr dropped. */
+      stdoutOnly?: boolean;
+    },
   ): Promise<ShellResult>;
+  /** The addons' `expose_port` listeners combined; absent keeps every target. */
+  exposePort?: ExposePort;
+  /** The addons' `unexpose_port` listeners combined. */
+  unexposePort?: UnexposePort;
 }
 
 /** Throw to report a tool error; the message reaches the caller. */
@@ -121,7 +142,8 @@ export interface ListedTool {
 }
 
 export interface ToolRegistry {
-  list(): ListedTool[];
+  /** With a worktree: only the tools offered where its environment runs. */
+  list(worktreePath?: string): ListedTool[];
   call(
     name: string,
     args: Record<string, unknown> | undefined,
@@ -280,6 +302,7 @@ export async function loadTools(
   found: readonly DiscoveredTools[],
   host?: ToolHost,
   runner: CommandRunner = commandRunner(),
+  hooks: Pick<ToolRequest, 'exposePort' | 'unexposePort'> = {},
 ): Promise<ToolRegistry> {
   const entries = new Map<
     string,
@@ -321,17 +344,29 @@ export async function loadTools(
         throw fail(`handler ${name} is not declared`);
   }
 
+  const offered = (def: ToolDefinition, worktreePath: string) =>
+    !def.environment ||
+    def.environment === runner.runtime(worktreePath).environment;
   const registry: ToolRegistry = {
-    list: () =>
-      [...entries].map(([name, { addon, def }]) => ({
-        name,
-        addon,
-        description: def.description,
-        inputSchema: payloadSchema(def.input as MessageInput | undefined),
-      })),
+    list: (worktreePath) =>
+      [...entries]
+        .filter(
+          ([, { def }]) =>
+            worktreePath === undefined || offered(def, worktreePath),
+        )
+        .map(([name, { addon, def }]) => ({
+          name,
+          addon,
+          description: def.description,
+          inputSchema: payloadSchema(def.input as MessageInput | undefined),
+        })),
     call: async (name, args, binding, options = {}) => {
       const entry = entries.get(name);
       if (!entry) throw new Error(`unknown tool ${name}`);
+      if (!offered(entry.def, binding.worktreePath))
+        throw new Error(
+          `${name} is not offered where this run's environment runs (${runner.runtime(binding.worktreePath).environment})`,
+        );
       const valid = validateArgs(
         entry.def.input as MessageInput | undefined,
         args,
@@ -348,6 +383,7 @@ export async function loadTools(
         logger: options.logger ?? silent,
         callTool: (next, nextArgs) =>
           registry.call(next, nextArgs, binding, { ...options, signal }),
+        ...hooks,
         // The tool name is its placement key.
         ...(entry.def.kind === 'command'
           ? {
@@ -359,7 +395,26 @@ export async function loadTools(
                   signal,
                 }),
             }
-          : {}),
+          : entry.def.placement
+            ? {
+                run: (
+                  command: string,
+                  opts: CommandRunOptions & { worktreePath?: string } = {},
+                ) =>
+                  runner.run(
+                    entry.def.placement as string,
+                    opts.worktreePath ?? binding.worktreePath,
+                    command,
+                    {
+                      args: opts.args,
+                      timeoutMs: opts.timeoutMs,
+                      maxBytes: opts.maxBytes,
+                      stdoutOnly: opts.stdoutOnly,
+                      signal,
+                    },
+                  ),
+              }
+            : {}),
       });
     },
   };

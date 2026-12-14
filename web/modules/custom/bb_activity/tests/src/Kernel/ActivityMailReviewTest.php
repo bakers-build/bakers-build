@@ -88,6 +88,48 @@ final class ActivityMailReviewTest extends ActivityMailKernelTestBase {
   }
 
   /**
+   * Requester and assignee who ticked the message get one mail each.
+   */
+  public function testRequesterAndAssigneeEachGetOneMail(): void {
+    $requester = $this->recipient('a', 'requester-a');
+    $assignee = $this->recipient('a', 'assignee-a');
+    $reviewer = $this->recipient('a', 'reviewer-a');
+    $this->tick($requester, ['review_completed']);
+    $this->tick($assignee, ['review_completed']);
+    $this->submitReview($requester, $assignee, $reviewer);
+    self::assertCount(1, $this->mailsTo($requester));
+    self::assertCount(1, $this->mailsTo($assignee));
+  }
+
+  /**
+   * An assignee who did not tick the message gets no mail.
+   */
+  public function testAssigneeWithoutOptInGetsNoMail(): void {
+    $requester = $this->recipient('a', 'requester-a');
+    $assignee = $this->recipient('a', 'assignee-a');
+    $reviewer = $this->recipient('a', 'reviewer-a');
+    $this->submitReview($requester, $assignee, $reviewer);
+    self::assertCount(0, $this->mailsTo($assignee));
+  }
+
+  /**
+   * The requester asks the reviewer on the assignee's ticket; it is submitted.
+   */
+  private function submitReview(UserInterface $requester, UserInterface $assignee, UserInterface $reviewer): void {
+    $this->actingAs($requester, function () use ($assignee, $reviewer): void {
+      $this->ticket('a')->set('assignee_user_id', $assignee->id())->set('reviewers', [$reviewer->id()])->save();
+      $this->ready();
+    });
+    $this->actingAs($reviewer, function () use ($reviewer): void {
+      $review = $this->draftBy($reviewer);
+      $item = $review->get('review_state')->first();
+      self::assertInstanceOf(StateItemInterface::class, $item);
+      $item->applyTransitionById('submit');
+      $review->save();
+    });
+  }
+
+  /**
    * An account that cannot view the ticket gets no review mail it ticked.
    */
   public function testAnOutsiderAddedAsReviewerGetsNothing(): void {

@@ -90,6 +90,28 @@ final class TicketAttentionIndexFreshnessTest extends ClaimKernelTestBase {
   }
 
   /**
+   * Submitting a review needs the assignee; deciding it takes that back.
+   */
+  public function testReviewSubmitAndDecide(): void {
+    foreach (['accept', 'reject'] as $decision) {
+      $ticket = $this->seedAssignedTicket('working');
+      $review = $this->seedReview($ticket, FALSE);
+      $this->settle();
+      self::assertFalse($this->indexed($ticket, 'attention', 'review_submitted'), $decision);
+
+      $this->applyReviewTransition($review, 'submit');
+      $review->save();
+      $this->settle();
+      self::assertTrue($this->indexed($ticket, 'attention', 'review_submitted'), $decision);
+
+      $this->applyReviewTransition($review, $decision);
+      $review->save();
+      $this->settle();
+      self::assertFalse($this->indexed($ticket, 'attention', 'review_submitted'), $decision);
+    }
+  }
+
+  /**
    * A transition to review needs the review.
    */
   public function testTransitionToReview(): void {

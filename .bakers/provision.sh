@@ -44,6 +44,14 @@ if [ "${1:-}" = link ]; then
       bash .bakers/scripts/ddev-own-project.sh
       base
       ;;
+    docs)
+      # The running docs preview, else a fresh one as provision_up docs-preview builds it.
+      bash .bakers/scripts/docs-preview.sh url || {
+        bash .bakers/scripts/worktree-deps.sh --all >&2 &&
+          bash .bakers/scripts/docs-preview.sh >&2 &&
+          bash .bakers/scripts/docs-preview.sh url
+      }
+      ;;
     *) echo "Unsupported link: $2" >&2; exit 1 ;;
   esac
   exit

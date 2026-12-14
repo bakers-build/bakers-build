@@ -2,6 +2,7 @@ import {
   FakeBbRemote,
   FakeExecutor,
   FakeWorkspace,
+  fakeExecutor,
 } from '@bakers-build/addon-fake';
 import type {
   BbAgent,
@@ -148,6 +149,7 @@ function makeConductor(
       lease_seconds: 300,
       conductor_id: 'mid-default',
       config_path: `${CHECKOUT}/project.config.js`,
+      executor: fakeExecutor(),
       ...overrides,
     } as any,
     remote,

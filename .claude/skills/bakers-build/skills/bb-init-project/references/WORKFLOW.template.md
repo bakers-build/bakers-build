@@ -24,7 +24,8 @@ Invoke `bakers:bb-workflow` and follow it for the ticket's current state.
 
 ## bb-phase-outtake
 
-<!-- Where the test-user list lives and how each `test_as` persona gets its login for manual review. -->
+<!-- The default `test_as` account and how a person gets its login for manual review; the accounts
+     and their `expect` live in `test_accounts` in `.bakers/project.config.js`. -->
 
 ## bb-phase-transition
 

@@ -25,13 +25,11 @@ export const commands: BbPreset['commands'] = (acc) => [
 // key: `inbox` is the package's only message export (BB-661).
 export const inbox: Preset['inbox'] = {
   contract: 2,
-  label: 'Ports',
-  slots: [
-    { slot: 'TICKET_OVERVIEW_SIDEBAR' },
-    { slot: 'TICKET_TESTING_SIDEBAR' },
-  ],
+  label: 'Test services',
+  // Testing only: the Testing tab holds everything a tester needs.
+  slots: [{ slot: 'TICKET_TESTING_SIDEBAR' }],
   messages: {
-    tunnel: { label: 'Share tunnels', access: 'view' },
+    tunnel: { label: 'Share services', access: 'view' },
   },
   // Shares every eligible service through the same tool agents use.
   bindings: { tunnel: { tool: 'ports_up', args: {} } },
@@ -52,12 +50,12 @@ export const tools: Preset['tools'] = {
   handlers: (options) => import('./tools.js').then((m) => m.toolsFor(options)),
 };
 
-// Rewrites a project link to this worktree's running tunnel; loaded on first use.
-export const hooks: Preset['hooks'] = (acc) => [
+// Rewrites a project link to this worktree's tunnel, sharing its service first when the machine allows tunnels; loaded on first use.
+export const hooks: Preset['hooks'] = (acc, options) => [
   ...acc,
   {
     id: 'ports',
     resolve_link: (ctx) =>
-      import('./resolve-link.js').then((m) => m.resolveLink(ctx)),
+      import('./resolve-link.js').then((m) => m.resolveLink(ctx, options)),
   },
 ];

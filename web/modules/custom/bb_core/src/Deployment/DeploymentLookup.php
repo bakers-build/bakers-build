@@ -35,6 +35,34 @@ final class DeploymentLookup {
   }
 
   /**
+   * The given tickets that an accessible closed deployment carries.
+   *
+   * @param list<int|string> $ids
+   *   Ticket ids.
+   *
+   * @return list<int>
+   *   The deployed ones among them.
+   */
+  public function deployedAmong(array $ids): array {
+    if ($ids === []) {
+      return [];
+    }
+    $storage = $this->entityTypeManager->getStorage('bb_ticket');
+    $deployments = $storage->getQuery()->accessCheck(TRUE)
+      ->condition('referenced_tickets', $ids, 'IN')
+      ->condition('ticket_type.entity.name', 'ship')
+      ->condition('closed', TRUE)
+      ->execute();
+    $carried = [];
+    foreach ($storage->loadMultiple($deployments) as $deployment) {
+      if ($deployment instanceof BbTicketInterface) {
+        $carried = [...$carried, ...array_column($deployment->get('referenced_tickets')->getValue(), 'target_id')];
+      }
+    }
+    return array_values(array_intersect(array_map('intval', $ids), array_map('intval', $carried)));
+  }
+
+  /**
    * Distinct environments of accessible closed deployments, oldest first.
    *
    * @return list<string>

@@ -64,6 +64,7 @@ slots:
         dot: true
         plain: true
         suffix: 12 min
+        pulse: true
     - type: element
       tag: span
       value: 'created '

@@ -16,7 +16,7 @@ A claim is made by `TicketClaimService`, which rechecks eligibility on the serve
 
 - the runner is active, its project matches the ticket's, and the ticket's state is claimable, inside the runner's optional list of served states;
 - the ticket is assigned to that runner. A ticket with no workflow yet is the exception: any runner of the project may claim it to qualify it;
-- it has no open blockers and no active run, and repeated failed runs have not parked it;
+- it has no open blockers and no active run, and failed runs have neither parked it nor made it wait;
 - it is not frozen;
 - the machine is under its `max_parallel`, counted from the live runs of every runner linked to that machine.
 

@@ -1,8 +1,9 @@
 import { mkdtemp, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { commandRunner } from '../../src/plugins/commands.js';
+import type { RuntimeTraits } from '../../src/plugins/runtime.js';
 import {
   type DiscoveredTools,
   loadTools,
@@ -10,6 +11,13 @@ import {
   type ToolHandler,
   type ToolRequest,
 } from '../../src/plugins/tools.js';
+
+/** An isolating runtime with the environment on the host, or the host itself. */
+const traits = (isolates: boolean): RuntimeTraits => ({
+  isolates,
+  boundary: isolates ? 'container' : 'none',
+  environment: 'host',
+});
 
 function addon(
   name: string,
@@ -432,7 +440,7 @@ describe('provision_exec', () => {
     isolates = false,
   ) =>
     loadTools(
-      provisionTools(undefined, commandRunner({ isolates }), {
+      provisionTools(undefined, commandRunner({ runtime: traits(isolates) }), {
         exec: commands,
       }),
     );
@@ -528,9 +536,13 @@ describe('provision_exec', () => {
     const show = 'echo "$BAKERS_WORKTREE_PATH $BAKERS_RUNTIME_ISOLATES"';
     for (const isolates of [true, false]) {
       const registry = await loadTools(
-        provisionTools({ up: show }, commandRunner({ isolates }), {
-          exec: { show },
-        }),
+        provisionTools(
+          { up: show },
+          commandRunner({ runtime: traits(isolates) }),
+          {
+            exec: { show },
+          },
+        ),
       );
       const expected = `exit 0\n${dir} ${isolates ? 1 : 0}\n`;
       const binding = { worktreePath: dir };
@@ -551,7 +563,9 @@ describe('provision_exec', () => {
     const registry = await loadTools(
       provisionTools(
         show,
-        commandRunner({ isolates: (worktreePath) => worktreePath === dir }),
+        commandRunner({
+          runtime: (worktreePath) => traits(worktreePath === dir),
+        }),
       ),
     );
     const other = await realpath(await mkdtemp(join(tmpdir(), 'bb-other-')));
@@ -674,6 +688,102 @@ describe('command tools', () => {
     expect((await registry.call('status', {}, here)).text).toBe('0 MARK\nup\n');
   });
 
+  const placedTool = (
+    onRun: (req: ToolRequest) => Promise<{ text: string }>,
+  ): DiscoveredTools[] => [
+    {
+      name: 'ports',
+      version: '1',
+      tools: {
+        contract: 1,
+        tools: { look: { description: 'look', placement: 'ports' } },
+        handlers: async () => ({ look: onRun }),
+      },
+    },
+  ];
+
+  it("runs a placed code tool's commands through the runtime under its placement key, in a named worktree too", async () => {
+    const keys: string[] = [];
+    const where: string[] = [];
+    const placing = commandRunner({
+      envCommand: (worktree) => (_, command) => {
+        where.push(worktree);
+        return `echo MARK; ${command}`;
+      },
+      placement: {},
+    });
+    const spy: typeof placing = {
+      ...placing,
+      run: (key, worktree, command, options) => {
+        keys.push(key);
+        return placing.run(key, worktree, command, options);
+      },
+    };
+    const registry = await loadTools(
+      placedTool(async (req) => {
+        const run = req.run as NonNullable<ToolRequest['run']>;
+        const mine = await run('echo "$1"', { args: ['a b'] });
+        const other = await run('true', { worktreePath: '/' });
+        return { text: `${mine.output}${other.exitCode}` };
+      }),
+      undefined,
+      spy,
+    );
+    expect((await registry.call('look', {}, here)).text).toBe('MARK\na b\n0');
+    expect(keys).toEqual(['ports', 'ports']);
+    expect(where).toEqual([here.worktreePath, '/']);
+  });
+
+  it("drops the runtime wrapper's stderr from a placed run that asks for stdout alone", async () => {
+    const registry = await loadTools(
+      placedTool(async (req) => {
+        const run = req.run as NonNullable<ToolRequest['run']>;
+        return { text: (await run('echo out', { stdoutOnly: true })).output };
+      }),
+      undefined,
+      commandRunner({
+        envCommand: () => (_, command) => `echo noise >&2; ${command}`,
+      }),
+    );
+    expect((await registry.call('look', {}, here)).text).toBe('out\n');
+  });
+
+  it('refuses a placed run for an isolating worktree whose runtime is unknown, never the host', async () => {
+    const registry = await loadTools(
+      placedTool(async (req) => {
+        const run = req.run as NonNullable<ToolRequest['run']>;
+        return { text: (await run('echo host')).output };
+      }),
+      undefined,
+      commandRunner({ envCommand: () => undefined, runtime: traits(true) }),
+    );
+    await expect(registry.call('look', {}, here)).rejects.toThrow(
+      /runtime of .* unknown/,
+    );
+  });
+
+  it('hands every tool the expose hooks', async () => {
+    const exposePort = vi.fn(async () => ({ service: 'exposed' }));
+    const unexposePort = vi.fn(async () => {});
+    const port = { key: 'web', service: 's' };
+    const registry = await loadTools(
+      placedTool(async (req) => {
+        const ctx = {
+          ...port,
+          worktreePath: req.worktreePath,
+          signal: req.signal,
+        };
+        await req.unexposePort?.(ctx);
+        return { text: (await req.exposePort?.(ctx))?.service ?? 'none' };
+      }),
+      undefined,
+      runner,
+      { exposePort, unexposePort },
+    );
+    expect((await registry.call('look', {}, here)).text).toBe('exposed');
+    expect(unexposePort).toHaveBeenCalledTimes(1);
+  });
+
   it('gives a code tool no command runner, while its call into a command tool still wraps', async () => {
     seen.length = 0;
     const registry = await loadTools(found, undefined, runner);
@@ -682,5 +792,80 @@ describe('command tools', () => {
     );
     expect(seen[0]).not.toHaveProperty('run');
     expect(seen[1]?.run).toBeTypeOf('function');
+  });
+});
+
+describe('tools by where the environment runs', () => {
+  const inRun = (w: string): RuntimeTraits =>
+    w === '/work/sbx'
+      ? { isolates: true, boundary: 'microvm', environment: 'run' }
+      : traits(true);
+  const load = () =>
+    loadTools(
+      [
+        {
+          name: 'env',
+          version: '1',
+          tools: {
+            contract: 1,
+            tools: {
+              inside: { description: 'In the run', environment: 'run' },
+              outside: { description: 'On the host', environment: 'host' },
+              anywhere: { description: 'Everywhere' },
+            },
+            handlers: async () => ({
+              inside: async () => ({ text: 'in' }),
+              outside: async () => ({ text: 'out' }),
+              anywhere: async () => ({ text: 'any' }),
+            }),
+          },
+        },
+        ...provisionTools('true', commandRunner(), {
+          exec: { ok: 'true' },
+        }),
+      ],
+      undefined,
+      commandRunner({ runtime: inRun }),
+    );
+
+  it("lists only the tools offered where the worktree's environment runs", async () => {
+    const registry = await load();
+    const names = (w?: string) => registry.list(w).map((t) => t.name);
+    expect(names('/work/sbx')).toEqual([
+      'inside',
+      'anywhere',
+      'provision_up',
+      'provision_exec',
+    ]);
+    expect(names('/work/docker')).toEqual([
+      'outside',
+      'anywhere',
+      'provision_up',
+      'provision_exec',
+    ]);
+    expect(names()).toEqual([
+      'inside',
+      'outside',
+      'anywhere',
+      'provision_up',
+      'provision_exec',
+    ]);
+  });
+
+  it('refuses a call to a tool not offered where the environment runs', async () => {
+    const registry = await load();
+    await expect(
+      registry.call('outside', {}, { worktreePath: '/work/sbx' }),
+    ).rejects.toThrow(
+      "outside is not offered where this run's environment runs (run)",
+    );
+    await expect(
+      registry.call('inside', {}, { worktreePath: '/work/docker' }),
+    ).rejects.toThrow(
+      "inside is not offered where this run's environment runs (host)",
+    );
+    expect(
+      (await registry.call('inside', {}, { worktreePath: '/work/sbx' })).text,
+    ).toBe('in');
   });
 });

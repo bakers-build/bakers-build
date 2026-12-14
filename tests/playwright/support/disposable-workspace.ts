@@ -35,7 +35,9 @@ export async function removeWorkspace(slug: string): Promise<void> {
       '$admin = $w->get("owner_user_id")->target_id;',
       '$w->delete();',
       'if ($admin) { $etm->getStorage("user")->load($admin)?->delete(); }',
-      `$etm->getStorage("user")->load(current($etm->getStorage("user")->getQuery()->accessCheck(FALSE)->condition("name", "${slug}-member")->execute()) ?: 0)?->delete(); }`,
+      // Never load(0): without a member that would delete the anonymous user.
+      `$m = current($etm->getStorage("user")->getQuery()->accessCheck(FALSE)->condition("name", "${slug}-member")->execute());`,
+      'if ($m) { $etm->getStorage("user")->load($m)?->delete(); } }',
       '} catch (\\Throwable $error) { $transaction->rollBack(); throw $error; }',
     ].join(' '),
     ['1412 Table definition has changed'],

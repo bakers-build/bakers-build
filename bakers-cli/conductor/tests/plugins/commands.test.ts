@@ -3,6 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commandRunner, type EnvCommand } from '../../src/plugins/commands.js';
+import type { RuntimeTraits } from '../../src/plugins/runtime.js';
+
+const isolating: RuntimeTraits = {
+  isolates: true,
+  boundary: 'container',
+  environment: 'host',
+};
 
 // Stands in for `sbx exec … sh -c <command> sh "$@"`: marks the command and the forwarded env names.
 const marking: EnvCommand = (_worktreePath, command, envNames) =>
@@ -28,8 +35,18 @@ describe('commandRunner', () => {
       { args: ['a b', ';id'], env: { DB_URL: 'secret-value' } },
     );
     expect(result.output).toBe(
-      'MARK BAKERS_WORKTREE_PATH,BAKERS_RUNTIME_ISOLATES,DB_URL\n<secret-value><--><a b><;id>',
+      'MARK BAKERS_WORKTREE_PATH,BAKERS_RUNTIME_ISOLATES,BAKERS_RUNTIME_BOUNDARY,BAKERS_RUNTIME_ENVIRONMENT,DB_URL\n<secret-value><--><a b><;id>',
     );
+  });
+
+  it('keeps the last 64 KiB of output, or the last maxBytes when given', async () => {
+    const dir = await tempDir();
+    const big = 'head -c 100000 /dev/zero | tr "\\0" x';
+    const runner = commandRunner();
+    expect((await runner.run('k', dir, big)).output).toHaveLength(64 * 1024);
+    expect(
+      (await runner.run('k', dir, big, { maxBytes: 200_000 })).output,
+    ).toHaveLength(100_000);
   });
 
   it('never puts env values into the wrapped command', async () => {
@@ -61,7 +78,10 @@ describe('commandRunner', () => {
   });
 
   it('runs on the host when the runtime has no envCommand', async () => {
-    const runner = commandRunner({ envCommand: () => null, isolates: true });
+    const runner = commandRunner({
+      envCommand: () => null,
+      runtime: isolating,
+    });
     expect(
       (await runner.run('after_create', await tempDir(), 'echo h')).output,
     ).toBe('h\n');
@@ -71,7 +91,7 @@ describe('commandRunner', () => {
     const dir = await tempDir();
     const runner = commandRunner({
       envCommand: () => undefined,
-      isolates: () => true,
+      runtime: () => isolating,
     });
     await expect(runner.run('provision_up', dir, 'echo up')).rejects.toThrow(
       `runtime of ${dir} unknown since the runner restarted; the next dispatch restores it`,
@@ -117,15 +137,93 @@ describe('commandRunner with an asynchronous runtime lookup', () => {
     const dir = await tempDir();
     const wrapped = commandRunner({
       envCommand: async () => marking,
-      isolates: true,
+      runtime: isolating,
     });
     expect((await wrapped.run('after_done', dir, 'echo d')).output).toMatch(
       /^MARK /,
     );
     const host = commandRunner({
       envCommand: async () => null,
-      isolates: true,
+      runtime: isolating,
     });
     expect((await host.run('after_done', dir, 'echo d')).output).toBe('d\n');
+  });
+});
+
+describe('commandRunner stdoutOnly', () => {
+  // Like `sbx exec` warning on its own stderr around the placed command.
+  const noisy: EnvCommand = (_w, command) =>
+    `echo "sbx: warning" >&2; sh -c '${command.replaceAll("'", `'\\''`)}' sh "$@"`;
+
+  it("keeps the wrapper's stderr out of the output it returns", async () => {
+    const runner = commandRunner({ envCommand: () => noisy });
+    const dir = await tempDir();
+    expect(
+      (await runner.run('ports', dir, 'echo "[]"', { stdoutOnly: true }))
+        .output,
+    ).toBe('[]\n');
+    expect((await runner.run('ports', dir, 'echo "[]"')).output).toContain(
+      'sbx: warning',
+    );
+  });
+});
+
+describe('commandRunner wraps', () => {
+  it("tells whether the key's run of a worktree goes through a runtime", async () => {
+    const dir = await tempDir();
+    expect(await commandRunner().wraps('ports', dir)).toBe(false);
+    expect(
+      await commandRunner({ envCommand: () => marking }).wraps('ports', dir),
+    ).toBe(true);
+    expect(
+      await commandRunner({
+        envCommand: () => marking,
+        placement: { ports: 'host' },
+      }).wraps('ports', dir),
+    ).toBe(false);
+  });
+
+  it('refuses an isolating worktree whose runtime is unknown', async () => {
+    const runner = commandRunner({
+      envCommand: () => undefined,
+      runtime: isolating,
+    });
+    await expect(runner.wraps('ports', await tempDir())).rejects.toThrow(
+      /unknown since the runner restarted/,
+    );
+  });
+});
+
+describe('commandRunner runtime traits', () => {
+  const show =
+    'echo "$BAKERS_RUNTIME_ISOLATES $BAKERS_RUNTIME_BOUNDARY $BAKERS_RUNTIME_ENVIRONMENT"';
+
+  it("exports the worktree runtime's boundary and environment to every command", async () => {
+    const dir = await tempDir();
+    const sbx: RuntimeTraits = {
+      isolates: true,
+      boundary: 'microvm',
+      environment: 'run',
+    };
+    const runner = commandRunner({
+      runtime: (w) => (w === dir ? sbx : isolating),
+    });
+    expect((await runner.run('provision_up', dir, show)).output).toBe(
+      '1 microvm run\n',
+    );
+    expect(runner.runtime(dir)).toEqual(sbx);
+  });
+
+  it('exports the host traits without a runtime', async () => {
+    const runner = commandRunner();
+    const dir = await tempDir();
+    expect((await runner.run('provision_up', dir, show)).output).toBe(
+      '0 none host\n',
+    );
+    expect(runner.runtime(dir)).toEqual({
+      isolates: false,
+      boundary: 'none',
+      environment: 'host',
+    });
   });
 });

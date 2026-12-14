@@ -13,6 +13,13 @@ use Drupal\Core\Lock\LockBackendInterface;
 final class WorkTimeMutation {
 
   /**
+   * How long a writer waits for a concurrent holder before it gives up.
+   *
+   * Also the Retry-After a caller gets on contention.
+   */
+  public const WAIT_SECONDS = 5;
+
+  /**
    * Locks already held by this request, including nested entity saves.
    *
    * @var array<string, bool>
@@ -34,8 +41,8 @@ final class WorkTimeMutation {
     }
     $mysql = $this->database->driver() === 'mysql';
     $acquired = $mysql
-      ? (int) $this->database->query('SELECT GET_LOCK(:key, 0)', [':key' => $key])->fetchField() === 1
-      : $this->lock->acquire($key, 300.0);
+      ? (int) $this->database->query('SELECT GET_LOCK(:key, :wait)', [':key' => $key, ':wait' => self::WAIT_SECONDS])->fetchField() === 1
+      : $this->lock->acquire($key, 300.0) || (!$this->lock->wait($key, self::WAIT_SECONDS) && $this->lock->acquire($key, 300.0));
     if (!$acquired) {
       throw new LockContention();
     }

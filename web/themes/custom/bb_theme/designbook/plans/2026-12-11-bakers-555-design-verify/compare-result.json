@@ -1,0 +1,130 @@
+{
+ "issues": [
+  {
+   "id": "DV-1",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "scene-ticket-detail-closed-header",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.3988 (actual 1440x900 header region vs reference 1440x1445 whole scene 1172:3943): framing of a region shot against the whole-scene reference, not a defect.",
+   "details": "ACCEPTED: region-vs-whole-scene framing (as BAKERS-451/463). Header content matches: Done pill, \"Feature · created 5 days ago by Jonas Weber · closed yesterday\", tabs."
+  },
+  {
+   "id": "DV-2",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "scene-ticket-detail-closed-result",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.3989 (actual 1440x900 Result region vs reference 1440x1445 whole scene): framing, not a defect.",
+   "details": "ACCEPTED: region-vs-whole-scene framing. Structure matches frame 1172:4431: one bordered band, four cells Runs · AI usage · Time · Rating with dividers, Rating \"4 of 5\" \"by Maya Lindqvist\", Time \"of 4 h estimate\"."
+  },
+  {
+   "id": "DV-3",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "scene-ticket-detail-closed-result",
+   "severity": "minor",
+   "check": "radius",
+   "file_hint": "components/zone",
+   "description": "Band corner radius 10 px (rounded-md token) vs 12 px in frame 1172:4431.",
+   "details": "ACCEPTED deviation (spec 655c7eeb, approved with plan): token scale wins over raw reference pixels.",
+   "properties": [
+    {
+     "property": "border-radius",
+     "expected": "12px",
+     "actual": "10px (rounded-md)"
+    }
+   ]
+  },
+  {
+   "id": "DV-4",
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "checkKey": "scene-ticket-detail-closed-result",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/stat-tile",
+   "description": "Result band 672x120 px vs frame ~680x107 px: band about 13 px taller and 8 px narrower.",
+   "details": "Observed from actual DOM bbox (inspect) and reference screenshot (band x 264-944, y 257-364). Cell content and order match.",
+   "properties": [
+    {
+     "property": "height",
+     "expected": "~107px",
+     "actual": "120px"
+    },
+    {
+     "property": "width",
+     "expected": "~680px",
+     "actual": "672px"
+    }
+   ]
+  },
+  {
+   "id": "DV-5",
+   "story_id": "bb-theme-layout-page-header--ticket-run-active",
+   "checkKey": "component-ticket-header-run-active",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "measurement",
+   "description": "Dimension drift: actual 1456x900 isolated header capture vs reference 1180x384 frame 1143:3354 (frame includes the Properties panel beside the header); pixel diff 0.0155.",
+   "details": "Framing, not a defect. Sub-line matches: Working pill, green run dot, \"Run running · 12 min\", \"created 5 days ago by Jonas Weber\". The reference adds \"Feature ·\" in the sub-line, the actual story does not (story sample data, unchanged by this ticket)."
+  },
+  {
+   "id": "DV-6",
+   "story_id": "bb-theme-layout-page-header--ticket-run-active",
+   "checkKey": "component-ticket-header-run-active",
+   "severity": "minor",
+   "check": "interaction",
+   "file_hint": "components/badge",
+   "description": "Pulse not observable in a static capture: the dump shows the dot as the second span inside the badge wrapper (ping span not walked), so pulse:true markup is present but the animation (frame 1083:3343) cannot be measured.",
+   "details": "Unverifiable by screenshot; check the animate-ping element in the browser or sync-verify."
+  }
+ ],
+ "compare_artifacts": [
+  {
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "reference_subject": "scene-ticket-detail-closed",
+   "reference_view": "desktop",
+   "reference_state": "default",
+   "actual_subject": "scene-ticket-detail-closed-header",
+   "actual_view": "desktop",
+   "actual_state": "default",
+   "passed": false,
+   "diff_percent": 0.3988,
+   "severity": "critical",
+   "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-closed--default.png",
+   "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/2a80673103a9c86e/3ad27e3d371e050b/desktop--scene-ticket-detail-closed-header--default.png",
+   "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-11-bakers-555-design-verify/diff-closed-header.png"
+  },
+  {
+   "story_id": "designbook-sections-my-work-scenes--ticket-detail-closed",
+   "reference_subject": "scene-ticket-detail-closed",
+   "reference_view": "desktop",
+   "reference_state": "default",
+   "actual_subject": "scene-ticket-detail-closed-result",
+   "actual_view": "desktop",
+   "actual_state": "default",
+   "passed": false,
+   "diff_percent": 0.3989,
+   "severity": "critical",
+   "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--scene-ticket-detail-closed--default.png",
+   "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/2a80673103a9c86e/3ad27e3d371e050b/desktop--scene-ticket-detail-closed-result--default.png",
+   "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-11-bakers-555-design-verify/diff-closed-result.png"
+  },
+  {
+   "story_id": "bb-theme-layout-page-header--ticket-run-active",
+   "reference_subject": "component-ticket-header-run-active",
+   "reference_view": "desktop",
+   "reference_state": "default",
+   "actual_subject": "component-ticket-header-run-active",
+   "actual_view": "desktop",
+   "actual_state": "default",
+   "passed": false,
+   "diff_percent": 0.0155,
+   "severity": "critical",
+   "reference_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/3a2b0e29e246a9d7/1c5206badc9ff3a3/desktop--component-ticket-header-run-active--default.png",
+   "screenshot_path": "/var/www/html/web/themes/custom/bb_theme/designbook/references/67524666228a41bb/4c51433af6e634d8/desktop--component-ticket-header-run-active--default.png",
+   "diff_path": "/var/www/html/web/themes/custom/bb_theme/designbook/plans/2026-12-11-bakers-555-design-verify/diff-header-run-active.png"
+  }
+ ]
+}

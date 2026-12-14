@@ -51,6 +51,7 @@ The successful preparation record survives runner restarts and is cleared during
 | `WORKSPACE_ROOT` | Checkout root; the working directory is the ticket worktree |
 | `BAKERS_WORKTREE_PATH` | The ticket worktree; set for every hook, including `after_done`, and for provision commands |
 | `BAKERS_RUNTIME_ISOLATES` | `1` under an isolating runtime, else `0`; also set for command tools |
+| `BAKERS_RUNTIME_BOUNDARY`, `BAKERS_RUNTIME_ENVIRONMENT` | [Runtime traits](/addons/build/write-a-runtime-addon): `none`/`container`/`microvm`, `run`/`host`; likewise |
 | `BAKERS_BRANCH_NAME` | Ticket branch, when known |
 | `TICKET_URL` | Origin issue URL, when there is one |
 | `BAKERS_PROJECT`, `BAKERS_PROJECT_ID` | Project name and UUID, when known |
@@ -95,7 +96,7 @@ The script follows this contract:
 
 The base URL *answers* when it returns an HTTP status below 500, so a site that fails with 500 is not ready. A profile that must start from a clean install every time, such as a disposable import check, gets its own key whose command always reinstalls (`test-fresh` above). The runner runs the command as configured and checks nothing itself; a command that always reinstalls still works, it is only slower. A runtime addon's page may show one implementation.
 
-It runs through `sh -c` in the run's worktree with the inherited runner environment plus `BAKERS_WORKTREE_PATH` and `BAKERS_RUNTIME_ISOLATES`, without injecting the run's other `BAKERS_*` or ticket variables. It outlives cancellation of the calling agent. Overlapping calls for the same worktree and command share the running process, even when different profile names select that command. A call after completion starts it again; different commands can run concurrently, so scripts must protect shared resources.
+It runs through `sh -c` in the run's worktree with the inherited runner environment plus `BAKERS_WORKTREE_PATH` and `BAKERS_RUNTIME_*`, without injecting the run's other `BAKERS_*` or ticket variables. It outlives cancellation of the calling agent. Overlapping calls for the same worktree and command share the running process, even when different profile names select that command. A call after completion starts it again; different commands can run concurrently, so scripts must protect shared resources.
 
 At 30 minutes, ticket teardown or runner shutdown, the runner sends `SIGTERM` to the process group. It does not escalate to `SIGKILL`; commands must handle termination. The result retains the tail of combined stdout/stderr, capped at 65,536 string characters. A non-zero exit is a tool error. Unlike lifecycle hooks, the caller sees this failure directly. No profile runs automatically, and the runner neither checks application health nor validates the printed URL.
 
@@ -112,7 +113,7 @@ hooks: {
     uli: {
       command: 'bash .bakers/provision.sh exec uli',
       args: true,
-      description: 'One-time login link; args: <persona> [<path>].',
+      description: 'One-time login link; args: <account> [<path>].',
     },
   },
 },
@@ -122,20 +123,17 @@ Prefer one fixed key per command. A key that runs any argument list in a site co
 
 ## Links
 
-`hooks.links` maps keys to commands that print a URL for the ticket's worktree, such as a one-time login. Agents, the ticket's *Links* form and its entry point open them; see [Links](/configuration/project/links). An excerpt of this repository's own links:
+`hooks.links` maps keys to commands that print a URL for the ticket's worktree. Agents, the ticket's *Links* form and its entry point open them; see [Links](/configuration/project/links). In this repository's links, `user` names a [test account](/configuration/project/test-accounts):
 
 ```js
 hooks: {
   links: {
     login: {
       command: 'bash .bakers/provision.sh link login',
-      description: 'Log in as a test persona',
+      description: 'Log in as a test account',
       secret: true,
       args: {
-        user: {
-          description: 'Test persona',
-          enum: { 'north-lead': 'Northside lead', 'north-guest': 'Northside guest', 'no-bakery': 'No bakery' },
-        },
+        user: { description: 'Test account', test_account: true },
         path: { description: 'Page to open after login', pattern: '^/', optional: true },
       },
     },

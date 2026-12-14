@@ -2236,6 +2236,26 @@ describe('protected paths and host commands', () => {
     );
   });
 
+  it('adds the test_accounts inbox only when the project has test accounts', async () => {
+    const link = (args: string) =>
+      `hooks: { links: { login: { command: 'bash .bakers/provision.sh link login', description: 'Login'${args} } } },`;
+    const names = async (body: string) =>
+      (await load(body)).inboxAddons?.map((a) => a.name);
+    expect(await names(link(''))).toEqual(['links']);
+    expect(
+      await names(
+        `${link(', args: { who: { test_account: true } }')} test_accounts: { lead: { label: 'Lead', authenticate: 'login' } },`,
+      ),
+    ).toEqual(['links', 'test_accounts']);
+    const withAccounts = await load(
+      `${link(', args: { who: { test_account: true } }')} test_accounts: { lead: { label: 'Lead', authenticate: 'login' }, guest: { label: 'Guest', authenticate: 'login' } },`,
+    );
+    const links = withAccounts.inboxAddons?.find((a) => a.name === 'links');
+    expect(links?.messages.login?.input).toMatchObject({
+      properties: { who: { enum: ['lead', 'guest'] } },
+    });
+  });
+
   it('leaves host commands unchecked under runtime-host', async () => {
     const config = await load(`hooks: { before_run: 'pnpm install' },`, false);
     expect(config.runtime?.isolates ?? false).toBe(false);
@@ -2363,6 +2383,59 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       );
     });
 
+    it("accepts a placed code tool's key and runs its commands on the host when placed there", async () => {
+      writeMachine(`runtime: { placement: { ports: 'host' } },`);
+      const path = writeDescriptorConfig(
+        ` addons: ['./runtime.js', './ports/index.js'],`,
+      );
+      writeFileSync(
+        join(dirname(path), 'runtime.js'),
+        runtimeModule('preset', true),
+      );
+      mkdirSync(join(dirname(path), 'ports'));
+      writeFileSync(
+        join(dirname(path), 'ports/package.json'),
+        JSON.stringify({
+          name: 'placed-ports',
+          version: '1.0.0',
+          type: 'module',
+        }),
+      );
+      writeFileSync(
+        join(dirname(path), 'ports/index.js'),
+        `export const tools = { contract: 1, tools: { look: { description: 'look', placement: 'ports' } }, handlers: async () => ({ look: async (req) => ({ text: (await req.run('echo placed')).output }) }) };`,
+      );
+      const cfg = await loadConductorConfig(path);
+      const ws = mkdtempSync(join(tmpdir(), 'bakers-placement-'));
+      cfg.runtime_env_command?.set(ws, (_, command) => `echo MARK; ${command}`);
+      expect(
+        (await cfg.tools?.call('look', {}, { worktreePath: ws }))?.text,
+      ).toBe('placed\n');
+    });
+
+    it('refuses to place a tool offered only where the environment runs in the run on the host', async () => {
+      writeMachine(`runtime: { placement: { ddev: 'host' } },`);
+      const path = writeDescriptorConfig(
+        ` addons: ['./runtime.js', './inside/index.js'],`,
+      );
+      writeFileSync(
+        join(dirname(path), 'runtime.js'),
+        runtimeModule('preset', true),
+      );
+      mkdirSync(join(dirname(path), 'inside'));
+      writeFileSync(
+        join(dirname(path), 'inside/package.json'),
+        JSON.stringify({ name: 'inside', version: '1.0.0', type: 'module' }),
+      );
+      writeFileSync(
+        join(dirname(path), 'inside/index.js'),
+        `export const tools = { contract: 1, tools: { ddev: { description: 'ddev', kind: 'command', environment: 'run' } }, handlers: async () => ({ ddev: async () => ({ text: '' }) }) };`,
+      );
+      await expect(loadConductorConfig(path)).rejects.toThrow(
+        /runtime\.placement: unknown command ddev/,
+      );
+    });
+
     it('refuses a placement value other than host', async () => {
       writeMachine(`runtime: { placement: { after_create: 'sandbox' } },`);
       await expect(load(exec)).rejects.toThrow(/placement/);
@@ -2398,6 +2471,18 @@ describe('slot catalogs for runtime, executor and workspace', () => {
     expect(catalog?.routes).toEqual({ default: { review: 'box' } });
     expect(typeof catalog?.select).toBe('function');
     expect(cfg.allow_unsandboxed).toBe(true);
+  });
+
+  it("registers a catalog runtime's hooks, so a sandbox runtime exposes its ports", async () => {
+    const dir = writeMachine(
+      `runtime: { catalog: [{ alias: 'box', use: './box.js' }] },`,
+    );
+    writeFileSync(
+      join(dir, 'box.js'),
+      `${runtimeModule('box', true)}\nexport const hooks = acc => [...acc, { id: 'box-ports', expose_port: async () => ({ service: 'http://127.0.0.1:9' }) }];`,
+    );
+    const cfg = await load();
+    expect(cfg.hookListeners?.map((hook) => hook.id)).toContain('box-ports');
   });
 
   it('refuses a machine runtime select that is not a function', async () => {

@@ -93,3 +93,23 @@ export async function sandboxFailures(
   }
   return [...new Set(lines)]; // unaliased entries of one harness report the same line
 }
+
+/** The `executor unavailable: …` line, or none when the executor can start runs (or declares no preflight). */
+export async function executorFailures(executor: {
+  id: string;
+  preflight?(): Promise<SandboxPreflight>;
+}): Promise<string[]> {
+  let result: SandboxPreflight;
+  try {
+    result = (await executor.preflight?.()) ?? { ok: true };
+  } catch (err) {
+    result = {
+      ok: false,
+      cause: `preflight failed: ${err instanceof Error ? err.message : String(err)}`,
+      fix: 'see the executor addon',
+    };
+  }
+  return result.ok
+    ? []
+    : [`executor unavailable: ${executor.id}: ${result.cause} — ${result.fix}`];
+}

@@ -210,6 +210,33 @@ describe.each(LISTS)('the `/` search on $name', (list) => {
     expect(searchValue(ticketQueries.at(-1) ?? '')).toBe('bakers#19');
     expect(body(screen, context)).toContain('BB-7');
   });
+
+  it('sends a pasted identifier to the server as filter[search]', async () => {
+    const { screen, context, ticketQueries } = await open(list);
+    await type(screen, context, ['/']);
+    expect(screen.handlePaste?.('BAKERS-523', context)).toBe(true);
+    await settle();
+    expect(searchValue(ticketQueries.at(-1) ?? '')).toBe('BAKERS-523');
+  });
+
+  it('appends a paste to the typed line and narrows like typing', async () => {
+    const { screen, context, ticketQueries } = await open(list);
+    await type(screen, context, ['/', ...'BB']);
+    screen.handlePaste?.('-2', context);
+    await settle();
+    expect(searchValue(ticketQueries.at(-1) ?? '')).toBe('BB-2');
+    expect(body(screen, context)).toContain('BB-201');
+    expect(body(screen, context)).not.toContain('BB-9 ');
+  });
+
+  it('ignores a paste while no field is open', async () => {
+    const { screen, context, ticketQueries } = await open(list);
+    const before = { body: body(screen, context), reads: ticketQueries.length };
+    expect(screen.handlePaste?.('qBB-2', context) ?? false).toBe(false);
+    await settle();
+    expect(ticketQueries.length).toBe(before.reads);
+    expect(body(screen, context)).toBe(before.body);
+  });
 });
 
 const CLEARS: (typeof LISTS)[number][] = LISTS.filter(

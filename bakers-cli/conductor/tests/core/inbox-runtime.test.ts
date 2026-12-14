@@ -11,7 +11,7 @@ import {
   InboxRuntime,
   runInbox,
 } from '../../src/core/inbox-runtime.js';
-import { linksInbox } from '../../src/plugins/links.js';
+import { linksInbox, testAccountsInbox } from '../../src/plugins/links.js';
 import { type LoadedInbox, loadInbox } from '../../src/plugins/message.js';
 import type { InboxMessage } from '../../src/plugins/remote.js';
 import { loadTools, type ToolRequest } from '../../src/plugins/tools.js';
@@ -456,5 +456,30 @@ describe('links inbox', () => {
     const rt = await make(async () => undefined);
     const outcome = await rt.handle(message('m-1', 'links.broken'));
     expect(outcome.status).toBe('failed');
+  });
+});
+
+describe('test accounts inbox', () => {
+  it('registers test_as as an update message', async () => {
+    const rt = new InboxRuntime(
+      [
+        await loadInbox(
+          testAccountsInbox(
+            { lead: { label: 'Lead', authenticate: 'login' } },
+            { login: { command: 'x', description: 'Login' } },
+            '1.2.3',
+            async () => undefined,
+          ),
+        ),
+      ],
+      remote,
+      spyLogger().log,
+      async () => ({}),
+    );
+    await rt.register('node-1');
+    expect(remote.registeredAddons[0]).toMatchObject({
+      name: 'test_accounts',
+      messages: { test_as: { label: 'Test as', access: 'update' } },
+    });
   });
 });

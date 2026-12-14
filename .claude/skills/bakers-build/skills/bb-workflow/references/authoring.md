@@ -55,7 +55,7 @@ Invoke `bakers:bb-workflow` and follow it for the ticket's current state.
 ```
 
 `bb-phase-work` and `bb-phase-validate` hold `| When | Skill |` and `| When | Command |` tables; a
-run applies every matching row. `bb-phase-outtake` names the test-user list and how personas get
+run applies every matching row. `bb-phase-outtake` names the default test account and its
 logins. `bb-phase-transition` holds the origin-label table, `| State | Origin label |`, read only
 by [origin status](origin-status.md); no table means no label is ever written. Conventions and test
 lore belong in repository docs.

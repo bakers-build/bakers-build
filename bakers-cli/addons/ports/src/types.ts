@@ -117,8 +117,13 @@ export interface TunnelRule {
   readonly insecureTls?: boolean;
   /** Plain-HTTP origin of the service container itself
    *  (`http://<container IP>:<containerPort>`), reachable with the public
-   *  Host kept; only transports that can dial container IPs (frp) use it. */
+   *  Host kept; only transports that can dial container IPs (frp) use it.
+   *  On an exposed rule, the host-reachable origin the runtime returned. */
   readonly direct?: string;
+  /** Set when a runtime exposed the service (`expose_port`): the discovered
+   *  target, while `service` is the host-reachable one a transport dials.
+   *  Identity (staleness, links) compares this one. */
+  readonly discovered?: string;
 }
 
 export type ClaimStatus =

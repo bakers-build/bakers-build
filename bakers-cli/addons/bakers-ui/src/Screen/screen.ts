@@ -236,6 +236,12 @@ export interface Screen {
   present(context: ScreenContext): ScreenPresentation;
   handleInput(input: string, context: ScreenContext): boolean;
   /**
+   * BAKERS-547: a bracketed paste, already one clean line. It is TEXT, never
+   * keys, so a pasted `q` cannot quit; only an open text field takes it.
+   * Returns true when the text was taken.
+   */
+  handlePaste?(text: string, context: ScreenContext): boolean;
+  /**
    * BB-285: the ONE capability declaration — "I can re-read my data". Its
    * PRESENCE is the opt-in: the kernel binds `R` and renders the footer hint
    * for exactly the screens that implement this. A screen with nothing to

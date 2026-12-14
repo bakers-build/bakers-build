@@ -190,6 +190,11 @@ Then('the page header names the stall {string}', async ({ page }, reason: string
   await expect(page.locator('[data-page-header]')).toContainText(reason);
 });
 
+Then('the {string} stall in the page header names when it ends', async ({ page }, reason: string) => {
+  const badge = page.locator('[data-page-header] [data-badge]').filter({ has: page.locator('[data-badge-label]', { hasText: reason }) }).first();
+  await expect(badge.locator('time[datetime]')).toHaveCount(1);
+});
+
 Then('the Properties block offers no picker', async ({ page }) => {
   const inspector = page.locator('[data-canvas-region="inspector"]');
   await expect(inspector).toContainText('Assignee');

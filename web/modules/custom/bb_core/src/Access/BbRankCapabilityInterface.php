@@ -109,4 +109,15 @@ interface BbRankCapabilityInterface {
    */
   public function hasGroupRolePermission(AccountInterface $account, string $permission, EntityInterface $group): bool;
 
+  /**
+   * Drops the memoised answers, so the next question asks OG again.
+   *
+   * The membership hooks call this after every write; otherwise the rest of
+   * the request answers from ranks the account no longer holds.
+   *
+   * @param int|null $uid
+   *   The account to forget, or NULL for every account.
+   */
+  public function reset(?int $uid = NULL): void;
+
 }

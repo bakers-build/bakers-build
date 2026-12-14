@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\bb_oauth_device\Controller;
 
+use Drupal\Component\Serialization\Json;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Flood\FloodInterface;
+use Drupal\bb_oauth_device\Repositories\DeviceCodeRepository;
 use Drupal\consumers\Entity\Consumer;
 use Drupal\simple_oauth\Entities\ClientEntityInterface;
 use Drupal\simple_oauth\Plugin\Field\FieldType\Oauth2ScopeReferenceItemListInterface;
@@ -43,6 +45,7 @@ class DeviceAuthorizationController extends ControllerBase {
     protected ClientRepositoryInterface $clientRepository,
     protected LoggerInterface $logger,
     protected FloodInterface $flood,
+    protected DeviceCodeRepository $deviceCodeRepository,
   ) {}
 
   /**
@@ -55,6 +58,7 @@ class DeviceAuthorizationController extends ControllerBase {
       $container->get('simple_oauth.repositories.client'),
       $container->get('logger.channel.simple_oauth'),
       $container->get('flood'),
+      $container->get('bb_oauth_device.repositories.device_code'),
     );
   }
 
@@ -75,6 +79,7 @@ class DeviceAuthorizationController extends ControllerBase {
       }
 
       $this->enforceFlood($client_id, $request->getClientIp());
+      $machine_label = $this->machineLabel($request);
 
       $client_entity = $this->clientRepository->getClientEntity($client_id);
       if (!$client_entity instanceof ClientEntityInterface) {
@@ -85,7 +90,16 @@ class DeviceAuthorizationController extends ControllerBase {
       $server = $this->authorizationServerFactory->get($consumer);
       $server_request = $this->applyScope($server_request, $consumer, (string) $request->request->get('scope', ''));
 
-      return $server->respondToDeviceAuthorizationRequest($server_request, $server_response);
+      $response = $server->respondToDeviceAuthorizationRequest($server_request, $server_response);
+      if ($machine_label !== NULL && $response->getStatusCode() === 200) {
+        // Nobody can open the consent before this response reaches the CLI.
+        $user_code = Json::decode((string) $response->getBody())['user_code'] ?? NULL;
+        if (is_string($user_code)) {
+          $this->deviceCodeRepository->setMachineLabel($user_code, $machine_label);
+        }
+      }
+
+      return $response;
     }
     catch (OAuthServerException $exception) {
       $this->logger->log(
@@ -102,6 +116,23 @@ class DeviceAuthorizationController extends ControllerBase {
 
       return $response;
     }
+  }
+
+  /**
+   * The optional label the asking machine gives itself, trimmed.
+   *
+   * The device's own claim, shown on the consent page as plain text.
+   */
+  protected function machineLabel(Request $request): ?string {
+    $label = trim((string) $request->request->get('machine_label', ''));
+    if ($label === '') {
+      return NULL;
+    }
+    if (mb_strlen($label) > 255 || preg_match('/\p{Cc}/u', $label) !== 0) {
+      throw OAuthServerException::invalidRequest('machine_label', 'The machine label must be at most 255 characters, without control characters.');
+    }
+
+    return $label;
   }
 
   /**

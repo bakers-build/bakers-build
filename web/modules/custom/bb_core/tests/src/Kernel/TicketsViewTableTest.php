@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\Entity\Sql\SqlContentEntityStorage;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\search_api\Entity\Index;
@@ -189,6 +190,7 @@ final class TicketsViewTableTest extends KernelTestBase {
   public function testEachColumnRendersItsFace(): void {
     $conductor = $this->createEntity('bb_conductor', [
       'label' => 'cw-framework',
+      'status' => 'online',
       'project_id' => $this->fixture('a', 'bb_project')->id(),
       // A conductor's own read is owner-gated, so the reader owns this one.
       'owner_user_id' => $this->reader->id(),
@@ -200,6 +202,7 @@ final class TicketsViewTableTest extends KernelTestBase {
       'conductor_id' => $conductor->id(),
       'owner_user_id' => $this->reader->id(),
     ]);
+    $this->createEntity('bb_run', ['ticket_id' => $ticket->id(), 'state' => 'running']);
     $html = $this->renderList($this->executed());
 
     $cell = $this->cellOf($html, $ticket, 'Ticket');
@@ -216,7 +219,7 @@ final class TicketsViewTableTest extends KernelTestBase {
     self::assertStringContainsString('data-component-id="bb_theme:person"', $people, 'The assignee is a person mark.');
     self::assertStringContainsString('cw-framework', $people, 'The runner is the second line of the same cell.');
     self::assertLessThan(strpos($people, 'cw-framework'), strpos($people, 'bb_theme:person'), 'The person comes before the runner.');
-    self::assertStringContainsString('data-component-id="bb_theme:run-sign"', $this->rowOf($html, $ticket)->children()->eq(0)->outerHtml(), 'A ticket with a runner shows the run sign.');
+    self::assertStringContainsString('data-component-id="bb_theme:run-sign"', $this->rowOf($html, $ticket)->children()->eq(0)->outerHtml(), 'A ticket whose run runs shows the run sign.');
     self::assertMatchesRegularExpression('/just now|\d+ \w+ ago/', $this->cellOf($html, $ticket, 'Updated'));
     $this->assertRunSign($this->itemOf($html, $ticket), 'running');
   }
@@ -258,38 +261,47 @@ final class TicketsViewTableTest extends KernelTestBase {
   }
 
   /**
-   * The run sign is occupancy, except review which asks for action.
+   * The run sign follows the run: green while it runs, red for its problem.
+   *
+   * A held ticket without a running run and a review ticket with a healthy
+   * runner carry no sign; a run problem is red in any state and names
+   * itself as the runner line does.
    */
-  public function testTheRunSignFollowsOccupancyAndReview(): void {
+  public function testTheRunSignFollowsTheRun(): void {
     $conductor = $this->createEntity('bb_conductor', [
       'label' => 'rail-conductor',
+      'status' => 'online',
       'project_id' => $this->fixture('a', 'bb_project')->id(),
       'owner_user_id' => $this->reader->id(),
     ]);
+    $held = ['conductor_id' => $conductor->id()];
 
+    $working_running = $this->ticket(['state' => 'working'] + $held);
+    $this->createEntity('bb_run', ['ticket_id' => $working_running->id(), 'state' => 'running']);
+    $working_held = $this->ticket(['state' => 'working'] + $held);
+    $working_stalled = $this->ticket(['state' => 'working'] + $held);
+    $this->createEntity('bb_run', ['ticket_id' => $working_stalled->id(), 'state' => 'running']);
+    $review_held = $this->ticket(['state' => 'review'] + $held);
+    $review_failed = $this->ticket(['state' => 'review'] + $held);
+    $frozen_idle = $this->ticket(['state' => 'working']);
+    $frozen_idle->setFrozen(TRUE)->save();
     $working_idle = $this->ticket(['state' => 'working']);
-    $working_held = $this->ticket([
-      'state' => 'working',
-      'conductor_id' => $conductor->id(),
-    ]);
-    $plan_held = $this->ticket([
-      'state' => 'plan',
-      'conductor_id' => $conductor->id(),
-    ]);
-    $review_held = $this->ticket([
-      'state' => 'review',
-      'conductor_id' => $conductor->id(),
-    ]);
-    $review_idle = $this->ticket(['state' => 'review']);
-    $plan_idle = $this->ticket(['state' => 'plan']);
+    $now = $this->container->get('datetime.time')->getRequestTime();
+    $this->setHealthReason($working_stalled, 'run_stalled', $now - 8 * 3600);
+    $this->setHealthReason($review_failed, 'run_failed', $now);
     $html = $this->renderList($this->executed());
 
+    $this->assertRunSign($this->itemOf($html, $working_running), 'running');
+    self::assertStringContainsString('Run running', $this->itemOf($html, $working_running));
+    $this->assertRunSign($this->itemOf($html, $working_held), NULL);
+    $this->assertRunSign($this->itemOf($html, $working_stalled), 'attention');
+    self::assertStringContainsString('Action needed: stalled 8 h', $this->itemOf($html, $working_stalled));
+    $this->assertRunSign($this->itemOf($html, $review_held), NULL);
+    $this->assertRunSign($this->itemOf($html, $review_failed), 'attention');
+    self::assertStringContainsString('Action needed: failed', $this->itemOf($html, $review_failed));
+    $this->assertRunSign($this->itemOf($html, $frozen_idle), NULL);
     $this->assertRunSign($this->itemOf($html, $working_idle), NULL);
-    $this->assertRunSign($this->itemOf($html, $working_held), 'running');
-    $this->assertRunSign($this->itemOf($html, $plan_held), 'running');
-    $this->assertRunSign($this->itemOf($html, $review_held), 'attention');
-    $this->assertRunSign($this->itemOf($html, $review_idle), 'attention');
-    $this->assertRunSign($this->itemOf($html, $plan_idle), NULL);
+    self::assertStringNotContainsString('Action needed: review', $html);
     self::assertStringNotContainsString('data-row-url', $html);
   }
 
@@ -582,6 +594,19 @@ final class TicketsViewTableTest extends KernelTestBase {
     $index = array_search($label, $this->headers($html), TRUE);
     self::assertIsInt($index, sprintf('No %s column.', $label));
     return $this->rowOf($html, $ticket)->children()->eq($index)->outerHtml();
+  }
+
+  /**
+   * Stores a health reason as the health check would, without re-evaluating.
+   */
+  private function setHealthReason(BbTicketInterface $ticket, string $reason, int $moved): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
+    self::assertInstanceOf(SqlContentEntityStorage::class, $storage);
+    $this->container->get('database')->update($storage->getDataTable() ?: $storage->getBaseTable())
+      ->fields(['health' => 'critical', 'health_reason' => $reason, 'health_moved' => $moved])
+      ->condition('id', $ticket->id())
+      ->execute();
+    $storage->resetCache([$ticket->id()]);
   }
 
   /**
