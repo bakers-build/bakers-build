@@ -116,9 +116,7 @@ describe('test accounts', () => {
 
   it('lists the accounts in the tool description', async () => {
     const links = { login: loginAs('x') };
-    const [tool] = (
-      await loadTools(linkTools(links, accounts))
-    ).list();
+    const [tool] = (await loadTools(linkTools(links, accounts))).list();
     expect(tool?.description).toContain('user (north-lead (Northside lead)');
     expect(tool?.description).toContain(
       'no-bakery (No bakery) via login, expect denied, state unconfirmed',
@@ -149,8 +147,7 @@ describe('test accounts', () => {
   ])('leaves the output unchanged without accounts (%j)', async (none) => {
     const links = { login: login('x') };
     const describeWith = async (list?: object) =>
-      (await loadTools(linkTools(links, list))).list()[0]
-        ?.description;
+      (await loadTools(linkTools(links, list))).list()[0]?.description;
     expect(await describeWith(none)).toBe(await describeWith());
     expect(await describeWith()).not.toContain('Test accounts');
     expect(linkInput(links.login, none)).toEqual(linkInput(links.login));
@@ -544,8 +541,40 @@ describe('linkTools', () => {
     }
   });
 
+  it('loads the ticket when the binding has no url', async () => {
+    const c = await ctx();
+    const tools = await loadTools(
+      linkTools({ login: login('echo "http://site.test/x"') }),
+    );
+    const call = (currentTicket: () => Promise<{ identifier: string }>) =>
+      tools.call(
+        'link',
+        { key: 'login', args: { user: 'lead' } },
+        {
+          worktreePath: c.worktreePath,
+          ticket: { identifier: 'ACME-7' },
+          currentTicket,
+        },
+      );
+    expect((await call(async () => ticket)).text).toBe(
+      `${ENTRY}https://app.example/acme/ticket/acme-7/link/login?user=lead`,
+    );
+    expect(
+      (
+        await call(async () => {
+          throw new Error('server down');
+        })
+      ).text,
+    ).toBe(NONE);
+    expect((await call(async () => ({ identifier: 'ACME-7' }))).text).toBe(
+      NONE,
+    );
+  });
+
   it('the description names the entry point only', async () => {
-    const [tool] = (await loadTools(linkTools({ login: login('echo x') }))).list();
+    const [tool] = (
+      await loadTools(linkTools({ login: login('echo x') }))
+    ).list();
     expect(tool?.description).toContain(
       'entry point for people (comments, outtakes, questions and testing instructions)',
     );

@@ -277,7 +277,9 @@ export function linkTools(
               throw new Error(
                 `link ${key}: invalid arguments: ${valid.errors.join('; ')}`,
               );
-            const ticketUrl = req.ticket?.url;
+            const ticketUrl =
+              req.ticket?.url ??
+              (await req.currentTicket?.().catch(() => undefined))?.url;
             return {
               text: ticketUrl
                 ? `Entry point (for people: comments, outtakes, questions and testing instructions): ${entryPoint(ticketUrl, key, def, args)}`
