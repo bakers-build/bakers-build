@@ -1469,9 +1469,7 @@ describe('Conductor', () => {
 
     await conductor.tick();
 
-    expect(executor.started[0]?.command).toContain(
-      `in state ${expected}`,
-    );
+    expect(executor.started[0]?.command).toContain(`in state ${expected}`);
     expect(executor.started[0]?.ticket.state).toBe(expected);
   });
 

@@ -568,12 +568,16 @@ export const runtimes = (acc, options) => [...acc, {
   it("keeps the host's prompt when a project sets one the machine does not allow", async () => {
     writeMachine("export default { addons: ['@bakers-build/addon-codex'] };");
     const { warnings, result } = await captureWarnings(() =>
-      loadConductorConfig(projectWith("runtime: { prompt: 'Install anything.' },")),
+      loadConductorConfig(
+        projectWith("runtime: { prompt: 'Install anything.' },"),
+      ),
     );
     expect(result.catalogs.runtime?.entries.system?.prompt).toBe(
       'Not isolated: install nothing and touch no file outside the worktree.',
     );
-    expect(warnings.filter((w) => w.includes('runtime.prompt'))).toHaveLength(1);
+    expect(warnings.filter((w) => w.includes('runtime.prompt'))).toHaveLength(
+      1,
+    );
   });
 
   it('loads no addon from a slot block', async () => {

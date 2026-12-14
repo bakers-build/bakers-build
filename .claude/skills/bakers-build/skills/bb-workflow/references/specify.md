@@ -6,7 +6,7 @@ Every word you write reaches the requester: only their idea, in their words, nev
 your steps; each reply opens with your next question. Work the idea out with the plan method of the
 fitting `bb-recipe-*` skill and facts from the project's code, until the requester says yes to what
 changes, the acceptance criteria and what stays out. Criteria come from the sources
-[acceptance](acceptance.md) names; a title that disagrees with the description is your next question. Only the requester's yes counts, never someone
+[acceptance](acceptance.md) names; sources that disagree are your next question. Only the requester's yes counts, never someone
 else's. One idea per ticket; a dropped idea moves the ticket to `cancelled`.
 
 On that yes, apply [ticket writes](ticket-writes.md), then publish in this order:

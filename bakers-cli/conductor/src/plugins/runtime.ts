@@ -115,7 +115,8 @@ export const hostRuntime: RuntimePlugin = {
   kind: 'runtime',
   id: 'host',
   isolates: false,
-  prompt: 'Not isolated: install nothing and touch no file outside the worktree.',
+  prompt:
+    'Not isolated: install nothing and touch no file outside the worktree.',
   requiredModules: [],
   createRuntime: async () => ({
     id: 'host',

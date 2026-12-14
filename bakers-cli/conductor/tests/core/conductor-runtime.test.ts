@@ -314,7 +314,10 @@ describe('runtime slot — launch wrapping', () => {
 
   it("appends the run's runtime text after the instructions, and none when the runtime has none", async () => {
     const own = setup(
-      { ...recordingRuntime([], { wraps: [], cleanups: [] }), prompt: 'Sandbox: install freely.' },
+      {
+        ...recordingRuntime([], { wraps: [], cleanups: [] }),
+        prompt: 'Sandbox: install freely.',
+      },
       false,
       {},
       'workflow',
@@ -326,7 +329,12 @@ describe('runtime slot — launch wrapping', () => {
     );
 
     const { hostRuntime } = await import('../../src/plugins/runtime.js');
-    const silenced = setup({ ...hostRuntime, prompt: '' }, false, {}, 'workflow');
+    const silenced = setup(
+      { ...hostRuntime, prompt: '' },
+      false,
+      {},
+      'workflow',
+    );
     silenced.config.prompt = 'Project instructions.';
     await silenced.run();
     expect(silenced.seen.prompt).toBe('Project instructions.');

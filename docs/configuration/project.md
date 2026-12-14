@@ -43,7 +43,7 @@ The file carries no identity and is identical for everyone. bakers derives the r
 | `addons` | Packages that contribute slots and tools: a name, or `{ use, alias?, with? }`. A direct slot beats an addon; otherwise the last contributor wins with a warning. `with` is checked against the addon's options schema. Agent harnesses belong in the machine file. |
 | `addons[].use`, `addons[].alias`, `addons[].with`, `addons[].priority` | An entry's package name, its alias, its options (`with`) and an optional `priority` function. |
 | `states` | Optional array of non-empty state strings; omitted or empty seeds all claimable states on first registration. Later edits belong on the runner **Settings** tab or API; changing this file does not update an existing registration. |
-| `prompt` | Agent prompt template with `{identifier}`, `{state}`, `{run_uuid}` and `{ticket_uuid}`. The default tells the agent to read the ticket and comments, read `WORKFLOW.md` and run only the current state. Keep a custom prompt short and on one line. |
+| `prompt` | Agent prompt template with `{identifier}`, `{state}`, `{run_uuid}` and `{ticket_uuid}`. The default runs only the current state through `WORKFLOW.md`; the runtime appends [its rules](/configuration/slot-catalogs#runtime-prompt). Keep a custom prompt short and on one line. |
 | `poll_interval_ms` | Positive integer, default `5000`. |
 | `lease_seconds` | Positive integer requested run lease, default `300`; the server caps it at 3600. It is an ownership duration, not a task timeout. |
 | `restart_on_change` | Boolean, default `true`: a running runner restarts itself when a config file, the [secrets file](/configuration/machine#secrets-file) or the installed CLI version changes. Needs Node.js 22.15 or later. |

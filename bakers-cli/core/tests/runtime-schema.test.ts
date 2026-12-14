@@ -162,7 +162,9 @@ describe('slot keys', () => {
       'runtime-microsandbox',
       'runtime-sbx',
     ])
-      expect(runtimeValidator(runtime)({ prompt: 'Sandbox: install freely.' })).toBe(true);
+      expect(
+        runtimeValidator(runtime)({ prompt: 'Sandbox: install freely.' }),
+      ).toBe(true);
   });
 
   it('gives runtime-sbx its host allowlist, sandbox size and image', () => {
