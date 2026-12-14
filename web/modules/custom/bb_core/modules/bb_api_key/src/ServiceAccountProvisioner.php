@@ -22,7 +22,9 @@ use Drupal\user\UserInterface;
  * workspace. A service account carrying the admin-set provisioner flag
  * manages only the bots it created, in any team of the workspace it is bound
  * to, reads and updates that workspace's team projects, and places projects
- * in the teams it owns or adopted (::placesInTeam()). The flag and
+ * in the teams it owns or adopted (::placesInTeam()). It manages the webhooks
+ * of every group of that workspace, whoever owns the group
+ * (::managesGroupWebhooks()). The flag and
  * the creator are immutable (`ServiceAccountHooks::userPresave()`), and
  * `ServiceAccountManager::create()` lets only an administrator set the flag,
  * so a bot never provisions further bots.
@@ -88,14 +90,14 @@ final class ServiceAccountProvisioner {
   }
 
   /**
-   * Whether the actor is an active provisioner owning this group.
+   * Whether the actor is an active provisioner managing this group's webhooks.
    *
-   * The group must lie in the workspace the provisioner is bound to, the same
-   * rule ::mayManage() applies to teams.
+   * It manages those of every group in its bound workspace, whoever owns the
+   * group: the flag is the administrator's grant.
    */
-  public function ownsGroup(AccountInterface $actor, BbGroupInterface $group): bool {
+  public function managesGroupWebhooks(AccountInterface $actor, BbGroupInterface $group): bool {
     $user = $this->activeProvisioner($actor);
-    return $user !== NULL && $this->ownsInBoundWorkspace($user, $group);
+    return $user !== NULL && $this->inBoundWorkspace($user, $group);
   }
 
   /**
@@ -141,19 +143,18 @@ final class ServiceAccountProvisioner {
   }
 
   /**
-   * The groups an active provisioner owns in its bound workspace.
+   * The groups whose webhooks an active provisioner manages.
    *
    * @return array<int>
-   *   Group ids; empty for any other account.
+   *   Ids of every group of its bound workspace; empty for any other account.
    */
-  public function ownedGroupIds(AccountInterface $actor): array {
+  public function webhookGroupIds(AccountInterface $actor): array {
     $user = $this->activeProvisioner($actor);
     if ($user === NULL) {
       return [];
     }
     $ids = $this->entityTypeManager->getStorage('bb_group')->getQuery()
       ->accessCheck(FALSE)
-      ->condition('owner_user_id', $user->id())
       ->condition('workspace_id', $this->boundWorkspaceId($user))
       ->execute();
     return array_map('intval', array_values($ids));
@@ -165,14 +166,6 @@ final class ServiceAccountProvisioner {
   private function activeProvisioner(AccountInterface $actor): ?UserInterface {
     $user = $this->entityTypeManager->getStorage('user')->load($actor->id());
     return $user instanceof UserInterface && $user->isActive() && $this->isProvisioner($user) ? $user : NULL;
-  }
-
-  /**
-   * Whether the service account owns a team or group of its bound workspace.
-   */
-  private function ownsInBoundWorkspace(UserInterface $user, ContentEntityInterface $entity): bool {
-    return (int) $entity->get('owner_user_id')->target_id === (int) $user->id()
-      && $this->inBoundWorkspace($user, $entity);
   }
 
   /**

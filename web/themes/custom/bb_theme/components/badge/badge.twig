@@ -118,7 +118,12 @@
   {%- if pulse %}<span class="relative inline-flex shrink-0 w-2 h-2" aria-hidden="true"><span class="absolute inset-0 rounded-full bg-run-running opacity-50 animate-ping motion-reduce:hidden"></span><span class="relative w-2 h-2 rounded-full bg-run-running"></span></span>
   {%- elseif dot %}<span class="inline-block shrink-0 w-2 h-2 rounded-full {{ (run or is_outline ? run_dot_map[tone_key] : null)|default(dot_map[tone_key]|default('bg-state-offline')) }}" aria-hidden="true"></span>{% endif %}
   {%- if icon %}{{ include('bb_theme:icon', { name: icon, size: is_lg or is_outline ? 'sm' : 'xs' }, with_context = false) }}{% endif %}
+  {%- if sizer %}
+  {#- The sizer and the label share one grid cell: the cell takes the wider. #}
+  <span class="inline-grid"><span class="invisible col-start-1 row-start-1" aria-hidden="true">{{ sizer }}</span><span class="col-start-1 row-start-1" data-badge-label>{{ label }}</span></span>
+  {%- else %}
   <span data-badge-label>{{ label }}</span>
+  {%- endif %}
   {#- Plain: the suffix continues the label's own line after a middot. #}
   {%- set suffix_classes = plain ? ['tabular-nums'] : ['tabular-nums', 'text-badge', 'text-text-faint'] %}
   {%- if suffix and plain %}<span aria-hidden="true">·</span>{% endif %}

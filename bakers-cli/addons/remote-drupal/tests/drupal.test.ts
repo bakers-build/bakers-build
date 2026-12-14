@@ -806,6 +806,37 @@ describe('DrupalBbRemote', () => {
     expect(ticket.targetBranch).toBe('main');
   });
 
+  it('getTicket maps url, the canonical ticket URL', async () => {
+    const get = vi.fn(async () => ({
+      data: {
+        id: 'tic-7',
+        attributes: {
+          identifier: 'ACME-7',
+          title: 'T',
+          state: 'working',
+          url: 'https://app.example/acme/ticket/acme-7',
+        },
+      },
+    }));
+    const ticket = await new DrupalBbRemote(fakeClient({ get })).getTicket(
+      'tic-7',
+    );
+    expect(ticket.url).toBe('https://app.example/acme/ticket/acme-7');
+  });
+
+  it('getTicket omits url when the server sends none', async () => {
+    const get = vi.fn(async () => ({
+      data: {
+        id: 'tic-7',
+        attributes: { identifier: 'ACME-7', title: 'T', state: 'working' },
+      },
+    }));
+    const ticket = await new DrupalBbRemote(fakeClient({ get })).getTicket(
+      'tic-7',
+    );
+    expect(Object.hasOwn(ticket, 'url')).toBe(false);
+  });
+
   it('getTicket maps base_branch → baseBranch', async () => {
     const get = vi.fn(async () => ({
       data: {

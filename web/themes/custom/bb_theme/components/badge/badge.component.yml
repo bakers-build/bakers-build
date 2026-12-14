@@ -142,6 +142,15 @@ props:
         one thing the absorbed claim badge carried that neither `tone` nor
         `icon` could say.
       default: false
+    sizer:
+      type: string
+      title: Width of
+      description: >-
+        Text the label is at least as wide as. It is laid invisibly under the
+        label in the same grid cell, so a row of chips that all get the longest
+        label (a shipment's ticket identifiers) share one width in any face,
+        with no fixed size. Empty: the badge fits its own label.
+      default: ''
     mine:
       type: boolean
       title: Held by the reader

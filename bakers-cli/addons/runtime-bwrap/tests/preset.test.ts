@@ -12,6 +12,8 @@ it('contributes an isolating runtime only at machine scope', () => {
     kind: 'runtime',
     id: 'bwrap',
     isolates: true,
+    boundary: 'container',
+    environment: 'host',
   });
 });
 

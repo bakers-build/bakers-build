@@ -7,13 +7,13 @@ Feature: The ticket's Testing tab shows what to test and the testing add-ons
   under More → Addons.
   Every scenario works on its own disposable ticket.
 
-  Scenario: A listed reviewer sees Reviews above Share tunnels on the Testing tab
+  Scenario: A listed reviewer sees Reviews above Share services on the Testing tab
     Given a disposable addons ticket whose conductor runs the ports addon
     And "north-guest" reviews the disposable addons ticket
     And I am logged in as the account "north-guest"
     When I visit the disposable addons ticket's Testing tab
     Then the addons card sits directly below the Reviews block
-    And the addons card offers "Share tunnels"
+    And the addons card offers "Share services"
 
   Scenario: The Testing tab says there is nothing to test
     Given a disposable addons ticket without conductor

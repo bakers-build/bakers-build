@@ -127,7 +127,8 @@ const positionPanel = (picker) => {
   // BAKERS-520: an inline picker always opens downward from its trigger's start, never flipping up.
   const inline = picker.getAttribute('data-option-picker-variant') === 'inline';
   const upward = !inline && below < Math.min(280, panel.scrollHeight) && above > below;
-  panel.style.maxHeight = (inline ? 280 : Math.min(280, upward ? above : below)) + 'px';
+  // An inline panel shrinks to the room below, down to 160px, rather than leave the window.
+  panel.style.maxHeight = (inline ? Math.min(280, Math.max(160, below)) : Math.min(280, upward ? above : below)) + 'px';
   const bounds = panel.getBoundingClientRect();
   const preferredLeft = anchor.left;
   const left = Math.max(leftEdge, Math.min(preferredLeft, rightEdge - bounds.width));
@@ -383,6 +384,7 @@ const renderChips = (picker) => {
     chip.setAttribute('data-option-picker-chip', '');
     chip.setAttribute('data-value', value);
     chip.className = 'inline-flex items-center gap-inline-xs h-6 max-w-40 px-1.5 rounded-full border border-control-border bg-app text-meta';
+    // shortcut: a chip rebuilt after a pick has no link until the autosave answer replaces the form; link it here if that gap shows.
     const text = document.createElement('span');
     text.className = 'min-w-0 truncate';
     text.title = label;
@@ -747,9 +749,12 @@ export default function optionPicker() {
       if (value == null || value === '') {
         return;
       }
-      const row = this.$refs.panel?.querySelector(
-        `[role="option"][data-value="${CSS.escape(value)}"]`,
-      );
+      // A single value is dropped by its clear row: re-picking its own row keeps it.
+      const row = this.$refs.panel?.querySelector(isMultiple(this.$root)
+        ? `[role="option"][data-value="${CSS.escape(value)}"]`
+        : '[role="option"][data-option-list-clear]');
+      // shortcut: a single-value picker without a clear row has a dead ✕; every
+      // such picker today (Parent) has one, hide the ✕ in twig when one does not.
       if (!row) {
         return;
       }

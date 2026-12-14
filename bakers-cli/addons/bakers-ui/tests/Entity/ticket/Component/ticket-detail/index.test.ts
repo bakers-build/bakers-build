@@ -29,6 +29,7 @@ import {
   FOREGROUND_ACTIVE,
   ITALIC,
 } from '../../../../../src/lib/vnode.js';
+import type { TicketDetailDocument } from '../../../../../src/types.js';
 import { idsOf, nodeById, renderTree } from '../../../../render-tree.js';
 
 const COMMENTS_TAB = TICKET_SECTIONS.findIndex((tab) => tab.id === 'comments');
@@ -2824,4 +2825,22 @@ it('BB-381 D2: Overview selectable is 2 / 3 / 4; entry 0 stays Latest summary', 
     'ticket-detail-latest-plan-header',
     'ticket-detail-description-header',
   ]);
+});
+
+// BAKERS-527 — the links left the header box for the Details card's Links
+// group; the header keeps title and meta only.
+it('draws no link strip in the header', () => {
+  const doc: TicketDetailDocument = {
+    data: {
+      type: 'bb_ticket--bb_ticket',
+      id: 't',
+      attributes: {
+        origin: 'https://acme.slack.com/archives/C1/p1',
+        links: [{ title: 'MR', uri: 'https://github.com/o/r/pull/1' }],
+      },
+    },
+  };
+  const header = ticketHeaderTree(doc, 'BB-1', 'T', []);
+  expect(nodeById(header, 'ticket-detail-header-links')).toBeUndefined();
+  expect(renderTree(header).join('\n')).not.toContain('MR');
 });

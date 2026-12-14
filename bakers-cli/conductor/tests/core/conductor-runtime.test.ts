@@ -639,6 +639,29 @@ describe('runtime slot — launch wrapping', () => {
     ).toBe('0');
   });
 
+  it("tells hooks and the run the runtime's boundary and where the environment runs", async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup({
+      ...recordingRuntime([], rec),
+      boundary: 'microvm',
+      environment: 'run',
+    });
+    await s.run();
+    const sbxLike = {
+      BAKERS_RUNTIME_BOUNDARY: 'microvm',
+      BAKERS_RUNTIME_ENVIRONMENT: 'run',
+    };
+    expect(s.executor.hookEnv.before_run).toMatchObject(sbxLike);
+    expect(rec.wraps[0]?.env).toMatchObject(sbxLike);
+    const { hostRuntime } = await import('../../src/plugins/runtime.js');
+    const host = setup(hostRuntime);
+    await host.run();
+    expect((host.executor.started[0] as SpawnRunInput).env).toMatchObject({
+      BAKERS_RUNTIME_BOUNDARY: 'none',
+      BAKERS_RUNTIME_ENVIRONMENT: 'host',
+    });
+  });
+
   it('keeps protected filesystem mounts out of a host launch', async () => {
     const rec: Recorded = { wraps: [], cleanups: [] };
     const runtime: RuntimePlugin = {

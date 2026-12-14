@@ -55,6 +55,8 @@ export function runtimeDocker(
     kind: 'runtime',
     id: 'docker',
     isolates: true,
+    boundary: 'container',
+    environment: 'host',
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],

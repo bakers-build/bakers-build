@@ -65,7 +65,12 @@ import {
   narrowConductorContributions,
 } from './plugins/preset.js';
 import type { Ticket } from './plugins/remote.js';
-import { hostRuntime, type RuntimePlugin } from './plugins/runtime.js';
+import {
+  hostRuntime,
+  type RuntimePlugin,
+  type RuntimeTraits,
+  recordedTraits,
+} from './plugins/runtime.js';
 import type { SlotCatalog, SlotName } from './plugins/slot-catalog.js';
 import {
   type AgentCatalog,
@@ -860,12 +865,11 @@ async function loadEngineConfig(
   ]);
   // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
   // Tools load first so inbox bindings can be checked against them.
-  const runtimeIsolation = new Map<string, boolean>();
-  // A run dispatched before a restart is not in the map; an isolating
-  // run always has a run clone, a host run never.
-  const isolates = (worktreePath: string) =>
+  const runtimeIsolation = new Map<string, RuntimeTraits>();
+  // A run dispatched before a restart is not in the map: its run clone tells.
+  const runtimeAt = (worktreePath: string) =>
     runtimeIsolation.get(worktreePath) ??
-    loadRunClone(worktreePath) !== undefined;
+    recordedTraits(loadRunClone(worktreePath), runtimes.entries);
   const runtimeEnvCommand: NonNullable<
     ConductorFileConfig['runtime_env_command']
   > = new Map();
@@ -882,7 +886,10 @@ async function loadEngineConfig(
     ...Object.keys(config.hooks?.links ?? {}).map((key) => `link.${key}`),
     ...discovered.addonTools.flatMap((addon) =>
       Object.entries(addon.tools.tools)
-        .filter(([, def]) => def.kind === 'command')
+        // A tool offered only inside the run must never run unwrapped on the host.
+        .filter(
+          ([, def]) => def.kind === 'command' && def.environment !== 'run',
+        )
         .map(([name]) => name),
     ),
     ...discovered.addonTools.flatMap((addon) =>
@@ -901,7 +908,7 @@ async function loadEngineConfig(
       runtimeEnvCommand.has(worktreePath)
         ? runtimeEnvCommand.get(worktreePath)
         : runtimeEnvProbe.find?.(worktreePath),
-    isolates,
+    runtime: runtimeAt,
     placement,
   });
   const exposeHooks = {
@@ -938,12 +945,7 @@ async function loadEngineConfig(
       commands,
       config.hooks?.provision_exec ? { exec: config.hooks.provision_exec } : {},
     ),
-    ...linkTools(
-      config.hooks?.links ?? {},
-      resolveLink,
-      commands,
-      config.test_accounts,
-    ),
+    ...linkTools(config.hooks?.links ?? {}, config.test_accounts),
   ];
   let agentCatalog: AgentCatalog | undefined;
   const tools =

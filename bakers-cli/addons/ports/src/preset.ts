@@ -25,13 +25,11 @@ export const commands: BbPreset['commands'] = (acc) => [
 // key: `inbox` is the package's only message export (BB-661).
 export const inbox: Preset['inbox'] = {
   contract: 2,
-  label: 'Ports',
-  slots: [
-    { slot: 'TICKET_OVERVIEW_SIDEBAR' },
-    { slot: 'TICKET_TESTING_SIDEBAR' },
-  ],
+  label: 'Test services',
+  // Testing only: the Testing tab holds everything a tester needs.
+  slots: [{ slot: 'TICKET_TESTING_SIDEBAR' }],
   messages: {
-    tunnel: { label: 'Share tunnels', access: 'view' },
+    tunnel: { label: 'Share services', access: 'view' },
   },
   // Shares every eligible service through the same tool agents use.
   bindings: { tunnel: { tool: 'ports_up', args: {} } },

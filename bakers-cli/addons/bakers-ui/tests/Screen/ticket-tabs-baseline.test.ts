@@ -277,11 +277,6 @@ describe('ticket tab behaviour before the screen-per-tab migration', () => {
       base: develop
       environments: none
 
-      Relations
-      sub-ticket: sub-1
-      sub-ticket: sub-2
-      referenced: reference-1
-
       Status
       closed: no
       spent: none

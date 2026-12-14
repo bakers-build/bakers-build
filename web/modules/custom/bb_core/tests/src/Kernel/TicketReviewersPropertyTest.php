@@ -84,7 +84,7 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
   }
 
   /**
-   * Multi-value property pickers show each value as a chip; single ones none.
+   * Multi-value pickers and Parent show chips; other single-value ones none.
    */
   public function testOnlyMultiValuePropertyPickersShowChips(): void {
     $display = $this->container->get('entity_type.manager')
@@ -95,10 +95,10 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
       'reviewers' => TRUE,
       'labels' => TRUE,
       'blocked_by' => TRUE,
+      'parent_id' => TRUE,
       'assignee_user_id' => FALSE,
       'conductor_id' => FALSE,
       'priority' => FALSE,
-      'parent_id' => FALSE,
     ];
     foreach ($expected as $field => $chips) {
       self::assertSame(

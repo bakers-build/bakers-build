@@ -79,6 +79,8 @@ export function runtimeMicrosandbox(
     kind: 'runtime',
     id: 'microsandbox',
     isolates: true,
+    boundary: 'microvm',
+    environment: 'host',
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],

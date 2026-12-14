@@ -69,7 +69,11 @@ function fixture(
           applied: 'applied',
         },
       ];
-      return { ok: true, message: `shared at https://${hostname}` };
+      return {
+        ok: true,
+        message: `shared at https://${hostname}`,
+        url: `https://${hostname}`,
+      };
     },
     takeDown: async (worktree, key) => {
       calls.push(`down:${worktree}:${key}`);
@@ -108,6 +112,17 @@ describe('ports tools', () => {
     const result = await tools.ports_up!(request({ service: 'web' }, 'BB-7'));
     expect(result.text).toContain('https://bb-7-web.example.test');
     expect(calls).toContain('up:/nonexistent/wt:web');
+  });
+
+  it('ports_up without a service answers one named link per shared service', async () => {
+    const { tools } = fixture([
+      service({ key: 'web' }),
+      service({ key: 'mail' }),
+    ]);
+    const result = await tools.ports_up!(request({}, 'BB-7'));
+    expect(result.text).toBe(
+      '- [web](https://bb-7-web.example.test)\n- [mail](https://bb-7-mail.example.test)',
+    );
   });
 
   it('ports_up refuses an unclaimed service, a URL or an IP and lists the claimed keys', async () => {
@@ -392,6 +407,44 @@ describe('exposed services', () => {
     expect(records()[0]).not.toHaveProperty('direct');
   });
 
+  it('hands the runtime the container origin and keeps the host-reachable one it returns', async () => {
+    const { tools, records } = fixture([sandboxed]);
+    const seen: unknown[] = [];
+    await tools.ports_up!({
+      ...request({ service: 'web' }, 'BB-7'),
+      exposePort: async (ctx) => {
+        seen.push(ctx.direct);
+        return {
+          service: 'https://127.0.0.1:32770',
+          direct: 'http://127.0.0.1:32771',
+        };
+      },
+    });
+    expect(seen).toEqual(['http://172.18.0.4:80']);
+    expect(records()[0]).toMatchObject({
+      service: 'https://127.0.0.1:32770',
+      discovered: 'https://127.0.0.1:443',
+      direct: 'http://127.0.0.1:32771',
+    });
+  });
+
+  it('ports_down hands the runtime the exposed direct origin to end', async () => {
+    const { tools } = fixture([sandboxed]);
+    const h = hooks();
+    await tools.ports_up!({
+      ...request({ service: 'web' }, 'BB-7'),
+      ...h,
+      exposePort: async () => ({
+        service: 'https://127.0.0.1:32770',
+        direct: 'http://127.0.0.1:32771',
+      }),
+    });
+    await tools.ports_down!({ ...request({ service: 'web' }), ...h });
+    expect(h.unexposed).toEqual([
+      expect.objectContaining({ direct: 'http://127.0.0.1:32771' }),
+    ]);
+  });
+
   it('keeps the discovered rule unchanged without a listener', async () => {
     const { tools, records } = fixture([sandboxed]);
     await tools.ports_up!(request({ service: 'web' }, 'BB-7'));
@@ -515,7 +568,9 @@ describe('exposure lifecycle', () => {
         return { service: 'http://127.0.0.1:32771' };
       }),
     });
-    await expect(up).rejects.toThrow(/web: web refused[\s\S]*mail: shared/);
+    await expect(up).rejects.toThrow(
+      /web: web refused[\s\S]*- \[mail\]\(https:/,
+    );
     expect(calls).toContain('up:/nonexistent/wt:mail');
   });
 

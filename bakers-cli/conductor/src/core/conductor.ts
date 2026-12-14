@@ -29,7 +29,7 @@ import {
   type RunEnvPolicy,
 } from '../plugins/agent.js';
 import { homeKey, homePath } from '../plugins/agent-home.js';
-import type { EnvCommand } from '../plugins/commands.js';
+import { type EnvCommand, runtimeEnv } from '../plugins/commands.js';
 import type {
   BbExecutor,
   HookListenerContext,
@@ -56,7 +56,10 @@ import {
   type BbRuntime,
   hostRuntime,
   type RuntimePlugin,
+  type RuntimeTraits,
+  recordedTraits,
   runtimeAgentFailure,
+  runtimeTraits,
 } from '../plugins/runtime.js';
 import {
   executorFailures,
@@ -485,7 +488,19 @@ export class Conductor {
       ...(siteTools ? { siteTools } : {}),
       ...(hosts.length > 0 ? { hosts } : {}),
       onSiteWrite: (b) => this.signalUi(b.worktreePath),
-      readTicket: (uuid) => this.remote.getTicket(uuid),
+      readTicket: async ({ uuid, identifier }) => {
+        // An operator call names its ticket by identifier only.
+        const id =
+          uuid ??
+          (
+            await this.remote.resolveTicketByIdentifier(
+              this.config.project,
+              identifier,
+            )
+          )?.uuid;
+        if (!id) throw new Error(`ticket ${identifier} not found`);
+        return this.remote.getTicket(id);
+      },
     });
     this.logger.info(
       { conductorId: this.config.conductor_id, url: this.toolServer.url },
@@ -546,14 +561,13 @@ export class Conductor {
   }
 
   /**
-   * Whether the run isolates. A run this process did not dispatch (before a
-   * restart) is read from its worktree: an isolating run always has a run
-   * clone, a host run never.
+   * The run's runtime traits. A run this process did not dispatch (before a
+   * restart) is read from its worktree's run clone.
    */
-  private runIsolates(runUuid?: string, worktreePath?: string): boolean {
+  private runTraits(runUuid?: string, worktreePath?: string): RuntimeTraits {
     if (worktreePath && !(runUuid && this.runRuntimes.has(runUuid)))
-      return loadRunClone(worktreePath) !== undefined;
-    return this.runtimePlugin(runUuid).isolates === true;
+      return recordedTraits(loadRunClone(worktreePath), this.runtimes.entries);
+    return runtimeTraits(this.runtimePlugin(runUuid));
   }
 
   /**
@@ -1767,9 +1781,7 @@ export class Conductor {
       ...(t.branchName ? { BAKERS_BRANCH_NAME: t.branchName } : {}),
       BAKERS_TUNNEL: (await this.currentTunnel()) ? '1' : '0',
       // Host scripts skip what an isolated run does in its own container.
-      BAKERS_RUNTIME_ISOLATES: this.runIsolates(runUuid, worktreePath)
-        ? '1'
-        : '0',
+      ...runtimeEnv(this.runTraits(runUuid, worktreePath)),
       WORKSPACE_ROOT: this.checkoutRoot,
       ...(t.issueUrl ? { TICKET_URL: t.issueUrl } : {}),
       ...(t.projectName ? { BAKERS_PROJECT: t.projectName } : {}),
@@ -2113,7 +2125,7 @@ export class Conductor {
     // kept past the run: after_run, after_done and operator links still run there.
     this.config.runtime_isolation?.set(
       ws.path,
-      this.runtimePlugin(run.runUuid).isolates === true,
+      runtimeTraits(this.runtimePlugin(run.runUuid)),
     );
     this.config.runtime_env_command?.set(
       ws.path,

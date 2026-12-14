@@ -78,3 +78,19 @@ grep -v '^router_bind_all_interfaces:' "$c" > "$c.new" || true
 echo 'router_bind_all_interfaces: true' >> "$c.new"
 mv "$c.new" "$c"
 `;
+
+/**
+ * Run in the sandbox (`sh -c` with the workspace as `$1`): a DDEV project there
+ * binds its web container's ports on every VM interface, so `sbx ports --publish`
+ * reaches web :80 and a tunnel dials it without the router's Host rewrite.
+ * `bind_all_interfaces` is a project setting: it goes in an extra config file the
+ * clone's git excludes. Idempotent; takes effect at the next `ddev start` or `restart`.
+ */
+export const DDEV_WEB_BIND_SCRIPT = `set -eu
+cd "$1"
+[ -f .ddev/config.yaml ] || exit 0
+echo 'bind_all_interfaces: true' > .ddev/config.bakers-sbx.yaml
+x="$(git rev-parse --git-path info/exclude)"
+mkdir -p "$(dirname "$x")"
+grep -qxF '/.ddev/config.bakers-sbx.yaml' "$x" 2>/dev/null || echo '/.ddev/config.bakers-sbx.yaml' >> "$x"
+`;

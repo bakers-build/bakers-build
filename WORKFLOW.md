@@ -8,17 +8,20 @@ Drupal checks run on `provision_up('recipe-test')`, which reuses a ready `recipe
 A site whose database is behind the code (for example after a merge that brings an update hook)
 gets `provision_exec('down')` first, which stops it and drops its reuse marker, so the next
 `provision_up('recipe-test')` installs afresh. `config/sync` validation uses `provision_up('existing-config-fresh')` afterwards, a fresh
-`existing-config` install at the same revision. Commands in the web container run through
-fixed `provision_exec` keys: `phpcs`, `phpmd`, `phpstan`, `phpunit` and `phpunit-mariadb` (test paths), `paratest`
+`existing-config` install at the same revision. The web container's commands are the
+fixed `provision_exec` keys `phpcs`, `phpmd`, `phpstan`, `phpunit` and `phpunit-mariadb` (test paths), `paratest`
 (one suite or path), `uli` (`[<persona>, <url>?]`), `playwright`
 (spec paths), `playwright-cli`, `designbook` (Storybook, checks, captures, the static build and the
-Designbook CLI) and `playground-ticket`; there is no free command. Designbook work runs entirely
+Designbook CLI) and `playground-ticket`. When the `ddev` tool is offered, use it
+(`ddev(['drush', 'cr'])`), the environment runs inside the run and the keys are shortcuts; otherwise
+use the `provision_exec` key, there is no free command. Either way PHPUnit takes explicit test
+paths, never `--filter` or `--group`. Designbook work runs entirely
 through `provision_exec('designbook', …)`; the host only edits files. A Designbook skill's
 `npx storybook-addon-designbook …`, `_debo …` or `storybook start` means that key, never a host
 process. Its plan, task-list and result files live under `web/themes/custom/bb_theme/designbook/`,
 paths relative to the theme, because the container does not see a host scratch directory. Captures of
 Drupal (`sync-verify`'s actual side) name `<persona>@<path>` as their target after
-`provision_exec('designbook', ['session', <persona>])`; the key's other forms are listed in `.bakers/provision.sh`. `ddev_status`/`ddev_start` replace
+`provision_exec('designbook', ['session', <persona>])`; the key's other forms are listed in `.bakers/provision.sh`. `ddev_status`/`ddev_start`, or the `ddev` tool where it is offered, replace
 project inspection and startup. Provisioning profiles use the fixed, protected `.bakers/provision.sh`
 entry point; their implementation is read from that file on each call.
 Under an isolating runtime (`BAKERS_RUNTIME_ISOLATES=1`) the run installs and builds itself:
@@ -113,8 +116,8 @@ and the merge refuse any other title; retitle the merge request before playing t
 `test_as` accounts and their denial checks (`expect`) are `test_accounts` in
 `.bakers/project.config.js` ([testing › Test users](docs/bakers/testing.md#test-users)): the one
 whose rank and team the change needs (default `north-lead`), plus every account whose `expect` the
-criteria check. Manual review gives each its login entry point
-`<ticket url>/link/login?user=<account>&path=<page>` ([DDEV logins](docs/bakers/ddev-logins.md));
+criteria check. Manual review gives each the entry point that `link('login', {user: <account>, path: <page>})`
+returns ([DDEV logins](docs/bakers/ddev-logins.md));
 on a `recipe-test` site the *Test personas* buttons on `/user/login` are the fallback.
 
 ## bb-phase-transition

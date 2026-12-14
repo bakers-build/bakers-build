@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * A provisioner service account manages the webhooks of groups it owns.
+ * A provisioner manages the webhooks of every group of its workspace.
  *
  * Service accounts act with real access tokens, minted with their keys and
  * authenticated as on a real request: a managed key's token is its plain
@@ -96,16 +96,93 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
   }
 
   /**
-   * Creating a webhook anywhere but on its own group fails validation.
-   *
-   * Owning a group passes create access, so the create fence or the scope
-   * validation refuses the row with 422.
+   * It manages the webhooks of a group a person made in its workspace.
    */
-  public function testCannotCreateOutsideOwnGroups(): void {
+  public function testManagesWebhookOfPersonsGroup(): void {
+    $group = $this->fixture('a', 'bb_group');
+    $leadsHook = $this->newWebhook('a', ['group_id' => $group->id()]);
+    $leadsHook->save();
+    $token = $this->token;
+
+    [, $document] = $this->jsonApi('GET', self::PATH, $token);
+    self::assertSame([$leadsHook->uuid()], array_column($document['data'] ?? [], 'id'));
+
+    [$status, $document] = $this->jsonApi('POST', self::PATH, $token, $this->document([
+      'workspace_id' => $this->fixture('a', 'bb_workspace'),
+      'group_id' => $group,
+    ], str_repeat('k', 64)));
+    self::assertSame(201, $status, (string) json_encode($document['errors'] ?? []));
+    self::assertArrayNotHasKey('secret', $document['data']['attributes']);
+
+    $path = self::PATH . '/' . $leadsHook->uuid();
+    [$status, $document] = $this->jsonApi('PATCH', $path, $token, $this->patchDocument((string) $leadsHook->uuid(), [
+      'url' => 'https://hooks.example.com/krew',
+      'secret' => str_repeat('r', 64),
+    ]));
+    self::assertSame(200, $status, (string) json_encode($document['errors'] ?? []));
+    self::assertArrayNotHasKey('secret', $document['data']['attributes']);
+    $stored = $this->reload((string) $leadsHook->uuid());
+    self::assertSame(str_repeat('r', 64), $stored->getSecret());
+
+    [$status] = $this->jsonApi('DELETE', $path, $token);
+    self::assertSame(204, $status);
+  }
+
+  /**
+   * Disabling the provisioner refuses it again.
+   */
+  public function testDisabledProvisionerIsRefused(): void {
+    $group = $this->fixture('a', 'bb_group');
+    self::assertInstanceOf(BbGroupInterface::class, $group);
+    $webhook = $this->newWebhook('a', ['group_id' => $group->id()]);
+    $webhook->save();
+    $path = self::PATH . '/' . $webhook->uuid();
+    [, $document] = $this->jsonApi('GET', self::PATH, $this->token);
+    self::assertSame([$webhook->uuid()], array_column($document['data'] ?? [], 'id'), 'active');
+
+    // Blocked alone, keys kept: the rule must refuse an inactive account.
+    $this->provisioner->block()->setSyncing(TRUE)->save();
+    $this->assertRefused($path, (string) $webhook->uuid(), $group, 'disabled');
+  }
+
+  /**
+   * The provisioner neither lists, reads, updates nor creates the webhook.
+   */
+  private function assertRefused(string $path, string $uuid, BbGroupInterface $group, string $case): void {
+    // Each real request starts with empty entity and access caches.
+    $this->container->get('entity.memory_cache')->deleteAll();
+    $this->container->get('entity_type.manager')->getAccessControlHandler('bb_webhook')->resetCache();
+    [, $document] = $this->jsonApi('GET', self::PATH, $this->token);
+    self::assertSame([], array_column($document['data'] ?? [], 'id'), "$case: listed");
+    [$status] = $this->jsonApi('GET', $path, $this->token);
+    self::assertContains($status, [401, 403], "$case: GET");
+    [$status] = $this->jsonApi('PATCH', $path, $this->token, $this->patchDocument($uuid, ['name' => 'taken']));
+    self::assertContains($status, [401, 403], "$case: PATCH");
+    [$status] = $this->jsonApi('POST', self::PATH, $this->token, $this->document([
+      'workspace_id' => $this->fixture('a', 'bb_workspace'),
+      'group_id' => $group,
+    ]));
+    self::assertContains($status, [401, 403, 422], "$case: POST");
+  }
+
+  /**
+   * Creating a webhook anywhere but on a group of its workspace fails.
+   *
+   * Its workspace's groups pass create access, so the create fence or the
+   * scope validation refuses the row with 422.
+   */
+  public function testCannotCreateOutsideItsWorkspaceGroups(): void {
     $token = $this->token;
     $workspace = $this->fixture('a', 'bb_workspace');
     $denied = [
-      'foreign group' => ['workspace_id' => $workspace, 'group_id' => $this->fixture('a', 'bb_group')],
+      'other workspace group' => [
+        'workspace_id' => $this->fixture('b', 'bb_workspace'),
+        'group_id' => $this->fixture('b', 'bb_group'),
+      ],
+      'other workspace group, own workspace' => [
+        'workspace_id' => $workspace,
+        'group_id' => $this->fixture('b', 'bb_group'),
+      ],
       'project' => ['workspace_id' => $workspace, 'project_id' => $this->fixture('a', 'bb_project')],
       'workspace' => ['workspace_id' => $workspace],
       'own group, other workspace' => [
@@ -118,6 +195,7 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
       self::assertSame(422, $status, "$case is refused");
     }
     self::assertSame([], $this->queryIdsAs('bb_webhook', $this->leads['a']), 'nothing was stored');
+    self::assertSame([], $this->queryIdsAs('bb_webhook', $this->leads['b']), 'nothing was stored in b');
   }
 
   /**
@@ -163,7 +241,7 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
     $own = $this->newWebhook('a', ['group_id' => $this->ownGroup->id()]);
     $own->save();
     $others = [
-      'foreign group' => $this->newWebhook('a', ['group_id' => $this->fixture('a', 'bb_group')->id()]),
+      'other workspace group' => $this->newWebhook('b', ['group_id' => $this->fixture('b', 'bb_group')->id()]),
       'project' => $this->newWebhook('a', ['project_id' => $this->fixture('a', 'bb_project')->id()]),
       'workspace' => $this->newWebhook('a'),
     ];
@@ -213,7 +291,7 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
   }
 
   /**
-   * The grant is no permission: the provisioner holds none of the lead's.
+   * The rule is no permission: the provisioner holds none of the lead's.
    */
   public function testGainsNoWebhookPermission(): void {
     $workspace = $this->fixture('a', 'bb_workspace');

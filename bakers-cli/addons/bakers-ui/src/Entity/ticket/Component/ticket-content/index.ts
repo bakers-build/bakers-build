@@ -17,7 +17,6 @@ import {
   FOREGROUND_ACTIVE,
   FOREGROUND_HIGHLIGHT,
 } from '../../../../lib/theme.js';
-import { linkRuns } from '../../../../lib/ticket-links.js';
 import {
   BOLD,
   DIM,
@@ -358,16 +357,6 @@ const properties = (
     valueColor: FOREGROUND_HIGHLIGHT,
   });
 
-/** One row per link: its title (or type), the URL a terminal hyperlink. */
-const linkLines = (id: string, items: readonly TicketProperty[]): VNode[] =>
-  items.map((item, index) =>
-    paragraphNode({
-      id: `${id}-${index}`,
-      runs: linkRuns(item.href ?? item.value, item.key),
-      fg: FOREGROUND_HIGHLIGHT,
-    }),
-  );
-
 /**
  * One Details card: the inspector's groups and add-on slot in
  * `TICKET_INSPECTOR` order, the slot's card (if any) drawn in its place.
@@ -415,7 +404,6 @@ const sidebarCard = (
         const group = sidebar.groups.find((entry) => entry.title === item);
         if (group === undefined) return [];
         const groupId = `${id}-${group.title.toLowerCase()}`;
-        const links = group.title === 'Relations';
         return column(
           groupId,
           { width: '100%', flexShrink: 0, marginTop: 1 },
@@ -426,17 +414,9 @@ const sidebarCard = (
           }),
           properties(
             `${groupId}-properties`,
-            links
-              ? group.items.filter((item) => item.href === undefined)
-              : group.items,
+            group.items,
             props.activateProperty,
           ),
-          ...(links
-            ? linkLines(
-                `${groupId}-links`,
-                group.items.filter((entry) => entry.href !== undefined),
-              )
-            : []),
         );
       }),
     ],
@@ -529,6 +509,40 @@ const zone = (
             children: [documentPane(`${id}-tabs`, item.entries, props)],
           }),
         ];
+  if (item.heading !== undefined)
+    return [
+      HeadlineMarkdown({
+        id,
+        headline: item.heading,
+        children: item.entries.map((entry) =>
+          h(
+            BoxRenderable,
+            {
+              id: ticketContentRowId(entry.key),
+              flexDirection: 'row',
+              flexShrink: 0,
+            },
+            paragraphNode({
+              id: `${ticketContentRowId(entry.key)}-text`,
+              runs: [plainRun(entry.title)],
+              fg:
+                props.selectedKey === entry.key
+                  ? FOREGROUND_ACTIVE
+                  : FOREGROUND,
+              onMouseDown: () => {
+                props.select(entry.key);
+                if (entry.ticketId !== undefined)
+                  props.activateProperty?.({
+                    key: entry.key,
+                    value: entry.title,
+                    ticketId: entry.ticketId,
+                  });
+              },
+            }),
+          ),
+        ),
+      }),
+    ];
   return zoneEntries(id, item.entries, props);
 };
 

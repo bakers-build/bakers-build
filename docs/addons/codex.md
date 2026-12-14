@@ -18,7 +18,7 @@ Add the package to `addons` in `~/.bakers/machine.config.js`; agent harnesses ma
 addons: ['@bakers-build/addon-codex'],
 ```
 
-Without a `model` it publishes `codex` (your locally configured Codex model) plus four named variants: `astra`, `sol`, `terra` and `luna`. With a `model` it publishes only `codex`.
+Without a `model` it publishes `codex` (your Codex default) plus `astra`, `sol`, `terra`, `luna`: each family's newest model in `codex debug models`, else the default. A CLI update and runner restart bring new models. A `model` publishes only `codex`.
 
 ## Options
 
@@ -53,7 +53,7 @@ Needs Codex 0.166.0+. Writable: Git directories, not config or hooks; read-only:
 
 ## Isolated runtimes
 
-[Bubblewrap](/addons/runtime-bwrap) and [Docker](/addons/runtime-docker) runs get a private `CODEX_HOME`: copied `config.toml` and `rules/`, read-only plugins, writable `sessions/`, and the host's shared `auth.json`. `CODEX_API_KEY` or `OPENAI_API_KEY`, from the [secrets file](/configuration/machine#secrets-file) or the runner's shell, replaces that login. Docker installs `@openai/codex` in the run image unless `image` supplies one.
+[Bubblewrap](/addons/runtime-bwrap) and [Docker](/addons/runtime-docker) runs get a private `CODEX_HOME`: copied `config.toml` and `rules/`, read-only plugins, writable `sessions/`, and `auth.json` minus its refresh token. `CODEX_API_KEY` or `OPENAI_API_KEY`, from the [secrets file](/configuration/machine#secrets-file) or the runner's shell, replaces it. Docker installs `@openai/codex` in the run image unless `image` supplies one.
 
 ## Check it works
 

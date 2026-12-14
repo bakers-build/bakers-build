@@ -83,6 +83,10 @@ final class EntitySchemaHooks {
    * subclassing keeps OG's create/update/delete and field gates. Guarded on
    * presence, not `moduleExists()`, because this runs mid-rebuild.
    *
+   * og_membership also loses its persistent entity cache, so a revoked role
+   * is read from the database on the next request; per-request memos keep
+   * the cost low.
+   *
    * @param array<string, \Drupal\Core\Entity\EntityTypeInterface> $entity_types
    *   Entity type definitions, keyed by entity type id.
    *
@@ -102,6 +106,8 @@ final class EntitySchemaHooks {
       'access',
       BbOgMembershipAccessControlHandler::class,
     );
+    // Core's load can cache a copy read before a revoking save, after it.
+    $membership->set('persistent_cache', FALSE);
   }
 
   /**
