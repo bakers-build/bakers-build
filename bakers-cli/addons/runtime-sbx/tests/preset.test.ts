@@ -16,9 +16,11 @@ it('contributes an isolating runtime only at machine scope', () => {
     runtimeEnvFile: false,
   });
   expect(runtimes!([], { shared: true })[0]?.shared).toBe(true);
+  expect(runtimes!([], { prompt: 'Sandbox.' })[0]?.prompt).toBe('Sandbox.');
+  expect(runtimes!([], {})[0]?.prompt).toBeUndefined();
 });
 
-it('declares allowHosts, memory, cpus, image, kits, kitArgs, secrets and shared as its only options', () => {
+it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets and shared as its only options', () => {
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
   );
@@ -29,6 +31,7 @@ it('declares allowHosts, memory, cpus, image, kits, kitArgs, secrets and shared 
     'kitArgs',
     'kits',
     'memory',
+    'prompt',
     'secrets',
     'shared',
   ]);

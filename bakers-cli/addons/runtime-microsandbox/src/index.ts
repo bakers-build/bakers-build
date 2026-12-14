@@ -80,6 +80,7 @@ export function runtimeMicrosandbox(
     id: 'microsandbox',
     isolates: true,
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
+    ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],
     agentFailure: (agent) =>
       agent.installCommand

@@ -303,11 +303,33 @@ describe('runtime slot — launch wrapping', () => {
     const host = setup(hostRuntime, false, {}, 'workflow');
     host.config.prompt = 'Project instructions.';
     await host.run();
-    expect(host.seen.prompt).toBe('Project instructions.');
+    expect(host.seen.prompt).toBe(
+      'Project instructions.\n\nNot isolated: install nothing and touch no file outside the worktree.',
+    );
 
     const empty = setup(runtime);
     await empty.run();
     expect(empty.seen.prompt).toBe('');
+  });
+
+  it("appends the run's runtime text after the instructions, and none when the runtime has none", async () => {
+    const own = setup(
+      { ...recordingRuntime([], { wraps: [], cleanups: [] }), prompt: 'Sandbox: install freely.' },
+      false,
+      {},
+      'workflow',
+    );
+    own.config.prompt = 'Project instructions.';
+    await own.run();
+    expect(own.seen.prompt).toMatch(
+      /^Project instructions\.\n\nSandbox: install freely\.\n\nRuntime context: /,
+    );
+
+    const { hostRuntime } = await import('../../src/plugins/runtime.js');
+    const silenced = setup({ ...hostRuntime, prompt: '' }, false, {}, 'workflow');
+    silenced.config.prompt = 'Project instructions.';
+    await silenced.run();
+    expect(silenced.seen.prompt).toBe('Project instructions.');
   });
 
   it("tells the next run in a clone about the previous run's stashed changes, and only then", async () => {

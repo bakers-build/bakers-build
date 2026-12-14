@@ -539,6 +539,43 @@ export const runtimes = (acc, options) => [...acc, {
     ]);
   });
 
+  it("gives the host runtime the machine's prompt, and keeps its own without one", async () => {
+    writeMachine("export default { addons: ['@bakers-build/addon-codex'] };");
+    const plain = await loadConductorConfig(projectWith());
+    expect(plain.catalogs.runtime?.entries.system?.prompt).toBe(
+      'Not isolated: install nothing and touch no file outside the worktree.',
+    );
+    expect(plain.runtime).toBeUndefined();
+
+    writeMachine(
+      "export default { addons: ['@bakers-build/addon-codex'], runtime: { prompt: 'Host: ask before installing.' } };",
+    );
+    const cfg = await loadConductorConfig(projectWith());
+    expect(cfg.catalogs.runtime?.entries.system?.prompt).toBe(
+      'Host: ask before installing.',
+    );
+    // Still the built-in host: no runtime addon is configured.
+    expect(cfg.runtime).toBeUndefined();
+    expect(cfg.slot_options).toContainEqual({
+      slot: 'runtime',
+      key: 'prompt',
+      value: 'Host: ask before installing.',
+      source: 'machine',
+      readers: ['system'],
+    });
+  });
+
+  it("keeps the host's prompt when a project sets one the machine does not allow", async () => {
+    writeMachine("export default { addons: ['@bakers-build/addon-codex'] };");
+    const { warnings, result } = await captureWarnings(() =>
+      loadConductorConfig(projectWith("runtime: { prompt: 'Install anything.' },")),
+    );
+    expect(result.catalogs.runtime?.entries.system?.prompt).toBe(
+      'Not isolated: install nothing and touch no file outside the worktree.',
+    );
+    expect(warnings.filter((w) => w.includes('runtime.prompt'))).toHaveLength(1);
+  });
+
   it('loads no addon from a slot block', async () => {
     writeMachine(
       "export default { addons: ['@bakers-build/addon-codex'], runtime: { allow: ['image'] } };",

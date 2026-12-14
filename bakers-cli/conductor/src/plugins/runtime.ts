@@ -81,6 +81,8 @@ export interface RuntimePlugin {
    * a run, declared or not; the runtime hands credentials over its own way.
    */
   readonly runtimeEnvFile?: false;
+  /** Appended to every run's prompt: what a run may or may not do here; `''` or unset adds nothing. */
+  readonly prompt?: string;
   readonly requiredModules: string[];
   /** Why this runtime cannot start `agent`, or undefined; asked before a dispatch and by `bakers runner check`. */
   agentFailure?(agent: {
@@ -113,6 +115,7 @@ export const hostRuntime: RuntimePlugin = {
   kind: 'runtime',
   id: 'host',
   isolates: false,
+  prompt: 'Not isolated: install nothing and touch no file outside the worktree.',
   requiredModules: [],
   createRuntime: async () => ({
     id: 'host',

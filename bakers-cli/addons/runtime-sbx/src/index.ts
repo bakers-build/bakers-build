@@ -172,6 +172,7 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
     // Credentials go in as sbx secrets; .bakers-sbx.env would hand them over in plain text.
     runtimeEnvFile: false,
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
+    ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],
     preflight: async () => hostPreflight(true),
     createRuntime: async (_config, { logger }) => {

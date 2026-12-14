@@ -56,6 +56,7 @@ export function runtimeDocker(
     id: 'docker',
     isolates: true,
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
+    ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],
     agentFailure: (agent) =>
       options.image || agent.installCommand
