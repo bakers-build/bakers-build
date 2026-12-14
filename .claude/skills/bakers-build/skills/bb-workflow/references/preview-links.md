@@ -5,11 +5,10 @@ Read before sharing the URL of a local service or a persona login.
 ## Project links
 
 When the `link` tool is offered, the project's links (`hooks.links`) own preview and login URLs.
-`link(<key>, {<arg>: <value>})` returns two URLs. The **direct URL**, on a running tunnel or marked
-**local-only**, is for your own checks. The **entry point** is for people: it creates a fresh link
-each time someone who may update the ticket opens it. Comments, outtakes, questions and testing
-instructions carry that entry point as returned, at most one per account and target, updated in
-place. When the result says no entry point exists, say so too.
+`link(<key>, {<arg>: <value>})` returns one URL, the **entry point**, and runs nothing: it creates a
+fresh link each time someone who may update the ticket opens it. Comments, outtakes, questions and
+testing instructions carry it as returned, at most one per account and target, updated in place.
+When the result says no entry point exists, say so too.
 
 `test_as` names accounts from the project's `test_accounts`, listed in the `link` tool's
 *Test accounts* block; an account's `expect` (`denied`, `read-only`) is its denial check. A person

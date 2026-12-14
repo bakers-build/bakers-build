@@ -5,21 +5,18 @@ Read when a run checks or hands over a web surface as a named persona.
 A persona is a test account by name (`north-lead`), listed in `test_accounts` of
 `.bakers/project.config.js` and in the `link` tool's *Test accounts* block, with `expect` for the
 ones to be denied ([Test accounts](../configuration/project/test-accounts.md)). The project's
-`login` link takes them as its `user` values and signs one in on this worktree's site, starting a
-stopped site first. The link gets 25 seconds; when a cold start times out, run `ddev_start` and
-call it again:
+`login` link takes them as its `user` values:
 
 ```text
 link('login', { user: 'north-lead', path: '/bakers/tickets' })
 ```
 
-It returns two URLs. The direct URL, a one-time login already on the running tunnel or marked
-local only, is for the run's own checks. A reviewer gets the entry point it returns beside it, which
-creates a fresh link each time they open it:
+It returns one URL, the entry point, and runs nothing. A reviewer who opens it is signed in on this
+worktree's site with a fresh login each time, the site started first; the login gets 25 seconds, so
+start a stopped site with `ddev_start` before handing the entry point over:
 
 ```text
 Entry point (for people: comments, outtakes, questions and testing instructions): <ticket url>/link/login?user=north-lead&path=%2Fbakers%2Ftickets
-Direct URL (own checks only, never in comments): <one-time login URL> (local only — no tunnel runs)
 ```
 
 Without a ticket URL the result says that no entry point exists; then report it, never build one.
