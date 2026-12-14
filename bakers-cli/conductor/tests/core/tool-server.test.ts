@@ -20,6 +20,7 @@ import {
   startToolServer,
   type ToolServer,
 } from '../../src/core/tool-server.js';
+import { commandRunner } from '../../src/plugins/commands.js';
 import { loadTools } from '../../src/plugins/tools.js';
 
 async function registry() {
@@ -90,6 +91,38 @@ describe('conductor tool server', () => {
     expect(tools.map((t) => t.name)).toEqual(['where', 'boom']);
     const result = await client.callTool({ name: 'where', arguments: {} });
     expect(result.content).toEqual([{ type: 'text', text: '/work/bb-1' }]);
+    await client.close();
+  });
+
+  it('lists a run only the tools offered where its environment runs', async () => {
+    const tagged = await loadTools(
+      [
+        {
+          name: 'env',
+          version: '1',
+          tools: {
+            contract: 1,
+            tools: {
+              inside: { description: 'In the run', environment: 'run' },
+              outside: { description: 'On the host', environment: 'host' },
+            },
+            handlers: async () => ({
+              inside: async () => ({ text: 'in' }),
+              outside: async () => ({ text: 'out' }),
+            }),
+          },
+        },
+      ],
+      undefined,
+      commandRunner({
+        runtime: { isolates: true, boundary: 'microvm', environment: 'run' },
+      }),
+    );
+    server = await startToolServer({ registry: tagged });
+    const token = server.issueRunToken('run-1', { worktreePath: '/work/bb-1' });
+    const client = await connect(server.url, token);
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name)).toEqual(['inside']);
     await client.close();
   });
 

@@ -2413,6 +2413,29 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       ).toBe('placed\n');
     });
 
+    it('refuses to place a tool offered only where the environment runs in the run on the host', async () => {
+      writeMachine(`runtime: { placement: { ddev: 'host' } },`);
+      const path = writeDescriptorConfig(
+        ` addons: ['./runtime.js', './inside/index.js'],`,
+      );
+      writeFileSync(
+        join(dirname(path), 'runtime.js'),
+        runtimeModule('preset', true),
+      );
+      mkdirSync(join(dirname(path), 'inside'));
+      writeFileSync(
+        join(dirname(path), 'inside/package.json'),
+        JSON.stringify({ name: 'inside', version: '1.0.0', type: 'module' }),
+      );
+      writeFileSync(
+        join(dirname(path), 'inside/index.js'),
+        `export const tools = { contract: 1, tools: { ddev: { description: 'ddev', kind: 'command', environment: 'run' } }, handlers: async () => ({ ddev: async () => ({ text: '' }) }) };`,
+      );
+      await expect(loadConductorConfig(path)).rejects.toThrow(
+        /runtime\.placement: unknown command ddev/,
+      );
+    });
+
     it('refuses a placement value other than host', async () => {
       writeMachine(`runtime: { placement: { after_create: 'sandbox' } },`);
       await expect(load(exec)).rejects.toThrow(/placement/);

@@ -6,8 +6,8 @@ A persona is a test account by name (`north-lead`), listed in `test_accounts` of
 `.bakers/project.config.js` and in the `link` tool's *Test accounts* block, with `expect` for the
 ones to be denied ([Test accounts](../configuration/project/test-accounts.md)). The project's
 `login` link takes them as its `user` values and signs one in on this worktree's site, starting a
-stopped site first. The link gets 25 seconds; when a cold start times out, run `ddev_start` and
-call it again:
+stopped site first. The link gets 25 seconds; when a cold start times out, start the site (with the
+`ddev` tool `ddev(['start'])` when it is offered, otherwise `ddev_start`) and call it again:
 
 ```text
 link('login', { user: 'north-lead', path: '/bakers/tickets' })
@@ -31,5 +31,6 @@ instead, and create no account here.
 Hand over one entry point per persona and page, with persona and environment, and update it in place
 when the page changes; one-time URLs expire and stay out of comments and evidence.
 
-Without the `link` tool, `provision_exec('uli', ['north-lead', '<url>'])` issues the one-time link
-against a base URL the reviewer can reach, the tunnel from `ports_status` when one runs.
+Without the `link` tool, `ddev(['drush', 'uli', '--name=north-lead', '--uri=<url>'])` when the `ddev` tool is
+offered, otherwise `provision_exec('uli', ['north-lead', '<url>'])`, issues the one-time link against a base URL
+the reviewer can reach, the tunnel from `ports_status` when one runs.

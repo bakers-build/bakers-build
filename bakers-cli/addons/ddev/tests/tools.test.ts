@@ -21,14 +21,22 @@ function fake(
   result: { exitCode: number; output: string },
   described = describeJson(),
 ) {
-  const calls: { command: string; timeoutMs?: number }[] = [];
-  const req = (): Request => ({
+  const calls: {
+    command: string;
+    timeoutMs?: number;
+    args?: readonly string[];
+  }[] = [];
+  const req = (args: Record<string, unknown> = {}): Request => ({
     worktreePath: '/work/bb-7',
-    args: {},
+    args,
     signal: new AbortController().signal,
     // The conductor's command runner: the runtime places every command.
     run: async (command, opts) => {
-      calls.push({ command, timeoutMs: opts?.timeoutMs });
+      calls.push({
+        command,
+        timeoutMs: opts?.timeoutMs,
+        ...(opts?.args ? { args: opts.args } : {}),
+      });
       return command.startsWith('ddev describe')
         ? { exitCode: 0, output: described }
         : result;
@@ -61,9 +69,10 @@ describe('ddev tools', () => {
     ]);
   });
 
-  it('declares both tools as command tools and spawns no process itself', () => {
+  it('declares every tool as a command tool and spawns no process itself', () => {
     expect(preset.tools.ddev_status.kind).toBe('command');
     expect(preset.tools.ddev_start.kind).toBe('command');
+    expect(preset.tools.ddev.kind).toBe('command');
     const source = readFileSync(
       new URL('../src/tools.ts', import.meta.url),
       'utf8',
@@ -71,15 +80,50 @@ describe('ddev tools', () => {
     expect(source).not.toContain('child_process');
   });
 
-  it('serves no ddev_exec: site commands run through provision_exec', async () => {
+  it('offers ddev_status and ddev_start where DDEV runs on the host, ddev where it runs in the run', async () => {
     const { tools } = fake({ exitCode: 0, output: '' });
-    expect(Object.keys(tools).sort()).toEqual(['ddev_start', 'ddev_status']);
-    expect(Object.keys(preset.tools).sort()).toEqual([
+    expect(Object.keys(tools).sort()).toEqual([
+      'ddev',
       'ddev_start',
       'ddev_status',
     ]);
+    expect(preset.tools.ddev_status.environment).toBe('host');
+    expect(preset.tools.ddev_start.environment).toBe('host');
+    expect(preset.tools.ddev.environment).toBe('run');
+    expect(preset.tools.ddev_status.description).toMatch(
+      /DDEV runs on the host.*only through these tools and the project's `provision_exec` keys/,
+    );
+    expect(preset.tools.ddev.description).toMatch(
+      /environment runs inside this run.*everything ddev may do is allowed/,
+    );
+    expect(preset.tools.ddev.input).toEqual({
+      type: 'object',
+      required: ['args'],
+      properties: {
+        args: expect.objectContaining({
+          type: 'array',
+          items: { type: 'string' },
+        }),
+      },
+    });
     // The project lists `.ddev` itself; the addon declares no protected path.
     expect(presetModule).not.toHaveProperty('runtime');
+  });
+
+  it('ddev passes its argv unchanged, flags and shell text included, never through a shell', async () => {
+    const { tools, calls, req } = fake({ exitCode: 0, output: 'done' });
+    const args = ['exec', '-s', 'db', 'echo "$x"; ls'];
+    expect((await tools.ddev(req({ args }))).text).toBe('exit 0\ndone');
+    expect(calls).toEqual([
+      { command: 'ddev "$@"', timeoutMs: 1_800_000, args },
+    ]);
+  });
+
+  it('ddev fails with the exit code and the output tail', async () => {
+    const { tools, req } = fake({ exitCode: 1, output: 'no such command' });
+    await expect(tools.ddev(req({ args: ['nope'] }))).rejects.toThrow(
+      'exit 1\nno such command',
+    );
   });
 
   it('fails with the exit code and keeps only the output tail', async () => {
