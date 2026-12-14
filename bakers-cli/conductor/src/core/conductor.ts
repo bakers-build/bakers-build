@@ -488,7 +488,19 @@ export class Conductor {
       ...(siteTools ? { siteTools } : {}),
       ...(hosts.length > 0 ? { hosts } : {}),
       onSiteWrite: (b) => this.signalUi(b.worktreePath),
-      readTicket: (uuid) => this.remote.getTicket(uuid),
+      readTicket: async ({ uuid, identifier }) => {
+        // An operator call names its ticket by identifier only.
+        const id =
+          uuid ??
+          (
+            await this.remote.resolveTicketByIdentifier(
+              this.config.project,
+              identifier,
+            )
+          )?.uuid;
+        if (!id) throw new Error(`ticket ${identifier} not found`);
+        return this.remote.getTicket(id);
+      },
     });
     this.logger.info(
       { conductorId: this.config.conductor_id, url: this.toolServer.url },

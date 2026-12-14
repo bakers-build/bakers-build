@@ -148,9 +148,10 @@ describe('conductor tool server', () => {
         },
       ]),
       endpointFile: join(home, 'c1.json'),
-      readTicket: async (uuid) => {
-        reads.push(uuid);
-        return { identifier: 'BB-9', uuid, targetBranch: 'main' };
+      workspaceRoot: '/work',
+      readTicket: async ({ identifier, uuid }) => {
+        reads.push(uuid ?? identifier);
+        return { identifier, uuid: uuid ?? 'by-id', targetBranch: 'main' };
       },
     });
     const run = await connect(
@@ -171,7 +172,11 @@ describe('conductor tool server', () => {
         }),
       },
     ]);
-    expect(reads).toEqual(['t-9']);
+    const byId = JSON.stringify({
+      identifier: 'BB-1',
+      uuid: 'by-id',
+      targetBranch: 'main',
+    });
     const noUuid = await connect(
       server.url,
       server.issueRunToken('run-2', {
@@ -181,7 +186,24 @@ describe('conductor tool server', () => {
     );
     expect(
       (await noUuid.callTool({ name: 'current', arguments: {} })).content,
-    ).toEqual([{ type: 'text', text: 'none' }]);
+    ).toEqual([{ type: 'text', text: byId }]);
+    const endpoint = JSON.parse(readFileSync(join(home, 'c1.json'), 'utf8'));
+    const operator = (body: object) =>
+      fetch(`${endpoint.url}/call`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${endpoint.operatorToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          tool: 'current',
+          worktree: '/work/bb-1',
+          ...body,
+        }),
+      }).then((r) => r.json());
+    expect(await operator({ ticket: 'BB-1' })).toEqual({ text: byId });
+    expect(await operator({})).toEqual({ text: 'none' });
+    expect(reads).toEqual(['t-9', 'BB-1', 'BB-1']);
     expect(readFileSync(join(home, 'c1.tools.json'), 'utf8')).not.toContain(
       'currentTicket',
     );
