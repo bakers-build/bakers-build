@@ -99,14 +99,14 @@ It reads and updates every team project of its workspace, also in teams it is no
 
 A team it adopted, one where it put one of its bots, takes its projects like a team it created: it may create a project in that team through `POST /jsonapi/bb_project/bb_project`, and add the team to an existing project of its workspace. It only adds teams to a project, never removes one, and gains no rank over the team's people.
 
-It also manages the webhooks of the groups it owns through the JSON:API resource `/jsonapi/bb_webhook/bb_webhook`: create, read, update and delete them, for example to connect a bridge to a group it just created. This needs no Admin rank; ownership of the group is the right. A provisioner that calls the tools above needs the Contributor rank, because a Guest cannot reach `/mcp`.
+It also manages the webhooks of every group of its workspace through the JSON:API resource `/jsonapi/bb_webhook/bb_webhook`: create, read, update and delete them, whoever made the group, for example to connect a bridge to a group it just created or to one a person made. This needs no Admin rank; the provisioner flag is the right, and disabling the account takes it away. With it, the provisioner can receive the ticket activity of every group in the workspace. A provisioner that calls the tools above needs the Contributor rank, because a Guest cannot reach `/mcp`.
 
 | Limit | Value |
 |---|---|
 | Bots | Bound to the provisioner's workspace; Guest or Contributor there; Member or Reporter in a team |
 | Teams | Every team of its bound workspace, whoever created it; the settings and deletion of a team stay with its owner |
 | Projects | Placed only in teams it created or holds one of its bots in; teams are added, never removed |
-| Webhooks | Only webhooks of groups the provisioner owns; never project or workspace webhooks |
+| Webhooks | Webhooks of every group of its bound workspace, whoever made the group; never project or workspace webhooks |
 | Accounts | Only bots it created; never humans, other service accounts or itself |
 | Not allowed | Disabling bots, changing workspace ranks, owning or administering the workspace |
 | Further provisioning | Bots never carry the flag, so a bot cannot create bots |
@@ -119,7 +119,7 @@ Secrets appear only in the results of `bakers_service_account_create` and `baker
 
 **Verify:** with the provisioner's credentials, after `bakers_service_account_create` put a bot in a team a person created, `POST /jsonapi/bb_project/bb_project` with that team answers 201; with a team of another workspace it is refused (422).
 
-**Verify:** with the provisioner's credentials, `POST /jsonapi/bb_webhook/bb_webhook` for a group it created answers 201, without the secret in the response; for a group it did not create it is refused (422) and stores nothing.
+**Verify:** with the provisioner's credentials, `POST /jsonapi/bb_webhook/bb_webhook` for a group of its workspace, also one a person made, answers 201, without the secret in the response; for a group of another workspace it is refused (422) and stores nothing. Once the account is disabled, its requests are refused.
 
 ## Scopes and permissions
 

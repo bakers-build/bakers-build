@@ -25,11 +25,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * The secret is write-only: nobody views it through field access, editing it
  * follows the webhook's update access. The add form shows it once.
  *
- * A provisioner service account also manages the webhooks of the groups it
- * owns. That is an ownership grant, not a permission, so the rank fence keeps
- * it and no workspace-lead right comes with it. Create has no entity yet, so
- * it opens to a provisioner owning any group; the create fence
- * (::grantsAnchor()) then admits only a webhook on one of those groups.
+ * A provisioner service account also manages the webhooks of every group of
+ * its bound workspace. That is a grant, not a permission, so the rank fence
+ * keeps it and no workspace-lead right comes with it. Create has no entity
+ * yet, so it opens to a provisioner whose workspace has any group; the create
+ * fence (::grantsAnchor()) then admits only a webhook on one of those groups.
  */
 final class BbWebhookAccessControlHandler extends EntityAccessControlHandler implements EntityHandlerInterface, BbAnchorGrantInterface {
 
@@ -66,7 +66,7 @@ final class BbWebhookAccessControlHandler extends EntityAccessControlHandler imp
    */
   protected function checkCreateAccess(AccountInterface $account, array $context, $entity_bundle = NULL): AccessResultInterface {
     return parent::checkCreateAccess($account, $context, $entity_bundle)->orIf(
-      AccessResult::allowedIf($this->provisioner->ownedGroupIds($account) !== [])
+      AccessResult::allowedIf($this->provisioner->webhookGroupIds($account) !== [])
         ->cachePerUser()
         ->addCacheTags(['bb_group_list']),
     );
@@ -90,7 +90,7 @@ final class BbWebhookAccessControlHandler extends EntityAccessControlHandler imp
   }
 
   /**
-   * Allowed for a webhook on a group the provisioner owns.
+   * Allowed for a webhook on a group of the provisioner's workspace.
    *
    * BbWebhook::validateScope() keeps a group webhook free of a project.
    */
@@ -102,7 +102,7 @@ final class BbWebhookAccessControlHandler extends EntityAccessControlHandler imp
     return AccessResult::allowedIf(
       // Binds the anchored workspace_id to the group's before validation runs.
       (int) $webhook->get('workspace_id')->target_id === (int) $group->get('workspace_id')->target_id
-      && $this->provisioner->ownsGroup($account, $group)
+      && $this->provisioner->managesGroupWebhooks($account, $group)
     )->cachePerUser()->addCacheableDependency($webhook)->addCacheableDependency($group);
   }
 
