@@ -13,6 +13,8 @@ export interface TabMetadata {
   /** Relative tab ids in the same scope; validated when routes are built. */
   before?: string;
   after?: string;
+  /** Whether the bar lists the tab for this screen context; absent = always. */
+  available?: (context: unknown) => boolean;
 }
 export interface RouteMetadata {
   id: string;

@@ -88,7 +88,8 @@ final class BbTicketReviewerPanelSource extends SourcePluginBase implements Cont
             $this->note((string) $this->t('Version'), $mr === NULL
               ? $this->text((string) $this->t('Merge request not available'))
               : $this->text($mr['title'], $mr['uri'])),
-            $this->note((string) $this->t('Where'), $this->text((string) $this->t('Testing tab: steps, preview and login'), ReadyToTestLabel::testingUrl($ticket))),
+            // The Testing tab opens only while the ticket is ready to test.
+            ...(ReadyToTestLabel::has($ticket) ? [$this->note((string) $this->t('Where'), $this->text((string) $this->t('Testing tab: steps, preview and login'), ReadyToTestLabel::testingUrl($ticket)))] : []),
             $this->note((string) $this->t('How to answer'), $this->text((string) self::answerRule()), 'attention'),
           ],
         ],

@@ -71,6 +71,7 @@ final class TicketReviewerPanelTest extends KernelTestBase {
    */
   public function testTheReviewerSeesWhatIsDueAndHowToAnswer(): void {
     $ticket = $this->ticket([
+      'labels' => [$this->label('ready-to-test')],
       'links' => [
         ['uri' => 'https://github.com/acme/shop/pull/7', 'title' => 'PR 7'],
         ['uri' => 'https://github.com/acme/shop/pull/9', 'title' => 'PR 9'],
@@ -90,13 +91,21 @@ final class TicketReviewerPanelTest extends KernelTestBase {
    * Under human-review the verdict and the merge are due too.
    */
   public function testHumanReviewAddsVerdictAndMerge(): void {
-    $label = $this->container->get('entity_type.manager')->getStorage('bb_term')
-      ->create(['vid' => 'label', 'name' => 'human-review']);
-    $label->save();
-    $html = $this->panel($this->ticket(['labels' => [$label->id()]]), $this->reviewer);
+    $html = $this->panel($this->ticket(['labels' => [$this->label('human-review')]]), $this->reviewer);
 
     self::assertStringContainsString('Confirm the verdict and authorize the merge in a ticket comment.', $html);
     self::assertStringContainsString('not available', $html, 'No merge request yet.');
+  }
+
+  /**
+   * Before ready-to-test the panel does not point to the Testing tab.
+   */
+  public function testWhereNoteNeedsReadyToTest(): void {
+    $html = $this->panel($this->ticket(), $this->reviewer);
+
+    self::assertStringContainsString('Test the result.', $html);
+    self::assertStringNotContainsString('Testing tab', $html);
+    self::assertStringNotContainsString('/testing"', $html);
   }
 
   /**
@@ -126,6 +135,16 @@ final class TicketReviewerPanelTest extends KernelTestBase {
     self::assertInstanceOf(BbTicketInterface::class, $ticket);
     $ticket->save();
     return $ticket;
+  }
+
+  /**
+   * A saved label term's id.
+   */
+  private function label(string $name): int|string|null {
+    $label = $this->container->get('entity_type.manager')->getStorage('bb_term')
+      ->create(['vid' => 'label', 'name' => $name]);
+    $label->save();
+    return $label->id();
   }
 
   /**

@@ -214,6 +214,21 @@ Given('{string} reviews the disposable addons ticket', async ({ page }, account:
   if (!out.endsWith('OK')) throw new Error(`${account} could not become the reviewer: "${out}".`);
 });
 
+// The Testing tab opens only on a ready-to-test ticket; no instruction needed.
+Given('the disposable addons ticket is ready to test', async ({ page }) => {
+  const out = php([
+    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}");`,
+    'if (\\Drupal::service(\\Drupal\\bb_core\\Ticket\\ReadyToTestLabel::class)->add($t)) { $t->save(); }',
+    'print \\Drupal\\bb_core\\Ticket\\ReadyToTestLabel::has($t) ? "OK" : "NO";',
+  ].join(' '));
+  if (!out.endsWith('OK')) throw new Error(`The disposable addons ticket did not become ready to test: "${out}".`);
+});
+
+Then("the disposable addons ticket's Testing tab is refused", async ({ page }) => {
+  const response = await page.goto(`${subject(page).url}/testing`);
+  expect(response?.status()).toBe(403);
+});
+
 When('I visit the disposable addons ticket', async ({ page }) => {
   copyOf.delete(page);
   await page.goto(subject(page).url);

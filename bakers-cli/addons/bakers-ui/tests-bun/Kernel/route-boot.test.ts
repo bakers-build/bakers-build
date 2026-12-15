@@ -48,12 +48,20 @@ const ticketDoc = {
       workflow: 'bb_work',
       description: 'The deep-link description body.',
     },
-    relationships: { runs: { data: [{ id: 'r1' }, { id: 'r2' }] } },
+    relationships: {
+      runs: { data: [{ id: 'r1' }, { id: 'r2' }] },
+      labels: { data: [{ id: 'l-ready' }] },
+    },
   },
   // BB-255: ONE sideloaded run, so the `run:` route has something to render.
   // The comment on `ticketWithCommentsDoc` below still holds — no COMMENT include
   // here, which is what the BB-223 assertions depend on.
   included: [
+    {
+      id: 'l-ready',
+      type: 'bb_term--label',
+      attributes: { name: 'ready-to-test' },
+    },
     {
       id: 'r1',
       type: 'bb_run--bb_run',
@@ -92,6 +100,7 @@ const ticketWithCommentsDoc = {
     },
     relationships: {
       runs: { data: [] },
+      labels: { data: [{ id: 'l-ready' }] },
       // The server's pick: the spec, then the plan, each its kind's newest.
       documents: {
         data: [
@@ -108,6 +117,11 @@ const ticketWithCommentsDoc = {
     },
   },
   included: [
+    {
+      id: 'l-ready',
+      type: 'bb_term--label',
+      attributes: { name: 'ready-to-test' },
+    },
     {
       id: 'cccccccc-0000-0000-0000-000000000001',
       type: 'bb_comment--bb_comment',
@@ -231,9 +245,18 @@ const clickTicketDetailDoc = (identifier: string) => ({
       state: 'coding',
       description: `DETAIL-OF-${identifier}`,
     },
-    relationships: { runs: { data: [] } },
+    relationships: {
+      runs: { data: [] },
+      labels: { data: [{ id: 'l-ready' }] },
+    },
   },
-  included: [],
+  included: [
+    {
+      id: 'l-ready',
+      type: 'bb_term--label',
+      attributes: { name: 'ready-to-test' },
+    },
+  ],
 });
 
 /** 40 tickets — more rows than the 31-row body window, so the list scrolls. */

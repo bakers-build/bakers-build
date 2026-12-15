@@ -7,6 +7,7 @@ namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Ticket\ReadyToTestLabel;
 use Drupal\bb_core\Ticket\TicketLinkGroups;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
@@ -32,7 +33,8 @@ final class BbTicketTestLinksSource extends SourcePluginBase {
       return $build;
     }
     $access = $ticket->get('links')->access('view', NULL, TRUE);
-    $rows = $access->isAllowed() ? TicketLinkGroups::testLinks($ticket->get('links')->getValue()) : [];
+    // Links stay stored; they show only while the ticket is ready to test.
+    $rows = $access->isAllowed() && ReadyToTestLabel::has($ticket) ? TicketLinkGroups::testLinks($ticket->get('links')->getValue()) : [];
     if ($rows !== []) {
       $build += [
         '#type' => 'component',

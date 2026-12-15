@@ -157,9 +157,18 @@ const ticketDoc: TicketDetailDocument = {
       description:
         'The ticket description body, quoting Runners and Runs on purpose.',
     },
-    relationships: { runs: { data: [] } },
+    relationships: {
+      runs: { data: [] },
+      labels: { data: [{ id: 'l-ready' }] },
+    },
   },
-  included: [],
+  included: [
+    {
+      id: 'l-ready',
+      type: 'bb_term--label',
+      attributes: { name: 'ready-to-test' },
+    },
+  ],
 };
 
 const ticketListDoc = {

@@ -722,6 +722,11 @@ function labelNames(document: TicketDetailDocument): string[] {
   );
 }
 
+/** Whether the ticket carries the `ready-to-test` label (server: ReadyToTestLabel). */
+export function isReadyToTest(document: TicketDetailDocument): boolean {
+  return labelNames(document).includes('ready-to-test');
+}
+
 /**
  * A single-valued `bb_term` relationship's name (BAKERS-17 `ticket_type` /
  * `recipe`), resolved include → uuid like the labels; `''` when unset.
