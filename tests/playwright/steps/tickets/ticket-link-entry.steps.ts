@@ -1,22 +1,21 @@
 // The ticket's link entry point: a disposable runner (a copy of the BB
 // project's seeded runner, so the same owner serves it) runs the `links`
 // addon; the scenario answers its inbox message the way a real runner does in
-// its next tick, while the entry point waits for that answer.
+// its next tick, while the link page polls for that answer.
 import { Given, When, Then } from '../../bdd.fixtures';
 import { createBdd } from 'playwright-bdd';
 import { expect } from '@playwright/test';
 import type { Page, Response } from '@playwright/test';
 import { test } from '../../bdd.fixtures';
 import { php } from '../../support/drush';
+import { randomUUID } from 'node:crypto';
 
 const { After } = createBdd(test);
 
-/** The addon version this feature registers; never a real conductor release. */
-const VERSION = '0.0.0-e2e';
-
-const LINKS_DEFINITION = {
+/** One addon row per scenario, so parallel scenarios never remove each other's. */
+const linksDefinition = (version: string) => ({
   name: 'links',
-  version: VERSION,
+  version,
   contract: 2,
   label: 'Links',
   messages: {
@@ -32,9 +31,9 @@ const LINKS_DEFINITION = {
       },
     },
   },
-};
+});
 
-type Subject = { ticket: string; url: string; conductor: string; response?: Response | null; target?: string };
+type Subject = { ticket: string; url: string; conductor: string; version: string; response?: Response | null; target?: string };
 
 const disposable = new WeakMap<Page, Subject>();
 
@@ -51,8 +50,11 @@ function jsonLiteral(value: unknown): string {
 
 function createTicket(page: Page, status: 'online' | 'offline'): void {
   // Registered before anything can fail, so the After hook always removes the runner.
-  const conductor = `e2e-links-${Date.now()}`;
-  disposable.set(page, { ticket: '', url: '', conductor });
+  const unique = randomUUID();
+  const conductor = `e2e-links-${unique}`;
+  // Never a real conductor release.
+  const version = `0.0.0-e2e.${unique}`;
+  disposable.set(page, { ticket: '', url: '', conductor, version });
   const output = php([
     '$etm = \\Drupal::entityTypeManager();',
     '$p = current($etm->getStorage("bb_project")->loadByProperties(["key" => "BB"]));',
@@ -64,34 +66,39 @@ function createTicket(page: Page, status: 'online' | 'offline'): void {
     '$t->save();',
     '$ws = $p->getGroup()?->getWorkspace();',
     'if (!$ws) { print "NO_WORKSPACE"; return; }',
-    `$s = $etm->getStorage("bb_addon"); $a = current($s->loadByProperties(["workspace_id" => $ws->id(), "name" => "links", "version" => "${VERSION}"]));`,
-    `if (!$a) { $a = $s->create(["workspace_id" => $ws->id(), "name" => "links", "version" => "${VERSION}", "contract" => 2, "definition" => ${jsonLiteral(LINKS_DEFINITION)}]); }`,
+    `$a = $etm->getStorage("bb_addon")->create(["workspace_id" => $ws->id(), "name" => "links", "version" => "${version}", "contract" => 2, "definition" => ${jsonLiteral(linksDefinition(version))}]);`,
     '$a->addConductor($c)->save();',
     'print $t->uuid() . "|" . $t->toUrl()->toString();',
   ].join(' '));
   if (!output.includes('|')) throw new Error(`The disposable link ticket did not settle: "${output}".`);
   const [ticket, url] = output.split('\n').pop()!.split('|');
-  disposable.set(page, { ticket, url, conductor });
+  disposable.set(page, { ticket, url, conductor, version });
 }
 
-/** The newest pending `links.login` message of the ticket, or NONE. */
-function pendingLogin(page: Page): string {
-  return php([
-    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}");`,
-    '$ids = \\Drupal::entityTypeManager()->getStorage("bb_inbox_message")->getQuery()->accessCheck(FALSE)->condition("ticket_id", $t->id())->condition("message_id", "links.login")->condition("status", "pending")->sort("id", "DESC")->range(0, 1)->execute();',
-    'print $ids ? reset($ids) : "NONE";',
-  ].join(' ')).split('\n').pop()!;
-}
-
-/** Answers the message as the runner would: done, with the link as Markdown. */
-function answer(id: string, markdown: string): void {
+/** Runs PHP with `$m` as the ticket's newest link message. */
+function withMessage(page: Page, code: string): void {
   const out = php([
-    `$m = \\Drupal::entityTypeManager()->getStorage("bb_inbox_message")->load(${Number(id)});`,
-    `$m->setResult("done", ["markdown" => ${jsonLiteral(markdown)}]);`,
+    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}");`,
+    '$s = \\Drupal::entityTypeManager()->getStorage("bb_inbox_message");',
+    '$ids = $s->getQuery()->accessCheck(FALSE)->condition("ticket_id", $t->id())->sort("id", "DESC")->range(0, 1)->execute();',
+    'if (!$ids) { print "NO_MESSAGE"; return; }',
+    '$m = $s->load(reset($ids));',
+    code,
     '$v = $m->validate(); if (count($v)) { print "INVALID " . $v[0]->getMessage(); return; }',
     '$m->save(); print "OK";',
   ].join(' '));
-  if (!out.endsWith('OK')) throw new Error(`The runner could not answer links.login: "${out}".`);
+  if (!out.endsWith('OK')) throw new Error(`The runner could not write the link message: "${out}".`);
+}
+
+/** Writes status and answer as the runner would. */
+function answer(page: Page, status: 'running' | 'done' | 'failed', markdown?: string): void {
+  const result = markdown === undefined ? 'NULL' : `["markdown" => json_decode(${jsonLiteral(markdown)})]`;
+  withMessage(page, `$m->setResult("${status}", ${result});`);
+}
+
+/** The ticket page itself, so the link leads somewhere the browser can load. */
+function linkTarget(page: Page, baseURL: string | undefined): string {
+  return (subject(page).target = new URL(`${subject(page).url}?link-opened=1`, baseURL).toString());
 }
 
 After({ tags: '@feature:ticket-link-entry' }, async ({ page }) => {
@@ -102,7 +109,7 @@ After({ tags: '@feature:ticket-link-entry' }, async ({ page }) => {
     '$etm = \\Drupal::entityTypeManager();',
     `$c = current($etm->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "${found.conductor}"]));`,
     'if ($c) { foreach ($etm->getStorage("bb_ticket")->loadByProperties(["conductor_id" => $c->id()]) as $t) { $s = $etm->getStorage("bb_inbox_message"); $s->delete($s->loadByProperties(["ticket_id" => $t->id()])); $t->delete(); } }',
-    `foreach ($etm->getStorage("bb_addon")->loadByProperties(["name" => "links", "version" => "${VERSION}"]) as $a) { $a->delete(); }`,
+    `foreach ($etm->getStorage("bb_addon")->loadByProperties(["name" => "links", "version" => "${found.version}"]) as $a) { $a->delete(); }`,
     'if ($c) { $c->delete(); }',
   ].join(' '));
 });
@@ -121,25 +128,48 @@ When("I open the ticket's login link for {string}", async ({ page }, user: strin
   subject(page).response = await page.goto(entryUrl(page, user));
 });
 
-When(
-  "I open the ticket's login link for {string} and the runner answers",
-  async ({ page, baseURL }, user: string) => {
-    // The ticket page itself, so the redirect lands somewhere the browser can load.
-    const target = new URL(`${subject(page).url}?link-opened=1`, baseURL).toString();
-    subject(page).target = target;
-    // The entry point holds the request until the runner answers.
-    const opened = page.goto(entryUrl(page, user));
-    await expect.poll(() => pendingLogin(page), { timeout: 15_000 }).not.toBe('NONE');
-    answer(pendingLogin(page), `[Log in to the preview](${target})\n_local only — no tunnel runs_`);
-    subject(page).response = await opened;
-  },
-);
-
-Then('I land on the link the runner answered with', async ({ page }) => {
-  await expect(page).toHaveURL(subject(page).target!);
+When("I open the ticket's link {string}", async ({ page }, key: string) => {
+  subject(page).response = await page.goto(`${subject(page).url}/link/${key}`);
 });
 
-Then('the link entry point shows {string}', async ({ page }, text: string) => {
+When('the runner starts on the link', async ({ page }) => {
+  answer(page, 'running');
+});
+
+When('the runner answers with a link', async ({ page, baseURL }) => {
+  answer(page, 'done', `[Log in to the preview](<${linkTarget(page, baseURL)}>)`);
+});
+
+When('the runner answers with a local-only link', async ({ page, baseURL }) => {
+  answer(page, 'done', `[Log in to the preview](<${linkTarget(page, baseURL)}>)\n\n_local only — no tunnel runs_`);
+});
+
+When('the runner fails with {string}', async ({ page }, reason: string) => {
+  answer(page, 'failed', reason);
+});
+
+When('the runner leaves the request unanswered for {int} seconds', async ({ page }, seconds: number) => {
+  withMessage(page, `$m->set("created", time() - ${seconds});`);
+});
+
+When('I choose {string} on the link page', async ({ page }, label: string) => {
+  await page.getByRole('link', { name: label }).click();
+});
+
+Then('I land on the link the runner answered with', async ({ page }) => {
+  await expect(page).toHaveURL(subject(page).target!, { timeout: 15_000 });
+});
+
+Then('the link page is at the step {string}', async ({ page }, step: string) => {
+  const current = page.getByRole('listitem').filter({ hasText: 'In progress' });
+  await expect(current).toContainText(step, { timeout: 10_000 });
+});
+
+Then('the link page is titled {string}', async ({ page }, title: string) => {
+  await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible({ timeout: 10_000 });
+});
+
+Then('the link page shows {string}', async ({ page }, text: string) => {
   await expect(page.getByText(text)).toBeVisible();
 });
 
@@ -148,6 +178,10 @@ Then('the link entry point is denied', async ({ page }) => {
   expect([403, 404]).toContain(subject(page).response?.status());
 });
 
-Then('no link message was sent', async ({ page }) => {
-  expect(pendingLogin(page)).toBe('NONE');
+Then(/^(\d+) link messages? (?:was|were) sent$/, async ({ page }, count: number) => {
+  const sent = php([
+    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}");`,
+    'print \\Drupal::entityTypeManager()->getStorage("bb_inbox_message")->getQuery()->accessCheck(FALSE)->condition("ticket_id", $t->id())->count()->execute();',
+  ].join(' ')).split('\n').pop();
+  expect(Number(sent)).toBe(count);
 });
