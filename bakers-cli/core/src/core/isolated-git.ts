@@ -116,31 +116,32 @@ export function changedProtectedPaths(
 }
 
 /**
- * The newest commit of the host's `origin/<target>` that `commit` newly brings
- * in; `undefined` when it brings none. Only the newest: trusting every merged
- * target commit would let a run restore an older protected version.
+ * The newest commit on the main line of the host's `origin/<target>` that
+ * `commit` newly brings in; `undefined` when it brings none. Only that one: a
+ * branch the target merged, or an older target commit, may hold an older
+ * protected version the run must not restore.
  */
 function mergedTarget(
   record: RunClone,
   scratch: string,
   commit: string,
 ): string | undefined {
-  if (!record.target) return undefined;
+  const origin = record.target && parentOrigin(record, record.target);
+  // The host's remote-tracking ref only: never the run's, never a local branch.
+  if (!origin || !origin.ref.startsWith('refs/remotes/')) return undefined;
+  // Full listings, no `^` exclusion: that walk trusts commit dates, which a run can forge.
+  const history = (...args: string[]) =>
+    git(scratch, 'rev-list', ...args).split('\n');
   try {
-    // The host's remote-tracking ref only: never the run's, never a local branch.
-    const tip = git(
-      record.parentGitDir,
-      `--git-dir=${record.parentGitDir}`,
-      'rev-parse',
-      '--verify',
-      '--quiet',
-      `refs/remotes/origin/${record.target}^{commit}`,
+    const contained = new Set(history(commit));
+    const merged = history('--first-parent', origin.tip).find((sha) =>
+      contained.has(sha),
     );
-    const merged = git(scratch, 'merge-base', commit, tip);
-    const known = git(scratch, 'merge-base', merged, record.expected);
-    return known === merged ? undefined : merged;
+    return merged && !history(record.expected).includes(merged)
+      ? merged
+      : undefined;
   } catch {
-    // No target ref or no common history: the old tip alone counts.
+    // Unreadable history: the old tip alone counts.
     return undefined;
   }
 }

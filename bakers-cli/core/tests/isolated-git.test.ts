@@ -167,6 +167,34 @@ function mergeInRun(
   return run('rev-parse', 'HEAD');
 }
 
+/** A commit beside the target that forks at `from` and is dated after every other one. */
+function sideCommit({ parent }: Fixture, from: string) {
+  git(parent, 'checkout', '-q', '--detach', from);
+  writeFileSync(join(parent, 'side'), 'side');
+  git(parent, 'add', '-A');
+  const date = `${Math.floor(Date.now() / 1000) + 3600} +0000`;
+  execFileSync('git', [...ident, 'commit', '-qm', 'side'], {
+    cwd: parent,
+    env: { ...process.env, GIT_COMMITTER_DATE: date },
+  });
+  return git(parent, 'rev-parse', 'HEAD');
+}
+
+/** The parent's `origin/next` moves on by a merge commit that brings `side`. */
+function mergeIntoTarget({ parent }: Fixture, side: string) {
+  git(parent, 'checkout', '-q', '--detach', 'origin/next');
+  git(parent, ...ident, 'merge', '-q', '--no-ff', '--no-edit', side);
+  git(parent, 'update-ref', 'refs/remotes/origin/next', 'HEAD');
+}
+
+/** The same fixture with a run that starts at `tip` of the parent. */
+function startAt(f: Fixture, tip: string): Fixture {
+  refreshRunTarget(f.record, ['next'], [tip]);
+  git(f.parent, 'update-ref', 'refs/heads/ticket', tip);
+  f.run('reset', '-q', '--hard', tip);
+  return { ...f, record: { ...f.record, expected: tip } };
+}
+
 function expectRejected({ parent, record }: Fixture, tip: string) {
   const refs = git(parent, 'show-ref');
   expect(() => transferIsolatedCommit(record, tip)).toThrow(
@@ -250,6 +278,35 @@ it('rejects an older protected version of the target kept beside a newer merged 
       writeFileSync(join(f.workspace, PROTECTED), 'older'),
     ),
   );
+});
+
+it('rejects an older protected version restored through a side branch the target merged', () => {
+  const f = fixture();
+  const fork = f.record.expected;
+  const started = startAt(f, moveTarget(f, { [PROTECTED]: 'newer' }));
+  const side = sideCommit(f, fork);
+  mergeIntoTarget(f, side);
+  refreshRunTarget(started.record);
+
+  expectRejected(
+    started,
+    mergeInRun(started, side, () =>
+      writeFileSync(join(f.workspace, PROTECTED), 'trusted'),
+    ),
+  );
+});
+
+it("accepts a run's merge of the target after the target merged the branch the ticket is built on", () => {
+  const f = fixture();
+  const built = sideCommit(f, f.record.expected);
+  const started = startAt(f, built);
+  moveTarget(started, { [PROTECTED]: 'newer', file: 'target' });
+  const tip = mergeInRun(started, 'origin/next');
+  mergeIntoTarget(f, built);
+
+  expect(transferIsolatedCommit(started.record, tip)).toBe(tip);
+
+  expect(git(f.parent, 'show', `ticket:${PROTECTED}`)).toBe('newer');
 });
 
 it('returns the start tip and changes nothing when the run made no commit', () => {

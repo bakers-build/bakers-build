@@ -87,9 +87,10 @@ a script in a protected path; otherwise the config fails to load. See
 [the entry-point rule](/provision/add-lifecycle-hooks#protect-host-executed-files). The run installs dependencies
 and builds in its own container, not on the host.
 
-A change to a protected path is made by a maintainer outside an isolated run. A run merges the
-target with `forge_update_branch` on the host; when that changes a protected path, it answers
-`sync: restart`, refuses `forge_push`, and the next run's fresh clone starts at the merge.
+Only a maintainer changes protected paths, outside isolated runs. A run merges the target with
+`forge_update_branch` on the host; when that changes a protected path, it answers `sync: restart`,
+refuses `forge_push`, and the next run starts at the merge. When only ordinary files conflict, the
+run merges `origin/<target>` itself.
 
 ### DDEV tool protection
 

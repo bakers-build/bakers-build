@@ -272,12 +272,13 @@ container; only checked commits come back.
 4. **A controlled return path.** At run end and inside `forge_push` the host copies the run's
    objects without following links, checks them with `git fsck`, requires the commit to descend
    from the tip the run started from, updates the ticket branch with a compare-and-swap and rejects
-   a commit that changes a protected path. A protected path may also equal the newest commit of the
-   host's `origin/<target>` that the run merged, so a run can finish a merge of the target
-   (amended 2026-12-15). Only the newest counts: trusting every merged target commit would let a run
-   restore an older protected version. **Residual:** a merge may keep the branch's previous
-   protected version and so drop the target's change; the PR/MR diff shows it. Submodules are refused. The run's Git config and hooks
-   never execute on the host. There is no separate transfer tool.
+   a commit that changes a protected path. A protected path may also equal the newest commit on
+   the main line (first parents) of the host's `origin/<target>` that the run merged, so a run can
+   finish a merge of the target (amended 2026-12-15). No other target commit counts: an older one, or
+   a branch the target merged, would let a run restore an older protected version.
+   **Residual:** a merge may keep the branch's previous protected version and so drop the target's
+   change; the PR/MR diff shows it. Submodules are refused. The run's Git config and hooks never
+   execute on the host. There is no separate transfer tool.
 5. **`provision_exec(key, args)`** replaces `ddev_exec`: the project configures the command, the
    agent passes only arguments, and they never pass a shell.
 6. **Install and build inside the run.** In this repository the `before_run` hook and the provision
