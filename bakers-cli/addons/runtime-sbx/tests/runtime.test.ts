@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -176,6 +176,17 @@ async function start(
 const sbx = (verb: string) =>
   calls.filter((c) => c.file === 'sbx' && c.args[0] === verb);
 
+const TRIM = 'sync; echo 3 > /proc/sys/vm/drop_caches';
+const trimArgs = (name: string) => [
+  'exec',
+  name,
+  'sh',
+  '-c',
+  `sudo -n sh -c '${TRIM}'`,
+];
+const trims = () =>
+  sbx('exec').filter((c) => c.args.at(-1)?.includes('drop_caches'));
+
 it('creates one sandbox per ticket and reuses it for the next run', async () => {
   const rt = runtime();
   const first = await start(rt, 'run-1');
@@ -191,6 +202,11 @@ it('creates one sandbox per ticket and reuses it for the next run', async () => 
     'none',
     '--name',
     name,
+    // Defaults when none are configured: one ticket never takes half the host.
+    '-m',
+    '8g',
+    '--cpus',
+    '4',
     // The claude kit, cloning the parent checkout.
     'claude',
     parent,
@@ -247,6 +263,17 @@ it('sets nothing up inside the sandbox and allows the configured hosts', async (
   expect(sbx('policy').map((c) => c.args)).toEqual([
     ['policy', 'allow', 'network', '--sandbox', name, 'ftp.drupal.org'],
     ['policy', 'allow', 'network', '--sandbox', name, 'registry.npmjs.org'],
+  ]);
+});
+
+it('passes configured memory and CPUs to sbx create', async () => {
+  await start(runtime({ memory: '16g', cpus: 8 }), 'run-1');
+  const args = sbx('create')[0]?.args as string[];
+  expect(args.slice(args.indexOf('-m'), args.indexOf('claude'))).toEqual([
+    '-m',
+    '16g',
+    '--cpus',
+    '8',
   ]);
 });
 
@@ -358,6 +385,61 @@ it('hands sbx exec the command and each argument as separate words', async () =>
   );
 });
 
+/** Runs a wrapped command through a fake `sbx` that logs each call and exits `commandExit`, or `trimExit` for the trim. */
+function runWrapped(wrapped: string, commandExit: number, trimExit: number) {
+  const bin = join(root, 'fake-bin');
+  const log = join(root, 'sbx.log');
+  mkdirSync(bin, { recursive: true });
+  rmSync(log, { force: true });
+  writeFileSync(
+    join(bin, 'sbx'),
+    `#!/bin/sh\necho "$*" >> '${log}'\ncase "$*" in *drop_caches*) echo trim-noise; exit ${trimExit};; esac\necho provisioned\nexit ${commandExit}\n`,
+    { mode: 0o755 },
+  );
+  const result = spawnSync('sh', ['-c', wrapped, 'sh'], {
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    encoding: 'utf8',
+  });
+  return {
+    ...result,
+    calls: readFileSync(log, 'utf8').trim().split('\n'),
+  };
+}
+
+it('drops the page cache after provision_up only', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  const up = runWrapped(
+    rt.envCommand?.(workspace, 'up', [], 'provision_up') as string,
+    0,
+    0,
+  );
+  expect(up.status).toBe(0);
+  expect(up.stdout).toBe('provisioned\n');
+  expect(up.calls).toHaveLength(2);
+  expect(up.calls[1]).toBe(`exec ${name} sh -c sudo -n sh -c '${TRIM}'`);
+  for (const key of ['provision_exec.phpunit', undefined])
+    expect(
+      runWrapped(rt.envCommand?.(workspace, 'up', [], key) as string, 0, 0)
+        .calls,
+    ).toHaveLength(1);
+});
+
+it("keeps provision_up's exit code and output when the trim fails", async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  const up = runWrapped(
+    rt.envCommand?.(workspace, 'up', [], 'provision_up') as string,
+    3,
+    1,
+  );
+  expect(up.status).toBe(3);
+  expect(up.stdout).toBe('provisioned\n');
+  expect(up.stderr).toBe(`runtime-sbx: page cache trim failed in ${name}\n`);
+});
+
 it('hands the run clone the sandbox remote and lets the sandbox fetch the ticket branch', async () => {
   const rt = runtime();
   await start(rt, 'run-1');
@@ -432,16 +514,20 @@ it('registers the tool server per run through the gateway and keeps the run toke
   // As the conductor calls it: the run's uuid and id, no ticket.
   await rt.cleanup({ uuid: 'run-1', id: 1 });
   // The running gateway keeps a removed server loaded, so it is unloaded first.
-  expect(calls.map((c) => c.args)).toEqual(cleanup(server));
+  expect(calls.map((c) => c.args)).toEqual([
+    ...cleanup(server),
+    trimArgs(name),
+  ]);
   expect(warnings).toHaveLength(0);
 
   // A failing call is logged, and the rest still runs.
   calls = [];
   failCleanup = true;
   await rt.cleanup({ uuid: 'run-2', id: 2 });
-  expect(calls.map((c) => c.args)).toEqual(
-    cleanup(server.replace('run-1', 'run-2')),
-  );
+  expect(calls.map((c) => c.args)).toEqual([
+    ...cleanup(server.replace('run-1', 'run-2')),
+    trimArgs(name),
+  ]);
   expect(warnings).toHaveLength(3);
   expect(JSON.stringify(warnings[0])).toContain('needs --force');
 });
@@ -455,6 +541,44 @@ it('unloads nothing for a run whose tool server was never loaded', async () => {
   await rt.cleanup({ uuid: 'run-1', id: 1 });
   expect(sbx('mcp').map((c) => c.args[1])).toEqual(['rm']);
   expect(warnings).toHaveLength(0);
+});
+
+it('drops the page cache in the ticket sandbox when a run ends', async () => {
+  const rt = runtime();
+  const { prepared } = await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  expect(trims()).toHaveLength(0);
+  await rt.cleanup({ uuid: 'run-1', id: 1 });
+  expect(trims().map((c) => c.args)).toEqual([trimArgs(name)]);
+  expect(existsSync(prepared?.homePath as string)).toBe(false);
+  // A run that never reached this sandbox trims nothing.
+  calls = [];
+  await rt.cleanup({ uuid: 'run-9', id: 9 });
+  expect(trims()).toHaveLength(0);
+});
+
+it('only warns when the trim fails at run end', async () => {
+  const rt = runtime();
+  const { prepared } = await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  failOn = (args) => args.at(-1)?.includes('drop_caches') ?? false;
+  await expect(rt.cleanup({ uuid: 'run-1', id: 1 })).resolves.toBeUndefined();
+  expect(sbx('mcp').map((c) => c.args[1])).toContain('rm');
+  expect(existsSync(prepared?.homePath as string)).toBe(false);
+  expect(warnings).toHaveLength(1);
+  expect(JSON.stringify(warnings[0])).toContain(
+    `page cache trim failed in ${name}`,
+  );
+});
+
+it('trims nothing when trimPageCache is false', async () => {
+  const rt = runtime({ trimPageCache: false });
+  await start(rt, 'run-1');
+  await rt.cleanup({ uuid: 'run-1', id: 1 });
+  expect(trims()).toHaveLength(0);
+  expect(rt.envCommand?.(workspace, 'up', [], 'provision_up')).not.toContain(
+    'drop_caches',
+  );
 });
 
 it('passes the model credential by name into the agent exec only', async () => {
