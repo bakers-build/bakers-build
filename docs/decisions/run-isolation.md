@@ -273,12 +273,17 @@ container; only checked commits come back.
    objects without following links, checks them with `git fsck`, requires the commit to descend
    from the tip the run started from, updates the ticket branch with a compare-and-swap and rejects
    a commit that changes a protected path. So that a run can finish a merge of the target, a
-   protected path may also equal what Git itself makes of merging the target into that tip
-   (amended 2026-12-15). The target here is the newest commit on the main line (first parents) of the
-   host's `origin/<target>` that the run merged. The target's version alone is not enough: the
-   ticket branch may hold a newer one, which the run would undo without a trace in the PR/MR diff.
-   A protected path that conflicts in that merge, or whose merged version carries an ordinary file's
-   edit through a rename, may only keep the tip's version.
+   protected path may also differ from that tip as the merge explains it (amended 2026-12-15). The
+   target here is the newest commit on the main line (first parents) of the host's
+   `origin/<target>` that the run merged. Each path is judged against the merge base:
+   - The ticket branch did not change it: it must equal the target's version.
+   - The ticket branch changed it: it must equal Git's own merge, the target must still have the
+     path, and no protected path may conflict. The target's version alone would undo the branch's
+     change without a trace in the PR/MR diff.
+
+   **Limit:** when one side renamed or moved a protected file the other side changed, even an
+   honest merge is rejected and a maintainer merges, although the `forge_update_branch` message
+   may say that the run can resolve it.
    **Residual:** a merge may keep the branch's previous protected version and so drop the target's
    change; the PR/MR diff shows it. Submodules are refused. The run's Git config and hooks never
    execute on the host. There is no separate transfer tool.

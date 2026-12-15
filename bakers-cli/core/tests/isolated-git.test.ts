@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import {
   refreshRunTarget,
@@ -133,15 +133,24 @@ it('transfers a merge of the target that the run made', () => {
 
 type Fixture = ReturnType<typeof fixture>;
 const PROTECTED = '.bakers/provision.sh';
+const lines = 'a\nb\nc\nd\ne\nf\ng\nh\n';
+
+function writeFiles(dir: string, files: Record<string, string>) {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+}
 
 /** One more commit on the parent's `origin/next`, handed to the run like a fetch. */
 function moveTarget(
   { parent, record }: Fixture,
   files: Record<string, string>,
+  alter: () => void = () => {},
 ) {
   git(parent, 'checkout', '-q', '--detach', 'origin/next');
-  for (const [path, text] of Object.entries(files))
-    writeFileSync(join(parent, path), text);
+  writeFiles(parent, files);
+  alter();
   git(parent, 'add', '-A');
   git(parent, ...ident, 'commit', '-qm', 'target moves');
   git(parent, 'update-ref', 'refs/remotes/origin/next', 'HEAD');
@@ -156,7 +165,15 @@ function mergeInRun(
   alter: () => void = () => {},
 ) {
   try {
-    run(...ident, 'merge', '-q', '--no-ff', '--no-commit', ref);
+    run(
+      ...ident,
+      'merge',
+      '-q',
+      '--no-ff',
+      '--no-commit',
+      '--allow-unrelated-histories',
+      ref,
+    );
   } catch {
     // Stopped at the conflict the run resolves next.
   }
@@ -164,6 +181,10 @@ function mergeInRun(
   alter();
   run('add', '-A');
   run(...ident, 'commit', '-qm', 'merge');
+  // The commit and both parents: a merge that failed outright leaves one parent.
+  expect(
+    run('rev-list', '--parents', '-n', '1', 'HEAD').split(' '),
+  ).toHaveLength(3);
   return run('rev-parse', 'HEAD');
 }
 
@@ -174,8 +195,7 @@ function sideCommit(
   files: Record<string, string> = { side: 'side' },
 ) {
   git(parent, 'checkout', '-q', '--detach', from);
-  for (const [path, text] of Object.entries(files))
-    writeFileSync(join(parent, path), text);
+  writeFiles(parent, files);
   git(parent, 'add', '-A');
   const date = `${Math.floor(Date.now() / 1000) + 3600} +0000`;
   execFileSync('git', [...ident, 'commit', '-qm', 'side'], {
@@ -384,17 +404,96 @@ it("rejects the target's version of a protected path that conflicts with the tic
 
 it('rejects a ticket edit that a rename in the target would carry into a protected path', () => {
   const f = fixture();
-  const lines = 'a\nb\nc\nd\ne\nf\ng\nh\n';
   const fork = moveTarget(f, { tool: lines });
   const own = sideCommit(f, fork, { tool: `${lines}edited\n` });
   const started = startAt(f, own);
-  git(f.parent, 'checkout', '-q', '--detach', 'origin/next');
-  git(f.parent, 'mv', 'tool', '.bakers/tool');
-  git(f.parent, ...ident, 'commit', '-qm', 'protect the tool');
-  git(f.parent, 'update-ref', 'refs/remotes/origin/next', 'HEAD');
-  refreshRunTarget(started.record);
+  moveTarget(started, {}, () => git(f.parent, 'mv', 'tool', '.bakers/tool'));
 
   expectRejected(started, mergeInRun(started, 'origin/next'), '.bakers/tool');
+});
+
+it("accepts the target's version of an ordinary file it moved into a protected path", () => {
+  const f = fixture();
+  const fork = moveTarget(f, { tool: lines });
+  const own = sideCommit(f, fork, { tool: `${lines}edited\n` });
+  const started = startAt(f, own);
+  moveTarget(started, {}, () => git(f.parent, 'mv', 'tool', '.bakers/tool'));
+  const tip = mergeInRun(started, 'origin/next', () =>
+    writeFileSync(join(f.workspace, '.bakers/tool'), lines),
+  );
+
+  expect(transferIsolatedCommit(started.record, tip)).toBe(tip);
+
+  expect(git(f.parent, 'show', 'ticket:.bakers/tool')).toBe(lines.trim());
+});
+
+it('rejects a ticket edit that a rename in the target would carry onto a former protected directory', () => {
+  const f = fixture();
+  const fork = moveTarget(f, { tool: lines, '.bakers/tool/x': 'x' });
+  const own = sideCommit(f, fork, { tool: `${lines}edited\n` });
+  const started = startAt(f, own);
+  moveTarget(started, {}, () => {
+    git(f.parent, 'rm', '-rq', '.bakers/tool');
+    git(f.parent, 'mv', 'tool', '.bakers/tool');
+  });
+  const tip = mergeInRun(started, 'origin/next', () => {
+    for (const path of ['tool', '.bakers/tool'])
+      rmSync(join(f.workspace, path), { recursive: true, force: true });
+    writeFileSync(join(f.workspace, '.bakers/tool'), `${lines}edited\n`);
+  });
+
+  expectRejected(started, tip, '.bakers/tool');
+});
+
+it.each([
+  ['inside the protected path', '.bakers/b'],
+  ['out of the protected path', 'b'],
+])('rejects a merge that drops a protected file of the ticket branch when the target moved its directory %s', (_, to) => {
+  const f = fixture();
+  const fork = moveTarget(f, {
+    '.bakers/a/1': `1\n${lines}`,
+    '.bakers/a/2': `2\n${lines}`,
+  });
+  const started = startAt(f, sideCommit(f, fork, { '.bakers/a/new': 'guard' }));
+  moveTarget(started, {}, () => git(f.parent, 'mv', '.bakers/a', to));
+  const tip = mergeInRun(started, 'origin/next', () => {
+    for (const dir of ['.bakers/a', to])
+      rmSync(join(f.workspace, dir, 'new'), { force: true });
+  });
+
+  expectRejected(started, tip, '.bakers/a/new');
+});
+
+it('rejects a merge that drops a protected change of the ticket branch when the target replaced the file with a directory', () => {
+  const f = fixture();
+  const own = sideCommit(f, f.record.expected, { [PROTECTED]: 'newer' });
+  const started = startAt(f, own);
+  moveTarget(started, {}, () => {
+    rmSync(join(f.parent, PROTECTED));
+    writeFiles(f.parent, { [`${PROTECTED}/part`]: 'part' });
+  });
+  const tip = mergeInRun(started, 'origin/next', () => {
+    // Git keeps the ticket's file beside the directory, as `<path>~<commit>`.
+    rmSync(join(f.workspace, '.bakers'), { recursive: true });
+    writeFiles(f.workspace, { [`${PROTECTED}/part`]: 'part' });
+  });
+
+  expectRejected(started, tip);
+});
+
+it('names the protected path when the target shares no history with the ticket branch', () => {
+  const f = fixture();
+  git(f.parent, 'checkout', '-q', '--orphan', 'unrelated-target');
+  writeFiles(f.parent, { [PROTECTED]: 'newer' });
+  git(f.parent, 'add', '-A');
+  git(f.parent, ...ident, 'commit', '-qm', 'unrelated');
+  git(f.parent, 'update-ref', 'refs/remotes/origin/next', 'HEAD');
+  refreshRunTarget(f.record);
+  const tip = mergeInRun(f, 'origin/next', () =>
+    writeFileSync(join(f.workspace, PROTECTED), 'newer'),
+  );
+
+  expectRejected(f, tip);
 });
 
 it("rejects the target's protected change when the host holds the target only as a local branch", () => {
