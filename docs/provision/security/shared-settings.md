@@ -126,7 +126,7 @@ the parent repository:
 - objects are copied without following links and checked with `git fsck`;
 - the commit must descend from the tip the run started from, and the branch moves only if it still
   has that tip;
-- a protected path matching neither that tip nor the newest merged `origin/<target>` commit is
+- a protected path matching neither that tip nor Git's clean merge of `origin/<target>` is
   rejected;
 - submodules are refused, and the run's Git config and hooks never execute on the host.
 

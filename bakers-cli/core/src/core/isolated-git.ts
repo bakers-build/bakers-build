@@ -146,6 +146,32 @@ function mergedTarget(
   }
 }
 
+/**
+ * Git's own merge of two commits: its tree, and the paths it could not merge,
+ * which that tree holds with conflict markers.
+ */
+function mergeTrees(scratch: string, ours: string, theirs: string) {
+  let out: string;
+  try {
+    out = git(
+      scratch,
+      'merge-tree',
+      '--write-tree',
+      '--name-only',
+      '--no-messages',
+      '-z',
+      ours,
+      theirs,
+    );
+  } catch (err) {
+    const { status, stdout } = err as { status?: number; stdout?: string };
+    if (status !== 1) throw err; // 1 reports conflicts.
+    out = String(stdout);
+  }
+  const [tree = '', ...conflicts] = out.split('\0').filter(Boolean);
+  return { tree, conflicts };
+}
+
 function rejectGitlinks(entries: string): void {
   if (entries.split('\0').some((entry) => entry.startsWith('160000 ')))
     throw new Error('isolated Git: submodules are not supported');
@@ -404,14 +430,22 @@ export function transferIsolatedCommit(
       throw new Error('isolated Git: transfer requires a commit');
     rejectGitlinks(git(scratch, 'ls-tree', '-r', '-z', commit));
     git(scratch, 'merge-base', '--is-ancestor', record.expected, commit);
-    // A protected path must match the tip the run started from or the target it merged.
+    // A protected path must match the tip the run started from, or what Git makes of
+    // merging the target into it: the target's version alone may undo a newer one.
     const changedFrom = (base: string) =>
       protectedDiff((...args) => git(scratch, ...args), record, base, commit);
     let changed = changedFrom(record.expected);
     const target = changed.length > 0 && mergedTarget(record, scratch, commit);
     if (target) {
-      const differs = new Set(changedFrom(target));
-      changed = changed.filter((path) => differs.has(path));
+      const merge = mergeTrees(scratch, record.expected, target);
+      const differs = new Set([...changedFrom(merge.tree), ...merge.conflicts]);
+      // A rename in the target can carry an ordinary edit to a path new to the branch.
+      const own = new Set(changedFrom(target));
+      const isNew = (path: string) =>
+        !git(scratch, 'ls-tree', '--name-only', record.expected, '--', path);
+      changed = changed.filter(
+        (path) => differs.has(path) || (own.has(path) && isNew(path)),
+      );
     }
     if (changed.length > 0)
       throw new Error(

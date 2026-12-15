@@ -168,9 +168,14 @@ function mergeInRun(
 }
 
 /** A commit beside the target that forks at `from` and is dated after every other one. */
-function sideCommit({ parent }: Fixture, from: string) {
+function sideCommit(
+  { parent }: Fixture,
+  from: string,
+  files: Record<string, string> = { side: 'side' },
+) {
   git(parent, 'checkout', '-q', '--detach', from);
-  writeFileSync(join(parent, 'side'), 'side');
+  for (const [path, text] of Object.entries(files))
+    writeFileSync(join(parent, path), text);
   git(parent, 'add', '-A');
   const date = `${Math.floor(Date.now() / 1000) + 3600} +0000`;
   execFileSync('git', [...ident, 'commit', '-qm', 'side'], {
@@ -195,10 +200,14 @@ function startAt(f: Fixture, tip: string): Fixture {
   return { ...f, record: { ...f.record, expected: tip } };
 }
 
-function expectRejected({ parent, record }: Fixture, tip: string) {
+function expectRejected(
+  { parent, record }: Fixture,
+  tip: string,
+  path = PROTECTED,
+) {
   const refs = git(parent, 'show-ref');
   expect(() => transferIsolatedCommit(record, tip)).toThrow(
-    /protected path.*\.bakers\/provision\.sh/,
+    `changes a protected path: ${path}`,
   );
   expect(git(parent, 'show-ref')).toBe(refs);
 }
@@ -307,6 +316,95 @@ it("accepts a run's merge of the target after the target merged the branch the t
   expect(transferIsolatedCommit(started.record, tip)).toBe(tip);
 
   expect(git(f.parent, 'show', `ticket:${PROTECTED}`)).toBe('newer');
+});
+
+/** The run merges `ref` and writes the version the branches forked from back. */
+const mergeAndUndo = (f: Fixture, ref: string) =>
+  mergeInRun(f, ref, () =>
+    writeFileSync(join(f.workspace, PROTECTED), 'trusted'),
+  );
+
+it("rejects a merge that undoes the ticket branch's own protected version", () => {
+  const f = fixture();
+  const own = sideCommit(f, f.record.expected, { [PROTECTED]: 'newer' });
+  const started = startAt(f, own);
+
+  expectRejected(started, mergeAndUndo(started, 'origin/next'));
+});
+
+it('rejects a merge that undoes a protected version the target merges later', () => {
+  const f = fixture();
+  const built = sideCommit(f, f.record.expected, { [PROTECTED]: 'newer' });
+  const started = startAt(f, built);
+  const tip = mergeAndUndo(started, 'origin/next');
+  mergeIntoTarget(f, built);
+
+  expectRejected(started, tip);
+});
+
+it('rejects a merge that undoes a protected version after the target moved onto a side branch', () => {
+  const f = fixture();
+  const side = sideCommit(f, f.record.expected);
+  const started = startAt(f, moveTarget(f, { [PROTECTED]: 'newer' }));
+  git(f.parent, 'checkout', '-q', '--detach', side);
+  git(f.parent, ...ident, 'merge', '-q', '--no-edit', 'origin/next');
+  git(f.parent, 'update-ref', 'refs/remotes/origin/next', 'HEAD');
+  refreshRunTarget(started.record);
+
+  expectRejected(started, mergeAndUndo(started, side));
+});
+
+it('accepts a protected file that both sides changed and Git merged cleanly', () => {
+  const f = fixture();
+  const text = (first: string, last: string) =>
+    `${first}\n1\n2\n3\n4\n5\n${last}\n`;
+  const fork = moveTarget(f, { [PROTECTED]: text('a', 'z') });
+  const own = sideCommit(f, fork, { [PROTECTED]: text('A', 'z'), file: 'own' });
+  const started = startAt(f, own);
+  moveTarget(started, { [PROTECTED]: text('a', 'Z'), file: 'target' });
+  const tip = mergeInRun(started, 'origin/next');
+
+  expect(transferIsolatedCommit(started.record, tip)).toBe(tip);
+
+  expect(git(f.parent, 'show', `ticket:${PROTECTED}`)).toBe(
+    text('A', 'Z').trim(),
+  );
+});
+
+it("rejects the target's version of a protected path that conflicts with the ticket branch", () => {
+  const f = fixture();
+  git(f.parent, 'checkout', '-q', '--detach', f.record.expected);
+  git(f.parent, 'rm', '-q', PROTECTED);
+  git(f.parent, ...ident, 'commit', '-qm', 'drop the script');
+  const started = startAt(f, git(f.parent, 'rev-parse', 'HEAD'));
+  moveTarget(started, { [PROTECTED]: 'newer' });
+
+  expectRejected(started, mergeInRun(started, 'origin/next'));
+});
+
+it('rejects a ticket edit that a rename in the target would carry into a protected path', () => {
+  const f = fixture();
+  const lines = 'a\nb\nc\nd\ne\nf\ng\nh\n';
+  const fork = moveTarget(f, { tool: lines });
+  const own = sideCommit(f, fork, { tool: `${lines}edited\n` });
+  const started = startAt(f, own);
+  git(f.parent, 'checkout', '-q', '--detach', 'origin/next');
+  git(f.parent, 'mv', 'tool', '.bakers/tool');
+  git(f.parent, ...ident, 'commit', '-qm', 'protect the tool');
+  git(f.parent, 'update-ref', 'refs/remotes/origin/next', 'HEAD');
+  refreshRunTarget(started.record);
+
+  expectRejected(started, mergeInRun(started, 'origin/next'), '.bakers/tool');
+});
+
+it("rejects the target's protected change when the host holds the target only as a local branch", () => {
+  const f = fixture();
+  moveTarget(f, { [PROTECTED]: 'newer' });
+  const tip = mergeInRun(f, 'origin/next');
+  git(f.parent, 'update-ref', 'refs/heads/next', 'refs/remotes/origin/next');
+  git(f.parent, 'update-ref', '-d', 'refs/remotes/origin/next');
+
+  expectRejected(f, tip);
 });
 
 it('returns the start tip and changes nothing when the run made no commit', () => {

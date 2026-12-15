@@ -272,10 +272,13 @@ container; only checked commits come back.
 4. **A controlled return path.** At run end and inside `forge_push` the host copies the run's
    objects without following links, checks them with `git fsck`, requires the commit to descend
    from the tip the run started from, updates the ticket branch with a compare-and-swap and rejects
-   a commit that changes a protected path. A protected path may also equal the newest commit on
-   the main line (first parents) of the host's `origin/<target>` that the run merged, so a run can
-   finish a merge of the target (amended 2026-12-15). No other target commit counts: an older one, or
-   a branch the target merged, would let a run restore an older protected version.
+   a commit that changes a protected path. So that a run can finish a merge of the target, a
+   protected path may also equal what Git itself makes of merging the target into that tip
+   (amended 2026-12-15). The target here is the newest commit on the main line (first parents) of the
+   host's `origin/<target>` that the run merged. The target's version alone is not enough: the
+   ticket branch may hold a newer one, which the run would undo without a trace in the PR/MR diff.
+   A protected path that conflicts in that merge, or whose merged version carries an ordinary file's
+   edit through a rename, may only keep the tip's version.
    **Residual:** a merge may keep the branch's previous protected version and so drop the target's
    change; the PR/MR diff shows it. Submodules are refused. The run's Git config and hooks never
    execute on the host. There is no separate transfer tool.
