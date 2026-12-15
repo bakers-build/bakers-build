@@ -65,13 +65,24 @@ function normalizeProtectedPaths(paths: readonly string[]): string[] {
   ];
 }
 
-/** Protected paths `to` changes against `from`, NUL-separated; empty when none. */
+/** Those of `paths` that are, or lie below, a protected path of the run. */
+export function protectedAmong(
+  record: RunClone,
+  paths: readonly string[],
+): string[] {
+  const roots = normalizeProtectedPaths(record.protectedPaths ?? []);
+  return paths.filter((path) =>
+    roots.some((root) => path === root || path.startsWith(`${root}/`)),
+  );
+}
+
+/** Protected paths whose content, mode or presence differs between two commits. */
 function protectedDiff(
   run: (...args: string[]) => string,
   record: RunClone,
   from: string,
   to: string,
-): string {
+): string[] {
   return run(
     'diff-tree',
     '-r',
@@ -84,7 +95,9 @@ function protectedDiff(
     ...normalizeProtectedPaths(record.protectedPaths ?? []).map(
       (path) => `:(literal)${path}`,
     ),
-  );
+  )
+    .split('\0')
+    .filter(Boolean);
 }
 
 /** Protected paths `to` changes against `from`, both commits of the parent. */
@@ -99,9 +112,37 @@ export function changedProtectedPaths(
     record,
     from,
     to,
-  )
-    .split('\0')
-    .filter(Boolean);
+  );
+}
+
+/**
+ * The newest commit of the host's `origin/<target>` that `commit` newly brings
+ * in; `undefined` when it brings none. Only the newest: trusting every merged
+ * target commit would let a run restore an older protected version.
+ */
+function mergedTarget(
+  record: RunClone,
+  scratch: string,
+  commit: string,
+): string | undefined {
+  if (!record.target) return undefined;
+  try {
+    // The host's remote-tracking ref only: never the run's, never a local branch.
+    const tip = git(
+      record.parentGitDir,
+      `--git-dir=${record.parentGitDir}`,
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      `refs/remotes/origin/${record.target}^{commit}`,
+    );
+    const merged = git(scratch, 'merge-base', commit, tip);
+    const known = git(scratch, 'merge-base', merged, record.expected);
+    return known === merged ? undefined : merged;
+  } catch {
+    // No target ref or no common history: the old tip alone counts.
+    return undefined;
+  }
 }
 
 function rejectGitlinks(entries: string): void {
@@ -362,17 +403,18 @@ export function transferIsolatedCommit(
       throw new Error('isolated Git: transfer requires a commit');
     rejectGitlinks(git(scratch, 'ls-tree', '-r', '-z', commit));
     git(scratch, 'merge-base', '--is-ancestor', record.expected, commit);
-    // Against the tip the run started from, so a merge of the target passes.
-    if (
-      protectedDiff(
-        (...args) => git(scratch, ...args),
-        record,
-        record.expected,
-        commit,
-      )
-    )
+    // A protected path must match the tip the run started from or the target it merged.
+    const changedFrom = (base: string) =>
+      protectedDiff((...args) => git(scratch, ...args), record, base, commit);
+    let changed = changedFrom(record.expected);
+    const target = changed.length > 0 && mergedTarget(record, scratch, commit);
+    if (target) {
+      const differs = new Set(changedFrom(target));
+      changed = changed.filter((path) => differs.has(path));
+    }
+    if (changed.length > 0)
       throw new Error(
-        `isolated Git: commit ${commit} changes a protected path`,
+        `isolated Git: commit ${commit} changes a protected path: ${changed.join(', ')}`,
       );
     // Only scratch's clean config is read; the run's hooks/config never reach host Git.
     parent(

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -128,6 +129,127 @@ it('transfers a merge of the target that the run made', () => {
 
   expect(git(parent, 'rev-parse', 'ticket')).toBe(tip);
   expect(git(parent, 'show', 'ticket:target-only')).toBe('target');
+});
+
+type Fixture = ReturnType<typeof fixture>;
+const PROTECTED = '.bakers/provision.sh';
+
+/** One more commit on the parent's `origin/next`, handed to the run like a fetch. */
+function moveTarget(
+  { parent, record }: Fixture,
+  files: Record<string, string>,
+) {
+  git(parent, 'checkout', '-q', '--detach', 'origin/next');
+  for (const [path, text] of Object.entries(files))
+    writeFileSync(join(parent, path), text);
+  git(parent, 'add', '-A');
+  git(parent, ...ident, 'commit', '-qm', 'target moves');
+  git(parent, 'update-ref', 'refs/remotes/origin/next', 'HEAD');
+  refreshRunTarget(record);
+  return git(parent, 'rev-parse', 'HEAD');
+}
+
+/** The run merges `ref`, resolves `file` and may change more inside the merge commit. */
+function mergeInRun(
+  { workspace, run }: Fixture,
+  ref: string,
+  alter: () => void = () => {},
+) {
+  try {
+    run(...ident, 'merge', '-q', '--no-ff', '--no-commit', ref);
+  } catch {
+    // Stopped at the conflict the run resolves next.
+  }
+  writeFileSync(join(workspace, 'file'), 'resolved');
+  alter();
+  run('add', '-A');
+  run(...ident, 'commit', '-qm', 'merge');
+  return run('rev-parse', 'HEAD');
+}
+
+function expectRejected({ parent, record }: Fixture, tip: string) {
+  const refs = git(parent, 'show-ref');
+  expect(() => transferIsolatedCommit(record, tip)).toThrow(
+    /protected path.*\.bakers\/provision\.sh/,
+  );
+  expect(git(parent, 'show-ref')).toBe(refs);
+}
+
+it("accepts a run's merge that brings the target's protected change and resolves an ordinary conflict", () => {
+  const f = fixture();
+  f.commit();
+  moveTarget(f, { [PROTECTED]: 'newer', file: 'target' });
+  const tip = mergeInRun(f, 'origin/next');
+
+  expect(transferIsolatedCommit(f.record, tip)).toBe(tip);
+
+  expect(git(f.parent, 'rev-parse', 'ticket')).toBe(tip);
+  expect(git(f.parent, 'show', `ticket:${PROTECTED}`)).toBe('newer');
+  expect(git(f.parent, 'show', 'ticket:file')).toBe('resolved');
+});
+
+it.each([
+  ['content', (path: string) => writeFileSync(path, 'evil')],
+  ['mode', (path: string) => chmodSync(path, 0o755)],
+  ['presence', (path: string) => rmSync(path)],
+])('rejects a merge commit that itself changes the %s of a protected path', (_, alter) => {
+  const f = fixture();
+  f.commit();
+  moveTarget(f, { [PROTECTED]: 'newer', file: 'target' });
+
+  expectRejected(
+    f,
+    mergeInRun(f, 'origin/next', () => alter(join(f.workspace, PROTECTED))),
+  );
+});
+
+it('rejects an agent edit of a protected path beside a merge of the target', () => {
+  const f = fixture();
+  f.commit(PROTECTED);
+  moveTarget(f, { file: 'target' });
+
+  expectRejected(f, mergeInRun(f, 'origin/next'));
+});
+
+it("rejects protected changes of a merge parent the host's target does not contain", () => {
+  const f = fixture();
+  f.run('checkout', '-q', '-b', 'foreign');
+  const foreign = f.commit(PROTECTED);
+  f.run('checkout', '-q', 'ticket');
+  // The run's own origin/next is no evidence.
+  f.run('update-ref', 'refs/remotes/origin/next', foreign);
+
+  expectRejected(f, mergeInRun(f, 'origin/next'));
+});
+
+it('rejects a plain commit that sets a protected path back to the version the branches forked from', () => {
+  const f = fixture();
+  const tip = f.commit(PROTECTED);
+  // A maintainer's change on the ticket branch, which the run starts from.
+  git(f.parent, 'fetch', '-q', f.record.gitDir, tip);
+  git(f.parent, 'update-ref', 'refs/heads/ticket', tip);
+  writeFileSync(join(f.workspace, PROTECTED), 'trusted');
+  f.run('add', '-A');
+  f.run(...ident, 'commit', '-qm', 'undo');
+
+  expectRejected(
+    { ...f, record: { ...f.record, expected: tip } },
+    f.run('rev-parse', 'HEAD'),
+  );
+});
+
+it('rejects an older protected version of the target kept beside a newer merged one', () => {
+  const f = fixture();
+  const older = moveTarget(f, { [PROTECTED]: 'older' });
+  moveTarget(f, { [PROTECTED]: 'newest' });
+  mergeInRun(f, older);
+
+  expectRejected(
+    f,
+    mergeInRun(f, 'origin/next', () =>
+      writeFileSync(join(f.workspace, PROTECTED), 'older'),
+    ),
+  );
 });
 
 it('returns the start tip and changes nothing when the run made no commit', () => {

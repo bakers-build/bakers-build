@@ -300,7 +300,8 @@ export interface BranchUpdate {
  * checkout: merge-tree and commit-tree in the scratch, so no partial merge,
  * hook, driver or repository config can run, then compare-and-swap the branch.
  * Refuses a branch moved past `expected`, uncommitted work in `workspace`
- * against `clean`, a remote branch the local one lacks, and conflicts (naming their paths). Pushes nothing.
+ * against `clean`, a remote branch the local one lacks, and conflicts (naming their
+ * paths, then the caller's `onConflict` advice). Pushes nothing.
  */
 export async function updateBranch(
   worktree: string,
@@ -311,9 +312,10 @@ export async function updateBranch(
     /** The tip the caller last saw; a branch moved past it is refused. */
     expected?: string;
     workspace?: { path: string; clean: string };
+    onConflict: (paths: string[]) => string;
   },
 ): Promise<BranchUpdate> {
-  const { branch, target, expected, workspace } = opts;
+  const { branch, target, expected, workspace, onConflict } = opts;
   return withScratch(worktree, auth, async ({ common, env, home, remote }) => {
     const previous = await readRef(common, env, `refs/heads/${branch}`);
     if (!previous) throw new Error(`no local branch '${branch}' to update`);
@@ -366,22 +368,25 @@ export async function updateBranch(
       return { previous, target: merged, resulting: previous, noop: true };
     let tree: string;
     try {
-      tree = await remote([
+      // NUL-separated, so a path arrives unquoted.
+      const out = await remote([
         'merge-tree',
         '--write-tree',
         '--name-only',
         '--no-messages',
+        '-z',
         previous,
         merged,
       ]);
+      [tree = ''] = out.split('\0');
     } catch (err) {
       const { code, stdout } = err as { code?: unknown; stdout?: string };
       if (code !== 1) throw err;
-      const paths = [...new Set(String(stdout).split('\n').slice(1))].filter(
+      const paths = [...new Set(String(stdout).split('\0').slice(1))].filter(
         Boolean,
       );
       throw new Error(
-        `merging '${target}' into '${branch}' conflicts in ${paths.join(', ')}; nothing changed. The run cannot resolve this: stop and report it to the developers. A developer with write access merges origin/${target} into '${branch}' outside the run, resolves those paths and pushes; the next run starts there`,
+        `merging '${target}' into '${branch}' conflicts in ${paths.join(', ')}; nothing changed. ${onConflict(paths)}`,
       );
     }
     const resulting = await remote(

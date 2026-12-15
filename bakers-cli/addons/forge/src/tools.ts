@@ -11,6 +11,7 @@ import {
   changedProtectedPaths,
   homeBbDir,
   loadRunClone,
+  protectedAmong,
   type RunClone,
   refreshRunTarget,
   runCloneTip,
@@ -343,10 +344,12 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const auth = await b.gitAuth();
       const fork = await forkOf(req, b);
       const tip = runCloneTip(loaded);
+      // Recorded, so a later transfer accepts the run's own merge of this target.
+      const current = { ...loaded, target };
       // Run commits first, so the merge keeps them; a run behind its branch keeps its tip.
       const clone = {
-        ...loaded,
-        expected: transferIsolatedCommit(loaded, tip),
+        ...current,
+        expected: transferIsolatedCommit(current, tip),
       };
       saveRunClone(clone);
       await fetchAll(clone.parentGitDir, b, fork, run, [
@@ -362,6 +365,12 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         ...(clone.hostWorkspace === false
           ? {}
           : { workspace: { path: clone.workspace, clean: tip } }),
+        onConflict: (paths) => {
+          const locked = protectedAmong(clone, paths);
+          return locked.length > 0
+            ? `The run cannot resolve the protected ${locked.join(', ')}: stop and report it to the developers. A developer with write access merges origin/${target} into '${run.branchName}' outside the run, resolves the conflicts and pushes; the next run starts there`
+            : `The run can resolve this: run git merge origin/${target}, resolve only these paths, leave protected paths as merged, commit, validate and forge_push. If Git cannot write a read-only path, stop and report it to the developers`;
+        },
       }).catch((err: unknown) => {
         if (!fork || !/pushed elsewhere/.test(errorText(err))) throw err;
         throw new Error(`${errorText(err)}. ${adoptHint(run, fork)}`);

@@ -272,7 +272,11 @@ container; only checked commits come back.
 4. **A controlled return path.** At run end and inside `forge_push` the host copies the run's
    objects without following links, checks them with `git fsck`, requires the commit to descend
    from the tip the run started from, updates the ticket branch with a compare-and-swap and rejects
-   a commit that changes a protected path. Submodules are refused. The run's Git config and hooks
+   a commit that changes a protected path. A protected path may also equal the newest commit of the
+   host's `origin/<target>` that the run merged, so a run can finish a merge of the target
+   (amended 2026-12-15). Only the newest counts: trusting every merged target commit would let a run
+   restore an older protected version. **Residual:** a merge may keep the branch's previous
+   protected version and so drop the target's change; the PR/MR diff shows it. Submodules are refused. The run's Git config and hooks
    never execute on the host. There is no separate transfer tool.
 5. **`provision_exec(key, args)`** replaces `ddev_exec`: the project configures the command, the
    agent passes only arguments, and they never pass a shell.
@@ -280,8 +284,9 @@ container; only checked commits come back.
    profiles skip the host install, and the docs preview is built in the DDEV web container while
    the host serves only the built files.
 
-A change to a protected path, including a target-branch merge that brings one, is made by a
-maintainer outside the run. `runtime-host` is unchanged: linked worktrees, host install, no clone,
+A change to a protected path is made by a maintainer outside the run. A target-branch merge brings
+one in through `forge_update_branch`, or through the run's own merge when ordinary paths conflict;
+a conflict in a protected path, or a read-only mount Git cannot write, still needs a maintainer. `runtime-host` is unchanged: linked worktrees, host install, no clone,
 no read-only mounts, no entry-point check.
 
 ### Rejected alternatives
