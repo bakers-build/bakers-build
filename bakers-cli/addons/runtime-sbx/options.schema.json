@@ -77,6 +77,9 @@
       },
       "description": "Secrets handed to every sandbox only as sbx proxy placeholders, per variable name: the agent, command tools and DDEV's web container see bakers-sbx-NAME, and the sbx proxy on the host replaces it with the value in request headers to the listed hosts. Global on the machine (sbx secret set-custom)."
     },
+    "prompt": {
+      "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/prompt"
+    },
     "shared": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/shared"
     }

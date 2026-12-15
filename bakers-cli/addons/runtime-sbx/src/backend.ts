@@ -25,6 +25,7 @@ import {
 import {
   DDEV_PROXY_SCRIPT,
   DDEV_ROUTER_BIND_SCRIPT,
+  DDEV_WEB_BIND_SCRIPT,
   ddevProxyArgs,
 } from './ddev-proxy.js';
 import { placeholderOf, syncSecrets } from './secrets.js';
@@ -44,6 +45,8 @@ export interface SbxOptions {
   kitArgs?: Record<string, string>;
   /** Run clones borrow the parent's objects (`git clone --shared`). */
   shared?: boolean;
+  /** Appended to every run's prompt on this runtime (runtime slot key). */
+  prompt?: string;
   /** Per sandbox variable name: the real value and the hosts the sbx proxy puts it in headers for. */
   secrets?: Record<string, { value: string; hosts: string[] }>;
 }
@@ -449,6 +452,21 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
             { sandbox: name, err: String(err) },
             `runtime-sbx: could not bind the DDEV router to all interfaces in sandbox ${name}; its tunnel links will not answer`,
           ),
+      );
+      // A direct tunnel origin to DDEV web :80 keeps the public Host; without it links go through the router.
+      await sbx([
+        'exec',
+        name,
+        'sh',
+        '-c',
+        DDEV_WEB_BIND_SCRIPT,
+        'sh',
+        launch.workspacePath,
+      ]).catch((err: unknown) =>
+        deps.logger.warn(
+          { sandbox: name, err: String(err) },
+          `runtime-sbx: could not bind the DDEV web container to all interfaces in sandbox ${name}; its tunnel links keep the DDEV host`,
+        ),
       );
       // Only with secrets: forcing the proxy on DDEV could break hosts that work by direct egress.
       if (secretNames.length)

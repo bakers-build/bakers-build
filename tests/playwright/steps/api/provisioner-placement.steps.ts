@@ -1,6 +1,6 @@
 // A provisioner service account places projects in a team a person made, once
-// one of its bots is in that team, and connects a webhook to a group it
-// created. The world (a person-led workspace with a
+// one of its bots is in that team, and connects a webhook to any group of its
+// workspace. The world (a person-led workspace with a
 // provisioner key, and a second workspace) is built through drush and removed
 // after each scenario; the provisioner itself acts only over /mcp and JSON:API.
 import { randomUUID } from 'node:crypto';
@@ -241,4 +241,41 @@ Then('the bot lists the new and the existing project', async ({ request, baseURL
 Then('no project of that name exists', () => {
   const name = `Foreign ${requireWorld().suffix}`;
   expect(php(`print count(\\Drupal::entityTypeManager()->getStorage("bb_project")->loadByProperties(["name" => "${name}"]));`)).toBe('0');
+});
+
+When("the provisioner creates the webhook {string} for the person's group", async ({ request, baseURL }, name: string) => {
+  const w = requireWorld();
+  w.response = await asKey(request, baseURL, w.provisioner, 'POST', '/jsonapi/bb_webhook/bb_webhook', webhookDocument(name, w.workspace, w.group));
+});
+
+Given("a lead made the webhook {string} for another workspace's group", ({}, name: string) => {
+  const w = requireWorld();
+  php(
+    `$g = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_group", "${w.otherGroup}"); $ow = $g->get("workspace_id")->entity;` +
+      ` \\Drupal::entityTypeManager()->getStorage("bb_webhook")->create(["name" => "${name}", "url" => "https://hooks.example.com/${name}", "workspace_id" => $ow->id(), "group_id" => $g->id(), "owner_user_id" => $ow->get("owner_user_id")->target_id])->save();`,
+  );
+});
+
+Then("the provisioner lists no webhook of another workspace's group", async ({ request, baseURL }) => {
+  const w = requireWorld();
+  const response = await asKey(request, baseURL, w.provisioner, 'GET', '/jsonapi/bb_webhook/bb_webhook');
+  expect(response.status(), await response.text()).toBe(200);
+  const groups = (await response.json()).data.map((row: { relationships: { group_id: { data?: { id: string } } } }) => row.relationships.group_id.data?.id);
+  expect(groups).not.toContain(w.otherGroup);
+});
+
+When("a ticket is filed in the person's group", () => {
+  php(
+    `$etm = \\Drupal::entityTypeManager(); $g = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_group", "${requireWorld().group}");` +
+      ` $p = current($etm->getStorage("bb_project")->loadByProperties(["group_id" => $g->id()]));` +
+      ` $etm->getStorage("bb_ticket")->create(["title" => "Webhook trigger", "workflow" => "bb_work", "project_id" => $p->id(), "owner_user_id" => $g->get("owner_user_id")->target_id])->save();`,
+  );
+});
+
+Then('a delivery to the webhook {string} is queued', ({}, name: string) => {
+  const queued = php(
+    `$id = (int) current(\\Drupal::entityTypeManager()->getStorage("bb_webhook")->loadByProperties(["name" => "${name}"]))->id();` +
+      ' $n = 0; foreach (\\Drupal::database()->select("queue", "q")->fields("q", ["data"])->condition("name", "bb_webhook_delivery")->execute()->fetchCol() as $data) { $n += (int) (unserialize($data)["webhook"] === $id); } print $n;',
+  );
+  expect(Number(queued)).toBeGreaterThan(0);
 });

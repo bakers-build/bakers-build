@@ -101,7 +101,10 @@ export interface Ticket {
    * Omitted when the ticket (and its ancestors) set none. Values may be secret.
    */
   effectiveEnvVars?: string;
+  /** The origin issue's URL (an imported ticket), never the ticket's own. */
   issueUrl?: string;
+  /** The ticket's own absolute canonical URL, as the server serves it. */
+  url?: string;
   /** BB-495: the ticket's project, so a dispatched agent can name it on its own calls. */
   projectId?: string;
   projectName?: string;

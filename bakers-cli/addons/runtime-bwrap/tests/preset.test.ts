@@ -12,6 +12,8 @@ it('contributes an isolating runtime only at machine scope', () => {
     kind: 'runtime',
     id: 'bwrap',
     isolates: true,
+    boundary: 'container',
+    environment: 'host',
   });
 });
 
@@ -29,11 +31,14 @@ it('hands the shared clone option to the workspace only when set', async () => {
   expect(runtimes!([], { shared: true })[0]?.shared).toBe(true);
   expect(runtimes!([], { shared: false })[0]?.shared).toBe(false);
   expect(runtimes!([], {})[0]?.shared).toBeUndefined();
+  expect(runtimes!([], { prompt: 'Sandbox.' })[0]?.prompt).toBe('Sandbox.');
+  expect(runtimes!([], {})[0]?.prompt).toBeUndefined();
   const { readFileSync } = await import('node:fs');
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
   );
   expect(Object.keys(schema.properties).sort()).toEqual([
+    'prompt',
     'readPaths',
     'shared',
   ]);

@@ -12,13 +12,15 @@ export interface ExposePortContext {
   /** The discovered target, e.g. `https://127.0.0.1:443`. */
   service: string;
   hostHeader?: string;
+  /** The service container's own origin (`http://<container IP>:80`); at unexpose, the exposed one. */
+  direct?: string;
   signal: AbortSignal;
 }
 
-/** A host-reachable target for the service; undefined keeps the discovered one. */
+/** A host-reachable target for the service, and optionally for its container origin (dialed without a Host rewrite); undefined keeps the discovered one. */
 export type ExposePort = (
   ctx: ExposePortContext,
-) => Promise<{ service: string } | undefined>;
+) => Promise<{ service: string; direct?: string } | undefined>;
 
 export type UnexposePort = (
   ctx: Omit<ExposePortContext, 'hostHeader'>,

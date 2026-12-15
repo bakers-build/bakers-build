@@ -303,11 +303,41 @@ describe('runtime slot — launch wrapping', () => {
     const host = setup(hostRuntime, false, {}, 'workflow');
     host.config.prompt = 'Project instructions.';
     await host.run();
-    expect(host.seen.prompt).toBe('Project instructions.');
+    expect(host.seen.prompt).toBe(
+      'Project instructions.\n\nNot isolated: install nothing and touch no file outside the worktree.',
+    );
 
     const empty = setup(runtime);
     await empty.run();
     expect(empty.seen.prompt).toBe('');
+  });
+
+  it("appends the run's runtime text after the instructions, and none when the runtime has none", async () => {
+    const own = setup(
+      {
+        ...recordingRuntime([], { wraps: [], cleanups: [] }),
+        prompt: 'Sandbox: install freely.',
+      },
+      false,
+      {},
+      'workflow',
+    );
+    own.config.prompt = 'Project instructions.';
+    await own.run();
+    expect(own.seen.prompt).toMatch(
+      /^Project instructions\.\n\nSandbox: install freely\.\n\nRuntime context: /,
+    );
+
+    const { hostRuntime } = await import('../../src/plugins/runtime.js');
+    const silenced = setup(
+      { ...hostRuntime, prompt: '' },
+      false,
+      {},
+      'workflow',
+    );
+    silenced.config.prompt = 'Project instructions.';
+    await silenced.run();
+    expect(silenced.seen.prompt).toBe('Project instructions.');
   });
 
   it("tells the next run in a clone about the previous run's stashed changes, and only then", async () => {
@@ -607,6 +637,29 @@ describe('runtime slot — launch wrapping', () => {
     expect(
       (host.executor.started[0] as SpawnRunInput).env.BAKERS_RUNTIME_ISOLATES,
     ).toBe('0');
+  });
+
+  it("tells hooks and the run the runtime's boundary and where the environment runs", async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup({
+      ...recordingRuntime([], rec),
+      boundary: 'microvm',
+      environment: 'run',
+    });
+    await s.run();
+    const sbxLike = {
+      BAKERS_RUNTIME_BOUNDARY: 'microvm',
+      BAKERS_RUNTIME_ENVIRONMENT: 'run',
+    };
+    expect(s.executor.hookEnv.before_run).toMatchObject(sbxLike);
+    expect(rec.wraps[0]?.env).toMatchObject(sbxLike);
+    const { hostRuntime } = await import('../../src/plugins/runtime.js');
+    const host = setup(hostRuntime);
+    await host.run();
+    expect((host.executor.started[0] as SpawnRunInput).env).toMatchObject({
+      BAKERS_RUNTIME_BOUNDARY: 'none',
+      BAKERS_RUNTIME_ENVIRONMENT: 'host',
+    });
   });
 
   it('keeps protected filesystem mounts out of a host launch', async () => {

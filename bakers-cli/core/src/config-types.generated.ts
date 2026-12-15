@@ -139,6 +139,8 @@ export interface ProjectConfig {
     image?: string;
     /** Run clones borrow the parent repository's objects (git clone --shared) instead of copying them, for every workspace addon. Faster and smaller, but never prune or repack the parent with -d while a run is open. */
     shared?: boolean;
+    /** Appended to every run's prompt on this runtime: what a run may or may not do there, e.g. whether it may install software. Default: the runtime's own text; the host's is "Not isolated: install nothing and touch no file outside the worktree.", the isolating runtimes have none. An empty string adds nothing. */
+    prompt?: string;
     /** Machine runtime aliases this project may use; absent allows all. */
     enabled?: Array<string>;
     /** Runtime alias for tickets no label or machine route places. */
@@ -247,8 +249,10 @@ export interface MachineConfig {
     image?: string;
     /** Run clones borrow the parent repository's objects (git clone --shared) instead of copying them, for every workspace addon. Faster and smaller, but never prune or repack the parent with -d while a run is open. */
     shared?: boolean;
+    /** Appended to every run's prompt on this runtime: what a run may or may not do there, e.g. whether it may install software. Default: the runtime's own text; the host's is "Not isolated: install nothing and touch no file outside the worktree.", the isolating runtimes have none. An empty string adds nothing. */
+    prompt?: string;
     /** Runtime slot keys the project's runtime block may set; absent: none. */
-    allow?: Array<"image" | "shared">;
+    allow?: Array<"image" | "shared" | "prompt">;
     /** Runtime entries; the alias system is the host and always present. */
     catalog?: Array<{
       alias: string;

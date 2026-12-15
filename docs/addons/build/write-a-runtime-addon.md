@@ -15,7 +15,17 @@ This guide targets the current `next` contract alongside the Experimental Docker
 
 Import `RuntimePlugin`, `BbRuntime` and `RuntimeLaunch` from `@bakers-build/conductor/contract`. In a source checkout, the authoritative types are in `bakers-cli/conductor/src/plugins/runtime.ts`.
 
-A `RuntimePlugin` has `kind: 'runtime'`, `id`, `isolates`, an optional `shared`, `requiredModules` and `createRuntime(config, { logger })`. The factory returns a `BbRuntime`. Validate options, platform and backend prerequisites; reject unavailable isolation rather than returning a host launcher. `isolates: true` makes the runner require a [run clone](/provision/security/shared-settings#isolated-git-delivery) from the workspace, protect `.bakers/` and the project's `runtime.read_only` paths, check host command entry points and transfer only checked commits back; your backend must still enforce the boundary itself. A set `shared` makes the workspaces' run clones borrow the parent's objects, or not, ahead of their own deprecated `shared` option; leave it undefined to let the workspace decide.
+A `RuntimePlugin` has `kind: 'runtime'`, `id`, `isolates`, optional `boundary`, `environment` and `shared`, `requiredModules` and `createRuntime(config, { logger })`. The factory returns a `BbRuntime`. Validate options, platform and backend prerequisites; reject unavailable isolation rather than returning a host launcher. `isolates: true` makes the runner require a [run clone](/provision/security/shared-settings#isolated-git-delivery) from the workspace, protect `.bakers/` and the project's `runtime.read_only` paths, check host command entry points and transfer only checked commits back; your backend must still enforce the boundary itself. A set `shared` makes the workspaces' run clones borrow the parent's objects, or not, ahead of their own deprecated `shared` option; leave it undefined to let the workspace decide.
+
+Declare two traits. `boundary` is the boundary between the agent and the host: `none`, `container` (namespaces on the host kernel, as Docker and Bubblewrap) or `microvm` (its own guest kernel). `environment` is where the project environment (DDEV, the site, Storybook) runs: `run`, inside your boundary, or `host`, reached through command tools. Undeclared, `boundary` is `container` when `isolates` is true and `none` otherwise, and `environment` is `host`. The runner exports both to the run, hooks and command tools as `BAKERS_RUNTIME_BOUNDARY` and `BAKERS_RUNTIME_ENVIRONMENT`, and offers addon tools by `environment`: under `run` the [DDEV addon](/addons/ddev#agent-tools) offers its free `ddev` tool instead of `ddev_status` and `ddev_start`. Declare `run` only when the agent may control that environment freely; `provision_up` and `provision_exec` stay offered either way.
+
+| Runtime | `boundary` | `environment` |
+|---|---|---|
+| host (no runtime) | `none` | `host` |
+| [Docker](/addons/runtime-docker) | `container` | `host` |
+| [Bubblewrap](/addons/runtime-bwrap) | `container` | `host` |
+| [microsandbox](/addons/runtime-microsandbox) | `microvm` | `host` |
+| [sbx](/addons/runtime-sbx) | `microvm` | `run` |
 
 | Member | Your responsibility |
 |---|---|

@@ -194,7 +194,7 @@ describe('shellHookRunner (best-effort)', () => {
     );
     expect(result).toEqual({ hook: 'after_create', ran: true, ok: true });
     expect(placed).toEqual([
-      'BAKERS_WORKTREE_PATH,BAKERS_RUNTIME_ISOLATES,DB_URL echo "$DB_URL" > hook.out',
+      'BAKERS_WORKTREE_PATH,BAKERS_RUNTIME_ISOLATES,BAKERS_RUNTIME_BOUNDARY,BAKERS_RUNTIME_ENVIRONMENT,DB_URL echo "$DB_URL" > hook.out',
     ]);
   });
 });

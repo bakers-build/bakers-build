@@ -195,11 +195,24 @@ export async function runLink(
   );
 }
 
+/** The ticket's entry point for people: `<ticketUrl>/link/<key>?…`, the set args in declared order. Built from key and args alone, so it never holds what the command printed. */
+export function entryPoint(
+  ticketUrl: string,
+  key: string,
+  def: LinkDefinition,
+  args: Record<string, unknown>,
+): string {
+  const query = new URLSearchParams(
+    Object.keys(def.args ?? {})
+      .filter((name) => args[name] !== undefined && args[name] !== '')
+      .map((name) => [name, String(args[name])]),
+  ).toString();
+  return `${ticketUrl.replace(/\/+$/, '')}/link/${encodeURIComponent(key)}${query ? `?${query}` : ''}`;
+}
+
 /** The core `link(key, args?)` tool, offered only when the project has links. */
 export function linkTools(
   links: Record<string, LinkDefinition>,
-  resolve: LinkResolver,
-  runner?: CommandRunner,
   accounts?: Record<string, TestAccount>,
 ): DiscoveredTools[] {
   const keys = Object.keys(links);
@@ -241,7 +254,7 @@ export function linkTools(
         contract: 1,
         tools: {
           link: {
-            description: `Get a URL from one of the project's configured links (${keys.join(', ')}) for this worktree; the command may start the environment first and gets up to 25 seconds; when the machine allows tunnels, the URL's service of this worktree may be shared first. Returns the URL, marked local only when no tunnel runs. A [secret] URL grants access: use it, never copy it into comments, outtakes or ticket links.${listed}${accountList ? `\nTest accounts (test_as):${accountList}` : ''}`,
+            description: `Get the ticket's entry point for people (comments, outtakes, questions and testing instructions) to one of the project's configured links (${keys.join(', ')}): it opens the link for whoever follows it, running its command then, so this call runs nothing and the result is safe to share; without a ticket URL it says no entry point exists. A [secret] link mints its secret only when a person opens the entry point.${listed}${accountList ? `\nTest accounts (test_as):${accountList}` : ''}`,
             input: {
               type: 'object',
               required: ['key'],
@@ -255,20 +268,22 @@ export function linkTools(
         handlers: async () => ({
           link: async (req) => {
             const key = String(req.args.key);
-            const { url, shared } = await runLink(
-              links[key] as LinkDefinition,
-              key,
-              (req.args.args as Record<string, unknown> | undefined) ?? {},
-              {
-                worktreePath: req.worktreePath,
-                signal: req.signal,
-                resolve,
-                accounts,
-                ...(runner ? { runner } : {}),
-              },
-            );
+            const args =
+              (req.args.args as Record<string, unknown> | undefined) ?? {};
+            // The registry checked key against its enum; the command never runs here, the entry route runs it.
+            const def = links[key] as LinkDefinition;
+            const valid = validateArgs(linkInput(def, accounts), args);
+            if (!valid.ok)
+              throw new Error(
+                `link ${key}: invalid arguments: ${valid.errors.join('; ')}`,
+              );
+            const ticketUrl =
+              req.ticket?.url ??
+              (await req.currentTicket?.().catch(() => undefined))?.url;
             return {
-              text: shared ? url : `${url} (local only — no tunnel runs)`,
+              text: ticketUrl
+                ? `Entry point (for people: comments, outtakes, questions and testing instructions): ${entryPoint(ticketUrl, key, def, args)}`
+                : 'Entry point: none — this call knows no ticket URL; do not build one by hand.',
             };
           },
         }),
