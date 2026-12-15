@@ -1570,7 +1570,7 @@ describe('forge tools for a run clone', () => {
 
   it.each([
     '.bakers/provision.sh',
-    '.bakers/größe "x".sh',
+    '.bakers/naïve "x".sh',
   ])('forge_update_branch sends a conflict in the protected path %s to the developers and changes nothing', async (path) => {
     const { f, workspace, run, commit, tools } = cloned();
     // Both sides add the path; the branch side came from a maintainer.

@@ -206,9 +206,22 @@ function sideCommit(
 }
 
 /** The parent's `origin/next` moves on by a merge commit that brings `side`. */
-function mergeIntoTarget({ parent }: Fixture, side: string) {
+function mergeIntoTarget(
+  { parent }: Fixture,
+  side: string,
+  ...options: string[]
+) {
   git(parent, 'checkout', '-q', '--detach', 'origin/next');
-  git(parent, ...ident, 'merge', '-q', '--no-ff', '--no-edit', side);
+  git(
+    parent,
+    ...ident,
+    'merge',
+    '-q',
+    '--no-ff',
+    '--no-edit',
+    ...options,
+    side,
+  );
   git(parent, 'update-ref', 'refs/remotes/origin/next', 'HEAD');
 }
 
@@ -477,6 +490,99 @@ it('rejects a merge that drops a protected change of the ticket branch when the 
     rmSync(join(f.workspace, '.bakers'), { recursive: true });
     writeFiles(f.workspace, { [`${PROTECTED}/part`]: 'part' });
   });
+
+  expectRejected(started, tip);
+});
+
+/**
+ * A run on a ticket branch with two merge bases: the branch merged the target into
+ * `built`, and the target merged `built` itself.
+ */
+function startCrossed(
+  f: Fixture,
+  built: string,
+  ticket: Record<string, string>,
+  ...options: string[]
+): Fixture {
+  git(f.parent, 'checkout', '-q', '--detach', built);
+  git(
+    f.parent,
+    ...ident,
+    'merge',
+    '-q',
+    '--no-edit',
+    ...options,
+    'origin/next',
+  );
+  const own = sideCommit(f, git(f.parent, 'rev-parse', 'HEAD'), ticket);
+  mergeIntoTarget(f, built, ...options);
+  const bases = git(f.parent, 'merge-base', '--all', own, 'origin/next');
+  expect(bases.split('\n')).toHaveLength(2);
+  return startAt(f, own);
+}
+
+it('rejects a ticket edit that a rename in the target would carry onto a protected path deleted since one of two merge bases', () => {
+  const f = fixture();
+  const fork = moveTarget(f, { tool: lines, '.bakers/tool': 'old' });
+  const built = sideCommit(f, fork);
+  moveTarget(f, {}, () => git(f.parent, 'rm', '-q', '.bakers/tool'));
+  const started = startCrossed(f, built, { tool: `${lines}edited\n` });
+  moveTarget(started, {}, () => git(f.parent, 'mv', 'tool', '.bakers/tool'));
+
+  expectRejected(started, mergeInRun(started, 'origin/next'), '.bakers/tool');
+});
+
+it('accepts that the target deletes a protected file only another merged branch had changed', () => {
+  const f = fixture();
+  const built = sideCommit(f, f.record.expected, { [PROTECTED]: 'newer' });
+  const started = startCrossed(f, built, { file: 'own' });
+  moveTarget(started, { file: 'target' }, () =>
+    git(f.parent, 'rm', '-q', PROTECTED),
+  );
+  const tip = mergeInRun(started, 'origin/next');
+
+  expect(transferIsolatedCommit(started.record, tip)).toBe(tip);
+
+  expect(git(f.parent, 'ls-tree', 'ticket', PROTECTED)).toBe('');
+});
+
+it("rejects the target's version of a protected file the ticket branch set back to one of two merge bases", () => {
+  const f = fixture();
+  const built = sideCommit(f, f.record.expected, { [PROTECTED]: 'newer' });
+  const started = startCrossed(f, built, { [PROTECTED]: 'trusted' });
+  moveTarget(started, { file: 'target' });
+
+  expectRejected(
+    started,
+    mergeInRun(started, 'origin/next', () =>
+      writeFileSync(join(f.workspace, PROTECTED), 'newer'),
+    ),
+  );
+});
+
+it('rejects a merge that drops what the ticket branch set back when the target renamed the protected file', () => {
+  const f = fixture();
+  const built = sideCommit(f, f.record.expected, { [PROTECTED]: 'newer' });
+  const started = startCrossed(f, built, { [PROTECTED]: 'trusted' });
+  moveTarget(started, {}, () => git(f.parent, 'mv', PROTECTED, '.bakers/new'));
+  const tip = mergeInRun(started, 'origin/next', () => {
+    rmSync(join(f.workspace, PROTECTED), { force: true });
+    writeFileSync(join(f.workspace, '.bakers/new'), 'newer');
+  });
+
+  expectRejected(started, tip);
+});
+
+it('rejects the deletion of a protected file the ticket branch kept when two merge bases conflict over it', () => {
+  const f = fixture();
+  const built = sideCommit(f, f.record.expected, { [PROTECTED]: 'newer' });
+  moveTarget(f, {}, () => git(f.parent, 'rm', '-q', PROTECTED));
+  // Each side resolved the conflict with its own version.
+  const started = startCrossed(f, built, { file: 'own' }, '-s', 'ours');
+  moveTarget(started, { file: 'target' });
+  const tip = mergeInRun(started, 'origin/next', () =>
+    rmSync(join(f.workspace, PROTECTED), { force: true }),
+  );
 
   expectRejected(started, tip);
 });

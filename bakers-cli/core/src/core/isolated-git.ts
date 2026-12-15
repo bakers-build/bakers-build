@@ -159,6 +159,7 @@ function mergeTrees(scratch: string, ours: string, theirs: string) {
       '--write-tree',
       '--name-only',
       '--no-messages',
+      '--allow-unrelated-histories',
       '-z',
       ours,
       theirs,
@@ -177,7 +178,8 @@ function mergeTrees(scratch: string, ours: string, theirs: string) {
  * merging `target` does not explain. Each path is judged by whether the ticket
  * branch changed it since the merge base, because Git's rename guesses move files
  * to other names: if not, only the target's version counts; if so, only Git's
- * clean merge of a path the target still has.
+ * clean merge of a path the target still has. Several merge bases count as their
+ * merge, like in Git; a path that conflicts there counts as changed.
  */
 function unexplainedByMerge(
   record: RunClone,
@@ -197,9 +199,30 @@ function unexplainedByMerge(
     // No common history, so nothing to merge: the old tip alone counts.
     return changed;
   }
-  const changedByTicket = new Set(
-    bases.flatMap((base) => diff(base, record.expected)),
-  );
+  const baseConflicts: string[] = [];
+  const base = bases.reduce((ours, theirs) => {
+    const { tree, conflicts } = mergeTrees(scratch, ours, theirs);
+    baseConflicts.push(...conflicts);
+    return git(
+      scratch,
+      '-c',
+      'user.name=bakers',
+      '-c',
+      'user.email=bakers@localhost',
+      'commit-tree',
+      tree,
+      '-p',
+      ours,
+      '-p',
+      theirs,
+      '-m',
+      'merge base',
+    );
+  });
+  const changedByTicket = new Set([
+    ...diff(base, record.expected),
+    ...baseConflicts,
+  ]);
   const inTarget = new Set(
     git(scratch, 'ls-tree', '-r', '-z', '--name-only', target).split('\0'),
   );

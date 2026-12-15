@@ -91,7 +91,7 @@ Only a maintainer changes protected paths, outside isolated runs. A run merges t
 `forge_update_branch` on the host; when that changes a protected path, it answers `sync: restart`,
 refuses `forge_push`, and the next run starts at the merge. When only ordinary files conflict, the
 run merges `origin/<target>` itself. Protected conflicts or blocking read-only mounts need a
-developer.
+maintainer.
 
 ### DDEV tool protection
 
