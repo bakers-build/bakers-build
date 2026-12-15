@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_inbox;
 
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessException;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -78,7 +79,8 @@ final class InboxSender {
     $found = $message->validate();
     $found->filterByFields(['ticket_id', 'requested_by']);
     foreach ($found as $violation) {
-      $violations[] = (string) $violation->getMessage();
+      // Plain text like the other reasons; whoever prints it escapes it.
+      $violations[] = PlainTextOutput::renderFromHtml($violation->getMessage());
     }
     if ($violations !== []) {
       throw new InboxRejected(implode('; ', $violations));

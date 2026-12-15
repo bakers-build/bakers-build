@@ -280,6 +280,14 @@ final class LinkEntryPointTest extends KernelTestBase {
   }
 
   /**
+   * The refusal's reason reads as written, quotes included.
+   */
+  public function testRefusalReasonIsEscapedOnce(): void {
+    $page = $this->crawl($this->open('login', ['user' => 'admin']));
+    self::assertStringContainsString('"north-lead"', $page->text());
+  }
+
+  /**
    * An offline or missing runner: explained, and no message.
    */
   public function testOfflineRunnerIsExplainedAndSendsNothing(): void {

@@ -38,9 +38,10 @@ final class LinkEntryController implements ContainerInjectionInterface {
   use StringTranslationTrait;
 
   /**
-   * Seconds between two looks at the message status.
+   * How often a waiting page looks again: as htmx trigger, and without it.
    */
-  private const POLL_SECONDS = 3;
+  private const POLL = 'every 3s';
+  private const REFRESH_SECONDS = '3';
 
   public function __construct(
     private readonly InboxSender $sender,
@@ -203,12 +204,12 @@ final class LinkEntryController implements ContainerInjectionInterface {
     );
     (new Htmx())
       ->get($this->url('link_status', $ticket, $key, $message)->setOption('query', ['seen' => $status]))
-      ->trigger('every ' . self::POLL_SECONDS . 's')
+      ->trigger(self::POLL)
       ->swap('none')
       ->applyTo($build);
     // applyTo() replaces the page's max-age with the Htmx object's own.
     $build['#cache']['max-age'] = 0;
-    return $this->refresh($build, (string) self::POLL_SECONDS, TRUE);
+    return $this->refresh($build, self::REFRESH_SECONDS, TRUE);
   }
 
   /**
