@@ -1,0 +1,8 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: DDEV
+description: The ddev CLI with ddev-hostname and mkcert, from the checksummed release tarball
+sourceUrl: https://github.com/ddev/ddev
+licenses: [Apache-2.0]
+provides: ["ddev@1.25.6"]

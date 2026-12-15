@@ -33,10 +33,12 @@ import { placeholderOf, syncSecrets } from './secrets.js';
 export interface SbxOptions {
   /** Hosts each sandbox may reach beyond the sbx policy preset. */
   allowHosts?: string[];
-  /** `sbx create -m`, e.g. `8g`. */
+  /** `sbx create -m`, e.g. `16g`; default `8g`. */
   memory?: string;
-  /** `sbx create --cpus`. */
+  /** `sbx create --cpus`; default 4. */
   cpus?: number;
+  /** Drop the guest page cache after each run and `provision_up`; default true. */
+  trimPageCache?: boolean;
   /** `sbx create -t`: the template image; it brings what the project needs inside. */
   image?: string;
   /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference). */
@@ -87,6 +89,13 @@ const GATEWAY_URL = 'http://mcp-gateway.docker.internal/mcp';
 const SOURCE = '/run/sandbox/source';
 /** What a sandbox gets for a key the sbx proxy carries (the harness's `proxyServices`). */
 const DUMMY_KEY = 'sk-bakers-sbx-proxy';
+/** Without them sbx gives a sandbox half the host's RAM (up to 32 GiB) and every CPU. */
+const DEFAULT_MEMORY = '8g';
+const DEFAULT_CPUS = 4;
+/** The host cannot reclaim a guest's page cache; dropping it returns the pages (as root, via the guest's sudo). */
+const TRIM_SCRIPT = "sudo -n sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'";
+const trimFailed = (name: string) =>
+  `runtime-sbx: page cache trim failed in ${name}`;
 /** How long a ticket whose sandbox could not be set up is held before it is claimed again. */
 const HOLD_MS = 5 * 60_000;
 /** Held, not reclaimed at once: an immediate retry fails the same way. */
@@ -283,8 +292,10 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       'none',
       '--name',
       name,
-      ...(options.memory ? ['-m', options.memory] : []),
-      ...(options.cpus ? ['--cpus', String(options.cpus)] : []),
+      '-m',
+      options.memory ?? DEFAULT_MEMORY,
+      '--cpus',
+      String(options.cpus ?? DEFAULT_CPUS),
       ...(options.image ? ['-t', options.image] : []),
       ...(options.kits ?? []).flatMap((kit) => ['--kit', kit]),
       ...Object.entries(options.kitArgs ?? {}).flatMap(([n, v]) => [
@@ -597,11 +608,18 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
             `runtime-sbx: sbx ${args.slice(0, 2).join(' ')} failed`,
           ),
         );
-      for (const { name } of states())
-        rmSync(join(ticketDir(name), 'runs', run.uuid), {
-          recursive: true,
-          force: true,
-        });
+      for (const { name } of states()) {
+        const runDir = join(ticketDir(name), 'runs', run.uuid);
+        if (options.trimPageCache !== false && existsSync(runDir))
+          await sbx(['exec', name, 'sh', '-c', TRIM_SCRIPT]).catch(
+            (err: unknown) =>
+              deps.logger.warn(
+                { sandbox: name, err: String(err) },
+                trimFailed(name),
+              ),
+          );
+        rmSync(runDir, { recursive: true, force: true });
+      }
     },
     async removeTicket({ worktreePath }) {
       for (const state of states()) {
@@ -631,7 +649,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         rmSync(stateFile(state.name), { force: true });
       }
     },
-    envCommand(worktreePath, command, envNames) {
+    envCommand(worktreePath, command, envNames, key) {
       const state = states().find((s) => s.worktreePath === worktreePath);
       // Never a silent host fallback: the sandbox comes with the first dispatch's wrap.
       if (!state)
@@ -647,7 +665,11 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       const placeholders = secretNames
         .map((name) => `${name}=${shellQuote(placeholderOf(name))} `)
         .join('');
-      return `${placeholders}sbx exec -w ${shellQuote(worktreePath)}${names.map((n) => ` -e ${n}`).join('')} ${shellQuote(state.name)} sh -c ${shellQuote(command)} sh "$@"`;
+      const wrapped = `${placeholders}sbx exec -w ${shellQuote(worktreePath)}${names.map((n) => ` -e ${n}`).join('')} ${shellQuote(state.name)} sh -c ${shellQuote(command)} sh "$@"`;
+      // Only after provision_up: after every command it would drop the cache each phpunit or link call refills.
+      if (key !== 'provision_up' || options.trimPageCache === false)
+        return wrapped;
+      return `${wrapped}; rc=$?; sbx exec ${shellQuote(state.name)} sh -c ${shellQuote(TRIM_SCRIPT)} >/dev/null 2>&1 || echo ${shellQuote(trimFailed(state.name))} >&2; exit $rc`;
     },
   };
 }
