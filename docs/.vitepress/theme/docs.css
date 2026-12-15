@@ -86,7 +86,8 @@ html:not(.landing-page) .VPNavBar:not(.home) {
   background-color: var(--vp-nav-bg-color);
   border-bottom: 1.5px dashed var(--lp-rule);
 }
-html:not(.landing-page) .VPNavBar:not(.home) .content-body {
+/* `.wrapper` outranks VitePress's scoped (0,5,0) opaque `.content-body`, which would cover the rule. */
+html:not(.landing-page) .VPNavBar:not(.home) .wrapper .content-body {
   background-color: transparent;
 }
 /* The nav's own border is the one rule; VitePress's divider and the title's border would double it. */
