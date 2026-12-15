@@ -2206,6 +2206,8 @@ export class Conductor {
           ticketUuid: t.uuid,
         })
       : '';
+    const runtimeText = this.runtimePlugin(run.runUuid).prompt;
+    if (prompt && runtimeText) prompt += `\n\n${runtimeText}`;
     if (prompt && ws.clone) {
       prompt +=
         '\n\nRuntime context: fresh clone of the ticket branch. ' +

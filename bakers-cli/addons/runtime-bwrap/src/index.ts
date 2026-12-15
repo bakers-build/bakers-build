@@ -24,6 +24,7 @@ export function runtimeBwrap(options: BwrapOptions = {}): RuntimePlugin {
     boundary: 'container',
     environment: 'host',
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
+    ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],
     createRuntime: async () => {
       if (process.platform !== 'linux')

@@ -18,14 +18,17 @@ it('contributes an isolating runtime only at machine scope', () => {
   });
   expect(runtimes!([], { shared: true })[0]?.shared).toBe(true);
   expect(runtimes!([], {})[0]?.shared).toBeUndefined();
+  expect(runtimes!([], { prompt: 'Sandbox.' })[0]?.prompt).toBe('Sandbox.');
+  expect(runtimes!([], {})[0]?.prompt).toBeUndefined();
 });
 
-it('declares readPaths, shared and msbHome as its only options', () => {
+it('declares readPaths, shared, prompt and msbHome as its only options', () => {
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
   );
   expect(Object.keys(schema.properties).sort()).toEqual([
     'msbHome',
+    'prompt',
     'readPaths',
     'shared',
   ]);

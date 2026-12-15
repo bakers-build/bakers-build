@@ -50,7 +50,7 @@ Some options belong to the slot, not to one addon. The machine's `agents` and `r
 | Slot | Block | Keys | Read by |
 |---|---|---|---|
 | agent | `agents` | `args`, `model`, `effort`, `permissions`, `sandbox`, `config`, `env_deny` | every agent harness that ships an options schema declaring the key; a harness without one gets every agent key |
-| runtime | `runtime` | `image`, `shared` | `image`: [Docker](/addons/runtime-docker) and [sbx](/addons/runtime-sbx). `shared`: Docker, [Bubblewrap](/addons/runtime-bwrap), [microsandbox](/addons/runtime-microsandbox) and [sbx](/addons/runtime-sbx) |
+| runtime | `runtime` | `image`, `shared`, `prompt` | `image`: [Docker](/addons/runtime-docker) and [sbx](/addons/runtime-sbx). `shared`: Docker, [Bubblewrap](/addons/runtime-bwrap), [microsandbox](/addons/runtime-microsandbox) and [sbx](/addons/runtime-sbx). `prompt`: the host and those four |
 
 ```js
 // ~/.bakers/machine.config.js
@@ -81,4 +81,13 @@ Options that reach the host, such as Docker `mounts`, `network` and `allow`, or 
 ```text
 runtime.image = "ghcr.io/acme/php:8.3" (project) — read by @bakers-build/addon-runtime-docker
 rejected: project agents.permissions = "yolo" (not in agents.allow)
+```
+
+### Runtime prompt {#runtime-prompt}
+
+After the instructions, every run's prompt carries its runtime's rules: what a run may do there beyond the ticket's step. The host adds `Not isolated: install nothing and touch no file outside the worktree.` The isolating runtimes add nothing, so a run may install software inside them. `runtime.prompt` replaces the text for every runtime that reads it, a catalog entry's `with.prompt` for that entry alone, and `''` removes it. A project may set it only where the machine lists `prompt` in `runtime.allow`, because it can loosen the host's rule.
+
+```js
+// ~/.bakers/machine.config.js
+runtime: { prompt: 'Not isolated: ask before installing anything.' },
 ```

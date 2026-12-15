@@ -45,6 +45,8 @@ export interface SbxOptions {
   kitArgs?: Record<string, string>;
   /** Run clones borrow the parent's objects (`git clone --shared`). */
   shared?: boolean;
+  /** Appended to every run's prompt on this runtime (runtime slot key). */
+  prompt?: string;
   /** Per sandbox variable name: the real value and the hosts the sbx proxy puts it in headers for. */
   secrets?: Record<string, { value: string; hosts: string[] }>;
 }

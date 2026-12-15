@@ -380,12 +380,12 @@ console.log(m[1]);
         }
       }
       for (const marker of [
-        'Read ticket {ticket_uuid} as the loaded skill says',
-        'Follow the loaded skill for tool discovery, transport and fallback',
+        'Read ticket {ticket_uuid} as that skill says',
+        'follow it for tool discovery, transport and fallback',
         './WORKFLOW.md',
-        'Do not call ticket or service tools before reading both files',
+        'before any ticket or service tool',
         "that skill's {state} section",
-        'Do not start or prepare a later state',
+        'nothing of a later state',
       ]) {
         if (!prompt.includes(marker)) {
           fail(

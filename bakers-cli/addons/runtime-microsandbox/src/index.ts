@@ -82,6 +82,7 @@ export function runtimeMicrosandbox(
     boundary: 'microvm',
     environment: 'host',
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
+    ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],
     agentFailure: (agent) =>
       agent.installCommand

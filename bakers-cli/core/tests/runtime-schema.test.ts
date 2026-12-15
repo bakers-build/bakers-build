@@ -155,6 +155,18 @@ describe('slot keys', () => {
     );
   });
 
+  it('gives prompt to every runtime addon', () => {
+    for (const runtime of [
+      'runtime-docker',
+      'runtime-bwrap',
+      'runtime-microsandbox',
+      'runtime-sbx',
+    ])
+      expect(
+        runtimeValidator(runtime)({ prompt: 'Sandbox: install freely.' }),
+      ).toBe(true);
+  });
+
   it('gives runtime-sbx its host allowlist, sandbox size and image', () => {
     const validate = runtimeValidator('runtime-sbx');
     expect(

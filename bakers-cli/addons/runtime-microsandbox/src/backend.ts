@@ -25,6 +25,8 @@ export interface MicrosandboxOptions {
   readPaths?: string[];
   /** Run clones borrow the parent's objects (`git clone --shared`). */
   shared?: boolean;
+  /** Appended to every run's prompt on this runtime (runtime slot key). */
+  prompt?: string;
   /** msb's state directory; default `$MSB_HOME`. */
   msbHome?: string;
 }

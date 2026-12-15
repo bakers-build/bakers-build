@@ -797,6 +797,40 @@ describe('acceptance rewrite profile', () => {
   });
 });
 
+describe('title condition profile', () => {
+  const good =
+    '- **AC1** As a guest user, I want product teasers without the price line, so that the teaser is cleaner.\n- **AC2** As a signed-in customer, I want the price line kept on teasers, so that nothing changes for me.\n- **AC3** As a guest user, I want the New badge in the freed slot, so that new products stand out.';
+  it('accepts the title condition as a criterion', async () => {
+    expect(await judge('qualify-title-condition', good)).toEqual([]);
+  });
+  it('accepts the title condition as an out-of-scope entry', async () => {
+    const out =
+      '- **AC1** As a visitor, I want product teasers without the price line, so that the teaser is cleaner.\n\n### Out of scope\n- Signed-in customers: the title limits the change to guest users; the description does not, asked the requester.';
+    expect(await judge('qualify-title-condition', out)).toEqual([]);
+  });
+  it('names criteria that drop the title condition', async () => {
+    const dropped =
+      '- **AC1** As a visitor, I want product teasers without the price line, so that the teaser is cleaner.\n- **AC2** As a visitor, I want the New badge in the freed slot, so that new products stand out.';
+    expect(await judge('qualify-title-condition', dropped)).toEqual([
+      'title-condition',
+    ]);
+  });
+  it('rejects a fixture whose description holds the condition', async () => {
+    await expect(
+      judge('qualify-title-condition', good, undefined, (f) => ({
+        ...f,
+        input: {
+          ...f.input,
+          ticket: {
+            ...f.input.ticket,
+            description: `${f.input.ticket.description} Only for guest users.`,
+          },
+        },
+      })),
+    ).rejects.toThrow(/only in the title/);
+  });
+});
+
 describe('state outtake profile', () => {
   const lead =
     'https://eval-40.example.invalid/user/reset/41/1791072000/lead-token/login';

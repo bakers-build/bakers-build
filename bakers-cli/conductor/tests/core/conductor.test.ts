@@ -1327,11 +1327,11 @@ describe('Conductor', () => {
 
     expect(executor.started).toHaveLength(1);
     const command = executor.started[0]?.command ?? '';
-    expect(command).toContain('current state: qualification');
+    expect(command).toContain('in state qualification');
     expect(command).toContain('./WORKFLOW.md');
     expect(command).toContain("that skill's qualification section");
     expect(command).not.toContain('ticket:run');
-    expect(command).toContain('Do not start or prepare a later state');
+    expect(command).toContain('nothing of a later state');
     expect(command).not.toContain('bakers run release');
   });
 
@@ -1419,11 +1419,11 @@ describe('Conductor', () => {
 
     expect(executor.started).toHaveLength(1);
     const command = executor.started[0]?.command ?? '';
-    expect(command).toContain('current state: plan');
+    expect(command).toContain('in state plan');
     expect(command).toContain('./WORKFLOW.md');
     expect(command).toContain("that skill's plan section");
     expect(command).not.toContain('ticket:run');
-    expect(command).toContain('Do not start or prepare a later state');
+    expect(command).toContain('nothing of a later state');
     expect(command).not.toContain('bakers run release');
   });
 
@@ -1471,9 +1471,7 @@ describe('Conductor', () => {
 
     await conductor.tick();
 
-    expect(executor.started[0]?.command).toContain(
-      `current state: ${expected}`,
-    );
+    expect(executor.started[0]?.command).toContain(`in state ${expected}`);
     expect(executor.started[0]?.ticket.state).toBe(expected);
   });
 
@@ -1546,7 +1544,7 @@ describe('Conductor', () => {
     const command = executor.started[0]?.command ?? '';
     // The agent self-reads the ticket + comments at step 0 — the dispatch line
     // embeds neither the ticket body nor any comment text, and stays bounded.
-    expect(command).toContain('Read ticket t-1 as the loaded skill says.');
+    expect(command).toContain('Read ticket t-1 as that skill says,');
     expect(command).not.toContain('--- Ticket comments ---');
     expect(command).not.toContain('{comments}');
   });

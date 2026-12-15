@@ -24,6 +24,8 @@ export interface BwrapOptions {
   readPaths?: string[];
   /** Run clones borrow the parent's objects (`git clone --shared`). */
   shared?: boolean;
+  /** Appended to every run's prompt on this runtime (runtime slot key). */
+  prompt?: string;
 }
 export interface BwrapDeps {
   cachePath: string;
