@@ -75,8 +75,8 @@ export interface ToolServerOptions {
   openRuns?: string[];
   /** Further addresses to listen on, on the same port (a runtime's container network). */
   hosts?: string[];
-  /** Reads a ticket from the server; run calls get it as `currentTicket`. */
-  readTicket?: (uuid: string) => Promise<RunTicket>;
+  /** Reads a ticket from the server by uuid, else identifier; calls naming a ticket get it as `currentTicket`. */
+  readTicket?: (ticket: RunTicket) => Promise<RunTicket>;
   /** Starts the tool gateway; default a detached process. Tests run one in-process. */
   spawnGateway?: SpawnGateway;
 }
@@ -180,13 +180,24 @@ export async function startToolServer(
     return [...runs.values()].find((g) => g.hash === hash)?.binding;
   };
 
+  const withReader = (binding: ToolBinding): ToolBinding => {
+    const { ticket } = binding;
+    const { readTicket } = options;
+    return readTicket && ticket
+      ? { ...binding, currentTicket: () => readTicket(ticket) }
+      : binding;
+  };
+
   const mcpServer = (binding: ToolBinding): Server => {
     const server = new Server(
       { name: CONDUCTOR_TOOLS_SERVER, version: '1.0.0' },
       { capabilities: { tools: {} } },
     );
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
-      tools: [...registry.list(), ...((await site?.list()) ?? [])].map((t) => ({
+      tools: [
+        ...registry.list(binding.worktreePath),
+        ...((await site?.list()) ?? []),
+      ].map((t) => ({
         name: t.name,
         description: t.description,
         inputSchema: t.inputSchema as { type: 'object' },
@@ -210,15 +221,11 @@ export async function startToolServer(
           }
           return result;
         }
-        const uuid = binding.ticket?.uuid;
-        const { readTicket } = options;
         const result = await registry.call(
           request.params.name,
           request.params.arguments,
           // Added per call, so the persisted grant never holds it.
-          readTicket && uuid
-            ? { ...binding, currentTicket: () => readTicket(uuid) }
-            : binding,
+          withReader(binding),
           { signal: extra.signal, ...(logger ? { logger } : {}) },
         );
         return { content: [{ type: 'text', text: result.text }] };
@@ -255,12 +262,12 @@ export async function startToolServer(
       const result = await registry.call(
         body.tool,
         body.args as Record<string, unknown> | undefined,
-        {
+        withReader({
           worktreePath: resolve(body.worktree),
           ...(typeof body.ticket === 'string'
             ? { ticket: { identifier: body.ticket } }
             : {}),
-        },
+        }),
         logger ? { logger } : {},
       );
       send(res, 200, result);

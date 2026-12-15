@@ -9,6 +9,8 @@ describe('runtime-docker preset', () => {
       kind: 'runtime',
       id: 'docker',
       isolates: true,
+      boundary: 'container',
+      environment: 'host',
     });
     expect(scopes).toEqual(['machine']);
   });
@@ -17,6 +19,10 @@ describe('runtime-docker preset', () => {
     expect((await runtimes?.([], { shared: true }))?.[0]?.shared).toBe(true);
     expect((await runtimes?.([], { shared: false }))?.[0]?.shared).toBe(false);
     expect((await runtimes?.([], {}))?.[0]?.shared).toBeUndefined();
+    expect((await runtimes?.([], { prompt: 'Sandbox.' }))?.[0]?.prompt).toBe(
+      'Sandbox.',
+    );
+    expect((await runtimes?.([], {}))?.[0]?.prompt).toBeUndefined();
     const { readFileSync } = await import('node:fs');
     const schema = JSON.parse(
       readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
@@ -35,7 +41,11 @@ describe('runtime-docker preset', () => {
     const slot = JSON.parse(
       readFileSync(coreSchemaPath('runtime-options.schema.json'), 'utf8'),
     );
-    expect(Object.keys(slot.properties).sort()).toEqual(['image', 'shared']);
+    expect(Object.keys(slot.properties).sort()).toEqual([
+      'image',
+      'prompt',
+      'shared',
+    ]);
     expect(slot.properties.shared).toMatchObject({
       type: 'boolean',
       default: false,

@@ -55,7 +55,10 @@ export interface PortsToolDeps {
     run?: PlacedRun,
   ): Promise<ClaimedDiscovery>;
   readRecords(worktree: string): Promise<readonly TunnelDesiredRecord[]>;
-  bringUp(rule: TunnelRule, ctx: OperationContext): Promise<OpResult>;
+  bringUp(
+    rule: TunnelRule,
+    ctx: OperationContext,
+  ): Promise<OpResult & { readonly url?: string | undefined }>;
   takeDown(
     worktree: string,
     key: string | undefined,
@@ -120,15 +123,24 @@ async function exposed(
     key: rule.key,
     service: rule.service,
     ...(rule.hostHeader ? { hostHeader: rule.hostHeader } : {}),
+    ...(rule.direct ? { direct: rule.direct } : {}),
     signal,
   });
   if (!target) return rule;
-  // A container origin inside the runtime is unreachable from the host.
+  // A container origin inside the runtime is unreachable from the host, unless the runtime exposed it too.
   const { direct: _, ...rest } = rule;
-  return { ...rest, service: target.service, discovered: rule.service };
+  return {
+    ...rest,
+    service: target.service,
+    discovered: rule.service,
+    ...(target.direct ? { direct: target.direct } : {}),
+  };
 }
 
-type Exposure = Pick<TunnelDesiredRecord, 'worktree' | 'key' | 'discovered'>;
+type Exposure = Pick<
+  TunnelDesiredRecord,
+  'worktree' | 'key' | 'discovered' | 'direct'
+>;
 
 /** Ends the exposure of tunnels that are gone, unless a present record of the worktree still dials it (`web` and its aliases share one). */
 async function unexposed(
@@ -148,6 +160,7 @@ async function unexposed(
         worktreePath: r.worktree,
         key: r.key,
         service: r.discovered,
+        ...(r.direct ? { direct: r.direct } : {}),
         signal,
       });
   }
@@ -164,7 +177,7 @@ async function upExposed(
   ctx: OperationContext,
   hooks: Hooks,
   signal: AbortSignal,
-): Promise<OpResult> {
+): ReturnType<PortsToolDeps['bringUp']> {
   let target: TunnelRule;
   try {
     target = await exposed(rule, ctx.worktree, hooks, signal);
@@ -182,12 +195,13 @@ async function upExposed(
           worktree: ctx.worktree,
           key: rule.key,
           discovered: target.discovered,
+          direct: target.direct,
         },
       ],
       hooks,
       signal,
     );
-  let result: OpResult;
+  let result: Awaited<ReturnType<PortsToolDeps['bringUp']>>;
   try {
     result = await deps.bringUp(target, ctx);
   } catch (err) {
@@ -337,8 +351,13 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         const outcomes = await shareAll(toShare, (claimed) =>
           upExposed(deps, claimed.rules[0]!, ctx, req, req.signal),
         );
+        // A shared service is a named Markdown link; a failure stays plain text.
         for (const { service: claimed, result } of outcomes)
-          lines.push(`${claimed.key}: ${result.message}`);
+          lines.push(
+            result.ok && result.url
+              ? `- [${claimed.key}](${result.url})`
+              : `${claimed.key}: ${result.message}`,
+          );
         if (outcomes.some(({ result }) => !result.ok))
           throw new Error(lines.join('\n'));
         return { text: lines.join('\n') };

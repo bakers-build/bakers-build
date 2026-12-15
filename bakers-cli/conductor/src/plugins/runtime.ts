@@ -69,11 +69,26 @@ export interface BbRuntime {
   envCommand?: EnvCommand;
 }
 
+/** The boundary between the agent and the host. */
+export type RuntimeBoundary = 'none' | 'container' | 'microvm';
+/** Where the project environment (DDEV, site, Storybook) runs: inside the run's boundary, or on the host. */
+export type RuntimeEnvironment = 'run' | 'host';
+
+export interface RuntimeTraits {
+  isolates: boolean;
+  boundary: RuntimeBoundary;
+  environment: RuntimeEnvironment;
+}
+
 export interface RuntimePlugin {
   readonly kind: 'runtime';
   readonly id: string;
   /** True when runs are isolated from the host; agent permissions remain unchanged. */
   readonly isolates: boolean;
+  /** Absent: `container` when it isolates, else `none`. */
+  readonly boundary?: RuntimeBoundary;
+  /** Absent: `host`. */
+  readonly environment?: RuntimeEnvironment;
   /** Run clones borrow the parent's objects (`git clone --shared`); undefined = the workspace decides. */
   readonly shared?: boolean;
   /**
@@ -81,6 +96,8 @@ export interface RuntimePlugin {
    * a run, declared or not; the runtime hands credentials over its own way.
    */
   readonly runtimeEnvFile?: false;
+  /** Appended to every run's prompt: what a run may or may not do here; `''` or unset adds nothing. */
+  readonly prompt?: string;
   readonly requiredModules: string[];
   /** Why this runtime cannot start `agent`, or undefined; asked before a dispatch and by `bakers runner check`. */
   agentFailure?(agent: {
@@ -108,11 +125,40 @@ export function runtimeAgentFailure(
   return undefined;
 }
 
+/** A runtime's declared traits, undeclared ones defaulted. */
+export function runtimeTraits(plugin: RuntimePlugin): RuntimeTraits {
+  return {
+    isolates: plugin.isolates,
+    boundary: plugin.boundary ?? (plugin.isolates ? 'container' : 'none'),
+    environment: plugin.environment ?? 'host',
+  };
+}
+
+/**
+ * The traits of a worktree no dispatch of this process recorded (a restart):
+ * an isolating run always has a run clone, which records its runtime alias; a
+ * host run never.
+ */
+export function recordedTraits(
+  clone: { runtime?: string } | undefined,
+  entries: Readonly<Record<string, RuntimePlugin>>,
+): RuntimeTraits {
+  if (!clone) return runtimeTraits(hostRuntime);
+  const plugin = clone.runtime ? entries[clone.runtime] : undefined;
+  return plugin
+    ? { ...runtimeTraits(plugin), isolates: true }
+    : { isolates: true, boundary: 'container', environment: 'host' };
+}
+
 /** The default: runs start on the host exactly as the executor launches them. */
 export const hostRuntime: RuntimePlugin = {
   kind: 'runtime',
   id: 'host',
   isolates: false,
+  boundary: 'none',
+  environment: 'host',
+  prompt:
+    'Not isolated: install nothing and touch no file outside the worktree.',
   requiredModules: [],
   createRuntime: async () => ({
     id: 'host',

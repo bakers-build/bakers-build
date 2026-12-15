@@ -5,7 +5,7 @@
 // that full confirmation (spec) — a reload returning HTTP 200 is never
 // treated as success by itself.
 
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { TunnelDesiredRecord } from '@bakers-build/addon-ports/transport';
 import { upsertRecord } from '@bakers-build/addon-ports/transport';
 import { directOrigin, type FrpProxy, toFrpProxy } from './frp.js';
@@ -33,13 +33,23 @@ export interface FrpDeps {
   delay(ms: number): Promise<void>;
   /** Bounded TCP connect — can this host reach a container IP at all? */
   canConnect(host: string, port: number, timeoutMs: number): Promise<boolean>;
-  /** A fresh preview password; {@link previewPassword} in production. */
-  randomSecret(): string;
+  /** The route's preview password; {@link derivePreviewPassword} over the
+   *  machine salt in production. */
+  previewSecret(ticket: string, key: string): Promise<string>;
 }
 
-/** 128 random bits, url-safe so it can be typed into a browser prompt. */
-export function previewPassword(): string {
-  return randomBytes(16).toString('base64url');
+/** 128 bits, url-safe so it can be typed into a browser prompt. Derived, not
+ *  random, so a reaped and re-created record keeps its password. */
+export function derivePreviewPassword(
+  salt: Buffer,
+  ticket: string,
+  key: string,
+): string {
+  return createHmac('sha256', salt)
+    .update(JSON.stringify([ticket, key]))
+    .digest()
+    .subarray(0, 16)
+    .toString('base64url');
 }
 
 const DIRECT_PROBE_TIMEOUT_MS = 1500;
@@ -192,16 +202,21 @@ export async function reconcileFrp(
   readonly ok: boolean;
 }> {
   const publicKeys = new Set(cfg.publicKeys ?? []);
-  // Every active route keeps its credentials, gets new ones, or (public) none.
-  let next = records.map((r) =>
-    r.desired !== 'present'
-      ? r
-      : {
-          ...r,
-          access: publicKeys.has(r.key)
-            ? undefined
-            : (r.access ?? { user: 'preview', password: deps.randomSecret() }),
-        },
+  // Every active route gets its derived credentials, or (public) none.
+  let next = await Promise.all(
+    records.map(async (r) =>
+      r.desired !== 'present'
+        ? r
+        : {
+            ...r,
+            access: publicKeys.has(r.key)
+              ? undefined
+              : {
+                  user: 'preview',
+                  password: await deps.previewSecret(r.ticket, r.key),
+                },
+          },
+    ),
   );
   let ok = true;
   const active = next.filter((r) => r.desired === 'present');

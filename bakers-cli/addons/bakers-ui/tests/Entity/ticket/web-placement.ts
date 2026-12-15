@@ -21,6 +21,16 @@ export const LIST_DISPLAYS = ['my_work', 'project_tickets'] as const;
 const components = (slot: any): any[] =>
   (slot?.sources ?? []).filter((s: any) => s.source_id === 'component');
 
+/** The main area's zones: headed components, and the child-ticket row the TUI calls Sub-tickets. */
+const canvasZones = (slot: any): string[] =>
+  (slot?.sources ?? []).flatMap((s: any) =>
+    s.source_id === 'bb_ticket_child_tickets'
+      ? ['Sub-tickets']
+      : s.source_id === 'component'
+        ? [token(slotsOf(s).heading) ?? '?']
+        : [],
+  );
+
 const token = (slot: any): string | undefined =>
   (slot?.sources ?? []).find((s: any) => s.source_id === 'token')?.source
     ?.value;
@@ -46,7 +56,6 @@ const phpArray = (path: string, pattern: RegExp): string[] =>
 
 const ticketPage = (display: any): Placement => {
   const canvas = display.third_party_settings.display_builder.sources[0];
-  const zones = components(slotsOf(canvas).main);
   const inspector = components(slotsOf(canvas).inspector)[0];
   const rows = slotsOf(inspector).rows.sources as any[];
   const reviews = rows.find((row) => inspectorRow(row) === 'Reviews');
@@ -61,7 +70,7 @@ const ticketPage = (display: any): Placement => {
   const codeFields = /'code' => \[([^\]]*)\]/.exec(groups)?.[1] ?? '';
   return {
     tabs: [],
-    canvas: zones.map((zone) => token(slotsOf(zone).heading) ?? '?'),
+    canvas: canvasZones(slotsOf(canvas).main),
     documents: phpArray(
       'web/modules/custom/bb_core/src/Ticket/TicketDocuments.php',
       /'\w+' => new TranslatableMarkup\('([^']+)'\)/g,

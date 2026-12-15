@@ -14,6 +14,10 @@
       "type": "boolean",
       "default": false,
       "description": "Run clones borrow the parent repository's objects (git clone --shared) instead of copying them, for every workspace addon. Faster and smaller, but never prune or repack the parent with -d while a run is open."
+    },
+    "prompt": {
+      "type": "string",
+      "description": "Appended to every run's prompt on this runtime: what a run may or may not do there, e.g. whether it may install software. Default: the runtime's own text; the host's is \"Not isolated: install nothing and touch no file outside the worktree.\", the isolating runtimes have none. An empty string adds nothing."
     }
   }
 }

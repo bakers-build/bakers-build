@@ -282,6 +282,24 @@ final class TicketCreateRelationsTest extends KernelTestBase {
   }
 
   /**
+   * The dialog's picked tickets stay plain chips: a link would drop the form.
+   */
+  public function testDialogChipsDoNotLink(): void {
+    [$form] = $this->refresh([
+      'title' => $this->line('Half filled'),
+      'project_id' => $this->projects['A'],
+      'parent_id' => $this->tickets['a1'],
+      'blocked_by' => [$this->tickets['a2']],
+    ]);
+
+    foreach (['parent_id' => 'a1', 'blocked_by' => 'a2'] as $field => $ticket) {
+      $selected = $this->pickerProps($form, $field)['selected'];
+      self::assertSame([(string) $this->tickets[$ticket]], array_column($selected, 'value'));
+      self::assertSame([], array_column($selected, 'url'));
+    }
+  }
+
+  /**
    * A form restored from the form cache keeps its services.
    *
    * A second refresh posts a cached form; validation then reads the

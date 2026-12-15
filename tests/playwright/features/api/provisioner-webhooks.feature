@@ -1,10 +1,10 @@
 @functional @api @feature:provisioner-webhooks
-Feature: A provisioner connects a webhook to a group it created
-  A provisioner service account creates a group with its key and then that
-  group's webhook over JSON:API, so ticket activity of the group reaches its
-  bridge. The workspace's lead sees the webhook on the group's Webhooks tab. A
-  group of another workspace stays out of reach. Delivery itself is covered by
-  the Kernel tests. Every scenario builds and removes its own workspaces.
+Feature: A provisioner connects a webhook to any group of its workspace
+  A provisioner service account creates the webhook of a group of its
+  workspace over JSON:API, whether it created the group or a person did, so
+  ticket activity of the group reaches its bridge. The workspace's lead sees
+  the webhook on the group's Webhooks tab. A group of another workspace stays
+  out of reach. Every scenario builds and removes its own workspaces.
 
   Background:
     Given a person leads a disposable workspace with a provisioner key
@@ -19,7 +19,16 @@ Feature: A provisioner connects a webhook to a group it created
     When I open the Webhooks tab of the provisioner's group
     Then the page shows "e2e-provisioner-hook"
 
-  Scenario: The provisioner cannot create a webhook for another workspace's group
+  Scenario: The provisioner connects a person's group and receives its tickets
+    When the provisioner creates the webhook "e2e-persons-hook" for the person's group
+    Then the provisioner's request answers 201
+    And the provisioner's webhook carries no secret
+    When a ticket is filed in the person's group
+    Then a delivery to the webhook "e2e-persons-hook" is queued
+
+  Scenario: The provisioner cannot reach another workspace's group
+    Given a lead made the webhook "e2e-foreign-lead-hook" for another workspace's group
     When the provisioner creates the webhook "e2e-foreign-hook" for another workspace's group
     Then the provisioner's request answers 422
     And no webhook named "e2e-foreign-hook" exists
+    And the provisioner lists no webhook of another workspace's group

@@ -274,7 +274,11 @@ const drawnRows = (tui: BootedTui): string[] => {
   return all.slice(0, all.findLastIndex((row) => row !== '') + 1);
 };
 
-/** First body index — chrome ends at the composed row count (incl. separator). */
+/**
+ * First body index — chrome ends at the composed row count (incl. separator).
+ * Two header rows: title and meta (TICKET's MR link sits under Links); a
+ * linkless ticket's frame top then lands here and `bodyRows` skips no row.
+ */
 const firstBodyIndex = (_rows: string[]): number =>
   chromeRowCount(chromeShape(2, true));
 
@@ -515,7 +519,7 @@ describe('Overview — collapsed Description, header identity, no carets', () =>
 });
 
 describe('Overview — parent and links on the Details card', () => {
-  it('links sit under Relations as `* <title>` rows; parent is a property', async () => {
+  it('links sit under Links on the Details card, not in the header; parent is a property', async () => {
     const tui = await boot(TICKET_ROUTE);
     await tui.press('\r');
     const chrome = drawnRows(tui).join('\n');
@@ -525,10 +529,14 @@ describe('Overview — parent and links on the Details card', () => {
     expect(chrome).not.toContain('Created by:');
     expect(bodyRows(tui).join('\n')).toMatch(/parent\s+:\s+BB-200/);
     const body = bodyRows(tui);
-    // No links headline in the main column; one `* <title>` row each, in Relations.
+    // The Links group below Properties carries the link, one line by its title;
+    // the header box above the bar has none.
+    expect(body.join('\n')).toMatch(/Links[\s\S]*Context\s+:\s+MR/);
+    const header = drawnRows(tui).slice(0, firstBodyIndex(drawnRows(tui)));
+    expect(header.join('\n')).not.toContain('MR');
     expect(body.some((row) => row.includes(' links'))).toBe(false);
-    expect(body.join('\n')).toContain('Relations');
-    expect(body.join('\n')).toContain('* MR');
+    expect(body.join('\n')).not.toContain('Relations');
+    expect(body.join('\n')).not.toContain('* MR');
     expect(body.join('\n')).not.toContain('git.example/mr/255');
     expect(body.join('\n')).not.toContain('MR:');
     await quit(tui);
@@ -546,14 +554,16 @@ describe('Overview — parent and links on the Details card', () => {
 });
 
 describe('BB-255 AC-5 — relations live on the Details card', () => {
-  it('Details lists the parent, sub-tickets and referenced, with no inner tab', async () => {
+  it('Details lists the parent, with no inner tab and no Relations group', async () => {
     const tui = await boot(TICKET_ROUTE);
     const text = bodyRows(tui).join('\n');
     expect(text).not.toContain('Related');
     expect(text).toMatch(/parent\s+:/);
     expect(text).toContain('BB-200');
-    expect(text).toMatch(/sub-ticket/i);
-    expect(text).toMatch(/referenced/i);
+    // BAKERS-527: sub-tickets moved to the main area, links to the header.
+    expect(text).not.toContain('Relations');
+    expect(text).not.toMatch(/sub-ticket\s*:/i);
+    expect(text).not.toMatch(/referenced\s*:/i);
     await quit(tui);
   });
 });

@@ -12,6 +12,7 @@ export type Placement = Readonly<Record<string, readonly string[]>>;
 /** The main area: the web canvas zones, in order. */
 export const TICKET_CANVAS = [
   'Description',
+  'Sub-tickets',
   'Acceptance criteria',
   'Runs',
   'Documents',
@@ -31,15 +32,16 @@ export const TICKET_DOCUMENTS = [
 ] as const;
 
 /**
- * The sidebar: the web inspector's groups and add-on slot, then the TUI-only
+ * The sidebar: the web inspector's groups and add-on slot, with the TUI-only
  * groups. The slot is an extension point name; its add-ons draw a card there.
+ * Links is the web header's link strip, which has no room in the terminal's.
  */
 export const TICKET_INSPECTOR = [
   'Reviews',
   'TICKET_OVERVIEW_SIDEBAR',
   'Properties',
+  'Links',
   'Code',
-  'Relations',
   'Status',
 ] as const;
 export type InspectorGroup = Exclude<
@@ -126,8 +128,9 @@ const slug = (item: string): string =>
  * name, plus every named deviation that no longer is one (`stale <id>`).
  *
  * A missing or added item is `<region>:<item>` and may be named. The shared
- * items in another order (`<region>:order`) or a TUI-only item before a
- * shared one (`<region>:interleaved`) never may: the web order is a prefix.
+ * items in another order (`<region>:order`) or an unnamed TUI-only item before
+ * a shared one (`<region>:interleaved`) never may: the web order is kept, and
+ * only a named TUI-only item may sit between web items.
  */
 export function placementDrift(
   web: Placement,
@@ -147,7 +150,12 @@ export function placementDrift(
       theirs.filter((item) => ours.includes(item)).join('\n')
     )
       always.push(`${region}:order`);
-    if (ours.slice(0, shared.length).some((item) => !shared.includes(item)))
+    const placed = ours.filter(
+      (item) =>
+        shared.includes(item) ||
+        !deviations.includes(`${region}:${slug(item)}`),
+    );
+    if (placed.slice(0, shared.length).some((item) => !shared.includes(item)))
       always.push(`${region}:interleaved`);
   }
   return [
