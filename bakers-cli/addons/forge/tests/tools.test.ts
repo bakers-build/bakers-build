@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -1380,53 +1386,49 @@ describe('forge tools for a run clone', () => {
     expect(f.remoteSha(RUN.branchName)).toBe(result.resulting);
   });
 
-  it('a sandbox run that refuses pushes still fetches, updates in place and pushes: the sandbox fetches from its origin', async () => {
+  it('a sandbox run fetches, updates in place and pushes through its mounted Git directory; the stale host workspace stays untouched', async () => {
     const { f, workspace, record, tools } = cloned();
-    // Like `sbx create --clone`: the sandbox clones the parent and its Git daemon refuses pushes.
-    const sandbox = join(f.root, 'sandbox');
-    git(f.root, 'clone', '-q', '-b', RUN.branchName, f.clone, sandbox);
-    writeFileSync(
-      join(sandbox, '.git/hooks/pre-receive'),
-      '#!/bin/sh\nexit 1\n',
-      {
-        mode: 0o755,
-      },
-    );
     saveRunClone({
       ...record,
       protectedPaths: ['.bakers'],
-      sandboxRemote: sandbox,
-      sandboxSyncRef: 'refs/bakers/sync/bb-test',
+      hostWorkspace: false,
     });
-    const inside = (...args: string[]) => git(sandbox, ...args);
-    const sync = (command: string) =>
-      execFileSync('sh', ['-c', command], { cwd: sandbox, stdio: 'pipe' });
+    // As in sbx: the work tree is on the VM disk, only the Git directory is shared.
+    const vm = join(f.root, 'vm');
+    mkdirSync(vm);
+    writeFileSync(join(vm, '.git'), `gitdir: ${record.gitDir}\n`);
+    const inside = (...args: string[]) => git(vm, ...args);
+    inside('reset', '-q', '--hard');
+    const stale = join(workspace, 'feature.txt');
+    writeFileSync(stale, 'stale host file');
     const target = moveTarget(f);
 
     const fetched = JSON.parse(
       (await tools.forge_fetch!(request({}, workspace))).text,
     );
-    sync(fetched.sandbox_sync);
+    expect(Object.keys(fetched)).toEqual(['fetched']);
     expect(inside('rev-parse', 'origin/next')).toBe(target);
 
-    writeFileSync(join(sandbox, 'feature.txt'), 'run work');
+    writeFileSync(join(vm, 'feature.txt'), 'run work');
     inside('add', '-A');
     inside(...ident, 'commit', '-qm', 'feature');
     const result = await update(tools, workspace);
     expect(result.sync).toBe('in_place');
-    sync(result.next.match(/^run (.+), then git merge/)![1]);
+    expect(result.next).toBe(
+      `run git merge --ff-only ${result.resulting} before any further work, then validate and forge_push`,
+    );
     inside('merge', '--ff-only', '-q', result.resulting);
     expect(inside('show', 'HEAD:moved')).toBe('moved');
 
     const pushed = JSON.parse(
       (await tools.forge_push!(request({}, workspace))).text,
     );
-    expect(pushed.sha).toBe(result.resulting);
+    expect(pushed).toEqual({ branch: RUN.branchName, sha: result.resulting });
     expect(f.remoteSha(RUN.branchName)).toBe(result.resulting);
-    sync(pushed.sandbox_sync);
     expect(inside('rev-parse', `origin/${RUN.branchName}`)).toBe(
       result.resulting,
     );
+    expect(readFileSync(stale, 'utf8')).toBe('stale host file');
   });
 
   it('forge_update_branch in fork mode merges the upstream target and continues the fork branch', async () => {

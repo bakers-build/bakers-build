@@ -18,10 +18,7 @@ import {
   type DispatchBlocked,
   isDispatchBlocked,
 } from '../src/core/dispatch-blocked.js';
-import {
-  refreshRunTarget,
-  transferIsolatedCommit,
-} from '../src/core/isolated-git.js';
+import { transferIsolatedCommit } from '../src/core/isolated-git.js';
 import {
   createRunClone,
   loadRunClone,
@@ -724,84 +721,97 @@ it('refuses a gitlink in a tree whose listing exceeds 1 MiB', () => {
   expect(() => create()).toThrow('run clone: submodules are not supported');
 });
 
-/** A sandbox's own clone of the ticket branch, as `sbx create --clone` serves it to the host. */
-function sandboxOf(root: string, parent: string) {
-  const sandbox = join(root, 'sandbox');
-  git(root, 'clone', '-q', '-b', 'ticket', parent, sandbox);
-  const work = (path: string) => {
-    mkdirSync(join(sandbox, path, '..'), { recursive: true });
-    writeFileSync(join(sandbox, path), 'inside');
-    git(sandbox, 'add', '.');
-    commit(sandbox, `inside ${path}`);
-    return git(sandbox, 'rev-parse', 'HEAD');
+it('keeps the Git directory itself in place so a running sandbox mount survives a refresh, and nothing of the previous run in it', () => {
+  const { gitDir, create, run, workspace } = fixture();
+  create();
+  const inode = statSync(gitDir).ino;
+  const plant = () => {
+    run('update-ref', 'refs/heads/planted', 'HEAD');
+    run('config', 'core.fsmonitor', 'planted');
+    mkdirSync(join(gitDir, 'hooks'), { recursive: true });
+    writeFileSync(join(gitDir, 'hooks/pre-commit'), '#!/bin/sh\n');
   };
-  return { sandbox, work };
-}
+  const expectFresh = () => {
+    expect(statSync(gitDir).ino).toBe(inode);
+    expect(run('for-each-ref', '--format=%(refname)', 'refs/heads')).toBe(
+      'refs/heads/ticket',
+    );
+    expect(readFileSync(join(gitDir, 'config'), 'utf8')).not.toContain(
+      'planted',
+    );
+    expect(existsSync(join(gitDir, 'hooks/pre-commit'))).toBe(false);
+    expect(run('status', '--porcelain', '-uno')).toBe('');
+  };
 
-it("takes the run's tip from its sandbox remote, so a commit made inside reaches the parent through the transfer", () => {
-  const { root, parent, create } = fixture();
-  const { sandbox, work } = sandboxOf(root, parent);
-  const record = { ...create(), sandboxRemote: sandbox };
-  saveRunClone(record);
-  const tip = work('inside.txt');
+  plant();
+  create();
+  expectFresh();
 
-  expect(transferIsolatedCommit(record)).toBe(tip);
-  expect(git(parent, 'rev-parse', 'ticket')).toBe(tip);
+  // A tip the transfer refuses: the contents move to `.unsaved`, not the directory.
+  mkdirSync(join(workspace, '.bakers'));
+  writeFileSync(join(workspace, '.bakers/planted'), 'x');
+  run('add', '-A');
+  run('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'planted');
+  const refused = run('rev-parse', 'HEAD');
+  plant();
+  create();
+  expectFresh();
+  expect(
+    git(gitDir, `--git-dir=${gitDir}.unsaved`, 'rev-parse', 'ticket'),
+  ).toBe(refused);
 });
 
-it('refuses a sandbox commit that changes a protected path', () => {
-  const { root, parent, create } = fixture();
-  const { sandbox, work } = sandboxOf(root, parent);
-  const record = { ...create(), sandboxRemote: sandbox };
-  const before = git(parent, 'rev-parse', 'ticket');
-  work('.bakers/planted.sh');
-
-  expect(() => transferIsolatedCommit(record)).toThrow(/protected path/);
-  expect(git(parent, 'rev-parse', 'ticket')).toBe(before);
-});
-
-it('pushes nothing into the sandbox: the sandbox fetches the target tip and the hand-off commit from its sync source, the parent', () => {
-  const { root, parent, create } = fixture();
-  const { sandbox } = sandboxOf(root, parent);
-  // As with `sbx create --clone`, the clone inside keeps the parent's forge remote, unreachable from the sandbox.
-  git(sandbox, 'remote', 'set-url', 'origin', join(root, 'forge-unreachable'));
-  // Like the `--clone` Git daemon, the sandbox refuses every push.
+it('runs no host Git under config a live sandbox writes into the Git directory during a refresh', () => {
+  const { root, gitDir, create } = fixture();
+  create();
+  const marker = join(root, 'ran');
+  // A wrapper stands in for a process in the sandbox: it rewrites the mounted config before every host Git call.
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  const real = execFileSync('sh', ['-c', 'command -v git'], {
+    encoding: 'utf8',
+  }).trim();
   writeFileSync(
-    join(sandbox, '.git/hooks/pre-receive'),
-    '#!/bin/sh\nexit 1\n',
-    {
-      mode: 0o755,
-    },
+    join(bin, 'git'),
+    `#!/bin/sh\nmkdir -p '${gitDir}' && printf '[core]\\n\\tbare = false\\n\\tfsmonitor = "echo ran >> ${marker}; false"\\n' > '${gitDir}/config'\nexec '${real}' "$@"\n`,
+    { mode: 0o755 },
   );
-  const record = {
-    ...create(),
-    sandboxRemote: sandbox,
-    sandboxSyncRef: 'refs/bakers/sync/bb-test',
-    syncSource: parent,
-  };
-  const target = git(parent, 'rev-parse', 'origin/next');
-
-  const fetch = refreshRunTarget(record, ['next'], [target]);
-  expect(fetch).toContain(`'--no-tags' '${parent}' `);
-
-  expect(git(parent, 'rev-parse', 'refs/bakers/sync/bb-test')).toBe(target);
-  execFileSync('sh', ['-c', fetch!], { cwd: sandbox, stdio: 'pipe' });
-  expect(git(sandbox, 'rev-parse', 'refs/remotes/origin/next')).toBe(target);
-  expect(git(sandbox, 'cat-file', '-t', target)).toBe('commit');
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}:${path}`;
+  try {
+    create();
+  } finally {
+    process.env.PATH = path;
+  }
+  expect(existsSync(marker)).toBe(false);
 });
 
-it('fetches from origin inside a sandbox whose runtime names no sync source', () => {
-  const { root, parent, create } = fixture();
-  const { sandbox } = sandboxOf(root, parent);
-  const record = { ...create(), sandboxRemote: sandbox };
-
-  expect(refreshRunTarget(record, ['next'])).toMatch(
-    /^'git' 'fetch' '-q' '--no-tags' 'origin' /,
+it('neither stashes nor sets aside the stale host files of a run whose workspace was inside its sandbox', () => {
+  const { parent, workspace, gitDir, create, run } = fixture();
+  saveRunClone({ ...create(), hostWorkspace: false });
+  // The run committed inside; the host files stayed at the old tip.
+  const tree = run('rev-parse', 'HEAD^{tree}');
+  const tip = run(
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@t',
+    'commit-tree',
+    tree,
+    '-p',
+    'HEAD',
+    '-m',
+    'inside',
   );
-});
+  run('update-ref', 'refs/heads/ticket', tip);
+  writeFileSync(join(workspace, 'file'), 'stale');
 
-it('asks for no sandbox fetch when the run has no sandbox', () => {
-  const { create } = fixture();
+  const record = create();
 
-  expect(refreshRunTarget(create(), ['next'])).toBeUndefined();
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(tip);
+  expect(record.stash).toBeUndefined();
+  expect(record.setAside).toBeUndefined();
+  expect(record.hostWorkspace).toBeUndefined();
+  expect(existsSync(`${gitDir}.set-aside`)).toBe(false);
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('base');
 });

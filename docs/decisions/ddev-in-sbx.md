@@ -35,7 +35,7 @@ loaded. Three conditions are missed, and cw accepted the approach anyway:
 | First start under 60 s | **Missed.** 73.7–81.6 s with the web image pulled from a LAN registry; the mirror setting makes no difference. Pulling the 4.46 GB image alone took 24 s in a separate sandbox. A kept sandbox restarts in 17 s (2026-12-06), 23 s with Storybook, but every ticket pays the cold start once. | AC1 |
 | Full setup completes | **Met.** `recipe-test` install and Storybook answer in 8 GB and in 4 GB. | AC2 |
 | Credentials stay out | **Not met:** model credential passed in (accepted, `runtime-docker` parity); registry token blocked. The run token stays on the host and the tool server answers through the MCP gateway. The agent ran inside with the subscription OAuth token passed in as an environment variable, as `runtime-docker` does outside allowlist mode (cw, 2026-12-07): `claude -p` read BAKERS-476 through the gateway in 10 s. `sbx` cannot keep that token host-side: it injects Anthropic credentials only as an API key. Registry-token injection is blocked (private CA). | AC3 |
-| Commit return path | **Met.** `sbx create --clone` returns commits to the host, which can push them; it can replace the run clone's host `.git` stub as the commit return path, and pushes stay on the host. | AC4 |
+| Commit return path | **Met.** `sbx create --clone` returns commits to the host, which can push them; it can replace the run clone's host `.git` stub as the commit return path, and pushes stay on the host. Replaced on 2026-12-15: see [Commit return path](#commit-return-path). | AC4 |
 | Preview links | **Partly.** `sbx ports` publishes router and Storybook (200 on the host); `bakers ports up` is blocked: it cannot see services inside a sandbox. | AC5 |
 | 15 idle, 5 loaded | **Not met for idle.** A sandbox keeps the memory it once used: 10 tickets (8 GB limit) or 11 (4 GB limit) after their setup, not 15. Five loaded fit. | AC6 |
 | Windows 11, macOS | Not measured ([AC7](#other-hosts)). The decision does not depend on them. | AC7 |
@@ -99,6 +99,18 @@ loaded sandboxes (5 × 5.37 = 27 GiB) fit.
 - **macOS:** not measured; the only macOS machine available forbids assignment of work.
 - The decision rests on the Linux figures; Windows and macOS hosts need their own check (follow-up 5).
 
+## Commit return path
+
+Since 2026-12-15 `runtime-sbx` mounts the run's Git directory from the host, as the other isolating
+runtimes do, instead of `sbx create --clone`. The `--clone` Git daemon gets a new host port at every
+start of the sandbox, so the recorded address died with the first restart and commits stayed inside.
+Only the Git directory is mounted; the work tree stays on the VM disk. Measured on sbx 0.51.0: 240
+commits inside beside 50 ref writes from the host left both sides clean under `git fsck`, and
+`ddev start` works.
+
+The sandbox can write that directory between runs too, so the host runs Git only in a copy beside it
+and moves the finished clone into place.
+
 ## Removable code and configuration
 
 With DDEV inside the sandbox, these have no job left once the follow-up ships:
@@ -144,6 +156,6 @@ Both records carry a pointer to this one.
    login exist there.
 6. **`sbx ports` claimer** — claim services from `sbx ports` so `bakers ports up` can tunnel them.
 7. **`runtime-sbx` with DDEV inside** — the backend itself: one sandbox per ticket, the MCP gateway
-   per run, the OAuth token passed in, `--clone` for the commit path; then remove the code above.
+   per run, the OAuth token passed in, `--clone` for the commit path (since [replaced](#commit-return-path)); then remove the code above.
    Built as the [sbx runtime](/addons/runtime-sbx) beside the other runtimes; the removal waits until
    it has run in practice.

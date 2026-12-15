@@ -63,6 +63,18 @@ describe('commandRunner', () => {
     expect(seen.join('')).not.toContain('secret-value');
   });
 
+  it('passes the command key to envCommand', async () => {
+    const keys: Array<string | undefined> = [];
+    const runner = commandRunner({
+      envCommand: () => (wt, command, names, key) => {
+        keys.push(key);
+        return marking(wt, command, names);
+      },
+    });
+    await runner.run('provision_up', await tempDir(), 'true');
+    expect(keys).toEqual(['provision_up']);
+  });
+
   it('runs a key the machine placement moves to the host unwrapped', async () => {
     const runner = commandRunner({
       envCommand: () => marking,

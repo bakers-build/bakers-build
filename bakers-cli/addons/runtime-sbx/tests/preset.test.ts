@@ -22,7 +22,7 @@ it('contributes an isolating runtime only at machine scope', () => {
   expect(runtimes!([], {})[0]?.prompt).toBeUndefined();
 });
 
-it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets and shared as its only options', () => {
+it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets, shared and trimPageCache as its only options, with the documented defaults', () => {
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
   );
@@ -36,7 +36,11 @@ it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets and
     'prompt',
     'secrets',
     'shared',
+    'trimPageCache',
   ]);
+  expect(schema.properties.memory.default).toBe('8g');
+  expect(schema.properties.cpus.default).toBe(4);
+  expect(schema.properties.trimPageCache.default).toBe(true);
 });
 
 it('reports a host without Linux, KVM access, sbx or a usable daemon, with a fix', () => {

@@ -14,12 +14,14 @@ export type ShellResult = { exitCode: number; output: string };
 /**
  * `BbRuntime.envCommand`: the command rewritten to run where the worktree's
  * environment lives. It forwards `"$@"` and the named env variables by name;
- * it throws when that environment does not exist yet.
+ * it throws when that environment does not exist yet. `key` is the command's
+ * key (`provision_up`, `provision_exec.<key>`, a hook name), absent for a probe.
  */
 export type EnvCommand = (
   worktreePath: string,
   command: string,
   envNames: readonly string[],
+  key?: string,
 ) => string;
 
 export interface CommandRunnerOptions {
@@ -80,7 +82,7 @@ export function commandRunner(opts: CommandRunnerOptions = {}): CommandRunner {
   ): Promise<string> => {
     if (opts.placement?.[key] === 'host' || !opts.envCommand) return command;
     const wrap = await opts.envCommand(worktreePath);
-    if (wrap) return wrap(worktreePath, command, envNames);
+    if (wrap) return wrap(worktreePath, command, envNames, key);
     // A run clone outlives a runner restart; its runtime does not: never fall back to the host.
     if (wrap === undefined && runtimeAt(worktreePath, opts.runtime).isolates)
       throw new Error(

@@ -1,0 +1,8 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Node.js
+description: Node.js LTS with npm and corepack, from the checksummed official tarball
+sourceUrl: https://nodejs.org
+licenses: [MIT]
+provides: ["node@24.24.0"]
