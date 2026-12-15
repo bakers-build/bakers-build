@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -8,7 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import type {
   AgentRuntimeInfo,
   BbRuntime,
@@ -71,9 +70,6 @@ export interface SbxDeps {
 interface TicketState {
   name: string;
   worktreePath: string;
-  /** The parent checkout `sbx create --clone` cloned; the same path inside. */
-  checkout: string;
-  remote: string;
   mounts: string[];
   /** The sbx workload (the agent's harness id) it was created with; absent in records made before workloads varied. */
   workload?: string;
@@ -85,8 +81,6 @@ interface TicketState {
 
 // The gateway URL inside a `--static-mcp` sandbox (`MCP_GATEWAY_URL`, confirmed with sbx 0.51).
 const GATEWAY_URL = 'http://mcp-gateway.docker.internal/mcp';
-/** Where sbx mounts the parent repository read-only inside; the clone's `origin` stays the forge. */
-const SOURCE = '/run/sandbox/source';
 /** What a sandbox gets for a key the sbx proxy carries (the harness's `proxyServices`). */
 const DUMMY_KEY = 'sk-bakers-sbx-proxy';
 /** Without them sbx gives a sandbox half the host's RAM (up to 32 GiB) and every CPU. */
@@ -107,6 +101,19 @@ const held = (err: unknown, cause?: string) => {
     () => Date.now() >= until,
   );
 };
+/** Fails when the sandbox's mount of the Git directory ($1) does not show branch $2 at $3. */
+const MOUNT_PROBE =
+  'test "$(git --git-dir "$1" rev-parse --verify -q "refs/heads/$2")" = "$3"';
+/** The work tree $1 on the VM's disk, at the tip of the mounted Git directory $2; ignored files stay. */
+const CHECKOUT_SCRIPT = [
+  'set -e',
+  // The workspace's parents inside belong to root.
+  'mkdir -p "$1" 2>/dev/null || sudo -n install -d -o "$(id -u)" -g "$(id -g)" "$1"',
+  'rm -rf "$1/.git"',
+  'printf "gitdir: %s\\n" "$2" > "$1/.git"',
+  'git -C "$1" reset -q --hard',
+  'git -C "$1" clean -ffdq',
+].join('\n');
 /** Host values that mean nothing inside the sandbox; the sbx client on the host needs its own. */
 const HOST_ONLY = (key: string) =>
   key === 'PATH' ||
@@ -190,8 +197,6 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   /** Host-only: the sandbox a run's server is loaded in; cleanup gets no ticket from the conductor. */
   const loadedFile = (server: string) =>
     join(deps.cachePath, `${server}.loaded`);
-  /** The parent ref the sandbox fetches the ticket branch from; nothing is pushed into it. */
-  const syncRef = (name: string) => `refs/bakers/sync/${name}`;
   let tools: URL | undefined;
   const secretNames = Object.keys(options.secrets ?? {});
   /** Hosts the sbx proxy fills a secret in for; each sandbox must reach them. */
@@ -205,7 +210,6 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   // Config and env-file changes restart the runner, so one sync per runtime keeps sbx in line.
   let synced: Promise<void> | undefined = syncSecrets(options.secrets, deps);
   synced.catch(() => {}); // wrap reports it; never an unhandled rejection
-  const ready = new Map<string, Promise<TicketState>>();
   /** Sandboxes found to have `node`; a missing one is probed again on the next claim. */
   const withNode = new Set<string>();
 
@@ -246,6 +250,9 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     // Everything the run home links to: the agent's transcripts (rw) and plugins (ro).
     const mounts = [
       ticketDir(name),
+      // The run's own Git directory, never its parent: that holds other tickets' clones.
+      clone.gitDir,
+      ...(launch.sharedObjects ? [`${launch.sharedObjects}:ro`] : []),
       `${deps.cliRoot}:ro`,
       ...(launch.writePaths ?? []),
       ...(launch.readPaths ?? [])
@@ -256,6 +263,11 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     const listed = (await sbx(['ls'])).stdout.split(/\s+/).includes(name);
     const known = readState(name);
     if (known && listed) {
+      // First: every other hold below advises a bare `sbx rm`, which would lose these commits.
+      if (!known.mounts.includes(clone.gitDir))
+        throw new Error(
+          `runtime-sbx: sandbox ${name} keeps its commits in a clone of its own, made by an older version. Save them to the ticket branch and recreate it: \`sbx exec ${name} true && git --git-dir ${shellQuote(clone.parentGitDir)} fetch --update-head-ok sandbox-${name} ${shellQuote(`${clone.branch}:${clone.branch}`)} && sbx rm ${name}\`; uncommitted files and DDEV data inside are lost`,
+        );
       if (!known.workload) {
         // shortcut: a record from before workloads varied adopts the first agent that reuses it; a wrong guess fails at launch, then recreate it with `sbx rm`.
         known.workload = workload;
@@ -273,21 +285,18 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         throw new Error(
           `runtime-sbx: sandbox ${name} was created with kits ${JSON.stringify(known.kits ?? [])}, configured ${kits}; remove it with \`sbx rm ${name}\` to recreate it`,
         );
-      // Once per runner process (`ready`): secrets may be configured after the sandbox was made.
+      // Secrets may be configured after the sandbox was made.
       await allow(name, secretHosts);
       return known;
     }
-    // A half-made sandbox (a failed policy or remote step) starts over.
+    // A half-made sandbox (a failed policy step) starts over.
     if (listed) await sbx(['rm', '-f', name]);
-    if (basename(clone.parentGitDir) !== '.git')
-      throw new Error('runtime-sbx: the parent repository has no work tree');
-    const checkout = dirname(clone.parentGitDir);
+    withNode.delete(name);
     mkdirSync(join(ticketDir(name), 'runs'), { recursive: true, mode: 0o700 });
     deps.logger.info({ sandbox: name }, 'creating the ticket sandbox');
-    // sbx 0.51: extra workspaces mount at their host path, `:ro` read-only; the clone inside sits at the host path, its origin is the parent's forge remote.
+    // sbx 0.51: extra workspaces mount at their host path, `:ro` read-only.
     await sbx([
       'create',
-      '--clone',
       '--static-mcp',
       'none',
       '--name',
@@ -303,29 +312,14 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         `${n}=${v}`,
       ]),
       workload,
-      checkout,
       ...mounts,
     ]);
     await allow(name, [
       ...new Set([...(options.allowHosts ?? []), ...secretHosts]),
     ]);
-    // `--clone` registers the sandbox's Git daemon as a remote of the parent.
-    const remote = (
-      await deps.exec('git', [
-        '--git-dir',
-        clone.parentGitDir,
-        'config',
-        '--get',
-        `remote.sandbox-${name}.url`,
-      ])
-    ).stdout.trim();
-    if (!remote)
-      throw new Error(`runtime-sbx: sbx registered no Git remote for ${name}`);
     const state = {
       name,
       worktreePath: ws,
-      checkout,
-      remote,
       mounts,
       workload,
       launchRequires: [...(launch.launchRequires ?? [])],
@@ -335,51 +329,29 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     return state;
   };
 
-  /** The ticket branch at the host's tip inside the sandbox, as a fresh run clone has it. */
-  const syncBranch = async (state: TicketState, ws: string) => {
+  /** The ticket branch at the host's tip in the sandbox's work tree, as a fresh run clone has it. */
+  const syncBranch = async (name: string, ws: string) => {
     const record = loadRunClone(ws);
     if (!record)
       throw new Error('runtime-sbx: the workspace provides no run clone');
-    const synced = {
-      ...record,
-      sandboxRemote: state.remote,
-      sandboxSyncRef: syncRef(state.name),
-      syncSource: SOURCE,
-    };
-    saveRunClone(synced);
-    // The `--clone` daemon refuses pushes: the sandbox fetches the tip from the parent's read-only mount.
-    execFileSync(
-      'git',
-      [
-        '--git-dir',
-        record.parentGitDir,
-        'update-ref',
-        syncRef(state.name),
-        record.expected,
-      ],
-      { stdio: 'pipe' },
-    );
-    await sbx([
-      'exec',
-      state.name,
-      'sh',
-      '-c',
-      [
-        'set -e',
-        'git -C "$3" fetch -q --no-tags "$5" "+$4:refs/bakers/sync/head"',
-        'if git -C "$3" worktree list --porcelain | grep -qxF "worktree $1"; then',
-        '  git -C "$1" checkout -q -f -B "$2" refs/bakers/sync/head && git -C "$1" clean -ffdq',
-        'else',
-        '  rm -rf "$1" && git -C "$3" worktree add -q -f -B "$2" "$1" refs/bakers/sync/head',
-        'fi',
-      ].join('\n'),
-      'sh',
-      ws,
-      record.branch,
-      state.checkout,
-      syncRef(state.name),
-      SOURCE,
-    ]);
+    saveRunClone({ ...record, hostWorkspace: false });
+    const { gitDir, branch, expected } = record;
+    const inside = (script: string, ...args: string[]) =>
+      sbx(['exec', name, 'sh', '-c', script, 'sh', ...args]);
+    const probe = () => inside(MOUNT_PROBE, gitDir, branch, expected);
+    // A directory replaced on the host (a run on another runtime in between) stays stale until a restart.
+    await probe().catch(async () => {
+      try {
+        await sbx(['stop', name]);
+        await probe();
+      } catch (err) {
+        throw held(
+          err,
+          `sandbox ${name} cannot read the run's Git directory ${gitDir}`,
+        );
+      }
+    });
+    await inside(CHECKOUT_SCRIPT, ws, gitDir);
   };
 
   return {
@@ -414,21 +386,14 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         synced = undefined; // the claim after the hold syncs again
         throw held(err);
       }
-      if (!ready.has(name))
-        ready.set(
-          name,
-          ensureSandbox(name, launch, workload).catch((err) => {
-            ready.delete(name);
-            throw held(err);
-          }),
-        );
-      const state = await ready.get(name);
-      if (!state) throw new Error(`runtime-sbx: sandbox ${name} is not ready`);
+      // Every run: the sandbox may have been removed since the last one.
+      const state = await ensureSandbox(name, launch, workload).catch((err) => {
+        throw held(err);
+      });
       const created = state.workload ?? workload;
       if (created !== workload) {
         // sbx picks the workload only at create; removing the sandbox would lose its state.
         // Re-check on retry: the operator may have run `sbx rm` meanwhile.
-        ready.delete(name);
         const until = Date.now() + HOLD_MS;
         throw new DispatchBlocked(
           `runtime-sbx: sandbox ${name} runs the ${created} workload, this run needs ${workload}; remove it with \`sbx rm ${name}\` to recreate it`,
@@ -455,7 +420,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         }
         withNode.add(name);
       }
-      await syncBranch(state, launch.workspacePath);
+      await syncBranch(name, launch.workspacePath);
       // `ports up` reaches DDEV through `sbx ports`; a sandbox without DDEV only gets an unused setting.
       await sbx(['exec', name, 'sh', '-c', DDEV_ROUTER_BIND_SCRIPT]).catch(
         (err: unknown) =>
@@ -624,27 +589,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     async removeTicket({ worktreePath }) {
       for (const state of states()) {
         if (state.worktreePath !== worktreePath) continue;
-        ready.delete(state.name);
         await sbx(['rm', '-f', state.name]);
-        try {
-          execFileSync(
-            'git',
-            [
-              '--git-dir',
-              join(state.checkout, '.git'),
-              'update-ref',
-              '-d',
-              syncRef(state.name),
-            ],
-            { stdio: 'pipe' },
-          );
-        } catch (err) {
-          // A parent checkout that is gone has no ref left to remove.
-          deps.logger.warn(
-            { sandbox: state.name, err: String(err) },
-            'runtime-sbx: could not remove the sync ref',
-          );
-        }
         rmSync(ticketDir(state.name), { recursive: true, force: true });
         rmSync(stateFile(state.name), { force: true });
       }

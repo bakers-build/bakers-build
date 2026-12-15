@@ -40,21 +40,22 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 
 ## How it works
 
-- **Per ticket:** the first run creates the sandbox with `sbx create --clone`, the agent's
+- **Per ticket:** the first run creates the sandbox with `sbx create`, the agent's
   harness id as workload, plus `image` and `kits`. Later runs reuse it until `sbx rm <name>` or
   worktree removal.
 - **Nothing is installed:** DDEV, Node and the rest come from `image`,
   [`kits`](/addons/runtime-sbx/kits) or `provision_up`.
 - **Holds:** a failed setup, kit builds included, holds the ticket 5 minutes with sbx's error; so
   does a sandbox without `node`, or with another workload, mounts or `kits`, naming `sbx rm <name>`.
-- **Runs:** the agent starts with `sbx exec` in the sandbox's worktree, at the host's branch
-  tip, fetched from the parent's read-only mount `/run/sandbox/source`; uncommitted
-  work does not carry over.
+- **Runs:** the agent starts with `sbx exec` in a work tree on the sandbox's own disk, at the
+  host's branch tip; uncommitted work does not carry over.
 - **Provisioning:** `provision_up` and `provision_exec` run inside the sandbox.
 - **Tunnels:** `bakers ports` shares DDEV via `sbx ports`; an older router (before
   `router_bind_all_interfaces`) needs `ddev poweroff`.
-- **Commits:** the host fetches, checks and pushes them (`forge_push`) from the sandbox's Git
-  remote; forge tools return a `git fetch` from that mount to run inside.
+- **Commits:** the Git directory is mounted from the host, so commits survive the sandbox;
+  `forge_push` checks and pushes them.
+- **Older sandboxes** (made with `--clone`) hold their ticket; the error names the command that
+  saves their commits. Update the runner without active sbx runs.
 - **Run token:** stays on the host; tools and `bakers ports` go through the sbx MCP gateway.
 - **Credentials:** only as [sbx secrets](/addons/runtime-sbx/secrets); a subscription token is the
   exception.
@@ -70,5 +71,4 @@ until `sbx rm`. `max_parallel` ≈ usable RAM / 8 GiB. [Details](/addons/runtime
 - A first `ddev start` takes about 6 minutes.
 - After a runner restart, provisioning runs on the host until the ticket's next run.
 
-Unverified: the `codex` workload on sbx 0.51, the commit transfer back and `forge_push`, the
-mount fetch after `forge_update_branch`, `-t` and `--kit` with `--clone`, and macOS.
+Unverified: the `codex` workload on sbx 0.51, `-t`, and macOS.

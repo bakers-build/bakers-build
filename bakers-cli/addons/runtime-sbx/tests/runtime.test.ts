@@ -18,6 +18,8 @@ import {
   createRunClone,
   isDispatchBlocked,
   loadRunClone,
+  runCloneTip,
+  transferIsolatedCommit,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { type SbxDeps, sbxRuntime } from '../src/backend.js';
@@ -34,7 +36,11 @@ const git = (cwd: string, ...args: string[]) =>
 let root: string;
 let parent: string;
 let workspace: string;
-let daemon: string;
+let gitDir: string;
+/** Stands in for the workspace path on the sandbox's own disk. */
+let vm: string;
+/** Set while the sandbox's mount of the Git directory is stale: until a stop, or for good. */
+let staleMount: 'until-stop' | 'always' | undefined;
 let calls: Array<{
   file: string;
   args: string[];
@@ -68,10 +74,9 @@ beforeEach(() => {
   );
   git(parent, 'branch', 'bakers/bb-7');
   workspace = join(parent, '.bakers-worktrees/bakers/bb-7');
-  createRunClone({ parent, workspace, branch: 'bakers/bb-7' });
-  // Stands in for the sandbox's Git daemon that `sbx create --clone` registers.
-  daemon = join(root, 'daemon.git');
-  git(root, 'clone', '-q', '--bare', parent, daemon);
+  ({ gitDir } = refresh());
+  vm = join(root, 'vm');
+  staleMount = undefined;
   calls = [];
   sandboxes = new Set();
   failCreate = false;
@@ -83,9 +88,12 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
+/** What the workspace addon does before each run. */
+const refresh = (shared = false) =>
+  createRunClone({ parent, workspace, branch: 'bakers/bb-7', shared });
+
 const exec: SbxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...opts });
-  if (file === 'git') return { stdout: `${daemon}\n` };
   if (args[0] === 'ls') return { stdout: [...sandboxes].join('\n') };
   if (args[0] === 'version') return { stdout: 'sbx version v0.51.0\n' };
   if (failOn?.(args)) throw new Error(`sbx ${args[0]} failed: exit status 1`);
@@ -100,6 +108,20 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   if (args[0] === 'create')
     sandboxes.add(args[args.indexOf('--name') + 1] as string);
   if (args[0] === 'rm') sandboxes.delete(args.at(-1) as string);
+  if (args[0] === 'stop' && staleMount === 'until-stop') staleMount = undefined;
+  if (args[0] === 'exec') {
+    if (!sandboxes.has(args[1] as string))
+      throw new Error(`sbx exec failed: no sandbox ${args[1]}`);
+    // Scripts that get the Git directory run for real, on the VM's disk.
+    if (args.includes(gitDir)) {
+      if (staleMount) throw new Error('fatal: not a git repository');
+      execFileSync(
+        args[2] as string,
+        args.slice(3).map((arg) => (arg === workspace ? vm : arg)),
+        { stdio: 'pipe' },
+      );
+    }
+  }
   return { stdout: '' };
 };
 
@@ -197,7 +219,6 @@ it('creates one sandbox per ticket and reuses it for the next run', async () => 
   // sbx 0.51: `--static-mcp` takes a value; bare, it swallowed `--name`.
   expect(sbx('create')[0]?.args).toEqual([
     'create',
-    '--clone',
     '--static-mcp',
     'none',
     '--name',
@@ -207,11 +228,11 @@ it('creates one sandbox per ticket and reuses it for the next run', async () => 
     '8g',
     '--cpus',
     '4',
-    // The claude kit, cloning the parent checkout.
     'claude',
-    parent,
     // The run home lives in the ticket's directory, which the sandbox mounts.
     join(first.prepared?.homePath as string, '../..'),
+    // This ticket's Git directory alone, never `run-git` with other tickets' clones.
+    gitDir,
     // The launch command runs the host CLI build (claude-trust.mjs).
     `${join(root, 'cli')}:ro`,
   ]);
@@ -440,35 +461,142 @@ it("keeps provision_up's exit code and output when the trim fails", async () => 
   expect(up.stderr).toBe(`runtime-sbx: page cache trim failed in ${name}\n`);
 });
 
-it('hands the run clone the sandbox remote and lets the sandbox fetch the ticket branch', async () => {
+/** A commit the agent makes in its work tree inside the sandbox. */
+function commitInside(path: string) {
+  writeFileSync(join(vm, path), 'inside');
+  git(vm, 'add', '.');
+  git(
+    vm,
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@t',
+    'commit',
+    '-qm',
+    `inside ${path}`,
+  );
+  return git(vm, 'rev-parse', 'HEAD');
+}
+
+it.each([
+  'stopped',
+  'removed',
+])("starts the next run at the previous run's commit after the sandbox was %s in between", async (how) => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const tip = commitInside('work');
+  writeFileSync(join(vm, 'file'), 'uncommitted');
+  if (how === 'removed') {
+    sandboxes.clear();
+    rmSync(vm, { recursive: true });
+  }
+
+  refresh();
+  await start(rt, 'run-2');
+
+  expect(git(parent, 'rev-parse', 'bakers/bb-7')).toBe(tip);
+  expect(git(vm, 'rev-parse', 'HEAD')).toBe(tip);
+  expect(git(vm, 'branch', '--show-current')).toBe('bakers/bb-7');
+  expect(git(vm, 'status', '--porcelain')).toBe('');
+  expect(readFileSync(join(vm, 'work'), 'utf8')).toBe('inside');
+  expect(sbx('create')).toHaveLength(how === 'removed' ? 2 : 1);
+  expect(sbx('stop')).toHaveLength(0);
+
+  const next = commitInside('more');
+  expect(transferIsolatedCommit(loadRunClone(workspace)!)).toBe(next);
+});
+
+it("reads the run's commits on the host without sbx, also after the sandbox restarted or stopped", async () => {
+  await start(runtime(), 'run-1');
+  const tip = commitInside('work');
+  sandboxes.clear();
+  calls = [];
+  const record = loadRunClone(workspace)!;
+  expect(runCloneTip(record)).toBe(tip);
+  expect(transferIsolatedCommit(record)).toBe(tip);
+  expect(calls).toEqual([]);
+  // The files are on the VM's disk: host tools must not read the workspace as the run's.
+  expect(record.hostWorkspace).toBe(false);
+});
+
+it('mounts the parent objects read-only for a shared clone', async () => {
+  refresh(true);
+  const sharedObjects = join(parent, '.git/objects');
+  await start(runtime(), 'run-1', 'claude', { sharedObjects });
+  const args = sbx('create')[0]?.args as string[];
+  expect(args).toContain(`${sharedObjects}:ro`);
+  expect(args).not.toContain(join(gitDir, '..'));
+});
+
+it('keeps ignored files in the sandbox and drops untracked ones for the next run', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  writeFileSync(join(vm, '.gitignore'), 'node_modules\n');
+  commitInside('work');
+  mkdirSync(join(vm, 'node_modules'));
+  writeFileSync(join(vm, 'node_modules/dep'), 'x');
+  writeFileSync(join(vm, 'scratch'), 'x');
+  refresh();
+  await start(rt, 'run-2');
+  expect(existsSync(join(vm, 'node_modules/dep'))).toBe(true);
+  expect(existsSync(join(vm, 'scratch'))).toBe(false);
+});
+
+it.each([
+  'claude',
+  'codex',
+])('holds a ticket whose sandbox keeps the commits in its own clone, for a %s run, and names the commands that save them', async (harness) => {
+  await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const file = join(root, 'cache', `${name}.json`);
+  const { mounts, ...state } = JSON.parse(readFileSync(file, 'utf8'));
+  // As made with `sbx create --clone`: the Git directory is no mount.
+  writeFileSync(
+    file,
+    JSON.stringify({
+      ...state,
+      mounts: mounts.filter((m: string) => m !== gitDir),
+    }),
+  );
+  calls = [];
+
+  const err = await start(
+    runtime({ kits: ['/srv/kits/ddev'] }),
+    'run-2',
+    harness,
+    harness === 'codex' ? codex() : {},
+  ).catch((e: unknown) => e);
+
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain(
+    `sbx exec ${name} true && git --git-dir '${join(parent, '.git')}' fetch --update-head-ok sandbox-${name} 'bakers/bb-7:bakers/bb-7' && sbx rm ${name}`,
+  );
+  // Nothing that could change the sandbox.
+  expect(calls.map((c) => c.args)).toEqual([['ls']]);
+});
+
+it('restarts a sandbox once when its mount of the Git directory is stale', async () => {
   const rt = runtime();
   await start(rt, 'run-1');
   const name = [...sandboxes][0] as string;
-  const record = loadRunClone(workspace);
-  expect(record?.sandboxRemote).toBe(daemon);
-  expect(record?.sandboxSyncRef).toBe(`refs/bakers/sync/${name}`);
-  // Nothing is pushed into the sandbox's Git daemon, which refuses pushes.
-  expect(() =>
-    git(daemon, 'rev-parse', '--verify', '-q', 'refs/bakers/sync/head'),
-  ).toThrow();
-  // The parent offers the tip; the sandbox fetches it from the parent's read-only mount,
-  // never from origin, which inside is the forge and unreachable.
-  expect(git(parent, 'rev-parse', `refs/bakers/sync/${name}`)).toBe(
-    record?.expected,
+  staleMount = 'until-stop';
+  refresh();
+  await start(rt, 'run-2');
+  expect(sbx('stop').map((c) => c.args)).toEqual([['stop', name]]);
+  expect(git(vm, 'status', '--porcelain')).toBe('');
+});
+
+it('holds the ticket when the Git directory stays unreadable after the restart', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  staleMount = 'always';
+  const err = await start(rt, 'run-2').catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toContain(
+    `sandbox ${name} cannot read the run's Git directory ${gitDir}`,
   );
-  expect(record?.syncSource).toBe('/run/sandbox/source');
-  const sync = sbx('exec')[0]?.args as string[];
-  expect(sync.join(' ')).toContain(
-    'fetch -q --no-tags "$5" "+$4:refs/bakers/sync/head"',
-  );
-  expect(sync.slice(-2)).toEqual([
-    `refs/bakers/sync/${name}`,
-    '/run/sandbox/source',
-  ]);
-  await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
-  expect(() =>
-    git(parent, 'rev-parse', '--verify', '-q', `refs/bakers/sync/${name}`),
-  ).toThrow();
+  expect(sbx('stop')).toHaveLength(1);
 });
 
 it('registers the tool server per run through the gateway and keeps the run token out', async () => {
@@ -615,7 +743,7 @@ const codex = (
 it('creates the sandbox with the codex workload for a codex run', async () => {
   await start(runtime(), 'run-1', 'codex', codex());
   const args = sbx('create')[0]?.args ?? [];
-  expect(args[args.indexOf(parent) - 1]).toBe('codex');
+  expect(args[args.indexOf(gitDir) - 2]).toBe('codex');
   expect(args).not.toContain('claude');
 });
 

@@ -40,16 +40,8 @@ export interface RunClone {
   protectedPaths?: string[];
   /** The runtime alias that dispatched the run; a restarted runner places its commands by it. */
   runtime?: string;
-  /**
-   * The Git remote of the run's sandbox (`sbx create --clone`), where the run
-   * commits instead of {@link gitDir}: its tip is fetched from there first.
-   * Nothing is pushed there; the sandbox fetches hand-offs from {@link syncSource}.
-   */
-  sandboxRemote?: string;
-  /** The parent ref a sandbox fetches its hand-off commit from. */
-  sandboxSyncRef?: string;
-  /** The path or URL of the parent, as the sandbox reaches it, that it fetches from; absent: `origin`. */
-  syncSource?: string;
+  /** `false`: the run's files live in its sandbox, and the host copy in {@link workspace} is stale. */
+  hostWorkspace?: boolean;
   /** Set when forge_update_branch changed protected paths the run cannot see: push refuses until a fresh clone. */
   restartPending?: string;
   /** The previous run's uncommitted changes to tracked files, stored as `stash@{0}` on its tip. */
@@ -83,6 +75,8 @@ export function runCloneGitDir(workspace: string, env: Env = process.env) {
 }
 
 const recordOf = (gitDir: string) => `${gitDir}.json`;
+/** Where a refresh builds the next clone, out of reach of a sandbox that still mounts the Git directory. */
+const stagingOf = (gitDir: string) => `${gitDir}.next`;
 
 export function saveRunClone(record: RunClone): void {
   writeFileSync(recordOf(record.gitDir), JSON.stringify(record), {
@@ -177,6 +171,7 @@ export function removeRunClone(workspace: string, env: Env = process.env) {
   const record = loadRecord(gitDir);
   if (record) rmSync(adminOf(record), { recursive: true, force: true });
   rmSync(gitDir, { recursive: true, force: true });
+  rmSync(stagingOf(gitDir), { recursive: true, force: true });
   rmSync(recordOf(gitDir), { force: true });
 }
 
@@ -263,12 +258,13 @@ const STASH_MESSAGE = 'bakers: uncommitted work of the previous run';
 
 /**
  * Store the work tree's changes to tracked files as `stash@{0}` on `base`, in
- * the run's fresh Git directory (never the previous run's), and copy them as a
+ * the run's fresh Git directory `fresh` (never the previous run's), and copy them as a
  * patch to `<gitDir>.set-aside/<stamp>.patch`. `undefined` when nothing changed.
  */
 function stashChanges(
   tree: (...args: string[]) => string,
   base: string,
+  fresh: string,
   gitDir: string,
 ): RunClone['stash'] {
   tree('read-tree', base);
@@ -308,7 +304,7 @@ function stashChanges(
         'git',
         [
           '--git-dir',
-          gitDir,
+          fresh,
           'diff',
           '--binary',
           '--no-ext-diff',
@@ -328,6 +324,12 @@ function stashChanges(
     return { paths };
   }
   return { paths, patch };
+}
+
+/** Move everything in `from` into `to`; both directories stay. */
+function moveContents(from: string, to: string) {
+  for (const entry of readdirSync(from))
+    renameSync(join(from, entry), join(to, entry));
 }
 
 /** An untracked file or link where the tip has a directory above `path` (`foo` for `foo/bar`), else `path`. */
@@ -359,9 +361,10 @@ function restoreChanges({ dir, paths }: SetAside, workspace: string) {
 
 /**
  * A fresh clone of the ticket branch for one isolated run. The previous run's
- * Git directory is discarded, so no ref, config or hook it wrote survives; the
- * workspace resets tracked files and keeps untracked and ignored ones, and a
- * linked worktree's uncommitted work.
+ * Git directory is emptied and refilled, never replaced, so a sandbox's mount of
+ * it survives, but no ref, config or hook the run wrote does; the workspace
+ * resets tracked files and keeps untracked and ignored ones, and a linked
+ * worktree's uncommitted work.
  */
 export function createRunClone(options: RunCloneOptions): RunClone {
   const { workspace, branch, target, shared = false } = options;
@@ -422,20 +425,26 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   const previous = loadRecord(gitDir);
   // The previous run's tip: its uncommitted changes are stashed on it below.
   let base: string | undefined;
+  let unsaved = false;
   if (previous) {
     try {
       const tip = runCloneTip(previous);
-      transferIsolatedCommit(previous, tip);
+      // Saved, so a retry after any failure below compares with the moved branch.
+      saveRunClone({
+        ...previous,
+        expected: transferIsolatedCommit(previous, tip),
+      });
       base = tip;
     } catch {
-      rmSync(`${gitDir}.unsaved`, { recursive: true, force: true });
-      renameSync(gitDir, `${gitDir}.unsaved`);
+      unsaved = true;
     }
   }
   const expected = tip();
 
-  rmSync(gitDir, { recursive: true, force: true });
-  mkdirSync(dirname(gitDir), { recursive: true });
+  // Host Git runs only in here: a sandbox that still runs can write `gitDir`, its config included.
+  const fresh = stagingOf(gitDir);
+  rmSync(fresh, { recursive: true, force: true });
+  mkdirSync(gitDir, { recursive: true });
   git([
     '-c',
     'init.defaultRefFormat=files',
@@ -449,26 +458,23 @@ export function createRunClone(options: RunCloneOptions): RunClone {
     branch,
     ...(shared ? ['--shared'] : ['--no-local', '--no-hardlinks']),
     parentGitDir,
-    gitDir,
+    fresh,
   ]);
-  const run = (...args: string[]) => git(['--git-dir', gitDir, ...args]);
+  const run = (...args: string[]) => git(['--git-dir', fresh, ...args]);
   run('config', 'core.bare', 'false');
   const cloned = run('rev-parse', `refs/heads/${branch}`);
+  // Stale host files are no work of the run: nothing to keep.
+  const hostWork = previous !== undefined && previous.hostWorkspace !== false;
   const stashed =
+    hostWork &&
     base &&
-    tryGit(['--git-dir', gitDir, 'cat-file', '-e', `${base}^{commit}`]) !==
+    tryGit(['--git-dir', fresh, 'cat-file', '-e', `${base}^{commit}`]) !==
       undefined
       ? base
       : undefined;
-  // Until the refresh succeeds, branch and record name the previous tip: a
-  // retry after any failure below stashes again on the same base.
-  if (stashed && previous) {
-    run('update-ref', `refs/heads/${branch}`, stashed);
-    saveRunClone({ ...previous, expected: stashed });
-  }
   // The conductor's reload signal is not the run's untracked work.
-  mkdirSync(join(gitDir, 'info'), { recursive: true });
-  writeFileSync(join(gitDir, 'info/exclude'), `/.bakers/${UI_REFRESH_FILE}\n`);
+  mkdirSync(join(fresh, 'info'), { recursive: true });
+  writeFileSync(join(fresh, 'info/exclude'), `/.bakers/${UI_REFRESH_FILE}\n`);
   run('config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*');
   // The parent path means nothing inside the run; forge tools do the real fetch and push.
   const url = tryGit([
@@ -526,16 +532,16 @@ export function createRunClone(options: RunCloneOptions): RunClone {
     `[core]\n\trepositoryformatversion = 0\n\tbare = false\n${url ? `[remote "origin"]\n\turl = ${url}\n` : ''}`,
   );
   const tree = (...args: string[]) =>
-    git(['--git-dir', gitDir, '--work-tree', workspace, ...args], workspace);
+    git(['--git-dir', fresh, '--work-tree', workspace, ...args], workspace);
   // A run that ended without committing (cancel, crash) keeps its tracked changes as a stash.
   let stash: RunClone['stash'];
   let leftOver: SetAside | undefined;
-  const gitArgs = ['--git-dir', gitDir, '--work-tree', workspace];
+  const gitArgs = ['--git-dir', fresh, '--work-tree', workspace];
   const clean = () =>
     !lstatSync(workspace, { throwIfNoEntry: false }) ||
     !tryGit([...gitArgs, '-C', workspace, 'status', '--porcelain'])?.trim();
-  if (stashed) stash = stashChanges(tree, stashed, gitDir);
-  else if (previous) {
+  if (stashed) stash = stashChanges(tree, stashed, fresh, gitDir);
+  else if (hostWork) {
     tree('read-tree', cloned);
     leftOver = setAsideChanges(workspace, gitArgs, gitDir, clean);
   }
@@ -557,7 +563,6 @@ export function createRunClone(options: RunCloneOptions): RunClone {
       )
     : undefined;
   try {
-    // Moves the branch from the pinned previous tip only once the files are written.
     tree('reset', '--hard', '--quiet', cloned);
   } catch (err) {
     if (overwritten) {
@@ -597,6 +602,14 @@ export function createRunClone(options: RunCloneOptions): RunClone {
     rmSync(setAside.dir, { recursive: true, force: true });
     rmSync(pending, { force: true });
   }
+  // Moved out before anything is deleted: a live sandbox cannot plant links under the removal.
+  const old = `${gitDir}.${unsaved ? 'unsaved' : 'old'}`;
+  rmSync(old, { recursive: true, force: true });
+  mkdirSync(old);
+  moveContents(gitDir, old);
+  moveContents(fresh, gitDir);
+  rmSync(fresh, { recursive: true, force: true });
+  if (!unsaved) rmSync(old, { recursive: true, force: true });
   const record: RunClone = {
     gitDir,
     workspace,
