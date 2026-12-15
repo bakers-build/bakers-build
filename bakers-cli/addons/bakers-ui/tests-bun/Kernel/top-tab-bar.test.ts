@@ -171,6 +171,17 @@ const ticketDoc: TicketDetailDocument = {
   ],
 };
 
+/** The same ticket before it is ready to test: no `ready-to-test` label. */
+const unlabelledTicketDoc: TicketDetailDocument = {
+  data: {
+    ...ticketDoc.data,
+    relationships: { runs: { data: [] }, labels: { data: [] } },
+  },
+  included: [],
+};
+/** The ticket document the fake server answers; one case swaps it. */
+let ticketServed: TicketDetailDocument = ticketDoc;
+
 const ticketListDoc = {
   data: [
     {
@@ -237,7 +248,7 @@ function fakeServices(
       if (path === 'user/user') return { data: [{ id: 'u-cw' }] };
       if (path.startsWith('bb_conductor/')) return conductorDoc;
       if (path === 'bb_project/bb_project') return projectListDoc;
-      if (path.startsWith(`bb_ticket/bb_ticket/${TICKET}`)) return ticketDoc;
+      if (path.startsWith(`bb_ticket/bb_ticket/${TICKET}`)) return ticketServed;
       if (path === 'bb_ticket/bb_ticket') return ticketListDoc;
       if (runsGate && path.startsWith('bb_run/')) {
         await runsGate;
@@ -1350,6 +1361,29 @@ describe('BB-239 AC-1..3 — the ticket detail screen draws exactly one tab bar'
       expect(anyBarRows(tui), `${view} draws no bar`).toEqual([]);
 
       await quit(tui);
+    }
+  });
+});
+
+describe('the ticket Testing tab needs ready-to-test', () => {
+  it('without the label the bar has no Testing tab and Tab skips it', async () => {
+    ticketServed = unlabelledTicketDoc;
+    try {
+      const { tui } = await boot(TICKET_ROUTE);
+      const tabs = ticketTabs.filter((t) => t.id !== 'testing');
+      const bar = (tab: string) =>
+        ` ${tabBarFor({ level: 'ticket', tab, tabs })}`.replace(/\s+$/, '');
+
+      expect(rowsOf(tui)[TICKET_BAR_INDEX]).toBe(bar('overview'));
+      expect(rowsOf(tui)[TICKET_BAR_INDEX]).not.toContain('Testing');
+      await tui.press(TAB);
+      expect(rowsOf(tui)[TICKET_BAR_INDEX], 'Tab skips Testing').toBe(
+        bar(tabs[1]!.id),
+      );
+
+      await quit(tui);
+    } finally {
+      ticketServed = ticketDoc;
     }
   });
 });
