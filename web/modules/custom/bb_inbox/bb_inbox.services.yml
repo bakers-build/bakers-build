@@ -1,6 +1,5 @@
 parameters:
-  # How long bakers_inbox_send and a link entry point wait for the
-  # conductor's answer.
+  # How long bakers_inbox_send waits for the conductor's answer.
   bb_inbox.send_wait_seconds: 30
 services:
   bb_inbox.sender:

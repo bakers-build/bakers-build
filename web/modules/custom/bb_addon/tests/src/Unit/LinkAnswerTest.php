@@ -31,9 +31,15 @@ final class LinkAnswerTest extends UnitTestCase {
    */
   public static function markdownProvider(): array {
     return [
-      'plain target' => ['[Log in](https://p.example.test/reset/1?destination=/node)', 'https://p.example.test/reset/1?destination=/node'],
+      'plain target' => [
+        '[Log in](https://p.example.test/reset/1?destination=/node)',
+        'https://p.example.test/reset/1?destination=/node',
+      ],
       'upper-case scheme' => ['[Log in](HTTP://p.example.test/)', 'HTTP://p.example.test/'],
-      'parenthesis and escaped label' => ['[Log \\[in\\] now](<https://p.example.test/a(b)?x=1>)', 'https://p.example.test/a(b)?x=1'],
+      'parenthesis and escaped label' => [
+        '[Log \\[in\\] now](<https://p.example.test/a(b)?x=1>)',
+        'https://p.example.test/a(b)?x=1',
+      ],
       'script target' => ['[Log in](javascript:alert(1))', NULL],
       'relative target' => ['[Log in](/user/reset/1)', NULL],
       'no link' => ['Logged in, somewhere.', NULL],

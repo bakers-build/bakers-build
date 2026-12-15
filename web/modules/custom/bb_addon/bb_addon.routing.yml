@@ -62,8 +62,8 @@ bb_addon.overlay:
       bb_ticket:
         type: 'entity:bb_ticket'
 
-# A project link (`hooks.links.<key>`): the ticket's runner creates a fresh
-# link through the inbox and the clicker is redirected to it.
+# A project link (`hooks.links.<key>`): asks the ticket's runner for a fresh
+# link through the inbox and goes to the request's page.
 bb_addon.link_entry:
   path: '/_workspace/{bb_workspace}/ticket/{bb_ticket}/link/{key}'
   # GET only: a hand-built, clicked link cannot carry a CSRF token.
@@ -80,3 +80,47 @@ bb_addon.link_entry:
     parameters:
       bb_ticket:
         type: 'entity:bb_ticket'
+
+# Where that request stands; read only, also as the page's poll (`?seen=`).
+bb_addon.link_status:
+  path: '/_workspace/{bb_workspace}/ticket/{bb_ticket}/link/{key}/{bb_inbox_message}'
+  methods: ['GET']
+  defaults:
+    _controller: '\Drupal\bb_addon\Controller\LinkEntryController::status'
+    _title: 'Open link'
+  requirements:
+    _entity_access: 'bb_ticket.update'
+    _user_is_logged_in: 'TRUE'
+    # The answer is private to the sender and the runner's owner.
+    _custom_access: '\Drupal\bb_addon\Controller\LinkEntryController::access'
+    key: '[a-z][a-z0-9_-]*'
+  options:
+    no_cache: 'TRUE'
+    parameters:
+      bb_ticket:
+        type: 'entity:bb_ticket'
+      bb_inbox_message:
+        type: 'entity:bb_inbox_message'
+        converter: bb_core.paramconverter.entity_uuid
+
+# Redirects to the link the runner answered with.
+bb_addon.link_follow:
+  path: '/_workspace/{bb_workspace}/ticket/{bb_ticket}/link/{key}/{bb_inbox_message}/open'
+  methods: ['GET']
+  defaults:
+    _controller: '\Drupal\bb_addon\Controller\LinkEntryController::follow'
+    _title: 'Open link'
+  requirements:
+    _entity_access: 'bb_ticket.update'
+    _user_is_logged_in: 'TRUE'
+    # The answer is private to the sender and the runner's owner.
+    _custom_access: '\Drupal\bb_addon\Controller\LinkEntryController::access'
+    key: '[a-z][a-z0-9_-]*'
+  options:
+    no_cache: 'TRUE'
+    parameters:
+      bb_ticket:
+        type: 'entity:bb_ticket'
+      bb_inbox_message:
+        type: 'entity:bb_inbox_message'
+        converter: bb_core.paramconverter.entity_uuid
