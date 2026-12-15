@@ -213,6 +213,8 @@ final class AppProfileRuntimeTest extends KernelTestBase {
       '/user/register',
       '/user/check-mail',
       '/user/reset/7/1788949193/abc',
+      '/_workspace/bakers/ticket/1/link/login',
+      '/_workspace/bakers/ticket/1/link/login/0e203046-5f7a-49fa-8de6-ce587b0580db',
     ];
     foreach ($framed as $path) {
       $this->enterPath($path);
@@ -222,7 +224,7 @@ final class AppProfileRuntimeTest extends KernelTestBase {
         sprintf('%s is part of the entry surface and must carry the gate.', $path),
       );
     }
-    foreach (['/user/password', '/user/login/extra', '/_workspace/bakers/tickets'] as $path) {
+    foreach (['/user/password', '/user/login/extra', '/_workspace/bakers/tickets', '/_workspace/bakers/ticket/1'] as $path) {
       $this->enterPath($path);
       self::assertNull(
         $this->container->get('island.profile_selector')->select($app),
