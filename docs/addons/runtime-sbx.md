@@ -53,8 +53,8 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 - **Provisioning:** `provision_up` and `provision_exec` run inside the sandbox.
 - **Tunnels:** `bakers ports` shares DDEV via `sbx ports`; an older router (before
   `router_bind_all_interfaces`) needs `ddev poweroff`.
-- **Commits:** the host fetches them from the sandbox's Git remote and pushes with `forge_push`;
-  forge tools return a `git fetch` from that mount to run inside.
+- **Commits:** the host fetches them from the sandbox's Git remote, checks them and pushes with
+  `forge_push`; forge tools return a `git fetch` from that mount to run inside.
 - **Run token:** stays on the host; tools and `bakers ports` go through the sbx MCP gateway.
 - **Credentials:** only as [sbx secrets](/addons/runtime-sbx/secrets); a subscription token is the
   exception.

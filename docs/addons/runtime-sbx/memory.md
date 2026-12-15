@@ -6,7 +6,7 @@ Without a limit, sbx gives a sandbox half the host's RAM (up to 32 GiB) and ever
 sandboxes then push the host into swap and OOM kills.
 
 - **Limit:** each new sandbox gets `memory: '8g'` and `cpus: 4` unless the options set other
-  values. A Drupal setup with Storybook completes in 4 GiB.
+  values.
 - **Trimming:** after each run and after each `provision_up` the runner runs
   `sync; echo 3 > /proc/sys/vm/drop_caches` as root (`sudo -n`) in the ticket's sandbox; sbx then
   returns the freed pages to the host within about a minute. A failed trim only logs a warning (at
