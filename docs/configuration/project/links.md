@@ -33,9 +33,24 @@ The command may start its environment first and has 25 seconds; a slower cold st
 |---|---|---|
 | The [tool](/addons/build/tools) `link(key, args?)` | Agents in a run of the ticket | One URL, the entry point for people (comments, outtakes, questions and testing instructions), built from the ticket's URL, the key and the set args in declared order without running the command; a call that names its ticket by identifier only reads the URL from the server. Without a ticket URL it says that no entry point exists. Its description lists the keys, args and enum labels. |
 | *Links* under the ticket's *More → Addons* | Anyone who may update the ticket | One form per key, enum labels as choices. The answer links to the URL and is visible only to the sender, the runner's owner and site administrators. |
-| `<ticket url>/link/<key>?<arg>=<value>…` | Anyone who may update the ticket | A redirect to a fresh URL on every open. An offline runner, an unknown key or invalid arguments show a notice; a failed or timed-out answer, or one without a usable link, shows a notice with a retry. |
+| `<ticket url>/link/<key>?<arg>=<value>…` | Anyone who may update the ticket | A page that shows the progress at once and then goes to a fresh URL on every open. |
 
-The entry point is the link to hand to a person: it stays valid, never carries a token and opens only for people who may update the ticket. A guest of the ticket sees no *Links* form and gets no redirect. The runner needs the ticket's worktree; without `hooks.links` there is no tool and no form, and the entry point answers with a notice that the link cannot be opened.
+The entry point is the link to hand to a person: it stays valid, never carries a token and opens only for people who may update the ticket. A guest of the ticket sees no *Links* form and gets no link. The runner needs the ticket's worktree; without `hooks.links` there is no tool and no form, and the entry point says that the link is not set up.
+
+### What the entry point shows
+
+Opening it sends one request to the runner and shows its steps: *Request sent*, *Runner prepares the environment (may start DDEV)*, *Link ready, redirecting…*. The page follows the request by itself, also without JavaScript, and reloading it sends nothing new. Only the person who opened the link and the runner's owner can read it. It ends in one of these:
+
+| Page | Meaning | What to do |
+|---|---|---|
+| *(redirect)* | The link is ready | Nothing; credentials a tunnel needs travel only in the redirect. |
+| *The runner is offline* | No runner, or not online. No request was sent. | Start the runner, then open the link again. |
+| *This link is not set up* | The runner offers no link with this key. No request was sent. | Add the key to `hooks.links` and restart the runner. |
+| *This link cannot be opened* | The account or an argument is not allowed. No request was sent. | Use an entry point the `link` tool returns. |
+| *The runner could not create the link* | The command failed; the page shows why. | Fix the cause, then *Try again*. |
+| *The runner answered without a link* | The answer holds no `http(s)` URL. | Check the command's last output line, then *Try again*. |
+| *The runner did not answer in time* | No answer within 180 seconds. | *Try again*. |
+| *This link works only on the runner's machine* | No tunnel shares the URL. | On that machine, *Open on this machine*. Elsewhere, set [`tunnel: true`](/configuration/machine#preview-link-tunnels) or run `bakers ports up` there, then *Try again*. |
 
 A failed link shows the command's output, URLs cut to their origin, to the person who opened it, so a link command prints nothing secret besides the URL.
 
