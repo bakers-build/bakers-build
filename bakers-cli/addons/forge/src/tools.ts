@@ -11,6 +11,7 @@ import {
   changedProtectedPaths,
   homeBbDir,
   loadRunClone,
+  protectedAmong,
   type RunClone,
   refreshRunTarget,
   runCloneTip,
@@ -230,10 +231,6 @@ const json = (value: unknown): ToolResult => ({
   text: JSON.stringify(value, null, 2),
 });
 
-/** A sandbox run fetches the refreshed refs itself: nothing is pushed into a sandbox. */
-const sandboxHint = (command: string | undefined) =>
-  command ? { sandbox_sync: command } : {};
-
 export type Overall = 'success' | 'failure' | 'pending' | 'no_required_checks';
 
 /** Required by the forge, or the aggregate check a workflow names `required`. */
@@ -289,8 +286,7 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         [run.baseBranch, run.branchName, ...extra],
       );
       // The run sees what the parent got, written without Git in its directory.
-      const sandboxSync =
-        clone &&
+      if (clone)
         refreshRunTarget(
           clone,
           refs.map((ref) => ref.name),
@@ -298,7 +294,6 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       return json({
         fetched: refs,
         ...(fork ? { next: adoptHint(run, fork) } : {}),
-        ...sandboxHint(sandboxSync),
       });
     },
 
@@ -331,8 +326,8 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
           `pushing to issue fork ${fork.path} failed (${why})${denied ? '; without access, use "Get push access" on the issue page, then run again' : ''}`,
         );
       });
-      const sandboxSync = clone && refreshRunTarget(clone, [branch]);
-      return json({ branch, sha, ...sandboxHint(sandboxSync) });
+      if (clone) refreshRunTarget(clone, [branch]);
+      return json({ branch, sha });
     },
 
     forge_update_branch: async (req) => {
@@ -349,10 +344,12 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const auth = await b.gitAuth();
       const fork = await forkOf(req, b);
       const tip = runCloneTip(loaded);
+      // Recorded, so a later transfer accepts the run's own merge of this target.
+      const current = { ...loaded, target };
       // Run commits first, so the merge keeps them; a run behind its branch keeps its tip.
       const clone = {
-        ...loaded,
-        expected: transferIsolatedCommit(loaded, tip),
+        ...current,
+        expected: transferIsolatedCommit(current, tip),
       };
       saveRunClone(clone);
       await fetchAll(clone.parentGitDir, b, fork, run, [
@@ -364,10 +361,16 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         branch: run.branchName,
         target,
         expected: clone.expected,
-        // A sandbox works in its own checkout, not the host workspace; its `merge --ff-only` refuses to overwrite local changes.
-        ...(clone.sandboxRemote
+        // A run whose files live in its sandbox: its `merge --ff-only` refuses to overwrite local changes.
+        ...(clone.hostWorkspace === false
           ? {}
           : { workspace: { path: clone.workspace, clean: tip } }),
+        conflictAdvice: (paths) => {
+          const locked = protectedAmong(clone, paths);
+          return locked.length > 0
+            ? `The run cannot resolve the protected ${locked.join(', ')}: stop and report it to the developers. A developer with write access merges origin/${target} into '${run.branchName}' outside the run, resolves the conflicts and pushes; the next run starts there`
+            : `The run can resolve this: run git merge origin/${target}, resolve only these paths, leave protected paths as merged, commit, validate and forge_push. If Git cannot write a read-only path, stop and report it to the developers`;
+        },
       }).catch((err: unknown) => {
         if (!fork || !/pushed elsewhere/.test(errorText(err))) throw err;
         throw new Error(`${errorText(err)}. ${adoptHint(run, fork)}`);
@@ -382,10 +385,7 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
           : protectedPaths.length > 0
             ? 'restart'
             : 'in_place';
-      const sandboxSync =
-        sync === 'in_place'
-          ? refreshRunTarget(clone, [target], [u.resulting])
-          : undefined;
+      if (sync === 'in_place') refreshRunTarget(clone, [target], [u.resulting]);
       saveRunClone({
         ...clone,
         expected: u.resulting,
@@ -393,7 +393,7 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       });
       const next = {
         none: `nothing to do: '${run.branchName}' already contains ${u.target}`,
-        in_place: `run ${sandboxSync ? `${sandboxSync}, then ` : ''}git merge --ff-only ${u.resulting} before any further work, then validate and forge_push`,
+        in_place: `run git merge --ff-only ${u.resulting} before any further work, then validate and forge_push`,
         restart: `protected paths changed (${protectedPaths.join(', ')}): do no further work or publication; cancel this run with bakers_run_cancel on its ticket, the next run starts at ${u.resulting}`,
       }[sync];
       return json({

@@ -17,12 +17,19 @@
     "memory": {
       "type": "string",
       "pattern": "^[0-9]+[kmgKMG]?$",
-      "description": "Memory limit per sandbox (sbx create -m), e.g. 8g; default: sbx's."
+      "default": "8g",
+      "description": "Memory limit per new sandbox (sbx create -m), e.g. 16g. Without it sbx would give each sandbox half the host's RAM, up to 32 GiB. An existing sandbox keeps its limit until sbx rm."
     },
     "cpus": {
       "type": "integer",
       "minimum": 1,
-      "description": "CPUs per sandbox (sbx create --cpus); default: sbx's."
+      "default": 4,
+      "description": "CPUs per new sandbox (sbx create --cpus). Without it sbx would give each sandbox every CPU. An existing sandbox keeps its count until sbx rm."
+    },
+    "trimPageCache": {
+      "type": "boolean",
+      "default": true,
+      "description": "Drop the guest page cache (sync; echo 3 > /proc/sys/vm/drop_caches, as root) in the ticket's sandbox after each run and each provision_up, so the host gets the memory back. A failed trim only warns. false turns both off."
     },
     "image": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/image",

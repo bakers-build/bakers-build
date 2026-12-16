@@ -140,6 +140,8 @@ export const SIDEBAR = {
       ["microsandbox runtime", "/addons/runtime-microsandbox"],
       ["sbx runtime", "/addons/runtime-sbx"],
       ["sbx secrets", "/addons/runtime-sbx/secrets"],
+      ["sbx kits", "/addons/runtime-sbx/kits"],
+      ["sbx memory", "/addons/runtime-sbx/memory"],
     ]),
     group("Runtimes", [
       ["DDEV", "/addons/ddev"],

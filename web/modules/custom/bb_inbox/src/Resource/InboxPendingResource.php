@@ -38,7 +38,7 @@ final class InboxPendingResource extends ResourceBase implements ContainerInject
    * The conductor's 60 s handler timeout plus a margin for a tick and the
    * writes around it.
    */
-  private const ANSWER_WINDOW = 180;
+  public const ANSWER_WINDOW = 180;
 
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,

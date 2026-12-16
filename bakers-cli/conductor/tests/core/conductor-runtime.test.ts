@@ -296,6 +296,9 @@ describe('runtime slot — launch wrapping', () => {
     expect(isolated.seen.prompt).toContain(
       'forge_update_branch merges the target into your branch; follow its sync',
     );
+    expect(isolated.seen.prompt).toContain(
+      'conflict, resolve it in the run if the answer says so, else stop and report it',
+    );
     expect(isolated.seen.prompt).not.toContain('a maintainer merges');
     expect(isolated.seen.prompt).not.toContain('runtime_transfer_commit');
 

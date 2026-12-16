@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_addon\Kernel;
 
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Routing\TrustedRedirectResponse;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\KernelTests\KernelTestBase;
@@ -12,14 +11,16 @@ use Drupal\Tests\bb_inbox\Kernel\InboxWorldTrait;
 use Drupal\bb_addon\Controller\LinkEntryController;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_inbox\Entity\BbInboxMessageInterface;
-use Drupal\bb_inbox\InboxWaiter;
+use Drupal\bb_inbox\Resource\InboxPendingResource;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The ticket's link entry point: access, notices and the redirect.
+ * The ticket's link pages: sending, progress, outcomes, redirect and access.
  */
 #[Group('bb_addon')]
 #[RunTestsInSeparateProcesses]
@@ -28,6 +29,9 @@ final class LinkEntryPointTest extends KernelTestBase {
   use AddonFixtureTrait;
   use InboxWorldTrait;
 
+  private const TARGET = 'https://preview.example.test/user/reset/1?x=1';
+  private const ANSWER = '[Log in to the preview](<' . self::TARGET . '>)';
+
   /**
    * {@inheritdoc}
    *
@@ -35,9 +39,9 @@ final class LinkEntryPointTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'file', 'image',
+    'link', 'text', 'field', 'filter', 'og', 'file', 'image',
     'serialization', 'jsonapi', 'jsonapi_resources',
-    'bb_core', 'bb_inbox', 'bb_addon',
+    'island', 'ui_patterns', 'bb_core', 'bb_inbox', 'bb_addon',
   ];
 
   /**
@@ -47,6 +51,10 @@ final class LinkEntryPointTest extends KernelTestBase {
     parent::setUp();
     $this->buildInboxWorld();
     $this->installEntitySchema('bb_addon');
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $this->config('system.theme')->set('default', 'bb_theme')->save();
+    $this->fixture('a', 'bb_workspace')->set('slug', 'side-a')->save();
+    $this->container->get('router.builder')->rebuild();
     $user = [
       'type' => 'string',
       'enum' => ['north-lead', 'north-guest'],
@@ -68,109 +76,293 @@ final class LinkEntryPointTest extends KernelTestBase {
   }
 
   /**
-   * Only ticket-update holders reach the route; guests and outsiders do not.
+   * Only ticket-update holders reach the entry; guests and outsiders do not.
    */
-  public function testRouteNeedsTicketUpdateAccess(): void {
-    $this->container->get('router.builder')->rebuild();
-    $this->fixture('a', 'bb_workspace')->set('slug', 'side-a')->save();
-    $parameters = [
-      'bb_workspace' => 'side-a',
-      'bb_ticket' => $this->ticket->id(),
-      'key' => 'login',
-    ];
-    $access = fn (AccountInterface $account): bool => $this->container->get('access_manager')
-      ->checkNamedRoute('bb_addon.link_entry', $parameters, $account);
-    self::assertTrue($access($this->contributor));
-    self::assertFalse($access($this->guest));
-    self::assertFalse($access($this->outsider));
-    self::assertFalse($access($this->createAccount('no-membership')));
+  public function testEntryNeedsTicketUpdateAccess(): void {
+    self::assertTrue($this->allowed('link_entry', $this->contributor));
+    self::assertFalse($this->allowed('link_entry', $this->guest));
+    self::assertFalse($this->allowed('link_entry', $this->outsider));
+    self::assertFalse($this->allowed('link_entry', $this->createAccount('no-membership')));
   }
 
   /**
-   * Offline runner, unknown key and invalid args: a notice and no message.
+   * Status and redirect belong to the sender, not to every update holder.
    */
-  public function testRefusalsRenderNoticeAndSendNothing(): void {
-    $cases = [
-      'unknown key' => ['nope', ['user' => 'north-lead']],
-      'unlisted enum value' => ['login', ['user' => 'admin']],
-      'unknown arg' => ['login', ['user' => 'north-lead', 'role' => 'x']],
-      'missing arg' => ['login', []],
-    ];
-    foreach ($cases as $case => [$key, $query]) {
-      self::assertStringContainsString('This link cannot be opened', $this->noticeText($this->open($key, $query)), $case);
+  public function testAnswerRoutesNeedAccessToTheMessage(): void {
+    $message = $this->send($this->contributor, 'links.login', ['user' => 'north-lead']);
+    $other = $this->workspaceMember('a', $this->createAccount('contributor-other'), 'contributor');
+    foreach (['link_status', 'link_follow'] as $route) {
+      self::assertTrue($this->allowed($route, $this->contributor, $message), "$route: sender");
+      self::assertFalse($this->allowed($route, $other, $message), "$route: other contributor");
+      self::assertFalse($this->allowed($route, $this->guest, $message), "$route: guest");
+      self::assertFalse($this->allowed($route, $this->outsider, $message), "$route: outsider");
     }
-    $this->conductor->set('status', 'offline')->save();
-    self::assertStringContainsString('offline', $this->noticeText($this->open('login', ['user' => 'north-lead'])));
-    self::assertSame([], $this->messages());
   }
 
   /**
-   * A done answer redirects, uncacheable; the answer stays private.
+   * A message of another ticket, addon or link key is not served.
    */
-  public function testAnsweredMessageRedirects(): void {
-    $url = 'https://preview.example.test/user/reset/1/abc?destination=/node';
-    $this->answerWith('done', "[Log in to the preview]($url)\n_local only — no tunnel runs_");
-    $response = $this->open('login', ['user' => 'north-lead']);
+  public function testAnswerRoutesRefuseForeignMessages(): void {
+    $this->storeAddon([
+      'name' => 'demo',
+      'version' => '1.0.0',
+      'contract' => 2,
+      'label' => 'Demo',
+      'messages' => ['login' => ['label' => 'Demo', 'access' => 'update']],
+    ], [$this->conductor]);
+    $second = $this->createEntity('bb_ticket', [
+      'project_id' => $this->fixture('a', 'bb_project')->id(),
+      'title' => 'Second',
+      'conductor_id' => $this->conductor->id(),
+    ]);
+    self::assertInstanceOf(BbTicketInterface::class, $second);
+    $login = $this->send($this->contributor, 'links.login', ['user' => 'north-lead']);
+    $foreign = [
+      'other ticket' => [$this->send($this->contributor, 'links.login', ['user' => 'north-lead'], $second), 'login'],
+      'other addon' => [$this->send($this->contributor, 'demo.login'), 'login'],
+      'other key' => [$login, 'preview'],
+    ];
+    foreach (['link_status', 'link_follow'] as $route) {
+      foreach ($foreign as $case => [$message, $key]) {
+        self::assertFalse($this->allowed($route, $this->contributor, $message, $key), "$route: $case");
+      }
+    }
+  }
 
-    self::assertInstanceOf(TrustedRedirectResponse::class, $response);
-    self::assertSame(302, $response->getStatusCode());
-    self::assertSame($url, $response->getTargetUrl());
-    self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
-    self::assertSame(0, $response->getCacheableMetadata()->getCacheMaxAge());
+  /**
+   * Opening sends one message and goes to its page without an answer.
+   */
+  public function testOpenSendsOneMessageAndShowsItsPage(): void {
+    $response = $this->open('login', ['user' => 'north-lead']);
 
     $messages = $this->messages();
     self::assertCount(1, $messages);
     $message = reset($messages);
+    self::assertSame('pending', $message->status());
     self::assertSame(['links.login', ['user' => 'north-lead']], [$message->messageId(), $message->payload()]);
-    self::assertTrue($message->access('view', $this->contributor), 'The requester reads the answer.');
-    self::assertTrue($message->access('view', $this->conductorOwner), 'The runner owner reads the answer.');
-    $other = $this->workspaceMember('a', $this->createAccount('contributor-other'), 'contributor');
-    self::assertFalse($message->access('view', $other), 'Another update holder does not.');
+    self::assertInstanceOf(Response::class, $response);
+    self::assertSame(302, $response->getStatusCode());
+    self::assertStringEndsWith('/link/login/' . $message->uuid(), (string) $response->headers->get('Location'));
   }
 
   /**
-   * Access credentials go into the redirect's userinfo, URL-encoded.
+   * Each status marks its step; reading the page sends nothing.
    */
-  public function testAccessCredentialsGoIntoTheRedirect(): void {
-    $this->answerWith('done', '[Log in to the preview](<https://preview.example.test/user/reset/1?x=1#top>)', [
-      'user' => 'preview',
-      'password' => 'p@ss:w/rd',
-    ]);
-    $response = $this->open('login', ['user' => 'north-lead']);
-
-    self::assertInstanceOf(TrustedRedirectResponse::class, $response);
-    self::assertSame('https://preview:p%40ss%3Aw%2Frd@preview.example.test/user/reset/1?x=1#top', $response->getTargetUrl());
-  }
-
-  /**
-   * An angle-bracketed target keeps a ")" and the label may hold brackets.
-   */
-  public function testAngleBracketTargetWithParenthesisAndEscapedLabel(): void {
-    $url = 'https://preview.example.test/a(b)?x=1';
-    $this->answerWith('done', "[Log \\[in\\] now](<$url>)");
-    $response = $this->open('login', ['user' => 'north-lead']);
-
-    self::assertInstanceOf(TrustedRedirectResponse::class, $response);
-    self::assertSame($url, $response->getTargetUrl());
-  }
-
-  /**
-   * A non-web link, no link or a failed answer: a notice with a retry.
-   */
-  public function testUnusableAnswersRenderNoticeWithRetry(): void {
-    $cases = [
-      ['done', '[Log in](javascript:alert(1))', 'without a link'],
-      ['done', 'Logged in, somewhere.', 'without a link'],
-      ['done', '[Log in](/user/reset/1)', 'without a link'],
-      ['failed', 'The ticket has no worktree on this runner.', 'no worktree'],
+  public function testStatusPageShowsTheCurrentStep(): void {
+    $message = $this->sent();
+    $steps = [
+      'pending' => 'Request sent',
+      'running' => 'Runner prepares the environment (may start DDEV)',
+      'done' => 'Link ready, redirecting…',
     ];
-    foreach ($cases as [$status, $markdown, $expected]) {
-      $this->answerWith($status, $markdown);
-      $build = $this->open('login', ['user' => 'north-lead']);
-      self::assertStringContainsString($expected, $this->noticeText($build));
-      self::assertIsArray($build);
-      self::assertArrayHasKey('retry', $build['#slots']['body']);
+    foreach ($steps as $status => $step) {
+      if ($status !== 'pending') {
+        self::assertSame([], $this->writeResult($message, $status, $status === 'done' ? ['markdown' => self::ANSWER] : NULL));
+      }
+      $page = $this->page($message);
+      $items = $page->filter('ol > li');
+      self::assertCount(3, $items, $status);
+      $current = $items->reduce(static fn (Crawler $item): bool => str_contains($item->text(), 'In progress'));
+      self::assertCount(1, $current, $status);
+      self::assertStringContainsString($step, $current->text());
+      self::assertCount(1, $page->filter('h1'));
     }
+    self::assertCount(1, $this->messages());
+  }
+
+  /**
+   * A waiting page polls, and refreshes itself without JavaScript.
+   */
+  public function testWaitingPagePollsAndRefreshes(): void {
+    $message = $this->sent();
+    foreach (['pending', 'running'] as $status) {
+      if ($status === 'running') {
+        $this->writeResult($message, $status, NULL);
+      }
+      $poll = $this->page($message)->filter('[data-hx-get]');
+      self::assertCount(1, $poll);
+      self::assertStringContainsString("seen=$status", (string) $poll->attr('data-hx-get'));
+      self::assertSame('every 3s', $poll->attr('data-hx-trigger'));
+      [$refresh] = $this->refresh($message);
+      self::assertTrue($refresh['#noscript']);
+      self::assertSame('3', $refresh['#attributes']['content']);
+    }
+  }
+
+  /**
+   * The poll is empty, and asks for a reload only when something changed.
+   */
+  public function testPollReportsOnlyChanges(): void {
+    $message = $this->sent();
+    $unchanged = $this->poll($message, 'pending');
+    self::assertSame([204, ''], [$unchanged->getStatusCode(), $unchanged->getContent()]);
+    self::assertFalse($unchanged->headers->has('HX-Refresh'));
+
+    $this->writeResult($message, 'running', NULL);
+    $changed = $this->poll($message, 'pending');
+    self::assertSame([204, ''], [$changed->getStatusCode(), $changed->getContent()]);
+    self::assertSame('true', $changed->headers->get('HX-Refresh'));
+    self::assertFalse($this->poll($message, 'running')->headers->has('HX-Refresh'));
+
+    $this->age($message);
+    self::assertSame('true', $this->poll($message, 'running')->headers->get('HX-Refresh'));
+    self::assertCount(1, $this->messages());
+  }
+
+  /**
+   * The done page goes to the link's own address and never names its target.
+   */
+  public function testDonePageRedirectsWithoutNamingTheTarget(): void {
+    $message = $this->sent('done', self::ANSWER, ['user' => 'preview', 'password' => 's3cret-pass']);
+    [$refresh] = $this->refresh($message);
+    self::assertArrayNotHasKey('#noscript', $refresh);
+    self::assertMatchesRegularExpression('#^1;url=/\S+/link/login/' . $message->uuid() . '/open$#', $refresh['#attributes']['content']);
+    $page = $this->page($message);
+    self::assertCount(1, $page->filter('a[href$="/open"]'));
+    self::assertCount(0, $page->filter('[data-hx-get]'));
+    foreach (['preview.example.test', 's3cret-pass'] as $private) {
+      self::assertStringNotContainsString($private, $page->html() . $refresh['#attributes']['content']);
+    }
+  }
+
+  /**
+   * Following a done message redirects, uncacheable, with the credentials.
+   */
+  public function testFollowRedirectsToTheLink(): void {
+    $response = $this->follow($this->sent('done', self::ANSWER, ['user' => 'preview', 'password' => 'p@ss:w/rd']));
+    self::assertInstanceOf(TrustedRedirectResponse::class, $response);
+    self::assertSame(302, $response->getStatusCode());
+    self::assertSame('https://preview:p%40ss%3Aw%2Frd@preview.example.test/user/reset/1?x=1', $response->getTargetUrl());
+    self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+    self::assertSame(0, $response->getCacheableMetadata()->getCacheMaxAge());
+  }
+
+  /**
+   * Without a link to open, following leads back to the status page.
+   */
+  public function testFollowWithoutLinkShowsTheStatus(): void {
+    $messages = [$this->sent(), $this->sent('failed', self::ANSWER), $this->sent('done', 'No link here.')];
+    foreach ($messages as $message) {
+      $location = (string) $this->follow($message)->headers->get('Location');
+      self::assertStringEndsWith('/link/login/' . $message->uuid(), $location);
+    }
+  }
+
+  /**
+   * Refused before sending: an explained page and no message.
+   *
+   * @param string $key
+   *   The link key.
+   * @param array<string, string> $query
+   *   The link arguments.
+   * @param string $title
+   *   The page title.
+   */
+  #[DataProvider('refusalProvider')]
+  public function testRefusalsAreExplainedAndSendNothing(string $key, array $query, string $title): void {
+    $this->assertOutcome($title, $this->crawl($this->open($key, $query)));
+    self::assertSame([], $this->messages());
+  }
+
+  /**
+   * Requests the server refuses, and the page each one gets.
+   *
+   * @return array<string, array{string, array<string, string>, string}>
+   *   Key, query and title.
+   */
+  public static function refusalProvider(): array {
+    return [
+      'unknown key' => ['nope', ['user' => 'north-lead'], 'This link is not set up'],
+      'unknown account' => ['login', ['user' => 'admin'], 'This link cannot be opened'],
+      'unknown argument' => ['login', ['user' => 'north-lead', 'role' => 'x'], 'This link cannot be opened'],
+      'missing argument' => ['login', [], 'This link cannot be opened'],
+    ];
+  }
+
+  /**
+   * The refusal's reason reads as written, quotes included.
+   */
+  public function testRefusalReasonIsEscapedOnce(): void {
+    $page = $this->crawl($this->open('login', ['user' => 'admin']));
+    self::assertStringContainsString('"north-lead"', $page->text());
+  }
+
+  /**
+   * An offline or missing runner: explained, and no message.
+   */
+  public function testOfflineRunnerIsExplainedAndSendsNothing(): void {
+    $this->conductor->set('status', 'offline')->save();
+    $this->assertOutcome('The runner is offline', $this->crawl($this->open('login', ['user' => 'north-lead'])));
+    $this->reloadTicket()->set('conductor_id', NULL)->save();
+    $this->assertOutcome('The runner is offline', $this->crawl($this->open('login', ['user' => 'north-lead'])));
+    self::assertSame([], $this->messages());
+  }
+
+  /**
+   * A failed or unusable answer is explained and can be tried again.
+   */
+  public function testUnusableAnswersOfferTryAgain(): void {
+    $failed = $this->page($this->sent('failed', 'No <b>worktree</b> on this runner.'));
+    $this->assertOutcome('The runner could not create the link', $failed);
+    self::assertStringContainsString('No <b>worktree</b> on this runner.', $failed->text());
+    self::assertCount(0, $failed->filter('b'), 'The reason is text, not markup.');
+    $this->assertTryAgain($failed);
+
+    $empty = $this->page($this->sent('done', '[Log in](javascript:alert(1))'));
+    $this->assertOutcome('The runner answered without a link', $empty);
+    self::assertStringNotContainsString('javascript:alert', $empty->html());
+    $this->assertTryAgain($empty);
+  }
+
+  /**
+   * A message left pending or running past the answer window timed out.
+   */
+  public function testNoAnswerTimesOut(): void {
+    foreach (['pending', 'running'] as $status) {
+      $message = $this->sent();
+      if ($status === 'running') {
+        $this->writeResult($message, $status, NULL);
+      }
+      $page = $this->page($this->age($message));
+      $this->assertOutcome('The runner did not answer in time', $page);
+      $this->assertTryAgain($page);
+      self::assertCount(0, $page->filter('[data-hx-get]'), 'A page that gave up stops polling.');
+      self::assertSame([], $this->refresh($message));
+      self::assertSame($status, $this->reloadMessage($message)->status(), 'Reading changes nothing.');
+    }
+  }
+
+  /**
+   * A late answer still opens.
+   */
+  public function testLateAnswerStillOpens(): void {
+    $message = $this->age($this->sent('done', self::ANSWER));
+    self::assertStringContainsString('Link ready', $this->page($message)->text());
+  }
+
+  /**
+   * A local-only link stops on its page, with a way to open it anyway.
+   */
+  public function testLocalOnlyLinkIsExplained(): void {
+    $message = $this->sent('done', self::ANSWER . "\n\n_local only — no tunnel runs_");
+    $page = $this->page($message);
+    $this->assertOutcome("This link works only on the runner's machine", $page);
+    self::assertStringContainsString('tunnel: true', $page->text());
+    self::assertStringContainsString('Open on this machine', $page->filter('a[href$="/' . $message->uuid() . '/open"]')->text());
+    self::assertStringNotContainsString('preview.example.test', $page->html());
+    self::assertSame([], $this->refresh($message));
+    $this->assertTryAgain($page);
+  }
+
+  /**
+   * Whether the account may open a link route of the ticket.
+   */
+  private function allowed(string $route, AccountInterface $account, ?BbInboxMessageInterface $message = NULL, string $key = 'login'): bool {
+    $parameters = ['bb_workspace' => 'side-a', 'bb_ticket' => $this->ticket->id(), 'key' => $key];
+    if ($message !== NULL) {
+      $parameters['bb_inbox_message'] = $message->uuid();
+    }
+    return $this->container->get('access_manager')->checkNamedRoute("bb_addon.$route", $parameters, $account);
   }
 
   /**
@@ -190,48 +382,114 @@ final class LinkEntryPointTest extends KernelTestBase {
   }
 
   /**
-   * Makes the waiter answer the sent message as the runner owner, at once.
+   * A sent login message, answered as the runner owner unless pending.
    *
    * @param string $status
-   *   The answer status.
+   *   The status.
    * @param string $markdown
    *   The answer markdown.
    * @param array<string, string>|null $access
    *   Access credentials of the answer, if any.
    */
-  private function answerWith(string $status, string $markdown, ?array $access = NULL): void {
-    $result = ['markdown' => $markdown] + ($access === NULL ? [] : ['access' => $access]);
-    $answer = fn (BbInboxMessageInterface $message) => self::assertSame([], $this->writeResult($message, $status, $result));
-    $this->container->set('bb_inbox.waiter', new class($this->container->get('entity_type.manager'), $answer) extends InboxWaiter {
-
-      /**
-       * Keeps the answer to write on await.
-       */
-      public function __construct(EntityTypeManagerInterface $entity_type_manager, private readonly \Closure $answer) {
-        parent::__construct($entity_type_manager);
-      }
-
-      /**
-       * {@inheritdoc}
-       */
-      public function await(BbInboxMessageInterface $message, int $seconds): BbInboxMessageInterface {
-        ($this->answer)($message);
-        return parent::await($message, 0);
-      }
-
-    });
+  private function sent(string $status = 'pending', string $markdown = '', ?array $access = NULL): BbInboxMessageInterface {
+    $message = $this->send($this->contributor, 'links.login', ['user' => 'north-lead']);
+    if ($status !== 'pending') {
+      $result = ['markdown' => $markdown] + ($access === NULL ? [] : ['access' => $access]);
+      self::assertSame([], $this->writeResult($message, $status, $result));
+    }
+    return $message;
   }
 
   /**
-   * The text of a notice the controller returned.
+   * Moves the sending time just past the answer window.
+   */
+  private function age(BbInboxMessageInterface $message): BbInboxMessageInterface {
+    $now = $this->container->get('datetime.time')->getRequestTime();
+    $message->set('created', $now - InboxPendingResource::ANSWER_WINDOW - 1)->save();
+    return $message;
+  }
+
+  /**
+   * The status route's answer, as the contributor.
+   *
+   * @param \Drupal\bb_inbox\Entity\BbInboxMessageInterface $message
+   *   The message.
+   * @param array<string, string> $query
+   *   The query.
+   *
+   * @return array<string, mixed>|\Symfony\Component\HttpFoundation\Response
+   *   What the controller returned.
+   */
+  private function statusAnswer(BbInboxMessageInterface $message, array $query = []): array|Response {
+    $this->container->get('current_user')->setAccount($this->contributor);
+    return LinkEntryController::create($this->container)
+      ->status($this->reloadTicket(), 'login', $this->reloadMessage($message), Request::create('/', 'GET', $query));
+  }
+
+  /**
+   * The poll's answer for a page that shows the given status.
+   */
+  private function poll(BbInboxMessageInterface $message, string $seen): Response {
+    $response = $this->statusAnswer($message, ['seen' => $seen]);
+    self::assertInstanceOf(Response::class, $response);
+    return $response;
+  }
+
+  /**
+   * The rendered status page.
+   */
+  private function page(BbInboxMessageInterface $message): Crawler {
+    return $this->crawl($this->statusAnswer($message));
+  }
+
+  /**
+   * The meta refresh elements the status page adds to the head.
+   *
+   * @return list<array<string, mixed>>
+   *   The elements.
+   */
+  private function refresh(BbInboxMessageInterface $message): array {
+    $build = $this->statusAnswer($message);
+    self::assertIsArray($build);
+    return array_column($build['#attached']['html_head'] ?? [], 0);
+  }
+
+  /**
+   * Where following the message leads.
+   */
+  private function follow(BbInboxMessageInterface $message): Response {
+    return LinkEntryController::create($this->container)->follow($this->reloadTicket(), 'login', $this->reloadMessage($message));
+  }
+
+  /**
+   * Renders a page the controller returned.
    *
    * @param array<string, mixed>|\Symfony\Component\HttpFoundation\Response $build
    *   The controller's result.
    */
-  private function noticeText(array|Response $build): string {
-    self::assertIsArray($build, 'A notice, not a response.');
-    self::assertSame('bb_theme:message', $build['#component']);
-    return (string) $build['#slots']['body']['text']['#markup'];
+  private function crawl(array|Response $build): Crawler {
+    self::assertIsArray($build, 'A page, not a response.');
+    self::assertSame(0, $build['#cache']['max-age']);
+    return new Crawler((string) $this->container->get('renderer')->renderInIsolation($build));
+  }
+
+  /**
+   * The page has the title as its h1, a description and an explanation.
+   */
+  private function assertOutcome(string $title, Crawler $page): void {
+    self::assertSame($title, $page->filter('h1')->text());
+    self::assertGreaterThanOrEqual(2, $page->filter('p')->count(), 'Description and explanation.');
+    self::assertCount(0, $page->filter('ol'), 'An outcome shows no progress.');
+  }
+
+  /**
+   * The page offers the entry point again, with the same arguments.
+   */
+  private function assertTryAgain(Crawler $page): void {
+    $retry = $page->filter('a[href$="/link/login?user=north-lead"]');
+    self::assertCount(1, $retry);
+    self::assertStringContainsString('Try again', $retry->text());
+    self::assertSame('false', $retry->attr('data-hx-boost'), 'It loads a full page.');
   }
 
   /**
