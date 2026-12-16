@@ -547,6 +547,9 @@ final class ConfigCopyDriftTest extends UnitTestCase {
    * The onboarding wizard `/home/onboarding` and the workspace form
    * `/home/new-workspace` are not on this list: both compose their own gate and
    * have their own island profile, `bb_onboarding`.
+   *
+   * A ticket's link pages join although their reader is signed in: they stand
+   * between a comment and the preview, with nothing of the shell to offer.
    */
   public function testGateEntryPathsAgreeWithLoginScope(): void {
     $expected = [
@@ -561,6 +564,7 @@ final class ConfigCopyDriftTest extends UnitTestCase {
       '/user/reset/*',
       '/oauth/authorize',
       '/oauth/device',
+      '/_workspace/*/ticket/*/link/*',
     ];
     foreach (['recipes/bakers/config', 'config/sync'] as $directory) {
       $data = Yaml::parseFile($this->repositoryRoot() . '/' . $directory . '/island.profile.bb_gate.yml');

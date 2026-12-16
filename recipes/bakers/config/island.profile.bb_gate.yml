@@ -63,3 +63,4 @@ conditions:
       /user/reset/*
       /oauth/authorize
       /oauth/device
+      /_workspace/*/ticket/*/link/*
