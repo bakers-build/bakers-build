@@ -50,11 +50,11 @@ the last two also need `view` on the message, which must be this ticket's
 | Path after the ticket's | What |
 |---|---|
 | `/link/{key}?<args>` | sends one message, then redirects to its page; an offline runner, an unknown key or refused arguments are explained here and send nothing |
-| `/link/{key}/{message}` | the steps from the message status, or the outcome; read only. `?seen=<status>` is the poll: an empty 204, with `HX-Refresh` once the page is out of date |
+| `/link/{key}/{message}` | while the message is open, "Link is being generated" and one status line; then the redirect to the URL as `/open` does it, or a notice. Read only. `?seen=<status>` is the status line's poll: an empty 204 without a change, the new line from pending to running, `HX-Refresh` once the waiting is over |
 | `/link/{key}/{message}/open` | redirects to the runner's URL, credentials in its userinfo, `no-store` |
 
 No request waits for the runner. The target URL and its credentials appear only
-in the last redirect. A message without an answer after
+in the redirect. A message without an answer after
 `InboxPendingResource::ANSWER_WINDOW` seconds shows as timed out; reading never
 changes it, and a later answer still opens. `LinkAnswer` reads the answer and
 recognises a local-only link by the closing line the runner writes.

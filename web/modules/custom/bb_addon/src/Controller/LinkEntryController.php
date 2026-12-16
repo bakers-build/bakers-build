@@ -43,6 +43,11 @@ final class LinkEntryController implements ContainerInjectionInterface {
   private const POLL = 'every 3s';
   private const REFRESH_SECONDS = '3';
 
+  /**
+   * The element a poll replaces.
+   */
+  private const STATUS_ID = 'bb-link-status';
+
   public function __construct(
     private readonly InboxSender $sender,
     private readonly AddonRepository $repository,
@@ -120,19 +125,23 @@ final class LinkEntryController implements ContainerInjectionInterface {
    *   The request.
    *
    * @return array<string, mixed>|\Symfony\Component\HttpFoundation\Response
-   *   The page, or the poll's empty answer.
+   *   The page, the redirect to the link, or the poll's answer: the changed
+   *   status line, else empty.
    */
   public function status(BbTicketInterface $bb_ticket, string $key, BbInboxMessageInterface $bb_inbox_message, Request $request): array|Response {
     $status = $bb_inbox_message->status();
     $open = in_array($status, [BbInboxMessageInterface::STATUS_PENDING, BbInboxMessageInterface::STATUS_RUNNING], TRUE);
     // Only read here: a later answer still opens.
     $timedOut = $open && (int) $bb_inbox_message->get('created')->value + InboxPendingResource::ANSWER_WINDOW < $this->time->getRequestTime();
+    $waiting = $open && !$timedOut;
     if ($request->query->has('seen')) {
-      $changed = $timedOut || $request->query->get('seen') !== $status;
-      $htmx = $changed ? (new Htmx())->refreshHeader(TRUE) : new Htmx();
+      if ($waiting && $request->query->get('seen') !== $status) {
+        return $this->statusLine($bb_ticket, $key, $bb_inbox_message);
+      }
+      $htmx = $waiting ? new Htmx() : (new Htmx())->refreshHeader(TRUE);
       return new Response('', Response::HTTP_NO_CONTENT, $htmx->getHeaders()->all());
     }
-    if ($open && !$timedOut) {
+    if ($waiting) {
       return $this->waiting($bb_ticket, $key, $bb_inbox_message);
     }
     $retry = $this->button($this->t('Try again'), $this->url('link_entry', $bb_ticket, $key)->setOption('query', $bb_inbox_message->payload()));
@@ -187,29 +196,66 @@ final class LinkEntryController implements ContainerInjectionInterface {
   }
 
   /**
-   * The progress page: it polls, or reloads itself without JavaScript.
+   * The waiting page: one heading and one status line.
    *
    * @return array<string, mixed>
    *   The render array.
    */
   private function waiting(BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message): array {
-    $status = $message->status();
-    $build = $this->page(
-      $this->t('Opening the link'),
-      $this->t('The runner of this ticket is creating a fresh link for you. This page goes there by itself.'),
+    $build = $this->page($this->t('Link is being generated'), NULL, [
       [
-        $this->steps($status === BbInboxMessageInterface::STATUS_PENDING ? 0 : 1),
-        $this->text($this->t('A first start can take a minute or two. You can leave this page open.')),
+        '#type' => 'component',
+        '#component' => 'bb_theme:zone',
+        '#props' => ['inset' => 'none', 'direction' => 'row'],
+        '#slots' => ['content' => $this->statusLine($ticket, $key, $message)],
+        // Stays on the page while the line in it is swapped, so it announces.
+        '#attributes' => ['role' => 'status'],
       ],
-    );
+    ]);
+    // Without JavaScript the page reloads itself.
+    $build['#attached']['html_head'][] = [
+      [
+        '#tag' => 'meta',
+        '#attributes' => ['http-equiv' => 'refresh', 'content' => self::REFRESH_SECONDS],
+        '#noscript' => TRUE,
+      ],
+      'bb_addon_link_refresh',
+    ];
+    return $build;
+  }
+
+  /**
+   * What the runner is doing, in one line that polls for the next one.
+   *
+   * @return array<string, mixed>
+   *   The render array.
+   */
+  private function statusLine(BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message): array {
+    $status = $message->status();
+    $build = [
+      '#type' => 'component',
+      '#component' => 'bb_theme:badge',
+      '#props' => [
+        'label' => (string) ($status === BbInboxMessageInterface::STATUS_PENDING
+          ? $this->t('Waiting for the runner')
+          : $this->t('Starting the environment and creating the link')),
+        'pulse' => TRUE,
+        'size' => 'lg',
+        'appearance' => 'outline',
+      ],
+      '#attributes' => ['id' => self::STATUS_ID],
+    ];
     (new Htmx())
       ->get($this->url('link_status', $ticket, $key, $message)->setOption('query', ['seen' => $status]))
+      ->onlyMainContent()
       ->trigger(self::POLL)
-      ->swap('none')
+      ->select('#' . self::STATUS_ID)
+      ->target('#' . self::STATUS_ID)
+      ->swap('outerHTML')
       ->applyTo($build);
-    // applyTo() replaces the page's max-age with the Htmx object's own.
+    // applyTo() replaces the max-age with the Htmx object's own.
     $build['#cache']['max-age'] = 0;
-    return $this->refresh($build, self::REFRESH_SECONDS, TRUE);
+    return $build;
   }
 
   /**
@@ -224,10 +270,10 @@ final class LinkEntryController implements ContainerInjectionInterface {
    * @param array<string, mixed> $retry
    *   The Try again button.
    *
-   * @return array<string, mixed>
-   *   The render array.
+   * @return array<string, mixed>|\Symfony\Component\HttpFoundation\Response
+   *   The redirect, or the explanation's render array.
    */
-  private function answered(BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message, array $retry): array {
+  private function answered(BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message, array $retry): array|Response {
     $answer = LinkAnswer::fromResult($message->result());
     if ($answer->url === NULL) {
       return $this->page(
@@ -239,51 +285,18 @@ final class LinkEntryController implements ContainerInjectionInterface {
         ],
       );
     }
-    $follow = $this->url('link_follow', $ticket, $key, $message);
     if ($answer->localOnly) {
       return $this->page(
         $this->t("This link works only on the runner's machine"),
         $this->t('The link is ready, but no tunnel shares it, so other devices cannot reach it.'),
         [
           $this->text($this->t("To share it, set tunnel: true in machine.config.js on the runner's machine, or run bakers ports up in the ticket's worktree there. Then try again.")),
-          $this->button($this->t('Open on this machine'), $follow, 'primary'),
+          $this->button($this->t('Open on this machine'), $this->url('link_follow', $ticket, $key, $message), 'primary'),
           $retry,
         ],
       );
     }
-    $build = $this->page(
-      $this->t('Your link is ready'),
-      $this->t('You are being redirected.'),
-      [$this->steps(2), $this->button($this->t('Open link'), $follow, 'primary')],
-    );
-    return $this->refresh($build, '1;url=' . $follow->toString(), FALSE);
-  }
-
-  /**
-   * The three steps; those before the current one are done.
-   *
-   * @return array<string, mixed>
-   *   The render array.
-   */
-  private function steps(int $current): array {
-    $titles = [
-      $this->t('Request sent'),
-      $this->t('Runner prepares the environment (may start DDEV)'),
-      $this->t('Link ready, redirecting…'),
-    ];
-    $items = [];
-    foreach ($titles as $index => $title) {
-      $items[] = ['title' => (string) $title] + match ($index <=> $current) {
-        -1 => ['icon' => 'check', 'meta' => (string) $this->t('Done')],
-        0 => ['tone' => 'running', 'meta' => (string) $this->t('In progress')],
-        1 => ['tone' => 'neutral', 'meta' => (string) $this->t('Next')],
-      };
-    }
-    return [
-      '#type' => 'component',
-      '#component' => 'bb_theme:trail',
-      '#props' => ['label' => (string) $this->t('Progress'), 'items' => $items],
-    ];
+    return $this->follow($ticket, $key, $message);
   }
 
   /**
@@ -291,15 +304,15 @@ final class LinkEntryController implements ContainerInjectionInterface {
    *
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup $title
    *   The title.
-   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $description
-   *   What happened, in one line.
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup|null $description
+   *   What happened, in one line; NULL prints none.
    * @param list<array<string, mixed>> $content
-   *   The explanation, steps and buttons.
+   *   The explanation and buttons, or the status line.
    *
    * @return array<string, mixed>
    *   The render array.
    */
-  private function page(TranslatableMarkup $title, TranslatableMarkup $description, array $content): array {
+  private function page(TranslatableMarkup $title, ?TranslatableMarkup $description, array $content): array {
     $heading = $this->text($title);
     $heading['#props'] = ['as' => 'h1', 'size' => 'section-title'] + $heading['#props'];
     return [
@@ -307,7 +320,7 @@ final class LinkEntryController implements ContainerInjectionInterface {
       '#component' => 'bb_theme:zone',
       '#title' => $title,
       '#props' => ['inset' => 'none', 'gap' => 'md'],
-      '#slots' => ['content' => [$heading, $this->text($description), ...$content]],
+      '#slots' => ['content' => [$heading, ...($description === NULL ? [] : [$this->text($description)]), ...$content]],
       '#cache' => ['max-age' => 0],
     ];
   }
@@ -343,25 +356,6 @@ final class LinkEntryController implements ContainerInjectionInterface {
       ],
       '#attributes' => ['data-hx-boost' => 'false'],
     ];
-  }
-
-  /**
-   * Adds a meta refresh to the page's head.
-   *
-   * @param array<string, mixed> $build
-   *   The page.
-   * @param string $content
-   *   The meta element's content: seconds, and where to go.
-   * @param bool $noscript
-   *   Whether it counts only without JavaScript.
-   *
-   * @return array<string, mixed>
-   *   The page.
-   */
-  private function refresh(array $build, string $content, bool $noscript): array {
-    $meta = ['#tag' => 'meta', '#attributes' => ['http-equiv' => 'refresh', 'content' => $content]];
-    $build['#attached']['html_head'][] = [$meta + ($noscript ? ['#noscript' => TRUE] : []), 'bb_addon_link_refresh'];
-    return $build;
   }
 
   /**

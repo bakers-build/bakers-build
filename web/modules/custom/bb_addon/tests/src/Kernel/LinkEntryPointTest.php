@@ -31,6 +31,10 @@ final class LinkEntryPointTest extends KernelTestBase {
 
   private const TARGET = 'https://preview.example.test/user/reset/1?x=1';
   private const ANSWER = '[Log in to the preview](<' . self::TARGET . '>)';
+  private const WAITING = [
+    'pending' => 'Waiting for the runner',
+    'running' => 'Starting the environment and creating the link',
+  ];
 
   /**
    * {@inheritdoc}
@@ -146,43 +150,41 @@ final class LinkEntryPointTest extends KernelTestBase {
   }
 
   /**
-   * Each status marks its step; reading the page sends nothing.
+   * Waiting is one state: a heading and one status line; reading sends nothing.
    */
-  public function testStatusPageShowsTheCurrentStep(): void {
+  public function testWaitingPageShowsOneState(): void {
     $message = $this->sent();
-    $steps = [
-      'pending' => 'Request sent',
-      'running' => 'Runner prepares the environment (may start DDEV)',
-      'done' => 'Link ready, redirecting…',
-    ];
-    foreach ($steps as $status => $step) {
-      if ($status !== 'pending') {
-        self::assertSame([], $this->writeResult($message, $status, $status === 'done' ? ['markdown' => self::ANSWER] : NULL));
+    foreach (self::WAITING as $status => $text) {
+      if ($status === 'running') {
+        self::assertSame([], $this->writeResult($message, $status, NULL));
       }
       $page = $this->page($message);
-      $items = $page->filter('ol > li');
-      self::assertCount(3, $items, $status);
-      $current = $items->reduce(static fn (Crawler $item): bool => str_contains($item->text(), 'In progress'));
-      self::assertCount(1, $current, $status);
-      self::assertStringContainsString($step, $current->text());
-      self::assertCount(1, $page->filter('h1'));
+      self::assertSame('Link is being generated', $page->filter('h1')->text());
+      self::assertSame($text, $page->filter('[role=status]')->text());
+      self::assertCount(0, $page->filter('ol, p, a, button'), "$status: nothing else to read or press.");
     }
     self::assertCount(1, $this->messages());
   }
 
   /**
-   * A waiting page polls, and refreshes itself without JavaScript.
+   * The status line polls for itself; without JavaScript the page refreshes.
    */
   public function testWaitingPagePollsAndRefreshes(): void {
     $message = $this->sent();
-    foreach (['pending', 'running'] as $status) {
+    foreach (array_keys(self::WAITING) as $status) {
       if ($status === 'running') {
         $this->writeResult($message, $status, NULL);
       }
-      $poll = $this->page($message)->filter('[data-hx-get]');
+      $page = $this->page($message);
+      self::assertCount(1, $page->filter('[data-hx-get]'));
+      // The live region itself stays on the page when the line is replaced.
+      $poll = $page->filter('[role=status] > div > #bb-link-status');
       self::assertCount(1, $poll);
       self::assertStringContainsString("seen=$status", (string) $poll->attr('data-hx-get'));
       self::assertSame('every 3s', $poll->attr('data-hx-trigger'));
+      self::assertSame('#bb-link-status', $poll->attr('data-hx-select'));
+      self::assertSame('#bb-link-status', $poll->attr('data-hx-target'));
+      self::assertStringStartsWith('outerHTML', (string) $poll->attr('data-hx-swap'));
       [$refresh] = $this->refresh($message);
       self::assertTrue($refresh['#noscript']);
       self::assertSame('3', $refresh['#attributes']['content']);
@@ -190,51 +192,50 @@ final class LinkEntryPointTest extends KernelTestBase {
   }
 
   /**
-   * The poll is empty, and asks for a reload only when something changed.
+   * The poll is empty without a change, and brings the next status line.
    */
   public function testPollReportsOnlyChanges(): void {
     $message = $this->sent();
-    $unchanged = $this->poll($message, 'pending');
-    self::assertSame([204, ''], [$unchanged->getStatusCode(), $unchanged->getContent()]);
-    self::assertFalse($unchanged->headers->has('HX-Refresh'));
+    $this->assertPoll(FALSE, $message, 'pending');
 
     $this->writeResult($message, 'running', NULL);
-    $changed = $this->poll($message, 'pending');
-    self::assertSame([204, ''], [$changed->getStatusCode(), $changed->getContent()]);
-    self::assertSame('true', $changed->headers->get('HX-Refresh'));
-    self::assertFalse($this->poll($message, 'running')->headers->has('HX-Refresh'));
+    $line = $this->crawl($this->statusAnswer($message, ['seen' => 'pending']));
+    self::assertSame(self::WAITING['running'], $line->filter('body > #bb-link-status')->text());
+    self::assertStringContainsString('seen=running', (string) $line->filter('#bb-link-status')->attr('data-hx-get'));
+    self::assertCount(0, $line->filter('h1, [role=status]'), 'Only the line is replaced.');
+    $this->assertPoll(FALSE, $message, 'running');
 
     $this->age($message);
-    self::assertSame('true', $this->poll($message, 'running')->headers->get('HX-Refresh'));
+    $this->assertPoll(TRUE, $message, 'running');
     self::assertCount(1, $this->messages());
   }
 
   /**
-   * The done page goes to the link's own address and never names its target.
+   * An answer reloads the page, also when the runner never reported a start.
    */
-  public function testDonePageRedirectsWithoutNamingTheTarget(): void {
-    $message = $this->sent('done', self::ANSWER, ['user' => 'preview', 'password' => 's3cret-pass']);
-    [$refresh] = $this->refresh($message);
-    self::assertArrayNotHasKey('#noscript', $refresh);
-    self::assertMatchesRegularExpression('#^1;url=/\S+/link/login/' . $message->uuid() . '/open$#', $refresh['#attributes']['content']);
-    $page = $this->page($message);
-    self::assertCount(1, $page->filter('a[href$="/open"]'));
-    self::assertCount(0, $page->filter('[data-hx-get]'));
-    foreach (['preview.example.test', 's3cret-pass'] as $private) {
-      self::assertStringNotContainsString($private, $page->html() . $refresh['#attributes']['content']);
+  public function testPollReloadsOnceAnswered(): void {
+    foreach (['done', 'failed'] as $status) {
+      $this->assertPoll(TRUE, $this->sent($status, self::ANSWER), 'pending');
     }
+  }
+
+  /**
+   * The status page of a done message opens the link, as often as it is read.
+   */
+  public function testDoneStatusPageOpensTheLink(): void {
+    $message = $this->sent('done', self::ANSWER, ['user' => 'preview', 'password' => 's3cret-pass']);
+    foreach (['first', 'again'] as $visit) {
+      $this->assertOpens('https://preview:s3cret-pass@preview.example.test/user/reset/1?x=1', $this->statusAnswer($message), $visit);
+    }
+    self::assertCount(1, $this->messages());
   }
 
   /**
    * Following a done message redirects, uncacheable, with the credentials.
    */
   public function testFollowRedirectsToTheLink(): void {
-    $response = $this->follow($this->sent('done', self::ANSWER, ['user' => 'preview', 'password' => 'p@ss:w/rd']));
-    self::assertInstanceOf(TrustedRedirectResponse::class, $response);
-    self::assertSame(302, $response->getStatusCode());
-    self::assertSame('https://preview:p%40ss%3Aw%2Frd@preview.example.test/user/reset/1?x=1', $response->getTargetUrl());
-    self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
-    self::assertSame(0, $response->getCacheableMetadata()->getCacheMaxAge());
+    $message = $this->sent('done', self::ANSWER, ['user' => 'preview', 'password' => 'p@ss:w/rd']);
+    $this->assertOpens('https://preview:p%40ss%3Aw%2Frd@preview.example.test/user/reset/1?x=1', $this->follow($message));
   }
 
   /**
@@ -337,7 +338,7 @@ final class LinkEntryPointTest extends KernelTestBase {
    */
   public function testLateAnswerStillOpens(): void {
     $message = $this->age($this->sent('done', self::ANSWER));
-    self::assertStringContainsString('Link ready', $this->page($message)->text());
+    $this->assertOpens(self::TARGET, $this->statusAnswer($message));
   }
 
   /**
@@ -427,12 +428,30 @@ final class LinkEntryPointTest extends KernelTestBase {
   }
 
   /**
-   * The poll's answer for a page that shows the given status.
+   * The poll's answer is empty, and asks for a reload or not.
    */
-  private function poll(BbInboxMessageInterface $message, string $seen): Response {
+  private function assertPoll(bool $reload, BbInboxMessageInterface $message, string $seen): void {
     $response = $this->statusAnswer($message, ['seen' => $seen]);
     self::assertInstanceOf(Response::class, $response);
-    return $response;
+    self::assertSame([204, ''], [$response->getStatusCode(), $response->getContent()]);
+    self::assertSame($reload ? 'true' : NULL, $response->headers->get('HX-Refresh'));
+  }
+
+  /**
+   * The answer is an uncacheable redirect to the URL.
+   *
+   * @param string $url
+   *   The expected target, credentials included.
+   * @param array<string, mixed>|\Symfony\Component\HttpFoundation\Response $response
+   *   What the controller returned.
+   * @param string $case
+   *   Names the case in a failure.
+   */
+  private function assertOpens(string $url, array|Response $response, string $case = ''): void {
+    self::assertInstanceOf(TrustedRedirectResponse::class, $response, $case);
+    self::assertSame([302, $url], [$response->getStatusCode(), $response->getTargetUrl()], $case);
+    self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+    self::assertSame(0, $response->getCacheableMetadata()->getCacheMaxAge());
   }
 
   /**
