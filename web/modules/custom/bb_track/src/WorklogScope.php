@@ -22,6 +22,8 @@ use Drupal\user\UserInterface;
  * read the entries of that team's active members on projects of the team's
  * workspace. Read access never implies editing. A lead also reads totals
  * (proposed time included) within that scope; entries keep canView().
+ * One exception: the bakers_worklog_report tool lets anyone who views a
+ * project read its booked (recorded or approved) worklogs.
  */
 final class WorklogScope {
 
