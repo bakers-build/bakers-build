@@ -1,6 +1,6 @@
 # App screens: design proposals in Figma (handover)
 
-- **Status:** 2026-12-05. The ticket overview proposal and ticket detail v3 are ready for implementation; the owner assigned the implementation of v3 to CW. Nothing in the app or in Designbook has changed yet; the proposals exist only in Figma.
+- **Status:** 2026-12-16. The ticket overview and ticket detail v3 have since been built on `next`; the sections about them describe the state of 2026-12-05. In progress: time tracking, budget control and billing, see [Budgets and billing accounts](#budgets-and-billing-accounts-2026-12-16). Those proposals exist only in Figma.
 - **Figma:** file `sr31HfHNWbCeNsxvXbt4wv`, page "Screens · Core" (`21:5`).
 - **Goal:** keep the current app state in Figma and propose improvements for the central screens there, before anything changes in Designbook or the repository.
 
@@ -17,6 +17,7 @@
 | Ticket detail v3: Run failed, Frozen, Frozen + run failed, Add-ons dialog | frames `1178:3437`, `1178:3935`, `1178:4426`, `1178:4930` | Whole pages, static inspector. |
 | Interactive inspector fields | frame `1166:3363` | Ten component sets with click actions; instances in the Overview frame. |
 | Ticket detail v3 states | frame `1143:3353` in section `1091:3339` | Header and Properties in nine states: run running, needs action (failed, stalled, runner offline), Frozen, Blocked, Unassigned, Done, Cancelled. |
+| Proposal: budgets and billing account | section `1247:892` | Budgets `1247:893`, account with milestones `1248:892`, account over budget `1248:1517`, edit dialog `1248:2126`, note `1248:2240`. |
 | Pagination states | frame `1139:3378` in section `1079:3337` | First, middle and last page, few pages, open page-size menu. |
 | Run pulse component | set `1083:3343` (variants `1083:3337`, `1083:3340`) | Two variants with a looping smart-animate. Playback in presentation mode was not checked. |
 
@@ -79,6 +80,39 @@ What is a decision and what is mock data:
 - Mock data: people, ticket keys, run times, token counts, the contents of Related, Code and Billing, and the Result tiles. How the app renders Env vars and whether Billing is editable was not checked.
 - Not checked against code: whether "Write review", "More settings", the rating and "Delivered with" exist in `next` as v2 assumed; they were taken over from v2.
 - Differences from the app today that need a decision before coding: "Runner" instead of "Conductor" (decision 5, open whether app, CLI and docs follow), Priority as a word instead of "P2" (decision 24), the status colours as fixed values instead of tokens (decision 8).
+
+## Budgets and billing accounts (2026-12-16)
+
+Goal: bakers.build covers time tracking, budget control and billing to the extent Harvest does, and a billing sheet hands the billing on to Lexware. Harvest is the reference: compare every one of these screens with its Harvest counterpart.
+
+Agreed with the owner:
+
+1. **A billing account is the counterpart of a Harvest project.** Budget control happens per account.
+2. **No billing profile in these screens.** The account already holds budget, rate and fixed fee. `billing_profile` on group and workspace is an untyped map, and no feature that reads it was found.
+3. **Work packages can be milestones of one fixed-fee account** instead of one account each. Harvest does the same with "Milestone payments".
+4. **Order:** budgets and account detail first, then time tracking, then the billing sheet with the Lexware handover.
+
+Proposed in the frames, not confirmed yet:
+
+- "Budgets" is a tab under Insights: all accounts grouped by customer (the bakers.build group) with budget, recorded, remaining and ready to bill.
+- Use of a budget is the recorded time, not the billed time.
+- The budget of a milestone account is the sum of all milestones. Harvest counts only the fees due so far.
+- Every ticket belongs to a milestone, so the use per work package is visible. Harvest does not show that within one project.
+- Red marks only an exceeded budget or milestone.
+- Customers, people and amounts are mock data.
+
+Missing in `next` (checked 2026-12-16):
+
+- `bb_track_account` has one `fixed_fee`; there are no milestones, no monthly fee and no link from a ticket to a milestone. Every sheet of a fixed-fee account carries the full fee.
+- `BillingSheets::budget()` counts billed sheets only, so an exceeded budget shows only after billing.
+- The billing report shows hours without amounts or budgets. There is no Lexware integration.
+
+Open:
+
+- **When a milestone becomes billable:** by its date alone, as in Harvest and in the frames, or also after a manual release. Recommended: the release, so that no work package is billed before the customer has accepted it.
+- Time tracking: the week view names only group and project, while Harvest also shows the task and marks today. The time page is also where a time proposal is reviewed; that state has not been looked at yet.
+- Lexware: which data the handover needs and where the customer's invoice data lives.
+- `time-tracking-and-billing.md` names Harvest as the external billing system and has to follow once this is decided.
 
 ## Findings worth keeping
 
