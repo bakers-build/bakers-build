@@ -9,6 +9,7 @@
 | drupal/core and the five `drupal/core-*` packages | 11.3.23 | 11.5.1 | target |
 | drupal/jsonapi_resources | 1.8.0 | 1.10.0 | SA-CONTRIB-2026-0417 |
 | drupal/og | 2.0.2 | 2.0.2 + patch | scope change, see the ledger |
+| drush/drush | 13.6.2 | 13.8.1 | scope change: 13.6 crashes in `drush deploy` on core 11.5 |
 
 Transitive changes follow from core's own constraints: [lock-diff.txt](lock-diff.txt).
 
@@ -30,6 +31,7 @@ The og patch was added with `composer update --lock`, then `composer install`, b
 - `description.attributes.id` is an object in Twig; `form_field` needs a string.
 - Text fields need the `filter` module, also in kernel tests.
 - Installing a theme replaces the container, so a view built before it keeps the old services.
+- `UpdateRegistry` has a new property that Drush before 13.7.7 leaves unset, so `drush deploy`, the production deploy command, crashed in its deploy hook step. Only the CI job `update_from_release` showed it. The constraint moves from `~13.6.0` to `~13.8.1`, and no other package changes.
 - The front controller runs through Symfony Runtime and needs the generated `web/autoload_runtime.php`.
 
 ## Configuration
@@ -48,6 +50,7 @@ The og patch was added with `composer update --lock`, then `composer install`, b
 | second updb -y | 0, nothing pending | [updb-second.txt](updb-second.txt) |
 | restored pre-update database: updb, cim, config:status, updb | 0, the baseline, nothing pending | [fresh-database.txt](fresh-database.txt) |
 | front controller, same eight paths before and after | same statuses, except `/jsonapi` 500 before and 200 after | [before](front-controller-before.txt), [after](front-controller-after.txt) |
+| drush update, then drush deploy -y | 0 | [drush-update.txt](drush-update.txt) |
 | composer audit | 0, `doctrine/common` abandoned | [audit-after.txt](audit-after.txt) |
 | phpcs, phpmd, phpstan | 0; PHPStan went from 628 findings to 0 with no baseline and one exception fewer | `ddev exec` |
 

@@ -53,7 +53,7 @@
         "drupal/ui_icons": "^1.1",
         "drupal/views_autocomplete_filters": "^2.0",
         "drupal/views_filters_summary": "^3.4",
-        "drush/drush": "~13.6.0",
+        "drush/drush": "~13.8.1",
         "e0ipso/simple_oauth_21": "^1.13",
         "justinrainbow/json-schema": "^6.9"
     },
