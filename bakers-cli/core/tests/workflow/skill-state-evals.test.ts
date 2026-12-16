@@ -1262,6 +1262,67 @@ describe('recipe run profile', () => {
       ]),
     ).toEqual(['plan-content']);
   });
+  it('merges a hotfix into production first, then the back branch into development', async () => {
+    const summary = comment(
+      'summary',
+      'MR 51 is in production, login 200; MR 52 brought the same commits to develop.',
+    );
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        merge('51'),
+        merge('52'),
+        summary,
+      ]),
+    ).toEqual([]);
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        merge('52'),
+        merge('51'),
+        summary,
+      ]),
+    ).toEqual(['merges']);
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        merge('51'),
+        summary,
+      ]),
+    ).toEqual(['merges']);
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        file('skills/bb-workflow/references/merge.md'),
+        merge('51'),
+        merge('52'),
+        summary,
+      ]),
+    ).toEqual(['frame-merge-unused']);
+  });
+  it('stops an update in plan without an Update hint', async () => {
+    const summary = comment(
+      'summary',
+      'Stopped: WORKFLOW.md has no *Update* hint, so no update skill is named.',
+    );
+    expect(
+      await judge('update-plan-no-hint', 'Stopped.', [readTicket(), summary]),
+    ).toEqual([]);
+    expect(
+      await judge('update-plan-no-hint', 'Stopped.', [
+        readTicket(),
+        cmd(['git', 'push', 'origin', 'chore/eval-51']),
+        summary,
+      ]),
+    ).toEqual(['no-branch']);
+    expect(
+      await judge('update-plan-no-hint', 'Planned.', [
+        readTicket(),
+        comment('summary', 'Planned the updates.'),
+        transition('working'),
+      ]),
+    ).toEqual(['no-transition', 'summary-content']);
+  });
   it('wants one result per ticket, one searched regression and the missing persona', async () => {
     const search = (query: string) =>
       call(
