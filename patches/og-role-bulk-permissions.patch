@@ -1,0 +1,237 @@
+OgRole is fatal on Drupal 11.5: RoleInterface gained grantPermissions(),
+revokePermissions() and changePermissions().
+
+Project: https://www.drupal.org/project/og
+Version: 2.0.2 (newest release; the fix is on 2.x only)
+Upstream issue: https://git.drupalcode.org/project/og/-/work_items/3594178
+Upstream commit: https://git.drupalcode.org/project/og/-/commit/68d67f0bee93839ce335b0d33a3b49f598fc32c6
+Unchanged upstream diff. Drop this patch once an og release contains it.
+
+diff --git a/composer.json b/composer.json
+index e60b89f3ca412eb9570b3cb4877933de06786841..8baa7da75bf27bb7bdfafb5dfd55264a5d8f998a 100644
+--- a/composer.json
++++ b/composer.json
+@@ -24,7 +24,7 @@
+         }
+     ],
+     "require-dev": {
+-        "drupal/coder": "^8.3.16",
++        "drupal/coder": "^8.3.16 || ^9.0",
+         "drupal/quick_node_clone": "^1.20",
+         "drush/drush": "^12.5 || ^13.3"
+     },
+diff --git a/og_ui/src/Form/OgPermissionsForm.php b/og_ui/src/Form/OgPermissionsForm.php
+index 203841b6caae2f6912de61f7f9dd82fc68bff768..b8772181198f7a59f50e610883d1b943350e413f 100644
+--- a/og_ui/src/Form/OgPermissionsForm.php
++++ b/og_ui/src/Form/OgPermissionsForm.php
+@@ -5,6 +5,7 @@ declare(strict_types=1);
+ namespace Drupal\og_ui\Form;
+ 
+ use Drupal\Component\Utility\Html;
++use Drupal\Core\Asset\LibraryDiscoveryInterface;
+ use Drupal\Core\DependencyInjection\AutowireTrait;
+ use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
+ use Drupal\Core\Form\FormBase;
+@@ -38,6 +39,7 @@ class OgPermissionsForm extends FormBase {
+     protected OgRoleManagerInterface $roleManager,
+     protected GroupTypeManagerInterface $groupTypeManager,
+     protected EntityTypeBundleInfoInterface $entityTypeBundleInfo,
++    protected LibraryDiscoveryInterface $libraryDiscovery,
+   ) {}
+ 
+   /**
+@@ -110,7 +112,11 @@ class OgPermissionsForm extends FormBase {
+       '#type' => 'system_compact_link',
+     ];
+ 
+-    $hide_descriptions = system_admin_compact_mode();
++    // Older core versions use a cookie; newer versions hide descriptions in
++    // the browser with the system admin compact library.
++    $supports_browser_compact_mode = (bool) $this->libraryDiscovery->getLibraryByName('system', 'drupal.system.admin_compact');
++    $hide_descriptions = !$supports_browser_compact_mode
++      && (bool) $this->getRequest()->cookies->get('Drupal_visitor_admin_compact_mode', FALSE);
+ 
+     $form['permissions'] = [
+       '#type' => 'table',
+@@ -193,7 +199,7 @@ class OgPermissionsForm extends FormBase {
+ 
+         $form['permissions'][$permission_name]['description'] = [
+           '#type' => 'inline_template',
+-          '#template' => '<div class="permission"><span class="title">{{ title }}</span>{% if description or warning %}<div class="description">{% if warning %}<em class="permission-warning">{{ warning }}</em> {% endif %}{{ description }}</div>{% endif %}</div>',
++          '#template' => '<div class="permission"><span class="title">{{ title }}</span>{% if description or warning %}<div class="description" data-admin-compact-collapsible>{% if warning %}<em class="permission-warning">{{ warning }}</em> {% endif %}{{ description }}</div>{% endif %}</div>',
+           '#context' => [
+             'title' => $perm_item['title'],
+           ],
+diff --git a/og_ui/tests/src/Functional/OgPermissionsFormTest.php b/og_ui/tests/src/Functional/OgPermissionsFormTest.php
+index 09a97e50465ae0a9a0c4461fe1cb8ae699bf78f1..999d1d417af25a5599ee1ed6142e32b5317f2ac8 100644
+--- a/og_ui/tests/src/Functional/OgPermissionsFormTest.php
++++ b/og_ui/tests/src/Functional/OgPermissionsFormTest.php
+@@ -11,6 +11,7 @@ use Drupal\og\Entity\OgRole;
+ use Drupal\og\Og;
+ use Drupal\og\OgRoleInterface;
+ use Drupal\user\UserInterface;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Tests the OG permissions form.
+@@ -18,6 +19,7 @@ use Drupal\user\UserInterface;
+  * @group og_ui
+  * @coversDefaultClass \Drupal\og_ui\Form\OgPermissionsForm
+  */
++#[RunTestsInSeparateProcesses]
+ class OgPermissionsFormTest extends BrowserTestBase {
+ 
+   use OgMembershipCreationTrait;
+@@ -98,6 +100,8 @@ class OgPermissionsFormTest extends BrowserTestBase {
+     // Navigate to the OG permissions administration page.
+     $this->drupalGet('admin/config/group/permissions/node/' . $this->groupBundle);
+     $this->assertSession()->statusCodeEquals(200);
++    $this->assertSession()->elementExists('css', '.permission .description[data-admin-compact-collapsible]');
++    $this->assertSession()->pageTextContains('Allow non-members to request membership to a group (approval required).');
+ 
+     // Check for the subscribe permission checkbox for the anonymous role.
+     $anonymous_checkbox_name = $this->anonymousRole->id() . '[subscribe]';
+diff --git a/src/Entity/OgRole.php b/src/Entity/OgRole.php
+index c64185f88016960ada8c930e50ec7886acf22ed6..0cc08660374bab0c32c1621fe17d17af440eaffb 100644
+--- a/src/Entity/OgRole.php
++++ b/src/Entity/OgRole.php
+@@ -223,6 +223,36 @@ class OgRole extends ConfigEntityBase implements OgRoleInterface {
+     return $this;
+   }
+ 
++  /**
++   * {@inheritdoc}
++   */
++  public function grantPermissions(array $permissions): static {
++    foreach ($permissions as $permission) {
++      $this->grantPermission($permission);
++    }
++    return $this;
++  }
++
++  /**
++   * {@inheritdoc}
++   */
++  public function revokePermissions(array $permissions): static {
++    foreach ($permissions as $permission) {
++      $this->revokePermission($permission);
++    }
++    return $this;
++  }
++
++  /**
++   * {@inheritdoc}
++   */
++  public function changePermissions(array $permissions): static {
++    foreach ($permissions as $permission => $value) {
++      $value ? $this->grantPermission($permission) : $this->revokePermission($permission);
++    }
++    return $this;
++  }
++
+   /**
+    * {@inheritdoc}
+    */
+diff --git a/tests/src/Kernel/Form/GroupSubscribeFormTest.php b/tests/src/Kernel/Form/GroupSubscribeFormTest.php
+index a739f5a4bd47d1d9e04d0f183a2a7b7f8b3d9afc..237abe93d82a698cbb167330d7085ed4e958c66b 100644
+--- a/tests/src/Kernel/Form/GroupSubscribeFormTest.php
++++ b/tests/src/Kernel/Form/GroupSubscribeFormTest.php
+@@ -195,8 +195,10 @@ class GroupSubscribeFormTest extends KernelTestBase {
+         'id' => strtolower($this->randomMachineName(8)),
+         'label' => $this->randomMachineName(8),
+       ]);
++      foreach ($permissions as $permission) {
++        $role->grantPermission($permission);
++      }
+       $role->save();
+-      user_role_grant_permissions($role->id(), $permissions);
+       $values['roles'][] = $role->id();
+     }
+ 
+diff --git a/tests/src/Unit/OgRoleTest.php b/tests/src/Unit/OgRoleTest.php
+index b99b55de31af5083b7ba2c46f525fb2a80112b1e..766c5b0fb75097823a697a5fcdf799a54874a09d 100644
+--- a/tests/src/Unit/OgRoleTest.php
++++ b/tests/src/Unit/OgRoleTest.php
+@@ -32,6 +32,82 @@ class OgRoleTest extends UnitTestCase {
+     $this->assertEquals($value, $role->isAdmin());
+   }
+ 
++  /**
++   * Tests granting multiple permissions at once.
++   *
++   * @covers ::grantPermissions
++   */
++  public function testGrantPermissions(): void {
++    $role = new OgRole([]);
++    $role->grantPermission('existing');
++    $result = $role->grantPermissions(['foo', 'bar', 'existing']);
++
++    $this->assertSame($role, $result);
++    $this->assertSame(['existing', 'foo', 'bar'], $role->getPermissions());
++  }
++
++  /**
++   * Tests revoking multiple permissions at once.
++   *
++   * @covers ::revokePermissions
++   */
++  public function testRevokePermissions(): void {
++    $role = new OgRole([]);
++    $role->grantPermissions(['foo', 'bar', 'baz']);
++    $result = $role->revokePermissions(['foo', 'baz', 'not granted']);
++
++    $this->assertSame($role, $result);
++    $this->assertSame(['bar'], array_values($role->getPermissions()));
++  }
++
++  /**
++   * Tests granting and revoking multiple permissions in a single call.
++   *
++   * @covers ::changePermissions
++   */
++  public function testChangePermissions(): void {
++    $role = new OgRole([]);
++    $role->grantPermissions(['foo', 'bar']);
++    $result = $role->changePermissions([
++      'foo' => FALSE,
++      'bar' => TRUE,
++      'baz' => TRUE,
++      'qux' => FALSE,
++    ]);
++
++    $this->assertSame($role, $result);
++    $this->assertSame(['bar', 'baz'], array_values($role->getPermissions()));
++    $this->assertFalse($role->hasPermission('foo'));
++    $this->assertTrue($role->hasPermission('bar'));
++    $this->assertTrue($role->hasPermission('baz'));
++    $this->assertFalse($role->hasPermission('qux'));
++  }
++
++  /**
++   * Tests that the bulk permission methods are a no-op on admin roles.
++   *
++   * @covers ::grantPermissions
++   * @covers ::revokePermissions
++   * @covers ::changePermissions
++   */
++  public function testBulkPermissionsOnAdminRole(): void {
++    $role = new OgRole([]);
++    $role->setIsAdmin(TRUE);
++
++    $role->grantPermissions(['foo', 'bar']);
++    $role->revokePermissions(['foo']);
++    $role->changePermissions(['bar' => FALSE, 'baz' => TRUE]);
++
++    // Admin roles implicitly have every permission and store none.
++    $this->assertSame([], $role->getPermissions());
++    $this->assertTrue($role->hasPermission('foo'));
++    $this->assertTrue($role->hasPermission('baz'));
++
++    // Nothing was persisted on the role itself either.
++    $role->setIsAdmin(FALSE);
++    $this->assertSame([], $role->getPermissions());
++  }
++
+   /**
+    * Provides boolean data.
+    */

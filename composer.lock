@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "edaff9742a9fc35d18b97928509c210b",
+    "content-hash": "4ffe370da9d6c89f9bdd8a69fd796047",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -3642,9 +3642,14 @@
             ],
             "description": "Provides a data models for entity types and bundles in JSON schema format.",
             "homepage": "https://www.drupal.org/project/schemata",
+            "keywords": [
+                "Actively maintained",
+                "Developer tools"
+            ],
             "support": {
                 "source": "https://git.drupalcode.org/project/schemata"
-            }
+            },
+            "published-time": "2026-09-16T16:25:52+00:00"
         },
         {
             "name": "drupal/search_api",
@@ -4455,9 +4460,14 @@
             ],
             "description": "Browse UI components in library pages.",
             "homepage": "https://www.drupal.org/project/ui_patterns",
+            "keywords": [
+                "Actively maintained",
+                "Content display"
+            ],
             "support": {
                 "source": "https://git.drupalcode.org/project/ui_patterns"
-            }
+            },
+            "published-time": "2026-10-13T19:09:27+00:00"
         },
         {
             "name": "drupal/views_autocomplete_filters",

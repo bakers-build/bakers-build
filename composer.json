@@ -142,6 +142,9 @@
             "drupal/display_builder": {
                 "Fix the config schema of the views display extender (BB-413)": "patches/display_builder-views-sources-schema.patch"
             },
+            "drupal/og": {
+                "OgRole is fatal on Drupal 11.5: RoleInterface gained bulk permission methods (https://git.drupalcode.org/project/og/-/work_items/3594178)": "patches/og-role-bulk-permissions.patch"
+            },
             "drupal/social_api": {
                 "PHP 8.4 implicit-nullable-parameter deprecation on OAuth2Manager::__construct() (BB-476)": "patches/social_api-php84-nullable-request.patch"
             }
