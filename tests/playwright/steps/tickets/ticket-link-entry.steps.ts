@@ -5,7 +5,7 @@
 import { Given, When, Then } from '../../bdd.fixtures';
 import { createBdd } from 'playwright-bdd';
 import { expect } from '@playwright/test';
-import type { Page, Response } from '@playwright/test';
+import type { ElementHandle, Page, Response } from '@playwright/test';
 import { test } from '../../bdd.fixtures';
 import { php } from '../../support/drush';
 import { randomUUID } from 'node:crypto';
@@ -33,7 +33,7 @@ const linksDefinition = (version: string) => ({
   },
 });
 
-type Subject = { ticket: string; url: string; conductor: string; version: string; response?: Response | null; target?: string };
+type Subject = { ticket: string; url: string; conductor: string; version: string; response?: Response | null; target?: string; region?: ElementHandle };
 
 const disposable = new WeakMap<Page, Subject>();
 
@@ -160,9 +160,30 @@ Then('I land on the link the runner answered with', async ({ page }) => {
   await expect(page).toHaveURL(subject(page).target!, { timeout: 15_000 });
 });
 
-Then('the link page is at the step {string}', async ({ page }, step: string) => {
-  const current = page.getByRole('listitem').filter({ hasText: 'In progress' });
-  await expect(current).toContainText(step, { timeout: 10_000 });
+Then('the link is being generated with the status {string}', async ({ page }, status: string) => {
+  await expect(page.getByRole('heading', { level: 1, name: 'Link is being generated', exact: true })).toBeVisible();
+  const region = page.getByRole('status').filter({ hasText: status });
+  await expect(region).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(0);
+  subject(page).region ??= (await region.elementHandle())!;
+});
+
+Then('the status changed in place', async ({ page }) => {
+  // A live region announces only while it stays on the page; after a reload the first one is gone.
+  const current = await page.getByRole('status').filter({ hasText: 'Starting the environment' }).elementHandle();
+  expect(await subject(page).region!.evaluate((first, now) => first === now, current)).toBe(true);
+});
+
+Given('I prefer reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+
+Then('nothing on the page moves', async ({ page }) => {
+  const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+  expect(running).toBe(0);
+  // The logo's steam is an animation inside the SVG file, so only its source tells.
+  const logo = page.getByRole('img', { name: 'bakers.build' });
+  expect(await logo.evaluate((img: HTMLImageElement) => img.currentSrc)).not.toContain('steam');
 });
 
 Then('the link page is titled {string}', async ({ page }, title: string) => {

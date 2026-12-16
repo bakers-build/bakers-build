@@ -33,13 +33,13 @@ The command may start its environment first and has 25 seconds; a slower cold st
 |---|---|---|
 | The [tool](/addons/build/tools) `link(key, args?)` | Agents in a run of the ticket | One URL, the entry point for people (comments, outtakes, questions and testing instructions), built from the ticket's URL, the key and the set args in declared order without running the command; a call that names its ticket by identifier only reads the URL from the server. Without a ticket URL it says that no entry point exists. Its description lists the keys, args and enum labels. |
 | *Links* under the ticket's *More → Addons* | Anyone who may update the ticket | One form per key, enum labels as choices. The answer links to the URL and is visible only to the sender, the runner's owner and site administrators. |
-| `<ticket url>/link/<key>?<arg>=<value>…` | Anyone who may update the ticket | A page that shows the progress at once and then goes to a fresh URL on every open. |
+| `<ticket url>/link/<key>?<arg>=<value>…` | Anyone who may update the ticket | A page that says the link is being generated and then goes to a fresh URL by itself, on every open. |
 
 The entry point is the link to hand to a person: it stays valid, never carries a token and opens only for people who may update the ticket. A guest of the ticket sees no *Links* form and gets no link. The runner needs the ticket's worktree; without `hooks.links` there is no tool and no form, and the entry point says that the link is not set up.
 
 ### What the entry point shows
 
-Opening it sends one request to the runner and shows its steps: *Request sent*, *Runner prepares the environment (may start DDEV)*, *Link ready, redirecting…*. The page follows the request by itself, also without JavaScript, and reloading it sends nothing new. Only the person who opened the link, the runner's owner and site administrators can read it. It ends in one of these:
+Opening it sends one request to the runner and shows *Link is being generated* with one status line: *Waiting for the runner*, then *Starting the environment and creating the link*. As soon as the link is there, the page opens it by itself, also without JavaScript. Reloading the page sends nothing new. Only the person who opened the link, the runner's owner and site administrators can read it. It ends in one of these:
 
 | Page | Meaning | What to do |
 |---|---|---|

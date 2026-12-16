@@ -2,21 +2,22 @@
 Feature: A person opens a project link through the ticket's entry point
   A project's links (`hooks.links`) open at `<ticket url>/link/<key>?<args>`.
   The entry point checks that the clicker may update the ticket, asks the
-  ticket's runner for a fresh link through the inbox and shows at once what
-  happens to the request; when the runner has answered, the page goes to the
+  ticket's runner for a fresh link through the inbox and shows at once that the
+  link is being generated; when the runner has answered, the page goes to the
   link. Every other end is explained on the same page. The runner is
   simulated: a disposable runner registers the `links` addon and answers the
   inbox message the click left. Every scenario works on its own disposable
   ticket and runner.
 
-  Scenario: The lead watches the progress and lands on the link
+  Scenario: The lead waits on one page and lands on the link
     Given a disposable link ticket whose runner is online
     And I am logged in as the account "north-lead"
     When I open the ticket's login link for "north-lead"
     Then the gate chrome is present
-    And the link page is at the step "Request sent"
+    And the link is being generated with the status "Waiting for the runner"
     When the runner starts on the link
-    Then the link page is at the step "Runner prepares the environment"
+    Then the link is being generated with the status "Starting the environment and creating the link"
+    And the status changed in place
     And 1 link message was sent
     When the runner answers with a link
     Then I land on the link the runner answered with
@@ -26,9 +27,17 @@ Feature: A person opens a project link through the ticket's entry point
     Given a disposable link ticket whose runner is online
     And I am logged in as the account "north-lead"
     When I open the ticket's login link for "north-lead"
-    Then the link page is at the step "Request sent"
+    Then the link is being generated with the status "Waiting for the runner"
     When the runner answers with a link
     Then I land on the link the runner answered with
+
+  Scenario: With reduced motion the waiting page stands still
+    Given a disposable link ticket whose runner is online
+    And I am logged in as the account "north-lead"
+    And I prefer reduced motion
+    When I open the ticket's login link for "north-lead"
+    Then the link is being generated with the status "Waiting for the runner"
+    And nothing on the page moves
 
   Scenario: An offline runner is explained
     Given a disposable link ticket whose runner is offline
@@ -63,7 +72,7 @@ Feature: A person opens a project link through the ticket's entry point
     And the gate chrome is present
     And the link page shows "The ticket has no worktree on this runner."
     When I choose "Try again" on the link page
-    Then the link page is at the step "Request sent"
+    Then the link is being generated with the status "Waiting for the runner"
     And 2 link messages were sent
 
   Scenario: A runner that does not answer is explained and can be tried again
@@ -74,7 +83,7 @@ Feature: A person opens a project link through the ticket's entry point
     Then the link page is titled "The runner did not answer in time"
     And the gate chrome is present
     When I choose "Try again" on the link page
-    Then the link page is at the step "Request sent"
+    Then the link is being generated with the status "Waiting for the runner"
 
   Scenario: A local-only link is explained and still opens on this machine
     Given a disposable link ticket whose runner is online
