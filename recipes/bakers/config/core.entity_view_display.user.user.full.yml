@@ -8,7 +8,10 @@ dependencies:
     - field.field.user.user.user_picture
   module:
     - display_builder
+    - ui_patterns
     - user
+  theme:
+    - bb_theme
   enforced:
     config:
       - image.style.avatar
@@ -65,6 +68,7 @@ bundle: user
 mode: full
 content: {  }
 hidden:
+  created: true
   field_full_name: true
   field_onboarding_completed: true
   member_for: true
