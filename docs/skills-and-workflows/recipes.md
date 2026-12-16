@@ -12,6 +12,7 @@ Qualification reads the installed recipes, chooses one that fits the request and
 | Brainstorm, plan and implement using the Superpowers method | `superpowers` |
 | Verify an existing result | `verify` |
 | Ship a batch to a target branch | `ship` |
+| Apply listed updates, or a hotfix to production first | `update` |
 
 The **type** selects the recipe's variant: for example, a bug needs a diagnosis rather than a feature specification. A recipe declares the types it supports.
 
@@ -27,7 +28,9 @@ A shipped recipe names original skills from an external plugin. Add the recipe's
 |---|---|---|---|---|
 | `bb-recipe-matt` | `mattpocock-skills` | `https://github.com/mattpocock/skills.git` | `v1.3.2` | `{ url: 'https://github.com/mattpocock/skills.git', ref: 'v1.3.2', plugins: ['mattpocock-skills'] }` |
 | `bb-recipe-superpowers` | `superpowers` | `https://github.com/obra/superpowers.git` | `v7.0.0` | `{ url: 'https://github.com/obra/superpowers.git', ref: 'v7.0.0', plugins: ['superpowers'] }` |
-| `bb-recipe-ship`, `bb-recipe-verify` | none | — | — | — |
+| `bb-recipe-ship`, `bb-recipe-update`, `bb-recipe-verify` | none | — | — | — |
+
+`bb-recipe-update` applies the updates with your own skill: name it in an *Update* hint under `## bb-phase-work` in `WORKFLOW.md`; without the hint the run stops in plan. An update is a `chore` and merges into the ticket's base branch. A hotfix is a `ship` ticket whose environment is production (with a `base_url`) and whose base branch is the development branch; it merges into production, checks the deploy, then merges the same commits into the base branch. A hotfix cannot run isolated: a person adds the label `runtime:system`, and the machine sets [`runtime.allow_unsandboxed`](/configuration/slot-catalogs#unsandboxed-runs) to `true`.
 
 ## Add your own recipe
 
