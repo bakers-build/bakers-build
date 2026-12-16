@@ -95,7 +95,7 @@ trait BillingSheetFixtureTrait {
   private function holdLockAsAnotherRequest(string $key): callable {
     $database = $this->container->get('database');
     if ($database->driver() === 'mysql') {
-      Database::addConnectionInfo('other_request', 'default', $database->getConnectionOptions());
+      Database::addConnectionInfo('other_request', 'default', Database::getConnectionInfo()['default']);
       $other = Database::getConnection('default', 'other_request');
       self::assertSame(1, (int) $other->query('SELECT GET_LOCK(:key, 0)', [':key' => $key])->fetchField());
       return static fn() => $other->query('SELECT RELEASE_LOCK(:key)', [':key' => $key]);

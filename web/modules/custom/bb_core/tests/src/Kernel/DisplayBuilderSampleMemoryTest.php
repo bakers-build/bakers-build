@@ -19,7 +19,7 @@ final class DisplayBuilderSampleMemoryTest extends KernelTestBase {
    * {@inheritdoc}
    */
   protected static $modules = [
-    'system', 'user', 'field', 'file', 'image', 'options', 'text', 'link', 'entity',
+    'system', 'user', 'field', 'file', 'image', 'options', 'text', 'filter', 'link', 'entity',
     'og', 'state_machine', 'ui_patterns', 'display_builder', 'bb_core',
   ];
 

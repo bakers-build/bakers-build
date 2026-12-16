@@ -178,14 +178,12 @@ final class GroupMemberRemoveTest extends KernelTestBase {
     $this->team = $team;
 
     $member = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $member);
     $this->crewMember = $member;
     Og::createMembership($team, $member)
       ->setState(OgMembershipInterface::STATE_ACTIVE)
       ->save();
 
     $other = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $other);
     $this->otherCrewMember = $other;
     Og::createMembership($team, $other)
       ->setState(OgMembershipInterface::STATE_ACTIVE)
@@ -199,7 +197,6 @@ final class GroupMemberRemoveTest extends KernelTestBase {
     $this->otherTeam = $other_team;
 
     $stranger = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $stranger);
     $this->strangerInAnotherTeam = $stranger;
     Og::createMembership($other_team, $stranger)
       ->setState(OgMembershipInterface::STATE_ACTIVE)
@@ -387,7 +384,6 @@ final class GroupMemberRemoveTest extends KernelTestBase {
    */
   private function actAs(array $permissions): UserInterface {
     $account = $this->createUser($permissions);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
     $this->enterTeamRoute();
     return $account;

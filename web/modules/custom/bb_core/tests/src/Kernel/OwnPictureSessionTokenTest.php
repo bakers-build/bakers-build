@@ -83,7 +83,6 @@ final class OwnPictureSessionTokenTest extends KernelTestBase {
    */
   public function testSessionTokenSetsOwnPicture(): void {
     $own = $this->createUser([], 'own');
-    self::assertInstanceOf(UserInterface::class, $own);
     $token_user = $this->sessionTokenAccount($own);
     $this->container->get('current_user')->setAccount($token_user);
 
@@ -99,8 +98,6 @@ final class OwnPictureSessionTokenTest extends KernelTestBase {
   public function testSessionTokenCannotSetForeignPicture(): void {
     $own = $this->createUser([], 'own');
     $other = $this->createUser([], 'other');
-    self::assertInstanceOf(UserInterface::class, $own);
-    self::assertInstanceOf(UserInterface::class, $other);
     $token_user = $this->sessionTokenAccount($own);
     $this->container->get('current_user')->setAccount($token_user);
 

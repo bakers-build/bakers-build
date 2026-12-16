@@ -343,7 +343,6 @@ final class CreateDialogSharedOriginTest extends KernelTestBase {
    */
   private function newAccount(array $permissions, string $name): UserInterface {
     $account = $this->createUser($permissions, $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }
 

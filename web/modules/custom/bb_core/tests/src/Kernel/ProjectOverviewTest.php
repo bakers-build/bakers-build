@@ -20,7 +20,6 @@ use Drupal\bb_core\Project\ProjectInspectorRows;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\ui_patterns\SourcePluginBase;
-use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
 use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
@@ -302,7 +301,6 @@ final class ProjectOverviewTest extends KernelTestBase {
     $this->labelled('Asks', 'question');
     $this->epicTicket('An epic');
     $outsider = $this->createUser(['view bb_ticket', 'view bb_project']);
-    self::assertInstanceOf(UserInterface::class, $outsider);
     $this->container->get('account_switcher')->switchTo($outsider);
 
     $argument = [(string) $this->project->id()];
@@ -319,7 +317,6 @@ final class ProjectOverviewTest extends KernelTestBase {
     // A member, not the administrator, whose read scope varies per user.
     $this->installOgScopeFixture();
     $member = $this->createUser([], 'overview-member');
-    self::assertInstanceOf(UserInterface::class, $member);
     $this->addMembership($this->workspace(), $member, ['contributor']);
     $this->seatOnProjectTeam($this->project, $member);
     $this->setCurrentUser($member);
@@ -415,7 +412,6 @@ final class ProjectOverviewTest extends KernelTestBase {
 
     foreach (['lead' => TRUE, 'contributor' => FALSE, 'guest' => FALSE] as $rank => $edits) {
       $account = $this->createUser([], 'overview-' . $rank);
-      self::assertInstanceOf(UserInterface::class, $account);
       $this->addMembership($workspace, $account, [$rank]);
       $this->addMembership($team, $account);
       $this->setCurrentUser($account);
@@ -438,7 +434,6 @@ final class ProjectOverviewTest extends KernelTestBase {
     self::assertContains('og_membership_list', $empty['#cache']['tags'] ?? []);
 
     $contributor = $this->createUser([], 'overview-cache');
-    self::assertInstanceOf(UserInterface::class, $contributor);
     $this->addMembership($this->workspace(), $contributor, ['contributor']);
     $this->seatOnProjectTeam($this->project, $contributor);
     foreach ([$this->container->get('current_user')->getAccount(), $contributor] as $account) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
+use Drupal\user\Entity\Role;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -87,7 +88,7 @@ final class TicketTransitionToolTest extends BakersToolTestBase {
     $ticket = $this->ticket('TT-3');
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'viewer', 'label' => 'Viewer'])->save();
-    user_role_grant_permissions('viewer', ['view bb_ticket', 'view bb_project']);
+    Role::load('viewer')->grantPermissions(['view bb_ticket', 'view bb_project'])->save();
     $reader = $this->account('reader', ['viewer']);
     foreach ($etm->getStorage('bb_team')->loadByProperties(['name' => 'tool-team']) as $team) {
       $this->addMembership($team, $reader);

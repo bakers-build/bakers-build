@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\KernelTests\KernelTestBase;
@@ -45,7 +46,7 @@ final class EntityDeleteAccessTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'bb_core',
+    'link', 'text', 'filter', 'field', 'og', 'bb_core',
   ];
 
   /**
@@ -156,7 +157,7 @@ final class EntityDeleteAccessTest extends KernelTestBase {
     $this->addMembership($this->fixture('b', 'bb_workspace'), $foreign, ['lead']);
     $blocked = $this->createAccount('blocked-lead-a');
     $this->addMembership($workspace, $blocked, ['lead'])->setState(OgMembershipInterface::STATE_BLOCKED)->save();
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     $admin = $this->createAccount('site-admin', ['administer bakers']);
 
     $this->container->get('router.builder')->rebuild();
@@ -182,7 +183,7 @@ final class EntityDeleteAccessTest extends KernelTestBase {
     // A lead rank in a counts nothing on b, where the account is a contributor.
     $this->addMembership($this->fixture('b', 'bb_workspace'), $lead, ['contributor']);
     $this->addMembership($this->fixture('b', 'bb_team'), $lead, ['member']);
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     $foreign_project = $this->fixture('b', 'bb_project');
     $foreign_project->set('owner_user_id', $this->member('b')->id())->save();
     $this->assertDeleteAccess(FALSE, $foreign_project, $lead, 'lead of a, contributor of b');

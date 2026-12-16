@@ -13,6 +13,7 @@ use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
 use PHPUnit\Framework\Attributes\Group;
@@ -68,7 +69,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'island', 'link', 'text', 'views', 'bb_core',
+    'field', 'og', 'island', 'link', 'text', 'filter', 'views', 'bb_core',
     // The Board tab is bb_board's local task.
     'bb_board',
     // The template's Triggers tab and trigger forms.
@@ -1290,7 +1291,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
     if ($permissions !== []) {
-      user_role_grant_permissions($role_id, $permissions);
+      Role::load($role_id)->grantPermissions($permissions)->save();
     }
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);

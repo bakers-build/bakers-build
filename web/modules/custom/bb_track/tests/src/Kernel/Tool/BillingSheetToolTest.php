@@ -7,7 +7,6 @@ namespace Drupal\Tests\bb_track\Kernel\Tool;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Tests\bb_track\Kernel\BillingSheetFixtureTrait;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -105,7 +104,6 @@ final class BillingSheetToolTest extends TimeToolTestBase {
       ['bakers_worklog_billing_list', $range, $no_account],
     ];
     $foreign = $this->createUser([], 'foreign');
-    assert($foreign instanceof UserInterface);
     $second = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->create([
       'name' => 'Second',
       'slug' => 'second',

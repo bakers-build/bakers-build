@@ -60,7 +60,6 @@ final class AccountWorkspaceContextTest extends KernelTestBase {
     $this->installOgScopeFixture();
     $this->createUser([], 'root');
     $member = $this->createUser([], 'member');
-    self::assertInstanceOf(UserInterface::class, $member);
     $this->member = $member;
     $workspace = $this->container->get('entity_type.manager')->getStorage('bb_workspace')
       ->create(['name' => 'Origin', 'slug' => 'origin', 'owner_user_id' => 1]);

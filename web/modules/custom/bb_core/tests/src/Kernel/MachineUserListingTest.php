@@ -9,6 +9,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbMachineInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
@@ -38,7 +39,7 @@ final class MachineUserListingTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'island', 'link', 'text', 'views',
+    'field', 'og', 'island', 'link', 'text', 'filter', 'views',
     'better_exposed_filters', 'ui_patterns', 'ui_patterns_views',
     'ui_patterns_field', 'ui_patterns_field_formatters',
     'display_builder', 'display_builder_views', 'display_builder_entity_view',
@@ -407,7 +408,7 @@ final class MachineUserListingTest extends KernelTestBase {
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
     if ($permissions !== []) {
-      user_role_grant_permissions($role_id, $permissions);
+      Role::load($role_id)->grantPermissions($permissions)->save();
     }
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);

@@ -10,6 +10,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\og\Entity\OgRole;
 use Drupal\Tests\bb_core\Kernel\Tool\BakersToolTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -251,7 +252,7 @@ final class ProtectedLabelTest extends BakersToolTestBase {
     if ($permissions !== []) {
       $this->container->get('entity_type.manager')->getStorage('user_role')
         ->create(['id' => "site_$name", 'label' => $name])->save();
-      user_role_grant_permissions("site_$name", $permissions);
+      Role::load("site_$name")->grantPermissions($permissions)->save();
       $roles[] = "site_$name";
     }
     $account = $this->account($name, $roles);

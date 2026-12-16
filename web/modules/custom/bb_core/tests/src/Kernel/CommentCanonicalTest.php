@@ -16,7 +16,6 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Plugin\UiPatterns\Source\BbCommentBreadcrumbSource;
 use Drupal\bb_core\Routing\BbCommentRouteProvider;
 use Drupal\ui_patterns\SourcePluginBase;
-use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -130,7 +129,6 @@ final class CommentCanonicalTest extends KernelTestBase {
     $this->ticket = $ticket;
 
     $author = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(UserInterface::class, $author);
     $comment = $etm->getStorage('bb_comment')->create([
       'ticket_id' => $ticket->id(),
       'author' => $author->id(),

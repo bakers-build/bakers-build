@@ -32,7 +32,7 @@ final class RunLogLazyReadTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'field', 'file', 'image', 'og', 'bb_core', 'state_machine', 'entity',
-    'user', 'options', 'text', 'link',
+    'user', 'options', 'text', 'filter', 'link',
   ];
 
   /**

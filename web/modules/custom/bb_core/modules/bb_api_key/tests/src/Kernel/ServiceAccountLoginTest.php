@@ -8,6 +8,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\user\Entity\User;
+use Drupal\user\LoginFinalizer;
 use Drupal\user\UserAuthenticationInterface;
 use Drupal\user\UserAuthInterface;
 use Drupal\user\UserInterface;
@@ -24,7 +25,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * Three shared boundaries, each with a human control: `user.auth` (behind
  * core's password form and `basic_auth`) never finds a service account; the
  * cookie authentication provider never serves a request as one, whatever
- * path created its session; and `user_login_finalize()` — which the
+ * path created its session; and `LoginFinalizer::finalizeLogin()` — which the
  * one-time-login/claim controllers and `social_auth`'s `UserAuthenticator`
  * (behind `VerifiedEmailAuthenticator` and `IdentityLink`) all end in —
  * refuses to finalize one.
@@ -105,7 +106,6 @@ final class ServiceAccountLoginTest extends KernelTestBase {
     $service = User::load($service->id());
     self::assertInstanceOf(UserInterface::class, $service);
     $human = $this->createUser([], 'human-control', FALSE, ['pass' => 'correct-horse-battery']);
-    self::assertInstanceOf(UserInterface::class, $human);
     $auth = $this->container->get('user.auth');
     self::assertInstanceOf(UserAuthInterface::class, $auth);
     self::assertInstanceOf(UserAuthenticationInterface::class, $auth);
@@ -126,7 +126,6 @@ final class ServiceAccountLoginTest extends KernelTestBase {
   public function testCookieSessionNeverAuthenticatesServiceAccount(): void {
     $service = $this->createServiceAccount();
     $human = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $human);
 
     self::assertNull($this->cookieAccountFor((int) $service->id()), 'a service-account session must be anonymous');
     $account = $this->cookieAccountFor((int) $human->id());
@@ -142,7 +141,7 @@ final class ServiceAccountLoginTest extends KernelTestBase {
 
     $this->expectException(AccessDeniedHttpException::class);
     try {
-      user_login_finalize($service);
+      $this->container->get(LoginFinalizer::class)->finalizeLogin($service);
     }
     finally {
       $this->assertTrue($this->container->get('current_user')->isAnonymous(), 'the session must not carry the service identity, success or failure');
@@ -154,9 +153,8 @@ final class ServiceAccountLoginTest extends KernelTestBase {
    */
   public function testHumanLoginIsUnaffected(): void {
     $human = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $human);
 
-    user_login_finalize($human);
+    $this->container->get(LoginFinalizer::class)->finalizeLogin($human);
 
     $this->assertSame((int) $human->id(), (int) $this->container->get('current_user')->id());
   }

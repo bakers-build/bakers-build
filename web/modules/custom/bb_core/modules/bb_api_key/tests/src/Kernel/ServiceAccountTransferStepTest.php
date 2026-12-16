@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_api_key\Kernel;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_core\Kernel\Workspace\WorkspaceTransferFixtureTrait;
 use Drupal\bb_api_key\ServiceAccountManager;
@@ -68,7 +69,7 @@ final class ServiceAccountTransferStepTest extends KernelTestBase {
     $this->assertSame('contributor', $manager->roleName($target, $account));
     $scope = $this->container->get('bb_core.workspace_read_scope');
     $scope->reset();
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     $this->assertContains((int) $project->id(), array_map('intval', $scope->projectIds($account)));
     $this->assertContains((int) $target->id(), array_map('intval', $scope->workspaceIds($account)));
   }

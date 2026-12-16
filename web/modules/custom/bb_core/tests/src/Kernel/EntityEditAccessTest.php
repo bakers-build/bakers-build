@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\consumers\Entity\Consumer;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Field\FieldItemListInterface;
@@ -26,6 +27,7 @@ use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Entity\Oauth2TokenInterface;
 use Drupal\simple_oauth\Oauth2ScopeInterface;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -641,7 +643,7 @@ final class EntityEditAccessTest extends KernelTestBase {
     $membership = $this->addMembership($home['workspace'], $owner, ['contributor']);
     $machine = $this->createMachine($home['workspace'], (int) $owner->id());
     $membership->delete();
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     $this->container->get('entity.memory_cache')->deleteAll();
     self::assertNull(
       Og::getMembership($home['workspace'], $owner, OgMembershipInterface::ALL_STATES),
@@ -826,7 +828,7 @@ final class EntityEditAccessTest extends KernelTestBase {
     $role_id = 'edit_access_' . $account->id();
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
-    user_role_grant_permissions($role_id, $permissions);
+    Role::load($role_id)->grantPermissions($permissions)->save();
     $account->addRole($role_id);
     $account->save();
   }

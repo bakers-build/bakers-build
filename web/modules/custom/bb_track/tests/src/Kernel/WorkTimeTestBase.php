@@ -100,9 +100,6 @@ abstract class WorkTimeTestBase extends KernelTestBase {
       'view bb_ticket',
       'view bb_group',
     ], 'peer');
-    assert($world instanceof UserInterface);
-    assert($employee instanceof UserInterface);
-    assert($peer instanceof UserInterface);
     $this->employee = $employee;
     $this->peer = $peer;
     $types = $this->container->get('entity_type.manager');

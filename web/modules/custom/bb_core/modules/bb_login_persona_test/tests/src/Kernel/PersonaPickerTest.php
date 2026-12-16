@@ -55,7 +55,6 @@ final class PersonaPickerTest extends KernelTestBase {
    */
   private function account(string $name, string $mail, bool $active = TRUE): UserInterface {
     $account = $this->createUser([], $name, FALSE, ['mail' => $mail, 'status' => (int) $active]);
-    self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }
 

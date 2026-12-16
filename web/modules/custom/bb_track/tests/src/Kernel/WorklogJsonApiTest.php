@@ -111,9 +111,6 @@ final class WorklogJsonApiTest extends KernelTestBase {
     $world_owner = $this->createUser([], 'world-owner');
     $employee = $this->createUser($permissions, 'employee-a');
     $peer = $this->createUser($permissions, 'employee-b');
-    self::assertInstanceOf(UserInterface::class, $world_owner);
-    self::assertInstanceOf(UserInterface::class, $employee);
-    self::assertInstanceOf(UserInterface::class, $peer);
     $this->worldOwner = $world_owner;
     $this->employee = $employee;
     $this->peer = $peer;

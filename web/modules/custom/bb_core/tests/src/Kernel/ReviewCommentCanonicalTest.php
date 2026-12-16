@@ -304,7 +304,6 @@ final class ReviewCommentCanonicalTest extends KernelTestBase {
    */
   private function account(string $name, array $extra = []): UserInterface {
     $account = $this->createUser(['view bb_ticket', 'view bb_comment', ...$extra], $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }
 

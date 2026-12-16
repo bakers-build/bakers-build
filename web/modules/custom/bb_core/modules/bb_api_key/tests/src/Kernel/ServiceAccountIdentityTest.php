@@ -254,7 +254,6 @@ final class ServiceAccountIdentityTest extends KernelTestBase {
    */
   public function testHumanMembershipUnaffectedByGuards(): void {
     $human = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $human);
     $membership = $this->membership($human, $this->otherWorkspace, 'bb_workspace-bb_workspace-lead');
     $this->assertTrue($membership->hasRole('bb_workspace-bb_workspace-lead'));
   }

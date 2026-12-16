@@ -7,7 +7,6 @@ namespace Drupal\Tests\bb_core\Kernel;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -29,7 +28,7 @@ final class BbProjectAccessTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -61,30 +60,25 @@ final class BbProjectAccessTest extends KernelTestBase {
     $project->save();
 
     $creator = $this->createUser(['create bb_project', 'view bb_project']);
-    $this->assertInstanceOf(UserInterface::class, $creator);
     $this->assertTrue($project->access('view', $creator));
     $this->assertFalse($project->access('delete', $creator));
     // view-only user must not be able to update.
     $this->assertFalse($project->access('update', $creator));
 
     $deleter = $this->createUser(['delete own bb_project']);
-    $this->assertInstanceOf(UserInterface::class, $deleter);
     $this->assertFalse($project->access('delete', $deleter), 'delete own needs the project to be theirs');
     $project->set('owner_user_id', $deleter->id())->save();
     \Drupal::entityTypeManager()->getAccessControlHandler('bb_project')->resetCache();
     $this->assertTrue($project->access('delete', $deleter));
 
     $nobody = $this->createUser([]);
-    $this->assertInstanceOf(UserInterface::class, $nobody);
     $this->assertFalse($project->access('view', $nobody));
 
     $admin = $this->createUser(['administer bakers']);
-    $this->assertInstanceOf(UserInterface::class, $admin);
     $this->assertTrue($project->access('delete', $admin));
 
     // A user with 'edit bb_project' must be able to update the saved project.
     $editor = $this->createUser(['edit bb_project']);
-    $this->assertInstanceOf(UserInterface::class, $editor);
     $this->assertTrue($project->access('update', $editor));
   }
 
@@ -98,8 +92,6 @@ final class BbProjectAccessTest extends KernelTestBase {
   public function testOwnerCannotMoveTheProject(): void {
     $owner = $this->createUser(['update own bb_project']);
     $editor = $this->createUser(['edit bb_project']);
-    $this->assertInstanceOf(UserInterface::class, $owner);
-    $this->assertInstanceOf(UserInterface::class, $editor);
     $project = \Drupal::entityTypeManager()->getStorage('bb_project')
       ->create(['name' => 'owned', 'owner_user_id' => $owner->id(), 'teams' => [1]]);
     $this->assertInstanceOf(ContentEntityInterface::class, $project);
@@ -134,8 +126,6 @@ final class BbProjectAccessTest extends KernelTestBase {
   public function testOwnerEditsTheTeamsOfTheirPrivateProject(): void {
     $owner = $this->createUser(['update own bb_project']);
     $other = $this->createUser(['update own bb_project']);
-    $this->assertInstanceOf(UserInterface::class, $owner);
-    $this->assertInstanceOf(UserInterface::class, $other);
     $project = \Drupal::entityTypeManager()->getStorage('bb_project')
       ->create(['name' => 'private', 'owner_user_id' => $owner->id()]);
     $this->assertInstanceOf(ContentEntityInterface::class, $project);

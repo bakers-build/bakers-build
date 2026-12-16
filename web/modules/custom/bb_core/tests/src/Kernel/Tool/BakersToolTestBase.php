@@ -10,6 +10,7 @@ use Drupal\filter\Entity\FilterFormat;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_core\Kernel\OgScopeFixtureTrait;
 use Drupal\tool\FormattedToolResultInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 
 /**
@@ -70,10 +71,10 @@ abstract class BakersToolTestBase extends KernelTestBase {
     // Claim uid 1 so the actor never inherits the superuser bypass.
     $etm->getStorage('user')->create(['name' => 'root', 'status' => 1])->save();
     $etm->getStorage('user_role')->create(['id' => 'skill_user', 'label' => 'Skill user'])->save();
-    user_role_grant_permissions('skill_user', [
+    Role::load('skill_user')->grantPermissions([
       'view bb_ticket', 'update any bb_ticket', 'view bb_comment', 'create bb_comment',
       'use text format bb_rich', 'view bb_term', 'view bb_project',
-    ]);
+    ])->save();
     $this->actor = $this->account('actor', ['skill_user']);
     $workspace = $etm->getStorage('bb_workspace')->create(['name' => 'tool-workspace', 'slug' => 'tool-workspace']);
     assert($workspace instanceof ContentEntityInterface);

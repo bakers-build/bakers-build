@@ -272,7 +272,7 @@ final class TicketTemplateFormTest extends KernelTestBase {
    */
   public function testDescriptionShowsNoFormatHelp(): void {
     $format = $this->buildAddForm('bb_work', [])['description']['widget'][0]['format'];
-    self::assertFalse($format['help']['#access']);
+    self::assertArrayNotHasKey('help', $format);
     self::assertFalse($format['guidelines']['#access']);
   }
 

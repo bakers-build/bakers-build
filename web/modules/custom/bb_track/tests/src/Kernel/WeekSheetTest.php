@@ -152,7 +152,6 @@ final class WeekSheetTest extends WorkTimeTestBase {
   public function testForbiddenProjectCellIsRejected(): void {
     // Member of the fixture workspace without a recording role.
     $viewer = $this->createUser(['view bb_project', 'view bb_ticket', 'view bb_group'], 'viewer');
-    self::assertInstanceOf(UserInterface::class, $viewer);
     $workspace = $this->project->getGroup()?->get('workspace_id')->entity;
     self::assertInstanceOf(ContentEntityInterface::class, $workspace);
     $this->addMembership($workspace, $viewer);

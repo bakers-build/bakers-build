@@ -56,7 +56,6 @@ final class CreateActionSourceTest extends KernelTestBase {
     $this->config('system.theme')->set('default', 'bb_theme')->save();
     $this->createUser([], 'uid1-dummy');
     $account = $this->createUser(['administer bakers', 'create bb_group', 'create bb_team']);
-    self::assertNotFalse($account);
     $this->setCurrentUser($account);
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_workspace');
     $workspace = $storage->create(['name' => 'A', 'slug' => 'workspace-a']);
@@ -133,7 +132,6 @@ final class CreateActionSourceTest extends KernelTestBase {
    */
   public function testDeniedRouteAccessOffersNothing(): void {
     $denied = $this->createUser([]);
-    self::assertNotFalse($denied);
     $this->setCurrentUser($denied);
     $build = $this->source()->getPropValue();
     self::assertSame([], $this->triggers($build));

@@ -12,6 +12,7 @@ use Drupal\bb_core\Conductor\ConductorTakeoverOffer;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\RoleInterface;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -49,7 +50,7 @@ final class ConductorRegistrarTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
     'serialization', 'jsonapi', 'jsonapi_resources',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -181,7 +182,7 @@ final class ConductorRegistrarTest extends KernelTestBase {
   public function testHeartbeatEndpointAnswersTheOfferWith409(): void {
     $owner = $this->createUser('owner-takeover-http');
     $old = $this->legacyConductor($owner);
-    user_role_grant_permissions(RoleInterface::AUTHENTICATED_ID, ['register bakers conductor']);
+    Role::load(RoleInterface::AUTHENTICATED_ID)->grantPermissions(['register bakers conductor'])->save();
     $this->config('jsonapi.settings')->set('read_only', FALSE)->save();
     $this->container->get('current_user')->setAccount($owner);
     $request = Request::create('/jsonapi/bakers/heartbeat', 'POST', [], [], [], [
@@ -205,7 +206,7 @@ final class ConductorRegistrarTest extends KernelTestBase {
   public function testHeartbeatEndpointClearsOrRefusesTheConnectionUrl(): void {
     $owner = $this->createUser('owner-connection-http');
     $this->registrar()->heartbeat($owner, ['connection_url' => 'ssh://user@host:22'] + $this->derivedAttrs());
-    user_role_grant_permissions(RoleInterface::AUTHENTICATED_ID, ['register bakers conductor']);
+    Role::load(RoleInterface::AUTHENTICATED_ID)->grantPermissions(['register bakers conductor'])->save();
     $this->config('jsonapi.settings')->set('read_only', FALSE)->save();
     $this->container->get('current_user')->setAccount($owner);
     // A heartbeat without the field changes nothing, so it reads the value.

@@ -333,7 +333,8 @@ final class TeamStatsRouteTest extends KernelTestBase {
    * The workspace lead.
    */
   private function lead(): UserInterface {
-    $lead = user_load_by_name('north-lead');
+    $leads = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'north-lead']);
+    $lead = reset($leads);
     return $lead instanceof UserInterface ? $lead : $this->member($this->north, 'north-lead', ['lead']);
   }
 
@@ -440,7 +441,6 @@ final class TeamStatsRouteTest extends KernelTestBase {
    */
   private function member(BbWorkspaceInterface $workspace, string $name, array $ranks): UserInterface {
     $account = $this->createUser([], $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->addMembership($workspace, $account, $ranks);
     return $account;
   }

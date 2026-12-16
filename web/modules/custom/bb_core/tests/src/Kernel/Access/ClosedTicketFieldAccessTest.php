@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel\Access;
 
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\Tests\bb_core\Kernel\Tool\BakersToolTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -120,7 +121,7 @@ final class ClosedTicketFieldAccessTest extends BakersToolTestBase {
       $etm = $this->container->get('entity_type.manager');
       if ($etm->getStorage('user_role')->load('session_agent') === NULL) {
         $etm->getStorage('user_role')->create(['id' => 'session_agent', 'label' => 'Session agent'])->save();
-        user_role_grant_permissions('session_agent', ['write bakers via session scope']);
+        Role::load('session_agent')->grantPermissions(['write bakers via session scope'])->save();
       }
       $roles[] = 'session_agent';
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\og\OgMembershipInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -33,7 +34,7 @@ final class WorkspaceReadScopeAdminTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'bb_core',
+    'link', 'text', 'filter', 'field', 'og', 'bb_core',
   ];
 
   /**
@@ -175,7 +176,7 @@ final class WorkspaceReadScopeAdminTest extends KernelTestBase {
       ['lead'],
     );
     $membership->setState(OgMembershipInterface::STATE_BLOCKED)->save();
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
 
     self::assertSame([], $this->queryIdsAs('bb_project', $account));
     self::assertSame([], $this->queryIdsAs('bb_workspace', $account));

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_track\Kernel\Tool;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Tests\bb_track\Kernel\LegacyWorklogFixture;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_track\Entity\Worklog;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -56,7 +56,6 @@ final class WorklogReportToolTest extends TimeToolTestBase {
     $permissions = ['record own worklog', 'view bb_project', 'view bb_ticket', 'view bb_group'];
     foreach (['p1', 'p2', 'reporter', 'outsider'] as $name) {
       $user = $this->createUser($permissions, $name);
-      assert($user instanceof UserInterface);
       $this->addMembership($workspace, $user, ['contributor']);
       $this->people[$name] = $user;
     }
@@ -102,7 +101,7 @@ final class WorklogReportToolTest extends TimeToolTestBase {
         $this->entry($person, "{$key}2", 'recorded', $base * 8, $day++, TRUE);
       }
     }
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
   }
 
   /**

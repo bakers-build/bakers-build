@@ -88,7 +88,7 @@ final class BoardPreferencesTest extends KernelTestBase {
    */
   public function testPerAccount(): void {
     $this->request(['details' => 'states', 'done' => 'show']);
-    $this->setCurrentUser($this->createUser() ?: throw new \LogicException('No user.'));
+    $this->setCurrentUser($this->createUser());
     $other = $this->request();
     self::assertFalse($other->details());
     self::assertFalse($other->doneOpen());
@@ -104,7 +104,7 @@ final class BoardPreferencesTest extends KernelTestBase {
     self::assertTrue($preferences->doneOpen());
     self::assertTrue($this->request()->details());
 
-    $this->setCurrentUser($this->createUser() ?: throw new \LogicException('No user.'));
+    $this->setCurrentUser($this->createUser());
     self::assertFalse($this->request(['details' => 'foo'])->details());
   }
 

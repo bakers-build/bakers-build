@@ -32,7 +32,7 @@ final class ProfileMigrationTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image', 'dblog',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'link', 'text', 'bb_core',
+    'field', 'og', 'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -110,7 +110,6 @@ final class ProfileMigrationTest extends KernelTestBase {
    */
   private function person(string $position, string $background): UserInterface {
     $user = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $user);
     $user->set('field_developer_title', $position)->set('field_bb_background', $background)->save();
     return $user;
   }

@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -22,7 +23,7 @@ final class TicketCreateToolTest extends BakersToolTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    user_role_grant_permissions('skill_user', ['create bb_ticket']);
+    Role::load('skill_user')->grantPermissions(['create bb_ticket'])->save();
   }
 
   /**
@@ -482,7 +483,7 @@ final class TicketCreateToolTest extends BakersToolTestBase {
   public function testCallerWithoutCreateAccessFails(): void {
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'viewer', 'label' => 'Viewer'])->save();
-    user_role_grant_permissions('viewer', ['view bb_ticket', 'view bb_project']);
+    Role::load('viewer')->grantPermissions(['view bb_ticket', 'view bb_project'])->save();
     $this->container->get('current_user')->setAccount($this->account('reader', ['viewer']));
     $this->assertFailure($this->runTool('bakers_ticket_create', [
       'title' => 'Denied',
@@ -548,9 +549,9 @@ final class TicketCreateToolTest extends BakersToolTestBase {
     $etm = $this->container->get('entity_type.manager');
     if ($etm->getStorage('user_role')->load('ranked') === NULL) {
       $etm->getStorage('user_role')->create(['id' => 'ranked', 'label' => 'Ranked'])->save();
-      user_role_grant_permissions('ranked', [
+      Role::load('ranked')->grantPermissions([
         'view bb_ticket', 'view bb_project', 'view bb_term', 'use text format bb_rich',
-      ]);
+      ])->save();
     }
     $reader = $this->account('ranked-' . implode('-', $workspace_roles), ['ranked']);
     $this->addMembership($this->workspace, $reader, $workspace_roles);

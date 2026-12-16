@@ -9,7 +9,6 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\search_api\Entity\Index;
-use Drupal\user\UserInterface;
 use Drupal\views\Plugin\views\exposed_form\ExposedFormPluginInterface;
 use Drupal\views\ViewExecutable;
 use Drupal\views\Views;
@@ -140,7 +139,6 @@ final class TicketFacetClearRowTest extends KernelTestBase {
    */
   private function seed(): void {
     $account = $this->createUser(['administer bakers', 'view bb_ticket']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
 
     $workspace = $this->create('bb_workspace', ['name' => 'bakers.build', 'slug' => 'bakers']);

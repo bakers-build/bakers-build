@@ -9,6 +9,7 @@ use Drupal\Core\Routing\RouteMatch;
 use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
@@ -24,7 +25,7 @@ use Symfony\Component\Routing\Route;
  * that:
  *
  * - THE REGISTRATION. Core's `MainContentViewSubscriber` resolves
- *   `_wrapper_format` against the `main_content_renderers` container parameter
+ *   `_wrapper_format` against its locator of tagged renderers
  *   and falls back to `html` for anything it does not find, so naming the hull
  *   AS the format is what keeps an untrusted request from choosing an arbitrary
  *   component. A typo in the tag degrades silently to a full HTML page; the
@@ -81,18 +82,19 @@ final class BbDialogWrapperFormatTest extends KernelTestBase {
   /**
    * The format is registered, which is what makes it an allowlist entry.
    *
-   * `MainContentRenderersPass` collects every service tagged
-   * `render.main_content_renderer` into this parameter, keyed by the tag's
+   * Core's `MainContentViewSubscriber` locates every service tagged
+   * `render.main_content_renderer`, keyed by the tag's
    * `format`. A format that is not in here degrades to a full HTML page rather
    * than fataling, so this assertion is what tells "the dialog format works"
    * apart from "the request silently fell back to `html`".
    */
   public function testTheDialogFormatIsRegisteredAsMainContentRenderer(): void {
-    $renderers = $this->container->getParameter('main_content_renderers');
-    self::assertIsArray($renderers);
+    $subscriber = $this->container->get('main_content_view_subscriber');
+    $renderers = (new \ReflectionProperty($subscriber, 'renderers'))->getValue($subscriber);
+    self::assertInstanceOf(ServiceLocator::class, $renderers);
 
-    self::assertArrayHasKey('island_dialog', $renderers);
-    self::assertSame('main_content_renderer.island_dialog', $renderers['island_dialog']);
+    self::assertTrue($renderers->has('island_dialog'));
+    self::assertSame($this->container->get('main_content_renderer.island_dialog'), $renderers->get('island_dialog'));
   }
 
   /**

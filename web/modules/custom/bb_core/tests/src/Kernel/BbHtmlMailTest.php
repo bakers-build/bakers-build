@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Mail\Plugin\Mail\SymfonyMailer;
 use Drupal\Core\Render\Markup;
 use Drupal\Core\Render\RendererInterface;
@@ -30,7 +31,7 @@ final class BbHtmlMailTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'user', 'options', 'file', 'image', 'bb_core', 'bb_login',
-    'mail_html_test', 'mail_cancel_test',
+    'mail_html_test',
   ];
 
   /**
@@ -341,11 +342,24 @@ final class BbHtmlMailTest extends KernelTestBase {
   }
 
   /**
+   * Cancels the message the cancellation test sends.
+   *
+   * @param array<string, mixed> $message
+   *   The message.
+   */
+  #[Hook('mail_alter')]
+  public function cancelTestMail(array &$message): void {
+    if ($message['id'] === 'bb_core_cancel_test') {
+      $message['send'] = FALSE;
+    }
+  }
+
+  /**
    * Cancelled and dry-run messages send nothing.
    */
   public function testCancelledAndDryRunMessagesSendNothing(): void {
     $manager = $this->container->get('plugin.manager.mail');
-    $cancelled = $manager->mail('mail_cancel_test', 'cancel_test', 'a@example.com', 'en');
+    $cancelled = $manager->mail('bb_core', 'cancel_test', 'a@example.com', 'en');
     $dry = $manager->mail('bb_core', 'invite', 'a@example.com', 'en', [
       'workspace_label' => 'Acme',
       'inviter_label' => '',

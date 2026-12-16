@@ -108,7 +108,6 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
     $this->team = $team;
 
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->lead = $lead;
     $leadRole = OgRole::load('bb_workspace-bb_workspace-lead');
     self::assertInstanceOf(OgRole::class, $leadRole);
@@ -120,7 +119,6 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
       ->save();
 
     $member = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $member);
     $this->member = $member;
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($this->member)

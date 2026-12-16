@@ -122,8 +122,6 @@ final class WorklogCanvasTest extends KernelTestBase {
     $employee = $this->createUser($permissions, 'employee-a', FALSE, [
       'timezone' => 'Europe/Berlin',
     ]);
-    self::assertInstanceOf(UserInterface::class, $world_owner);
-    self::assertInstanceOf(UserInterface::class, $employee);
     $this->worldOwner = $world_owner;
     $this->employee = $employee;
 

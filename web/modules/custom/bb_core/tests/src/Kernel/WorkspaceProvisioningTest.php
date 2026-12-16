@@ -91,7 +91,6 @@ final class WorkspaceProvisioningTest extends KernelTestBase {
     // Uid 1 bypasses every access check, so it is never an actor here.
     $this->createUser([], 'uid1-dummy');
     $operator = $this->createUser([], 'operator');
-    self::assertInstanceOf(UserInterface::class, $operator);
     $this->operator = $operator;
   }
 
@@ -342,7 +341,6 @@ final class WorkspaceProvisioningTest extends KernelTestBase {
   public function testInviteMatchingIsCaseInsensitive(): void {
     $workspace = $this->provisioner()->provision('Invited Co', $this->operator, 'Core Team');
     $newcomer = $this->createUser([], 'newcomer');
-    self::assertInstanceOf(UserInterface::class, $newcomer);
     $newcomer->setEmail('Pascal@Keytec.de')->save();
 
     $invite = BbInvite::create([
@@ -365,7 +363,6 @@ final class WorkspaceProvisioningTest extends KernelTestBase {
   public function testAnInvitationForAnotherAddressNeverMatches(): void {
     $workspace = $this->provisioner()->provision('Somebody Else Co', $this->operator, 'Core Team');
     $stranger = $this->createUser([], 'stranger');
-    self::assertInstanceOf(UserInterface::class, $stranger);
     $stranger->setEmail('stranger@example.com')->save();
 
     $invite = BbInvite::create([
@@ -389,7 +386,6 @@ final class WorkspaceProvisioningTest extends KernelTestBase {
   public function testUnderscoreIsNotTreatedAsWildcard(): void {
     $workspace = $this->provisioner()->provision('Wildcard Co', $this->operator, 'Core Team');
     $account = $this->createUser([], 'wildcard');
-    self::assertInstanceOf(UserInterface::class, $account);
     $account->setEmail('firstXlast@example.com')->save();
 
     $invite = BbInvite::create([

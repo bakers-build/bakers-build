@@ -28,7 +28,7 @@ final class ActivitySampleEntityTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'link', 'text', 'ui_patterns', 'bb_core', 'bb_activity',
+    'field', 'og', 'link', 'text', 'filter', 'ui_patterns', 'bb_core', 'bb_activity',
   ];
 
   /**

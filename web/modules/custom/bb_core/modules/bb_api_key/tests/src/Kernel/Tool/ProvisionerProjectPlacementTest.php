@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_api_key\Kernel\Tool;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\og\Og;
@@ -121,7 +122,7 @@ final class ProvisionerProjectPlacementTest extends ProvisionerToolTestBase {
       'workspace_role' => 'contributor',
       'team_role' => 'member',
     ]))['uuid']);
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     return $bot;
   }
 
@@ -154,7 +155,7 @@ final class ProvisionerProjectPlacementTest extends ProvisionerToolTestBase {
     $etm = $this->container->get('entity_type.manager');
     $etm->getAccessControlHandler('bb_project')->resetCache();
     $this->container->get('bb_core.workspace_read_scope')->reset();
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     $stored = $etm->getStorage('bb_project')->loadUnchanged($project->id());
     assert($stored instanceof BbProjectInterface);
     return $stored;
@@ -164,7 +165,7 @@ final class ProvisionerProjectPlacementTest extends ProvisionerToolTestBase {
    * The number of violations on the project's teams.
    */
   private function teamViolations(BbProjectInterface $project): int {
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     $this->setCurrentUser($this->provisioner);
     return count($project->get('teams')->validate());
   }

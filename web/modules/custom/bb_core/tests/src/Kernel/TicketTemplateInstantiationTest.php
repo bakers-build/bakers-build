@@ -15,6 +15,7 @@ use Drupal\bb_core\TicketTemplate\TicketTemplateInstantiator;
 use Drupal\bb_core\TicketTemplate\TicketTemplateValidationException;
 use Drupal\filter\Entity\FilterFormat;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -145,7 +146,7 @@ final class TicketTemplateInstantiationTest extends KernelTestBase {
     $role_id = 'r_' . str_replace('-', '_', $name);
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
-    user_role_grant_permissions($role_id, $perms);
+    Role::load($role_id)->grantPermissions($perms)->save();
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);
     $this->assertInstanceOf(UserInterface::class, $user);

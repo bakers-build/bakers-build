@@ -7,6 +7,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -39,7 +40,7 @@ final class TicketConductorCleanupAccessTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -65,7 +66,7 @@ final class TicketConductorCleanupAccessTest extends KernelTestBase {
     $role_id = 'adm_' . str_replace('-', '_', $name);
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
-    user_role_grant_permissions($role_id, ['administer bakers']);
+    Role::load($role_id)->grantPermissions(['administer bakers'])->save();
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);
     $this->assertInstanceOf(UserInterface::class, $user);
@@ -80,10 +81,10 @@ final class TicketConductorCleanupAccessTest extends KernelTestBase {
     $role_id = 'sess_' . str_replace('-', '_', $name);
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
-    user_role_grant_permissions($role_id, [
+    Role::load($role_id)->grantPermissions([
       'write bakers via session scope',
       'view bb_ticket',
-    ]);
+    ])->save();
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);
     $this->assertInstanceOf(UserInterface::class, $user);

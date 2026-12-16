@@ -27,7 +27,7 @@ final class BbMetricFieldTypeTest extends KernelTestBase {
     'file', 'image',
     'system', 'field', 'user', 'options', 'entity', 'state_machine',
     'og',
-    'link', 'text', 'entity_test', 'bb_core',
+    'link', 'text', 'filter', 'entity_test', 'bb_core',
   ];
 
   /**

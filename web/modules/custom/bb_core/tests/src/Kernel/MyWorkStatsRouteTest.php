@@ -74,7 +74,6 @@ final class MyWorkStatsRouteTest extends KernelTestBase {
     $this->north = $north;
     $this->installMyWorkFigures();
     $alice = $this->createUser([], 'alice');
-    self::assertInstanceOf(UserInterface::class, $alice);
     $this->addMembership($this->north, $alice, ['contributor']);
     $this->alice = $alice;
   }

@@ -11,7 +11,6 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Plugin\UiPatterns\Source\BbTicketDetailHeaderSource;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -32,7 +31,6 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   public function testClosedDeploymentBadges(): void {
     $this->installEntitySchema('bb_environment');
     $viewer = $this->createUser(['administer bakers']);
-    self::assertInstanceOf(UserInterface::class, $viewer);
     $this->container->get('current_user')->setAccount($viewer);
     $etm = $this->container->get('entity_type.manager');
     $type = $etm->getStorage('bb_term')->create(['vid' => 'type', 'name' => 'ship']);
@@ -75,7 +73,7 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'ui_patterns',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -130,8 +128,6 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
   public function testHeaderNamesTheCreatorNotTheAssignee(): void {
     $owner = $this->createUser([], 'Ada Lovelace');
     $assignee = $this->createUser([], 'Grace Hopper');
-    self::assertInstanceOf(UserInterface::class, $owner);
-    self::assertInstanceOf(UserInterface::class, $assignee);
     $ticket = $this->createTicket([
       'owner_user_id' => $owner->id(),
       'assignee_user_id' => $assignee->id(),
@@ -185,7 +181,6 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
    */
   public function testSublineCarriesCreatorAndAge(): void {
     $owner = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(UserInterface::class, $owner);
     // A day over three weeks, so a daylight-saving shift cannot make it two.
     $created = $this->container->get('datetime.time')->getRequestTime() - 22 * 86400;
     $ticket = $this->createTicket([
@@ -212,7 +207,6 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
    */
   public function testSublineLeavesTheRunnerToTheInspector(): void {
     $owner = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(UserInterface::class, $owner);
     $conductor = $this->container->get('entity_type.manager')->getStorage('bb_conductor')->create([
       'conductor_id' => 'cw-framework',
       'label' => 'cw · framework',
@@ -262,7 +256,6 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
    */
   public function testHeaderOmitsTheAssigneePartWhenUnassigned(): void {
     $owner = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(UserInterface::class, $owner);
     $ticket = $this->createTicket([
       'owner_user_id' => $owner->id(),
       'assignee_user_id' => NULL,
@@ -280,7 +273,6 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
    */
   public function testHeaderShowsBothPartsWhenOwnerAndAssigneeAreTheSameUser(): void {
     $user = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(UserInterface::class, $user);
     $ticket = $this->createTicket([
       'owner_user_id' => $user->id(),
       'assignee_user_id' => $user->id(),
@@ -349,7 +341,6 @@ final class BbTicketDetailHeaderSourceTest extends KernelTestBase {
    */
   private function ticketWithRun(string $state, string $run_state, int $age): BbTicketInterface {
     $viewer = $this->createUser(['administer bakers']);
-    self::assertInstanceOf(UserInterface::class, $viewer);
     $this->container->get('current_user')->setAccount($viewer);
     $ticket = $this->createTicket(['state' => $state]);
     $this->container->get('entity_type.manager')->getStorage('bb_run')->create([

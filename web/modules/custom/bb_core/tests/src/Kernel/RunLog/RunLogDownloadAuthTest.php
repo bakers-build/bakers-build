@@ -12,6 +12,7 @@ use Drupal\Tests\bb_core\Kernel\OgScopeFixtureTrait;
 use Drupal\Tests\bb_core\Kernel\WorkspaceFixtureTrait;
 use Drupal\bb_core\Access\WorkspaceResolverInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -38,7 +39,7 @@ final class RunLogDownloadAuthTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine', 'field', 'og',
-    'serialization', 'file', 'image', 'jsonapi', 'link', 'text', 'basic_auth',
+    'serialization', 'file', 'image', 'jsonapi', 'link', 'text', 'filter', 'basic_auth',
     'bb_core',
   ];
 
@@ -124,7 +125,7 @@ final class RunLogDownloadAuthTest extends KernelTestBase {
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
     if ($permissions !== []) {
-      user_role_grant_permissions($role_id, $permissions);
+      Role::load($role_id)->grantPermissions($permissions)->save();
     }
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name . \bin2hex(\random_bytes(3)), 'status' => 1, 'roles' => [$role_id]]);

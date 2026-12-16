@@ -7,6 +7,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -33,7 +34,7 @@ final class MetricSessionScopeWriteTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -52,7 +53,7 @@ final class MetricSessionScopeWriteTest extends KernelTestBase {
     $this->createUser('uid1-dummy');
     $role_storage = $this->container->get('entity_type.manager')->getStorage('user_role');
     $role_storage->create(['id' => 'test_session_writer', 'label' => 'Test session writer'])->save();
-    user_role_grant_permissions('test_session_writer', ['write bakers via session scope']);
+    Role::load('test_session_writer')->grantPermissions(['write bakers via session scope'])->save();
   }
 
   /**
