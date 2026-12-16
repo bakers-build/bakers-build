@@ -12,7 +12,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
  */
 final class WorkTimeSettings {
 
-  use WorkTimePersistence;
+  use WorkTimePersistenceTrait;
 
   /**
    * Constructs the application service.

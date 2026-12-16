@@ -89,6 +89,13 @@ final class BbGroupScopedAccount implements AccountInterface {
   /**
    * {@inheritdoc}
    */
+  public function hasRole(string $rid): bool {
+    return $this->account->hasRole($rid);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function isAuthenticated(): bool {
     return $this->account->isAuthenticated();
   }

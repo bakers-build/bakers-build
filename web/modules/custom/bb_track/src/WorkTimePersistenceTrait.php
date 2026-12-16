@@ -9,7 +9,7 @@ use Drupal\Core\Entity\EntityInterface;
 /**
  * Private persistence capability, available only inside checked operations.
  */
-trait WorkTimePersistence {
+trait WorkTimePersistenceTrait {
 
   /**
    * Exact entity authorized by the active operation.

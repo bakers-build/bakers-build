@@ -12,6 +12,7 @@ use Drupal\bb_core\Ticket\TicketInterventions;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Database\Connection;
+use Drupal\Core\Database\Statement\FetchAs;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -341,7 +342,7 @@ final class RunList extends ToolBase {
       ->condition('id', $ids, 'IN')
       ->orderBy('id')
       ->execute()
-      ->fetchAll(\PDO::FETCH_ASSOC);
+      ->fetchAll(FetchAs::Associative);
     $tickets = $this->readable('bb_ticket', array_column($columns, 'ticket_id'));
     $projects = $this->readable('bb_project', array_map(static fn (EntityInterface $ticket) => $ticket->get('project_id')->target_id, $tickets));
     $conductors = array_filter(array_column($columns, 'conductor_id'));

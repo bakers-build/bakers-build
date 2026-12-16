@@ -9,7 +9,7 @@ use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
-use Drupal\Core\Session\SessionManagerInterface;
+use Drupal\Core\Session\UserSessionRepositoryInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\consumers\Entity\ConsumerInterface;
@@ -386,7 +386,7 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
     $created = $this->manager()->create($this->workspace, $this->team, 'incident-bot', 'guest', 'reporter', $this->tomorrowPlus(10), $this->lead);
     $lock = $this->createMock(LockBackendInterface::class);
     $lock->method('acquire')->willReturn(FALSE);
-    $manager = $this->managerWith($lock, $this->container->get('session_manager'));
+    $manager = $this->managerWith($lock, $this->container->get(UserSessionRepositoryInterface::class));
 
     foreach (['disable', 'issueKey'] as $operation) {
       $thrown = NULL;
@@ -413,8 +413,8 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
     $created = $this->manager()->create($this->workspace, $this->team, 'incident-bot', 'guest', 'reporter', $this->tomorrowPlus(10), $this->lead);
     $uid = (int) $created['user']->id();
     $calls = 0;
-    $sessions = $this->createMock(SessionManagerInterface::class);
-    $sessions->method('delete')->willReturnCallback(function () use (&$calls): void {
+    $sessions = $this->createMock(UserSessionRepositoryInterface::class);
+    $sessions->method('deleteAll')->willReturnCallback(function () use (&$calls): void {
       if ($calls++ === 0) {
         throw new \RuntimeException('Session store unavailable.');
       }
@@ -489,9 +489,9 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
   }
 
   /**
-   * A manager with the given lock and session manager, else the real services.
+   * A manager with the given lock and session repository, else the real ones.
    */
-  private function managerWith(LockBackendInterface $lock, SessionManagerInterface $sessions): ServiceAccountManager {
+  private function managerWith(LockBackendInterface $lock, UserSessionRepositoryInterface $sessions): ServiceAccountManager {
     return new ServiceAccountManager(
       $this->container->get('entity_type.manager'),
       $this->container->get('database'),

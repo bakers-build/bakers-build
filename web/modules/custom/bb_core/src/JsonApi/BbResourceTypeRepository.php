@@ -27,10 +27,12 @@ final class BbResourceTypeRepository extends ResourceTypeRepository {
     if (!$this->countsCollections($entity_type)) {
       return $resource_type;
     }
+    $target_class = $resource_type->getDeserializationTargetClass();
+    assert(class_exists($target_class));
     return new BbResourceType(
       $resource_type->getEntityTypeId(),
       $resource_type->getBundle(),
-      $resource_type->getDeserializationTargetClass(),
+      $target_class,
       $resource_type->isInternal(),
       $resource_type->isLocatable(),
       $resource_type->isMutable(),

@@ -95,8 +95,8 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
   public function testLinkOperations(): void {
     $ticket = $this->ticket('TU-links', [
       'links' => [
-      ['uri' => 'https://example.test/keep', 'title' => 'Keep'],
-      ['uri' => 'https://example.test/edit', 'title' => 'Old'],
+        ['uri' => 'https://example.test/keep', 'title' => 'Keep'],
+        ['uri' => 'https://example.test/edit', 'title' => 'Old'],
       ],
     ]);
     $out = $this->outputs($this->runTool('bakers_ticket_update', [

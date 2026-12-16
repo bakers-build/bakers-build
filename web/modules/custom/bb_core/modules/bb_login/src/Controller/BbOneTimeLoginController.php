@@ -8,7 +8,7 @@ use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Url;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\bb_login\LoginCode;
-use Drupal\bb_login\SignedInLanding;
+use Drupal\bb_login\SignedInLandingTrait;
 use Drupal\user\Controller\UserController;
 use Drupal\user\UserInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -25,7 +25,7 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class BbOneTimeLoginController extends UserController {
 
-  use SignedInLanding;
+  use SignedInLandingTrait;
 
   /**
    * Voids the code from the same mail once the link has been used.
