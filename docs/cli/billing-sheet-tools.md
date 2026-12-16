@@ -26,3 +26,11 @@ Every worklog has a billing status that only its billing sheet sets:
 | `billed` | On a billed sheet |
 
 Billing hours are recorded and approved worklogs that are not voided; proposals never count. Open + Draft + Billed equals the **Hours** column of Insights → **Billing**, and `bakers_billing_hours` returns the same figures. The **Billing** filter of every time view and `bakers_worklog_list`'s `billing_status` (your own worklogs) use the same definition.
+
+## Booked time on your projects
+
+`bakers_worklog_report` needs no billing management: anyone may call it, and it reads only the projects they can read.
+
+| Tool | Arguments | Result |
+|---|---|---|
+| `bakers_worklog_report` | `from`, `to` (inclusive, at most 378 days); optional `project` (key or UUID), `limit` (1–50), `offset` | Everyone's billing hours as worklogs, by date: `date`, `seconds`, `state`, `project`, `ticket`, `person`. No descriptions, rates or sheets. A `project` you cannot read gets the same refusal as an unknown one |
