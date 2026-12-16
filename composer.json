@@ -73,7 +73,8 @@
             "php-tuf/composer-integration": true,
             "phpstan/extension-installer": true,
             "tbachert/spi": true,
-            "cweagans/composer-patches": true
+            "cweagans/composer-patches": true,
+            "symfony/runtime": true
         },
         "sort-packages": true
     },
