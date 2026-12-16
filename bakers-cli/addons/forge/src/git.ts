@@ -301,7 +301,7 @@ export interface BranchUpdate {
  * hook, driver or repository config can run, then compare-and-swap the branch.
  * Refuses a branch moved past `expected`, uncommitted work in `workspace`
  * against `clean`, a remote branch the local one lacks, and conflicts (naming their
- * paths, then the caller's `onConflict` advice). Pushes nothing.
+ * paths, then the caller's `conflictAdvice`). Pushes nothing.
  */
 export async function updateBranch(
   worktree: string,
@@ -312,10 +312,10 @@ export async function updateBranch(
     /** The tip the caller last saw; a branch moved past it is refused. */
     expected?: string;
     workspace?: { path: string; clean: string };
-    onConflict: (paths: string[]) => string;
+    conflictAdvice: (paths: string[]) => string;
   },
 ): Promise<BranchUpdate> {
-  const { branch, target, expected, workspace, onConflict } = opts;
+  const { branch, target, expected, workspace, conflictAdvice } = opts;
   return withScratch(worktree, auth, async ({ common, env, home, remote }) => {
     const previous = await readRef(common, env, `refs/heads/${branch}`);
     if (!previous) throw new Error(`no local branch '${branch}' to update`);
@@ -386,7 +386,7 @@ export async function updateBranch(
         Boolean,
       );
       throw new Error(
-        `merging '${target}' into '${branch}' conflicts in ${paths.join(', ')}; nothing changed. ${onConflict(paths)}`,
+        `merging '${target}' into '${branch}' conflicts in ${paths.join(', ')}; nothing changed. ${conflictAdvice(paths)}`,
       );
     }
     const resulting = await remote(

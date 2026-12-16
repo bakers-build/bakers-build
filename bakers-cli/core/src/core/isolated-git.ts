@@ -177,9 +177,11 @@ function mergeTrees(scratch: string, ours: string, theirs: string) {
  * Those of `changed`, protected paths `commit` changes against the old tip, that
  * merging `target` does not explain. Each path is judged by whether the ticket
  * branch changed it since the merge base, because Git's rename guesses move files
- * to other names: if not, only the target's version counts; if so, only Git's
- * clean merge of a path the target still has. Several merge bases count as their
- * merge, like in Git; a path that conflicts there counts as changed.
+ * to other names: if not, only the target's version counts, unless the path
+ * conflicts; if so, only Git's clean merge of a path the target still has, which
+ * must be the target's version where the old tip has no such path. Several merge
+ * bases count as their merge, like in Git; a path that conflicts there counts as
+ * changed.
  */
 function unexplainedByMerge(
   record: RunClone,
@@ -223,17 +225,24 @@ function unexplainedByMerge(
     ...diff(base, record.expected),
     ...baseConflicts,
   ]);
-  const inTarget = new Set(
-    git(scratch, 'ls-tree', '-r', '-z', '--name-only', target).split('\0'),
-  );
+  const pathsIn = (tree: string) =>
+    new Set(
+      git(scratch, 'ls-tree', '-r', '-z', '--name-only', tree).split('\0'),
+    );
+  const inTarget = pathsIn(target);
+  const inTip = pathsIn(record.expected);
   const offTarget = new Set(diff(target, commit));
   const merge = mergeTrees(scratch, record.expected, target);
   const offMerge = new Set(diff(merge.tree, commit));
   const conflict = protectedAmong(record, merge.conflicts).length > 0;
   return changed.filter((path) =>
     changedByTicket.has(path)
-      ? conflict || !inTarget.has(path) || offMerge.has(path)
-      : offTarget.has(path),
+      ? conflict ||
+        !inTarget.has(path) ||
+        offMerge.has(path) ||
+        // New here: a rename may have carried a ticket edit to it.
+        (!inTip.has(path) && offTarget.has(path))
+      : offTarget.has(path) || merge.conflicts.includes(path),
   );
 }
 

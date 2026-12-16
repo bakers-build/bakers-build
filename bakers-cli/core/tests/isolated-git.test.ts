@@ -188,6 +188,12 @@ function mergeInRun(
   return run('rev-parse', 'HEAD');
 }
 
+/** The run merges `ref` and writes the version the branches forked from back. */
+const mergeAndUndo = (f: Fixture, ref: string) =>
+  mergeInRun(f, ref, () =>
+    writeFileSync(join(f.workspace, PROTECTED), 'trusted'),
+  );
+
 /** A commit beside the target that forks at `from` and is dated after every other one. */
 function sideCommit(
   { parent }: Fixture,
@@ -330,12 +336,7 @@ it('rejects an older protected version restored through a side branch the target
   mergeIntoTarget(f, side);
   refreshRunTarget(started.record);
 
-  expectRejected(
-    started,
-    mergeInRun(started, side, () =>
-      writeFileSync(join(f.workspace, PROTECTED), 'trusted'),
-    ),
-  );
+  expectRejected(started, mergeAndUndo(started, side));
 });
 
 it("accepts a run's merge of the target after the target merged the branch the ticket is built on", () => {
@@ -350,12 +351,6 @@ it("accepts a run's merge of the target after the target merged the branch the t
 
   expect(git(f.parent, 'show', `ticket:${PROTECTED}`)).toBe('newer');
 });
-
-/** The run merges `ref` and writes the version the branches forked from back. */
-const mergeAndUndo = (f: Fixture, ref: string) =>
-  mergeInRun(f, ref, () =>
-    writeFileSync(join(f.workspace, PROTECTED), 'trusted'),
-  );
 
 it("rejects a merge that undoes the ticket branch's own protected version", () => {
   const f = fixture();
@@ -585,6 +580,46 @@ it('rejects the deletion of a protected file the ticket branch kept when two mer
   );
 
   expectRejected(started, tip);
+});
+
+it("rejects the target's new name for a protected file the ticket branch deleted", () => {
+  const f = fixture();
+  git(f.parent, 'checkout', '-q', '--detach', f.record.expected);
+  git(f.parent, 'rm', '-q', PROTECTED);
+  git(f.parent, ...ident, 'commit', '-qm', 'drop the script');
+  const started = startAt(f, git(f.parent, 'rev-parse', 'HEAD'));
+  moveTarget(started, {}, () => git(f.parent, 'mv', PROTECTED, '.bakers/new'));
+
+  // Git reports a rename/delete conflict on the new name.
+  expectRejected(started, mergeInRun(started, 'origin/next'), '.bakers/new');
+});
+
+it('rejects the file the target kept when two merge bases hold a protected path as file and as directory', () => {
+  const f = fixture();
+  const built = sideCommit(f, f.record.expected, { '.bakers/x/part': 'part' });
+  moveTarget(f, { '.bakers/x': 'file' });
+  // Each side resolved the conflict with its own version.
+  const started = startCrossed(f, built, { file: 'own' }, '-s', 'ours');
+  moveTarget(started, { file: 'target' });
+  const tip = mergeInRun(started, 'origin/next', () => {
+    rmSync(join(f.workspace, '.bakers'), { recursive: true });
+    writeFiles(f.workspace, { [PROTECTED]: 'trusted', '.bakers/x': 'file' });
+  });
+
+  expectRejected(started, tip, '.bakers/x');
+});
+
+it('rejects a ticket edit that a directory rename in the target would carry into a protected path', () => {
+  const f = fixture();
+  const fork = moveTarget(f, { 's/1': `1\n${lines}`, 's/2': `2\n${lines}` });
+  const built = sideCommit(f, fork, { 's/new': lines });
+  moveTarget(f, {}, () => git(f.parent, 'mv', 's', '.bakers/s'));
+  // Both branches merge the other one without Git moving `s/new` along.
+  git(f.parent, 'config', 'merge.directoryRenames', 'false');
+  const started = startCrossed(f, built, { 's/new': `${lines}edited\n` });
+  moveTarget(started, {}, () => git(f.parent, 'mv', 's/new', '.bakers/s/new'));
+
+  expectRejected(started, mergeInRun(started, 'origin/next'), '.bakers/s/new');
 });
 
 it('names the protected path when the target shares no history with the ticket branch', () => {

@@ -277,15 +277,19 @@ container; only checked commits come back.
    target here is the newest commit on the main line (first parents) of the host's
    `origin/<target>` that the run merged. Each path is judged against the merge base; several
    merge bases count as their merge, like in Git, and a path that conflicts there counts as changed:
-   - The ticket branch did not change it: it must equal the target's version.
+   - The ticket branch did not change it: it must equal the target's version, and Git's own merge
+     must not report a conflict on it. A conflict there can mean that the branch deleted the file
+     under another name.
    - The ticket branch changed it: it must equal Git's own merge, the target must still have the
      path, and no protected path may conflict. The target's version alone would undo the branch's
-     change without a trace in the PR/MR diff.
+     change without a trace in the PR/MR diff. If the old tip does not have the path, it must also
+     equal the target's version, because a rename can carry a ticket edit to it.
 
    **Limit:** when one side renamed or moved a protected file the other side changed, even an
    honest merge is rejected and a maintainer merges, although the `forge_update_branch` message
    may say that the run can resolve it. The same holds for a protected path on which two merge
-   bases conflict and that the target changes again.
+   bases conflict and that the target changes again. An ordinary file that the run deleted and the
+   target moved into a protected path conflicts there, so a maintainer merges that too.
    **Residual:** a merge may keep the branch's previous protected version and so drop the target's
    change; the PR/MR diff shows it.
 

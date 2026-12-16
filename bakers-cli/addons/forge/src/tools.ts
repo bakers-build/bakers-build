@@ -365,7 +365,7 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         ...(clone.hostWorkspace === false
           ? {}
           : { workspace: { path: clone.workspace, clean: tip } }),
-        onConflict: (paths) => {
+        conflictAdvice: (paths) => {
           const locked = protectedAmong(clone, paths);
           return locked.length > 0
             ? `The run cannot resolve the protected ${locked.join(', ')}: stop and report it to the developers. A developer with write access merges origin/${target} into '${run.branchName}' outside the run, resolves the conflicts and pushes; the next run starts there`

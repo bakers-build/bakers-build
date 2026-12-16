@@ -127,8 +127,8 @@ the parent repository:
 - objects are copied without following links and checked with `git fsck`;
 - the commit must descend from the tip the run started from, and the branch moves only if it still
   has that tip;
-- protected changes are rejected unless merging `origin/<target>` brings them, undoing none of the
-  ticket branch's;
+- protected changes are rejected, except those merging `origin/<target>` brings without undoing the
+  branch's own;
 - submodules are refused, and the run's Git config and hooks never execute on the host.
 
 `forge_fetch` fetches into the parent repository and refreshes the run's `origin/*` refs.
