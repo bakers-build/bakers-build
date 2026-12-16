@@ -1,0 +1,148 @@
+$ ddev drush updb -y
+ -------- ---------------- --------------- ------------------------------------ 
+  Module   Update ID        Type            Description                         
+ -------- ---------------- --------------- ------------------------------------ 
+  system   11400            hook_update_n   11400 - Moved to                    
+                                            search_update_11401().              
+  system   11401            hook_update_n   11401 - Moved to                    
+                                            search_update_11402().              
+  system   11501            hook_update_n   11501 - Install new design token    
+                                            entity type.                        
+  text     11001            hook_update_n   11001 - Installs the                
+                                            text_with_summary module when       
+                                            text_with_summary fields exist.     
+  field    clear_purge_ba   post-update     Removes the purge_batch_size        
+           tch_size                         config.                             
+  filter   sort_allowed_h   post-update     Sort allowed_html config in filter  
+           tml                              formats.                            
+  system   clear_admin_co   post-update     Remove the admin_compact_mode       
+           mpact_mode_con                   config.                             
+           fig                                                                  
+  system   migrate_compre   post-update     Migrate to new compress setting.    
+           ss_setting                                                           
+  system   remove_non_adm   post-update     Remove non-admin routes state key.  
+           in_routes_stat                                                       
+           e                                                                    
+  text     update_field_d   post-update     Update field dependencies after     
+           ependencies                      text_with_summary install.          
+  text     update_field_s   post-update     Update field storage dependencies   
+           torage_depende                   after text_with_summary install.    
+           ncies                                                                
+  text     update_form_di   post-update     Update form display dependencies    
+           splay_dependen                   after text_with_summary install.    
+           cies                                                                 
+  text     update_view_de   post-update     Update view dependencies after      
+           pendencies                       text_with_summary install.          
+  text     update_view_di   post-update     Update view display dependencies    
+           splay_dependen                   after text_with_summary install.    
+           cies                                                                 
+  user     add_created_to   post-update     Add hidden 'created' field to user  
+           _display                         entity view displays.               
+  views    filter_min_max   post-update     Add default min_label and           
+           _labels                          max_label to exposed numeric-type   
+                                            filters.                            
+ -------- ---------------- --------------- ------------------------------------ 
+
+
+ // Do you wish to run the specified pending updates?: yes.                     
+
+>  [notice] Update started: system_update_11400
+>  [notice] Update completed: system_update_11400
+>  [notice] Update started: system_update_11401
+>  [notice] Update completed: system_update_11401
+>  [notice] Update started: system_update_11501
+>  [notice] Update completed: system_update_11501
+>  [notice] Update started: text_update_11001
+>  [notice] Update completed: text_update_11001
+>  [notice] Update started: field_post_update_clear_purge_batch_size
+>  [notice] Update completed: field_post_update_clear_purge_batch_size
+>  [notice] Update started: filter_post_update_sort_allowed_html
+>  [notice] Update completed: filter_post_update_sort_allowed_html
+>  [notice] Update started: system_post_update_clear_admin_compact_mode_config
+>  [notice] Update completed: system_post_update_clear_admin_compact_mode_config
+>  [notice] Update started: system_post_update_migrate_compress_setting
+>  [notice] Update completed: system_post_update_migrate_compress_setting
+>  [notice] Update started: system_post_update_remove_non_admin_routes_state
+>  [notice] Update completed: system_post_update_remove_non_admin_routes_state
+>  [notice] Update started: text_post_update_update_field_dependencies
+>  [notice] Update completed: text_post_update_update_field_dependencies
+>  [notice] Update started: text_post_update_update_field_storage_dependencies
+>  [notice] Update completed: text_post_update_update_field_storage_dependencies
+>  [notice] Update started: text_post_update_update_form_display_dependencies
+>  [notice] Update completed: text_post_update_update_form_display_dependencies
+>  [notice] Update started: text_post_update_update_view_dependencies
+>  [notice] Update completed: text_post_update_update_view_dependencies
+>  [notice] Update started: text_post_update_update_view_display_dependencies
+>  [notice] Update completed: text_post_update_update_view_display_dependencies
+>  [notice] Update started: user_post_update_add_created_to_display
+>  [notice] Update completed: user_post_update_add_created_to_display
+>  [notice] Update started: views_post_update_filter_min_max_labels
+>  [notice] Update completed: views_post_update_filter_min_max_labels
+ [success] Finished performing updates.
+exit 0
+$ ddev drush cim -y
++------------+-------------------------------------------------------+-----------+
+| Collection | Config                                                | Operation |
++------------+-------------------------------------------------------+-----------+
+|            | core.entity_form_display.bb_ticket.bb_ticket.property | Update    |
+|            | search_api.index.bb_tickets                           | Update    |
+|            | views.view.activities                                 | Update    |
+|            | views.view.bb_webhooks                                | Update    |
+|            | views.view.conductors                                 | Update    |
+|            | views.view.groups                                     | Update    |
+|            | views.view.machines                                   | Update    |
+|            | views.view.project_board                              | Update    |
+|            | views.view.projects                                   | Update    |
+|            | views.view.ticket_comments                            | Update    |
+|            | views.view.ticket_relations                           | Update    |
+|            | views.view.ticket_runs                                | Update    |
+|            | views.view.ticket_testing                             | Update    |
+|            | views.view.tickets                                    | Update    |
+|            | views.view.runs                                       | Update    |
++------------+-------------------------------------------------------+-----------+
+
+ // Import the listed configuration changes?: yes.                              
+
+ [notice] Synchronized configuration: update core.entity_form_display.bb_ticket.bb_ticket.property.
+ [notice] Synchronized configuration: update search_api.index.bb_tickets.
+ [notice] Synchronized configuration: update views.view.activities.
+ [notice] Synchronized configuration: update views.view.bb_webhooks.
+ [notice] Synchronized configuration: update views.view.conductors.
+ [notice] Synchronized configuration: update views.view.groups.
+ [notice] Synchronized configuration: update views.view.machines.
+ [notice] Synchronized configuration: update views.view.project_board.
+ [notice] Synchronized configuration: update views.view.projects.
+ [notice] Synchronized configuration: update views.view.ticket_comments.
+ [notice] Synchronized configuration: update views.view.ticket_relations.
+ [notice] Synchronized configuration: update views.view.ticket_runs.
+ [notice] Synchronized configuration: update views.view.ticket_testing.
+ [notice] Synchronized configuration: update views.view.tickets.
+ [notice] Synchronized configuration: update views.view.runs.
+ [notice] Finalizing configuration synchronization.
+ [success] The configuration was imported successfully.
+exit 0
+$ ddev drush config:status
+ --------------------------------------- ----------- 
+  Name                                    State      
+ --------------------------------------- ----------- 
+  core.entity_form_display.bb_ticket.bb   Different  
+  _ticket.property                                   
+  search_api.index.bb_tickets             Different  
+  views.view.activities                   Different  
+  views.view.bb_webhooks                  Different  
+  views.view.conductors                   Different  
+  views.view.groups                       Different  
+  views.view.machines                     Different  
+  views.view.project_board                Different  
+  views.view.projects                     Different  
+  views.view.runs                         Different  
+  views.view.ticket_comments              Different  
+  views.view.ticket_relations             Different  
+  views.view.ticket_runs                  Different  
+  views.view.ticket_testing               Different  
+  views.view.tickets                      Different  
+ --------------------------------------- ----------- 
+exit 0
+$ ddev drush updb -y
+ [success] No pending updates.
+exit 0

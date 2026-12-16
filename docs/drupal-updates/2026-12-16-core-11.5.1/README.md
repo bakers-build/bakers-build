@@ -1,0 +1,54 @@
+# Minor update, 2026-12-16: Drupal core 11.5.1
+
+- **Mode:** minor. **Scope:** the six `drupal/core*` packages as one unit, plus `drupal/jsonapi_resources`.
+- **Why:** `composer audit` reported SA-CORE-2026-020 and SA-CONTRIB-2026-0417 before the update ([audit-before.txt](audit-before.txt)); neither is left after it ([audit-after.txt](audit-after.txt)).
+- **Environment:** this worktree's DDEV site, installed from `config/sync` on 11.3.23. Backup: a database dump from before the update (not committed).
+
+| Package | Before | After | Reason |
+|---|---|---|---|
+| drupal/core and the five `drupal/core-*` packages | 11.3.23 | 11.5.1 | target |
+| drupal/jsonapi_resources | 1.8.0 | 1.10.0 | SA-CONTRIB-2026-0417 |
+| drupal/og | 2.0.2 | 2.0.2 + patch | scope change, see the ledger |
+
+Transitive changes follow from core's own constraints: [lock-diff.txt](lock-diff.txt).
+
+## Patch ledger
+
+| Patch | Package | Decision | Source, sha256 |
+|---|---|---|---|
+| `og-role-bulk-permissions.patch` | drupal/og 2.0.2 | **added**. On core 11.5 `OgRole` is a PHP fatal, because `RoleInterface` gained three methods. No og release contains the fix. Drop it with the first one that does. | unchanged commit `68d67f0b` of [og work item 3594178](https://git.drupalcode.org/project/og/-/work_items/3594178), `e59c6760…` |
+| `display_builder-views-sources-schema.patch` | drupal/display_builder, version unchanged | kept | `a1ea2a67…` |
+| `social_api-php84-nullable-request.patch` | drupal/social_api, version unchanged | kept | `17cc5c90…` |
+| merge request 478 | drupal/ui_patterns, version unchanged | still ignored through `patches-ignore`, as `composer.json` explains; composer-patches names the package but applies nothing | declared by drupal/display_builder |
+
+The og patch was added with `composer update --lock`, then `composer install`, both exit 0: [composer-og-patch.txt](composer-og-patch.txt).
+
+## What core 11.5 changed for this code
+
+- `AccessManager` stops at the first check that does not allow. A check that is neutral about an outsider hid the workspace match, so a foreign workspace answered 403 instead of 404. `BbWorkspaceRouteSubscriber` now orders the checks; the status matrix in `WebUiSitemapStructureTest` is unchanged.
+- JSON:API lists withheld rows in `meta.omitted` only with `jsonapi.debug`. The CLI refuses a list on that field, so `BbCoreServiceProvider` sets the parameter and keeps the previous output.
+- `description.attributes.id` is an object in Twig; `form_field` needs a string.
+- Text fields need the `filter` module, also in kernel tests.
+- Installing a theme replaces the container, so a view built before it keeps the old services.
+- The front controller runs through Symfony Runtime and needs the generated `web/autoload_runtime.php`.
+
+## Configuration
+
+`updb` changed eight objects; only those are committed, with their recipe and module copies: [config-export.diff](config-export.diff). The 15 objects that already differed before the update ([config-status-before.txt](config-status-before.txt)) stay as they were. `config:export` would rewrite them, so `scripts/check-config-export-clean.sh` (the local pre-commit hook) still reports them.
+
+## Results
+
+| Step | Exit | Log |
+|---|---|---|
+| composer update | 0 | [composer-update.txt](composer-update.txt) |
+| drush updb -y | 0 | [updb.txt](updb.txt) |
+| config:status after updb | the baseline plus the eight changed objects | [config-status-after-updb.txt](config-status-after-updb.txt) |
+| drush cex -y | 0 | [config-export.txt](config-export.txt) |
+| drush cim -y, then config:status | 0, the baseline | [config-import.txt](config-import.txt), [config-status-after-cim.txt](config-status-after-cim.txt) |
+| second updb -y | 0, nothing pending | [updb-second.txt](updb-second.txt) |
+| restored pre-update database: updb, cim, config:status, updb | 0, the baseline, nothing pending | [fresh-database.txt](fresh-database.txt) |
+| front controller, same eight paths before and after | same statuses, except `/jsonapi` 500 before and 200 after | [before](front-controller-before.txt), [after](front-controller-after.txt) |
+| composer audit | 0, `doctrine/common` abandoned | [audit-after.txt](audit-after.txt) |
+| phpcs, phpmd, phpstan | 0; PHPStan went from 628 findings to 0 with no baseline and one exception fewer | `ddev exec` |
+
+"Error-detail lines" in the front controller logs are matches on asset URLs below `core/assets/vendor`, not error output.
