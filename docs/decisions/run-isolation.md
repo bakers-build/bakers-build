@@ -272,16 +272,38 @@ container; only checked commits come back.
 4. **A controlled return path.** At run end and inside `forge_push` the host copies the run's
    objects without following links, checks them with `git fsck`, requires the commit to descend
    from the tip the run started from, updates the ticket branch with a compare-and-swap and rejects
-   a commit that changes a protected path. Submodules are refused. The run's Git config and hooks
-   never execute on the host. There is no separate transfer tool.
+   a commit that changes a protected path. So that a run can finish a merge of the target, a
+   protected path may also differ from that tip as the merge explains it (amended 2026-12-15). The
+   target here is the newest commit on the main line (first parents) of the host's
+   `origin/<target>` that the run merged. Each path is judged against the merge base; several
+   merge bases count as their merge, like in Git, and a path that conflicts there counts as changed:
+   - The ticket branch did not change it: it must equal the target's version, and Git's own merge
+     must not report a conflict on it. A conflict there can mean that the branch deleted the file
+     under another name.
+   - The ticket branch changed it: it must equal Git's own merge, the target must still have the
+     path, and no protected path may conflict. The target's version alone would undo the branch's
+     change without a trace in the PR/MR diff. If the old tip does not have the path, it must also
+     equal the target's version, because a rename can carry a ticket edit to it.
+
+   **Limit:** when one side renamed or moved a protected file the other side changed, even an
+   honest merge is rejected and a maintainer merges, although the `forge_update_branch` message
+   may say that the run can resolve it. The same holds for a protected path on which two merge
+   bases conflict and that the target changes again. An ordinary file that the run deleted and the
+   target moved into a protected path conflicts there, so a maintainer merges that too.
+   **Residual:** a merge may keep the branch's previous protected version and so drop the target's
+   change; the PR/MR diff shows it.
+
+   Submodules are refused. The run's Git config and hooks never execute on the host. There is no
+   separate transfer tool.
 5. **`provision_exec(key, args)`** replaces `ddev_exec`: the project configures the command, the
    agent passes only arguments, and they never pass a shell.
 6. **Install and build inside the run.** In this repository the `before_run` hook and the provision
    profiles skip the host install, and the docs preview is built in the DDEV web container while
    the host serves only the built files.
 
-A change to a protected path, including a target-branch merge that brings one, is made by a
-maintainer outside the run. `runtime-host` is unchanged: linked worktrees, host install, no clone,
+A change to a protected path is made by a maintainer outside the run. A target-branch merge brings
+one in through `forge_update_branch`, or through the run's own merge when ordinary paths conflict;
+a conflict in a protected path, or a read-only mount Git cannot write, still needs a maintainer. `runtime-host` is unchanged: linked worktrees, host install, no clone,
 no read-only mounts, no entry-point check.
 
 ### Rejected alternatives
