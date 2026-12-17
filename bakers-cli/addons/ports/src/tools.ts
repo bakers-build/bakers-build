@@ -37,7 +37,7 @@ import {
   unclaimedLine,
 } from './index.js';
 import { type PlacedRun, placedClaimerDeps } from './placed.js';
-import { matchesLink } from './resolve-link.js';
+import { findLinkTarget } from './resolve-link.js';
 import { serviceRules } from './service-config.js';
 import type { OpResult, ReapLiveness, ReapResult } from './tunnel-ops.js';
 import { recordMatchesRule } from './tunnel-ops.js';
@@ -298,9 +298,10 @@ export async function shareLinkService(
     placedAt(hooks.run, worktree),
   );
   const url = new URL(link.url);
-  const rule = discovery.services
-    .map((claimed) => claimed.rules[0])
-    .find((r) => r !== undefined && matchesLink(url, r));
+  const rule = findLinkTarget(
+    url,
+    discovery.services.flatMap((claimed) => claimed.rules.slice(0, 1)),
+  );
   if (!rule) return false;
   const result = await upExposed(
     deps,

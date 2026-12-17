@@ -98,6 +98,23 @@ describe('tunnelLink', () => {
     );
   });
 
+  it('resolves a link without port to web when storybook comes first', () => {
+    const records = [
+      record({
+        key: 'storybook',
+        service: 'https://127.0.0.1:6007',
+        url: 'https://storybook-t-1.example.com',
+      }),
+      record({ service: 'https://127.0.0.1:443' }),
+    ];
+    expect(tunnelLink('https://site.ddev.site/x', records)?.url).toBe(
+      'https://web-t-1.example.com/x',
+    );
+    expect(tunnelLink('https://site.ddev.site:443/x', records)?.url).toBe(
+      'https://web-t-1.example.com/x',
+    );
+  });
+
   it.each([
     ['a pending tunnel', [record({ applied: 'pending' })]],
     ['a tunnel without url', [record({ url: undefined })]],

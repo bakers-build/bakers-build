@@ -266,6 +266,24 @@ describe('shareLinkService', () => {
     ]);
   });
 
+  it('shares web for a link without port when storybook is discovered first', async () => {
+    const rule = (key: string, port: number) => ({
+      key,
+      service: `https://127.0.0.1:${port}`,
+      hostHeader: 'site.ddev.site',
+    });
+    const { deps, calls } = fixture([
+      service({ key: 'storybook', rules: [rule('storybook', 6007)] }),
+      service({ key: 'web', rules: [rule('web', 443)] }),
+    ]);
+    expect(await shareLinkService(deps, link('https://site.ddev.site/'))).toBe(
+      true,
+    );
+    expect(calls.filter((c) => c.startsWith('up:'))).toEqual([
+      'up:/nonexistent/wt:web',
+    ]);
+  });
+
   it('returns false and brings nothing up when no service matches', async () => {
     const { deps, calls } = fixture([
       service({ key: 'web' }),

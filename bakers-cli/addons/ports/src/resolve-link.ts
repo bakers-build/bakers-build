@@ -23,35 +23,52 @@ type SharedLink = {
 /** The port a URL connects to, its scheme's default included. */
 const portOf = (u: URL) => u.port || (u.protocol === 'https:' ? '443' : '80');
 
-/**
- * The link points at this service: its origin, or its host header, is the
- * link's. A host header without a port matches only the service on the link's
- * port, since web, mailpit and storybook share one host header.
- */
-export function matchesLink(
-  link: URL,
-  target: {
-    readonly service: string;
-    readonly hostHeader?: string | undefined;
-    readonly discovered?: string | undefined;
-  },
-): boolean {
+type LinkTarget = {
+  readonly service: string;
+  readonly hostHeader?: string | undefined;
+  readonly discovered?: string | undefined;
+};
+
+/** The link names this service exactly: its origin, or its host header on its port. */
+function matchesExactly(link: URL, target: LinkTarget): boolean {
   const service = new URL(target.discovered ?? target.service);
   return (
     service.origin === link.origin ||
-    target.hostHeader === link.host ||
     (target.hostHeader === link.hostname && portOf(service) === portOf(link))
   );
 }
 
-/** The link on the first applied tunnel whose service origin or host header is the link's origin, with its credentials. */
+/**
+ * The link points at this service: exactly, or by a host header equal to the
+ * link's host whatever the service's port (a direct origin on a mapped port).
+ */
+export function matchesLink(link: URL, target: LinkTarget): boolean {
+  return matchesExactly(link, target) || target.hostHeader === link.host;
+}
+
+/**
+ * The target the link points at. Web, mailpit and storybook share one host
+ * header, so an exact match wins over a bare host header match, whatever the order.
+ */
+export function findLinkTarget<T extends LinkTarget>(
+  link: URL,
+  targets: readonly T[],
+): T | undefined {
+  return (
+    targets.find((t) => matchesExactly(link, t)) ??
+    targets.find((t) => matchesLink(link, t))
+  );
+}
+
+/** The link on the applied tunnel it points at (`findLinkTarget`), with its credentials. */
 export function tunnelLink(
   url: string,
   records: readonly TunnelDesiredRecord[],
 ): SharedLink | undefined {
   const link = new URL(url);
-  const tunnel = records.find(
-    (r) => r.applied === 'applied' && r.url && matchesLink(link, r),
+  const tunnel = findLinkTarget(
+    link,
+    records.filter((r) => r.applied === 'applied' && r.url),
   );
   if (!tunnel?.url) return undefined;
   const shared = new URL(tunnel.url);
