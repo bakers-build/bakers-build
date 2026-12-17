@@ -34,7 +34,10 @@ final class WorklogResourceTypeSubscriber implements EventSubscriberInterface {
   public function disableRelationships(ResourceTypeBuildEvent $event): void {
     // Only BillingSheets writes a sheet; JSON:API would bypass its rules.
     // Change rows are read on their worklog only.
-    if (in_array($event->getResourceTypeName(), ['bb_track_billing_sheet--bb_track_billing_sheet', 'bb_track_worklog_change--bb_track_worklog_change'], TRUE)) {
+    if (in_array($event->getResourceTypeName(), [
+      'bb_track_billing_sheet--bb_track_billing_sheet',
+      'bb_track_worklog_change--bb_track_worklog_change',
+    ], TRUE)) {
       $event->disableResourceType();
       return;
     }

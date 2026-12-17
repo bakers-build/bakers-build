@@ -20,6 +20,9 @@ use Drupal\bb_core\Element\Time;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\WorkTargetOptions;
+use Drupal\bb_track\WorklogChanges;
+use Drupal\bb_core\Time\BbDate;
+use Drupal\user\UserInterface;
 use Drupal\bb_track\WorkTimeRules;
 
 /**
@@ -42,6 +45,8 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
   public function __construct(
     private readonly string $defaultWorkDate,
     private readonly ?WorkTargetOptions $targets = NULL,
+    private readonly ?WorklogChanges $changes = NULL,
+    private readonly ?BbDate $date = NULL,
   ) {
   }
 
@@ -192,7 +197,7 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
    */
   private function addChanges(array &$form, Worklog $entry): void {
     $form['#cache']['tags'][] = 'bb_track_worklog_change_list';
-    $rows = \Drupal::service('bb_track.worklog_changes')->forWorklog($entry);
+    $rows = $this->changes?->forWorklog($entry) ?? [];
     if ($rows === []) {
       return;
     }
@@ -212,6 +217,7 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
     ];
     foreach ($rows as $delta => $row) {
       $editor = $row->get('editor_id')->entity;
+      $name = $editor instanceof UserInterface && !$editor->isAnonymous() ? (string) $editor->getDisplayName() : (string) $this->t('System');
       $field = (string) $row->get('field')->value;
       $form['changes'][$delta] = [
         '#type' => 'container',
@@ -219,14 +225,12 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
           '#type' => 'component',
           '#component' => 'bb_theme:text',
           '#props' => [
-            'text' => (int) $row->get('editor_id')->target_id === 0 || !$editor
-              ? (string) $this->t('System')
-              : (string) $editor->getDisplayName(),
+            'text' => $name,
             'as' => 'span',
             'size' => 'body',
           ],
         ],
-        'time' => \Drupal::service('bb_core.date')->time((int) $row->get('created')->value),
+        'time' => $this->date?->time((int) $row->get('created')->value) ?? [],
         'change' => [
           '#type' => 'component',
           '#component' => 'bb_theme:text',

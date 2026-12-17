@@ -106,7 +106,12 @@ final class WorklogChangesTest extends KernelTestBase {
       'new' => $row->get('new_value')->value,
       'editor' => (int) $row->get('editor_id')->target_id,
     ], $rows), NULL, 'field');
-    self::assertSame(['field' => 'description', 'old' => 'M on P1', 'new' => 'Security update', 'editor' => (int) $this->world['L']->id()], $by_field['description']);
+    self::assertSame([
+      'field' => 'description',
+      'old' => 'M on P1',
+      'new' => 'Security update',
+      'editor' => (int) $this->world['L']->id(),
+    ], $by_field['description']);
     self::assertSame($old_account, $by_field['account_id']['old']);
     self::assertSame('Support', $by_field['account_id']['new']);
   }

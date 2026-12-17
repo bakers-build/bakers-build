@@ -139,7 +139,7 @@ final class WorklogTest extends KernelTestBase {
       'bb_team',
       'bb_project',
       'bb_ticket',
-      'bb_track_submission', 'bb_track_account', 'bb_track_worklog',
+      'bb_track_submission', 'bb_track_account', 'bb_track_worklog', 'bb_track_worklog_change',
     ] as $entity_type_id) {
       $this->installEntitySchema($entity_type_id);
     }
