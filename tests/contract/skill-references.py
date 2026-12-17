@@ -9,7 +9,7 @@ repo = Path(__file__).resolve().parents[2]
 root = repo / '.claude/skills/bakers-build'
 SKILLS = ('bb-create-project', 'bb-create-ticket', 'bb-get-started', 'bb-init', 'bb-init-project', 'bb-label-auto',
           'bb-label-human-accept', 'bb-label-human-review', 'bb-label-ticket-question', 'bb-prepare-time', 'bb-quick-start', 'bb-recipe-matt', 'bb-recipe-ship', 'bb-recipe-superpowers',
-          'bb-recipe-verify', 'bb-scope-change', 'bb-verdict',
+          'bb-recipe-update', 'bb-recipe-verify', 'bb-scope-change', 'bb-verdict',
           'bb-workflow')
 STATES = ('qualification', 'plan', 'working', 'review')
 PHASES = ('read', 'provision', 'work', 'validate', 'deliver', 'outtake', 'transition')
