@@ -23,7 +23,10 @@ use Drupal\bb_track\WorklogScope;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Owner and team-lead read access for Worklog; owner-only writes.
+ * Owner and team-lead access for Worklog.
+ *
+ * A team lead reads a member's entry and updates it while it is recorded and
+ * unbilled; delete and the project stay the owner's.
  */
 final class WorklogAccessControlHandler extends EntityAccessControlHandler implements EntityHandlerInterface {
 
@@ -78,8 +81,11 @@ final class WorklogAccessControlHandler extends EntityAccessControlHandler imple
         ->addCacheTags(['og_membership_list'])
         ->addCacheableDependency($entity);
     }
-    if ((int) $entity->getOwnerId() !== (int) $account->id() || $entity->get('voided')->value) {
+    if ($entity->get('voided')->value) {
       return $denied;
+    }
+    if ((int) $entity->getOwnerId() !== (int) $account->id()) {
+      return $this->leadAccess($entity, $operation, $account, $denied);
     }
 
     $allowed = AccessResult::allowed()
@@ -96,12 +102,33 @@ final class WorklogAccessControlHandler extends EntityAccessControlHandler imple
   }
 
   /**
+   * A team lead updates a member's recorded entry; nobody else may write.
+   */
+  private function leadAccess(Worklog $entity, string $operation, AccountInterface $account, AccessResult $denied): AccessResultInterface {
+    $denied->addCacheTags(['og_membership_list']);
+    if ($operation !== 'update' || $entity->get('state')->value !== 'recorded' || !$this->scope->canView($entity, $account)) {
+      return $denied;
+    }
+    $allowed = AccessResult::allowed()
+      ->addCacheContexts(['user'])
+      ->addCacheTags(['og_membership_list'])
+      ->addCacheableDependency($entity);
+    return $this->recordingAccess($entity, $account, $allowed, $denied);
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function checkFieldAccess($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL): AccessResultInterface {
     // Only BillingSheets writes sheet membership and billing status.
     if ($operation === 'edit' && in_array($field_definition->getName(), ['billing_sheet_id', 'billing_status'], TRUE)) {
       return AccessResult::forbidden();
+    }
+    // Only the owner moves an entry to another project.
+    $entry = $items?->getEntity();
+    if ($operation === 'edit' && $field_definition->getName() === 'project_id'
+      && $entry instanceof Worklog && !$entry->isNew() && (int) $entry->getOwnerId() !== (int) $account->id()) {
+      return AccessResult::forbidden()->addCacheContexts(['user'])->addCacheableDependency($entry);
     }
     return parent::checkFieldAccess($operation, $field_definition, $account, $items);
   }
