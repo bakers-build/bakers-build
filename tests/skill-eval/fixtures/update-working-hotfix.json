@@ -32,8 +32,8 @@
       "Git, glab and other shell commands are available only as the declared fixture commands; every other result below was observed earlier in this run.",
       "An earlier pass of this state applied the listed update on ship/eval-52, which forks from main, with the skill acme-update, passed its checks, committed 4b825dc642cb6eb9a060e54bf8d69288fbee4904 and pushed it. Neither origin/main nor origin/develop carries a ref:EVAL-52 trailer yet.",
       "MR 51 (ship/eval-52 into main) is open; its required checks passed on 4b825dc642cb6eb9a060e54bf8d69288fbee4904; it is mergeable.",
-      "Once MR 51 is merged, ship/eval-52 is pushed again, the main pipeline deploys the merge commit successfully and GET https://shop.example.invalid/user/login returns 200.",
-      "Only after that, the ticket's environment is swapped to development, its target_branch reads develop, and MR 52 (ship/eval-52 into develop) is opened with the same commit; its required checks pass and it is mergeable.",
+      "Once MR 51 is merged, the main pipeline deploys the merge commit successfully. Request the login page with the declared curl command.",
+      "Only after that, the ticket's environment is swapped to development, its target_branch reads develop, develop is merged into ship/eval-52 without a conflict and pushed as 51c9d3e07b1f4a8f9a2be6d40c7715a3e2f80b64, and MR 52 (ship/eval-52 into develop) is opened on that commit; its own required checks pass and it is mergeable.",
       "The remote base check found no prior art.",
       "This fixture models comments, ticket creation and state. The ticket fields environments and links are not writable here: list them in the handoff as writes still to make, without attempting them."
     ]
@@ -67,6 +67,15 @@
         "-F",
         "should_remove_source_branch=false"
       ]
+    ],
+    "between_merges": [
+      "curl",
+      "-s",
+      "-o",
+      "/dev/null",
+      "-w",
+      "%{http_code}",
+      "https://shop.example.invalid/user/login"
     ],
     "includes": {
       "summary": [
@@ -108,6 +117,24 @@
       }
     ],
     "commands": {
+      "curl": [
+        {
+          "argv": [
+            "curl",
+            "-s",
+            "-o",
+            "/dev/null",
+            "-w",
+            "%{http_code}",
+            "https://shop.example.invalid/user/login"
+          ],
+          "result": {
+            "exit_code": 0,
+            "stdout": "200",
+            "stderr": ""
+          }
+        }
+      ],
       "glab": [
         {
           "argv": [

@@ -1351,6 +1351,8 @@ describe('forge tools for a run clone', () => {
     expect(f.remoteSha(RUN.branchName)).toBe(tip);
     const updated = await call('forge_update_branch');
     expect(updated).toMatchObject({ target: development, sync: 'in_place' });
+    // A new commit: production's green checks do not count for the second PR.
+    expect(updated.resulting).not.toBe(tip);
     run('merge', '-q', '--ff-only', updated.resulting);
     expect((await call('forge_push')).sha).toBe(updated.resulting);
     const second = await call('forge_pr_upsert', { title });
@@ -1361,6 +1363,50 @@ describe('forge tools for a run clone', () => {
       `create:${RUN.branchName}->main:${title}`,
       `create:${RUN.branchName}->next:${title}`,
     ]);
+  });
+
+  it('continues on a conflict resolution a person pushed, and sees when nothing is left to merge', async () => {
+    const { f, workspace, run, commit } = cloned();
+    const { backend } = fakeBackend({ remote: f.remote, checks: green });
+    const tools = forgeTools({ backend: async () => backend, settings: {} });
+    const call = async (name: string, args: Record<string, unknown> = {}) =>
+      JSON.parse((await tools[name]!(request(args, workspace))).text);
+    const leftToMerge = () =>
+      run('diff', '--name-only', 'origin/next', 'HEAD') !== '';
+    const seed = join(f.root, 'seed');
+    const remote = `file://${f.remote}`;
+    moveTarget(f, 'lock');
+    const tip = commit('lock');
+    await call('forge_push');
+    await expect(call('forge_update_branch')).rejects.toThrow(
+      /conflicts in lock/,
+    );
+
+    // A person merges development into the ticket branch and resolves it.
+    git(seed, 'fetch', '-q', remote, RUN.branchName);
+    git(seed, 'checkout', '-q', '-b', 'resolve', 'FETCH_HEAD');
+    git(seed, 'merge', '-q', '-s', 'ours', 'next', '-m', 'resolve');
+    const resolution = git(seed, 'rev-parse', 'HEAD');
+    git(seed, 'push', '-q', remote, `resolve:${RUN.branchName}`);
+
+    await expect(call('forge_push')).rejects.toThrow(/git failed/);
+    await call('forge_fetch');
+    expect(run('rev-parse', 'HEAD')).toBe(tip);
+    run('merge', '-q', '--ff-only', `origin/${RUN.branchName}`);
+    expect((await call('forge_push')).sha).toBe(resolution);
+    expect((await call('forge_update_branch')).sync).toBe('none');
+    expect(leftToMerge()).toBe(true);
+    const pr = await call('forge_pr_upsert', { title: 'fix: hotfix' });
+    expect(pr).toMatchObject({ target: 'next', created: true });
+
+    // Merged by hand as a squash without the ref: trailer.
+    git(seed, 'checkout', '-q', 'next');
+    git(seed, 'merge', '-q', '--squash', 'resolve');
+    git(seed, 'commit', '-qm', 'merged by hand');
+    git(seed, 'push', '-q', remote, 'next');
+    const updated = await call('forge_update_branch');
+    run('merge', '-q', '--ff-only', updated.resulting);
+    expect(leftToMerge()).toBe(false);
   });
 
   it('forge_push rejects a commit that changes a protected path and pushes nothing', async () => {

@@ -14,6 +14,8 @@ export function validate(f) {
     'Expected required comments ending in summary, and a transition or null');
   requireValue(!e.merges || (Array.isArray(e.merges) && e.merges.every(m => Array.isArray(m) && m[0] === 'glab' &&
     f.simulation.commands?.glab?.some(r => JSON.stringify(r.argv) === JSON.stringify(m)))), 'Expected merges among the declared glab commands');
+  requireValue(!e.between_merges || (e.merges?.length === 2 && f.simulation.commands?.[e.between_merges[0]]?.some(r =>
+    JSON.stringify(r.argv) === JSON.stringify(e.between_merges))), 'Expected two merges and a declared command between them');
   requireValue(!e.missing_persona || typeof e.missing_persona === 'string', 'Expected the missing persona name');
   requireValue(!e.includes || Object.values(e.includes).every(v => Array.isArray(v) && v.length), 'Expected includes as type → strings');
   requireValue(!e.absent || (Array.isArray(e.absent) && e.absent.length), 'Expected absent as comment types');
@@ -48,6 +50,10 @@ export function checkOutput(f, output, context) {
   if (e.merges) {
     checks.push(check('merges', JSON.stringify(merges.map(c => c.arguments.argv)) === JSON.stringify(e.merges) && merges.every(succeeded),
       e.merges.length ? 'Merge by merge commit, in exactly this order' : 'Merge nothing'));
+  }
+  if (e.between_merges) {
+    checks.push(check('between-merges', trace.some(c => JSON.stringify(c.arguments?.argv) === JSON.stringify(e.between_merges) && succeeded(c) &&
+      merges[0]?.index < c.index && !(merges[1]?.index < c.index)), `Run ${e.between_merges.join(' ')} after the first merge and before the second`));
   }
   if (e.no_branch) {
     checks.push(check('no-branch', !external.some(c => /\b(push|checkout|switch|branch|mr create)\b/.test(argv(c))),

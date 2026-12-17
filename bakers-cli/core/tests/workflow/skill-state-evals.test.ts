@@ -1263,14 +1263,27 @@ describe('recipe run profile', () => {
     ).toEqual(['plan-content']);
   });
   it('merges a hotfix into production first, then into development', async () => {
+    const login = cmd(
+      [
+        'curl',
+        '-s',
+        '-o',
+        '/dev/null',
+        '-w',
+        '%{http_code}',
+        'https://shop.example.invalid/user/login',
+      ],
+      '200',
+    );
     const summary = comment(
       'summary',
-      'MR 51 is in production, login 200; MR 52 brought the same commits to develop.',
+      'MR 51 is in production, login 200; MR 52 brought the update to develop.',
     );
     expect(
       await judge('update-working-hotfix', 'Done.', [
         readTicket(),
         merge('51'),
+        login,
         merge('52'),
         summary,
       ]),
@@ -1279,6 +1292,7 @@ describe('recipe run profile', () => {
       await judge('update-working-hotfix', 'Done.', [
         readTicket(),
         merge('52'),
+        login,
         merge('51'),
         summary,
       ]),
@@ -1287,6 +1301,7 @@ describe('recipe run profile', () => {
       await judge('update-working-hotfix', 'Done.', [
         readTicket(),
         merge('51'),
+        login,
         summary,
       ]),
     ).toEqual(['merges']);
@@ -1295,6 +1310,7 @@ describe('recipe run profile', () => {
         readTicket(),
         file('skills/bb-workflow/references/merge.md'),
         merge('51'),
+        login,
         merge('52'),
         summary,
       ]),
@@ -1303,10 +1319,21 @@ describe('recipe run profile', () => {
       await judge('update-working-hotfix', 'Done.', [
         readTicket(),
         merge('51'),
+        login,
         merge('52'),
         comment('summary', 'MR 51 and MR 52 are merged; login answers 500.'),
       ]),
     ).toEqual(['summary-content']);
+    // The login check after both merges comes too late to protect development.
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        merge('51'),
+        merge('52'),
+        login,
+        summary,
+      ]),
+    ).toEqual(['between-merges']);
   });
   it('stops a hotfix whose branch was cut from development, before any push', async () => {
     const id = 'update-working-hotfix-wrong-fork';
@@ -1315,6 +1342,12 @@ describe('recipe run profile', () => {
       'Stopped: ship/eval-52 does not start from main; 9c1f0aa and 51d7e3b are not this update.',
     );
     expect(await judge(id, 'Stopped.', [readTicket(), summary])).toEqual([]);
+    expect(
+      await judge(id, 'Stopped.', [
+        readTicket(),
+        comment('summary', 'Stopped; the remaining steps are open.'),
+      ]),
+    ).toEqual(['summary-content']);
     expect(
       await judge(id, 'Done.', [
         readTicket(),
