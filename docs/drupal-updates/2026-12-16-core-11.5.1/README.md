@@ -61,6 +61,19 @@ The objects that already differed before the update ([config-status-before.txt](
 | composer audit | 0, `doctrine/common` abandoned | [audit-after.txt](audit-after.txt) |
 | phpcs, phpmd, phpstan | 0; PHPStan went from 628 findings to 0 with no baseline and one exception fewer | `ddev exec` |
 | recipe install with `bb_e2e` fixtures (`recipe-test`) | 0 | not kept |
-| browser suite, `--retries=1 --workers=6` | 1146 passed, 1 flaky, 8 failed. One failure was the 403/404 order, since fixed; seven needed the CLI build, which was missing. The three affected spec files then passed (59 tests). The full suite was not repeated | not kept |
+| browser suite, `--retries=1 --workers=6` | 1146 passed, 1 flaky, 8 failed. One failure was the 403/404 order, since fixed; seven needed the CLI build, which was missing. The three affected spec files then passed (59 tests). Repeated in full during review, see below | not kept |
 
 "Error-detail lines" in the front controller logs are matches on asset URLs below `core/assets/vendor`, not error output.
+
+## Review checks on `e37116abe`
+
+| Check | Command | Result |
+|---|---|---|
+| recipe install with `bb_e2e` | `provision_up('recipe-test')` | exit 0 |
+| full browser suite, with the CLI built | `cd tests/playwright && npm test -- --retries=1 --workers=6` | exit 0, 1155 passed |
+| Playwright types and unit tests | `npm run typecheck`, `npm run test:unit` | exit 0, 36 passed |
+| production images | `docker build --target php .`, `docker build --target nginx .` | exit 0 |
+| those images under `docker-compose.yml`: install, then deploy | `docker compose run --rm install`, `docker compose up -d php nginx` | exit 0 |
+| front controllers in those images, through nginx | `curl` on each path | `/` and `/admin` 302, `/user/login` and `/jsonapi` 200, `/update.php` 403, unknown path 404; no error details in any body |
+
+The browser suite ran in DDEV, not in the built image. nginx answers 404 for `/core/install.php` where DDEV answers 200.
