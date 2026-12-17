@@ -34,7 +34,7 @@ final class BbFieldSourceTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'ui_patterns',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -54,8 +54,6 @@ final class BbFieldSourceTest extends KernelTestBase {
   public function testFieldValueFollowsTheReadersAccessAndVariesByIt(): void {
     $owner = $this->createUser([], 'owner');
     $other = $this->createUser([], 'other');
-    self::assertInstanceOf(UserInterface::class, $owner);
-    self::assertInstanceOf(UserInterface::class, $other);
 
     $this->setCurrentUser($owner);
     $source = $this->mailSource($owner);

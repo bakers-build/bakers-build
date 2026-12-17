@@ -7,7 +7,6 @@ namespace Drupal\Tests\bb_core\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Form\BbWorkspaceCreateForm;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -45,7 +44,6 @@ final class WorkspaceCreateFormButtonTest extends KernelTestBase {
     $this->config('system.theme')->set('default', 'bb_theme')->save();
     $this->setUpCurrentUser(['uid' => 1]);
     $account = $this->createUser([]);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
   }
 

@@ -110,7 +110,6 @@ final class ServiceAccountListingTest extends KernelTestBase {
     $this->team = $team;
 
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->lead = $lead;
     $leadRole = OgRole::load('bb_workspace-bb_workspace-lead');
     self::assertInstanceOf(OgRole::class, $leadRole);
@@ -159,7 +158,6 @@ final class ServiceAccountListingTest extends KernelTestBase {
     self::assertInstanceOf(BbTeamInterface::class, $foreignTeam);
     $foreignTeam->save();
     $foreignLead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $foreignLead);
     $foreignLeadRole = OgRole::load('bb_workspace-bb_workspace-lead');
     self::assertInstanceOf(OgRole::class, $foreignLeadRole);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])

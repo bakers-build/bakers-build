@@ -29,13 +29,13 @@
 
 ## Your schedule
 
-Under Account → **Schedule** you enter your usual hours per weekday; `0:00` means a day off. Your agent plans your time proposals with them (see [time evidence](/addons/track)), and an optional proposal-day cap limits what it proposes per day. Nothing is booked or enforced from these values; only you see the page.
+Under Account → **Schedule** you enter your usual hours per weekday; `0:00` means a day off. Your agent plans your time proposals with them (see [time evidence](/addons/track)), and an optional proposal-day cap limits what it proposes per day. Nothing is booked or enforced; only you see the page.
 
 ## Billing sheets
 
 Workspace leads group the recorded time of one billing account and period into a billing sheet, which they bill under Insights → **Billing sheets** or Project → Billing → **Billing sheets**.
 
-Billed entries show a **billed · reference** badge and are locked: no edit, no delete, read-only week cells. Voiding the sheet releases them.
+Billed entries show a **billed · reference** badge and are locked. Voiding the sheet releases them.
 
 Billing status, Open, Draft or Billed, follows the sheet; all time views filter by it ([details](/cli/billing-sheet-tools#billing-status)). Open hours: recorded or approved, unvoided entries on no sheet.
 
@@ -43,11 +43,11 @@ Billing status, Open, Draft or Billed, follows the sheet; all time views filter 
 
 | Who | Sees your entries | Edits them |
 |---|---|---|
-| You | All, including proposals | Proposed and recorded entries, while you retain recording permission |
-| A lead of your team | Recorded entries in that team's workspace | No |
+| You | All, including proposals | Proposed and recorded entries, while you may record |
+| A lead of your team | Recorded entries in that team's workspace | Unbilled recorded entries, not their project; you see changes |
 | Anyone else | No | No |
 
-Historical approved entries are read-only. Managing billing accounts gives no access to other people's hours.
+Historical approved entries are read-only. Managing billing accounts alone gives no access to other people's hours.
 
 **Done when:** your saved entries match your work.
 

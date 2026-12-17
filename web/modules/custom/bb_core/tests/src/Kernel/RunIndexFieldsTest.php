@@ -9,7 +9,6 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\search_api\Entity\Index;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Yaml\Yaml;
 
@@ -60,7 +59,6 @@ final class RunIndexFieldsTest extends KernelTestBase {
     $this->installShippedIndex('search_api.index.bb_runs');
 
     $account = $this->createUser(['administer bakers']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
   }
 

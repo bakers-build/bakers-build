@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\Tests\bb_core\Kernel\DanglingReferenceTrait;
+use Drupal\Core\Cache\Cache;
+use Drupal\Core\Render\Element;
 use Drupal\Core\Entity\EntityReferenceSelection\SelectionInterface;
 use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Form\FormState;
@@ -143,6 +145,7 @@ final class WorklogFormTest extends KernelTestBase {
       'bb_project',
       'bb_ticket',
       'bb_track_submission', 'bb_track_account', 'bb_track_worklog',
+      'bb_track_worklog_change',
     ] as $entity_type_id) {
       $this->installEntitySchema($entity_type_id);
     }
@@ -164,9 +167,6 @@ final class WorklogFormTest extends KernelTestBase {
       'timezone' => 'Europe/Berlin',
     ]);
     $peer = $this->createUser($permissions, 'employee-b');
-    self::assertInstanceOf(UserInterface::class, $world_owner);
-    self::assertInstanceOf(UserInterface::class, $employee);
-    self::assertInstanceOf(UserInterface::class, $peer);
     $this->worldOwner = $world_owner;
     $this->employee = $employee;
     $this->peer = $peer;
@@ -437,7 +437,6 @@ final class WorklogFormTest extends KernelTestBase {
     self::assertSame([(string) $resolved], $form['ticket_wrapper']['account']['#default_value']);
 
     $admin = $this->createUser(['administer bakers'], 'billing-admin-p');
-    assert($admin instanceof UserInterface);
     $this->actAs($admin);
     $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
       'title' => 'Billed apart',
@@ -714,6 +713,97 @@ final class WorklogFormTest extends KernelTestBase {
   }
 
   /**
+   * The owner reaches the edit route of their approved, read-only entry.
+   */
+  public function testOwnerReachesEditRouteOfApprovedEntry(): void {
+    $this->actAs($this->employee);
+    $entry = $this->createApproved();
+    $result = $this->container->get('access_manager')->checkNamedRoute(
+      'bb_track.worklog.edit',
+      [
+        'bb_track_worklog' => $entry->uuid(),
+      ],
+      $this->employee,
+      TRUE,
+    );
+    self::assertTrue($result->isAllowed());
+  }
+
+  /**
+   * A team lead moves a member's entry to another billing account.
+   */
+  public function testLeadSavesMemberEntryWithNewAccount(): void {
+    $entry = $this->leadOverPeerEntry();
+    $other = $this->container->get('bb_track.assignments')->saveAccount((int) $this->projectP->id(), ['name' => 'Non-billable']);
+    $state = $this->submitEdit($entry, [
+      'work_date' => '2026-10-06',
+      'duration' => '1:30',
+      'project' => [(string) $this->projectP->id()],
+      'ticket' => [],
+      'account' => [(string) $other->id()],
+      'description' => 'Review changes',
+    ]);
+    self::assertSame([], $state->getErrors());
+    $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache();
+    $saved = Worklog::load($entry->id());
+    self::assertEquals($other->id(), $saved->get('account_id')->target_id);
+    self::assertSame((int) $this->peer->id(), (int) $saved->getOwnerId());
+    self::assertCount(1, $this->container->get('bb_track.worklog_changes')->forWorklog($saved));
+  }
+
+  /**
+   * A lead edits a member's entry with the project fixed and no Delete.
+   */
+  public function testLeadSeesProjectDisabled(): void {
+    $entry = $this->leadOverPeerEntry();
+    $form = $this->container->get('form_builder')->getForm(WorklogForm::class, $entry);
+    self::assertTrue($form['project']['#disabled']);
+    self::assertFalse($form['description']['#disabled']);
+    self::assertArrayHasKey('submit', $form['actions']);
+    self::assertArrayNotHasKey('delete', $form);
+
+    $this->actAs($this->peer);
+    $form = $this->container->get('form_builder')->getForm(WorklogForm::class, $entry);
+    self::assertFalse($form['project']['#disabled']);
+  }
+
+  /**
+   * The author sees what someone else changed on the entry.
+   */
+  public function testAuthorSeesChangesByOthers(): void {
+    $entry = $this->leadOverPeerEntry();
+    $this->submitEdit($entry, [
+      'work_date' => '2026-10-06',
+      'duration' => '1:30',
+      'project' => [(string) $this->projectP->id()],
+      'ticket' => [],
+      'description' => 'Corrected by lead',
+    ]);
+    $this->actAs($this->peer);
+    $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache();
+    $form = $this->container->get('form_builder')->getForm(WorklogForm::class, Worklog::load($entry->id()));
+    self::assertSame('details', $form['changes']['#type']);
+    self::assertSame('Changes by others', (string) $form['changes']['#title']);
+    $texts = [];
+    foreach (Element::children($form['changes']) as $delta) {
+      $texts[] = (string) $form['changes'][$delta]['editor']['#props']['text'];
+      $texts[] = (string) $form['changes'][$delta]['change']['#props']['text'];
+    }
+    self::assertContains('Description: Review changes → Corrected by lead', $texts);
+    self::assertContains('employee-a', $texts);
+  }
+
+  /**
+   * Without changes by others there is no changes section.
+   */
+  public function testNoChangesSectionWithoutRows(): void {
+    $this->actAs($this->employee);
+    $entry = $this->createRecorded($this->employee);
+    $form = $this->container->get('form_builder')->getForm(WorklogForm::class, $entry);
+    self::assertArrayNotHasKey('changes', $form);
+  }
+
+  /**
    * Anonymous users cannot add time.
    */
   public function testAnonymousCannotAdd(): void {
@@ -945,7 +1035,6 @@ final class WorklogFormTest extends KernelTestBase {
       'view bb_ticket',
       'view bb_group',
     ], 'guest-lead');
-    self::assertInstanceOf(UserInterface::class, $guest);
     $this->addMembership($this->workspace, $guest, ['guest']);
     $this->addMembership($this->otherWorkspace, $guest, ['lead']);
     $this->actAs($guest);
@@ -1484,6 +1573,20 @@ final class WorklogFormTest extends KernelTestBase {
     ]);
     LegacyWorklogFixture::save($entry);
     self::assertInstanceOf(Worklog::class, $entry);
+    return $entry;
+  }
+
+  /**
+   * The peer's recorded entry on P, with the employee acting as its team lead.
+   */
+  private function leadOverPeerEntry(): Worklog {
+    $team = $this->projectP->get('teams')->entity;
+    $this->addMembership($team, $this->employee, ['lead']);
+    $this->addMembership($team, $this->peer);
+    Cache::invalidateTags(['og_membership_list']);
+    $entry = $this->createRecorded($this->peer);
+    $this->actAs($this->employee);
+    self::assertTrue($entry->access('update', $this->employee));
     return $entry;
   }
 

@@ -56,6 +56,15 @@ final class GroupTeamCreateFormTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    */
+  protected function setUpFilesystem(): void {
+    parent::setUpFilesystem();
+    // Before the container is built, so the private stream wrapper exists.
+    $this->setSetting('file_private_path', $this->siteDirectory . '/private');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   protected function setUp(): void {
     parent::setUp();
     foreach ([
@@ -71,7 +80,6 @@ final class GroupTeamCreateFormTest extends KernelTestBase {
     $this->container->get('router.builder')->rebuild();
     $this->createUser([], 'uid1-dummy');
     $account = $this->createUser(['administer bakers', 'create bb_group', 'create bb_team'], 'creator');
-    self::assertNotFalse($account);
     $this->setCurrentUser($account);
   }
 
@@ -203,7 +211,6 @@ final class GroupTeamCreateFormTest extends KernelTestBase {
     $workspace = $manager->getStorage('bb_workspace')->create(['name' => 'Workspace B', 'slug' => 'workspace-b']);
     $workspace->save();
     $account = $this->createUser([], 'foreign-lead');
-    self::assertNotFalse($account);
     $membership = $this->container->get('og.membership_manager')->createMembership($workspace, $account);
     $membership->addRole(OgRole::load('bb_workspace-bb_workspace-lead'));
     $membership->save();
@@ -225,7 +232,6 @@ final class GroupTeamCreateFormTest extends KernelTestBase {
    */
   public function testHiddenWorkspaceConstraintIsNotFilteredOut(): void {
     $account = $this->createUser(['create bb_group', 'create bb_team'], 'creator-without-membership');
-    self::assertNotFalse($account);
     $this->setCurrentUser($account);
     foreach (['bb_group', 'bb_team'] as $type) {
       $state = $this->postSubject($type, ['name' => [['value' => 'No membership']]]);

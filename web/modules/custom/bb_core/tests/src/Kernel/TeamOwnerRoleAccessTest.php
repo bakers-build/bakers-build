@@ -48,7 +48,7 @@ final class TeamOwnerRoleAccessTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'bb_core',
+    'link', 'text', 'filter', 'field', 'og', 'bb_core',
   ];
 
   /**
@@ -106,7 +106,6 @@ final class TeamOwnerRoleAccessTest extends KernelTestBase {
    */
   public function testOwnerUpdatesAndManagesMembers(): void {
     $owner = $this->createUser(['view bb_team']);
-    self::assertInstanceOf(UserInterface::class, $owner);
     $this->joinTeamAsOwner($this->team, $owner);
 
     self::assertTrue(
@@ -124,7 +123,6 @@ final class TeamOwnerRoleAccessTest extends KernelTestBase {
    */
   public function testPlainMemberCannotUpdateOrManageMembers(): void {
     $member = $this->createUser(['view bb_team']);
-    self::assertInstanceOf(UserInterface::class, $member);
     Og::createMembership($this->team, $member)
       ->setState(OgMembershipInterface::STATE_ACTIVE)
       ->save();
@@ -145,7 +143,6 @@ final class TeamOwnerRoleAccessTest extends KernelTestBase {
    */
   public function testForeignTeamOwnerDoesNotReachThisTeam(): void {
     $foreign_owner = $this->createUser(['view bb_team']);
-    self::assertInstanceOf(UserInterface::class, $foreign_owner);
     $this->joinTeamAsOwner($this->otherTeam, $foreign_owner);
 
     self::assertTrue(

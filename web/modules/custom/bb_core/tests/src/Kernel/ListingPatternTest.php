@@ -40,7 +40,7 @@ final class ListingPatternTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image', 'crop',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'views', 'better_exposed_filters',
+    'link', 'text', 'filter', 'field', 'og', 'views', 'better_exposed_filters',
     'ui_patterns', 'ui_patterns_views', 'ui_patterns_field', 'display_builder',
     'display_builder_views', 'display_builder_entity_view',
     'bb_core',

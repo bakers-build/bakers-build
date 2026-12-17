@@ -12,6 +12,7 @@ Qualification reads the installed recipes, chooses one that fits the request and
 | Brainstorm, plan and implement using the Superpowers method | `superpowers` |
 | Verify an existing result | `verify` |
 | Ship a batch to a target branch | `ship` |
+| Apply listed updates, or a hotfix to production first | `update` |
 
 The **type** selects the recipe's variant: for example, a bug needs a diagnosis rather than a feature specification. A recipe declares the types it supports.
 
@@ -27,7 +28,11 @@ A shipped recipe names original skills from an external plugin. Add the recipe's
 |---|---|---|---|---|
 | `bb-recipe-matt` | `mattpocock-skills` | `https://github.com/mattpocock/skills.git` | `v1.3.2` | `{ url: 'https://github.com/mattpocock/skills.git', ref: 'v1.3.2', plugins: ['mattpocock-skills'] }` |
 | `bb-recipe-superpowers` | `superpowers` | `https://github.com/obra/superpowers.git` | `v7.0.0` | `{ url: 'https://github.com/obra/superpowers.git', ref: 'v7.0.0', plugins: ['superpowers'] }` |
-| `bb-recipe-ship`, `bb-recipe-verify` | none | — | — | — |
+| `bb-recipe-ship`, `bb-recipe-update`, `bb-recipe-verify` | none | — | — | — |
+
+`bb-recipe-update` applies the updates with your own skill: name it in an *Update* hint under `## bb-phase-work` in `WORKFLOW.md`; without the hint the run stops in plan. An update is a `chore` and merges into the ticket's base branch. A hotfix is a `ship` ticket: create it with production as its only environment (with a `base_url`) and the production branch as its base branch, which a run cannot change. The project also needs an environment for the repository's default branch, where the hotfix merges back; it needs no `base_url`. Approving the plan authorizes both merges: the hotfix merges into production, checks the deploy, then merges the same branch into development. It runs in every runtime, isolated ones included, but the run must reach `<base_url>/user/login` of production: first add that host to `allow` with [runtime-docker](/addons/runtime-docker#allowlist-mode) in `allowlist` mode, or to `allowHosts` with [runtime-sbx](/addons/runtime-sbx). Otherwise the check fails after the production merge, and the hotfix stops there.
+
+A hotfix branch must start from production, or the run stops before its first push. The [herdr](/addons/herdr) and [Orca](/addons/orca) workspaces start a new branch from the ticket's base branch. [workspace-git](/addons/workspace-git#good-to-know) starts it at the root checkout's HEAD, so check out the production branch there before the first run. If a branch already started elsewhere, delete it and its worktree, then run the ticket again.
 
 ## Add your own recipe
 

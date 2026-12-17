@@ -11,7 +11,6 @@ use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\bb_track\Entity\Account;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\WorkAssignments;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -51,7 +50,6 @@ final class AccountTest extends WorkTimeTestBase {
     $this->container->get('current_user')->setAccount($this->peer);
     self::assertEquals([$this->accountId], array_values($storage->getQuery()->accessCheck(TRUE)->execute()));
     $outsider = $this->createUser(['view bb_project'], 'outsider');
-    assert($outsider instanceof UserInterface);
     $this->container->get('current_user')->setAccount($outsider);
     self::assertSame([], $storage->getQuery()->accessCheck(TRUE)->execute());
     $this->container->get('current_user')->setAccount(new AnonymousUserSession());
@@ -297,7 +295,6 @@ final class AccountTest extends WorkTimeTestBase {
     [$epic] = $this->epicAndChild();
     $account = $this->linkedAccount($epic, 'Kept');
     $admin = $this->createUser(['administer bakers'], 'billing-admin');
-    self::assertInstanceOf(UserInterface::class, $admin);
     self::assertFalse($account->access('delete', $admin));
     $this->expectExceptionMessage('Billing accounts must be archived instead of deleted.');
     $account->delete();

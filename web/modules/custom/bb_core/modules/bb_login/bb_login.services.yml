@@ -12,6 +12,7 @@ services:
       - '@plugin.manager.mail'
       - '@language_manager'
       - '@config.factory'
+      - '@Drupal\user\NotificationHandler'
   # The six-digit code that rides along with the login link, so a prefetched
   # link is a nuisance rather than a lockout.
   bb_login.login_code:

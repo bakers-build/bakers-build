@@ -80,7 +80,7 @@ final class BbTerm extends ContentEntityBase implements BbTermInterface, EntityO
   /**
    * {@inheritdoc}
    *
-   * @return array<string, \Drupal\Core\Field\BaseFieldDefinition>
+   * @return array<string, \Drupal\Core\Field\FieldDefinitionInterface>
    *   The base field definitions.
    */
   public static function baseFieldDefinitions(EntityTypeInterface $entity_type): array {

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -114,6 +113,9 @@ function fakeBackend(options: {
       calls.push(
         `merge:${pr.number}:${o.method}:${o.deleteSource}:${o.subject}\n${o.body}`,
       );
+      // A merged PR is no longer open.
+      const at = prs.findIndex((p) => p.number === pr.number);
+      if (at >= 0) prs.splice(at, 1);
     },
     isMerged: async () => true,
     jobLog: async (jobId, maxBytes, fork) => {
@@ -1215,7 +1217,7 @@ describe('forge tools for a run clone', () => {
   });
 
   /** The fixture's clone is the parent repository; the run works in its own clone of the ticket branch. */
-  function cloned() {
+  function cloned(target = 'next') {
     const f = gitFixture();
     // The parent is the operator's own repository: drop the fixture's planted
     // config there, so the marker proves only what the run's directory caused.
@@ -1235,7 +1237,7 @@ describe('forge tools for a run clone', () => {
       parent: f.clone,
       workspace,
       branch: RUN.branchName,
-      target: 'next',
+      target,
     });
     saveRunClone({ ...record, protectedPaths: ['.bakers'] });
     const run = (...args: string[]) =>
@@ -1313,6 +1315,122 @@ describe('forge tools for a run clone', () => {
     expect(markerRan(f)).toBe(false);
   });
 
+  it('brings one branch into production, then into development once the environment changes', async () => {
+    const { f, workspace, run, commit } = cloned();
+    const { backend, calls } = fakeBackend({ remote: f.remote, checks: green });
+    const tools = forgeTools({ backend: async () => backend, settings: {} });
+    // Development has work that production lacks.
+    const seed = join(f.root, 'seed');
+    git(seed, 'checkout', '-q', 'next');
+    const development = f.commit(seed, 'development-only');
+    git(seed, 'push', '-q', `file://${f.remote}`, 'next');
+    const tip = commit('hotfix.txt');
+    // base_branch is production throughout; only the environment moves the target.
+    const hotfix = { ...RUN, baseBranch: 'main', targetBranch: 'main' };
+    let targetBranch = 'main';
+    const call = async (name: string, args: Record<string, unknown> = {}) =>
+      JSON.parse(
+        (
+          await tools[name]!(
+            request(args, workspace, hotfix, async () => ({
+              ...hotfix,
+              targetBranch,
+            })),
+          )
+        ).text,
+      );
+    const title = 'fix: hotfix';
+
+    await call('forge_push');
+    expect((await call('forge_pr_upsert', { title })).target).toBe('main');
+    expect((await call('forge_merge')).source_deleted).toBe(true);
+    git(f.remote, 'update-ref', '-d', `refs/heads/${RUN.branchName}`);
+
+    targetBranch = 'next';
+    const updated = await call('forge_update_branch');
+    expect(updated).toMatchObject({ target: development, sync: 'in_place' });
+    // A new commit: production's green checks do not count for the second PR.
+    expect(updated.resulting).not.toBe(tip);
+    run('merge', '-q', '--ff-only', updated.resulting);
+    expect((await call('forge_push')).sha).toBe(updated.resulting);
+    const second = await call('forge_pr_upsert', { title });
+    expect(second).toMatchObject({ target: 'next', created: true });
+    expect((await call('forge_merge')).into).toBe('next');
+
+    expect(calls.filter((c) => c.startsWith('create:'))).toEqual([
+      `create:${RUN.branchName}->main:${title}`,
+      `create:${RUN.branchName}->next:${title}`,
+    ]);
+  });
+
+  it('continues on a conflict resolution a person pushed, protected changes included, and sees when nothing is left to merge', async () => {
+    // As in a hotfix: the clone's target is production, the ticket's is development.
+    const { f, workspace, run, commit } = cloned('main');
+    const { backend } = fakeBackend({ remote: f.remote, checks: green });
+    const tools = forgeTools({ backend: async () => backend, settings: {} });
+    const hotfix = { ...RUN, baseBranch: 'main', targetBranch: 'main' };
+    const call = async (name: string, args: Record<string, unknown> = {}) =>
+      JSON.parse(
+        (
+          await tools[name]!(
+            request(args, workspace, hotfix, async () => ({
+              ...hotfix,
+              targetBranch: 'next',
+            })),
+          )
+        ).text,
+      );
+    const leftToMerge = () =>
+      run('diff', '--name-only', 'origin/next', 'HEAD') !== '';
+    const seed = join(f.root, 'seed');
+    const remote = `file://${f.remote}`;
+    moveTarget(f, '.bakers/provision.sh');
+    moveTarget(f, 'lock');
+    const tip = commit('lock');
+
+    // The production merge deleted the branch: the conflict stop pushes it for the person.
+    await expect(call('forge_update_branch')).rejects.toThrow(
+      /conflicts in lock/,
+    );
+    expect(f.remoteSha(RUN.branchName)).toBeUndefined();
+    expect((await call('forge_push')).sha).toBe(tip);
+
+    // A person merges development into the ticket branch and resolves it.
+    git(seed, 'fetch', '-q', remote, RUN.branchName);
+    git(seed, 'checkout', '-q', '-b', 'resolve', 'FETCH_HEAD');
+    git(seed, 'merge', '-q', '-X', 'ours', 'next', '-m', 'resolve');
+    const resolution = git(seed, 'rev-parse', 'HEAD');
+    git(seed, 'push', '-q', remote, `resolve:${RUN.branchName}`);
+
+    // The rerun gets a fresh clone, whose target is production again.
+    saveRunClone({
+      ...createRunClone({
+        parent: f.clone,
+        workspace,
+        branch: RUN.branchName,
+        target: 'main',
+      }),
+      protectedPaths: ['.bakers'],
+    });
+    await call('forge_fetch', { branches: 'next' });
+    expect(run('rev-parse', 'HEAD')).toBe(tip);
+    run('merge', '-q', '--ff-only', `origin/${RUN.branchName}`);
+    expect((await call('forge_update_branch')).sync).toBe('none');
+    expect(leftToMerge()).toBe(true);
+    expect((await call('forge_push')).sha).toBe(resolution);
+    const pr = await call('forge_pr_upsert', { title: 'fix: hotfix' });
+    expect(pr).toMatchObject({ target: 'next', created: true });
+
+    // Merged by hand as a squash without the ref: trailer.
+    git(seed, 'checkout', '-q', 'next');
+    git(seed, 'merge', '-q', '--squash', 'resolve');
+    git(seed, 'commit', '-qm', 'merged by hand');
+    git(seed, 'push', '-q', remote, 'next');
+    const updated = await call('forge_update_branch');
+    run('merge', '-q', '--ff-only', updated.resulting);
+    expect(leftToMerge()).toBe(false);
+  });
+
   it('forge_push rejects a commit that changes a protected path and pushes nothing', async () => {
     const { f, workspace, record, commit, tools } = cloned();
     commit('.bakers/provision.sh');
@@ -1325,15 +1443,19 @@ describe('forge tools for a run clone', () => {
     expect(f.remoteSha(RUN.branchName)).toBeUndefined();
   });
 
-  /** A new commit on the remote's `next`, as another merged ticket would add it. */
-  function moveTarget(f: ReturnType<typeof gitFixture>, path = 'moved') {
+  /** A new commit on the remote's target, as another merged ticket would add it. */
+  function moveTarget(
+    f: ReturnType<typeof gitFixture>,
+    path = 'moved',
+    target = 'next',
+  ) {
     const seed = join(f.root, 'seed');
-    git(seed, 'checkout', '-q', 'next');
+    git(seed, 'checkout', '-q', target);
     mkdirSync(join(seed, path, '..'), { recursive: true });
     writeFileSync(join(seed, path), `${path}\n`);
     git(seed, 'add', path);
     git(seed, 'commit', '-qm', path);
-    git(seed, 'push', '-q', `file://${f.remote}`, 'next');
+    git(seed, 'push', '-q', `file://${f.remote}`, target);
     return git(seed, 'rev-parse', 'HEAD');
   }
 
@@ -1535,20 +1657,114 @@ describe('forge tools for a run clone', () => {
     expect(f.remoteSha('next')).toBe(git(f.clone, 'rev-parse', 'origin/next'));
   });
 
-  it('forge_update_branch refuses a conflict, naming the paths, sends it to the developers and changes nothing', async () => {
+  /** The run merges `ref`, resolves `clash.txt` and commits, as the conflict message says. */
+  const resolveInRun = (
+    run: (...args: string[]) => string,
+    workspace: string,
+    ref: string,
+  ) => {
+    expect(() => run(...ident, 'merge', '-q', ref)).toThrow();
+    writeFileSync(join(workspace, 'clash.txt'), 'resolved');
+    run('add', 'clash.txt');
+    run(...ident, 'commit', '-qm', 'merge the target');
+    return run('rev-parse', 'HEAD');
+  };
+
+  it('forge_update_branch refuses an ordinary conflict, changes nothing and tells the run to resolve it', async () => {
     const { f, workspace, run, commit, tools } = cloned();
     moveTarget(f, 'clash.txt');
     const tip = commit('clash.txt');
 
-    const refusal = await update(tools, workspace).catch((e: Error) => e);
-    expect(String(refusal)).toMatch(
-      /conflicts in clash\.txt; nothing changed\. The run cannot resolve this: stop and report it to the developers\. A developer with write access merges origin\/next into 'feat\/bb-7-work' outside the run/,
+    const refusal = String(await update(tools, workspace).catch((e) => e));
+    expect(refusal).toMatch(
+      /conflicts in clash\.txt; nothing changed\. .*git merge origin\/next, resolve only these paths.*commit.*forge_push/,
     );
+    expect(refusal).not.toContain('A developer with write access');
 
     expect(git(f.clone, 'rev-parse', RUN.branchName)).toBe(tip);
     expect(run('rev-parse', 'HEAD')).toBe(tip);
     expect(run('status', '--porcelain')).toBe('');
     expect(loadRunClone(workspace)?.expected).toBe(tip);
+  });
+
+  it.each([
+    '.bakers/provision.sh',
+    '.bakers/naïve "x".sh',
+  ])('forge_update_branch sends a conflict in the protected path %s to the developers and changes nothing', async (path) => {
+    const { f, workspace, run, commit, tools } = cloned();
+    // Both sides add the path; the branch side came from a maintainer.
+    const tip = commit(path);
+    commit('clash.txt');
+    git(f.clone, 'fetch', '-q', loadRunClone(workspace)!.gitDir, tip);
+    git(f.clone, 'update-ref', `refs/heads/${RUN.branchName}`, tip);
+    saveRunClone({ ...loadRunClone(workspace)!, expected: tip });
+    moveTarget(f, path);
+    moveTarget(f, 'clash.txt');
+    const head = run('rev-parse', 'HEAD');
+
+    const refusal = String(await update(tools, workspace).catch((e) => e));
+    expect(refusal).toContain('clash.txt');
+    expect(refusal).toContain(
+      `The run cannot resolve the protected ${path}: stop and report it to the developers. A developer with write access merges origin/next into '${RUN.branchName}' outside the run`,
+    );
+    expect(refusal).not.toContain('resolve only these paths');
+
+    expect(git(f.clone, 'rev-parse', RUN.branchName)).toBe(head);
+    expect(run('rev-parse', 'HEAD')).toBe(head);
+  });
+
+  it.each([
+    'next',
+    'main',
+  ])("forge_push takes the run's own merge of %s with its protected change after a conflict", async (target) => {
+    const { f, workspace, run, commit, tools } = cloned();
+    // `main` is not the base branch the clone recorded.
+    moveTarget(f, '.bakers/provision.sh', target);
+    moveTarget(f, 'clash.txt', target);
+    commit('clash.txt');
+    const current = async () => ({ ...RUN, targetBranch: target });
+    await expect(update(tools, workspace, current)).rejects.toThrow(
+      `git merge origin/${target}`,
+    );
+    const tip = resolveInRun(run, workspace, `origin/${target}`);
+
+    const pushed = JSON.parse(
+      (await tools.forge_push!(request({}, workspace))).text,
+    );
+
+    expect(pushed.sha).toBe(tip);
+    expect(f.remoteSha(RUN.branchName)).toBe(tip);
+    expect(git(f.clone, 'show', `${tip}:.bakers/provision.sh`)).toBe(
+      '.bakers/provision.sh',
+    );
+  });
+
+  it('a sandbox run resolves an ordinary conflict in its own work tree and pushes the protected target change', async () => {
+    const { f, workspace, record, tools } = cloned();
+    saveRunClone({
+      ...record,
+      protectedPaths: ['.bakers'],
+      hostWorkspace: false,
+    });
+    const vm = join(f.root, 'vm');
+    mkdirSync(vm);
+    writeFileSync(join(vm, '.git'), `gitdir: ${record.gitDir}\n`);
+    const inside = (...args: string[]) => git(vm, ...args);
+    inside('reset', '-q', '--hard');
+    writeFileSync(join(vm, 'clash.txt'), 'run work');
+    inside('add', '-A');
+    inside(...ident, 'commit', '-qm', 'clash');
+    moveTarget(f, '.bakers/provision.sh');
+    const target = moveTarget(f, 'clash.txt');
+
+    await expect(update(tools, workspace)).rejects.toThrow(
+      'run git merge origin/next',
+    );
+    expect(inside('rev-parse', 'origin/next')).toBe(target);
+    const tip = resolveInRun(inside, vm, 'origin/next');
+
+    await tools.forge_push!(request({}, workspace));
+    expect(f.remoteSha(RUN.branchName)).toBe(tip);
   });
 
   it.each([

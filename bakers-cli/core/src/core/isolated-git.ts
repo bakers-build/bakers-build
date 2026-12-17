@@ -65,13 +65,24 @@ function normalizeProtectedPaths(paths: readonly string[]): string[] {
   ];
 }
 
-/** Protected paths `to` changes against `from`, NUL-separated; empty when none. */
+/** Those of `paths` that are, or lie below, a protected path of the run. */
+export function protectedAmong(
+  record: RunClone,
+  paths: readonly string[],
+): string[] {
+  const roots = normalizeProtectedPaths(record.protectedPaths ?? []);
+  return paths.filter((path) =>
+    roots.some((root) => path === root || path.startsWith(`${root}/`)),
+  );
+}
+
+/** Protected paths whose content, mode or presence differs between two commits. */
 function protectedDiff(
   run: (...args: string[]) => string,
   record: RunClone,
   from: string,
   to: string,
-): string {
+): string[] {
   return run(
     'diff-tree',
     '-r',
@@ -84,7 +95,9 @@ function protectedDiff(
     ...normalizeProtectedPaths(record.protectedPaths ?? []).map(
       (path) => `:(literal)${path}`,
     ),
-  );
+  )
+    .split('\0')
+    .filter(Boolean);
 }
 
 /** Protected paths `to` changes against `from`, both commits of the parent. */
@@ -99,9 +112,138 @@ export function changedProtectedPaths(
     record,
     from,
     to,
-  )
-    .split('\0')
-    .filter(Boolean);
+  );
+}
+
+/**
+ * The newest commit on the main line of the host's `origin/<target>` that
+ * `commit` newly brings in; `undefined` when it brings none. Only that one: a
+ * branch the target merged, or an older target commit, may hold an older
+ * protected version the run must not restore.
+ */
+function mergedTarget(
+  record: RunClone,
+  scratch: string,
+  commit: string,
+): string | undefined {
+  const origin = record.target && parentOrigin(record, record.target);
+  // The host's remote-tracking ref only: never the run's, never a local branch.
+  if (!origin || !origin.ref.startsWith('refs/remotes/')) return undefined;
+  // Full listings, no `^` exclusion: that walk trusts commit dates, which a run can forge.
+  const history = (...args: string[]) =>
+    git(scratch, 'rev-list', ...args).split('\n');
+  try {
+    const contained = new Set(history(commit));
+    const merged = history('--first-parent', origin.tip).find((sha) =>
+      contained.has(sha),
+    );
+    return merged && !history(record.expected).includes(merged)
+      ? merged
+      : undefined;
+  } catch {
+    // Unreadable history: the old tip alone counts.
+    return undefined;
+  }
+}
+
+/**
+ * Git's own merge of two commits: its tree, and the paths it could not merge,
+ * which that tree holds with conflict markers.
+ */
+function mergeTrees(scratch: string, ours: string, theirs: string) {
+  let out: string;
+  try {
+    out = git(
+      scratch,
+      'merge-tree',
+      '--write-tree',
+      '--name-only',
+      '--no-messages',
+      '--allow-unrelated-histories',
+      '-z',
+      ours,
+      theirs,
+    );
+  } catch (err) {
+    const { status, stdout } = err as { status?: number; stdout?: string };
+    if (status !== 1) throw err; // 1 reports conflicts.
+    out = String(stdout);
+  }
+  const [tree = '', ...conflicts] = out.split('\0').filter(Boolean);
+  return { tree, conflicts };
+}
+
+/**
+ * Those of `changed`, protected paths `commit` changes against the old tip, that
+ * merging `target` does not explain. Each path is judged by whether the ticket
+ * branch changed it since the merge base, because Git's rename guesses move files
+ * to other names: if not, only the target's version counts, unless the path
+ * conflicts; if so, only Git's clean merge of a path the target still has, which
+ * must be the target's version where the old tip has no such path. Several merge
+ * bases count as their merge, like in Git; a path that conflicts there counts as
+ * changed.
+ */
+function unexplainedByMerge(
+  record: RunClone,
+  scratch: string,
+  commit: string,
+  target: string,
+  changed: string[],
+): string[] {
+  const diff = (from: string, to: string) =>
+    protectedDiff((...args) => git(scratch, ...args), record, from, to);
+  let bases: string[];
+  try {
+    bases = git(scratch, 'merge-base', '--all', record.expected, target).split(
+      '\n',
+    );
+  } catch {
+    // No common history, so nothing to merge: the old tip alone counts.
+    return changed;
+  }
+  const baseConflicts: string[] = [];
+  const base = bases.reduce((ours, theirs) => {
+    const { tree, conflicts } = mergeTrees(scratch, ours, theirs);
+    baseConflicts.push(...conflicts);
+    return git(
+      scratch,
+      '-c',
+      'user.name=bakers',
+      '-c',
+      'user.email=bakers@localhost',
+      'commit-tree',
+      tree,
+      '-p',
+      ours,
+      '-p',
+      theirs,
+      '-m',
+      'merge base',
+    );
+  });
+  const changedByTicket = new Set([
+    ...diff(base, record.expected),
+    ...baseConflicts,
+  ]);
+  const pathsIn = (tree: string) =>
+    new Set(
+      git(scratch, 'ls-tree', '-r', '-z', '--name-only', tree).split('\0'),
+    );
+  const inTarget = pathsIn(target);
+  const inTip = pathsIn(record.expected);
+  const offTarget = new Set(diff(target, commit));
+  const merge = mergeTrees(scratch, record.expected, target);
+  const offMerge = new Set(diff(merge.tree, commit));
+  const conflict = protectedAmong(record, merge.conflicts).length > 0;
+  return changed.filter((path) =>
+    changedByTicket.has(path)
+      ? conflict ||
+        !inTarget.has(path) ||
+        offMerge.has(path) ||
+        // New here: a rename may have carried a ticket edit to it.
+        (!inTip.has(path) && offTarget.has(path))
+      : offTarget.has(path) || merge.conflicts.includes(path),
+  );
 }
 
 function rejectGitlinks(entries: string): void {
@@ -362,17 +504,20 @@ export function transferIsolatedCommit(
       throw new Error('isolated Git: transfer requires a commit');
     rejectGitlinks(git(scratch, 'ls-tree', '-r', '-z', commit));
     git(scratch, 'merge-base', '--is-ancestor', record.expected, commit);
-    // Against the tip the run started from, so a merge of the target passes.
-    if (
-      protectedDiff(
-        (...args) => git(scratch, ...args),
-        record,
-        record.expected,
-        commit,
-      )
-    )
+    // A protected path must match the tip the run started from, or come from the
+    // merge of the target: the target's version alone may undo a newer one.
+    let changed = protectedDiff(
+      (...args) => git(scratch, ...args),
+      record,
+      record.expected,
+      commit,
+    );
+    const target = changed.length > 0 && mergedTarget(record, scratch, commit);
+    if (target)
+      changed = unexplainedByMerge(record, scratch, commit, target, changed);
+    if (changed.length > 0)
       throw new Error(
-        `isolated Git: commit ${commit} changes a protected path`,
+        `isolated Git: commit ${commit} changes a protected path: ${changed.join(', ')}`,
       );
     // Only scratch's clean config is read; the run's hooks/config never reach host Git.
     parent(

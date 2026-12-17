@@ -91,7 +91,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testFinishSwapsTheSharedCanvasOntoTheOverview(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
 
     $request = $this->container->get('request_stack')->getCurrentRequest();
@@ -126,7 +125,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testStepTwoNextSavesAboutWithoutCompleting(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $north = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->create([
       'name' => 'North',
       'slug' => 'north',
@@ -219,7 +217,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testSetupIsTheLastPage(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
 
     $form_state = new FormState();
@@ -247,7 +244,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testSavedProjectStepResumesAtSetup(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
     $this->userData()->set('bb_core', (int) $account->id(), 'onboarding_step', 4);
 
@@ -261,7 +257,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testReloadUsesSavedStep(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
     $this->userData()->set('bb_core', (int) $account->id(), 'onboarding_step', 3);
 
@@ -275,7 +270,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testInvalidSavedProgressStartsAtIdentity(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
     $this->userData()->set('bb_core', (int) $account->id(), 'onboarding_step', 99);
 
@@ -288,7 +282,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testCompletedAccountReopensAtSetup(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $account->set('field_onboarding_completed', TRUE)->save();
     $this->container->get('current_user')->setAccount($account);
     $this->userData()->set('bb_core', (int) $account->id(), 'onboarding_step', 1);
@@ -304,7 +297,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testSetUpLaterMarksCompleteAndGoesHome(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
     $this->userData()->set('bb_core', (int) $account->id(), 'onboarding_step', 3);
 
@@ -330,7 +322,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testHtmxFinishCreateRedirectsToWorkspaceCreate(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
     $request = $this->container->get('request_stack')->getCurrentRequest();
     self::assertInstanceOf(Request::class, $request);
@@ -355,7 +346,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testFinishCreateWithOfferGoesHome(): void {
     $account = $this->createUser([], 'invitee', FALSE, ['mail' => 'invitee@example.com']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
     $this->invite($account, $this->workspace('bakers'));
 
@@ -379,7 +369,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testTerminalActionIgnoresDestinationQuery(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
     $request = $this->container->get('request_stack')->getCurrentRequest();
     self::assertInstanceOf(Request::class, $request);
@@ -402,7 +391,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testLateFinishDoesNotClearCompletion(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $account->set('field_onboarding_completed', TRUE)->save();
     $this->container->get('current_user')->setAccount($account);
 
@@ -420,7 +408,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testCompletionFieldEditAccessIsForbidden(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $items = $account->get('field_onboarding_completed');
     self::assertFalse($items->access('edit', $account));
   }
@@ -430,7 +417,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testFinishActionsDependOnInvitationOffers(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
     $form_state = new FormState();
     $form_state->set('bb_onboarding_step', 3);
@@ -445,7 +431,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   public function testSetupLinksEachAudienceToItsGuides(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
 
     $form_state = new FormState();
@@ -488,7 +473,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
       'mail' => 'evil@example.com',
       'name' => 'rm -rf /',
     ]);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get(Profiles::class)->forAccount((int) $account->id(), (int) $this->createWorkspaceFor($account)->id())->setPosition('$(reboot)')->save();
     $this->container->get('current_user')->setAccount($account);
     $form_state = new FormState();
@@ -505,7 +489,6 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    */
   private function submitAboutWithoutWorkspace(): UserInterface {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
     $form_state = new FormState();
     $form_state->set('bb_onboarding_step', 2);
@@ -562,7 +545,8 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
       self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
       return $workspace;
     }
-    $owner = user_load_by_name('world-owner');
+    $owners = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'world-owner']);
+    $owner = reset($owners);
     self::assertInstanceOf(UserInterface::class, $owner);
     $workspace = $storage->create([
       'name' => $slug,
@@ -578,7 +562,8 @@ final class OnboardingWizardRouteTest extends KernelTestBase {
    * Stores an invitation addressed to the account.
    */
   private function invite(UserInterface $account, BbWorkspaceInterface $workspace): BbInvite {
-    $owner = user_load_by_name('world-owner');
+    $owners = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'world-owner']);
+    $owner = reset($owners);
     self::assertInstanceOf(UserInterface::class, $owner);
     $invite = BbInvite::create([
       'email' => $account->getEmail(),

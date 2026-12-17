@@ -6,7 +6,6 @@ namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\Core\Entity\EntityStorageException;
 use Drupal\bb_track\Entity\BillingSheet;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -80,7 +79,6 @@ final class BillingSheetTest extends WorkTimeTestBase {
     self::assertFalse($sheet->access('view', $this->peer), 'A contributor is refused.');
     self::assertFalse($sheet->access('update', $this->peer));
     $member = $this->createUser([], 'plain-member');
-    assert($member instanceof UserInterface);
     $this->addMembership($this->fixtureWorkspace(), $member, ['member']);
     self::assertFalse($sheet->access('view', $member), 'A member is refused.');
 
@@ -88,7 +86,6 @@ final class BillingSheetTest extends WorkTimeTestBase {
       ->create(['name' => 'South', 'slug' => 'south']);
     $south->save();
     $lead = $this->createUser([], 'south-lead');
-    assert($lead instanceof UserInterface);
     $this->addMembership($south, $lead, ['lead']);
     self::assertFalse($sheet->access('view', $lead), 'A lead elsewhere is refused.');
     self::assertFalse($sheet->access('update', $lead));

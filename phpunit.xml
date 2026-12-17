@@ -36,7 +36,7 @@
          per-invocation limit, not a machine-wide budget; historical timings
          above do not predict this configuration's runtime or peak memory. -->
     <env name="SIMPLETEST_DB" value="sqlite://localhost/:memory:"/>
-    <env name="SYMFONY_DEPRECATIONS_HELPER" value="weak"/>
+    <env name="SYMFONY_DEPRECATIONS_HELPER" value="ignoreFile=core/.deprecation-ignore.txt"/>
   </php>
   <testsuites>
     <testsuite name="custom">

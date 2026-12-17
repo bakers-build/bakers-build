@@ -9,6 +9,7 @@ use Drupal\bb_core\Access\BbGroupScopedAccount;
 use Drupal\bb_core\Entity\BbGroupInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Tests\bb_api_key\Traits\RealOAuthTokenTrait;
 use Drupal\user\UserInterface;
@@ -319,7 +320,7 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
     $issued = $this->container->get(ServiceAccountManager::class)
       ->create($workspace, $team, $name, 'contributor', 'member', $expiry, $this->leads['a'], '', $provisioner);
     $this->container->get('current_user')->setAccount($current);
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     $token = $this->mintRealAccessToken((string) $issued['consumer']->get('client_id')->value, $issued['secret']);
     return [$issued['user'], $token];
   }

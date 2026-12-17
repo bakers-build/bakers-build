@@ -95,6 +95,18 @@ final class BbWorkspaceRouteSubscriber extends RouteSubscriberBase {
   ];
 
   /**
+   * The checks that run first, in their route's order.
+   *
+   * @var array<string, true>
+   */
+  private const CHECKS_BEFORE_OTHERS = [
+    '_entity_access' => TRUE,
+    '_custom_access' => TRUE,
+    '_bb_run_parentage_match' => TRUE,
+    '_bb_workspace_match' => TRUE,
+  ];
+
+  /**
    * {@inheritdoc}
    */
   protected function alterRoutes(RouteCollection $collection): void {
@@ -125,6 +137,12 @@ final class BbWorkspaceRouteSubscriber extends RouteSubscriberBase {
       $route->setOption('parameters', $parameters);
       $route->setRequirement('bb_workspace', self::SLUG_PATTERN);
       $route->setRequirement('_bb_workspace_match', 'TRUE');
+      // Core stops at the first check that does not allow. Entity and custom
+      // access forbid an outsider, a 403; the other checks are neutral about
+      // one, so they must not hide the 404 of the match.
+      $requirements = $route->getRequirements();
+      $first = array_intersect_key($requirements, self::CHECKS_BEFORE_OTHERS);
+      $route->setRequirements($first + $requirements);
     }
   }
 

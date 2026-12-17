@@ -13,7 +13,7 @@ use Drupal\bb_track\Entity\Worklog;
  */
 final class Proposals {
 
-  use WorkTimePersistence;
+  use WorkTimePersistenceTrait;
 
   /**
    * Constructs the application service.

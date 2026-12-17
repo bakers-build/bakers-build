@@ -176,7 +176,6 @@ final class BbEnvironmentTest extends KernelTestBase {
     $this->assertTrue($handler->createAccess('bb_environment', $privileged));
 
     $unprivileged = $this->createUser(['view bb_environment']);
-    $this->assertNotFalse($unprivileged);
     $this->assertFalse($handler->createAccess('bb_environment', $unprivileged));
 
     $definition = \Drupal::entityTypeManager()->getDefinition('bb_environment');

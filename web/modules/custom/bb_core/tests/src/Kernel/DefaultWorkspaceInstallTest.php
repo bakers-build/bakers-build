@@ -38,7 +38,7 @@ final class DefaultWorkspaceInstallTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'link', 'text', 'serialization', 'consumers',
+    'field', 'og', 'link', 'text', 'filter', 'serialization', 'consumers',
     'simple_oauth', 'bb_core',
   ];
 

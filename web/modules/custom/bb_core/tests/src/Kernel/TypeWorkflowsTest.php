@@ -25,7 +25,7 @@ final class TypeWorkflowsTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'field', 'og',
-    'bb_core', 'state_machine', 'entity', 'user', 'options', 'text', 'link',
+    'bb_core', 'state_machine', 'entity', 'user', 'options', 'text', 'filter', 'link',
     'facets',
   ];
 

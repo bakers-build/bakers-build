@@ -36,7 +36,7 @@ final class WorkspaceResolverTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**

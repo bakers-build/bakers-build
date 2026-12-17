@@ -221,7 +221,6 @@ final class ProjectBillingProfileTest extends WorkTimeTestBase {
       'edit bb_project',
       'view bb_group',
     ], 'creator');
-    assert($creator instanceof UserInterface);
     $this->addMembership($this->fixtureWorkspace(), $creator, ['lead']);
     return $creator;
   }

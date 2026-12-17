@@ -39,7 +39,7 @@ final class BbCurrentUserPersonPropsSourceTest extends KernelTestBase {
    * @var array<string>
    */
   protected static $modules = [
-    'system', 'user', 'field', 'file', 'image', 'options', 'text', 'link',
+    'system', 'user', 'field', 'file', 'image', 'options', 'text', 'filter', 'link',
     'markdown_easy', 'state_machine', 'og', 'ui_patterns', 'bb_core',
   ];
 
@@ -58,7 +58,6 @@ final class BbCurrentUserPersonPropsSourceTest extends KernelTestBase {
    */
   public function testSignedInAccountProps(): void {
     $account = $this->createUser([], 'Ada Lovelace');
-    self::assertNotFalse($account, 'The test account was created.');
     $this->setCurrentUserId((int) $account->id());
 
     self::assertSame('Ada Lovelace', $this->propValue('display_name'));
@@ -73,7 +72,6 @@ final class BbCurrentUserPersonPropsSourceTest extends KernelTestBase {
    */
   public function testProfileLinkCarriesWorkspaceOrigin(): void {
     $account = $this->createUser([], 'member');
-    self::assertNotFalse($account);
     $this->setCurrentUserId((int) $account->id());
     $workspace = BbWorkspace::create(['name' => 'Origin', 'slug' => 'origin']);
     $request = Request::create('/origin/tickets');

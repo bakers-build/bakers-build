@@ -134,6 +134,10 @@ class DeclaredCommandTests(unittest.TestCase):
         self.assertEqual(sim.call('glab', {'argv': ['glab', 'mr', 'view', '30']})['stdout'], 'open')
         sim.call('glab', {'argv': ['glab', 'mr', 'merge', '30']})
         self.assertEqual(sim.call('glab', {'argv': ['glab', 'mr', 'view', '30']})['stdout'], 'merged')
+        probe = ['curl', '-s', 'https://shop.example.invalid/user/login']
+        sim = server.Simulation({'simulation': {'commands': {'curl': [{'argv': probe, 'result': {'exit_code': 0, 'stdout': '200', 'stderr': ''}}]}}})
+        self.assertEqual(sim.call('curl', {'argv': probe})['stdout'], '200')
+        self.assertEqual(sim.call('curl', {'argv': ['curl', 'https://example.org']})['exit_code'], 2)
         ordinary = server.Simulation({'simulation': {}})
         self.assertEqual({t['name'] for t in ordinary.tools}, {'bakers', 'read_file', 'write_file'})
         self.assertEqual(ordinary.call('git', {'argv': argv})['exit_code'], 2)

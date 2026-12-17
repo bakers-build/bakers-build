@@ -30,7 +30,7 @@ final class CompositeStatisticsResourceTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine', 'field', 'og',
-    'serialization', 'file', 'image', 'jsonapi', 'jsonapi_resources', 'link', 'text',
+    'serialization', 'file', 'image', 'jsonapi', 'jsonapi_resources', 'link', 'text', 'filter',
     'bb_core',
   ];
 

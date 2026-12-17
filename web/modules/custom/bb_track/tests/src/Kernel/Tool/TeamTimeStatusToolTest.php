@@ -6,7 +6,6 @@ namespace Drupal\Tests\bb_track\Kernel\Tool;
 
 use Drupal\Tests\bb_track\Kernel\TeamWorldTrait;
 use Drupal\bb_track\Entity\Submission;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -79,7 +78,6 @@ final class TeamTimeStatusToolTest extends TimeToolTestBase {
     // Proposed time never counts as recorded, so L keeps no recorded date.
     $this->teamEntry('L', 'P1', ['work_date' => '2026-12-07', 'duration_seconds' => 600, 'state' => 'proposed']);
     $blocked = $this->createUser([], 'blocked-account');
-    self::assertInstanceOf(UserInterface::class, $blocked);
     $this->addMembership($w['T1'], $blocked);
     $blocked->block()->save();
 

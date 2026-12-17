@@ -79,7 +79,7 @@ runtime: { read_only: ['.ddev', '.github'] },
 
 Paths are relative to the worktree, and `.bakers` is always protected in addition. A listed path
 must exist; otherwise dispatch fails. Symlinks and hardlinked files inside a protected tree also
-fail dispatch. There is no machine-level key, no addon default and no runtime-entry option.
+fail dispatch. No machine-level key, addon default or runtime-entry option exists.
 bakers.build mounts these paths read-only in the run's container.
 
 Every project hook and every `hooks.provision_up` or `hooks.provision_exec` command must begin with
@@ -87,9 +87,11 @@ a script in a protected path; otherwise the config fails to load. See
 [the entry-point rule](/provision/add-lifecycle-hooks#protect-host-executed-files). The run installs dependencies
 and builds in its own container, not on the host.
 
-A change to a protected path is made by a maintainer outside an isolated run. A run merges the
-target with `forge_update_branch` on the host; when that changes a protected path, it answers
-`sync: restart`, refuses `forge_push`, and the next run's fresh clone starts at the merge.
+Only a maintainer changes protected paths, outside isolated runs. A run merges the target with
+`forge_update_branch` on the host; when that changes a protected path, it answers `sync: restart`,
+refuses `forge_push`, and the next run starts at the merge. When only ordinary files conflict, the
+run merges `origin/<target>` itself. Protected conflicts or blocking read-only mounts need a
+maintainer.
 
 ### DDEV tool protection
 
@@ -125,12 +127,13 @@ the parent repository:
 - objects are copied without following links and checked with `git fsck`;
 - the commit must descend from the tip the run started from, and the branch moves only if it still
   has that tip;
-- a commit that changes a protected path, compared with that starting tip, is rejected;
+- protected changes are rejected, except those merging `origin/<target>` brings without undoing the
+  branch's own;
 - submodules are refused, and the run's Git config and hooks never execute on the host.
 
-`forge_fetch` fetches into the parent repository and refreshes the run's `origin/*` refs; the agent
-merges `origin/<target>` itself. `forge_push` transfers, then pushes. Only the ticket branch is
-transferred, not other branches created in the clone.
+`forge_fetch` fetches into the parent repository and refreshes the run's `origin/*` refs.
+`forge_push` transfers, then pushes. Only the ticket branch is transferred, not other branches
+in the clone.
 
 With the runtime option `shared: true`, the clone borrows the parent's objects and the parent's
 `objects` directory is mounted read-only in the run. While a run is open, do not prune the parent

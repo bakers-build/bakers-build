@@ -51,7 +51,7 @@ final class ProjectsViewTenancyTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'views', 'better_exposed_filters',
+    'link', 'text', 'filter', 'field', 'og', 'views', 'better_exposed_filters',
     // `views.view.projects` composes a `display_builder` sources tree since
     // BB-421 D9, and this class SAVES that view. A save is what the config
     // schema is checked on, so the module owning

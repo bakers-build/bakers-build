@@ -78,6 +78,7 @@ abstract class WorkTimeTestBase extends KernelTestBase {
       'bb_ticket',
       'bb_track_submission', 'bb_track_account',
       'bb_track_worklog',
+      'bb_track_worklog_change',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -100,9 +101,6 @@ abstract class WorkTimeTestBase extends KernelTestBase {
       'view bb_ticket',
       'view bb_group',
     ], 'peer');
-    assert($world instanceof UserInterface);
-    assert($employee instanceof UserInterface);
-    assert($peer instanceof UserInterface);
     $this->employee = $employee;
     $this->peer = $peer;
     $types = $this->container->get('entity_type.manager');

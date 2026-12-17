@@ -37,7 +37,7 @@ final class InboxResourceTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'file', 'image',
+    'link', 'text', 'filter', 'field', 'og', 'file', 'image',
     'serialization', 'jsonapi', 'jsonapi_resources',
     'bb_core', 'bb_inbox', 'bb_inbox_test',
   ];

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
-use Drupal\Core\Session\AccountInterface;
-
 use Drupal\bb_core\Entity\BbGroup;
 use Drupal\bb_core\Entity\BbProject;
 use Drupal\bb_core\Entity\BbTicket;
@@ -30,7 +28,6 @@ final class EditUrlFieldTest extends BbEntityKernelTestBase {
    */
   public function testEditUrlPresentWithUpdateAccess(): void {
     $admin = $this->createUser([], NULL, TRUE);
-    self::assertInstanceOf(AccountInterface::class, $admin);
     $this->setCurrentUser($admin);
 
     // The base class's setUp() already created the `acme` workspace; slugs
@@ -58,7 +55,6 @@ final class EditUrlFieldTest extends BbEntityKernelTestBase {
     // consume it with a throwaway account so the powerless user is uid 2+.
     $this->createUser([], NULL, TRUE);
     $nobody = $this->createUser();
-    self::assertInstanceOf(AccountInterface::class, $nobody);
     $this->setCurrentUser($nobody);
 
     $ticket = BbTicket::create(['title' => 'T', 'workflow' => 'bb_work']);

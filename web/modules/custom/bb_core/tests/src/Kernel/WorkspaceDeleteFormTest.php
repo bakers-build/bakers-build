@@ -57,7 +57,6 @@ final class WorkspaceDeleteFormTest extends KernelTestBase {
     // Uid 1 bypasses every access check, so it is never an actor here.
     $this->createUser([], 'uid1-dummy');
     $owner = $this->createUser([], 'owner');
-    self::assertInstanceOf(UserInterface::class, $owner);
     $this->owner = $owner;
     $this->setCurrentUser($owner);
   }
@@ -155,7 +154,6 @@ final class WorkspaceDeleteFormTest extends KernelTestBase {
     self::assertSame($workspace->toUrl('delete-form')->toString(), $button['#props']['href']);
 
     $lead = $this->createUser([], 'other-lead');
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $this->container->get('entity_type.manager')->getAccessControlHandler('bb_workspace')->resetCache();
@@ -184,7 +182,6 @@ final class WorkspaceDeleteFormTest extends KernelTestBase {
 
     // Placement only; who may delete a project or team is covered elsewhere.
     $admin = $this->createUser(['administer bakers'], 'site-admin');
-    self::assertInstanceOf(UserInterface::class, $admin);
     $this->setCurrentUser($admin);
     foreach ([[$project, 'settings'], [$group, 'settings'], [$team, 'settings']] as [$entity, $operation]) {
       $form = $this->container->get('entity.form_builder')->getForm($entity, $operation);
@@ -210,7 +207,6 @@ final class WorkspaceDeleteFormTest extends KernelTestBase {
     $etm = $this->container->get('entity_type.manager');
     // Created by someone else, so the owner passes as owner, not as creator.
     $creator = $this->createUser([], 'creator');
-    self::assertInstanceOf(UserInterface::class, $creator);
     $group = $etm->getStorage('bb_group')->create([
       'name' => 'Clients',
       'workspace_id' => $workspace->id(),
@@ -235,7 +231,6 @@ final class WorkspaceDeleteFormTest extends KernelTestBase {
     }
 
     $lead = $this->createUser([], 'other-lead');
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
 

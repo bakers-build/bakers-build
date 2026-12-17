@@ -6,6 +6,8 @@ namespace Drupal\bb_addon\Render;
 
 use Drupal\Core\DependencyInjection\ClassResolverInterface;
 use Drupal\Core\Form\FormBuilderInterface;
+use Drupal\Core\Render\BubbleableMetadata;
+use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslationInterface;
@@ -43,6 +45,7 @@ final class AddonMessagePanelRenderer {
     private readonly FormBuilderInterface $formBuilder,
     TranslationInterface $stringTranslation,
     private readonly ClassResolverInterface $classResolver,
+    private readonly RendererInterface $renderer,
   ) {
     $this->stringTranslation = $stringTranslation;
   }
@@ -179,14 +182,18 @@ final class AddonMessagePanelRenderer {
     ];
     $markdown = $latest['result']['markdown'] ?? NULL;
     if (is_string($markdown) && $markdown !== '') {
+      $text = ['#type' => 'processed_text', '#text' => $markdown, '#format' => 'bb_rich'];
+      // The component takes the processed string as a prop, not a render array.
+      $body = $this->renderer->renderInIsolation($text);
       $build['body'] = [
         '#type' => 'component',
         '#component' => 'bb_theme:rich-text',
         '#props' => [
-          'body' => check_markup($markdown, 'bb_rich'),
+          'body' => $body,
           'label' => (string) $this->t('@label answer', ['@label' => $latest['label']]),
         ],
       ];
+      BubbleableMetadata::createFromRenderArray($text)->applyTo($build['body']);
     }
     elseif ($markdown === '') {
       $build['body'] = [

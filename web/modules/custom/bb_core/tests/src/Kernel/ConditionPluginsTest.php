@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Condition\ConditionInterface;
 use Drupal\Core\Condition\ConditionPluginCollection;
@@ -149,7 +150,7 @@ final class ConditionPluginsTest extends KernelTestBase {
     $admin = $this->createUser(['administer site configuration', 'administer users'], 'admin');
     $blocked = $this->member('blocked', ['lead']);
     $this->addMembership($this->workspace, $blocked, ['lead'])->setState(OgMembershipInterface::STATE_BLOCKED)->save();
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
 
     $expected = [
       'lead' => [$lead],
@@ -160,9 +161,8 @@ final class ConditionPluginsTest extends KernelTestBase {
     $this->enter('view.tickets.my_work', ['bb_workspace' => $this->workspace]);
     foreach ($expected as $rank => $accounts) {
       foreach ([$lead, $contributor, $guest, $peer, $outsider, $admin, $blocked] as $account) {
-        self::assertInstanceOf(UserInterface::class, $account);
         $this->setCurrentUser($account);
-        $this->container->get('cache.static')->deleteAll();
+        Cache::invalidateTags(['og_membership_list']);
         self::assertSame(
           in_array($account, $accounts, TRUE),
           $this->mapped('bb_workspace_rank', ['ranks' => [$rank]])->execute(),
@@ -457,7 +457,6 @@ final class ConditionPluginsTest extends KernelTestBase {
    */
   private function member(string $name, array $ranks): UserInterface {
     $account = $this->createUser([], $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->addMembership($this->workspace, $account, $ranks);
     return $account;
   }

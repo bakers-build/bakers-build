@@ -40,8 +40,8 @@ def encode(value):
 
 def fixture_tools(fixture=None):
     commands = (fixture or {}).get('simulation', {}).get('commands', {})
-    if not isinstance(commands, dict) or any(name not in {'git', 'glab'} for name in commands):
-        raise ValueError('Only fixture git/glab commands are supported')
+    if not isinstance(commands, dict) or any(name not in {'git', 'glab', 'curl'} for name in commands):
+        raise ValueError('Only fixture git/glab/curl commands are supported')
     return ['mcp__fixture__bakers', 'mcp__fixture__read_file', 'mcp__fixture__write_file', *['mcp__fixture__' + name for name in commands]]
 
 

@@ -82,7 +82,7 @@ afterEach(() => {
 /** A run clone under an isolating runtime, a plain directory otherwise. */
 class Workspace implements BbWorkspace {
   constructor(
-    private readonly instructions: string | null = null,
+    private readonly instructions: string | null = 'workflow',
     private readonly clones = true,
   ) {}
   async ensure(): Promise<EnsuredWorkspace> {
@@ -184,7 +184,7 @@ function setup(
   runtimeOf?: RuntimePlugin | ((order: string[]) => RuntimePlugin),
   withTools = false,
   extension: Record<string, unknown> = {},
-  instructions: string | null = null,
+  instructions: string | null = 'workflow',
   clones = true,
   secrets: Record<string, string> = {},
   layers: EnvFiles = {},
@@ -296,6 +296,9 @@ describe('runtime slot — launch wrapping', () => {
     expect(isolated.seen.prompt).toContain(
       'forge_update_branch merges the target into your branch; follow its sync',
     );
+    expect(isolated.seen.prompt).toContain(
+      'conflict, resolve it in the run if the answer says so, else stop and report it',
+    );
     expect(isolated.seen.prompt).not.toContain('a maintainer merges');
     expect(isolated.seen.prompt).not.toContain('runtime_transfer_commit');
 
@@ -307,9 +310,10 @@ describe('runtime slot — launch wrapping', () => {
       'Project instructions.\n\nNot isolated: install nothing and touch no file outside the worktree.',
     );
 
-    const empty = setup(runtime);
-    await empty.run();
-    expect(empty.seen.prompt).toBe('');
+    // No WORKFLOW.md and the default prompt: no agent starts with an empty prompt.
+    const missing = setup(runtime, false, {}, null);
+    await missing.run();
+    expect(missing.executor.started).toHaveLength(0);
   });
 
   it("appends the run's runtime text after the instructions, and none when the runtime has none", async () => {
@@ -511,7 +515,7 @@ describe('runtime slot — launch wrapping', () => {
 
   it('fails dispatch when an isolating runtime gets a workspace without a run clone', async () => {
     const rec: Recorded = { wraps: [], cleanups: [] };
-    const s = setup(recordingRuntime([], rec), false, {}, null, false);
+    const s = setup(recordingRuntime([], rec), false, {}, 'workflow', false);
     await s.run();
     expect(rec.wraps).toHaveLength(0);
     expect(s.executor.started).toHaveLength(0);
@@ -970,7 +974,7 @@ describe('secrets file hand-out', () => {
           return { env: {}, readPaths: [], writePaths: [] };
         },
       },
-      null,
+      'workflow',
       true,
       file,
     );
@@ -991,7 +995,7 @@ describe('secrets file hand-out', () => {
       recordingRuntime([], rec),
       false,
       { secretEnv: ['DECLARED_KEY'] },
-      null,
+      'workflow',
       true,
       file,
     );
@@ -1009,7 +1013,7 @@ describe('secrets file hand-out', () => {
       runtime,
       false,
       { secretEnv: ['DECLARED_KEY'], prepareRun: undefined },
-      null,
+      'workflow',
       true,
       file,
     );
@@ -1045,7 +1049,7 @@ describe('layered env files hand-out', () => {
       }),
       false,
       { secretEnv: ['DECLARED_KEY'] },
-      null,
+      'workflow',
       true,
       machine,
       layers,
@@ -1125,7 +1129,7 @@ describe('layered env files hand-out', () => {
       },
       false,
       { secretEnv: ['DECLARED_KEY'] },
-      null,
+      'workflow',
       true,
       machine,
       {
@@ -1157,7 +1161,7 @@ describe('layered env files hand-out', () => {
         secretEnv: ['MODEL_TOKEN', 'DECLARED_KEY'],
         modelApi: { auth: { MODEL_TOKEN: { set: {} } } },
       },
-      null,
+      'workflow',
       true,
       machine,
       {
@@ -1186,7 +1190,7 @@ describe('layered env files hand-out', () => {
       { ...recordingRuntime([], rec), runtimeEnvFile: false },
       false,
       {},
-      null,
+      'workflow',
       true,
       {},
       { [file]: { B_KEY: 'b-value', A_KEY: 'a-value' } },
@@ -1206,7 +1210,7 @@ describe('layered env files hand-out', () => {
       { ...recordingRuntime([], rec), isolates: false },
       false,
       { secretEnv: ['DECLARED_KEY'], prepareRun: undefined },
-      null,
+      'workflow',
       true,
       {},
       { [level('project', 'bakers')]: { PROJECT_ONLY: 'p' } },

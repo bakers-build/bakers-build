@@ -171,6 +171,7 @@ export {
 } from './core/host-commands.js';
 export {
   changedProtectedPaths,
+  protectedAmong,
   refreshRunTarget,
   runCloneTip,
   transferIsolatedCommit,

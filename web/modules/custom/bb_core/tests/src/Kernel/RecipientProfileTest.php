@@ -32,7 +32,7 @@ final class RecipientProfileTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -97,7 +97,6 @@ final class RecipientProfileTest extends KernelTestBase {
    */
   private function createProfiledUser(array $values, ?int $workspace_id = NULL): UserInterface {
     $user = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $user);
     if ($values !== []) {
       $this->container->get(Profiles::class)->forAccount((int) $user->id(), $workspace_id ?? $this->workspaceId)
         ->setPosition($values['position'] ?? '')

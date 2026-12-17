@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Workspace\Transfer\Step;
 
 use Drupal\Core\Database\Connection;
+use Drupal\Core\Database\Statement\FetchAs;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Workspace\Transfer\TransferContext;
@@ -85,7 +86,7 @@ final class TermStep implements WorkspaceTransferStepInterface {
       ->fields('l', ['entity_id', 'delta'])
       ->condition('labels_target_id', $old)
       ->execute()
-      ->fetchAll(\PDO::FETCH_ASSOC);
+      ->fetchAll(FetchAs::Associative);
     foreach ($rows as ['entity_id' => $entityId, 'delta' => $delta]) {
       $has = (bool) $this->database->select($labels, 'l')->fields('l', ['entity_id'])
         ->condition('entity_id', $entityId)->condition('labels_target_id', $new)->range(0, 1)->execute()->fetchField();
@@ -142,7 +143,7 @@ final class TermStep implements WorkspaceTransferStepInterface {
       ->condition('workspace_id', $workspaceId)
       ->orderBy('id')
       ->execute();
-    foreach ($result->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+    foreach ($result->fetchAll(FetchAs::Associative) as $row) {
       $name = (string) $row['name'];
       $terms[(int) $row['id']] = [
         (string) $row['vid'],

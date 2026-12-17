@@ -9,7 +9,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
-use Drupal\Core\Session\SessionManagerInterface;
+use Drupal\Core\Session\UserSessionRepositoryInterface;
 use Drupal\consumers\Entity\ConsumerInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
@@ -64,7 +64,7 @@ final class ServiceAccountManager {
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly Connection $database,
     private readonly LockBackendInterface $lock,
-    private readonly SessionManagerInterface $sessionManager,
+    private readonly UserSessionRepositoryInterface $userSessions,
     private readonly ApiKeyManager $apiKeyManager,
     private readonly AccountSwitcherInterface $accountSwitcher,
     private readonly ServiceAccountProvisioner $provisioner,
@@ -332,7 +332,7 @@ final class ServiceAccountManager {
         foreach ($this->managedConsumers($user) as $consumer) {
           $this->apiKeyManager->revoke($consumer, $user);
         }
-        $this->sessionManager->delete((int) $user->id());
+        $this->userSessions->deleteAll((int) $user->id());
       }
       catch (\Throwable $error) {
         throw new ServiceAccountCleanupException('The account is blocked, but its memberships or keys could not be fully revoked. Retry disable.', 0, $error);

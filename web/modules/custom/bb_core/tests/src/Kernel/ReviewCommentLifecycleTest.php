@@ -338,7 +338,6 @@ final class ReviewCommentLifecycleTest extends KernelTestBase {
       'update own bb_comment',
       'delete own bb_comment',
     ], $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }
 

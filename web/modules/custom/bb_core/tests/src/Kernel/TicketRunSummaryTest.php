@@ -114,7 +114,6 @@ final class TicketRunSummaryTest extends KernelTestBase {
 
     // The rater is the newest retro's author; metrics store none.
     $rater = $this->createUser([], 'Maya Lindqvist');
-    self::assertInstanceOf(UserInterface::class, $rater);
     $this->container->get('entity_type.manager')->getStorage('bb_comment')->create([
       'ticket_id' => $ticket->id(),
       'author' => $rater->id(),
@@ -320,7 +319,6 @@ final class TicketRunSummaryTest extends KernelTestBase {
    */
   private function guestOf(BbTicketInterface $ticket): UserInterface {
     $guest = $this->createUser([]);
-    self::assertInstanceOf(UserInterface::class, $guest);
     $workspace = $this->container->get(WorkspaceResolverInterface::class)->resolve($ticket);
     self::assertNotNull($workspace);
     $this->addMembership($workspace, $guest, ['guest']);

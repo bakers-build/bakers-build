@@ -38,7 +38,7 @@ final class UserFigureProjectBoundTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine', 'field', 'og',
-    'link', 'text', 'serialization', 'jsonapi', 'jsonapi_resources', 'bb_core',
+    'link', 'text', 'filter', 'serialization', 'jsonapi', 'jsonapi_resources', 'bb_core',
   ];
 
   /**

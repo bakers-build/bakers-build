@@ -47,9 +47,21 @@ final class WorklogFormAccess {
   }
 
   /**
-   * Allows edit and delete routes to the entry's owner only.
-   *
-   * View access reaches team leads; the forms never do.
+   * Allows the edit route to the owner and to whoever may update the entry.
+   */
+  public static function edit(RouteMatchInterface $route_match, AccountInterface $account): AccessResultInterface {
+    $entry = $route_match->getParameter('bb_track_worklog');
+    if (!$entry instanceof Worklog) {
+      return AccessResult::forbidden()->addCacheContexts(['user']);
+    }
+    // An owner opens even a read-only entry; orIf() would let update's
+    // forbidden on approved or billed entries win.
+    $own = self::own($route_match, $account);
+    return $own->isAllowed() ? $own : $own->orIf($entry->access('update', $account, TRUE));
+  }
+
+  /**
+   * Allows the delete route to the entry's owner only.
    */
   public static function own(RouteMatchInterface $route_match, AccountInterface $account): AccessResultInterface {
     $entry = $route_match->getParameter('bb_track_worklog');

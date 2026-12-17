@@ -144,8 +144,10 @@ display:
       footer: {  }
       display_extenders: {  }
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_interface'
+        - url
         - user.permissions
       tags: {  }
   occupancy:
@@ -156,7 +158,9 @@ display:
     display_options:
       display_extenders: {  }
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_interface'
+        - url
         - user.permissions
       tags: {  }

@@ -13,7 +13,6 @@ use Drupal\bb_core\Plugin\UiPatterns\Source\BbPageHeaderDescriptionSource;
 use Drupal\Tests\bb_core\Kernel\CreateActionTestTrait;
 use Drupal\bb_track\Form\WorklogFormValidator;
 use Drupal\ui_patterns\SourcePluginBase;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
@@ -76,7 +75,7 @@ final class WorklogCreateActionTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'file', 'og_membership', 'bb_workspace', 'bb_group',
-      'bb_project', 'bb_track_submission', 'bb_track_account', 'bb_track_worklog',
+      'bb_project', 'bb_track_submission', 'bb_track_account', 'bb_track_worklog', 'bb_track_worklog_change',
     ] as $entity_type_id) {
       $this->installEntitySchema($entity_type_id);
     }
@@ -92,7 +91,6 @@ final class WorklogCreateActionTest extends KernelTestBase {
     $this->config('system.theme')->set('default', 'bb_theme')->save();
     $this->createUser();
     $owner = $this->createUser([], 'world-owner');
-    self::assertInstanceOf(UserInterface::class, $owner);
     $workspace = $this->container->get('entity_type.manager')
       ->getStorage('bb_workspace')
       ->create([
@@ -110,7 +108,6 @@ final class WorklogCreateActionTest extends KernelTestBase {
    */
   public function testTheActionIsAbsentWithoutRecordPermission(): void {
     $guest = $this->createUser(['view bb_project'], 'guest-no-record');
-    self::assertInstanceOf(UserInterface::class, $guest);
     $this->addMembership($this->workspace, $guest, ['guest']);
     $this->container->get('current_user')->setAccount($guest);
 
@@ -304,7 +301,6 @@ final class WorklogCreateActionTest extends KernelTestBase {
       'record own worklog',
       'view bb_project',
     ], 'recorder');
-    self::assertInstanceOf(UserInterface::class, $recorder);
     $this->addMembership($this->workspace, $recorder, ['lead']);
     $this->container->get('current_user')->setAccount($recorder);
   }

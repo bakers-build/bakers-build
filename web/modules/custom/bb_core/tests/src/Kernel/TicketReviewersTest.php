@@ -30,7 +30,7 @@ final class TicketReviewersTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'link', 'text', 'datetime', 'views',
+    'field', 'og', 'link', 'text', 'filter', 'datetime', 'views',
     'serialization', 'jsonapi',
     'bb_core',
   ];
@@ -211,7 +211,6 @@ final class TicketReviewersTest extends KernelTestBase {
    */
   private function account(string $name): UserInterface {
     $account = $this->createUser([], $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }
 

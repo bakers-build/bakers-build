@@ -2,7 +2,7 @@
 _meta:
   version: '1.0'
   entity_type: bb_group
-  uuid: d7f1b5e3-4082-4d06-cf54-9b1e3a7c0d42
+  uuid: d7f1b5e3-4082-4d06-8f54-9b1e3a7c0d42
   default_langcode: en
   depends:
     2a92d03c-c4c6-41dc-b194-31aa299ed064: bb_workspace

@@ -174,11 +174,9 @@ final class TicketMyWorkWorkspaceScopeTest extends KernelTestBase {
    */
   public function testMyWorkIsUnchangedForSingleWorkspaceReader(): void {
     $owner = $this->createUser([], 'solo-owner');
-    self::assertInstanceOf(UserInterface::class, $owner);
     $this->setCurrentUser($owner);
 
     $solo = $this->createUser(['view bb_ticket'], 'solo');
-    self::assertInstanceOf(UserInterface::class, $solo);
 
     $workspace = $this->create('bb_workspace', [
       'name' => 'Solo',
@@ -267,7 +265,6 @@ final class TicketMyWorkWorkspaceScopeTest extends KernelTestBase {
     // makes every owner a member on save: an actor that owned the groups would
     // hold memberships nobody wrote here.
     $owner = $this->createUser([], 'world-owner');
-    self::assertInstanceOf(UserInterface::class, $owner);
     $this->setCurrentUser($owner);
 
     // Deliberately NOT `administer bakers`: that permission makes
@@ -275,7 +272,6 @@ final class TicketMyWorkWorkspaceScopeTest extends KernelTestBase {
     // very mechanism this case is about. The reader is the reported user — an
     // ordinary member of two workspaces.
     $me = $this->createUser(['view bb_ticket'], 'me');
-    self::assertInstanceOf(UserInterface::class, $me);
     $this->me = $me;
 
     foreach ([

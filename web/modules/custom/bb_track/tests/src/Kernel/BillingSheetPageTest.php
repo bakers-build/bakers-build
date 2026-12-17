@@ -66,10 +66,8 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     $sheet = $this->draft();
     $south = $this->south();
     $outsider = $this->createUser([], 'south-lead');
-    assert($outsider instanceof UserInterface);
     $this->addMembership($south, $outsider, ['lead']);
     $member = $this->createUser([], 'week-member');
-    assert($member instanceof UserInterface);
     $this->addMembership($this->fixtureWorkspace(), $member, ['member']);
     $project = $this->project->uuid();
     $routes = [
@@ -213,7 +211,6 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     $this->container->get('messenger')->deleteAll();
 
     $member = $this->createUser([], 'week-member');
-    assert($member instanceof UserInterface);
     $this->addMembership($this->fixtureWorkspace(), $member, ['member']);
     $this->container->get('current_user')->setAccount($member);
     $this->submit($sheet, 'bill', 'INV-1');

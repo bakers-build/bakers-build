@@ -31,7 +31,7 @@ final class TicketReviewerPanelTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'ui_patterns',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -59,8 +59,6 @@ final class TicketReviewerPanelTest extends KernelTestBase {
     $this->createUser([], 'uid1-dummy');
     $reviewer = $this->createUser(['administer bakers'], 'reviewer');
     $assignee = $this->createUser(['administer bakers'], 'assignee');
-    self::assertInstanceOf(UserInterface::class, $reviewer);
-    self::assertInstanceOf(UserInterface::class, $assignee);
     $this->reviewer = $reviewer;
     $this->assignee = $assignee;
     $this->container->get('theme_installer')->install(['bb_theme']);

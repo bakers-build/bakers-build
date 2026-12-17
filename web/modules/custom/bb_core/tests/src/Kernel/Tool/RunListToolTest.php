@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\user\Entity\Role;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -25,7 +26,7 @@ final class RunListToolTest extends BakersToolTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    user_role_grant_permissions('skill_user', ['view bb_run']);
+    Role::load('skill_user')->grantPermissions(['view bb_run'])->save();
   }
 
   /**
@@ -131,7 +132,7 @@ final class RunListToolTest extends BakersToolTestBase {
     $ticket = $this->ticket('RL-6');
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => 'run_reader', 'label' => 'Run reader'])->save();
-    user_role_grant_permissions('run_reader', ['view bb_run']);
+    Role::load('run_reader')->grantPermissions(['view bb_run'])->save();
     $blind = $this->account('blind', ['run_reader']);
     $this->addMembership($this->workspace, $blind, ['contributor']);
     $run = $this->windowRun($ticket, '2026-10-01T08:00:00Z', '2026-10-01T09:00:00Z', ['owner_user_id' => $blind->id()]);

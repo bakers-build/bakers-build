@@ -27,7 +27,7 @@ final class BbMetricFieldTypeTest extends KernelTestBase {
     'file', 'image',
     'system', 'field', 'user', 'options', 'entity', 'state_machine',
     'og',
-    'link', 'text', 'entity_test', 'bb_core',
+    'link', 'text', 'filter', 'entity_test', 'bb_core',
   ];
 
   /**
@@ -57,8 +57,8 @@ final class BbMetricFieldTypeTest extends KernelTestBase {
   public function testSchemaAndRoundTrip(): void {
     $entity = EntityTest::create([
       'metrics' => [
-      ['name' => 'ac_pass_rate', 'value' => '0.8000', 'unit' => 'ratio', 'recorded' => 1700000000],
-      ['name' => 'review_bounces', 'value' => '2.0000'],
+        ['name' => 'ac_pass_rate', 'value' => '0.8000', 'unit' => 'ratio', 'recorded' => 1700000000],
+        ['name' => 'review_bounces', 'value' => '2.0000'],
       ],
     ]);
     $entity->save();

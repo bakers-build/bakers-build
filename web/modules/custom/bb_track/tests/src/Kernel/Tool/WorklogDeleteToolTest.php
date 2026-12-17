@@ -75,7 +75,6 @@ final class WorklogDeleteToolTest extends TimeToolTestBase {
 
     // An owner whose rank grants recording loses it when demoted to guest.
     $ranked = $this->createUser(['view bb_project', 'view bb_ticket', 'view bb_group'], 'ranked');
-    self::assertInstanceOf(UserInterface::class, $ranked);
     $this->addMembership($this->fixtureWorkspace(), $ranked, ['lead']);
     $this->container->get('current_user')->setAccount($ranked);
     $own = $this->manual('recorded', $ranked);

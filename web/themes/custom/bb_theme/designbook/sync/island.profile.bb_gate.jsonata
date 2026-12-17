@@ -74,7 +74,8 @@
       "/user/check-mail",
       "/user/reset/*",
       "/oauth/authorize",
-      "/oauth/device"
+      "/oauth/device",
+      "/_workspace/*/ticket/*/link/*"
     ]
   }
 }

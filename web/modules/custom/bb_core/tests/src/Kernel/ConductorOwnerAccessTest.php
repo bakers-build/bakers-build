@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Entity\EntityReferenceSelection\SelectionInterface;
 use Drupal\KernelTests\KernelTestBase;
@@ -40,7 +41,7 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'bb_core',
+    'link', 'text', 'filter', 'field', 'og', 'bb_core',
   ];
 
   /**
@@ -92,7 +93,7 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
 
     // The reported condition: the owner leaves the project's only team.
     Og::getMembership($this->fixture('b', 'bb_team'), $this->owner, OgMembershipInterface::ALL_STATES)?->delete();
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
   }
 
   /**

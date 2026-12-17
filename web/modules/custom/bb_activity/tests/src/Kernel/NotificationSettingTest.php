@@ -30,7 +30,7 @@ final class NotificationSettingTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'file', 'image', 'serialization', 'jsonapi',
+    'link', 'text', 'filter', 'field', 'og', 'file', 'image', 'serialization', 'jsonapi',
     'bb_core',
   ];
 
@@ -55,8 +55,6 @@ final class NotificationSettingTest extends KernelTestBase {
     $this->createUser([], 'root');
     $early_a = $this->createUser([], 'early-a');
     $early_b = $this->createUser([], 'early-b');
-    self::assertInstanceOf(UserInterface::class, $early_a);
-    self::assertInstanceOf(UserInterface::class, $early_b);
     $this->existing = [$early_a, $early_b];
     // Installed, not listed in $modules, so hook_install() runs as on a site.
     $this->container->get('module_installer')->install(['bb_activity']);
@@ -74,7 +72,6 @@ final class NotificationSettingTest extends KernelTestBase {
    */
   public function testCreatingAnAccountWritesNoRow(): void {
     $account = $this->createUser([], 'later');
-    self::assertInstanceOf(UserInterface::class, $account);
     self::assertCount(0, $this->rowsOf($account));
   }
 
@@ -169,7 +166,6 @@ final class NotificationSettingTest extends KernelTestBase {
   public function testOnlyTheOwnerOrAdministratorReachesTheRow(): void {
     [$owner, $other] = $this->existing;
     $admin = $this->createUser(['administer bakers'], 'bakers-admin');
-    self::assertInstanceOf(UserInterface::class, $admin);
     $row = $this->container->get(NotificationSettings::class)->ensure((int) $owner->id());
     self::assertTrue($row->access('view', $owner));
     self::assertTrue($row->access('update', $owner));

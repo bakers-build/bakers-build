@@ -119,7 +119,6 @@ final class ServiceAccountAccessTest extends KernelTestBase {
     $this->team = $team;
 
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->lead = $lead;
     $leadRole = OgRole::load('bb_workspace-bb_workspace-lead');
     self::assertInstanceOf(OgRole::class, $leadRole);
@@ -131,7 +130,6 @@ final class ServiceAccountAccessTest extends KernelTestBase {
       ->save();
 
     $member = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $member);
     $this->member = $member;
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($this->member)
@@ -179,7 +177,6 @@ final class ServiceAccountAccessTest extends KernelTestBase {
 
     $expires = $this->container->get('datetime.time')->getCurrentTime() + 86400 * 10;
     $foreignLead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $foreignLead);
     $foreignLeadRole = OgRole::load('bb_workspace-bb_workspace-lead');
     self::assertInstanceOf(OgRole::class, $foreignLeadRole);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
@@ -204,7 +201,6 @@ final class ServiceAccountAccessTest extends KernelTestBase {
     $expires = date('Y-m-d', $this->container->get('datetime.time')->getCurrentTime() + 86400 * 10);
     // The fixture's lead is uid 1, which bypasses access; take a real lead.
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $leadRole = OgRole::load('bb_workspace-bb_workspace-lead');
     self::assertInstanceOf(OgRole::class, $leadRole);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])

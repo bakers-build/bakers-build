@@ -23,6 +23,7 @@ use Drupal\Component\Uuid\UuidInterface;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\WorkTargetOptions;
+use Drupal\bb_track\WorklogChanges;
 use Drupal\island\Form\WrappedDialogFormTrait;
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -41,6 +42,11 @@ final class WorklogForm extends FormBase {
    * Project and ticket candidates.
    */
   protected WorkTargetOptions $targets;
+
+  /**
+   * Changes by others, shown on an existing entry.
+   */
+  protected WorklogChanges $changes;
 
   /**
    * Constructs the form.
@@ -81,6 +87,7 @@ final class WorklogForm extends FormBase {
     );
     $form->islandResponder = $container->get('island.responder');
     $form->targets = $container->get('bb_track.target_options');
+    $form->changes = $container->get('bb_track.worklog_changes');
     return $form;
   }
 
@@ -119,7 +126,7 @@ final class WorklogForm extends FormBase {
     ];
     $form_state->set('entry', $entry);
 
-    $layout = new WorklogFormLayout($this->defaultWorkDate($account), $this->targets);
+    $layout = new WorklogFormLayout($this->defaultWorkDate($account), $this->targets, $this->changes);
     $defaults = $entry instanceof Worklog
       ? $layout->attachExisting($form, $form_state, $entry, $account)
       : $this->prefill($form, $form_state, WorklogFormLayout::emptyDefaults(), $account);

@@ -40,7 +40,6 @@ final class TicketActivityTest extends ActivityEntityKernelTestBase {
     // Consume uid 1 so actor assertions never hit the root account.
     $this->createUser([], 'uid1-dummy', TRUE);
     $writer = $this->createUser(['view bb_ticket']);
-    $this->assertInstanceOf(UserInterface::class, $writer);
     $this->writer = $writer;
     $this->setCurrentUser($writer);
   }

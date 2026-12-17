@@ -54,7 +54,11 @@ class RecordingWorkspace implements BbWorkspace {
     workspaces.push(path);
     return {
       path,
-      instructions: null,
+      instructions: {
+        path: join(path, 'WORKFLOW.md'),
+        sha256: 'fake',
+        text: '',
+      },
       created: true,
     };
   }

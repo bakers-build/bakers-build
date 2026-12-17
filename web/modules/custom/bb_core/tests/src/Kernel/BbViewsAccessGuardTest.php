@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
@@ -143,11 +144,11 @@ final class BbViewsAccessGuardTest extends KernelTestBase {
   private function createProjectManager(): UserInterface {
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => 'pm', 'label' => 'pm'])->save();
-    user_role_grant_permissions('pm', [
+    Role::load('pm')->grantPermissions([
       'access bakers dashboard',
       'view bb_conductor',
       'view bb_ticket',
-    ]);
+    ])->save();
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => 'pm-user', 'status' => 1, 'roles' => ['pm']]);
     $this->assertInstanceOf(UserInterface::class, $user);

@@ -99,6 +99,10 @@ final class ApiKeyListingTest extends KernelTestBase {
    * The label opens no key page; Revoke opens its dialog over the list.
    */
   public function testRowOffersRevokeAndOpensNoKeyPage(): void {
+    // The row's date cells are the theme's components. Installing it
+    // rebuilds the container, so it comes before the view.
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $this->config('system.theme')->set('default', 'bb_theme')->save();
     $this->createUser();
     $owner = $this->createUser();
     self::assertInstanceOf(User::class, $owner);
@@ -111,9 +115,6 @@ final class ApiKeyListingTest extends KernelTestBase {
     $view->setDisplay('page');
     $view->setArguments([(string) $owner->id()]);
     $view->execute();
-    // The row's date cells are the theme's components.
-    $this->container->get('theme_installer')->install(['bb_theme']);
-    $this->config('system.theme')->set('default', 'bb_theme')->save();
     $view->style_plugin->render();
     $row = '';
     foreach (array_keys($view->field) as $field) {

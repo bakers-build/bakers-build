@@ -268,6 +268,10 @@ Given(
   },
 );
 
+Then('I see the text {string}', async ({ page }, text: string) => {
+  await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
+});
+
 Then('I do not see the text {string}', async ({ page }, text: string) => {
   await expect(page.getByText(text)).toHaveCount(0);
 });
