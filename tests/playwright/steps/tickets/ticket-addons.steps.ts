@@ -156,7 +156,8 @@ function answer(page: Page, messageId: string, markdown: string): void {
     `$ids = $s->getQuery()->accessCheck(FALSE)->condition("ticket_id", $t->id())->condition("message_id", "${safe(messageId)}")->condition("status", "pending")->sort("id", "DESC")->range(0, 1)->execute();`,
     'if (!$ids) { print "NO_MESSAGE"; return; }',
     '$m = $s->load(reset($ids));',
-    `$m->setResult("done", ["markdown" => "${safe(markdown)}"]);`,
+    // PHP's "\n" carries a multi-line answer through the one-line drush snippet.
+    `$m->setResult("done", ["markdown" => "${safe(markdown).replace(/\n/g, '\\n')}"]);`,
     '$v = $m->validate(); if (count($v)) { print "INVALID " . $v[0]->getMessage(); return; }',
     '$m->save(); print "OK";',
   ].join(' '));
@@ -222,6 +223,14 @@ Given('the disposable addons ticket is ready to test', async ({ page }) => {
     'print \\Drupal\\bb_core\\Ticket\\ReadyToTestLabel::has($t) ? "OK" : "NO";',
   ].join(' '));
   if (!out.endsWith('OK')) throw new Error(`The disposable addons ticket did not become ready to test: "${out}".`);
+});
+
+Given('the disposable addons ticket links {string} titled {string}', async ({ page }, url: string, title: string) => {
+  const out = php([
+    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}");`,
+    `$t->get("links")->appendItem(["uri" => "${safe(url)}", "title" => "${safe(title)}"]); $t->save(); print "OK";`,
+  ].join(' '));
+  if (!out.endsWith('OK')) throw new Error(`The disposable addons ticket did not get the link: "${out}".`);
 });
 
 Then("the disposable addons ticket's Testing tab is refused", async ({ page }) => {
@@ -342,6 +351,10 @@ When('the conductor answers {string} with the link {string} labelled {string}', 
 });
 
 When('the conductor answers {string} with {string}', async ({ page }, messageId: string, markdown: string) => {
+  answer(page, messageId, markdown);
+});
+
+When('the conductor answers {string} with:', async ({ page }, messageId: string, markdown: string) => {
   answer(page, messageId, markdown);
 });
 

@@ -7,7 +7,8 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
   second copy in a dialog. A ticket whose runner runs no addon shows no card and
   offers no Addons. Links declares no extension point, so it shows only in the
   dialog. Test services offers one message, Share services, that
-  shares every service of the worktree and answers with a Markdown list. Test as
+  shares every service of the worktree and answers with a Markdown list under
+  Preview links, each protected service with its user and password. Test as
   lets a lead pick a test account and answers with a login link for it. The
   conductor is simulated: it answers the inbox message the click left, the
   way a real conductor does in its next tick. Every scenario works on its own
@@ -36,6 +37,25 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
     Then a pending "ports.tunnel" message exists
     When the conductor answers it with the shared URL "https://e2e-demo.trycloudflare.com"
     Then the addons card shows the link "https://e2e-demo.trycloudflare.com"
+
+  Scenario: A lead shares a protected service and sees its access
+    Given a disposable addons ticket whose conductor runs the ports addon
+    And the disposable addons ticket is ready to test
+    And I am logged in as the account "north-lead"
+    When I visit the disposable addons ticket's Testing tab
+    And I click "Share services" in the addons card
+    Then a pending "ports.tunnel" message exists
+    When the conductor answers "ports.tunnel" with:
+      """
+      ## Preview links
+
+      - [web](https://protected.trycloudflare.com) — user `qa` · password `s3cret`
+      - [mail](https://open.trycloudflare.com)
+      """
+    Then the addons card shows the link "https://protected.trycloudflare.com"
+    And the addons card shows "Preview links"
+    And the addons card shows "user qa · password s3cret"
+    And the addons card shows the link "https://open.trycloudflare.com"
 
   Scenario: A lead shares the services from the Addons dialog
     Given a disposable addons ticket whose conductor runs the ports addon
