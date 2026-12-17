@@ -57,9 +57,14 @@ final class LinkKind {
   public const CHAT = 'chat';
 
   /**
+   * The kind for a ticket's entry point (`/ticket/<id>/link/<key>`).
+   */
+  public const ENTRY = 'entry';
+
+  /**
    * All valid kinds, for reuse by the formatter.
    */
-  public const KINDS = [self::MR, self::CI, self::BRANCH, self::DOC, self::REPORT, self::DESIGN, self::DDEV, self::CHAT];
+  public const KINDS = [self::MR, self::CI, self::BRANCH, self::DOC, self::REPORT, self::DESIGN, self::DDEV, self::CHAT, self::ENTRY];
 
   /**
    * Derives the kind from a link URI.
@@ -72,6 +77,8 @@ final class LinkKind {
    */
   public static function fromUri(string $uri): string {
     return match (TRUE) {
+      // First: its query (`path=/checks`) must not match a later arm.
+      (bool) preg_match('#/ticket/[^/?]+/link/[a-z]#', $uri) => self::ENTRY,
       str_contains($uri, '/-/merge_requests/'), str_contains($uri, '/pull/') => self::MR,
       // Report before CI: a report artifact URL also contains '/-/jobs/'.
       str_contains($uri, '/artifacts/'), str_contains($uri, 'playwright-report') => self::REPORT,

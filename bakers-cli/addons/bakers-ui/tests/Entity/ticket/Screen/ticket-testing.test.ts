@@ -193,7 +193,7 @@ describe('TicketTestingScreen', () => {
     expect(text).not.toContain('chatter');
   });
 
-  it('lists the report and ddev links under Test links, below the instruction', async () => {
+  it('lists the report, ddev and entry links under Test links, below the instruction', async () => {
     const { screen, context } = await open(
       [
         comment(
@@ -208,15 +208,20 @@ describe('TicketTestingScreen', () => {
         { title: 'MR', uri: 'https://github.com/o/r/pull/1' },
         { title: 'Report', uri: 'https://x.test/playwright-report/index.html' },
         { title: '', uri: 'https://bb-1.ddev.site/board' },
+        {
+          title: 'Log in as Northside lead',
+          uri: 'https://app.example.com/bakers/ticket/bb-1/link/login?user=north-lead',
+        },
       ],
     );
     const rows = renderTree(screen.present(context).body);
     const at = rows.indexOf('Test links');
     expect(at).toBeGreaterThan(rows.indexOf('the steps'));
-    expect(rows.slice(at, at + 3)).toEqual([
+    expect(rows.slice(at, at + 4)).toEqual([
       'Test links',
       '* Report',
       '* bb-1.ddev.site',
+      '* Log in as Northside lead',
     ]);
     expect(rows.join('\n')).not.toContain('* MR');
   });

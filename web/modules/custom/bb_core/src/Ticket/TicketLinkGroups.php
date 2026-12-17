@@ -26,7 +26,7 @@ final class TicketLinkGroups {
   /**
    * The kinds shown on the Testing tab only.
    */
-  private const TEST = [LinkKind::REPORT, LinkKind::DDEV];
+  private const TEST = [LinkKind::REPORT, LinkKind::DDEV, LinkKind::ENTRY];
 
   /**
    * The extra props a `report` row renders when — and only when — it has them.
@@ -60,7 +60,7 @@ final class TicketLinkGroups {
   }
 
   /**
-   * The test links: the `report` and `ddev` rows, as `link-group` rows.
+   * The test links: the `report`, `ddev` and `entry` rows, as `link-group` rows.
    *
    * @param array<int, array<string, mixed>> $values
    *   The raw `links` field value.

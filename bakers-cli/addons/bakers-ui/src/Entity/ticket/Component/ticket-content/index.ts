@@ -4,6 +4,7 @@ import { Divider } from '../../../../Component/divider/index.js';
 import { KeyValue } from '../../../../Component/key-value/index.js';
 import {
   HeadlineMarkdown,
+  Markdown,
   MarkdownLines,
 } from '../../../../Component/markdown/index.js';
 import {
@@ -464,23 +465,26 @@ export const addonsCard = (
     const result = addon.latest?.result;
     const answer =
       addon.contract === 2 && result && 'markdown' in result
-        ? result.markdown.split('\n')[0]
+        ? result.markdown
         : undefined;
     // The same wording as the Web card: never another requester's answer.
-    const markdown =
+    const notice =
       addon.messages.length > 0 && !addon.latest
         ? 'You have not sent a message to this addon.'
         : answer === ''
           ? 'Completed without a response.'
-          : answer;
-    if (markdown)
+          : undefined;
+    if (notice)
       lines.push(
         paragraphNode({
           id: `${id}-${addon.name}-latest`,
-          runs: [plainRun(markdown, DIM)],
+          runs: [plainRun(notice, DIM)],
           fg: FOREGROUND,
         }),
       );
+    // The whole answer, as the Web card renders it.
+    else if (answer)
+      lines.push(Markdown({ id: `${id}-${addon.name}-latest`, source: answer }));
   }
   if (lines.length === 0) return null;
   return Card({
