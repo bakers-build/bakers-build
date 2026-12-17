@@ -56,6 +56,15 @@ final class GroupTeamCreateFormTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    */
+  protected function setUpFilesystem(): void {
+    parent::setUpFilesystem();
+    // Before the container is built, so the private stream wrapper exists.
+    $this->setSetting('file_private_path', $this->siteDirectory . '/private');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   protected function setUp(): void {
     parent::setUp();
     foreach ([
