@@ -15,12 +15,21 @@ Feature: A person opens a project link through the ticket's entry point
     When I open the ticket's login link for "north-lead"
     Then the gate chrome is present
     And the link is being generated with the status "Waiting for the runner"
+    And the signpost moves
     When the runner starts on the link
     Then the link is being generated with the status "Starting the environment and creating the link"
     And the status changed in place
     And 1 link message was sent
     When the runner answers with a link
     Then I land on the link the runner answered with
+
+  Scenario: A link that answers slowly is asked for once and opens
+    Given a disposable link ticket whose runner is online
+    And I am logged in as the account "north-lead"
+    When I open the ticket's login link for "north-lead"
+    And the runner answers with a link that needs 8 seconds to load
+    Then I land on the link the runner answered with
+    And the link was asked for once
 
   @nojs
   Scenario: Without JavaScript the page still lands on the link

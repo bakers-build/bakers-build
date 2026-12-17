@@ -46,7 +46,7 @@ Opening it sends one request to the runner and shows *Link is being generated* w
 | *(redirect)* | The link is ready | Nothing; credentials a tunnel needs travel only in the redirect. |
 | *The runner is offline* | No runner, or not online. No request was sent. | Start the runner, then open the link again. |
 | *This link is not set up* | The runner offers no link with this key. No request was sent. | Add the key to `hooks.links` and restart the runner. |
-| *This link cannot be opened* | The account or an argument is not allowed. No request was sent. | Use an entry point the `link` tool returns. |
+| *This link cannot be opened* | The account or an argument is not allowed, or the runner no longer serves the workspace. No request was sent. | Use an entry point the `link` tool returns, or ask the runner's owner. |
 | *The runner could not create the link* | The runner reported a failure, for example the command failed or the ticket has no worktree there; the page shows why. | Fix the cause, then *Try again*. |
 | *The runner answered without a link* | The answer holds no `http(s)` URL. | Check the command's last output line, then *Try again*. |
 | *The runner did not answer in time* | No answer within 180 seconds. | *Try again*. |

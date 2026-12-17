@@ -198,17 +198,17 @@ final class LinkEntryPointTest extends KernelTestBase {
    */
   public function testPollReportsOnlyChanges(): void {
     $message = $this->sent();
-    $this->assertPoll(FALSE, $message, 'pending');
+    $this->assertUnchanged($message, 'pending');
 
     $this->writeResult($message, 'running', NULL);
     $line = $this->crawl($this->statusAnswer($message, ['seen' => 'pending']));
     self::assertSame(self::WAITING['running'], $line->filter('body > #bb-link-status')->text());
     self::assertStringContainsString('seen=running', (string) $line->filter('#bb-link-status')->attr('data-hx-get'));
     self::assertCount(0, $line->filter('h1, [role=status]'), 'Only the line is replaced.');
-    $this->assertPoll(FALSE, $message, 'running');
+    $this->assertUnchanged($message, 'running');
 
     $this->age($message);
-    $this->assertPoll(TRUE, $message, 'running');
+    $this->assertReloadsOnce($message, 'running');
     self::assertCount(1, $this->messages());
   }
 
@@ -217,7 +217,7 @@ final class LinkEntryPointTest extends KernelTestBase {
    */
   public function testPollReloadsOnceAnswered(): void {
     foreach (['done', 'failed'] as $status) {
-      $this->assertPoll(TRUE, $this->sent($status, self::ANSWER), 'pending');
+      $this->assertReloadsOnce($this->sent($status, self::ANSWER), 'pending');
     }
   }
 
@@ -290,6 +290,17 @@ final class LinkEntryPointTest extends KernelTestBase {
     self::assertStringContainsString('Use a link the ticket offers', $page->text());
     self::assertStringNotContainsString('payload', $page->text());
     self::assertStringNotContainsString('north-lead', $page->text());
+  }
+
+  /**
+   * A runner whose owner left the workspace is named as a possible cause.
+   */
+  public function testRunnerThatLeftTheWorkspaceIsExplained(): void {
+    $this->conductor->set('owner_user_id', $this->outsider->id())->save();
+    $page = $this->crawl($this->open('login', ['user' => 'north-lead']));
+    $this->assertOutcome('This link cannot be opened', $page);
+    self::assertStringContainsString('the runner no longer serves this workspace', $page->text());
+    self::assertSame([], $this->messages());
   }
 
   /**
@@ -444,13 +455,34 @@ final class LinkEntryPointTest extends KernelTestBase {
   }
 
   /**
-   * The poll's answer is empty, and asks for a reload or not.
+   * The poll's answer is empty and asks for nothing.
    */
-  private function assertPoll(bool $reload, BbInboxMessageInterface $message, string $seen): void {
+  private function assertUnchanged(BbInboxMessageInterface $message, string $seen): void {
+    $this->assertEmptyAnswer(NULL, $message, $seen);
+  }
+
+  /**
+   * The poll ends: the next line asks a single time, and that answer reloads.
+   *
+   * The page stays until a slow link answers; a poll that went on would start
+   * the navigation again each time.
+   */
+  private function assertReloadsOnce(BbInboxMessageInterface $message, string $seen): void {
+    $line = $this->crawl($this->statusAnswer($message, ['seen' => $seen]))->filter('body > #bb-link-status');
+    self::assertSame(self::WAITING['running'], $line->text());
+    self::assertSame('load', $line->attr('data-hx-trigger'));
+    self::assertStringContainsString('seen=ended', (string) $line->attr('data-hx-get'));
+    $this->assertEmptyAnswer('true', $message, 'ended');
+  }
+
+  /**
+   * The answer is an empty 204 with the given `HX-Refresh`.
+   */
+  private function assertEmptyAnswer(?string $refresh, BbInboxMessageInterface $message, string $seen): void {
     $response = $this->statusAnswer($message, ['seen' => $seen]);
     self::assertInstanceOf(Response::class, $response);
     self::assertSame([204, ''], [$response->getStatusCode(), $response->getContent()]);
-    self::assertSame($reload ? 'true' : NULL, $response->headers->get('HX-Refresh'));
+    self::assertSame($refresh, $response->headers->get('HX-Refresh'));
   }
 
   /**

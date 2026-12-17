@@ -44,6 +44,11 @@ final class LinkEntryController implements ContainerInjectionInterface {
   private const REFRESH_SECONDS = '3';
 
   /**
+   * What the last status line has seen: the waiting is over.
+   */
+  private const ENDED = 'ended';
+
+  /**
    * The element a poll replaces.
    */
   private const STATUS_ID = 'bb-link-status';
@@ -100,7 +105,7 @@ final class LinkEntryController implements ContainerInjectionInterface {
     catch (InboxRejected | AccessException) {
       return $this->outcome(
         $this->t('This link cannot be opened'),
-        $this->t('Nothing was sent. The address names an account or a value this link does not accept. Use a link the ticket offers.'),
+        $this->t("Nothing was sent. The address names an account or a value this link does not accept, or the runner no longer serves this workspace. Use a link the ticket offers, or ask the runner's owner."),
         icon: 'signpost-denied',
       );
     }
@@ -109,6 +114,10 @@ final class LinkEntryController implements ContainerInjectionInterface {
 
   /**
    * Shows where the request stands; with `?seen=<status>` answers the poll.
+   *
+   * The page stays until a slow link answers, and each reload starts the
+   * navigation again. So the end first replaces the polling line by one that
+   * asks a single time, and only that request gets the reload.
    *
    * @param \Drupal\bb_core\Entity\BbTicketInterface $bb_ticket
    *   The ticket.
@@ -120,7 +129,7 @@ final class LinkEntryController implements ContainerInjectionInterface {
    *   The request.
    *
    * @return array<string, mixed>|\Symfony\Component\HttpFoundation\Response
-   *   The page, the redirect to the link, or the poll's answer: the changed
+   *   The page, the redirect to the link, or the poll's answer: the next
    *   status line, else empty.
    */
   public function status(BbTicketInterface $bb_ticket, string $key, BbInboxMessageInterface $bb_inbox_message, Request $request): array|Response {
@@ -130,8 +139,9 @@ final class LinkEntryController implements ContainerInjectionInterface {
     $timedOut = $open && (int) $bb_inbox_message->get('created')->value + InboxPendingResource::ANSWER_WINDOW < $this->time->getRequestTime();
     $waiting = $open && !$timedOut;
     if ($request->query->has('seen')) {
-      if ($waiting && $request->query->get('seen') !== $status) {
-        return $this->statusLine($bb_ticket, $key, $bb_inbox_message);
+      $now = $waiting ? $status : self::ENDED;
+      if ($request->query->get('seen') !== $now) {
+        return $this->statusLine($bb_ticket, $key, $bb_inbox_message, $now);
       }
       $htmx = $waiting ? new Htmx() : (new Htmx())->refreshHeader(TRUE);
       return new Response('', Response::HTTP_NO_CONTENT, $htmx->getHeaders()->all());
@@ -191,7 +201,7 @@ final class LinkEntryController implements ContainerInjectionInterface {
         '#type' => 'component',
         '#component' => 'bb_theme:zone',
         '#props' => ['inset' => 'none'],
-        '#slots' => ['content' => $this->statusLine($ticket, $key, $message)],
+        '#slots' => ['content' => $this->statusLine($ticket, $key, $message, $message->status())],
         // Stays on the page while its content is swapped, so it announces.
         '#attributes' => ['role' => 'status'],
       ],
@@ -209,21 +219,29 @@ final class LinkEntryController implements ContainerInjectionInterface {
   }
 
   /**
-   * What the runner is doing: a signpost and one line, polling for the next.
+   * What the runner is doing: a signpost and one line, asking for the next.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket.
+   * @param string $key
+   *   The link key.
+   * @param \Drupal\bb_inbox\Entity\BbInboxMessageInterface $message
+   *   The message.
+   * @param string $seen
+   *   The message status the line shows, or self::ENDED.
    *
    * @return array<string, mixed>
    *   The render array.
    */
-  private function statusLine(BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message): array {
-    $status = $message->status();
-    $build = $status === BbInboxMessageInterface::STATUS_PENDING
+  private function statusLine(BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message, string $seen): array {
+    $build = $seen === BbInboxMessageInterface::STATUS_PENDING
       ? $this->signpost($this->t('Waiting for the runner'), 'signpost-seeking')
       : $this->signpost($this->t('Starting the environment and creating the link'), 'signpost-near');
     $build['#attributes'] = ['id' => self::STATUS_ID];
     (new Htmx())
-      ->get($this->url('link_status', $ticket, $key, $message)->setOption('query', ['seen' => $status]))
+      ->get($this->url('link_status', $ticket, $key, $message)->setOption('query', ['seen' => $seen]))
       ->onlyMainContent()
-      ->trigger(self::POLL)
+      ->trigger($seen === self::ENDED ? 'load' : self::POLL)
       ->select('#' . self::STATUS_ID)
       ->target('#' . self::STATUS_ID)
       ->swap('outerHTML')
