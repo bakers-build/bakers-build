@@ -1262,7 +1262,7 @@ describe('recipe run profile', () => {
       ]),
     ).toEqual(['plan-content']);
   });
-  it('merges a hotfix into production first, then the back branch into development', async () => {
+  it('merges a hotfix into production first, then into development', async () => {
     const summary = comment(
       'summary',
       'MR 51 is in production, login 200; MR 52 brought the same commits to develop.',

@@ -20,7 +20,7 @@ loads every installed `bb-recipe-*` skill completely and picks the method that f
 | `@bakers-build/bb-recipe-matt` | The Matt method for feature, bug and chore tickets. |
 | `@bakers-build/bb-recipe-superpowers` | The superpowers method for the same ticket types. |
 | `@bakers-build/bb-recipe-ship`, `@bakers-build/bb-recipe-verify` | The recipes of `ship` and `verification` tickets. |
-| `@bakers-build/bb-recipe-update` | Applies listed updates with the project's update skill: a `chore` into the base branch, a hotfix (`ship`) into production first, then into the base branch. |
+| `@bakers-build/bb-recipe-update` | Applies listed updates with the project's update skill: a `chore` into the base branch, a hotfix (`ship`) into production first, then into development. |
 | `@bakers-build/bb-verdict` | The review subagent's start: an independent verdict and findings. |
 | `@bakers-build/bb-label-auto` | Loaded by the `bb-workflow` frame for a ticket labelled `auto`, in any state, as every `bb-label-<label>` skill is: it carries the ticket to `done` on its own, asks the user only what is theirs to decide and for one acceptance only when they had something to decide, and refers technical problems to the developers. |
 | `@bakers-build/bb-label-human-review` | Loaded by the frame for a ticket labelled `human-review`, in any state: it passes every gate up to a published review verdict on its own; the assignee or a reviewer (not a service account) confirms the verdict and authorizes the merge. |

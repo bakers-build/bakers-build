@@ -113,6 +113,9 @@ function fakeBackend(options: {
       calls.push(
         `merge:${pr.number}:${o.method}:${o.deleteSource}:${o.subject}\n${o.body}`,
       );
+      // A merged PR is no longer open.
+      const at = prs.findIndex((p) => p.number === pr.number);
+      if (at >= 0) prs.splice(at, 1);
     },
     isMerged: async () => true,
     jobLog: async (jobId, maxBytes, fork) => {
@@ -1310,6 +1313,54 @@ describe('forge tools for a run clone', () => {
     rmSync(join(record.gitDir, 'config'));
     expect(run('rev-parse', `origin/${RUN.branchName}`)).toBe(tip);
     expect(markerRan(f)).toBe(false);
+  });
+
+  it('brings one branch into production, then into development once the environment changes', async () => {
+    const { f, workspace, run, commit } = cloned();
+    const { backend, calls } = fakeBackend({ remote: f.remote, checks: green });
+    const tools = forgeTools({ backend: async () => backend, settings: {} });
+    // Development has work that production lacks.
+    const seed = join(f.root, 'seed');
+    git(seed, 'checkout', '-q', 'next');
+    const development = f.commit(seed, 'development-only');
+    git(seed, 'push', '-q', `file://${f.remote}`, 'next');
+    const tip = commit('hotfix.txt');
+    // base_branch is production throughout; only the environment moves the target.
+    const hotfix = { ...RUN, baseBranch: 'main', targetBranch: 'main' };
+    let targetBranch = 'main';
+    const call = async (name: string, args: Record<string, unknown> = {}) =>
+      JSON.parse(
+        (
+          await tools[name]!(
+            request(args, workspace, hotfix, async () => ({
+              ...hotfix,
+              targetBranch,
+            })),
+          )
+        ).text,
+      );
+    const title = 'fix: hotfix';
+
+    await call('forge_push');
+    expect((await call('forge_pr_upsert', { title })).target).toBe('main');
+    expect((await call('forge_merge')).source_deleted).toBe(true);
+    git(f.remote, 'update-ref', '-d', `refs/heads/${RUN.branchName}`);
+
+    targetBranch = 'next';
+    expect((await call('forge_push')).sha).toBe(tip);
+    expect(f.remoteSha(RUN.branchName)).toBe(tip);
+    const updated = await call('forge_update_branch');
+    expect(updated).toMatchObject({ target: development, sync: 'in_place' });
+    run('merge', '-q', '--ff-only', updated.resulting);
+    expect((await call('forge_push')).sha).toBe(updated.resulting);
+    const second = await call('forge_pr_upsert', { title });
+    expect(second).toMatchObject({ target: 'next', created: true });
+    expect((await call('forge_merge')).into).toBe('next');
+
+    expect(calls.filter((c) => c.startsWith('create:'))).toEqual([
+      `create:${RUN.branchName}->main:${title}`,
+      `create:${RUN.branchName}->next:${title}`,
+    ]);
   });
 
   it('forge_push rejects a commit that changes a protected path and pushes nothing', async () => {

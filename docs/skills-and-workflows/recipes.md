@@ -30,7 +30,7 @@ A shipped recipe names original skills from an external plugin. Add the recipe's
 | `bb-recipe-superpowers` | `superpowers` | `https://github.com/obra/superpowers.git` | `v7.0.0` | `{ url: 'https://github.com/obra/superpowers.git', ref: 'v7.0.0', plugins: ['superpowers'] }` |
 | `bb-recipe-ship`, `bb-recipe-update`, `bb-recipe-verify` | none | — | — | — |
 
-`bb-recipe-update` applies the updates with your own skill: name it in an *Update* hint under `## bb-phase-work` in `WORKFLOW.md`; without the hint the run stops in plan. An update is a `chore` and merges into the ticket's base branch. A hotfix is a `ship` ticket whose environment is production (with a `base_url`) and whose base branch is the development branch; it merges into production, checks the deploy, then merges the same commits into the base branch. A hotfix cannot run isolated: a person adds the label `runtime:system`, and the machine sets [`runtime.allow_unsandboxed`](/configuration/slot-catalogs#unsandboxed-runs) to `true`.
+`bb-recipe-update` applies the updates with your own skill: name it in an *Update* hint under `## bb-phase-work` in `WORKFLOW.md`; without the hint the run stops in plan. An update is a `chore` and merges into the ticket's base branch. A hotfix is a `ship` ticket: create it with production as its only environment (with a `base_url`) and the production branch as its base branch, which a run cannot change. The project also needs an environment for the development branch; it needs no `base_url`. The hotfix merges into production, checks the deploy, then merges the same branch into development. It runs in every runtime, isolated ones included.
 
 ## Add your own recipe
 
