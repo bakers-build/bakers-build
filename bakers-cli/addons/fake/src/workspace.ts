@@ -10,9 +10,20 @@ import type {
   WorktreeTeardown,
 } from '@bakers-build/conductor/contract';
 
+type FakeInstructions = EnsuredWorkspace['instructions'];
+
 export class FakeWorkspace implements BbWorkspace {
+  /** `instructions: null` models a worktree without `WORKFLOW.md`; default: a loaded file. */
+  constructor(
+    private readonly opts: { instructions?: FakeInstructions } = {},
+  ) {}
+
   async ensure(identifier: string, _title?: string): Promise<EnsuredWorkspace> {
-    return { path: `/fake/${identifier}`, instructions: null, created: true };
+    const instructions =
+      this.opts.instructions === undefined
+        ? { path: `/fake/${identifier}/WORKFLOW.md`, sha256: 'fake', text: '' }
+        : this.opts.instructions;
+    return { path: `/fake/${identifier}`, instructions, created: true };
   }
 
   async remove(

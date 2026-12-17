@@ -19,6 +19,7 @@ import {
   transferIsolatedCommit,
 } from '@bakers-build/core';
 import { HttpError } from 'dropsh/plugin';
+import { DEFAULT_AGENT_PROMPT } from '../config.js';
 import type { PluginLaunch } from '../plugins/agent.js';
 import {
   type BbAgent,
@@ -2052,13 +2053,12 @@ export class Conductor {
     for (const [key, value] of Object.entries(ws.env ?? {})) {
       if (!isReservedEnvKey(key)) env[key] = value;
     }
-    // A claimable state has no project policy without a WORKFLOW.md. Warn and
-    // proceed so the missing project instructions are observable without
-    // wedging the run. `ws.instructions` is the loaded file (null when absent).
-    if (!ws.instructions) {
-      this.logger.warn(
-        { ticket: t.identifier, workspace: ws.path },
-        'WORKFLOW.md missing — no project instructions dispatched',
+    // The default prompt sends the agent to ./WORKFLOW.md: without the file it
+    // would idle, so fail the dispatch (markFailed shows why); an own prompt runs.
+    if (!ws.instructions && this.config.prompt === DEFAULT_AGENT_PROMPT) {
+      throw new Error(
+        `WORKFLOW.md missing in ${ws.path}: the default prompt sends the agent to ./WORKFLOW.md. ` +
+          'Add the file or set an own prompt in the project config.',
       );
     }
     // BB-599: one listener context per dispatch. Its `env` IS the run env,
@@ -2198,14 +2198,12 @@ export class Conductor {
     // re-creates it. Sibling prior-state run tabs are left to the worktree reap.
     await this.executor.cleanupRun(t.branchName, run.runId);
     await this.cleanupRuntime(run.runUuid, run.runId);
-    let prompt = ws.instructions
-      ? renderPrompt(this.config.prompt, {
-          identifier: t.identifier,
-          state: t.state || 'qualification',
-          runUuid: run.runUuid,
-          ticketUuid: t.uuid,
-        })
-      : '';
+    let prompt = renderPrompt(this.config.prompt, {
+      identifier: t.identifier,
+      state: t.state || 'qualification',
+      runUuid: run.runUuid,
+      ticketUuid: t.uuid,
+    });
     const runtimeText = this.runtimePlugin(run.runUuid).prompt;
     if (prompt && runtimeText) prompt += `\n\n${runtimeText}`;
     if (prompt && ws.clone) {

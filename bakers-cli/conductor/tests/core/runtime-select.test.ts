@@ -68,13 +68,18 @@ class Workspace implements BbWorkspace {
     this.shares[identifier] = options?.shared;
     const parent = join(root, 'parent');
     const workspace = join(root, identifier);
+    const instructions = {
+      path: join(workspace, 'WORKFLOW.md'),
+      sha256: 'fake',
+      text: '',
+    };
     if (!options?.clone) {
       mkdirSync(workspace, { recursive: true });
-      return { path: workspace, instructions: null, created: false };
+      return { path: workspace, instructions, created: false };
     }
     git(parent, 'branch', '-f', branch);
     const clone = createRunClone({ parent, workspace, branch });
-    return { path: workspace, instructions: null, created: false, clone };
+    return { path: workspace, instructions, created: false, clone };
   }
 }
 
