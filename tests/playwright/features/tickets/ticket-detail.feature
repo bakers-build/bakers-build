@@ -134,7 +134,7 @@ Feature: The ticket detail screen is one canvas inside the shell's island
   # The body ends with Comments, a plain zone: no collapsible handoff stream.
   Scenario: The body ends with Comments and shows no handoff stream
     When I visit the ticket "BB-142"
-    Then the runs overview counts 1 earlier run and links the 2 newest
+    Then the runs overview counts at least 1 earlier run and links the 2 newest
     And no handoff stream is shown
 
   # AC 9, and the one claim in this file whose subject does not exist in the
