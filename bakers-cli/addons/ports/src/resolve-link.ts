@@ -20,7 +20,14 @@ type SharedLink = {
   access?: { user: string; password: string };
 };
 
-/** The link points at this service: its origin, or its host header, is the link's. */
+/** The port a URL connects to, its scheme's default included. */
+const portOf = (u: URL) => u.port || (u.protocol === 'https:' ? '443' : '80');
+
+/**
+ * The link points at this service: its origin, or its host header, is the
+ * link's. A host header without a port matches only the service on the link's
+ * port, since web, mailpit and storybook share one host header.
+ */
 export function matchesLink(
   link: URL,
   target: {
@@ -29,9 +36,11 @@ export function matchesLink(
     readonly discovered?: string | undefined;
   },
 ): boolean {
+  const service = new URL(target.discovered ?? target.service);
   return (
-    new URL(target.discovered ?? target.service).origin === link.origin ||
-    target.hostHeader === link.host
+    service.origin === link.origin ||
+    target.hostHeader === link.host ||
+    (target.hostHeader === link.hostname && portOf(service) === portOf(link))
   );
 }
 

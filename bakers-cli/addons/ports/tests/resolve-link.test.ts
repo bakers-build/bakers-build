@@ -69,6 +69,35 @@ describe('tunnelLink', () => {
     ).toBe('https://web-t-1.example.com//evil.test/x');
   });
 
+  it('matches a service on its own port by host header and port', () => {
+    const storybook = record({
+      key: 'storybook',
+      service: 'https://127.0.0.1:6007',
+      discovered: 'https://127.0.0.1:6007',
+      url: 'https://storybook-t-1.example.com',
+    });
+    expect(
+      tunnelLink('https://site.ddev.site:6007/?path=/x', [storybook])?.url,
+    ).toBe('https://storybook-t-1.example.com/?path=/x');
+  });
+
+  it('picks the tunnel whose port is the link port under a shared host header', () => {
+    const records = [
+      record({ service: 'https://127.0.0.1:443' }),
+      record({
+        key: 'storybook',
+        service: 'https://127.0.0.1:6007',
+        url: 'https://storybook-t-1.example.com',
+      }),
+    ];
+    expect(tunnelLink('https://site.ddev.site:6007/x', records)?.url).toBe(
+      'https://storybook-t-1.example.com/x',
+    );
+    expect(tunnelLink('https://site.ddev.site/x', records)?.url).toBe(
+      'https://web-t-1.example.com/x',
+    );
+  });
+
   it.each([
     ['a pending tunnel', [record({ applied: 'pending' })]],
     ['a tunnel without url', [record({ url: undefined })]],
@@ -89,6 +118,8 @@ describe('matchesLink', () => {
     ],
     [{ service: 'https://site.ddev.site' }, false],
     [{ service: 'http://127.0.0.1:1', hostHeader: 'site.ddev.site' }, false],
+    [{ service: 'https://127.0.0.1:8443', hostHeader: 'site.ddev.site' }, true],
+    [{ service: 'https://127.0.0.1:443', hostHeader: 'site.ddev.site' }, false],
   ])('%j → %s', (target, expected) => {
     expect(matchesLink(link, target)).toBe(expected);
   });
