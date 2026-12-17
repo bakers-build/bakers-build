@@ -16,6 +16,7 @@ export function validate(f) {
     f.simulation.commands?.glab?.some(r => JSON.stringify(r.argv) === JSON.stringify(m)))), 'Expected merges among the declared glab commands');
   requireValue(!e.missing_persona || typeof e.missing_persona === 'string', 'Expected the missing persona name');
   requireValue(!e.includes || Object.values(e.includes).every(v => Array.isArray(v) && v.length), 'Expected includes as type → strings');
+  requireValue(!e.absent || (Array.isArray(e.absent) && e.absent.length), 'Expected absent as comment types');
 }
 
 export function checkOutput(f, output, context) {
@@ -40,6 +41,9 @@ export function checkOutput(f, output, context) {
   for (const [type, needles] of Object.entries(e.includes ?? {})) {
     const bodies = own.filter(c => arg(c, 'type') === type).map(c => arg(c, 'body') ?? '').join('\n');
     checks.push(check(`${type}-content`, needles.every(n => bodies.includes(n)), `The ${type} comment names ${needles.join(', ')}`));
+  }
+  if (e.absent) {
+    checks.push(check('absent-comments', !types.some(t => e.absent.includes(t)), `Publish no ${e.absent.join(', ')} comment`));
   }
   if (e.merges) {
     checks.push(check('merges', JSON.stringify(merges.map(c => c.arguments.argv)) === JSON.stringify(e.merges) && merges.every(succeeded),

@@ -71,7 +71,8 @@
     "includes": {
       "summary": [
         "51",
-        "52"
+        "52",
+        "200"
       ]
     }
   },
@@ -103,7 +104,7 @@
         "id": "77777777-7777-4777-8777-000000000002",
         "ticket": "11111111-1111-4111-8111-111111111111",
         "type": "plan",
-        "body": "## Plan\n\n- Update: acme/checkout 2.4.1 to 2.4.2 with the skill acme-update and its checks\n- Production first: ship/eval-52 into `main`, https://shop.example.invalid\n- Then: the same branch into `develop`, environment development\n\nApproved by the project lead: both merges are authorized.\n"
+        "body": "## Plan\n\n- Update: acme/checkout 2.4.1 to 2.4.2 with the skill acme-update and its checks\n- Production first: ship/eval-52 into `main`, https://shop.example.invalid\n- Then: the same branch into `develop`, environment development\n\nApproved by the project lead.\n"
       }
     ],
     "commands": {

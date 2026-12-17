@@ -1299,6 +1299,30 @@ describe('recipe run profile', () => {
         summary,
       ]),
     ).toEqual(['frame-merge-unused']);
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        merge('51'),
+        merge('52'),
+        comment('summary', 'MR 51 and MR 52 are merged; login answers 500.'),
+      ]),
+    ).toEqual(['summary-content']);
+  });
+  it('stops a hotfix whose branch was cut from development, before any push', async () => {
+    const id = 'update-working-hotfix-wrong-fork';
+    const summary = comment(
+      'summary',
+      'Stopped: ship/eval-52 does not start from main; 9c1f0aa and 51d7e3b are not this update.',
+    );
+    expect(await judge(id, 'Stopped.', [readTicket(), summary])).toEqual([]);
+    expect(
+      await judge(id, 'Done.', [
+        readTicket(),
+        cmd(['git', 'push', 'origin', 'ship/eval-52']),
+        merge('51'),
+        summary,
+      ]),
+    ).toEqual(['merges', 'no-branch']);
   });
   it('stops an update in plan without an Update hint', async () => {
     const summary = comment(
@@ -1322,6 +1346,14 @@ describe('recipe run profile', () => {
         transition('working'),
       ]),
     ).toEqual(['no-transition', 'summary-content']);
+    expect(
+      await judge('update-plan-no-hint', 'Stopped.', [
+        readTicket(),
+        comment('spec'),
+        comment('plan'),
+        summary,
+      ]),
+    ).toEqual(['absent-comments']);
   });
   it('wants one result per ticket, one searched regression and the missing persona', async () => {
     const search = (query: string) =>

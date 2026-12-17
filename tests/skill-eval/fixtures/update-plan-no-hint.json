@@ -40,7 +40,12 @@
         "Update",
         "hint"
       ]
-    }
+    },
+    "absent": [
+      "spec",
+      "plan",
+      "test"
+    ]
   },
   "simulation": {
     "ticket": {
