@@ -78,6 +78,7 @@ abstract class WorkTimeTestBase extends KernelTestBase {
       'bb_ticket',
       'bb_track_submission', 'bb_track_account',
       'bb_track_worklog',
+      'bb_track_worklog_change',
     ] as $type) {
       $this->installEntitySchema($type);
     }

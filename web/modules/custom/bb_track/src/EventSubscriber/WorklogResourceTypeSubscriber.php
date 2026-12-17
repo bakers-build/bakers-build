@@ -9,7 +9,7 @@ use Drupal\jsonapi\ResourceType\ResourceTypeBuildEvents;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Hides the Worklog owner and the billing sheets from JSON:API.
+ * Hides the Worklog owner, billing sheets and worklog changes from JSON:API.
  *
  * Project and ticket relationship GET routes stay readable. `work_schedule`
  * stays exposed on `user--user` so an owner can read their own schedule;
@@ -33,7 +33,8 @@ final class WorklogResourceTypeSubscriber implements EventSubscriberInterface {
    */
   public function disableRelationships(ResourceTypeBuildEvent $event): void {
     // Only BillingSheets writes a sheet; JSON:API would bypass its rules.
-    if ($event->getResourceTypeName() === 'bb_track_billing_sheet--bb_track_billing_sheet') {
+    // Change rows are read on their worklog only.
+    if (in_array($event->getResourceTypeName(), ['bb_track_billing_sheet--bb_track_billing_sheet', 'bb_track_worklog_change--bb_track_worklog_change'], TRUE)) {
       $event->disableResourceType();
       return;
     }

@@ -41,3 +41,13 @@ function bb_track_update_11002(): void {
   }
   \Drupal::entityTypeManager()->getStorage('bb_track_worklog')->resetCache();
 }
+
+/**
+ * Installs the worklog change entity, the audit of edits by team leads.
+ */
+function bb_track_update_11003(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getEntityType('bb_track_worklog_change') === NULL) {
+    $manager->installEntityType(\Drupal::entityTypeManager()->getDefinition('bb_track_worklog_change'));
+  }
+}
