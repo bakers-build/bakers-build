@@ -31,6 +31,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 final class WorklogAccessControlHandler extends EntityAccessControlHandler implements EntityHandlerInterface {
 
   /**
+   * Fields a team lead may edit on a member's entry.
+   */
+  private const LEAD_FIELDS = ['work_date', 'duration_seconds', 'description', 'ticket_id', 'account_id'];
+
+  /**
    * Constructs the handler.
    *
    * @param \Drupal\Core\Entity\EntityTypeInterface $entity_type
@@ -124,9 +129,9 @@ final class WorklogAccessControlHandler extends EntityAccessControlHandler imple
     if ($operation === 'edit' && in_array($field_definition->getName(), ['billing_sheet_id', 'billing_status'], TRUE)) {
       return AccessResult::forbidden();
     }
-    // Only the owner moves an entry to another project.
+    // Someone else edits only these fields; the project stays the owner's.
     $entry = $items?->getEntity();
-    if ($operation === 'edit' && $field_definition->getName() === 'project_id'
+    if ($operation === 'edit' && !in_array($field_definition->getName(), self::LEAD_FIELDS, TRUE)
       && $entry instanceof Worklog && !$entry->isNew() && (int) $entry->getOwnerId() !== (int) $account->id()) {
       return AccessResult::forbidden()->addCacheContexts(['user'])->addCacheableDependency($entry);
     }

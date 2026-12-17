@@ -542,6 +542,13 @@ final class WorklogAccessTest extends KernelTestBase {
     self::assertFalse($entry->get('project_id')->access('edit', $w['L']));
     self::assertTrue($entry->get('description')->access('edit', $w['L']));
     self::assertTrue($entry->get('project_id')->access('edit', $w['M']));
+    foreach (['timezone', 'derivation', 'state', 'voided'] as $field) {
+      self::assertFalse($entry->get($field)->access('edit', $w['L']), $field);
+    }
+    foreach (['work_date', 'duration_seconds', 'ticket_id', 'account_id'] as $field) {
+      self::assertTrue($entry->get($field)->access('edit', $w['L']), $field);
+    }
+    self::assertTrue($entry->get('timezone')->access('edit', $w['M']));
   }
 
   /**
@@ -561,6 +568,7 @@ final class WorklogAccessTest extends KernelTestBase {
     self::assertTrue($proposed->access('delete', $w['M']));
     foreach ([$w['L'], $w['M2'], $w['WL'], new AnonymousUserSession()] as $other) {
       self::assertFalse($proposed->access('view', $other));
+      self::assertFalse($proposed->access('update', $other));
     }
     self::assertSame([$recorded], array_map('intval', array_values($this->queryAs($w['L']))));
     self::assertContains((int) $proposed->id(), array_map('intval', $this->queryAs($w['M'])));

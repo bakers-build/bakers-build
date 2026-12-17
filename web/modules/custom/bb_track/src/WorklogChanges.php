@@ -34,7 +34,7 @@ final class WorklogChanges {
   ) {}
 
   /**
-   * Writes one row per audited field that differs, unless the author saves.
+   * One row per audited field whose stored value differs; none for the author.
    */
   public function record(Worklog $entry, Worklog $original): void {
     $editor = (int) $this->currentUser->id();
@@ -43,15 +43,14 @@ final class WorklogChanges {
     }
     $storage = $this->entityTypeManager->getStorage('bb_track_worklog_change');
     foreach (self::FIELDS as $field) {
-      $old = $this->display($original, $field);
-      $new = $this->display($entry, $field);
-      if ($old !== $new) {
+      // Stored values decide; labels such as account names need not be unique.
+      if ($original->get($field)->getString() !== $entry->get($field)->getString()) {
         $storage->create([
           'worklog_id' => $entry->id(),
           'editor_id' => $editor,
           'field' => $field,
-          'old_value' => $old,
-          'new_value' => $new,
+          'old_value' => $this->display($original, $field),
+          'new_value' => $this->display($entry, $field),
         ])->save();
       }
     }

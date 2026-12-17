@@ -117,6 +117,27 @@ final class WorklogChangesTest extends KernelTestBase {
   }
 
   /**
+   * Moving time between two accounts with the same name is still audited.
+   */
+  public function testSameNamedAccountSwitchIsAudited(): void {
+    $entry = $this->teamEntry('M', 'P1');
+    $this->actAs($this->createUser(['administer bakers'], 'billing-admin'));
+    $assignments = $this->container->get('bb_track.assignments');
+    $first = $assignments->saveAccount((int) $this->world['P1']->id(), ['name' => 'Support']);
+    $second = $assignments->saveAccount((int) $this->world['P1']->id(), ['name' => 'Support']);
+    $this->load($entry)->set('account_id', $first->id())->save();
+    $before = count($this->rows($entry));
+
+    $this->actAs($this->world['L']);
+    $this->load($entry)->set('account_id', $second->id())->save();
+
+    $after = $this->rows($entry);
+    $rows = array_slice($after, 0, count($after) - $before);
+    self::assertCount(1, $rows);
+    self::assertSame('account_id', $rows[0]->get('field')->value);
+  }
+
+  /**
    * Date and duration are stored as display text.
    */
   public function testDateAndDurationAreDisplayText(): void {
