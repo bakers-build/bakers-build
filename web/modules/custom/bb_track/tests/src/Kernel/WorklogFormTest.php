@@ -713,6 +713,23 @@ final class WorklogFormTest extends KernelTestBase {
   }
 
   /**
+   * The owner reaches the edit route of their approved, read-only entry.
+   */
+  public function testOwnerReachesEditRouteOfApprovedEntry(): void {
+    $this->actAs($this->employee);
+    $entry = $this->createApproved();
+    $result = $this->container->get('access_manager')->checkNamedRoute(
+      'bb_track.worklog.edit',
+      [
+        'bb_track_worklog' => $entry->uuid(),
+      ],
+      $this->employee,
+      TRUE,
+    );
+    self::assertTrue($result->isAllowed());
+  }
+
+  /**
    * A team lead moves a member's entry to another billing account.
    */
   public function testLeadSavesMemberEntryWithNewAccount(): void {
