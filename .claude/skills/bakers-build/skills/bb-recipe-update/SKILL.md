@@ -10,8 +10,7 @@ recipe owns only branches and merge requests.
 
 A **hotfix** is a `ship` ticket whose `base_branch` is production's. One branch goes into
 **production**, the `bakers_project_read` `environments` entry with that `branch`, then
-**development**, the entry the ticket names, else that of the repository's
-`default_branch`.
+**development**, the entry on the repository's `default_branch`.
 
 **Fork check**: after `forge_fetch`, `git log origin/<base_branch>..HEAD` lists only this ticket's
 commits. Any other would reach production unreleased: stop; a person recreates the branch.
@@ -27,7 +26,8 @@ commits. Any other would reach production unreleased: stop; a person recreates t
 
 ### bb-phase-work
 
-For listed updates, never merged work. Type `ship` only when production comes first, else `chore`. Only a person can set a hotfix's `base_branch` to production: ask.
+For listed updates, never merged work. Type `ship` only when production comes first, else `chore`.
+Only a person can set a hotfix's `base_branch` to production: ask.
 
 ## bb-state-plan
 
@@ -40,7 +40,8 @@ Publish a `summary` with the reason and stop when:
 - its development environment is missing or on production's `branch`;
 - the fork check fails.
 
-Plan with the update skill and its checks. A hotfix plan names both environments; approval covers both merges.
+Plan with the update skill and its checks. A hotfix plan names both environments; approval covers
+both merges.
 
 ## bb-state-working
 
