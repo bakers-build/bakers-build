@@ -17,7 +17,9 @@ describe('ports inbox', () => {
       label: 'Share services',
       access: 'view',
     });
-    expect(inbox?.bindings).toEqual({ tunnel: { tool: 'ports_up', args: {} } });
+    expect(inbox?.bindings).toEqual({
+      tunnel: { tool: 'ports_up', args: { access: true } },
+    });
     expect(inbox?.handlers).toBeUndefined();
     expect(tools?.tools).toHaveProperty('ports_up');
   });

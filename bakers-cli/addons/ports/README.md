@@ -91,7 +91,9 @@ bakers ports reap                         machine-wide reconciliation + legacy c
 (found through `<BAKERS_HOME>/conductors/*.json`, with its operator token): the runner is the only
 writer of the tunnel routes. With no live runner they exit 1 naming `bakers runner start` and write
 nothing. `list` stays local. Agents use the same tools, `ports_up`, `ports_down`, `ports_status` and
-`ports_reap`, through the runner's MCP server (`src/tools.ts`).
+`ports_reap`, through the runner's MCP server (`src/tools.ts`). `ports_up` without a key answers
+`## Preview links` and one `- [key](url)` line per service; with `access: true`, which only the
+*Share services* binding sends, a basic-auth tunnel's line adds its user and password.
 
 `<service-key>` is a claimed key (`web`, `web-admin-site-test`, `mailpit`, …), never a raw
 port — the removed generic `up <port> --url` path returned a bare numeric port
