@@ -27,7 +27,6 @@ use Drupal\bb_core\Plugin\UiPatterns\Source\EntityFormSource;
 use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
 use Drupal\ui_patterns\PropTypeInterface;
 use Drupal\ui_patterns\SourcePluginBase;
-use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -336,7 +335,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   public function testHeaderDescriptionCarriesTheAgeOnTheTicketOnly(): void {
     $owner = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(UserInterface::class, $owner);
     $this->ticket->set('owner_user_id', $owner->id())
       ->set('created', $this->container->get('datetime.time')->getRequestTime() - 22 * 86400)
       ->save();
@@ -715,7 +713,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   public function testDocumentMetaNamesKindAuthorAndAge(): void {
     $reader = $this->createUser(['administer bakers']);
-    self::assertInstanceOf(UserInterface::class, $reader);
     $this->container->get('current_user')->setAccount($reader);
     $comment = $this->container->get('entity_type.manager')->getStorage('bb_comment')->create([
       'ticket_id' => $this->ticket->id(),
@@ -1301,7 +1298,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   public function testInspectorPropertiesAreReadOnlyWithoutUpdateAccess(): void {
     $account = $this->createUser(['view bb_ticket']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
     self::assertFalse($this->ticket->access('update'));
     $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
@@ -1401,7 +1397,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   public function testCreatedByCarriesTheTicketsAge(): void {
     $owner = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(UserInterface::class, $owner);
     // A day over three weeks, so a daylight-saving shift cannot make it two.
     $this->ticket->set('owner_user_id', $owner->id())
       ->set('created', $this->container->get('datetime.time')->getRequestTime() - 22 * 86400)
@@ -1662,7 +1657,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
   public function testClosedTicketsOfferNothingWithoutUpdateAccess(): void {
     $this->ticket->set('state', 'done')->set('time_estimate', 23400)->save();
     $account = $this->createUser(['view bb_ticket']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
     self::assertFalse($this->ticket->access('update'));
     $this->tabsOn(self::ROUTE, ['bb_ticket' => $this->ticket]);
@@ -1763,7 +1757,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   public function testSpentSumsTheUnvoidedWorklogs(): void {
     $account = $this->createUser(['view bb_ticket']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog');
     $mine = (int) $account->id();
@@ -1999,7 +1992,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
 
     // The same ticket, the same runs, a reader without `administer bakers`.
     $reader = $this->createUser(['view bb_ticket']);
-    self::assertInstanceOf(UserInterface::class, $reader);
     $this->setCurrentUser($reader);
     $this->container->get('cache.render')->deleteAll();
 
@@ -2017,7 +2009,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   public function testRunAdministratorSeesNoRunsYet(): void {
     $administrator = $this->createUser(['administer bakers']);
-    self::assertInstanceOf(UserInterface::class, $administrator);
     $this->setCurrentUser($administrator);
 
     $html = $this->renderScreen();
@@ -2104,7 +2095,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertSame([], $this->actionLabels($item), 'An older failed run without a log offers nothing.');
 
     $guest = $this->createUser(['view bb_ticket']);
-    self::assertInstanceOf(UserInterface::class, $guest);
     $this->setCurrentUser($guest);
     $item = $this->rowItem($newest);
     self::assertSame('No reason and no log were recorded.', $item['detail']);
@@ -2674,7 +2664,6 @@ final class TicketDetailScreenTest extends KernelTestBase {
    */
   private function assignTheConductors(): void {
     $owner = $this->createUser(['administer bakers'], 'run-owner');
-    self::assertInstanceOf(UserInterface::class, $owner);
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_conductor');
     $ids = [];
     foreach (['srv01-bakers', 'srv02-bakers'] as $name) {

@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\tool\FormattedToolResultInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -34,7 +35,7 @@ final class TicketImportToolTest extends BakersToolTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    user_role_grant_permissions('skill_user', ['create bb_ticket']);
+    Role::load('skill_user')->grantPermissions(['create bb_ticket'])->save();
     $this->project->set('key', 'K')->save();
     $this->lead = $this->account('lead', ['skill_user']);
     $this->addMembership($this->workspace, $this->lead, ['lead']);

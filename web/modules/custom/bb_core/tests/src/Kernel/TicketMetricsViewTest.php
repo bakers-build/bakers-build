@@ -32,7 +32,7 @@ final class TicketMetricsViewTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'views', 'bb_core', 'bb_metric_views_test',
+    'link', 'text', 'filter', 'views', 'bb_core', 'bb_metric_views_test',
   ];
 
   /**

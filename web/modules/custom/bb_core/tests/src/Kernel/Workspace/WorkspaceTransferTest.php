@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel\Workspace;
 
+use Drupal\Core\Cache\Cache;
+use Drupal\Core\Database\Statement\FetchAs;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbVocabulary;
@@ -183,7 +185,7 @@ final class WorkspaceTransferTest extends KernelTestBase {
     }
     $names = $this->container->get('database')
       ->query("SELECT vid, LOWER(name) FROM {bb_term} WHERE workspace_id = :id", [':id' => $target->id()])
-      ->fetchAll(\PDO::FETCH_NUM);
+      ->fetchAll(FetchAs::List);
     $keys = array_map(fn($row) => implode(':', $row), $names);
     $this->assertCount(count($keys), array_unique($keys), 'No duplicate target terms.');
   }
@@ -197,7 +199,6 @@ final class WorkspaceTransferTest extends KernelTestBase {
     $people = [];
     foreach (['joiner', 'raised', 'kept'] as $name) {
       $account = $this->createUser([], $name);
-      self::assertInstanceOf(UserInterface::class, $account);
       $people[$name] = $account;
     }
     $this->addMembership($source, $people['joiner'], ['contributor']);
@@ -218,7 +219,7 @@ final class WorkspaceTransferTest extends KernelTestBase {
     $kept = $profile($people['raised'], $target, 'New');
 
     $this->transfer()->transfer($source, $target, $this->owner);
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
 
     $rank = function (UserInterface $account) use ($target): array {
       $membership = Og::getMembership($target, $account);
@@ -253,7 +254,7 @@ final class WorkspaceTransferTest extends KernelTestBase {
 
     $this->assertStringContainsString('blocked', implode(' ', $this->transfer()->preview($source, $target, $this->owner)->warnings()));
     $this->transfer()->transfer($source, $target, $this->owner);
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
 
     $seat = Og::getMembership($target, $pending, OgMembershipInterface::ALL_STATES);
     self::assertNotNull($seat);

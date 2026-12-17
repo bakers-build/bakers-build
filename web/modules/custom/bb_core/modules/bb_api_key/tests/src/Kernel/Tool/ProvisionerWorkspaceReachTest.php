@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_api_key\Kernel\Tool;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
@@ -170,7 +171,7 @@ final class ProvisionerWorkspaceReachTest extends ProvisionerToolTestBase {
   private function resetAccess(): void {
     $this->container->get('entity_type.manager')->getAccessControlHandler('bb_project')->resetCache();
     $this->container->get('bb_core.workspace_read_scope')->reset();
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
   }
 
 }

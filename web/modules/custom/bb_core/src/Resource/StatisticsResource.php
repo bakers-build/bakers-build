@@ -118,7 +118,7 @@ final class StatisticsResource extends ResourceBase implements ContainerInjectio
     foreach ($names as $field) {
       $fields[$field] = new ResourceTypeAttribute($field);
     }
-    $type = new ResourceType('bb_figure_value', 'bb_figure_value', '', FALSE, FALSE, FALSE, FALSE, $fields, 'bakers-figure');
+    $type = new ResourceType('bb_figure_value', 'bb_figure_value', \stdClass::class, FALSE, FALSE, FALSE, FALSE, $fields, 'bakers-figure');
     $type->setRelatableResourceTypes([]);
     return [$type];
   }

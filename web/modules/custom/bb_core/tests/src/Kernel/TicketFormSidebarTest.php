@@ -32,7 +32,7 @@ final class TicketFormSidebarTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'datetime', 'bb_core',
+    'link', 'text', 'filter', 'datetime', 'bb_core',
   ];
 
   /**

@@ -7,6 +7,7 @@ namespace Drupal\Tests\bb_activity\Kernel;
 use Drupal\bb_activity\Activity\ActivityKindInterface;
 use Drupal\bb_activity\Activity\ActivityKindManager;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\options\OptionsAllowedValuesInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -25,7 +26,7 @@ final class ActivityKindRegistryTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'link', 'text',
+    'field', 'og', 'link', 'text', 'filter',
     'bb_core', 'bb_activity',
   ];
 
@@ -65,7 +66,7 @@ final class ActivityKindRegistryTest extends KernelTestBase {
         'review_requested' => 'Review requested',
         'review_completed' => 'Review completed',
       ],
-      options_allowed_values($definition),
+      $this->container->get(OptionsAllowedValuesInterface::class)->getAllowedValues($definition),
     );
   }
 

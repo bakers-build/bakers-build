@@ -164,9 +164,6 @@ final class WorklogFormTest extends KernelTestBase {
       'timezone' => 'Europe/Berlin',
     ]);
     $peer = $this->createUser($permissions, 'employee-b');
-    self::assertInstanceOf(UserInterface::class, $world_owner);
-    self::assertInstanceOf(UserInterface::class, $employee);
-    self::assertInstanceOf(UserInterface::class, $peer);
     $this->worldOwner = $world_owner;
     $this->employee = $employee;
     $this->peer = $peer;
@@ -437,7 +434,6 @@ final class WorklogFormTest extends KernelTestBase {
     self::assertSame([(string) $resolved], $form['ticket_wrapper']['account']['#default_value']);
 
     $admin = $this->createUser(['administer bakers'], 'billing-admin-p');
-    assert($admin instanceof UserInterface);
     $this->actAs($admin);
     $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
       'title' => 'Billed apart',
@@ -945,7 +941,6 @@ final class WorklogFormTest extends KernelTestBase {
       'view bb_ticket',
       'view bb_group',
     ], 'guest-lead');
-    self::assertInstanceOf(UserInterface::class, $guest);
     $this->addMembership($this->workspace, $guest, ['guest']);
     $this->addMembership($this->otherWorkspace, $guest, ['lead']);
     $this->actAs($guest);

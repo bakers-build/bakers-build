@@ -288,7 +288,6 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     self::assertInstanceOf(OgRoleInterface::class, $guest_role);
     $guest_role->revokePermission('view bb_run')->save();
     $member = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $member);
     $entity_type_manager = $this->container->get('entity_type.manager');
     foreach (['bb_workspace' => ['guest'], 'bb_team' => []] as $type => $roles) {
       $groups = $entity_type_manager->getStorage($type)->loadMultiple();
@@ -405,7 +404,6 @@ final class ProjectActivityFeedTest extends KernelTestBase {
    */
   public function testActivityActorFallsBackWhenTheFieldIsDenied(): void {
     $actor = $this->createUser([], 'Ada Overview');
-    self::assertInstanceOf(UserInterface::class, $actor);
     $this->setCurrentUser($actor);
     $ticket = $this->workTicket('Named actor');
     $ticket->getState()->applyTransitionById('qualify');

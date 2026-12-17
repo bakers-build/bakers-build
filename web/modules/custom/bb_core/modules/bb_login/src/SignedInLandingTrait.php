@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
  * Shared by `BbOneTimeLoginController` and `BbSignupClaimController` so
  * both land the same way: a parked deep link, else `bb_core.home`.
  */
-trait SignedInLanding {
+trait SignedInLandingTrait {
 
   /**
    * Lands a just-authenticated session where a completed login always lands.

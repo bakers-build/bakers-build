@@ -39,7 +39,7 @@ final class RankPermissionContractTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'bb_core',
+    'link', 'text', 'filter', 'field', 'og', 'bb_core',
     // The lead rank names `* bb_ticket_trigger`, which the Entity module's
     // permission provider generates only while the submodule is enabled.
     'views', 'plugin', 'bb_ticket_trigger',

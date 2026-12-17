@@ -13,7 +13,6 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Plugin\UiPatterns\Source\BbMenuSource;
 use Drupal\bb_core\Profile\Profiles;
 use Drupal\file\Entity\File;
-use Drupal\user\UserInterface;
 use Drupal\ui_patterns\SourcePluginBase;
 use Drupal\views\Entity\View;
 use PHPUnit\Framework\Attributes\Group;
@@ -179,7 +178,6 @@ final class BbMenuSourceTest extends KernelTestBase {
 
     // Another account's page: its own URLs, no owner-only rows.
     $other = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $other);
     $this->visit('view.conductors.user_list', ['user' => $other->id()]);
     $items = $this->emitted('bakers-account');
     self::assertSame(['Account', 'Runners', 'Machines'], array_column($items, 'title'));
@@ -304,7 +302,6 @@ final class BbMenuSourceTest extends KernelTestBase {
   public function testCurrentProjectLinksToItsTicketsTask(): void {
     $this->installOgScopeFixture();
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $project = $this->createProject($this->createTeam('Platform Crew'));
@@ -327,7 +324,6 @@ final class BbMenuSourceTest extends KernelTestBase {
   public function testProjectsIsActiveOnOverviewAndBoard(): void {
     $this->installOgScopeFixture();
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $project = $this->createProject($this->createTeam('Platform Crew'));
@@ -382,7 +378,6 @@ final class BbMenuSourceTest extends KernelTestBase {
   public function testProjectTicketsTaskKeepsProjectsInTheTrail(): void {
     $this->installOgScopeFixture();
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $project = $this->createProject($this->createTeam('Platform Crew'));
@@ -482,7 +477,6 @@ final class BbMenuSourceTest extends KernelTestBase {
     $this->installCatalogTermDisplays();
     $this->container->get('router.builder')->rebuild();
     $lead = $this->createUser([], 'acme-lead');
-    self::assertNotFalse($lead);
     // Before the account is current: rank permissions are memoised per account.
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
@@ -557,7 +551,6 @@ final class BbMenuSourceTest extends KernelTestBase {
   public function testFavoritesListViewableProjectsOfTheWorkspaceInLabelOrder(): void {
     $this->installOgScopeFixture();
     $contributor = $this->createUser([], 'acme-contributor');
-    self::assertInstanceOf(UserInterface::class, $contributor);
     $this->addMembership($this->workspace, $contributor, ['contributor']);
     $this->addMembership($this->rival, $contributor, ['lead']);
     $zeta = $this->favoriteProject('Zeta', 'ZETA');
@@ -597,7 +590,6 @@ final class BbMenuSourceTest extends KernelTestBase {
     self::assertSame([], $this->projectsRow()['below'], 'the other workspace has its own favorites');
 
     $colleague = $this->createUser([], 'acme-colleague');
-    self::assertInstanceOf(UserInterface::class, $colleague);
     $this->addMembership($this->workspace, $colleague, ['lead']);
     $this->setCurrentUser($colleague);
     $this->visit('view.groups.workspace_list', ['bb_workspace' => 'acme']);
@@ -614,7 +606,6 @@ final class BbMenuSourceTest extends KernelTestBase {
   public function testOnlyOneTicketsEntryIsCurrentOnProjectTicketLists(): void {
     $this->installOgScopeFixture();
     $lead = $this->createUser([], 'acme-lead');
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $favorite = $this->favoriteProject('Alpha', 'ALPHA');
@@ -661,7 +652,6 @@ final class BbMenuSourceTest extends KernelTestBase {
     $this->installEntitySchema('bb_ticket');
     $this->installOgScopeFixture();
     $lead = $this->createUser([], 'acme-lead');
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $favorite = $this->favoriteProject('Alpha', 'ALPHA');
@@ -738,7 +728,6 @@ final class BbMenuSourceTest extends KernelTestBase {
   public function testUnmarkedProjectLeavesTheRail(): void {
     $this->installOgScopeFixture();
     $lead = $this->createUser([], 'acme-lead');
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $project = $this->favoriteProject('Alpha', 'ALPHA');
@@ -787,7 +776,6 @@ final class BbMenuSourceTest extends KernelTestBase {
     // Downloading the image re-checks team view access, which membership
     // grants.
     $member = $this->createUser([], 'crew-member');
-    self::assertInstanceOf(UserInterface::class, $member);
     $this->addMembership($this->workspace, $member, ['contributor']);
     $this->addMembership($team, $member, ['member']);
     $this->setCurrentUser($member);
@@ -811,7 +799,6 @@ final class BbMenuSourceTest extends KernelTestBase {
   private function favoriteOfLead(): BbProjectInterface {
     $this->installOgScopeFixture();
     $lead = $this->createUser([], 'acme-lead');
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $project = $this->favoriteProject('Alpha', 'ALPHA');

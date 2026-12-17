@@ -49,6 +49,7 @@ bundle: user
 mode: compact
 content: {  }
 hidden:
+  created: true
   field_full_name: true
   field_onboarding_completed: true
   member_for: true

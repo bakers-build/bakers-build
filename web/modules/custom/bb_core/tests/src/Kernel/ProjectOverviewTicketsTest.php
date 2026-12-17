@@ -11,7 +11,6 @@ use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\bb_core\Ticket\ProjectOverviewTickets;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -87,7 +86,6 @@ final class ProjectOverviewTicketsTest extends KernelTestBase {
     self::assertCount(1, $this->service()->epicTickets($this->project));
 
     $outsider = $this->createUser([], 'overview-outsider');
-    self::assertInstanceOf(UserInterface::class, $outsider);
     $this->setCurrentUser($outsider);
     $this->container->get('entity_type.manager')
       ->getAccessControlHandler('bb_ticket')
@@ -136,7 +134,6 @@ final class ProjectOverviewTicketsTest extends KernelTestBase {
     $this->indexTickets();
 
     $outsider = $this->createUser([], 'progress-outsider');
-    self::assertInstanceOf(UserInterface::class, $outsider);
     $this->setCurrentUser($outsider);
 
     self::assertSame(
@@ -154,7 +151,6 @@ final class ProjectOverviewTicketsTest extends KernelTestBase {
     self::assertTrue($this->service()->hasTickets($this->project));
 
     $outsider = $this->createUser([], 'tickets-outsider');
-    self::assertInstanceOf(UserInterface::class, $outsider);
     $this->setCurrentUser($outsider);
     $this->container->get('entity_type.manager')
       ->getAccessControlHandler('bb_ticket')

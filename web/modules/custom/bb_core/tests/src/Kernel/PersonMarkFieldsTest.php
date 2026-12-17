@@ -64,7 +64,6 @@ final class PersonMarkFieldsTest extends KernelTestBase {
    */
   public function testPictureComesFromTheAccount(): void {
     $ada = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(UserInterface::class, $ada);
     $uri = 'public://ada.png';
     file_put_contents($uri, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
     $file = File::create(['uri' => $uri, 'uid' => $ada->id()]);
@@ -86,7 +85,6 @@ final class PersonMarkFieldsTest extends KernelTestBase {
   public function testNoAvatarStyleLeavesInitials(): void {
     ImageStyle::load('avatar')?->delete();
     $ada = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(UserInterface::class, $ada);
     $uri = 'public://ada.png';
     file_put_contents($uri, 'png');
     $file = File::create(['uri' => $uri, 'uid' => $ada->id()]);
@@ -102,7 +100,6 @@ final class PersonMarkFieldsTest extends KernelTestBase {
    */
   public function testNoPictureLeavesInitials(): void {
     $bob = $this->createUser([], 'bob');
-    self::assertInstanceOf(UserInterface::class, $bob);
 
     self::assertSame('', (string) $bob->get('person_picture')->value);
     self::assertSame('B', $bob->get('person_initials')->value);

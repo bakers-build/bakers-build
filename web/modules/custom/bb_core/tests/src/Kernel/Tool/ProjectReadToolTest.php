@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
+use Drupal\user\Entity\Role;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -22,7 +23,7 @@ final class ProjectReadToolTest extends BakersToolTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('bb_environment');
-    user_role_grant_permissions('skill_user', ['view bb_environment']);
+    Role::load('skill_user')->grantPermissions(['view bb_environment'])->save();
   }
 
   /**

@@ -158,9 +158,6 @@ final class WorklogTest extends KernelTestBase {
       'timezone' => 'Europe/Berlin',
     ]);
     $peer = $this->createUser($permissions, 'employee-b');
-    self::assertInstanceOf(UserInterface::class, $world_owner);
-    self::assertInstanceOf(UserInterface::class, $employee);
-    self::assertInstanceOf(UserInterface::class, $peer);
     $this->worldOwner = $world_owner;
     $this->employee = $employee;
     $this->peer = $peer;

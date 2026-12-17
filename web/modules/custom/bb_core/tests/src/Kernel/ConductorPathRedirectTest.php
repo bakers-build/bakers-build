@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -32,7 +33,7 @@ final class ConductorPathRedirectTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'island', 'views', 'link', 'text', 'bb_core',
+    'field', 'og', 'island', 'views', 'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -189,7 +190,7 @@ final class ConductorPathRedirectTest extends KernelTestBase {
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
     if ($permissions !== []) {
-      user_role_grant_permissions($role_id, $permissions);
+      Role::load($role_id)->grantPermissions($permissions)->save();
     }
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);

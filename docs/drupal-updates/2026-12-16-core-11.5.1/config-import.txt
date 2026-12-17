@@ -1,0 +1,41 @@
+$ ddev drush cim -y
++------------+-------------------------------------------------------+-----------+
+| Collection | Config                                                | Operation |
++------------+-------------------------------------------------------+-----------+
+|            | core.entity_form_display.bb_ticket.bb_ticket.property | Update    |
+|            | search_api.index.bb_tickets                           | Update    |
+|            | views.view.activities                                 | Update    |
+|            | views.view.bb_webhooks                                | Update    |
+|            | views.view.conductors                                 | Update    |
+|            | views.view.groups                                     | Update    |
+|            | views.view.machines                                   | Update    |
+|            | views.view.project_board                              | Update    |
+|            | views.view.projects                                   | Update    |
+|            | views.view.ticket_comments                            | Update    |
+|            | views.view.ticket_relations                           | Update    |
+|            | views.view.ticket_runs                                | Update    |
+|            | views.view.ticket_testing                             | Update    |
+|            | views.view.tickets                                    | Update    |
+|            | views.view.runs                                       | Update    |
++------------+-------------------------------------------------------+-----------+
+
+ // Import the listed configuration changes?: yes.                              
+
+ [notice] Synchronized configuration: update core.entity_form_display.bb_ticket.bb_ticket.property.
+ [notice] Synchronized configuration: update search_api.index.bb_tickets.
+ [notice] Synchronized configuration: update views.view.activities.
+ [notice] Synchronized configuration: update views.view.bb_webhooks.
+ [notice] Synchronized configuration: update views.view.conductors.
+ [notice] Synchronized configuration: update views.view.groups.
+ [notice] Synchronized configuration: update views.view.machines.
+ [notice] Synchronized configuration: update views.view.project_board.
+ [notice] Synchronized configuration: update views.view.projects.
+ [notice] Synchronized configuration: update views.view.ticket_comments.
+ [notice] Synchronized configuration: update views.view.ticket_relations.
+ [notice] Synchronized configuration: update views.view.ticket_runs.
+ [notice] Synchronized configuration: update views.view.ticket_testing.
+ [notice] Synchronized configuration: update views.view.tickets.
+ [notice] Synchronized configuration: update views.view.runs.
+ [notice] Finalizing configuration synchronization.
+ [success] The configuration was imported successfully.
+exit 0

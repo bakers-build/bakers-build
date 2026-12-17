@@ -27,7 +27,7 @@ final class CompositeStatisticsConfigTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine', 'field', 'og',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   private const CONFIG_NAMES = [

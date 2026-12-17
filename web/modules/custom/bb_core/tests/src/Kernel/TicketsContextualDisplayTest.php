@@ -511,7 +511,7 @@ final class TicketsContextualDisplayTest extends KernelTestBase {
         'Drupal\\views\\Routing\\ViewPageController::handle',
         $route_match->getRouteObject()->getDefault('_controller'),
       );
-      $build = (new ViewPageController())->handle('tickets', $display, $route_match);
+      $build = $this->container->get('class_resolver')->getInstanceFromDefinition(ViewPageController::class)->handle('tickets', $display, $route_match);
       self::assertIsArray($build);
       self::assertSame(['workspace-a', (string) $entity->id()], $build['#arguments']);
     }

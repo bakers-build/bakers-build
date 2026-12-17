@@ -42,7 +42,6 @@ parameters:
       # have. The trait method itself remains correct for every Kernel test.
       identifiers:
         - method.notFound
-        - getDeprecatedService.deprecated
       path: web/modules/custom/bb_core/tests/src/Kernel/OgScopeFixtureTrait.php
     -
       # LinkKindTest::testKindsConstantIsComplete() intentionally asserts the

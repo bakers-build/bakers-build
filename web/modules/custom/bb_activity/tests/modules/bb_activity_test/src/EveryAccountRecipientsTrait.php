@@ -9,7 +9,7 @@ use Drupal\bb_activity\Entity\BbActivity;
 /**
  * Names every account, so only the mailer's own rules narrow a test mail.
  */
-trait EveryAccountRecipients {
+trait EveryAccountRecipientsTrait {
 
   /**
    * {@inheritdoc}

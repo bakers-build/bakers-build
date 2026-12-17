@@ -138,7 +138,6 @@ final class BbHomeControllerTest extends KernelTestBase {
     // nobody wrote and the negative cases would be testing the fixture.
     $this->createUser([], 'world-owner');
     $operator = $this->createUser(['view bb_workspace'], 'operator');
-    self::assertInstanceOf(UserInterface::class, $operator);
     $this->operator = $operator;
   }
 
@@ -341,7 +340,6 @@ final class BbHomeControllerTest extends KernelTestBase {
     $this->workspace('bakers');
     $this->workspace('other');
     $admin = $this->createUser(['administer bakers'], 'bakers-admin');
-    self::assertInstanceOf(UserInterface::class, $admin);
 
     $build = $this->landAs($admin);
 
@@ -378,7 +376,6 @@ final class BbHomeControllerTest extends KernelTestBase {
     // memberships exist needs `bb_team`, which nothing else in this test
     // installs a schema for.
     $solo = $this->createUser(['view bb_workspace'], 'solo-operator');
-    self::assertInstanceOf(UserInterface::class, $solo);
 
     // No membership in either workspace: the empty overview renders.
     $noCandidates = $this->landAs($this->operator);
@@ -425,7 +422,8 @@ final class BbHomeControllerTest extends KernelTestBase {
       self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
       return $workspace;
     }
-    $owner = user_load_by_name('world-owner');
+    $owners = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'world-owner']);
+    $owner = reset($owners);
     self::assertInstanceOf(UserInterface::class, $owner);
     $workspace = $storage->create([
       'name' => $slug,

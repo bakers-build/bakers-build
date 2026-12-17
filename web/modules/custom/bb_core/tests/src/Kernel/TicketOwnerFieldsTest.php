@@ -7,7 +7,6 @@ namespace Drupal\Tests\bb_core\Kernel;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -29,7 +28,7 @@ final class TicketOwnerFieldsTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -83,7 +82,6 @@ final class TicketOwnerFieldsTest extends KernelTestBase {
    */
   public function testOwnerFieldsDeriveFromTheOwnerReference(): void {
     $user = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(UserInterface::class, $user);
     $ticket = $this->createTicket(['owner_user_id' => $user->id()]);
 
     self::assertSame('Ada Lovelace', $ticket->get('owner_name')->value);
@@ -108,8 +106,6 @@ final class TicketOwnerFieldsTest extends KernelTestBase {
   public function testOwnerAndAssigneeAreIndependent(): void {
     $owner = $this->createUser([], 'Ada Lovelace');
     $assignee = $this->createUser([], 'Grace Hopper');
-    self::assertInstanceOf(UserInterface::class, $owner);
-    self::assertInstanceOf(UserInterface::class, $assignee);
     $ticket = $this->createTicket([
       'owner_user_id' => $owner->id(),
       'assignee_user_id' => $assignee->id(),
@@ -124,7 +120,6 @@ final class TicketOwnerFieldsTest extends KernelTestBase {
    */
   public function testOwnerAndAssigneeMayBeTheSameUser(): void {
     $user = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(UserInterface::class, $user);
     $ticket = $this->createTicket([
       'owner_user_id' => $user->id(),
       'assignee_user_id' => $user->id(),

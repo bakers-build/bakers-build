@@ -9,6 +9,7 @@ use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -31,7 +32,7 @@ final class RunLeaseGuardTest extends KernelTestBase {
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'file', 'image',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -78,7 +79,7 @@ final class RunLeaseGuardTest extends KernelTestBase {
     $role_id = 'conductor_' . str_replace('-', '_', $name);
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
-    user_role_grant_permissions($role_id, ['register bakers conductor', 'claim bakers tickets']);
+    Role::load($role_id)->grantPermissions(['register bakers conductor', 'claim bakers tickets'])->save();
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);
     $this->assertInstanceOf(UserInterface::class, $user);

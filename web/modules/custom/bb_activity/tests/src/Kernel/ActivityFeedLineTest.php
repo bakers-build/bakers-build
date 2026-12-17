@@ -11,7 +11,6 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\ui_patterns\SourcePluginBase;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -209,7 +208,6 @@ final class ActivityFeedLineTest extends KernelTestBase {
    */
   public function testAgentRowNamesWhoItRanFor(): void {
     $person = $this->createUser([], 'nora-lead');
-    self::assertInstanceOf(UserInterface::class, $person);
     $values = [
       'kind' => 'claimed',
       'step' => 'working',
@@ -232,7 +230,6 @@ final class ActivityFeedLineTest extends KernelTestBase {
     $values = ['kind' => 'status_changed', 'previous_state' => 'plan', 'new_state' => 'working'];
     self::assertSame('System', $this->line(['actor' => 0] + $values)['author_name']);
     $person = $this->createUser([], 'nora-lead');
-    self::assertInstanceOf(UserInterface::class, $person);
     self::assertSame('nora-lead', $this->line(['actor' => $person->id()] + $values)['author_name']);
   }
 

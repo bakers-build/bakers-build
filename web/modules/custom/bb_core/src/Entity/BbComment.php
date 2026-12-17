@@ -167,7 +167,9 @@ final class BbComment extends BbContentEntityBase implements BbCommentInterface,
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 3])
       ->setDisplayConfigurable('view', TRUE)
       ->setDisplayOptions('view', ['type' => 'string', 'label' => 'inline', 'weight' => 0]);
-    $fields['created']
+    $created = $fields['created'];
+    assert($created instanceof BaseFieldDefinition);
+    $created
       ->setDisplayConfigurable('view', TRUE)
       ->setDisplayOptions('view', ['type' => 'timestamp', 'label' => 'inline', 'weight' => 2]);
     $fields['review_state'] = BaseFieldDefinition::create('state')

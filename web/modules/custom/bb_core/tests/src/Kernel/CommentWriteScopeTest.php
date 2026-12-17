@@ -9,6 +9,7 @@ use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -65,14 +66,14 @@ final class CommentWriteScopeTest extends KernelTestBase {
     // query through the selection handler, so an account that cannot view the
     // target reads it as "cannot be referenced" — a different violation from
     // the scope one under test.
-    user_role_grant_permissions('test_session_writer', [
+    Role::load('test_session_writer')->grantPermissions([
       'write bakers via session scope', 'view bb_ticket',
       // BB-318: reference validation is access-checked, and the read scope
       // narrows it to the account's OG memberships. `administer bakers` is NOT
       // the fix here — it would also bypass the write-scope constraint this
       // test exists to assert — so the agent is given a real project
       // membership below instead.
-    ]);
+    ])->save();
 
     $agent = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => 'scoped-agent', 'status' => 1, 'roles' => ['test_session_writer']]);

@@ -10,6 +10,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_api_key\Traits\RealOAuthTokenTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\consumers\Entity\Consumer;
+use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\bb_api_key\ApiKeyManager;
 use Drupal\bb_api_key\Authentication\ApiKeyAuthenticationProvider;
@@ -293,7 +294,7 @@ final class ApiKeyOAuthTest extends KernelTestBase {
     // Live role change: the SAME managed token, re-authenticated after the
     // permission is revoked from the owner's role, must stop granting it.
     foreach ($owner->getRoles(TRUE) as $rid) {
-      user_role_revoke_permissions($rid, [$permission]);
+      Role::load($rid)->revokePermissions([$permission])->save();
     }
     $accountAfterRevoke = $this->authenticateBearer($managedToken);
     self::assertInstanceOf(AccountInterface::class, $accountAfterRevoke);

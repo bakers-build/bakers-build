@@ -7,6 +7,7 @@ namespace Drupal\Tests\bb_core\Kernel\Tool;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbTicketTemplateInterface;
+use Drupal\user\Entity\Role;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -23,9 +24,9 @@ final class TicketTemplateRunToolTest extends BakersToolTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('bb_ticket_template');
-    user_role_grant_permissions('skill_user', [
+    Role::load('skill_user')->grantPermissions([
       'create bb_ticket', 'use bb_ticket_template', 'view bb_ticket_template', 'view bb_conductor',
-    ]);
+    ])->save();
   }
 
   /**
@@ -82,9 +83,9 @@ final class TicketTemplateRunToolTest extends BakersToolTestBase {
     $template = $this->template();
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'viewer', 'label' => 'Viewer'])->save();
-    user_role_grant_permissions('viewer', [
+    Role::load('viewer')->grantPermissions([
       'view bb_ticket', 'view bb_project', 'view bb_ticket_template', 'create bb_ticket',
-    ]);
+    ])->save();
     $this->container->get('current_user')->setAccount($this->account('reader', ['viewer']));
 
     $this->assertFailure($this->runTool('bakers_ticket_template_run', ['template' => $template->uuid()]), 'use bb_ticket_template');

@@ -169,7 +169,6 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
     $reviewer = $this->account('Other Reviewer');
     $creator = $this->account('Ticket Creator');
     $viewer = $this->createUser(['view bb_ticket'], 'Plain Reader');
-    self::assertInstanceOf(UserInterface::class, $viewer);
     self::assertFalse($reviewer->access('view', $viewer));
     $ticket = $this->ticket([$viewer->id(), $reviewer->id()]);
     $ticket->set('assignee_user_id', $assignee->id());
@@ -246,7 +245,6 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
    */
   private function account(string $name): UserInterface {
     $account = $this->createUser(['access user profiles'], $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }
 

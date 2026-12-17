@@ -22,7 +22,7 @@ final class ConnectorEntityTest extends KernelTestBase {
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'file', 'image',
-    'link', 'text', 'bb_core', 'bb_connector',
+    'link', 'text', 'filter', 'bb_core', 'bb_connector',
   ];
 
   /**

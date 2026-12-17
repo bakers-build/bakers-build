@@ -16,7 +16,7 @@ use Drupal\bb_track\Form\WorklogFormLayout;
  */
 final class WeekSheet {
 
-  use WorkTimePersistence;
+  use WorkTimePersistenceTrait;
 
   /**
    * Constructs the application service.

@@ -166,12 +166,6 @@ final class WorklogAccessTest extends KernelTestBase {
     ], 'guest-lead');
     $project_reader = $this->createUser(['view bb_project'], 'project-reader');
     $admin = $this->createUser(['administer bakers'], 'fixture-admin');
-    self::assertInstanceOf(UserInterface::class, $world_owner);
-    self::assertInstanceOf(UserInterface::class, $employee);
-    self::assertInstanceOf(UserInterface::class, $peer);
-    self::assertInstanceOf(UserInterface::class, $guest_lead);
-    self::assertInstanceOf(UserInterface::class, $project_reader);
-    self::assertInstanceOf(UserInterface::class, $admin);
     $this->worldOwner = $world_owner;
     $this->employee = $employee;
     $this->peer = $peer;
@@ -627,7 +621,6 @@ final class WorklogAccessTest extends KernelTestBase {
       'view bb_ticket',
       'view bb_group',
     ], 'rank-only-owner');
-    self::assertInstanceOf(UserInterface::class, $owner);
     $this->addMembership($this->workspaceA, $owner, ['lead']);
     return $owner;
   }

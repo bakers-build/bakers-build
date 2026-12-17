@@ -42,7 +42,7 @@ services:
       - '@entity_type.manager'
       - '@database'
       - '@lock'
-      - '@session_manager'
+      - '@Drupal\Core\Session\UserSessionRepositoryInterface'
       - '@bb_api_key.manager'
       - '@account_switcher'
       - '@bb_api_key.service_account_provisioner'

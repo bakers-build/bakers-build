@@ -1,0 +1,53 @@
+$ composer update --lock
+Gathering patches for root package.
+Removing package drupal/og so that it can be re-installed and re-patched.
+  - Removing drupal/og (2.0.2)
+  - Removing drupal/ui_patterns (2.0.23)
+Removing package drupal/ui_patterns so that it can be re-installed and re-patched.
+Deleting /var/www/html/web/modules/contrib/og - deleted
+Deleting /var/www/html/web/modules/contrib/ui_patterns - deleted
+Loading composer repositories with package information
+Updating dependencies
+Nothing to modify in lock file
+Writing lock file
+Installing dependencies from lock file (including require-dev)
+Package operations: 2 installs, 0 updates, 0 removals
+Gathering patches for root package.
+Gathering patches for dependencies. This might take a minute.
+  - Installing drupal/ui_patterns (2.0.23): Extracting archive
+  - Installing drupal/og (2.0.2): Extracting archive
+  - Applying patches for drupal/ui_patterns
+
+  - Applying patches for drupal/og
+    patches/og-role-bulk-permissions.patch (OgRole is fatal on Drupal 11.5: RoleInterface gained bulk permission methods (https://git.drupalcode.org/project/og/-/work_items/3594178))
+
+Package doctrine/common is abandoned, you should avoid using it. No replacement was suggested.
+Generating autoload files
+115 packages you are using are looking for funding.
+Use the `composer fund` command to find out more!
+phpstan/extension-installer: Extensions installed
+No security vulnerability advisories found.
+exit 0
+$ composer install
+Gathering patches for root package.
+Removing package drupal/ui_patterns so that it can be re-installed and re-patched.
+  - Removing drupal/ui_patterns (2.0.23)
+Deleting /var/www/html/web/modules/contrib/ui_patterns - deleted
+Installing dependencies from lock file (including require-dev)
+Verifying lock file contents can be installed on current platform.
+Package operations: 1 install, 0 updates, 0 removals
+Gathering patches for root package.
+Gathering patches for dependencies. This might take a minute.
+  - Installing drupal/ui_patterns (2.0.23): Extracting archive
+  - Applying patches for drupal/ui_patterns
+
+Package doctrine/common is abandoned, you should avoid using it. No replacement was suggested.
+Generating autoload files
+115 packages you are using are looking for funding.
+Use the `composer fund` command to find out more!
+phpstan/extension-installer: Extensions installed
+  * Homepage: https://www.drupal.org/project/drupal
+  * Support:
+    * docs: https://www.drupal.org/docs/user_guide/en/index.html
+    * chat: https://www.drupal.org/node/314178
+exit 0

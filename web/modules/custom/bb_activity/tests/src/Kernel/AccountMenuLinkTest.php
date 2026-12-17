@@ -30,7 +30,7 @@ final class AccountMenuLinkTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'file', 'image', 'serialization', 'jsonapi',
+    'link', 'text', 'filter', 'field', 'og', 'file', 'image', 'serialization', 'jsonapi',
     'bb_core', 'bb_activity', 'bb_activity_test',
   ];
 
@@ -100,7 +100,6 @@ final class AccountMenuLinkTest extends KernelTestBase {
    */
   private function account(string $name, array $permissions = []): UserInterface {
     $account = $this->createUser($permissions, $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }
 

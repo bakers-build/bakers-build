@@ -10,7 +10,6 @@ use Drupal\Tests\bb_track\Kernel\BillingSheetFixtureTrait;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Statistics\Period\PeriodRange;
 use Drupal\bb_track\WorklogSelection;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -90,7 +89,6 @@ final class BillingHoursToolTest extends TimeToolTestBase {
     $this->seed();
     $input = ['workspace' => $this->fixtureWorkspace()->uuid(), 'from' => '2026-08-01', 'to' => '2026-08-31'];
     $foreign = $this->createUser([], 'foreign');
-    assert($foreign instanceof UserInterface);
     $second = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->create([
       'name' => 'Second',
       'slug' => 'second',

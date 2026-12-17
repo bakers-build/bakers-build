@@ -12,7 +12,7 @@ use Drupal\bb_activity\Activity\ActivityKindBase;
 use Drupal\bb_activity\Attribute\BbActivityKind;
 use Drupal\bb_activity\Entity\BbActivity;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_activity_test\EveryAccountRecipients;
+use Drupal\bb_activity_test\EveryAccountRecipientsTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -31,7 +31,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 )]
 final class Broken extends ActivityKindBase {
 
-  use EveryAccountRecipients;
+  use EveryAccountRecipientsTrait;
 
   /**
    * The state that switches recording on.

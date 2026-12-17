@@ -191,11 +191,9 @@ final class TicketFacetLabelsTest extends KernelTestBase {
     // that does not exist and would hide whether the assignee facet is
     // readable.
     $account = $this->createUser(['administer bakers', 'view bb_ticket']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
 
     $assignee = $this->createUser([], 'ada');
-    self::assertInstanceOf(UserInterface::class, $assignee);
     $this->assignee = $assignee;
 
     $workspace = $this->create('bb_workspace', ['name' => 'bakers.build', 'slug' => 'bakers']);

@@ -9,6 +9,7 @@ use Drupal\bb_core\Derive\TicketRunDeriver;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Project\ProjectHealth;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -373,7 +374,7 @@ final class ProjectHealthTest extends ClaimKernelTestBase {
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'r_' . $name, 'label' => $name])->save();
     // The attention set is read on the project page, which needs project view.
-    user_role_grant_permissions('r_' . $name, ['view bb_ticket', 'view bb_project']);
+    Role::load('r_' . $name)->grantPermissions(['view bb_ticket', 'view bb_project'])->save();
     $account = $etm->getStorage('user')->create(['name' => $name, 'status' => 1, 'roles' => ['r_' . $name]]);
     $account->save();
     self::assertInstanceOf(UserInterface::class, $account);

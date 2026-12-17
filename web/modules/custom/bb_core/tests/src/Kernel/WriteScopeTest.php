@@ -9,6 +9,7 @@ use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -35,7 +36,7 @@ final class WriteScopeTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -199,7 +200,7 @@ final class WriteScopeTest extends KernelTestBase {
     $this->createUser('uid1-dummy');
     $role_storage = $this->container->get('entity_type.manager')->getStorage('user_role');
     $role_storage->create(['id' => 'test_session_writer', 'label' => 'Test session writer'])->save();
-    user_role_grant_permissions('test_session_writer', ['write bakers via session scope']);
+    Role::load('test_session_writer')->grantPermissions(['write bakers via session scope'])->save();
 
     $agent = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => 'scoped-agent', 'status' => 1, 'roles' => ['test_session_writer']]);
@@ -234,7 +235,7 @@ final class WriteScopeTest extends KernelTestBase {
     $this->createUser('uid1-dummy-fp');
     $role_storage = $this->container->get('entity_type.manager')->getStorage('user_role');
     $role_storage->create(['id' => 'conductor_role', 'label' => 'Runner'])->save();
-    user_role_grant_permissions('conductor_role', ['register bakers conductor']);
+    Role::load('conductor_role')->grantPermissions(['register bakers conductor'])->save();
 
     $owner = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => 'conductor-owner', 'status' => 1, 'roles' => ['conductor_role']]);
@@ -283,7 +284,7 @@ final class WriteScopeTest extends KernelTestBase {
     $this->createUser('uid1-dummy-rt');
     $role_storage = $this->container->get('entity_type.manager')->getStorage('user_role');
     $role_storage->create(['id' => 'conductor_role_rt', 'label' => 'Runner RT'])->save();
-    user_role_grant_permissions('conductor_role_rt', ['register bakers conductor']);
+    Role::load('conductor_role_rt')->grantPermissions(['register bakers conductor'])->save();
 
     $owner = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => 'conductor-owner-rt', 'status' => 1, 'roles' => ['conductor_role_rt']]);
@@ -336,14 +337,14 @@ final class WriteScopeTest extends KernelTestBase {
     // query through the selection handler, so an account that cannot view the
     // target reads it as "cannot be referenced" — a different violation from
     // the scope one under test.
-    user_role_grant_permissions('test_session_writer_2', [
+    Role::load('test_session_writer_2')->grantPermissions([
       'write bakers via session scope', 'view bb_ticket',
       // BB-318: reference validation is access-checked, and the read scope
       // narrows it to the account's OG memberships. `administer bakers` is NOT
       // the fix here — it would also bypass the write-scope constraint this
       // test exists to assert — so the agent is given a real project
       // membership below instead.
-    ]);
+    ])->save();
     $agent = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => 'scoped-agent-2', 'status' => 1, 'roles' => ['test_session_writer_2']]);
     $agent->save();

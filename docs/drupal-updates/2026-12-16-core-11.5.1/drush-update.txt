@@ -1,0 +1,87 @@
+$ composer require drush/drush:~13.8.1 --no-update --no-interaction
+./composer.json has been updated
+exit 0
+$ composer update drush/drush --with-dependencies --minimal-changes --no-interaction --no-progress
+Gathering patches for root package.
+Removing package drupal/ui_patterns so that it can be re-installed and re-patched.
+  - Removing drupal/ui_patterns (2.0.23)
+Deleting /var/www/html/web/modules/contrib/ui_patterns - deleted
+Loading composer repositories with package information
+Updating dependencies
+Lock file operations: 0 installs, 1 update, 0 removals
+  - Upgrading drush/drush (13.6.2 => 13.8.1)
+Writing lock file
+Installing dependencies from lock file (including require-dev)
+Package operations: 1 install, 1 update, 0 removals
+Gathering patches for root package.
+Gathering patches for dependencies. This might take a minute.
+  - Upgrading drush/drush (13.6.2 => 13.8.1): Extracting archive
+  - Installing drupal/ui_patterns (2.0.23): Extracting archive
+  - Applying patches for drupal/ui_patterns
+
+Package doctrine/common is abandoned, you should avoid using it. No replacement was suggested.
+Generating autoload files
+115 packages you are using are looking for funding.
+Use the `composer fund` command to find out more!
+phpstan/extension-installer: Extensions installed
+No security vulnerability advisories found.
+exit 0
+$ drush deploy -y
+ [notice] Database updates start.
+>  [success] No pending updates.
+ [success] Config import start.
++------------+-------------------------------------------------------+-----------+
+| Collection | Config                                                | Operation |
++------------+-------------------------------------------------------+-----------+
+|            | core.entity_form_display.bb_ticket.bb_ticket.property | Update    |
+|            | search_api.index.bb_tickets                           | Update    |
+|            | views.view.activities                                 | Update    |
+|            | views.view.bb_webhooks                                | Update    |
+|            | views.view.conductors                                 | Update    |
+|            | views.view.groups                                     | Update    |
+|            | views.view.machines                                   | Update    |
+|            | views.view.project_board                              | Update    |
+|            | views.view.projects                                   | Update    |
+|            | views.view.ticket_comments                            | Update    |
+|            | views.view.ticket_relations                           | Update    |
+|            | views.view.ticket_runs                                | Update    |
+|            | views.view.ticket_testing                             | Update    |
+|            | views.view.tickets                                    | Update    |
+|            | views.view.runs                                       | Update    |
++------------+-------------------------------------------------------+-----------+
+
+ // Import the listed configuration changes?: yes.                              
+
+>  [notice] Synchronized configuration: update core.entity_form_display.bb_ticket.bb_ticket.property.
+>  [notice] Synchronized configuration: update search_api.index.bb_tickets.
+>  [notice] Synchronized configuration: update views.view.activities.
+>  [notice] Synchronized configuration: update views.view.bb_webhooks.
+>  [notice] Synchronized configuration: update views.view.conductors.
+>  [notice] Synchronized configuration: update views.view.groups.
+>  [notice] Synchronized configuration: update views.view.machines.
+>  [notice] Synchronized configuration: update views.view.project_board.
+>  [notice] Synchronized configuration: update views.view.projects.
+>  [notice] Synchronized configuration: update views.view.ticket_comments.
+>  [notice] Synchronized configuration: update views.view.ticket_relations.
+>  [notice] Synchronized configuration: update views.view.ticket_runs.
+>  [notice] Synchronized configuration: update views.view.ticket_testing.
+>  [notice] Synchronized configuration: update views.view.tickets.
+>  [notice] Synchronized configuration: update views.view.runs.
+>  [notice] Finalizing configuration synchronization.
+>  [success] The configuration was imported successfully.
+ [success] Cache rebuild start.
+>  [success] Cache rebuild complete.
+ [success] Deploy hook start.
+>  [success] No pending deploy hooks.
+ [success] Cache prewarm start.
+>  [success] Warmed caches.
+exit 0
+$ composer audit --locked --abandoned=report
+No security vulnerability advisories found.
+Found 1 abandoned package:
++-------------------+----------------------------------------------------------------------------------+
+| Abandoned Package | Suggested Replacement                                                            |
++-------------------+----------------------------------------------------------------------------------+
+| doctrine/common   | none                                                                             |
++-------------------+----------------------------------------------------------------------------------+
+exit 0

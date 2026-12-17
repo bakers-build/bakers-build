@@ -274,7 +274,6 @@ final class TicketCellFormattersTest extends KernelTestBase {
    */
   public function testAnAssignedTicketRendersItsPersonCell(): void {
     $user = $this->createUser([], 'Ada Lovelace');
-    self::assertInstanceOf(AccountInterface::class, $user);
     $ticket = $this->ticket(['assignee_user_id' => $user->id()]);
     $html = $this->cell($ticket, 'assignee_user_id', 'bb_ticket_assignee_cell');
 

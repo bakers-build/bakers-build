@@ -86,7 +86,6 @@ final class ApiKeyCreateActionTest extends KernelTestBase {
     self::assertInstanceOf(BbTeamInterface::class, $team);
     $team->save();
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->lead = $lead;
     $lead_role = OgRole::load('bb_workspace-bb_workspace-lead');
     self::assertInstanceOf(OgRole::class, $lead_role);
@@ -135,7 +134,6 @@ final class ApiKeyCreateActionTest extends KernelTestBase {
    */
   public function testStrangerGetsNoPlusOnServiceAccountList(): void {
     $stranger = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $stranger);
     $this->setCurrentUser($stranger);
     $build = $this->build($this->serviceAccount);
     self::assertSame([], $this->children($build));

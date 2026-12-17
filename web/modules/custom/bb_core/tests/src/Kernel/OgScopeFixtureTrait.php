@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Access\WorkspaceResolverInterface;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
@@ -169,9 +170,9 @@ trait OgScopeFixtureTrait {
       $membership->setRoles($roles);
     }
     $membership->save();
-    // MembershipManager memoises per (uid, states) in cache.static, so a
+    // MembershipManager memoises per (uid, states), so a
     // membership written after a resolution would otherwise be invisible.
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     return $membership;
   }
 

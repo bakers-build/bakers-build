@@ -15,7 +15,6 @@ use Drupal\bb_core\Ticket\ReadyToTestLabel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\ui_patterns\SourcePluginBase;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -83,7 +82,6 @@ final class ReviewActivityTest extends KernelTestBase {
     $this->projectId = (int) $project->id();
     foreach (['owner', 'assignee', 'reviewer', 'second', 'reader'] as $name) {
       $account = $this->createUser(['access user profiles'], $name);
-      self::assertInstanceOf(UserInterface::class, $account);
       $this->addMembership($workspace, $account, ['contributor']);
       $this->seatOnProjectTeam($project, $account);
       $this->people[$name] = $account;
@@ -234,7 +232,6 @@ final class ReviewActivityTest extends KernelTestBase {
     $ticket = $this->ticket([$this->people['reviewer']->id()], TRUE);
     $row = $this->rows($ticket, 'review_requested')[0];
     $stranger = $this->createUser([], 'stranger');
-    self::assertInstanceOf(UserInterface::class, $stranger);
     self::assertTrue($row->get('accounts')->access('view', $this->people['reader']));
     self::assertFalse($row->get('accounts')->access('view', $stranger));
   }

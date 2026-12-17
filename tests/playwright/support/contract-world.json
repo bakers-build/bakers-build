@@ -192,11 +192,11 @@
     "entityType": "bb_conductor"
   },
   "group.edit": {
-    "uuid": "d7f1b5e3-4082-4d06-cf54-9b1e3a7c0d42",
+    "uuid": "d7f1b5e3-4082-4d06-8f54-9b1e3a7c0d42",
     "entityType": "bb_group"
   },
   "project.edit": {
-    "uuid": "e8a2c6f4-5193-4e17-da65-0c2f4b8d1e53",
+    "uuid": "e8a2c6f4-5193-4e17-8a65-0c2f4b8d1e53",
     "entityType": "bb_project"
   },
   "project.owner": {
@@ -204,7 +204,7 @@
     "entityType": "bb_project"
   },
   "machine.edit": {
-    "uuid": "f9b3d7a5-6204-4f28-eb76-1d3a5c9e2f64",
+    "uuid": "f9b3d7a5-6204-4f28-8b76-1d3a5c9e2f64",
     "entityType": "bb_machine"
   },
   "conductor.edit": {

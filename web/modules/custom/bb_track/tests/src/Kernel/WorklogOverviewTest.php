@@ -153,10 +153,6 @@ final class WorklogOverviewTest extends KernelTestBase {
     ]);
     $peer = $this->createUser($permissions, 'employee-b');
     $admin = $this->createUser(['administer bakers', 'access administration pages'], 'admin-peer');
-    self::assertInstanceOf(UserInterface::class, $world_owner);
-    self::assertInstanceOf(UserInterface::class, $employee);
-    self::assertInstanceOf(UserInterface::class, $peer);
-    self::assertInstanceOf(UserInterface::class, $admin);
     $this->worldOwner = $world_owner;
     $this->employee = $employee;
     $this->peer = $peer;

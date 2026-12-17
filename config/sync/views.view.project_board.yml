@@ -528,8 +528,10 @@ display:
       footer: {  }
       display_extenders: {  }
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
         - url
         - url.query_args
       tags:
@@ -853,8 +855,10 @@ display:
       inherit_pager: false
       render_pager: true
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
         - url
         - url.query_args
       tags:
@@ -1219,8 +1223,10 @@ display:
       inherit_pager: false
       render_pager: true
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
         - url
         - url.query_args
       tags:
@@ -1544,8 +1550,10 @@ display:
       inherit_pager: false
       render_pager: true
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
         - url
         - url.query_args
       tags:
@@ -1710,10 +1718,11 @@ display:
               node_id: project_board_canvas
       path: _workspace/%bb_workspace/project/%bb_project/board
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
         - url
-        - url.query_args
       tags:
         - 'config:search_api.index.bb_tickets'
         - 'search_api_list:bb_tickets'
@@ -2035,8 +2044,10 @@ display:
       inherit_pager: false
       render_pager: true
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
         - url
         - url.query_args
       tags:
@@ -2390,8 +2401,10 @@ display:
       inherit_pager: false
       render_pager: true
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
         - url
         - url.query_args
       tags:
@@ -2745,8 +2758,10 @@ display:
       inherit_pager: false
       render_pager: true
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
         - url
         - url.query_args
       tags:
@@ -3100,8 +3115,10 @@ display:
       inherit_pager: false
       render_pager: true
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
         - url
         - url.query_args
       tags:

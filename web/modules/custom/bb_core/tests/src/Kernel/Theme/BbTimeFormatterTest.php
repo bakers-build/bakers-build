@@ -23,7 +23,7 @@ final class BbTimeFormatterTest extends KernelTestBase {
     'file', 'image',
     'system', 'field', 'user', 'options', 'entity', 'state_machine',
     'og', 'ui_patterns',
-    'link', 'text', 'entity_test', 'bb_core',
+    'link', 'text', 'filter', 'entity_test', 'bb_core',
   ];
 
   /**

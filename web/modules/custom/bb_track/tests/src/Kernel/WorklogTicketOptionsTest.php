@@ -58,7 +58,6 @@ final class WorklogTicketOptionsTest extends WorkTimeTestBase {
     self::assertFalse($this->allowed(['project' => '999999', 'q' => 'a'], $this->employee));
     self::assertFalse($this->allowed(['q' => 'a'], $this->employee));
     $outsider = $this->createUser(['record own worklog', 'view bb_project', 'view bb_ticket'], 'outsider');
-    self::assertInstanceOf(AccountInterface::class, $outsider);
     self::assertFalse($this->allowed($query, $outsider));
   }
 

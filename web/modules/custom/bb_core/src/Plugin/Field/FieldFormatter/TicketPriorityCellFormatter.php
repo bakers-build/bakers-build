@@ -8,14 +8,17 @@ use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\options\OptionsAllowedValuesInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * The priority column: a badge reading the field's OWN allowed value.
  *
- * The label comes from `options_allowed_values()`, the same source the edit
- * form and the `priority` facet read, so the row and the facet never disagree
- * and a relabel in field storage moves all of them. The first allowed value
- * gets the `critical` tone, so a list starting elsewhere still marks its top.
+ * The label comes from `OptionsAllowedValuesInterface`, the same source the
+ * edit form and the `priority` facet read, so the row and the facet never
+ * disagree and a relabel in field storage moves all of them. The first allowed
+ * value gets the `critical` tone, so a list starting elsewhere still marks its
+ * top.
  */
 #[FieldFormatter(
   id: 'bb_ticket_priority_cell',
@@ -28,10 +31,24 @@ final class TicketPriorityCellFormatter extends FormatterBase {
   use TicketCellRenderTrait;
 
   /**
+   * Reads the field's allowed values.
+   */
+  protected OptionsAllowedValuesInterface $allowedValues;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->allowedValues = $container->get(OptionsAllowedValuesInterface::class);
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function viewElements(FieldItemListInterface $items, $langcode): array {
-    $allowed = options_allowed_values(
+    $allowed = $this->allowedValues->getAllowedValues(
       $items->getFieldDefinition()->getFieldStorageDefinition(),
       $items->getEntity(),
     );

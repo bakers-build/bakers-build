@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\user\Entity\Role;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -34,7 +35,7 @@ final class TicketReadToolTest extends BakersToolTestBase {
     self::assertSame(['uuid' => $this->actor->uuid(), 'name' => 'actor', 'mail' => NULL, 'service_account' => FALSE], $out['assignee']);
     self::assertSame('legacy origin', $out['origin']);
     self::assertSame($ticket->toUrl()->setAbsolute()->toString(), $out['url']);
-    user_role_grant_permissions('skill_user', ['view user email addresses']);
+    Role::load('skill_user')->grantPermissions(['view user email addresses'])->save();
     $out = $this->outputs($this->runTool('bakers_ticket_read', ['ticket' => $ticket->uuid()]));
     self::assertSame('private@example.test', $out['reviewers'][0]['mail']);
   }
@@ -316,7 +317,7 @@ final class TicketReadToolTest extends BakersToolTestBase {
    */
   public function testReadReturnsDeployments(): void {
     $this->installEntitySchema('bb_environment');
-    user_role_grant_permissions('skill_user', ['view bb_environment']);
+    Role::load('skill_user')->grantPermissions(['view bb_environment'])->save();
     $production = $this->entity('bb_environment', ['name' => 'production', 'project_id' => $this->project->id()]);
     $type = $this->term('type', 'ship')->id();
     $ticket = $this->ticket('TR-T');
