@@ -92,7 +92,7 @@ const ticketDoc = {
     },
     relationships: {
       parent_id: { data: { id: PARENT } },
-      labels: { data: [{ id: 'l-1' }] },
+      labels: { data: [{ id: 'l-1' }, { id: 'l-ready' }] },
       runs: { data: [{ id: RUN_NEW }, { id: RUN_OLD }] },
       sub_tickets: { data: [] },
       referenced_tickets: { data: [] },
@@ -109,6 +109,11 @@ const ticketDoc = {
       id: 'l-1',
       type: 'bb_term--label',
       attributes: { name: 'work:code' },
+    },
+    {
+      id: 'l-ready',
+      type: 'bb_term--label',
+      attributes: { name: 'ready-to-test' },
     },
     run(RUN_OLD, 4592, '2026-08-01T10:00:00+00:00', 'done', 'spec'),
     run(RUN_NEW, 4599, '2026-08-01T18:00:00+00:00', 'running', 'coding'),

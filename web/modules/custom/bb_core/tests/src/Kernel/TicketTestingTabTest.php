@@ -185,6 +185,38 @@ final class TicketTestingTabTest extends KernelTestBase {
   }
 
   /**
+   * The tab opens only while the ticket is ready to test.
+   */
+  public function testTabNeedsReadyToTest(): void {
+    $access = $this->container->get('access_manager');
+    $parameters = ['bb_workspace' => 'bakers', 'bb_ticket' => (string) $this->ticket->id()];
+    self::assertFalse($access->checkNamedRoute('view.ticket_testing.testing', $parameters, $this->member), 'No tab before the label.');
+    self::assertTrue($access->checkNamedRoute('view.ticket_comments.comments', $parameters, $this->member), 'The ticket itself stays readable.');
+
+    // A published testing instruction adds ready-to-test.
+    $this->comment('testing_instruction', 1000);
+    self::assertTrue($access->checkNamedRoute('view.ticket_testing.testing', $parameters, $this->member), 'The tab with the label.');
+  }
+
+  /**
+   * Removing the label closes the tab again; the links stay stored.
+   */
+  public function testRemovingLabelHidesButKeepsLinks(): void {
+    $links = [['uri' => 'https://bb-1.ddev.site/board', 'title' => 'Preview']];
+    $this->ticket->set('links', $links)->save();
+    $this->comment('testing_instruction', 1000);
+    $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->load($this->ticket->id());
+    self::assertInstanceOf(ContentEntityInterface::class, $ticket);
+    $access = $this->container->get('access_manager');
+    $parameters = ['bb_workspace' => 'bakers', 'bb_ticket' => (string) $this->ticket->id()];
+    self::assertTrue($access->checkNamedRoute('view.ticket_testing.testing', $parameters, $this->member));
+
+    $ticket->set('labels', [])->save();
+    self::assertFalse($access->checkNamedRoute('view.ticket_testing.testing', $parameters, $this->member));
+    self::assertSame($links[0]['uri'], $ticket->get('links')->uri);
+  }
+
+  /**
    * The right column shows the Overview's Reviews block above the add-on card.
    */
   public function testSidebarShowsReviewsAboveAddonsCard(): void {

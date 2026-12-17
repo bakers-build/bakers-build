@@ -91,7 +91,7 @@ const document = {
       project_id: { data: { id: PROJECT } },
       assignee_user_id: { data: { id: USER } },
       conductor_id: { data: { id: CONDUCTOR } },
-      labels: { data: [] },
+      labels: { data: [{ id: 'l-ready' }] },
       documents: {
         data: [{ type: 'bb_comment--bb_comment', id: 'summary-1' }],
       },
@@ -119,6 +119,11 @@ const document = {
       id: CONDUCTOR,
       type: 'bb_conductor--bb_conductor',
       attributes: { label: 'runner-1' },
+    },
+    {
+      id: 'l-ready',
+      type: 'bb_term--label',
+      attributes: { name: 'ready-to-test' },
     },
   ],
 };

@@ -27,17 +27,27 @@ const comment = (
   },
 });
 
+const READY = {
+  type: 'bb_term--label',
+  id: 'label-ready',
+  attributes: { name: 'ready-to-test' },
+};
+
 const documentOf = (
   comments: ReturnType<typeof comment>[],
   links: unknown[] = [],
+  ready = true,
 ): TicketDetailDocument => ({
   data: {
     type: 'bb_ticket--bb_ticket',
     id: 'ticket-1',
     attributes: { identifier: 'BB-1', title: 'T', state: 'coding', links },
-    relationships: { comments: { data: comments.map(({ id }) => ({ id })) } },
+    relationships: {
+      comments: { data: comments.map(({ id }) => ({ id })) },
+      labels: { data: ready ? [{ id: READY.id }] : [] },
+    },
   },
-  included: comments,
+  included: [...comments, ...(ready ? [READY] : [])],
 });
 
 const addon = (name: string, slot: string): TicketAddon => ({
@@ -63,6 +73,7 @@ const open = async (
   comments: ReturnType<typeof comment>[],
   addons: TicketAddon[] = [],
   links: unknown[] = [],
+  ready = true,
 ) => {
   const context: ScreenContext = {
     sessionGeneration: 1,
@@ -70,7 +81,7 @@ const open = async (
     isActive: () => true,
     params: { ticketId: 'ticket-1' },
     contexts: ContextBag.empty().set(ticketDetailInputContext, {
-      document: documentOf(comments, links),
+      document: documentOf(comments, links, ready),
     }),
     nowSeconds: () => 0,
     services: {
@@ -107,6 +118,44 @@ describe('TicketTestingScreen', () => {
       ['testing', 20],
       ['runs', 40],
     ]);
+  });
+
+  it('without ready-to-test: no Testing tab, no instruction, no test links', async () => {
+    const steps = comment(
+      'a',
+      'testing_instruction',
+      '2026-01-01T00:00:00+00:00',
+      'the steps',
+    );
+    const report = {
+      title: 'Report',
+      uri: 'https://x.test/playwright-report/index.html',
+    };
+    const { screen, context } = await open([steps], [], [report], false);
+    const text = renderTree(screen.present(context).body).join('\n');
+    expect(text).toContain('Not ready to test.');
+    expect(text).not.toContain('the steps');
+    expect(text).not.toContain('Test links');
+    const tabs = (ctx: ScreenContext) =>
+      buildRoutes()
+        .tabLocation('ticket.detail', { ticketId: 'ticket-1' }, ctx)
+        ?.tabs.map((tab) => tab.id);
+    expect(tabs(context)).not.toContain('testing');
+
+    const ready = await open([steps], [], [report]);
+    expect(tabs(ready.context)).toContain('testing');
+    const shown = renderTree(ready.screen.present(ready.context).body);
+    expect(shown).toContain('the steps');
+    expect(shown).toContain('Test links');
+  });
+
+  it('keeps the Testing tab in the bar while it is the open tab', async () => {
+    const { context } = await open([], [], [], false);
+    expect(
+      buildRoutes()
+        .tabLocation('ticket.testing', { ticketId: 'ticket-1' }, context)
+        ?.tabs.map((tab) => tab.id),
+    ).toContain('testing');
   });
 
   it('shows the newest testing_instruction', async () => {

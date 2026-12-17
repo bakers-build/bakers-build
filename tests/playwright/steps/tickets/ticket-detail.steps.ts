@@ -526,11 +526,14 @@ function runHistoryHeading(page: Page) {
   return page.locator(MAIN_REGION).getByRole('heading', { name: 'Runs', exact: true });
 }
 
-Then('the runs overview counts {int} earlier run(s) and links the {int} newest', async ({ page }, earlier: number, newest: number) => {
+// "At least": ticket-detail-tabs.feature adds runs to the same seeded ticket on a parallel worker.
+Then('the runs overview counts at least {int} earlier run(s) and links the {int} newest', async ({ page }, earlier: number, newest: number) => {
   await expect(runHistoryHeading(page)).toBeVisible();
   const steps = page.locator(MAIN_REGION).getByRole('list', { name: 'Newest runs' }).getByRole('listitem');
   await expect(steps).toHaveCount(newest + 1);
-  await expect(steps.first()).toContainText(`+${earlier} earlier`);
+  await expect(steps.first()).toContainText(/\+\d+ earlier/);
+  const counted = Number((await steps.first().textContent())?.match(/\+(\d+) earlier/)?.[1]);
+  expect(counted).toBeGreaterThanOrEqual(earlier);
   for (let i = 1; i <= newest; i++) {
     await expect(steps.nth(i).locator('a[href*="/run/"]')).toHaveCount(1);
   }

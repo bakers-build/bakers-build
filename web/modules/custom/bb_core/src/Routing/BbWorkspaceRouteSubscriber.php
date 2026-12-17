@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Routing;
 
 use Drupal\Core\Routing\RouteSubscriberBase;
+use Drupal\bb_core\Access\TestingTabAccess;
 use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
 use Drupal\bb_core\ParamConverter\BbWorkspaceSlugConverter;
@@ -191,6 +192,9 @@ final class BbWorkspaceRouteSubscriber extends RouteSubscriberBase {
       $defaults = $route->getDefaults();
       unset($defaults['_title']);
       $route->setDefaults(['_title_callback' => BbTicketDetailController::class . '::title'] + $defaults);
+    }
+    if ($name === 'view.ticket_testing.testing') {
+      $route->setRequirement('_custom_access', TestingTabAccess::class . '::access');
     }
     if (isset(self::PERMISSION_VIEWS[$name])) {
       $route->setRequirement('_bb_workspace_permission', self::PERMISSION_VIEWS[$name]);
