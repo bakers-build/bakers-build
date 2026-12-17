@@ -1,6 +1,6 @@
 # App screens: design proposals in Figma (handover)
 
-- **Status:** 2026-12-16. The ticket overview and ticket detail v3 have since been built on `next`; the sections about them describe the state of 2026-12-05. In progress: time tracking, budget control and billing, see [Budgets and billing accounts](#budgets-and-billing-accounts-2026-12-16). Those proposals exist only in Figma.
+- **Status:** 2026-12-16. The ticket overview and ticket detail v3 have since been built on `next`; the sections about them describe the state of 2026-12-05. In progress: time tracking, budget control and billing, see [Budgets and billing accounts](#budgets-and-billing-accounts-2026-12-16) and [Reviewing a time proposal](#reviewing-a-time-proposal-2026-12-17). Those proposals exist only in Figma.
 - **Figma:** file `sr31HfHNWbCeNsxvXbt4wv`, page "Screens · Core" (`21:5`).
 - **Goal:** keep the current app state in Figma and propose improvements for the central screens there, before anything changes in Designbook or the repository.
 
@@ -18,6 +18,7 @@
 | Interactive inspector fields | frame `1166:3363` | Ten component sets with click actions; instances in the Overview frame. |
 | Ticket detail v3 states | frame `1143:3353` in section `1091:3339` | Header and Properties in nine states: run running, needs action (failed, stalled, runner offline), Frozen, Blocked, Unassigned, Done, Cancelled. |
 | Proposal: budgets and billing account | section `1247:892` | Budgets `1247:893`, account with milestones `1248:892`, account over budget `1248:1517`, edit dialog `1248:2126`, note `1248:2240`. |
+| Proposal: reviewing a time proposal | section `1257:8612` | Week with open proposal `1257:8613`, proposed entry panel `1261:892`, after saving `1261:1415`, discard dialog `1261:1885`, note `1261:2360`. |
 | Pagination states | frame `1139:3378` in section `1079:3337` | First, middle and last page, few pages, open page-size menu. |
 | Run pulse component | set `1083:3343` (variants `1083:3337`, `1083:3340`) | Two variants with a looping smart-animate. Playback in presentation mode was not checked. |
 
@@ -110,9 +111,25 @@ Missing in `next` (checked 2026-12-16):
 Open:
 
 - **When a milestone becomes billable:** by its date alone, as in Harvest and in the frames, or also after a manual release. Recommended: the release, so that no work package is billed before the customer has accepted it.
-- Time tracking: the week view names only group and project, while Harvest also shows the task and marks today. The time page is also where a time proposal is reviewed; that state has not been looked at yet.
+- Time tracking: the week view names only group and project, while Harvest also shows the task and marks today. The review of a time proposal is drawn, see [Reviewing a time proposal](#reviewing-a-time-proposal-2026-12-17).
 - Lexware: which data the handover needs and where the customer's invoice data lives.
 - `time-tracking-and-billing.md` names Harvest as the external billing system and has to follow once this is decided.
+
+## Reviewing a time proposal (2026-12-17)
+
+`bb-prepare-time` stores a Submission in state `proposed`; its entries are reviewed on the week sheet `/<group>/time?submission=<uuid>` (`WorklogWeekForm`). Today that page marks them only with the cell hint "Proposed" and a faint row "Proposed — not yet recorded"; a second review page `/time/submission/<uuid>` (`SubmissionReviewForm`) carries "Save time" and "Discard proposal".
+
+Proposed in the frames, not confirmed yet:
+
+- A card above the week says a proposal is open (entries, date range, hours, when it was prepared, "Not booked") and holds "Discard proposal".
+- Proposed cells have a dashed border, recorded cells a solid one. No colour of their own, no butter.
+- Day headers show the day's sum against the schedule ("6:15 of 8:00"); today carries a dot, as in Harvest. Rows name the ticket title, the key in mono, project and customer.
+- A click on a cell opens a side panel (duration, description, project, ticket, billing account, source) instead of a dialog, so the week stays visible.
+- "Save time" at the bottom saves the week including the proposal; "Submit week" follows as a separate step. Discarding asks once.
+
+Mock data: people, customers, tickets, times, the description. Not checked against code: "Remove entry" for a proposed entry, the discard confirmation (the code discards at once), the schedule per day in the header, showing `source_system` and `source_key` in the panel.
+
+Open: whether `/time/submission/<uuid>` goes away and prepare-time links to the week directly; a proposal spanning two weeks; the error state of a cell.
 
 ## Findings worth keeping
 
