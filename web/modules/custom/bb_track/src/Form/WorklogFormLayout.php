@@ -165,7 +165,9 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
     ?string $destination = NULL,
   ): array {
     $this->addScalars($form, $entry, $read_only);
-    $this->addProject($form, $form_state, $defaults, $read_only);
+    // Only the owner moves an entry to another project.
+    $foreign = $entry instanceof Worklog && (int) $entry->getOwnerId() !== (int) $account->id();
+    $this->addProject($form, $form_state, $defaults, $read_only || $foreign);
     $this->addTicket($form, $form_state, $defaults, $read_only);
     $this->addDescription($form, $entry, $read_only);
     $this->addActions($form, $entry, $account, $read_only, $destination);
@@ -175,8 +177,67 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
     }
     if ($entry instanceof Worklog) {
       $this->addContext($form, $entry, $defaults, $account);
+      $this->addChanges($form, $entry);
     }
     return $form;
+  }
+
+  /**
+   * Lists the changes someone other than the author made to the entry.
+   *
+   * @param array $form
+   *   The form.
+   * @param \Drupal\bb_track\Entity\Worklog $entry
+   *   Existing row the viewer may read.
+   */
+  private function addChanges(array &$form, Worklog $entry): void {
+    $form['#cache']['tags'][] = 'bb_track_worklog_change_list';
+    $rows = \Drupal::service('bb_track.worklog_changes')->forWorklog($entry);
+    if ($rows === []) {
+      return;
+    }
+    $labels = [
+      'work_date' => $this->t('Date'),
+      'duration_seconds' => $this->t('Duration'),
+      'description' => $this->t('Description'),
+      'project_id' => $this->t('Project'),
+      'ticket_id' => $this->t('Ticket'),
+      'account_id' => $this->t('Billing account'),
+    ];
+    $form['changes'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Changes by others'),
+      '#open' => TRUE,
+      '#weight' => -5,
+    ];
+    foreach ($rows as $delta => $row) {
+      $editor = $row->get('editor_id')->entity;
+      $field = (string) $row->get('field')->value;
+      $form['changes'][$delta] = [
+        '#type' => 'container',
+        'editor' => [
+          '#type' => 'component',
+          '#component' => 'bb_theme:text',
+          '#props' => [
+            'text' => (int) $row->get('editor_id')->target_id === 0 || !$editor
+              ? (string) $this->t('System')
+              : (string) $editor->getDisplayName(),
+            'as' => 'span',
+            'size' => 'body',
+          ],
+        ],
+        'time' => \Drupal::service('bb_core.date')->time((int) $row->get('created')->value),
+        'change' => [
+          '#type' => 'component',
+          '#component' => 'bb_theme:text',
+          '#props' => [
+            'text' => sprintf('%s: %s → %s', $labels[$field] ?? $field, $row->get('old_value')->value ?? '', $row->get('new_value')->value ?? ''),
+            'as' => 'p',
+            'size' => 'body',
+          ],
+        ],
+      ];
+    }
   }
 
   /**
