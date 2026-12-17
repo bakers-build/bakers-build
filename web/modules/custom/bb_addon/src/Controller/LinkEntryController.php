@@ -43,6 +43,16 @@ final class LinkEntryController implements ContainerInjectionInterface {
   private const POLL = 'every 3s';
   private const REFRESH_SECONDS = '3';
 
+  /**
+   * What the last status line has seen: the waiting is over.
+   */
+  private const ENDED = 'ended';
+
+  /**
+   * The element a poll replaces.
+   */
+  private const STATUS_ID = 'bb-link-status';
+
   public function __construct(
     private readonly InboxSender $sender,
     private readonly AddonRepository $repository,
@@ -78,30 +88,25 @@ final class LinkEntryController implements ContainerInjectionInterface {
   public function open(BbTicketInterface $bb_ticket, string $key, Request $request): array|Response {
     $conductor = $bb_ticket->getConductor();
     if ($conductor?->getStatus() !== 'online') {
-      return $this->page(
+      return $this->outcome(
         $this->t('The runner is offline'),
-        $this->t('Nothing was sent: no runner is online for this ticket.'),
-        [$this->text($this->t('The runner creates the link on its own machine, so it has to be running. Start it, or ask its owner to, then open the link again.'))],
+        $this->t('Nothing was sent. Start the runner, or ask its owner to, then open the link again.'),
       );
     }
     if ($this->repository->resolve($conductor, "links.$key") === NULL) {
-      return $this->page(
+      return $this->outcome(
         $this->t('This link is not set up'),
-        $this->t('Nothing was sent: the runner of this ticket offers no link named "@key".', ['@key' => $key]),
-        [$this->text($this->t("Links are configured under hooks.links in the project's .bakers/project.config.js. Add the link there and restart the runner, or check the address for a typo."))],
+        $this->t('Nothing was sent: the runner offers no link named "@key". Add it under hooks.links in .bakers/project.config.js and restart the runner, or check the address for a typo.', ['@key' => $key]),
       );
     }
     try {
       $message = $this->sender->send($bb_ticket, "links.$key", $request->query->all(), $this->currentUser);
     }
-    catch (InboxRejected | AccessException $e) {
-      return $this->page(
+    catch (InboxRejected | AccessException) {
+      return $this->outcome(
         $this->t('This link cannot be opened'),
-        $this->t('Nothing was sent: the request was refused.'),
-        [
-          $this->text($e->getMessage()),
-          $this->text($this->t('The address names an account or an argument this link does not accept. Use a link the ticket offers, or check the address.')),
-        ],
+        $this->t("Nothing was sent. The address names an account or a value this link does not accept, or the runner no longer serves this workspace. Use a link the ticket offers, or ask the runner's owner."),
+        icon: 'signpost-denied',
       );
     }
     return new RedirectResponse($this->url('link_status', $bb_ticket, $key, $message)->toString());
@@ -109,6 +114,10 @@ final class LinkEntryController implements ContainerInjectionInterface {
 
   /**
    * Shows where the request stands; with `?seen=<status>` answers the poll.
+   *
+   * The page stays until a slow link answers, and each reload starts the
+   * navigation again. So the end first replaces the polling line by one that
+   * asks a single time, and only that request gets the reload.
    *
    * @param \Drupal\bb_core\Entity\BbTicketInterface $bb_ticket
    *   The ticket.
@@ -120,42 +129,36 @@ final class LinkEntryController implements ContainerInjectionInterface {
    *   The request.
    *
    * @return array<string, mixed>|\Symfony\Component\HttpFoundation\Response
-   *   The page, or the poll's empty answer.
+   *   The page, the redirect to the link, or the poll's answer: the next
+   *   status line, else empty.
    */
   public function status(BbTicketInterface $bb_ticket, string $key, BbInboxMessageInterface $bb_inbox_message, Request $request): array|Response {
     $status = $bb_inbox_message->status();
     $open = in_array($status, [BbInboxMessageInterface::STATUS_PENDING, BbInboxMessageInterface::STATUS_RUNNING], TRUE);
     // Only read here: a later answer still opens.
     $timedOut = $open && (int) $bb_inbox_message->get('created')->value + InboxPendingResource::ANSWER_WINDOW < $this->time->getRequestTime();
+    $waiting = $open && !$timedOut;
     if ($request->query->has('seen')) {
-      $changed = $timedOut || $request->query->get('seen') !== $status;
-      $htmx = $changed ? (new Htmx())->refreshHeader(TRUE) : new Htmx();
+      $now = $waiting ? $status : self::ENDED;
+      if ($request->query->get('seen') !== $now) {
+        return $this->statusLine($bb_ticket, $key, $bb_inbox_message, $now);
+      }
+      $htmx = $waiting ? new Htmx() : (new Htmx())->refreshHeader(TRUE);
       return new Response('', Response::HTTP_NO_CONTENT, $htmx->getHeaders()->all());
     }
-    if ($open && !$timedOut) {
+    if ($waiting) {
       return $this->waiting($bb_ticket, $key, $bb_inbox_message);
     }
-    $retry = $this->button($this->t('Try again'), $this->url('link_entry', $bb_ticket, $key)->setOption('query', $bb_inbox_message->payload()));
+    $retry = $this->url('link_entry', $bb_ticket, $key)->setOption('query', $bb_inbox_message->payload());
     if ($timedOut) {
-      return $this->page(
+      return $this->outcome(
         $this->t('The runner did not answer in time'),
-        $this->t('No link arrived within @seconds seconds.', ['@seconds' => InboxPendingResource::ANSWER_WINDOW]),
-        [
-          $this->text($this->t('The runner may be busy, or the environment takes long to start. Trying again sends a new request; by then the environment is often up.')),
-          $retry,
-        ],
+        $this->t('No link arrived within @seconds seconds. By now the environment is often up, so try again.', ['@seconds' => InboxPendingResource::ANSWER_WINDOW]),
+        [$this->button($this->t('Try again'), $retry)],
       );
     }
     if ($status === BbInboxMessageInterface::STATUS_FAILED) {
-      return $this->page(
-        $this->t('The runner could not create the link'),
-        $this->t("The link's command failed on the runner's machine."),
-        [
-          $this->text((string) ($bb_inbox_message->result()['markdown'] ?? '')),
-          $this->text($this->t('Fix the cause named above, then try again.')),
-          $retry,
-        ],
-      );
+      return $this->failed($bb_inbox_message, $retry);
     }
     return $this->answered($bb_ticket, $key, $bb_inbox_message, $retry);
   }
@@ -187,29 +190,80 @@ final class LinkEntryController implements ContainerInjectionInterface {
   }
 
   /**
-   * The progress page: it polls, or reloads itself without JavaScript.
+   * The waiting page: one heading and the signpost with the status.
    *
    * @return array<string, mixed>
    *   The render array.
    */
   private function waiting(BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message): array {
-    $status = $message->status();
-    $build = $this->page(
-      $this->t('Opening the link'),
-      $this->t('The runner of this ticket is creating a fresh link for you. This page goes there by itself.'),
+    $build = $this->page($this->t('Link is being generated'), [
       [
-        $this->steps($status === BbInboxMessageInterface::STATUS_PENDING ? 0 : 1),
-        $this->text($this->t('A first start can take a minute or two. You can leave this page open.')),
+        '#type' => 'component',
+        '#component' => 'bb_theme:zone',
+        '#props' => ['inset' => 'none'],
+        '#slots' => ['content' => $this->statusLine($ticket, $key, $message, $message->status())],
+        // Stays on the page while its content is swapped, so it announces.
+        '#attributes' => ['role' => 'status'],
       ],
-    );
+    ]);
+    // Without JavaScript the page reloads itself.
+    $build['#attached']['html_head'][] = [
+      [
+        '#tag' => 'meta',
+        '#attributes' => ['http-equiv' => 'refresh', 'content' => self::REFRESH_SECONDS],
+        '#noscript' => TRUE,
+      ],
+      'bb_addon_link_refresh',
+    ];
+    return $build;
+  }
+
+  /**
+   * What the runner is doing: a signpost and one line, asking for the next.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket.
+   * @param string $key
+   *   The link key.
+   * @param \Drupal\bb_inbox\Entity\BbInboxMessageInterface $message
+   *   The message.
+   * @param string $seen
+   *   The message status the line shows, or self::ENDED.
+   *
+   * @return array<string, mixed>
+   *   The render array.
+   */
+  private function statusLine(BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message, string $seen): array {
+    $build = $seen === BbInboxMessageInterface::STATUS_PENDING
+      ? $this->signpost($this->t('Waiting for the runner'), 'signpost-seeking')
+      : $this->signpost($this->t('Starting the environment and creating the link'), 'signpost-near');
+    $build['#attributes'] = ['id' => self::STATUS_ID];
     (new Htmx())
-      ->get($this->url('link_status', $ticket, $key, $message)->setOption('query', ['seen' => $status]))
-      ->trigger(self::POLL)
-      ->swap('none')
+      ->get($this->url('link_status', $ticket, $key, $message)->setOption('query', ['seen' => $seen]))
+      ->onlyMainContent()
+      ->trigger($seen === self::ENDED ? 'load' : self::POLL)
+      ->select('#' . self::STATUS_ID)
+      ->target('#' . self::STATUS_ID)
+      ->swap('outerHTML')
       ->applyTo($build);
-    // applyTo() replaces the page's max-age with the Htmx object's own.
+    // applyTo() replaces the max-age with the Htmx object's own.
     $build['#cache']['max-age'] = 0;
-    return $this->refresh($build, self::REFRESH_SECONDS, TRUE);
+    return $build;
+  }
+
+  /**
+   * The page of a failed message, with the runner's reason.
+   *
+   * @return array<string, mixed>
+   *   The render array.
+   */
+  private function failed(BbInboxMessageInterface $message, Url $retry): array {
+    $reason = rtrim((string) ($message->result()['markdown'] ?? ''), ". \n\r\t");
+    return $this->outcome(
+      $this->t('The runner could not create the link'),
+      ($reason === '' ? $this->t("The link's command failed on the runner's machine") : $reason) . '. ' . $this->t('Fix the cause, then try again.'),
+      [$this->button($this->t('Try again'), $retry)],
+    );
   }
 
   /**
@@ -221,108 +275,93 @@ final class LinkEntryController implements ContainerInjectionInterface {
    *   The link key.
    * @param \Drupal\bb_inbox\Entity\BbInboxMessageInterface $message
    *   The done message.
-   * @param array<string, mixed> $retry
-   *   The Try again button.
+   * @param \Drupal\Core\Url $retry
+   *   Where Try again leads.
    *
-   * @return array<string, mixed>
-   *   The render array.
+   * @return array<string, mixed>|\Symfony\Component\HttpFoundation\Response
+   *   The redirect, or the explanation's render array.
    */
-  private function answered(BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message, array $retry): array {
+  private function answered(BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message, Url $retry): array|Response {
     $answer = LinkAnswer::fromResult($message->result());
     if ($answer->url === NULL) {
-      return $this->page(
+      return $this->outcome(
         $this->t('The runner answered without a link'),
-        $this->t('The answer holds no web address to open.'),
-        [
-          $this->text($this->t("The link's command has to print an http:// or https:// address as its last line. Check the command under hooks.links, then try again.")),
-          $retry,
-        ],
+        $this->t("The link's command has to print an http:// or https:// address as its last line. Check the command under hooks.links, then try again."),
+        [$this->button($this->t('Try again'), $retry)],
       );
     }
-    $follow = $this->url('link_follow', $ticket, $key, $message);
     if ($answer->localOnly) {
-      return $this->page(
+      return $this->outcome(
         $this->t("This link works only on the runner's machine"),
-        $this->t('The link is ready, but no tunnel shares it, so other devices cannot reach it.'),
+        $this->t("The link is ready, but no tunnel shares it, so other devices cannot reach it. To share it, set tunnel: true in machine.config.js on that machine, or run bakers ports up in the ticket's worktree there, then try again."),
         [
-          $this->text($this->t("To share it, set tunnel: true in machine.config.js on the runner's machine, or run bakers ports up in the ticket's worktree there. Then try again.")),
-          $this->button($this->t('Open on this machine'), $follow, 'primary'),
-          $retry,
+          $this->button($this->t('Open on this machine'), $this->url('link_follow', $ticket, $key, $message)),
+          $this->button($this->t('Try again'), $retry, 'neutral'),
         ],
+        'signpost-found',
       );
     }
-    $build = $this->page(
-      $this->t('Your link is ready'),
-      $this->t('You are being redirected.'),
-      [$this->steps(2), $this->button($this->t('Open link'), $follow, 'primary')],
-    );
-    return $this->refresh($build, '1;url=' . $follow->toString(), FALSE);
+    return $this->follow($ticket, $key, $message);
   }
 
   /**
-   * The three steps; those before the current one are done.
-   *
-   * @return array<string, mixed>
-   *   The render array.
-   */
-  private function steps(int $current): array {
-    $titles = [
-      $this->t('Request sent'),
-      $this->t('Runner prepares the environment (may start DDEV)'),
-      $this->t('Link ready, redirecting…'),
-    ];
-    $items = [];
-    foreach ($titles as $index => $title) {
-      $items[] = ['title' => (string) $title] + match ($index <=> $current) {
-        -1 => ['icon' => 'check', 'meta' => (string) $this->t('Done')],
-        0 => ['tone' => 'running', 'meta' => (string) $this->t('In progress')],
-        1 => ['tone' => 'neutral', 'meta' => (string) $this->t('Next')],
-      };
-    }
-    return [
-      '#type' => 'component',
-      '#component' => 'bb_theme:trail',
-      '#props' => ['label' => (string) $this->t('Progress'), 'items' => $items],
-    ];
-  }
-
-  /**
-   * One page: its h1, what happened, and the rest of the content.
+   * A page the wait ends on: what happened, what to do, and the buttons for it.
    *
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup $title
    *   The title.
-   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $description
-   *   What happened, in one line.
-   * @param list<array<string, mixed>> $content
-   *   The explanation, steps and buttons.
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup|string $message
+   *   What happened and what to do; a plain string is printed escaped.
+   * @param list<array<string, mixed>> $buttons
+   *   The buttons.
+   * @param string $icon
+   *   The signpost, one of the `bb_theme:empty-state` icons.
    *
    * @return array<string, mixed>
    *   The render array.
    */
-  private function page(TranslatableMarkup $title, TranslatableMarkup $description, array $content): array {
-    $heading = $this->text($title);
-    $heading['#props'] = ['as' => 'h1', 'size' => 'section-title'] + $heading['#props'];
+  private function outcome(TranslatableMarkup $title, TranslatableMarkup|string $message, array $buttons = [], string $icon = 'signpost-missing'): array {
+    return $this->page($title, [$this->signpost($message, $icon), ...$buttons]);
+  }
+
+  /**
+   * One page, built like the error pages: its h1 over the content.
+   *
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $title
+   *   The title.
+   * @param list<array<string, mixed>> $content
+   *   The content.
+   *
+   * @return array<string, mixed>
+   *   The render array.
+   */
+  private function page(TranslatableMarkup $title, array $content): array {
     return [
       '#type' => 'component',
-      '#component' => 'bb_theme:zone',
+      '#component' => 'bb_theme:canvas',
       '#title' => $title,
-      '#props' => ['inset' => 'none', 'gap' => 'md'],
-      '#slots' => ['content' => [$heading, $this->text($description), ...$content]],
+      '#slots' => [
+        'header' => [
+          '#type' => 'component',
+          '#component' => 'bb_theme:text',
+          '#props' => ['text' => $title, 'as' => 'h1', 'size' => 'page-title', 'align' => 'center'],
+        ],
+        'main' => $content,
+      ],
       '#cache' => ['max-age' => 0],
     ];
   }
 
   /**
-   * A paragraph; a plain string is printed escaped.
+   * A signpost over one message.
    *
    * @return array<string, mixed>
    *   The render array.
    */
-  private function text(TranslatableMarkup|string $text): array {
+  private function signpost(TranslatableMarkup|string $message, string $icon): array {
     return [
       '#type' => 'component',
-      '#component' => 'bb_theme:text',
-      '#props' => ['text' => $text],
+      '#component' => 'bb_theme:empty-state',
+      '#props' => ['message' => $message, 'icon' => $icon],
     ];
   }
 
@@ -332,7 +371,7 @@ final class LinkEntryController implements ContainerInjectionInterface {
    * @return array<string, mixed>
    *   The render array.
    */
-  private function button(TranslatableMarkup $label, Url $url, string $variant = 'neutral'): array {
+  private function button(TranslatableMarkup $label, Url $url, string $variant = 'primary'): array {
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:button',
@@ -343,25 +382,6 @@ final class LinkEntryController implements ContainerInjectionInterface {
       ],
       '#attributes' => ['data-hx-boost' => 'false'],
     ];
-  }
-
-  /**
-   * Adds a meta refresh to the page's head.
-   *
-   * @param array<string, mixed> $build
-   *   The page.
-   * @param string $content
-   *   The meta element's content: seconds, and where to go.
-   * @param bool $noscript
-   *   Whether it counts only without JavaScript.
-   *
-   * @return array<string, mixed>
-   *   The page.
-   */
-  private function refresh(array $build, string $content, bool $noscript): array {
-    $meta = ['#tag' => 'meta', '#attributes' => ['http-equiv' => 'refresh', 'content' => $content]];
-    $build['#attached']['html_head'][] = [$meta + ($noscript ? ['#noscript' => TRUE] : []), 'bb_addon_link_refresh'];
-    return $build;
   }
 
   /**

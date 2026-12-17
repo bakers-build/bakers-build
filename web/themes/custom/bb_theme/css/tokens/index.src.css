@@ -1,5 +1,6 @@
 @import "./color-theme-dark.src.css";
 @import "./color.src.css";
+@import "./component-motion.src.css";
 @import "./component-sizing.src.css";
 @import "./google-fonts.src.css";
 @import "./grid.src.css";
