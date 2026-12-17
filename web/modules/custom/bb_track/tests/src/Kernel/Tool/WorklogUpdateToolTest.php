@@ -179,7 +179,7 @@ final class WorklogUpdateToolTest extends TimeToolTestBase {
     $voided = $this->recorded('voided');
     $this->container->get('database')->update('bb_track_worklog')->fields(['voided' => 1])->condition('id', $voided->id())->execute();
     $voided = $this->reload($voided);
-    $rule = 'only its owner may, while it is recorded or proposed, with record own worklog in its project’s workspace';
+    $rule = 'only its owner, or a lead of the owner’s team while it is recorded and unbilled, may';
     $cases = [
       'unknown uuid' => [$entry, ['worklog' => $this->container->get('uuid')->generate()], 'Worklog unavailable.'],
       'invalid uuid' => [$entry, ['worklog' => 'nope'], 'Worklog unavailable.'],
@@ -226,18 +226,67 @@ final class WorklogUpdateToolTest extends TimeToolTestBase {
   }
 
   /**
-   * A team lead may read a member's entry; the refusal names roles, not people.
+   * A team lead changes a member's recorded entry; each change is audited.
    */
-  public function testTeamLeadMayNotChangeMemberEntry(): void {
-    $this->container->get('current_user')->setAccount($this->peer);
-    $foreign = $this->recorded('peer');
-    $this->addMembership($this->project->get('teams')->entity, $this->employee, ['lead']);
-    $this->container->get('current_user')->setAccount($this->employee);
-    self::assertTrue($foreign->access('view', $this->employee));
+  public function testTeamLeadChangesMemberEntry(): void {
+    $foreign = $this->leadOverPeerEntry();
+    $ticket = $this->ticket('Security update');
+    $support = $this->container->get('bb_track.assignments')->saveAccount((int) $this->project->id(), ['name' => 'Non-billable']);
+    $stale = $foreign->version();
+    $row = $this->outputs($this->update($foreign, [
+      'work_date' => '2026-08-04',
+      'duration_seconds' => 1800,
+      'description' => 'Security update',
+      'ticket' => $ticket->uuid(),
+      'account' => $support->uuid(),
+    ]));
+    self::assertSame('2026-08-04', $row['work_date']);
+    self::assertSame(1800, $row['duration_seconds']);
+    self::assertSame('Security update', $row['description']);
+    self::assertSame($ticket->uuid(), $row['ticket_id']);
+    self::assertSame($support->uuid(), $row['account']);
+    self::assertSame((int) $this->peer->id(), (int) $this->reload($foreign)->getOwnerId());
+    $fields = array_map(static fn($change) => $change->get('field')->value, $this->container->get('bb_track.worklog_changes')->forWorklog($this->reload($foreign)));
+    sort($fields);
+    self::assertSame(['account_id', 'description', 'duration_seconds', 'ticket_id', 'work_date'], $fields);
+
+    // The version lock still applies.
+    $this->assertFailure($this->update($foreign, ['description' => 'Stale', 'version' => $stale]), 'changed');
+  }
+
+  /**
+   * A lead may not move a member's entry to another project.
+   */
+  public function testTeamLeadMayNotMoveProject(): void {
+    $foreign = $this->leadOverPeerEntry();
+    $other = $this->project('Other', 'OTHR');
+    $this->assertFailure($this->update($foreign, ['project' => $other->uuid()]), 'Only the owner may move an entry to another project.');
+    self::assertSame($foreign->version(), $this->stored($foreign));
+  }
+
+  /**
+   * A billed member entry is refused, naming roles, not people.
+   */
+  public function testTeamLeadRefusedOnBilledEntry(): void {
+    $foreign = $this->leadOverPeerEntry();
+    \Drupal::database()->update('bb_track_worklog')->fields(['billing_status' => 'billed'])->condition('id', $foreign->id())->execute();
+    $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache([$foreign->id()]);
+    $foreign = $this->reload($foreign);
     $result = $this->update($foreign, ['description' => 'Changed']);
-    $this->assertFailure($result, 'You may not change this worklog: only its owner may, while it is recorded or proposed, with record own worklog in its project’s workspace.');
+    $this->assertFailure($result, 'You may not change this worklog: only its owner, or a lead of the owner’s team while it is recorded and unbilled, may.');
     self::assertStringNotContainsString('peer', (string) $result->getMessage());
     self::assertSame($foreign->version(), $this->stored($foreign));
+  }
+
+  /**
+   * A plain member may not change a peer's entry, even one they can see.
+   */
+  public function testPlainMemberMayNotChangePeerEntry(): void {
+    $this->container->get('current_user')->setAccount($this->employee);
+    $own = $this->recorded('own');
+    $this->container->get('current_user')->setAccount($this->peer);
+    $this->assertFailure($this->update($own, ['description' => 'Changed']), 'Worklog unavailable.');
+    self::assertSame($own->version(), $this->stored($own));
   }
 
   /**
@@ -291,6 +340,18 @@ final class WorklogUpdateToolTest extends TimeToolTestBase {
   private function update(Worklog $entry, array $values): FormattedToolResultInterface {
     $values += ['worklog' => $entry->uuid(), 'version' => $entry->version()];
     return $this->runTool('bakers_worklog_update', $values);
+  }
+
+  /**
+   * The peer's recorded entry, with the employee acting as the team's lead.
+   */
+  private function leadOverPeerEntry(): Worklog {
+    $this->container->get('current_user')->setAccount($this->peer);
+    $foreign = $this->recorded('peer');
+    $this->addMembership($this->project->get('teams')->entity, $this->employee, ['lead']);
+    $this->container->get('current_user')->setAccount($this->employee);
+    self::assertTrue($foreign->access('view', $this->employee));
+    return $this->reload($foreign);
   }
 
   /**

@@ -31,7 +31,9 @@ trait WorklogReferenceTrait {
     }
     if (!$entry->access($operation, $this->currentUser)) {
       // Roles, not people: naming the owner would disclose who recorded it.
-      throw new \InvalidArgumentException(sprintf('You may not %s this worklog: only its owner may, while it is recorded or proposed, with record own worklog in its project’s workspace.', $operation === 'update' ? 'change' : 'delete'));
+      throw new \InvalidArgumentException($operation === 'update'
+        ? 'You may not change this worklog: only its owner, or a lead of the owner’s team while it is recorded and unbilled, may.'
+        : 'You may not delete this worklog: only its owner may, while it is recorded or proposed, with record own worklog in its project’s workspace.');
     }
     return $entry;
   }
