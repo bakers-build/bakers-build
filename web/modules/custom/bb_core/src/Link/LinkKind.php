@@ -64,7 +64,17 @@ final class LinkKind {
   /**
    * All valid kinds, for reuse by the formatter.
    */
-  public const KINDS = [self::MR, self::CI, self::BRANCH, self::DOC, self::REPORT, self::DESIGN, self::DDEV, self::CHAT, self::ENTRY];
+  public const KINDS = [
+    self::MR,
+    self::CI,
+    self::BRANCH,
+    self::DOC,
+    self::REPORT,
+    self::DESIGN,
+    self::DDEV,
+    self::CHAT,
+    self::ENTRY,
+  ];
 
   /**
    * Derives the kind from a link URI.

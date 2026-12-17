@@ -484,7 +484,9 @@ export const addonsCard = (
       );
     // The whole answer, as the Web card renders it.
     else if (answer)
-      lines.push(Markdown({ id: `${id}-${addon.name}-latest`, source: answer }));
+      lines.push(
+        Markdown({ id: `${id}-${addon.name}-latest`, source: answer }),
+      );
   }
   if (lines.length === 0) return null;
   return Card({

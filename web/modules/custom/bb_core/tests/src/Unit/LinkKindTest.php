@@ -68,9 +68,18 @@ final class LinkKindTest extends UnitTestCase {
       'github commit' => ['https://github.com/o/r/commit/abc123', LinkKind::BRANCH],
       'github repo root stays doc' => ['https://github.com/o/r', LinkKind::DOC],
       // A ticket's login entry point, also on a ddev site.
-      'ticket entry point' => ['https://app.example.com/bakers/ticket/bakers-1/link/login?user=north-lead&path=/', LinkKind::ENTRY],
-      'ddev ticket entry point' => ['https://bb-131.ddev.site/bakers/ticket/bakers-1/link/login?user=north-lead', LinkKind::ENTRY],
-      'entry point path stays entry' => ['https://app.example.com/bakers/ticket/bakers-1/link/login?path=/checks', LinkKind::ENTRY],
+      'ticket entry point' => [
+        'https://app.example.com/bakers/ticket/bakers-1/link/login?user=north-lead&path=/',
+        LinkKind::ENTRY,
+      ],
+      'ddev ticket entry point' => [
+        'https://bb-131.ddev.site/bakers/ticket/bakers-1/link/login?user=north-lead',
+        LinkKind::ENTRY,
+      ],
+      'entry point path stays entry' => [
+        'https://app.example.com/bakers/ticket/bakers-1/link/login?path=/checks',
+        LinkKind::ENTRY,
+      ],
     ];
   }
 
