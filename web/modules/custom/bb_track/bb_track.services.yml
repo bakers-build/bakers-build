@@ -41,6 +41,9 @@ services:
     arguments: ['@bb_track.settings', '@entity_type.manager']
   Drupal\bb_track\Hook\ProjectBillingProfileHooks:
     arguments: ['@bb_track.assignments']
+  bb_track.worklog_changes:
+    class: Drupal\bb_track\WorklogChanges
+    arguments: ['@entity_type.manager', '@current_user', '@bb_core.date']
   bb_track.worklog_scope:
     class: Drupal\bb_track\WorklogScope
     arguments: ['@entity_type.manager', '@bb_core.rank_capability', '@bb_core.workspace_read_scope']

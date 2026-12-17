@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\Tests\bb_core\Kernel\DanglingReferenceTrait;
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityReferenceSelection\SelectionInterface;
 use Drupal\Core\Form\FormState;
@@ -138,7 +139,7 @@ final class WorklogAccessTest extends KernelTestBase {
       'bb_team',
       'bb_project',
       'bb_ticket',
-      'bb_track_submission', 'bb_track_account', 'bb_track_worklog',
+      'bb_track_submission', 'bb_track_account', 'bb_track_worklog', 'bb_track_worklog_change',
     ] as $entity_type_id) {
       $this->installEntitySchema($entity_type_id);
     }
@@ -488,15 +489,66 @@ final class WorklogAccessTest extends KernelTestBase {
   }
 
   /**
-   * A lead may view a member's entry but never update or delete it.
+   * A lead may view and update a member's recorded entry, never delete it.
    */
-  public function testLeadItemViewButNoUpdateOrDelete(): void {
+  public function testLeadUpdatesMemberEntryButNeverDeletes(): void {
     $w = $this->createTeamWorld();
     $entry = $this->teamEntry('M', 'P1');
     self::assertTrue($entry->access('view', $w['L']));
-    self::assertFalse($entry->access('update', $w['L']));
+    self::assertTrue($entry->access('update', $w['L']));
     self::assertFalse($entry->access('delete', $w['L']));
     self::assertFalse($entry->access('view', $w['WL']));
+  }
+
+  /**
+   * Lead update stops at locked states, other scopes and a lost recording rank.
+   */
+  public function testLeadUpdateRefusals(): void {
+    $w = $this->createTeamWorld();
+    $cases = [
+      'approved' => $this->teamEntry('M', 'P1', ['state' => 'approved']),
+      'voided' => $this->teamEntry('M', 'P1', ['voided' => TRUE]),
+      'billed' => $this->withBillingStatus($this->teamEntry('M', 'P1'), 'billed'),
+      'other team' => $this->teamEntry('M2', 'P2'),
+      'other team project' => $this->teamEntry('M', 'P2'),
+      'inactive member' => $this->teamEntry('Mb', 'P1'),
+    ];
+    foreach ($cases as $case => $entry) {
+      self::assertFalse($entry->access('update', $w['L']), $case);
+    }
+    $draft = $this->withBillingStatus($this->teamEntry('M', 'P1'), 'draft');
+    self::assertTrue($draft->access('update', $w['L']), 'draft sheet');
+
+    $member = $this->teamEntry('M', 'P1');
+    self::assertFalse($member->access('update', $w['WL']), 'workspace lead without team role');
+    self::assertFalse($member->access('update', $w['M2']), 'plain member');
+    self::assertFalse($this->teamEntry('L', 'P1')->access('update', $w['M']), 'member on lead entry');
+
+    // Record permission only from rank: a guest in the workspace may not.
+    $guest_lead = $this->createUser(['view bb_project', 'view bb_ticket', 'view bb_group'], 'guest-team-lead');
+    $this->addMembership($w['W1'], $guest_lead, ['guest']);
+    $this->addMembership($w['T1'], $guest_lead, ['lead']);
+    Cache::invalidateTags(['og_membership_list']);
+    self::assertTrue($member->access('view', $guest_lead), 'guest lead reads');
+    self::assertFalse($member->access('update', $guest_lead), 'guest lead may not record');
+  }
+
+  /**
+   * Only the owner may change an entry's project.
+   */
+  public function testLeadProjectFieldNotEditable(): void {
+    $w = $this->createTeamWorld();
+    $entry = $this->teamEntry('M', 'P1');
+    self::assertFalse($entry->get('project_id')->access('edit', $w['L']));
+    self::assertTrue($entry->get('description')->access('edit', $w['L']));
+    self::assertTrue($entry->get('project_id')->access('edit', $w['M']));
+    foreach (['timezone', 'derivation', 'state', 'voided'] as $field) {
+      self::assertFalse($entry->get($field)->access('edit', $w['L']), $field);
+    }
+    foreach (['work_date', 'duration_seconds', 'ticket_id', 'account_id'] as $field) {
+      self::assertTrue($entry->get($field)->access('edit', $w['L']), $field);
+    }
+    self::assertTrue($entry->get('timezone')->access('edit', $w['M']));
   }
 
   /**
@@ -516,22 +568,25 @@ final class WorklogAccessTest extends KernelTestBase {
     self::assertTrue($proposed->access('delete', $w['M']));
     foreach ([$w['L'], $w['M2'], $w['WL'], new AnonymousUserSession()] as $other) {
       self::assertFalse($proposed->access('view', $other));
+      self::assertFalse($proposed->access('update', $other));
     }
     self::assertSame([$recorded], array_map('intval', array_values($this->queryAs($w['L']))));
     self::assertContains((int) $proposed->id(), array_map('intval', $this->queryAs($w['M'])));
   }
 
   /**
-   * Edit and delete routes belong to the owner even when view widens.
+   * A lead opens a member's edit route; delete stays the owner's.
    */
-  public function testEditAndDeleteRoutesRequireOwnership(): void {
+  public function testLeadOpensEditRouteButNotDelete(): void {
     $w = $this->createTeamWorld();
     $this->container->get('router.builder')->rebuild();
     $entry = $this->teamEntry('M', 'P1');
     $manager = $this->container->get('access_manager');
+    $parameters = ['bb_track_worklog' => $entry->uuid()];
+    self::assertTrue($manager->checkNamedRoute('bb_track.worklog.edit', $parameters, $w['L']), 'edit as lead');
+    self::assertFalse($manager->checkNamedRoute('bb_track.worklog.delete', $parameters, $w['L']), 'delete as lead');
+    self::assertFalse($manager->checkNamedRoute('bb_track.worklog.edit', $parameters, $w['M2']), 'edit as peer');
     foreach (['bb_track.worklog.edit', 'bb_track.worklog.delete'] as $route) {
-      $parameters = ['bb_track_worklog' => $entry->uuid()];
-      self::assertFalse($manager->checkNamedRoute($route, $parameters, $w['L']), "$route as lead");
       self::assertTrue($manager->checkNamedRoute($route, $parameters, $w['M']), "$route as owner");
     }
   }
@@ -610,6 +665,21 @@ final class WorklogAccessTest extends KernelTestBase {
       ->execute();
     $this->container->get('account_switcher')->switchBack();
     return array_map('intval', array_values($ids));
+  }
+
+  /**
+   * Stores a billing status on an entry, as a sheet would have.
+   */
+  private function withBillingStatus(Worklog $entry, string $status): Worklog {
+    \Drupal::database()->update('bb_track_worklog')
+      ->fields(['billing_status' => $status])
+      ->condition('id', $entry->id())
+      ->execute();
+    $storage = \Drupal::entityTypeManager()->getStorage('bb_track_worklog');
+    $storage->resetCache([$entry->id()]);
+    $reloaded = $storage->load($entry->id());
+    self::assertInstanceOf(Worklog::class, $reloaded);
+    return $reloaded;
   }
 
   /**

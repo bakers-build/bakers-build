@@ -121,7 +121,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
       'bb_project', 'bb_ticket', 'bb_comment', 'bb_run',
       'bb_conductor', 'bb_term', 'bb_environment', 'bb_addon',
-      'bb_track_account', 'bb_track_worklog',
+      'bb_track_account', 'bb_track_worklog', 'bb_track_worklog_change',
     ];
     foreach ($types as $type) {
       $this->installEntitySchema($type);

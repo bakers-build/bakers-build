@@ -75,7 +75,7 @@ final class WorklogCreateActionTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'file', 'og_membership', 'bb_workspace', 'bb_group',
-      'bb_project', 'bb_track_submission', 'bb_track_account', 'bb_track_worklog',
+      'bb_project', 'bb_track_submission', 'bb_track_account', 'bb_track_worklog', 'bb_track_worklog_change',
     ] as $entity_type_id) {
       $this->installEntitySchema($entity_type_id);
     }
