@@ -56,13 +56,21 @@ final class BbWorkspaceRouteSubscriberTest extends UnitTestCase {
     $route = new Route('/_workspace/{bb_workspace}/templates/{bb_ticket_template}', [], [
       '_permission' => 'use bb_ticket_template',
       '_entity_access' => 'bb_ticket_template.view',
+      '_custom_access' => 'Example::access',
       '_bb_workspace_permission' => 'view',
     ]);
     $collection = new RouteCollection();
     $collection->add('template', $route);
     (new BbWorkspaceRouteSubscriber())->onAlterRoutes(new RouteBuildEvent($collection));
     self::assertSame(
-      ['_entity_access', '_bb_workspace_match', '_permission', '_bb_workspace_permission', 'bb_workspace'],
+      [
+        '_entity_access',
+        '_custom_access',
+        '_bb_workspace_match',
+        '_permission',
+        '_bb_workspace_permission',
+        'bb_workspace',
+      ],
       array_keys($route->getRequirements()),
     );
   }

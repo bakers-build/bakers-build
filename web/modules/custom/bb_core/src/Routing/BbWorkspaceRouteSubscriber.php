@@ -100,6 +100,7 @@ final class BbWorkspaceRouteSubscriber extends RouteSubscriberBase {
    */
   private const CHECKS_BEFORE_OTHERS = [
     '_entity_access' => TRUE,
+    '_custom_access' => TRUE,
     '_bb_run_parentage_match' => TRUE,
     '_bb_workspace_match' => TRUE,
   ];
@@ -135,9 +136,9 @@ final class BbWorkspaceRouteSubscriber extends RouteSubscriberBase {
       $route->setOption('parameters', $parameters);
       $route->setRequirement('bb_workspace', self::SLUG_PATTERN);
       $route->setRequirement('_bb_workspace_match', 'TRUE');
-      // Core stops at the first check that does not allow. Entity access
-      // forbids an outsider, a 403; the other checks are neutral about one,
-      // so they must not hide the 404 of the match.
+      // Core stops at the first check that does not allow. Entity and custom
+      // access forbid an outsider, a 403; the other checks are neutral about
+      // one, so they must not hide the 404 of the match.
       $requirements = $route->getRequirements();
       $first = array_intersect_key($requirements, self::CHECKS_BEFORE_OTHERS);
       $route->setRequirements($first + $requirements);
