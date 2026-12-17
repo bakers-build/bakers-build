@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_track\Storage;
 
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -35,6 +36,11 @@ final class WorklogStorage extends SqlContentEntityStorage {
   protected WorklogChanges $changes;
 
   /**
+   * The acting account.
+   */
+  protected AccountInterface $currentUser;
+
+  /**
    * {@inheritdoc}
    */
   public static function createInstance(ContainerInterface $container, EntityTypeInterface $entity_type): static {
@@ -42,6 +48,7 @@ final class WorklogStorage extends SqlContentEntityStorage {
     $instance->mutation = $container->get('bb_track.mutation');
     $instance->integrity = $container->get('bb_track.integrity');
     $instance->changes = $container->get('bb_track.worklog_changes');
+    $instance->currentUser = $container->get('current_user');
     return $instance;
   }
 
@@ -56,6 +63,7 @@ final class WorklogStorage extends SqlContentEntityStorage {
       if ($entity->expectedVersion !== NULL && (!$original || $original->version() !== $entity->expectedVersion)) {
         throw new EntityStorageException('This entry changed. Refresh before saving.');
       }
+      $this->guardProjectMove($entity, $original);
       $this->integrity->guardWorklog($entity, $original, FALSE);
       $result = parent::save($entity);
       if ($original) {
@@ -63,6 +71,17 @@ final class WorklogStorage extends SqlContentEntityStorage {
       }
       return $result;
     });
+  }
+
+  /**
+   * A lead corrects a member's entry, never moves it; system writes may.
+   */
+  private function guardProjectMove(Worklog $entity, ?Worklog $original): void {
+    $actor = (int) $this->currentUser->id();
+    if ($original && $actor !== 0 && $actor !== (int) $entity->getOwnerId()
+      && $entity->get('project_id')->target_id != $original->get('project_id')->target_id) {
+      throw new \DomainException('Only the owner may move an entry to another project.');
+    }
   }
 
   /**

@@ -98,10 +98,6 @@ final class WorklogUpdate extends ToolBase {
     if ($changes === []) {
       throw new \InvalidArgumentException('Nothing to update.');
     }
-    if (isset($changes['project']) && (int) $entry->getOwnerId() !== (int) $this->currentUser->id()
-      && $this->reference('bb_project', $changes['project']) !== (int) $entry->get('project_id')->target_id) {
-      throw new \InvalidArgumentException('Only the owner may move an entry to another project.');
-    }
     $this->write(function () use ($entry, $changes, $values): void {
       $this->apply($entry, $changes);
       // Always set: storage skips the lock without an expected version.

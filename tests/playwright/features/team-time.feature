@@ -52,13 +52,13 @@ Feature: Team leads review the time of their team
   Scenario: A team lead corrects a member's entry
     Given I am logged in as the account "fixture-team-lead"
     When I open the time entry described as "Team member correction"
-    And I fill duration "0:45" and description "Team member corrected"
+    And I fill duration "0:45" and description "Team member correction"
     And I save the time entry
-    Then the time form shows duration "0:45" and description "Team member corrected"
-    When I visit the delete form of the time entry described as "Team member corrected"
+    Then the time form shows duration "0:45" and description "Team member correction"
+    When I visit the delete form of the time entry described as "Team member correction"
     Then the page is not found or forbidden
     Given I am logged in as the account "north-contributor"
-    When I open the time entry described as "Team member corrected"
+    When I open the time entry described as "Team member correction"
     Then I see the text "Changes by others"
 
   Scenario: Team data is not reachable through JSON:API

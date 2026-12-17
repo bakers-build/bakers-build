@@ -6,6 +6,8 @@ namespace Drupal\bb_track;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\bb_core\Time\BbDate;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\Entity\WorklogChange;
 use Drupal\bb_track\Form\WorklogFormLayout;
@@ -14,6 +16,8 @@ use Drupal\bb_track\Form\WorklogFormLayout;
  * Audits changes to a worklog by anyone other than its author.
  */
 final class WorklogChanges {
+
+  use StringTranslationTrait;
 
   /**
    * Audited fields.
@@ -26,6 +30,7 @@ final class WorklogChanges {
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly AccountInterface $currentUser,
+    private readonly BbDate $date,
   ) {}
 
   /**
@@ -66,6 +71,66 @@ final class WorklogChanges {
       ->sort('id', 'DESC')
       ->execute();
     return array_values(array_filter($storage->loadMultiple($ids), static fn($row) => $row instanceof WorklogChange));
+  }
+
+  /**
+   * The "Changes by others" form section, empty without rows.
+   *
+   * @return array<string, mixed>
+   *   A render array keyed `changes`, or none.
+   */
+  public function section(Worklog $entry): array {
+    $rows = $this->forWorklog($entry);
+    if ($rows === []) {
+      return [];
+    }
+    $labels = [
+      'work_date' => $this->t('Date'),
+      'duration_seconds' => $this->t('Duration'),
+      'description' => $this->t('Description'),
+      'project_id' => $this->t('Project'),
+      'ticket_id' => $this->t('Ticket'),
+      'account_id' => $this->t('Billing account'),
+    ];
+    $section = [
+      '#type' => 'details',
+      '#title' => $this->t('Changes by others'),
+      '#open' => TRUE,
+      '#weight' => -5,
+    ];
+    foreach ($rows as $delta => $row) {
+      $editor = $row->get('editor_id')->entity;
+      $field = (string) $row->get('field')->value;
+      $section[$delta] = [
+        '#type' => 'container',
+        'editor' => $this->text(
+          (int) $row->get('editor_id')->target_id === 0 || !$editor ? (string) $this->t('System') : (string) $editor->label(),
+          'span',
+        ),
+        'time' => $this->date->time((int) $row->get('created')->value),
+        'change' => $this->text(sprintf(
+          '%s: %s → %s',
+          $labels[$field] ?? $field,
+          $row->get('old_value')->value ?? '',
+          $row->get('new_value')->value ?? '',
+        ), 'p'),
+      ];
+    }
+    return ['changes' => $section];
+  }
+
+  /**
+   * A `bb_theme:text` element; the component escapes the text.
+   *
+   * @return array<string, mixed>
+   *   A component render array.
+   */
+  private function text(string $text, string $tag): array {
+    return [
+      '#type' => 'component',
+      '#component' => 'bb_theme:text',
+      '#props' => ['text' => $text, 'as' => $tag, 'size' => 'body'],
+    ];
   }
 
   /**

@@ -260,8 +260,9 @@ final class WorklogUpdateToolTest extends TimeToolTestBase {
   public function testTeamLeadMayNotMoveProject(): void {
     $foreign = $this->leadOverPeerEntry();
     $other = $this->project('Other', 'OTHR');
+    $before = $this->stored($foreign);
     $this->assertFailure($this->update($foreign, ['project' => $other->uuid()]), 'Only the owner may move an entry to another project.');
-    self::assertSame($foreign->version(), $this->stored($foreign));
+    self::assertSame($before, $this->stored($foreign));
   }
 
   /**

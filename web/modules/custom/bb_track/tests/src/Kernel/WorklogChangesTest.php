@@ -195,6 +195,23 @@ final class WorklogChangesTest extends KernelTestBase {
   }
 
   /**
+   * Storage refuses a project move by anyone but the owner or the system.
+   */
+  public function testOnlyOwnerMovesProjectInStorage(): void {
+    $entry = $this->teamEntry('M', 'P1');
+    $this->actAs($this->world['L']);
+    try {
+      $this->load($entry)->set('project_id', $this->world['P2']->id())->save();
+      self::fail('A lead moved the entry to another project.');
+    }
+    catch (\DomainException $error) {
+      self::assertSame('Only the owner may move an entry to another project.', $error->getMessage());
+    }
+    self::assertSame((int) $this->world['P1']->id(), (int) $this->load($entry)->get('project_id')->target_id);
+    self::assertSame([], $this->rows($entry));
+  }
+
+  /**
    * Makes the account the current user.
    */
   private function actAs(AccountInterface $account): void {

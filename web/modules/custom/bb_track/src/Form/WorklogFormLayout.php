@@ -21,8 +21,6 @@ use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\WorkTargetOptions;
 use Drupal\bb_track\WorklogChanges;
-use Drupal\bb_core\Time\BbDate;
-use Drupal\user\UserInterface;
 use Drupal\bb_track\WorkTimeRules;
 
 /**
@@ -46,7 +44,6 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
     private readonly string $defaultWorkDate,
     private readonly ?WorkTargetOptions $targets = NULL,
     private readonly ?WorklogChanges $changes = NULL,
-    private readonly ?BbDate $date = NULL,
   ) {
   }
 
@@ -182,66 +179,10 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
     }
     if ($entry instanceof Worklog) {
       $this->addContext($form, $entry, $defaults, $account);
-      $this->addChanges($form, $entry);
+      $form['#cache']['tags'][] = 'bb_track_worklog_change_list';
+      $form += $this->changes?->section($entry) ?? [];
     }
     return $form;
-  }
-
-  /**
-   * Lists the changes someone other than the author made to the entry.
-   *
-   * @param array $form
-   *   The form.
-   * @param \Drupal\bb_track\Entity\Worklog $entry
-   *   Existing row the viewer may read.
-   */
-  private function addChanges(array &$form, Worklog $entry): void {
-    $form['#cache']['tags'][] = 'bb_track_worklog_change_list';
-    $rows = $this->changes?->forWorklog($entry) ?? [];
-    if ($rows === []) {
-      return;
-    }
-    $labels = [
-      'work_date' => $this->t('Date'),
-      'duration_seconds' => $this->t('Duration'),
-      'description' => $this->t('Description'),
-      'project_id' => $this->t('Project'),
-      'ticket_id' => $this->t('Ticket'),
-      'account_id' => $this->t('Billing account'),
-    ];
-    $form['changes'] = [
-      '#type' => 'details',
-      '#title' => $this->t('Changes by others'),
-      '#open' => TRUE,
-      '#weight' => -5,
-    ];
-    foreach ($rows as $delta => $row) {
-      $editor = $row->get('editor_id')->entity;
-      $name = $editor instanceof UserInterface && !$editor->isAnonymous() ? (string) $editor->getDisplayName() : (string) $this->t('System');
-      $field = (string) $row->get('field')->value;
-      $form['changes'][$delta] = [
-        '#type' => 'container',
-        'editor' => [
-          '#type' => 'component',
-          '#component' => 'bb_theme:text',
-          '#props' => [
-            'text' => $name,
-            'as' => 'span',
-            'size' => 'body',
-          ],
-        ],
-        'time' => $this->date?->time((int) $row->get('created')->value) ?? [],
-        'change' => [
-          '#type' => 'component',
-          '#component' => 'bb_theme:text',
-          '#props' => [
-            'text' => sprintf('%s: %s → %s', $labels[$field] ?? $field, $row->get('old_value')->value ?? '', $row->get('new_value')->value ?? ''),
-            'as' => 'p',
-            'size' => 'body',
-          ],
-        ],
-      ];
-    }
   }
 
   /**
