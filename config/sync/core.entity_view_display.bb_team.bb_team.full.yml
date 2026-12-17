@@ -4,15 +4,9 @@ status: true
 dependencies:
   config:
     - core.entity_view_mode.bb_team.full
-    - views.view.activities
-    - views.view.projects
   module:
     - bb_core
     - display_builder
-    - ui_patterns
-    - views
-  theme:
-    - bb_theme
   enforced:
     module:
       - og

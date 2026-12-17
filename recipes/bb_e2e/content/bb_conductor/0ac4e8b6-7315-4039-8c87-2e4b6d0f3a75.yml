@@ -7,7 +7,7 @@ _meta:
   depends:
     d463805a-b9b6-4825-989e-12626809cd92: bb_project
     db58173e-ed5d-50cf-af02-2943a2803c36: user
-    f9b3d7a5-6204-4f28-eb76-1d3a5c9e2f64: bb_machine
+    f9b3d7a5-6204-4f28-8b76-1d3a5c9e2f64: bb_machine
 default:
   conductor_id:
   - value: api-edit-conductor
@@ -22,6 +22,6 @@ default:
   owner_user_id:
   - entity: db58173e-ed5d-50cf-af02-2943a2803c36
   machine:
-  - entity: f9b3d7a5-6204-4f28-eb76-1d3a5c9e2f64
+  - entity: f9b3d7a5-6204-4f28-8b76-1d3a5c9e2f64
   states:
   - value: working

@@ -13,7 +13,7 @@ _meta:
   entity_type: bb_conductor
   uuid: dbc00000-0000-4000-8000-000000000001
   depends:
-    dbm00000-0000-4000-8000-000000000001: bb_machine
+    dbe00000-0000-4000-8000-000000000001: bb_machine
     dbe50000-0000-4000-8000-000000000001: user
     dbf00000-0000-4000-8000-000000000001: bb_project
     dbd10000-0000-4000-8000-000000000002: og_membership
@@ -32,7 +32,7 @@ default:
       value: "online"
   machine:
     -
-      entity: "dbm00000-0000-4000-8000-000000000001"
+      entity: "dbe00000-0000-4000-8000-000000000001"
   project_id:
     -
       entity: "dbf00000-0000-4000-8000-000000000001"
