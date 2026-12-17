@@ -85,9 +85,16 @@ $ ddev drush cim -y
 | Collection | Config                                                | Operation |
 +------------+-------------------------------------------------------+-----------+
 |            | core.entity_form_display.bb_ticket.bb_ticket.property | Update    |
+|            | core.entity_view_display.bb_team.bb_team.full         | Update    |
 |            | search_api.index.bb_tickets                           | Update    |
+|            | core.entity_view_display.user.user.full               | Update    |
+|            | core.entity_view_display.user.user.compact            | Update    |
 |            | views.view.activities                                 | Update    |
+|            | views.view.bb_api_keys                                | Update    |
+|            | views.view.bb_service_accounts                        | Update    |
+|            | views.view.bb_terms                                   | Update    |
 |            | views.view.bb_webhooks                                | Update    |
+|            | views.view.conductor_tickets                          | Update    |
 |            | views.view.conductors                                 | Update    |
 |            | views.view.groups                                     | Update    |
 |            | views.view.machines                                   | Update    |
@@ -104,9 +111,16 @@ $ ddev drush cim -y
  // Import the listed configuration changes?: yes.                              
 
  [notice] Synchronized configuration: update core.entity_form_display.bb_ticket.bb_ticket.property.
+ [notice] Synchronized configuration: update core.entity_view_display.bb_team.bb_team.full.
  [notice] Synchronized configuration: update search_api.index.bb_tickets.
+ [notice] Synchronized configuration: update core.entity_view_display.user.user.full.
+ [notice] Synchronized configuration: update core.entity_view_display.user.user.compact.
  [notice] Synchronized configuration: update views.view.activities.
+ [notice] Synchronized configuration: update views.view.bb_api_keys.
+ [notice] Synchronized configuration: update views.view.bb_service_accounts.
+ [notice] Synchronized configuration: update views.view.bb_terms.
  [notice] Synchronized configuration: update views.view.bb_webhooks.
+ [notice] Synchronized configuration: update views.view.conductor_tickets.
  [notice] Synchronized configuration: update views.view.conductors.
  [notice] Synchronized configuration: update views.view.groups.
  [notice] Synchronized configuration: update views.view.machines.
@@ -145,4 +159,93 @@ $ ddev drush config:status
 exit 0
 $ ddev drush updb -y
  [success] No pending updates.
+exit 0
+$ ddev drush deploy -y
+ [notice] Database updates start.
+>  [success] No pending updates.
+ [success] Config import start.
++------------+-------------------------------------------------------+-----------+
+| Collection | Config                                                | Operation |
++------------+-------------------------------------------------------+-----------+
+|            | core.entity_form_display.bb_ticket.bb_ticket.property | Update    |
+|            | search_api.index.bb_tickets                           | Update    |
+|            | views.view.activities                                 | Update    |
+|            | views.view.bb_webhooks                                | Update    |
+|            | views.view.conductors                                 | Update    |
+|            | views.view.groups                                     | Update    |
+|            | views.view.machines                                   | Update    |
+|            | views.view.project_board                              | Update    |
+|            | views.view.projects                                   | Update    |
+|            | views.view.ticket_comments                            | Update    |
+|            | views.view.ticket_relations                           | Update    |
+|            | views.view.ticket_runs                                | Update    |
+|            | views.view.ticket_testing                             | Update    |
+|            | views.view.tickets                                    | Update    |
+|            | views.view.runs                                       | Update    |
++------------+-------------------------------------------------------+-----------+
+
+ // Import the listed configuration changes?: yes.                              
+
+>  [notice] Synchronized configuration: update core.entity_form_display.bb_ticket.bb_ticket.property.
+>  [notice] Synchronized configuration: update search_api.index.bb_tickets.
+>  [notice] Synchronized configuration: update views.view.activities.
+>  [notice] Synchronized configuration: update views.view.bb_webhooks.
+>  [notice] Synchronized configuration: update views.view.conductors.
+>  [notice] Synchronized configuration: update views.view.groups.
+>  [notice] Synchronized configuration: update views.view.machines.
+>  [notice] Synchronized configuration: update views.view.project_board.
+>  [notice] Synchronized configuration: update views.view.projects.
+>  [notice] Synchronized configuration: update views.view.ticket_comments.
+>  [notice] Synchronized configuration: update views.view.ticket_relations.
+>  [notice] Synchronized configuration: update views.view.ticket_runs.
+>  [notice] Synchronized configuration: update views.view.ticket_testing.
+>  [notice] Synchronized configuration: update views.view.tickets.
+>  [notice] Synchronized configuration: update views.view.runs.
+>  [notice] Finalizing configuration synchronization.
+>  [success] The configuration was imported successfully.
+ [success] Cache rebuild start.
+>  [success] Cache rebuild complete.
+ [success] Deploy hook start.
+ --------- --------------------------- ---------------------------------------- 
+  Module    Hook                        Description                             
+ --------- --------------------------- ---------------------------------------- 
+  bb_core   index_ticket_attention      Indexes every ticket, so its attention  
+                                        is searchable without cron.   A deploy  
+                                        hook rather than a post_update: the     
+                                        import that adds the  `attention`,      
+                                        `frozen` and `conductor_owner_user_id`  
+                                        fields runs after `updb`.   @param      
+                                        array<string, mixed> $sandbox    The    
+                                        batch state.                            
+  bb_core   index_ticket_descriptions   Indexes every ticket, so search finds   
+                                        words in its description.   A deploy    
+                                        hook rather than a post_update: the     
+                                        import that adds the  `description`     
+                                        field runs after `updb`.   @param       
+                                        array<string, mixed> $sandbox    The    
+                                        batch state.                            
+  bb_core   index_ticket_parents        Indexes every ticket, so `?parent=`     
+                                        lists sub-tickets without cron.   A     
+                                        deploy hook rather than a post_update:  
+                                        the import that adds the                
+                                        `parent_identifier` field runs after    
+                                        `updb`.   @param array<string, mixed>   
+                                        $sandbox    The batch state.            
+ --------- --------------------------- ---------------------------------------- 
+
+
+ // Do you wish to run the specified pending deploy hooks?: yes.                
+
+> >  [notice] Deploy hook started: bb_core_deploy_index_ticket_attention
+> >  [notice] Indexed 0 tickets for the attention filter.
+> >  [notice] Performed: bb_core_deploy_index_ticket_attention
+> >  [notice] Deploy hook started: bb_core_deploy_index_ticket_descriptions
+> >  [notice] Indexed 0 tickets for description search.
+> >  [notice] Performed: bb_core_deploy_index_ticket_descriptions
+> >  [notice] Deploy hook started: bb_core_deploy_index_ticket_parents
+> >  [notice] Indexed 0 tickets for the parent filter.
+> >  [notice] Performed: bb_core_deploy_index_ticket_parents
+>  [success] Finished performing deploy hooks.
+ [success] Cache prewarm start.
+>  [success] Warmed caches.
 exit 0
