@@ -1217,7 +1217,7 @@ describe('forge tools for a run clone', () => {
   });
 
   /** The fixture's clone is the parent repository; the run works in its own clone of the ticket branch. */
-  function cloned() {
+  function cloned(target = 'next') {
     const f = gitFixture();
     // The parent is the operator's own repository: drop the fixture's planted
     // config there, so the marker proves only what the run's directory caused.
@@ -1237,7 +1237,7 @@ describe('forge tools for a run clone', () => {
       parent: f.clone,
       workspace,
       branch: RUN.branchName,
-      target: 'next',
+      target,
     });
     saveRunClone({ ...record, protectedPaths: ['.bakers'] });
     const run = (...args: string[]) =>
@@ -1347,8 +1347,6 @@ describe('forge tools for a run clone', () => {
     git(f.remote, 'update-ref', '-d', `refs/heads/${RUN.branchName}`);
 
     targetBranch = 'next';
-    expect((await call('forge_push')).sha).toBe(tip);
-    expect(f.remoteSha(RUN.branchName)).toBe(tip);
     const updated = await call('forge_update_branch');
     expect(updated).toMatchObject({ target: development, sync: 'in_place' });
     // A new commit: production's green checks do not count for the second PR.
@@ -1365,37 +1363,61 @@ describe('forge tools for a run clone', () => {
     ]);
   });
 
-  it('continues on a conflict resolution a person pushed, and sees when nothing is left to merge', async () => {
-    const { f, workspace, run, commit } = cloned();
+  it('continues on a conflict resolution a person pushed, protected changes included, and sees when nothing is left to merge', async () => {
+    // As in a hotfix: the clone's target is production, the ticket's is development.
+    const { f, workspace, run, commit } = cloned('main');
     const { backend } = fakeBackend({ remote: f.remote, checks: green });
     const tools = forgeTools({ backend: async () => backend, settings: {} });
+    const hotfix = { ...RUN, baseBranch: 'main', targetBranch: 'main' };
     const call = async (name: string, args: Record<string, unknown> = {}) =>
-      JSON.parse((await tools[name]!(request(args, workspace))).text);
+      JSON.parse(
+        (
+          await tools[name]!(
+            request(args, workspace, hotfix, async () => ({
+              ...hotfix,
+              targetBranch: 'next',
+            })),
+          )
+        ).text,
+      );
     const leftToMerge = () =>
       run('diff', '--name-only', 'origin/next', 'HEAD') !== '';
     const seed = join(f.root, 'seed');
     const remote = `file://${f.remote}`;
+    moveTarget(f, '.bakers/provision.sh');
     moveTarget(f, 'lock');
     const tip = commit('lock');
-    await call('forge_push');
+
+    // The production merge deleted the branch: the conflict stop pushes it for the person.
     await expect(call('forge_update_branch')).rejects.toThrow(
       /conflicts in lock/,
     );
+    expect(f.remoteSha(RUN.branchName)).toBeUndefined();
+    expect((await call('forge_push')).sha).toBe(tip);
 
     // A person merges development into the ticket branch and resolves it.
     git(seed, 'fetch', '-q', remote, RUN.branchName);
     git(seed, 'checkout', '-q', '-b', 'resolve', 'FETCH_HEAD');
-    git(seed, 'merge', '-q', '-s', 'ours', 'next', '-m', 'resolve');
+    git(seed, 'merge', '-q', '-X', 'ours', 'next', '-m', 'resolve');
     const resolution = git(seed, 'rev-parse', 'HEAD');
     git(seed, 'push', '-q', remote, `resolve:${RUN.branchName}`);
 
-    await expect(call('forge_push')).rejects.toThrow(/git failed/);
-    await call('forge_fetch');
+    // The rerun gets a fresh clone, whose target is production again.
+    saveRunClone({
+      ...createRunClone({
+        parent: f.clone,
+        workspace,
+        branch: RUN.branchName,
+        target: 'main',
+      }),
+      protectedPaths: ['.bakers'],
+    });
+    await call('forge_fetch', { branches: 'next' });
     expect(run('rev-parse', 'HEAD')).toBe(tip);
     run('merge', '-q', '--ff-only', `origin/${RUN.branchName}`);
-    expect((await call('forge_push')).sha).toBe(resolution);
     expect((await call('forge_update_branch')).sync).toBe('none');
     expect(leftToMerge()).toBe(true);
+    expect((await call('forge_push')).sha).toBe(resolution);
     const pr = await call('forge_pr_upsert', { title: 'fix: hotfix' });
     expect(pr).toMatchObject({ target: 'next', created: true });
 
