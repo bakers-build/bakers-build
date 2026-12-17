@@ -156,7 +156,6 @@ final class ServiceAccountOAuthTest extends KernelTestBase {
     $this->projectB = $projectB;
 
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->lead = $lead;
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($this->lead)
@@ -166,7 +165,6 @@ final class ServiceAccountOAuthTest extends KernelTestBase {
       ->save();
 
     $humanAssignee = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $humanAssignee);
     $this->humanAssignee = $humanAssignee;
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($this->humanAssignee)
@@ -306,7 +304,6 @@ final class ServiceAccountOAuthTest extends KernelTestBase {
     self::assertInstanceOf(BbWorkspaceInterface::class, $foreignWorkspace);
     $foreignWorkspace->save();
     $foreignUser = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $foreignUser);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($foreignUser)->setGroup($foreignWorkspace)->setState(OgMembershipInterface::STATE_ACTIVE)->save();
 
@@ -551,7 +548,6 @@ final class ServiceAccountOAuthTest extends KernelTestBase {
   public function testExistingHumanContributorCreationRightsUnaffected(): void {
     $this->enableRealTokenSigning();
     $contributor = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $contributor);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($contributor)
       ->setGroup($this->workspace)

@@ -11,7 +11,6 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Form\GroupMembersForm;
 use Drupal\user\EntityOwnerInterface;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DomCrawler\Crawler;
@@ -90,7 +89,6 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
     $this->team = $this->entity('bb_team', ['name' => 'Platform Crew', 'workspace_id' => $this->workspace->id()]);
     foreach (['ada', 'bea', 'cy'] as $name) {
       $account = $this->createUser([], $name);
-      self::assertInstanceOf(UserInterface::class, $account);
       $this->addMembership($this->workspace, $account, ['member']);
       $this->addMembership($this->team, $account);
       $this->crew[] = $account;
@@ -173,7 +171,6 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
     self::assertInstanceOf(EntityOwnerInterface::class, $this->workspace);
     $owner_uid = (int) $this->workspace->getOwnerId();
     $lead = $this->createUser(['view bb_workspace', 'update any bb_workspace'], 'lena');
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $this->enterRoute($this->workspace);
@@ -199,7 +196,6 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
    */
   public function testTheLastAdminCannotLeave(): void {
     $lead = $this->createUser(['view bb_workspace', 'update any bb_workspace'], 'lena');
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $this->enterRoute($this->workspace);
@@ -220,7 +216,6 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
    */
   public function testConfirmedLeaveLoadsAnotherPage(): void {
     $lead = $this->createUser(['view bb_workspace', 'update any bb_workspace'], 'lena');
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $this->enterRoute($this->workspace);
@@ -247,7 +242,6 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
    */
   public function testTheOwnRowOffersLeave(): void {
     $lead = $this->createUser(['view bb_workspace', 'update any bb_workspace'], 'lena');
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     $this->enterRoute($this->workspace);
@@ -351,7 +345,6 @@ final class GroupMembersOutcomeTest extends KernelTestBase {
    */
   private function actAsTeamManager(): void {
     $manager = $this->createUser(['view bb_team', 'update any bb_team']);
-    self::assertInstanceOf(UserInterface::class, $manager);
     $this->setCurrentUser($manager);
     $this->enterRoute($this->team);
   }

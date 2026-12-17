@@ -9,6 +9,7 @@ use Drupal\bb_core\Controller\BbStatsController;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Statistics\InsightsPage;
+use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Render\Element;
 use Drupal\Core\Routing\RouteMatch;
 use Drupal\Tests\bb_core\Kernel\Statistics\InsightsFixtureTrait;
@@ -148,6 +149,7 @@ final class WorkspaceInsightsRouteTest extends KernelTestBase {
     $time->method('getRequestTime')->willReturn($now);
     $this->container->set('datetime.time', $time);
     // Statistics services built during setUp hold the real clock.
+    assert($this->container instanceof ContainerBuilder);
     foreach ($this->container->getServiceIds() as $id) {
       if (str_starts_with($id, 'bb_core.') && $this->container->initialized($id)) {
         $this->container->set($id, NULL);
@@ -323,7 +325,8 @@ final class WorkspaceInsightsRouteTest extends KernelTestBase {
    *   The page render array.
    */
   private function page(array $query, bool $closed = TRUE): array {
-    $lead = user_load_by_name('north-lead') ?: $this->member($this->north, 'north-lead', ['lead']);
+    $leads = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'north-lead']);
+    $lead = reset($leads) ?: $this->member($this->north, 'north-lead', ['lead']);
     $this->setCurrentUser($lead);
     if ($closed) {
       $project = $this->project($this->north, 'atlas');
@@ -486,7 +489,6 @@ final class WorkspaceInsightsRouteTest extends KernelTestBase {
    */
   private function member(BbWorkspaceInterface $workspace, string $name, array $ranks): UserInterface {
     $account = $this->createUser([], $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->addMembership($workspace, $account, $ranks);
     return $account;
   }

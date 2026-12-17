@@ -11,6 +11,7 @@ use Drupal\bb_ticket_trigger\Entity\BbTicketTriggerInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\og\Og;
 use Drupal\og\OgMembershipInterface;
+use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Yaml\Yaml;
@@ -275,14 +276,14 @@ final class TicketTriggerAccessTest extends KernelTestBase {
     $template = (string) $this->triggerTemplate('a')->id();
     $switcher->switchTo($this->member('b'));
     try {
-      $this->assertSame([], views_get_view_result('bb_ticket_triggers', 'template_list', $workspace, $template));
+      $this->assertSame([], Views::getViewResult('bb_ticket_triggers', 'template_list', $workspace, $template));
     }
     finally {
       $switcher->switchBack();
     }
     $switcher->switchTo($this->lead('a'));
     try {
-      $rows = views_get_view_result('bb_ticket_triggers', 'template_list', $workspace, $template);
+      $rows = Views::getViewResult('bb_ticket_triggers', 'template_list', $workspace, $template);
       $this->assertSame([(int) $own->id()], array_map(static fn ($row): int => (int) $row->_entity->id(), $rows));
     }
     finally {

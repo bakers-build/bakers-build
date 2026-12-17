@@ -41,6 +41,9 @@ final class BbCoreServiceProvider extends ServiceProviderBase {
       // The jsonapi module is optional; nothing to do when it is absent.
       return;
     }
+    // The CLI refuses a list whose document names withheld rows; since 11.5
+    // core reports them in `meta.omitted` only with this parameter.
+    $container->setParameter('jsonapi.debug', TRUE);
     $container->getDefinition('jsonapi.resource_type.repository')
       ->setClass(BbResourceTypeRepository::class);
     // A class swap too: the cacher is also the terminate subscriber that

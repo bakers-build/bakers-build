@@ -50,7 +50,7 @@ trait ProjectsViewTestTrait {
       // cannot reach `recipes/` above it.
       dirname(__DIR__, 7) . '/recipes/bakers/config/' . $name . '.yml',
       $this->container->get('extension.list.module')->getPath('bb_core')
-      . '/config/optional/' . $name . '.yml',
+        . '/config/optional/' . $name . '.yml',
     ];
     $path = NULL;
     foreach ($candidates as $candidate) {

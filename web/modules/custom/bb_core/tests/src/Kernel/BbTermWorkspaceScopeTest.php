@@ -9,7 +9,6 @@ use Drupal\bb_core\Entity\BbTerm;
 use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\bb_core\Entity\BbWorkspace;
 use Drupal\Tests\user\Traits\UserCreationTrait;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
@@ -39,7 +38,7 @@ final class BbTermWorkspaceScopeTest extends KernelTestBase {
    */
   protected static $modules = [
     'file', 'image',
-    'system', 'user', 'field', 'options', 'link', 'text',
+    'system', 'user', 'field', 'options', 'link', 'text', 'filter',
     'entity', 'state_machine', 'og', 'bb_core', 'bb_connector',
   ];
 
@@ -123,7 +122,6 @@ final class BbTermWorkspaceScopeTest extends KernelTestBase {
     $workspace = BbWorkspace::create(['name' => 'w', 'slug' => 'w']);
     $workspace->save();
     $member = $this->createUser(['view bb_workspace']);
-    self::assertInstanceOf(UserInterface::class, $member);
     $this->addMembership($workspace, $member, ['contributor']);
     $this->setCurrentUser($member);
 

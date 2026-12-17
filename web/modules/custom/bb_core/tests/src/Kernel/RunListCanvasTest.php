@@ -9,7 +9,6 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\search_api\Entity\Index;
-use Drupal\user\UserInterface;
 use Drupal\views\Views;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Request;
@@ -92,14 +91,12 @@ final class RunListCanvasTest extends KernelTestBase {
     self::assertNotNull($view, 'The runs view is not installed.');
 
     $ungranted = $this->createUser(['administer bakers']);
-    self::assertInstanceOf(UserInterface::class, $ungranted);
     self::assertFalse(
       $view->access('project_runs', $ungranted),
       'An account without `view bb_run` must be refused the display.',
     );
 
     $granted = $this->createUser(['view bb_run']);
-    self::assertInstanceOf(UserInterface::class, $granted);
     self::assertTrue(
       $view->access('project_runs', $granted),
       'An account holding `view bb_run` must be admitted to the display.',
@@ -111,7 +108,6 @@ final class RunListCanvasTest extends KernelTestBase {
    */
   public function testThePagerEngagesPastTenRows(): void {
     $account = $this->createUser(['administer bakers']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
 
     $workspace = $this->create('bb_workspace', ['name' => 'bakers.build', 'slug' => 'bakers']);
@@ -256,7 +252,6 @@ final class RunListCanvasTest extends KernelTestBase {
    */
   public function testAnEmptyProjectStatesItsContextualEmptyText(): void {
     $account = $this->createUser(['administer bakers']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
     $workspace = $this->create('bb_workspace', ['name' => 'bakers.build', 'slug' => 'bakers']);
     $group = $this->create('bb_group', ['name' => 'Platform', 'workspace_id' => $workspace->id()]);
@@ -277,7 +272,6 @@ final class RunListCanvasTest extends KernelTestBase {
    */
   private function seedThreeRuns(): array {
     $account = $this->createUser(['administer bakers']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
 
     $workspace = $this->create('bb_workspace', ['name' => 'bakers.build', 'slug' => 'bakers']);

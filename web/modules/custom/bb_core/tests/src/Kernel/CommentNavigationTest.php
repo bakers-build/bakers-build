@@ -82,7 +82,6 @@ final class CommentNavigationTest extends KernelTestBase {
     $project->save();
     $this->ticket = $this->ticket('Home', $project->id(), 'BB-1');
     $author = $this->createUser([], 'Nav Author');
-    self::assertInstanceOf(UserInterface::class, $author);
     $this->author = $author;
     $this->container->get('theme_installer')->install(['bb_theme']);
   }

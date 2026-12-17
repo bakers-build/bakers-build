@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\ContentEntityStorageBase;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\og\OgMembershipInterface;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -35,7 +35,7 @@ final class OgMembershipRevokedRoleTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'bb_core',
+    'link', 'text', 'filter', 'field', 'og', 'bb_core',
   ];
 
   /**
@@ -50,8 +50,6 @@ final class OgMembershipRevokedRoleTest extends KernelTestBase {
     $this->createUser([], 'uid1-dummy');
     $owner = $this->createUser([], 'owner');
     $mate = $this->createUser([], 'crew-mate');
-    self::assertInstanceOf(UserInterface::class, $owner);
-    self::assertInstanceOf(UserInterface::class, $mate);
     $etm = $this->container->get('entity_type.manager');
     $workspace = $etm->getStorage('bb_workspace')->create([
       'name' => 'Home',
@@ -89,7 +87,7 @@ final class OgMembershipRevokedRoleTest extends KernelTestBase {
 
     // A new request: only the persistent bins survive.
     $this->container->get('entity.memory_cache')->deleteAll();
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     $capability->reset();
 
     self::assertFalse(

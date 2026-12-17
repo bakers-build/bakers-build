@@ -8,6 +8,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\jsonapi\JsonApiResource\ResourceObject;
 use Drupal\jsonapi\ResourceType\ResourceType;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -25,7 +26,7 @@ final class ProjectOriginSourcesTest extends ClaimKernelTestBase {
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'file', 'image',
-    'link', 'text', 'serialization', 'jsonapi', 'bb_core',
+    'link', 'text', 'filter', 'serialization', 'jsonapi', 'bb_core',
   ];
 
   /**
@@ -156,7 +157,7 @@ final class ProjectOriginSourcesTest extends ClaimKernelTestBase {
   private function viewer(BbProjectInterface $project): UserInterface {
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'r_origin', 'label' => 'origin'])->save();
-    user_role_grant_permissions('r_origin', ['view bb_ticket']);
+    Role::load('r_origin')->grantPermissions(['view bb_ticket'])->save();
     $account = $etm->getStorage('user')->create(['name' => 'origin-viewer', 'status' => 1, 'roles' => ['r_origin']]);
     $account->save();
     self::assertInstanceOf(UserInterface::class, $account);

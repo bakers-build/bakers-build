@@ -122,7 +122,6 @@ final class ServiceAccountProfileTest extends KernelTestBase {
    */
   private function leadOf(BbWorkspaceInterface $workspace): UserInterface {
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $role = OgRole::load('bb_workspace-bb_workspace-lead');
     self::assertInstanceOf(OgRole::class, $role);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
@@ -195,7 +194,6 @@ final class ServiceAccountProfileTest extends KernelTestBase {
     self::assertFalse($this->service->access('edit profile', $foreignLead), 'a lead of another workspace');
 
     $member = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $member);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($member)
       ->setGroup($this->workspace)

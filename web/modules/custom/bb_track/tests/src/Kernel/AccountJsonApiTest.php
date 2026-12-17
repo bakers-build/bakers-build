@@ -240,7 +240,6 @@ final class AccountJsonApiTest extends WorkTimeTestBase {
   public function testCrossProjectEditorDenied(): void {
     $types = $this->container->get('entity_type.manager');
     $outsider = $this->createUser([], 'outsider');
-    assert($outsider instanceof UserInterface);
     $workspace = $types->getStorage('bb_workspace')->create([
       'name' => 'Foreign workspace',
       'slug' => 'foreign',
@@ -306,7 +305,6 @@ final class AccountJsonApiTest extends WorkTimeTestBase {
    */
   public function testAdministratorAllowed(): void {
     $admin = $this->createUser(['administer bakers'], 'bakers-admin');
-    assert($admin instanceof UserInterface);
     [$status, $document] = $this->jsonApi('POST', '/jsonapi/bb_track_account/bb_track_account', $admin, [
       'data' => [
         'type' => 'bb_track_account--bb_track_account',

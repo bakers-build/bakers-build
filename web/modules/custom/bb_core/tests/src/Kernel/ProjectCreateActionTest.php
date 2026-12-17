@@ -613,7 +613,6 @@ final class ProjectCreateActionTest extends KernelTestBase {
    */
   private function asAccountWith(array $permissions): void {
     $account = $this->createUser($permissions);
-    self::assertInstanceOf(UserInterface::class, $account);
     self::assertSame(
       in_array('create bb_project', $permissions, TRUE),
       $account->hasPermission('create bb_project'),

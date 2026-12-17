@@ -45,6 +45,7 @@ final class BbVocabularyBundleCacheTest extends KernelTestBase {
     'options',
     'link',
     'text',
+    'filter',
     'user',
     'state_machine',
     'entity',

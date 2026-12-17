@@ -94,7 +94,7 @@ final class StatisticsIndexResource extends ResourceBase implements ContainerInj
     $type = new ResourceType(
       'bb_statistics_index',
       'bb_statistics_index',
-      '',
+      \stdClass::class,
       FALSE,
       FALSE,
       FALSE,

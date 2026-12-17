@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\user\Entity\Role;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -156,7 +157,7 @@ final class TicketListToolTest extends BakersToolTestBase {
    * A list client filters open tickets, sorts by change and sees active runs.
    */
   public function testOpenTicketsNewestChangeFirstWithTheirActiveRun(): void {
-    user_role_grant_permissions('skill_user', ['view bb_run']);
+    Role::load('skill_user')->grantPermissions(['view bb_run'])->save();
     $bug = $this->term('type', 'bug');
     $older = $this->ticket('OLD-1', ['ticket_type' => $bug->id()]);
     $newer = $this->ticket('NEW-1');

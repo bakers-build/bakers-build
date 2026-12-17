@@ -11,6 +11,7 @@ use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Mail\MailManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
+use Drupal\user\NotificationHandler;
 use Drupal\user\UserInterface;
 use Psr\Log\LoggerInterface;
 
@@ -26,16 +27,6 @@ use Psr\Log\LoggerInterface;
 final class EmailLogin {
 
   /**
-   * The mail template an existing account's link travels in.
-   *
-   * Named `password_reset` by core; its text is rewritten to describe what it
-   * is here: a login link. The name stays core's
-   * because the TOKEN is core's; renaming the template would mean owning the
-   * mechanism.
-   */
-  private const MAIL_KNOWN_ACCOUNT = 'password_reset';
-
-  /**
    * The fallback username stem when an address yields no usable name.
    */
   private const NAME_FALLBACK = 'bakers';
@@ -49,7 +40,7 @@ final class EmailLogin {
    * The code the mail being generated should carry, or an empty string.
    *
    * Read back by `BbLoginMailHooks::mailAlter()`, which is the only seam
-   * Drupal offers for touching a generated body — `_user_mail_notify()` is
+   * Drupal offers for touching a generated body — `NotificationHandler` is
    * core's and takes no extra arguments.
    */
   private string $pendingCode = '';
@@ -108,12 +99,14 @@ final class EmailLogin {
    *   Issues the nonce an unknown address is mailed instead of an account.
    * @param \Drupal\Core\Mail\MailManagerInterface $mailManager
    *   Sends the pending sign-up's own mail, which core's
-   *   `_user_mail_notify()` cannot: it takes an account this branch does not
+   *   `NotificationHandler` cannot: it takes an account this branch does not
    *   have.
    * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
    *   Supplies the langcode the pending sign-up's mail is built in.
    * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
    *   Reads the site's notification address for the pending sign-up's mail.
+   * @param \Drupal\user\NotificationHandler $notificationHandler
+   *   Sends an existing account its link.
    */
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -124,6 +117,7 @@ final class EmailLogin {
     private readonly MailManagerInterface $mailManager,
     private readonly LanguageManagerInterface $languageManager,
     private readonly ConfigFactoryInterface $configFactory,
+    private readonly NotificationHandler $notificationHandler,
   ) {}
 
   /**
@@ -145,7 +139,7 @@ final class EmailLogin {
   public function requestLoginLink(string $mail, string $destination = ''): void {
     // Read back by `BbLoginMailHooks::mailAlter()`, which is the only seam
     // Drupal offers for touching a generated mail body. A property rather
-    // than an argument because `_user_mail_notify()` is core's and takes
+    // than an argument because `NotificationHandler` is core's and takes
     // neither.
     $this->pendingDestination = $destination;
     $account = $this->findAccount($mail);
@@ -193,13 +187,15 @@ final class EmailLogin {
     }
 
     $this->pendingCode = $this->loginCode->issue($mail, (int) $account->id());
-    _user_mail_notify(self::MAIL_KNOWN_ACCOUNT, $account);
+    // Core's `password_reset` template, rewritten to describe a login link.
+    // The name stays core's because the token is core's.
+    $this->notificationHandler->sendPasswordReset($account);
   }
 
   /**
    * Mails a pending sign-up its link and code.
    *
-   * NOT `_user_mail_notify()`, which takes an account this branch does not
+   * NOT `NotificationHandler`, which takes an account this branch does not
    * have. The BODY is still the operator's: `BbLoginMailHooks::mail()`
    * loads `user.mail.register_no_approval_required` — the same template the
    * settings form edits — so there is one text rather than two that drift.

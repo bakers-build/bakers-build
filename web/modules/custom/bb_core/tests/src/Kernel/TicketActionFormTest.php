@@ -154,7 +154,7 @@ final class TicketActionFormTest extends KernelTestBase {
    */
   public function testSettingsHideTheDescriptionFormatHelp(): void {
     $format = $this->settingsForm($this->ticket('bb_work', 'working'))['description']['widget'][0]['format'];
-    self::assertFalse($format['help']['#access']);
+    self::assertArrayNotHasKey('help', $format);
     self::assertFalse($format['guidelines']['#access']);
   }
 
@@ -252,7 +252,6 @@ final class TicketActionFormTest extends KernelTestBase {
     $ticket = $this->ticket('bb_work', 'working');
     $run = $this->createRun($ticket, 'running');
     $viewer = $this->createUser();
-    self::assertNotFalse($viewer);
     $this->setCurrentUser($viewer);
 
     self::assertFalse(TicketInterventions::mayCancelTicket($this->reload($ticket)));
@@ -426,7 +425,6 @@ final class TicketActionFormTest extends KernelTestBase {
   public function testNoFreezeWithoutUpdateAccess(): void {
     $ticket = $this->ticket('bb_work', 'working');
     $viewer = $this->createUser();
-    self::assertNotFalse($viewer);
     $this->setCurrentUser($viewer);
 
     self::assertFalse(TicketInterventions::mayFreeze($this->reload($ticket)));

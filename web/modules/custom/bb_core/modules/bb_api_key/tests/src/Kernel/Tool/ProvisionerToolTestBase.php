@@ -9,6 +9,7 @@ use Drupal\bb_api_key\ServiceAccountProvisioner;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Tests\bb_core\Kernel\Tool\BakersToolTestBase;
 use Drupal\user\UserInterface;
@@ -108,7 +109,7 @@ abstract class ProvisionerToolTestBase extends BakersToolTestBase {
     ]);
     assert($team instanceof BbTeamInterface);
     $team->save();
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     return $team;
   }
 
@@ -162,7 +163,7 @@ abstract class ProvisionerToolTestBase extends BakersToolTestBase {
     $this->setCurrentUser($this->lead);
     $user = $this->manager()->create($workspace, $team, $name, 'contributor', 'member', $this->expiry(), $this->lead, '', $provisioner)['user'];
     $this->setCurrentUser($current);
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     return $user;
   }
 

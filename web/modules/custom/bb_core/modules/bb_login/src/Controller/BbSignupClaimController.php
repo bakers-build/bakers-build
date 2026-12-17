@@ -8,7 +8,8 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\bb_login\EmailLogin;
 use Drupal\bb_login\LoginCode;
 use Drupal\bb_login\PendingSignup;
-use Drupal\bb_login\SignedInLanding;
+use Drupal\bb_login\SignedInLandingTrait;
+use Drupal\user\LoginFinalizer;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -24,7 +25,7 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class BbSignupClaimController extends ControllerBase {
 
-  use SignedInLanding;
+  use SignedInLandingTrait;
 
   /**
    * Constructs the claim controller.
@@ -35,11 +36,14 @@ final class BbSignupClaimController extends ControllerBase {
    *   Finds an account that appeared meanwhile, or creates one.
    * @param \Drupal\bb_login\LoginCode $loginCode
    *   Voids the code from the same mail once the link is used.
+   * @param \Drupal\user\LoginFinalizer $loginFinalizer
+   *   Opens the session for the claimed account.
    */
   public function __construct(
     private readonly PendingSignup $pendingSignup,
     private readonly EmailLogin $emailLogin,
     private readonly LoginCode $loginCode,
+    private readonly LoginFinalizer $loginFinalizer,
   ) {}
 
   /**
@@ -50,6 +54,7 @@ final class BbSignupClaimController extends ControllerBase {
       $container->get('bb_login.pending_signup'),
       $container->get('bb_login.email_login'),
       $container->get('bb_login.login_code'),
+      $container->get(LoginFinalizer::class),
     );
   }
 
@@ -99,7 +104,7 @@ final class BbSignupClaimController extends ControllerBase {
     // The code from the same mail is spent with the link — two halves of
     // one credential, the rule `BbOneTimeLoginController` already applies.
     $this->loginCode->discard($mail);
-    user_login_finalize($account);
+    $this->loginFinalizer->finalizeLogin($account);
 
     return $this->landAfterLogin($request);
   }

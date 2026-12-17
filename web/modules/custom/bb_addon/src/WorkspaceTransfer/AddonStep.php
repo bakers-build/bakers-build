@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_addon\WorkspaceTransfer;
 
 use Drupal\Core\Database\Connection;
+use Drupal\Core\Database\Statement\FetchAs;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Workspace\Transfer\TransferContext;
@@ -104,7 +105,7 @@ final class AddonStep implements WorkspaceTransferStepInterface {
       ->condition('workspace_id', $workspaceId)
       ->orderBy('id')
       ->execute();
-    foreach ($result->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+    foreach ($result->fetchAll(FetchAs::Associative) as $row) {
       $rows[(int) $row['id']] = implode("\0", [$row['name'], $row['version'], $row['fingerprint']]);
     }
     return $rows;

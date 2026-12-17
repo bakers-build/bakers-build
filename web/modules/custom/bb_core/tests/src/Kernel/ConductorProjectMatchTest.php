@@ -142,7 +142,6 @@ final class ConductorProjectMatchTest extends KernelTestBase {
     // An instance admin owner passes BbConductorOwnerAccess, which
     // ConductorOwnerAccessTest covers; this suite is about project scoping.
     $owner = $this->createUser(['administer bakers'], 'owner-' . $machineId);
-    $this->assertInstanceOf(UserInterface::class, $owner);
     $conductor = $this->container->get('entity_type.manager')->getStorage('bb_conductor')->create([
       'conductor_id' => $machineId,
       'label' => $machineId,

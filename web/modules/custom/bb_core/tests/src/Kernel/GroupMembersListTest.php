@@ -131,7 +131,6 @@ final class GroupMembersListTest extends KernelTestBase {
     ]);
 
     $rosa = $this->createUser([], 'rosa');
-    self::assertInstanceOf(UserInterface::class, $rosa);
     $this->rosa = $rosa;
     $this->addMembership($this->team, $rosa);
   }
@@ -249,7 +248,6 @@ final class GroupMembersListTest extends KernelTestBase {
    */
   public function testReadOnlyAccountGetsTheRosterAndNoControls(): void {
     $reader = $this->createUser(['view bb_team']);
-    self::assertInstanceOf(UserInterface::class, $reader);
     $this->setCurrentUser($reader);
 
     $html = $this->renderFace('team', $this->team);

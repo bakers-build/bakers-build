@@ -8,6 +8,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\bb_login\Controller\BbOneTimeLoginController;
+use Drupal\user\LoginFinalizer;
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -33,13 +34,17 @@ final class PersonaPickerForm extends FormBase {
 
   public function __construct(
     protected readonly EntityTypeManagerInterface $entityTypeManager,
+    protected readonly LoginFinalizer $loginFinalizer,
   ) {}
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static {
-    return new static($container->get('entity_type.manager'));
+    return new static(
+      $container->get('entity_type.manager'),
+      $container->get(LoginFinalizer::class),
+    );
   }
 
   /**
@@ -95,7 +100,7 @@ final class PersonaPickerForm extends FormBase {
     if ($account === NULL) {
       return;
     }
-    user_login_finalize($account);
+    $this->loginFinalizer->finalizeLogin($account);
 
     // The same landing tail `BbCodeForm` runs: a parked deep link is handed
     // to core's redirect subscriber, which validates it, else the home route.
@@ -138,7 +143,7 @@ final class PersonaPickerForm extends FormBase {
   /**
    * Whether an account may be signed in through the picker.
    *
-   * Service accounts are excluded: `user_login_finalize()` refuses them.
+   * Service accounts are excluded: `LoginFinalizer` refuses them.
    */
   private function isEligible(UserInterface $account): bool {
     $isService = $account->hasField('bb_service_workspace') && !$account->get('bb_service_workspace')->isEmpty();

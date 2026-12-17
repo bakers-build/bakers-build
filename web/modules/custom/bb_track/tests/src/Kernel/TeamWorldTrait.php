@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_track\Kernel;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\bb_core\Entity\BbGroupInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\og\OgMembershipInterface;
-use Drupal\user\UserInterface;
 
 /**
  * Two workspaces with one team each, for team-lead time visibility.
@@ -50,7 +50,6 @@ trait TeamWorldTrait {
       'view bb_group',
     ];
     $owner = $this->createUser([], 'team-world-owner');
-    assert($owner instanceof UserInterface);
     $users = [];
     $names = [
       'L' => 'lead-l',
@@ -62,7 +61,6 @@ trait TeamWorldTrait {
     ];
     foreach ($names as $key => $name) {
       $user = $this->createUser($permissions, $name);
-      assert($user instanceof UserInterface);
       $users[$key] = $user;
     }
     $types = $this->container->get('entity_type.manager');
@@ -120,7 +118,7 @@ trait TeamWorldTrait {
       ->setState(OgMembershipInterface::STATE_PENDING)->save();
     $this->addMembership($teams['T2'], $users['M2']);
     $this->addMembership($teams['T2'], $users['M']);
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     $this->world = ['O' => $owner] + $users + $workspaces + $teams + $projects;
     return $this->world;
   }

@@ -66,7 +66,7 @@ final class WorkspaceFrontPageTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'link', 'text', 'bb_core',
+    'field', 'og', 'link', 'text', 'filter', 'bb_core',
   ];
 
   /**

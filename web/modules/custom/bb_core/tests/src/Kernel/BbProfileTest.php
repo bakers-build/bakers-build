@@ -32,7 +32,7 @@ final class BbProfileTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'link', 'text', 'bb_core',
+    'field', 'og', 'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -205,7 +205,6 @@ final class BbProfileTest extends KernelTestBase {
    */
   private function person(): UserInterface {
     $user = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $user);
     return $user;
   }
 

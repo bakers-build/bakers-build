@@ -225,7 +225,6 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
-        - 'languages:language_content'
         - 'languages:language_interface'
         - url
         - url.query_args
@@ -357,9 +356,11 @@ display:
       block_description: 'Active runners'
       block_category: bakers.build
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
-        - user
+        - 'languages:language_interface'
+        - url
+        - user.permissions
       tags: {  }
   machine_conductors:
     id: machine_conductors
@@ -471,9 +472,11 @@ display:
       block_description: 'Machine runners'
       block_category: bakers.build
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
-        - user
+        - 'languages:language_interface'
+        - url
+        - user.permissions
       tags: {  }
   project_list:
     id: project_list
@@ -720,7 +723,6 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
-        - 'languages:language_content'
         - 'languages:language_interface'
         - url
         - url.query_args
@@ -956,7 +958,6 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
-        - 'languages:language_content'
         - 'languages:language_interface'
         - url
         - url.query_args

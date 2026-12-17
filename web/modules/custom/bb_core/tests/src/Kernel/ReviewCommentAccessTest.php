@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\EntityStorageException;
 use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -196,7 +197,6 @@ final class ReviewCommentAccessTest extends KernelTestBase {
     $actors = $this->actors();
     // Ticket read access comes from the rank alone, as on a real site.
     $author = $this->createUser(['view bb_comment', 'create bb_comment', 'update own bb_comment'], 'rank-only');
-    self::assertInstanceOf(UserInterface::class, $author);
     $workspace = $this->container->get('entity_type.manager')->getStorage('bb_workspace')
       ->loadByProperties(['slug' => 'ws-access']);
     $team = $this->container->get('entity_type.manager')->getStorage('bb_team')
@@ -218,7 +218,7 @@ final class ReviewCommentAccessTest extends KernelTestBase {
 
     $memberships = $this->container->get('entity_type.manager')->getStorage('og_membership');
     $memberships->delete($memberships->loadByProperties(['uid' => $author->id()]));
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
     $this->container->get('entity.memory_cache')->deleteAll();
     $this->container->get('entity_type.manager')->getAccessControlHandler('bb_comment')->resetCache();
     $this->container->get('entity_type.manager')->getAccessControlHandler('bb_ticket')->resetCache();
@@ -235,7 +235,6 @@ final class ReviewCommentAccessTest extends KernelTestBase {
   public function testGuestReviewerManagesOwnDraftByAssignment(): void {
     $actors = $this->actors();
     $guest = $this->createUser(['view bb_comment'], 'guest-reviewer');
-    self::assertInstanceOf(UserInterface::class, $guest);
     $etm = $this->container->get('entity_type.manager');
     $workspace = current($etm->getStorage('bb_workspace')->loadByProperties(['slug' => 'ws-access']));
     $team = current($etm->getStorage('bb_team')->loadByProperties(['name' => 't']));
@@ -366,7 +365,6 @@ final class ReviewCommentAccessTest extends KernelTestBase {
       'view bb_comment',
       ...$extra,
     ], $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }
 

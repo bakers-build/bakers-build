@@ -27,7 +27,7 @@ final class ForwardedBasicAuthTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine', 'field', 'og',
-    'serialization', 'file', 'image', 'jsonapi', 'link', 'text', 'basic_auth',
+    'serialization', 'file', 'image', 'jsonapi', 'link', 'text', 'filter', 'basic_auth',
     'basic_auth_test', 'bb_core',
   ];
 

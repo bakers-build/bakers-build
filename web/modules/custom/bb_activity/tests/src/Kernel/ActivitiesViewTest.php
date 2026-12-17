@@ -11,7 +11,6 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_core\Kernel\ProjectsViewTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -57,7 +56,7 @@ final class ActivitiesViewTest extends KernelTestBase {
     'field', 'og', 'views',
     'ui_patterns', 'ui_patterns_library', 'ui_patterns_views',
     'display_builder', 'display_builder_views',
-    'link', 'text', 'bb_core', 'bb_activity',
+    'link', 'text', 'filter', 'bb_core', 'bb_activity',
   ];
 
   /**
@@ -186,7 +185,6 @@ final class ActivitiesViewTest extends KernelTestBase {
     $this->transition($ticket, 'qualify');
     $this->claim($ticket, $this->fixture['conductor_a']);
     $outsider = $this->createUser([], 'detail-nobody');
-    self::assertInstanceOf(UserInterface::class, $outsider);
     $this->setCurrentUser($outsider);
 
     foreach (['project', 'team', 'group', 'conductor_a', 'machine_a'] as $scope) {
@@ -209,7 +207,6 @@ final class ActivitiesViewTest extends KernelTestBase {
 
     self::assertSame([(string) $newest->id()], $this->viewResultIds('activities', [$run], 'run_latest'));
     $outsider = $this->createUser([], 'run-nobody');
-    self::assertInstanceOf(UserInterface::class, $outsider);
     $this->setCurrentUser($outsider);
     self::assertSame([], $this->viewResultIds('activities', [$run], 'run_latest'));
   }

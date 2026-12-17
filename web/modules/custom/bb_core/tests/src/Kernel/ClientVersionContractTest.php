@@ -25,7 +25,7 @@ final class ClientVersionContractTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'file', 'image', 'link', 'text', 'bb_core',
+    'field', 'og', 'file', 'image', 'link', 'text', 'filter', 'bb_core',
   ];
 
   private const INSTALL_HINT = 'This server requires the bakers CLI (X-Bakers-Client header missing). Install it: npm install -g @bakers-build/bakers';

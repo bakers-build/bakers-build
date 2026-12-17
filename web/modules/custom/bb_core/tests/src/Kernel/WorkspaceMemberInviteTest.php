@@ -126,7 +126,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
   public function testInvitingAnExistingMemberIsRefusedByName(): void {
     $this->actAs(['view bb_workspace', 'update any bb_workspace']);
     $member = $this->createUser([], NULL, FALSE, ['mail' => 'already-in@example.com']);
-    self::assertInstanceOf(UserInterface::class, $member);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($member)
       ->setGroup($this->workspace)
@@ -201,7 +200,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     ]);
     $invite->save();
     $account = $this->createUser([], NULL, FALSE, ['mail' => 'stale@example.com']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
 
     $joinForm = $this->container->get('class_resolver')->getInstanceFromDefinition(BbWorkspaceJoinForm::class);
@@ -226,7 +224,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     ]);
     $invite->save();
     $account = $this->createUser([], NULL, FALSE, ['mail' => 'curious@example.com']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
 
     $joinForm = $this->container->get('class_resolver')->getInstanceFromDefinition(BbWorkspaceJoinForm::class);
@@ -265,7 +262,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     $invite->save();
     $invite_id = (int) $invite->id();
     $account = $this->createUser([], NULL, FALSE, ['mail' => 'joiner@example.com']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
 
     $joinForm = $this->container->get('class_resolver')->getInstanceFromDefinition(BbWorkspaceJoinForm::class);
@@ -342,8 +338,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     $beta = $this->createTeam($this->workspace, 'Beta');
     $both = $this->createUser([], 'in-both-teams');
     $none = $this->createUser([], 'in-no-team');
-    self::assertInstanceOf(UserInterface::class, $both);
-    self::assertInstanceOf(UserInterface::class, $none);
     $memberships = [
       [$both, $this->workspace],
       [$none, $this->workspace],
@@ -387,7 +381,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     $time = \Drupal::time()->getRequestTime() - 86400;
     foreach (['oldest' => $time - 300, 'tie-low' => $time - 100, 'tie-high' => $time - 100] as $name => $created) {
       $account = $this->createUser([], $name);
-      self::assertInstanceOf(UserInterface::class, $account);
       OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
         ->setOwner($account)
         ->setGroup($this->workspace)
@@ -427,7 +420,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     $owner = $this->actAs(['view bb_workspace', 'update any bb_workspace']);
     $this->setWorkspaceOwner((int) $owner->id());
     $target = $this->createUser([], NULL, FALSE, ['mail' => 'future-owner@example.com']);
-    self::assertInstanceOf(UserInterface::class, $target);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($target)
       ->setGroup($this->workspace)
@@ -479,7 +471,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     $owner = $this->actAs(['view bb_workspace', 'update any bb_workspace']);
     $this->setWorkspaceOwner((int) $owner->id());
     $lead = $this->createUser(['view bb_workspace', 'update any bb_workspace']);
-    self::assertInstanceOf(UserInterface::class, $lead);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($lead)
       ->setGroup($this->workspace)
@@ -523,7 +514,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
       ->setState(OgMembershipInterface::STATE_ACTIVE)
       ->save();
     $target = $this->createUser([], NULL, FALSE, ['mail' => 'new-owner@example.com']);
-    self::assertInstanceOf(UserInterface::class, $target);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($target)
       ->setGroup($this->workspace)
@@ -573,7 +563,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
   public function testMemberSeesNoInviteControlAndCannotInvite(): void {
     $this->actAs(['view bb_workspace', 'update any bb_workspace']);
     $member = $this->createUser(['view bb_workspace']);
-    self::assertInstanceOf(UserInterface::class, $member);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($member)
       ->setGroup($this->workspace)
@@ -609,14 +598,12 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     $owner = $this->actAs(['view bb_workspace', 'update any bb_workspace']);
     $this->setWorkspaceOwner((int) $owner->id());
     $member = $this->createUser(['view bb_workspace']);
-    self::assertInstanceOf(UserInterface::class, $member);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($member)
       ->setGroup($this->workspace)
       ->setState(OgMembershipInterface::STATE_ACTIVE)
       ->save();
     $target = $this->createUser([], NULL, FALSE, ['mail' => 'role-target@example.com']);
-    self::assertInstanceOf(UserInterface::class, $target);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($target)
       ->setGroup($this->workspace)
@@ -658,14 +645,12 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
 
     $this->actAs(['view bb_workspace', 'update any bb_workspace']);
     $lead = $this->createUser(['view bb_workspace', 'update any bb_workspace']);
-    self::assertInstanceOf(UserInterface::class, $lead);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($lead)
       ->setGroup($this->workspace)
       ->setState(OgMembershipInterface::STATE_ACTIVE)
       ->save();
     $target = $this->createUser([], NULL, FALSE, ['mail' => 'promoted@example.com']);
-    self::assertInstanceOf(UserInterface::class, $target);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($target)
       ->setGroup($this->workspace)
@@ -705,7 +690,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
       ->setState(OgMembershipInterface::STATE_ACTIVE);
     $owner_seat->save();
     $admin = $this->createUser([], NULL, FALSE, ['mail' => 'admin@example.com']);
-    self::assertInstanceOf(UserInterface::class, $admin);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($admin)->setGroup($this->workspace)
       ->setState(OgMembershipInterface::STATE_ACTIVE)
@@ -753,7 +737,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     $this->setWorkspaceOwner((int) $owner->id());
     $owner_id = (int) $owner->id();
     $stranger = $this->createUser([], NULL, FALSE, ['mail' => 'stranger@example.com']);
-    self::assertInstanceOf(UserInterface::class, $stranger);
 
     $this->submitTransfer((int) $stranger->id());
 
@@ -777,7 +760,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
   public function testRemovingMemberKeepsAttributionElsewhere(): void {
     $this->actAs(['view bb_workspace', 'update any bb_workspace']);
     $member = $this->createUser([]);
-    self::assertInstanceOf(UserInterface::class, $member);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($member)
       ->setGroup($this->workspace)
@@ -871,7 +853,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     $invite->save();
     $invite_id = (int) $invite->id();
     $account = $this->createUser([], NULL, FALSE, ['mail' => 'revoked-routing@example.com']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
     $invite->delete();
 
@@ -1052,7 +1033,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     $this->captureMail();
     $this->actAs(['view bb_workspace', 'update any bb_workspace']);
     $member = $this->createUser([], NULL, FALSE, ['mail' => 'in@example.com']);
-    self::assertInstanceOf(UserInterface::class, $member);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($member)->setGroup($this->workspace)
       ->setState(OgMembershipInterface::STATE_ACTIVE)->save();
@@ -1440,7 +1420,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
     ], static fn ($value): bool => $value !== NULL));
     $invite->save();
     $account = $this->createUser([], NULL, FALSE, ['mail' => $mail]);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
     return [(int) $invite->id(), $account];
   }
@@ -1640,7 +1619,6 @@ final class WorkspaceMemberInviteTest extends KernelTestBase {
    */
   private function actAs(array $permissions): UserInterface {
     $account = $this->createUser($permissions);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
     $this->enterWorkspaceMembersRoute();
     return $account;

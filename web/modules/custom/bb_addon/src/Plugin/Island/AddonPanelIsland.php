@@ -70,6 +70,7 @@ final class AddonPanelIsland extends IslandPluginBase {
       $container->get('form_builder'),
       $container->get('string_translation'),
       $container->get('class_resolver'),
+      $container->get('renderer'),
     );
     return $island;
   }

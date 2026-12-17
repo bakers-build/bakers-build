@@ -26,7 +26,7 @@ final class MachineRemovalFormTest extends ClaimKernelTestBase {
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'file', 'image',
-    'link', 'text', 'island', 'bb_core',
+    'link', 'text', 'filter', 'island', 'bb_core',
   ];
 
   /**

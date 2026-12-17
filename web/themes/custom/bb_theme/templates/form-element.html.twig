@@ -16,7 +16,7 @@
   title_display: title_display,
   label_display: label_display,
   description_display: description_display|default('after'),
-  description_id: description.attributes.id|default(''),
+  description_id: (description.attributes.id|default('')) ~ '',
   disabled: disabled == 'disabled',
   label: label,
   prefix: prefix,

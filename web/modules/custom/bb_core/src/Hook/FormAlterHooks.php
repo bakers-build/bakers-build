@@ -221,7 +221,7 @@ final class FormAlterHooks {
   }
 
   /**
-   * Hides the format help and guidelines of a processed text_format element.
+   * Hides the format guidelines of a processed text_format element.
    *
    * @param array<string, mixed> $element
    *   The text_format element, after core's processFormat().
@@ -230,10 +230,8 @@ final class FormAlterHooks {
    *   The element.
    */
   public static function hideFormatHelp(array $element): array {
-    foreach (['help', 'guidelines'] as $key) {
-      if (isset($element['format'][$key])) {
-        $element['format'][$key]['#access'] = FALSE;
-      }
+    if (isset($element['format']['guidelines'])) {
+      $element['format']['guidelines']['#access'] = FALSE;
     }
     return $element;
   }

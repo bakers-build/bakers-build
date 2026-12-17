@@ -15,6 +15,7 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Plugin\UiPatterns\Source\ConductorOccupancySource;
 use Drupal\bb_core\Routing\BbConductorRouteProvider;
 use Drupal\ui_patterns\SourcePluginBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -963,7 +964,7 @@ final class ConductorOverviewTest extends KernelTestBase {
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
     if ($permissions !== []) {
-      user_role_grant_permissions($role_id, $permissions);
+      Role::load($role_id)->grantPermissions($permissions)->save();
     }
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);

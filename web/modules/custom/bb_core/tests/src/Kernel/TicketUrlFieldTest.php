@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
-use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Entity\BbGroup;
 use Drupal\bb_core\Entity\BbProject;
 use Drupal\bb_core\Entity\BbTicket;
@@ -29,7 +28,6 @@ final class TicketUrlFieldTest extends BbEntityKernelTestBase {
    */
   public function testUrlIsAbsoluteCanonical(): void {
     $admin = $this->createUser([], NULL, TRUE);
-    self::assertInstanceOf(AccountInterface::class, $admin);
     $this->setCurrentUser($admin);
 
     self::assertNotNull($this->hostWorkspace);

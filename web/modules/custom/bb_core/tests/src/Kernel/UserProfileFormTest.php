@@ -43,7 +43,7 @@ final class UserProfileFormTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'ui_patterns', 'bb_core',
+    'link', 'text', 'filter', 'ui_patterns', 'bb_core',
   ];
 
   /**
@@ -66,7 +66,6 @@ final class UserProfileFormTest extends KernelTestBase {
    */
   private function person(): UserInterface {
     $user = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $user);
     return $user;
   }
 
@@ -228,7 +227,6 @@ final class UserProfileFormTest extends KernelTestBase {
     $own = $this->person();
     $other = $this->person();
     $admin = $this->createUser(['administer users']);
-    self::assertInstanceOf(UserInterface::class, $admin);
 
     self::assertTrue($own->access('edit profile', $own), 'the own account');
     self::assertFalse($own->access('edit profile', $other), 'another human without administer users');

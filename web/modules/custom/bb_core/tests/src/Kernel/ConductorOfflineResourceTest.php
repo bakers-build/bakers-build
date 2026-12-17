@@ -14,6 +14,7 @@ use Drupal\simple_oauth\Authentication\TokenAuthUserInterface;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Entity\Oauth2TokenInterface;
 use Drupal\simple_oauth\Oauth2ScopeInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\RoleInterface;
 use Drupal\user\UserInterface;
@@ -41,7 +42,7 @@ final class ConductorOfflineResourceTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
     'serialization', 'jsonapi', 'jsonapi_resources',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -204,7 +205,7 @@ final class ConductorOfflineResourceTest extends KernelTestBase {
     $conductor = $this->onlineConductor($owner, 'mid-uid1-token-off');
     // Reach the ownership / isInstanceAdmin branch: a permission-granularity
     // token's roles are only authenticated, so that role must hold update.
-    user_role_grant_permissions(RoleInterface::AUTHENTICATED_ID, ['update any bb_conductor']);
+    Role::load(RoleInterface::AUTHENTICATED_ID)->grantPermissions(['update any bb_conductor'])->save();
     $tokenUser = $this->uid1SessionTokenAccount();
     $this->container->get('current_user')->setAccount($tokenUser);
     $current = $this->container->get('current_user');
@@ -249,7 +250,7 @@ final class ConductorOfflineResourceTest extends KernelTestBase {
     $role_id = 'conductor_' . str_replace('-', '_', $name);
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
-    user_role_grant_permissions($role_id, ['register bakers conductor']);
+    Role::load($role_id)->grantPermissions(['register bakers conductor'])->save();
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);
     $this->assertInstanceOf(UserInterface::class, $user);
@@ -279,7 +280,7 @@ final class ConductorOfflineResourceTest extends KernelTestBase {
     $role_id = 'offline_' . $account->id();
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
-    user_role_grant_permissions($role_id, $permissions);
+    Role::load($role_id)->grantPermissions($permissions)->save();
     $account->addRole($role_id);
     $account->save();
   }

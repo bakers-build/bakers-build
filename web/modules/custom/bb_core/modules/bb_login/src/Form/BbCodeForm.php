@@ -11,6 +11,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\bb_login\Controller\BbOneTimeLoginController;
 use Drupal\bb_login\EmailLogin;
 use Drupal\bb_login\LoginCode;
+use Drupal\user\LoginFinalizer;
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -53,12 +54,15 @@ final class BbCodeForm extends FormBase {
    *   Loads the account the code names.
    * @param \Drupal\bb_login\EmailLogin $emailLogin
    *   Finds or creates the account behind a pending sign-up's code.
+   * @param \Drupal\user\LoginFinalizer $loginFinalizer
+   *   Opens the session once the code is accepted.
    */
   public function __construct(
     protected readonly LoginCode $loginCode,
     protected readonly FloodInterface $flood,
     protected readonly EntityTypeManagerInterface $entityTypeManager,
     protected readonly EmailLogin $emailLogin,
+    protected readonly LoginFinalizer $loginFinalizer,
   ) {}
 
   /**
@@ -70,6 +74,7 @@ final class BbCodeForm extends FormBase {
       $container->get('flood'),
       $container->get('entity_type.manager'),
       $container->get('bb_login.email_login'),
+      $container->get(LoginFinalizer::class),
     );
   }
 
@@ -209,11 +214,11 @@ final class BbCodeForm extends FormBase {
     $this->flood->clear(LoginCode::FLOOD_EVENT, (string) $account->getEmail());
 
     // CORE FINALISES THE LOGIN, because a session is not something to assemble
-    // by hand: `user_login_finalize()` regenerates the session id, updates the
+    // by hand: `LoginFinalizer` regenerates the session id, updates the
     // login timestamp — which is what invalidates the LINK from the same mail,
     // so the pair really is spent once — and fires the hooks other modules
     // rely on.
-    user_login_finalize($account);
+    $this->loginFinalizer->finalizeLogin($account);
 
     // The destination the login form parked, handed to core's
     // `RedirectResponseSubscriber` rather than applied here, so its

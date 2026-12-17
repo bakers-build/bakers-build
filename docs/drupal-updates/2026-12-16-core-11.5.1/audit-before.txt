@@ -1,0 +1,30 @@
+$ ddev exec composer audit --locked --abandoned=report --no-interaction
+Found 2 security vulnerability advisories affecting 2 packages:
++-------------------+----------------------------------------------------------------------------------+
+| Package           | drupal/core                                                                      |
+| Severity          |                                                                                  |
+| Advisory ID       | SA-CORE-2026-020                                                                 |
+| CVE               | CVE-2026-154269                                                                  |
+| Title             | Drupal core - Critical - Information disclosure - SA-CORE-2026-020               |
+| URL               | https://www.drupal.org/sa-core-2026-020                                          |
+| Affected versions | <10.6.24 || >=11.0.0 <11.4.15 || >=11.5.0 <11.5.1 || >=12.0.0 <12.0.1            |
+| Reported at       | 2026-12-16T18:32:08+00:00                                                        |
++-------------------+----------------------------------------------------------------------------------+
++-------------------+----------------------------------------------------------------------------------+
+| Package           | drupal/jsonapi_resources                                                         |
+| Severity          |                                                                                  |
+| Advisory ID       | SA-CONTRIB-2026-0417                                                             |
+| CVE               | CVE-2026-154272                                                                  |
+| Title             | JSON:API Resources - Critical - Information disclosure - SA-CONTRIB-2026-0417    |
+| URL               | https://www.drupal.org/sa-contrib-2026-umt-llohhz                                |
+| Affected versions | <1.10.0                                                                          |
+| Reported at       | 2026-12-16T18:47:31+00:00                                                        |
++-------------------+----------------------------------------------------------------------------------+
+Found 1 abandoned package:
++-------------------+----------------------------------------------------------------------------------+
+| Abandoned Package | Suggested Replacement                                                            |
++-------------------+----------------------------------------------------------------------------------+
+| doctrine/common   | none                                                                             |
++-------------------+----------------------------------------------------------------------------------+
+[31mFailed to execute command `composer audit --locked --abandoned=report --no-interaction`: exit status 1[0m
+exit 1

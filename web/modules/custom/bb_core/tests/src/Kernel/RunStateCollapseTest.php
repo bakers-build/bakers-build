@@ -19,7 +19,7 @@ final class RunStateCollapseTest extends KernelTestBase {
    */
   protected static $modules = [
     'file', 'image',
-    'system', 'user', 'options', 'text', 'link', 'field', 'og',
+    'system', 'user', 'options', 'text', 'filter', 'link', 'field', 'og',
     'state_machine', 'bb_core',
   ];
 

@@ -11,7 +11,6 @@ use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -83,7 +82,6 @@ final class WorkspaceSignInSubscriberTest extends KernelTestBase {
    */
   public function testSignedInAccountKeepsTheBoundary(): void {
     $stranger = $this->createUser([], 'stranger');
-    self::assertInstanceOf(UserInterface::class, $stranger);
     $this->setCurrentUser($stranger);
     self::assertNull($this->respond('/north/tickets', $this->marked()));
     self::assertNull($this->respond('/no-such-ws/stats', new NotFoundHttpException()));

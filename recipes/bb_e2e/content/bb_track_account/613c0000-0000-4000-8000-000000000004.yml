@@ -4,14 +4,14 @@ _meta:
   entity_type: bb_track_account
   uuid: 613c0000-0000-4000-8000-000000000004
   depends:
-    e8a2c6f4-5193-4e17-da65-0c2f4b8d1e53: bb_project
+    e8a2c6f4-5193-4e17-8a65-0c2f4b8d1e53: bb_project
 default:
   name:
     -
       value: "API edit billing"
   project_id:
     -
-      entity: "e8a2c6f4-5193-4e17-da65-0c2f4b8d1e53"
+      entity: "e8a2c6f4-5193-4e17-8a65-0c2f4b8d1e53"
   is_default:
     -
       value: true

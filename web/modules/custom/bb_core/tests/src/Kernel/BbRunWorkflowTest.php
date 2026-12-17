@@ -31,7 +31,7 @@ final class BbRunWorkflowTest extends KernelTestBase {
    */
   protected static $modules = [
     'field', 'og', 'file', 'image',
-    'bb_core', 'state_machine', 'entity', 'user', 'options', 'text', 'link',
+    'bb_core', 'state_machine', 'entity', 'user', 'options', 'text', 'filter', 'link',
   ];
 
   /**
