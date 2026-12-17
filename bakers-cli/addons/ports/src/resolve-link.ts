@@ -60,16 +60,20 @@ export function findLinkTarget<T extends LinkTarget>(
   );
 }
 
-/** The link on the applied tunnel it points at (`findLinkTarget`), with its credentials. */
+/**
+ * The link on the applied tunnel it points at (`findLinkTarget`, or only an
+ * exact match with `exact`), with its credentials.
+ */
 export function tunnelLink(
   url: string,
   records: readonly TunnelDesiredRecord[],
+  exact = false,
 ): SharedLink | undefined {
   const link = new URL(url);
-  const tunnel = findLinkTarget(
-    link,
-    records.filter((r) => r.applied === 'applied' && r.url),
-  );
+  const applied = records.filter((r) => r.applied === 'applied' && r.url);
+  const tunnel = exact
+    ? applied.find((t) => matchesExactly(link, t))
+    : findLinkTarget(link, applied);
   if (!tunnel?.url) return undefined;
   const shared = new URL(tunnel.url);
   // Swap only scheme and host, so the path can never move the link elsewhere.
@@ -105,8 +109,8 @@ function liveIo(options: unknown): ResolveLinkIo {
 
 /**
  * The link on this worktree's running tunnel. With the machine's `tunnel`
- * opt-in and none running yet, the one service the link points at is shared
- * first; a failed share rejects and the conductor keeps the link local.
+ * opt-in and no exact one running yet, the one service the link points at is
+ * shared first; a failed share rejects and the conductor keeps the link local.
  */
 export async function resolveLink(
   ctx: LinkRequest & { tunnel: boolean },
@@ -119,9 +123,11 @@ export async function resolveLink(
   } catch {
     // Records keep the path as given when it cannot be resolved.
   }
-  const running = tunnelLink(ctx.url, await io.records(worktree));
-  if (running || !ctx.tunnel) return running;
+  const records = await io.records(worktree);
+  const running = tunnelLink(ctx.url, records);
+  // A bare host header match may be a sibling (storybook for a site link): share the exact one first.
+  if (!ctx.tunnel || tunnelLink(ctx.url, records, true)) return running;
   // bringUp holds the machine tunnel lock, so a racing request cannot start a second one.
-  if (!(await io.share(ctx))) return undefined;
+  if (!(await io.share(ctx))) return running;
   return tunnelLink(ctx.url, await io.records(worktree));
 }

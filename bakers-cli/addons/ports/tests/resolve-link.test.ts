@@ -154,7 +154,10 @@ describe('resolveLink', () => {
   function io(
     initial: TunnelDesiredRecord[],
     share: (c: { url: string }) => Promise<boolean> = async () => true,
-    applies = record({ access: { user: 'preview', password: 'pw-example' } }),
+    applies = record({
+      service: 'https://127.0.0.1:443',
+      access: { user: 'preview', password: 'pw-example' },
+    }),
   ) {
     let records = initial;
     const calls: string[] = [];
@@ -187,12 +190,34 @@ describe('resolveLink', () => {
   });
 
   it('an applied tunnel is reused without sharing', async () => {
-    const { deps, calls } = io([record()]);
+    const { deps, calls } = io([record({ service: 'https://127.0.0.1:443' })]);
     const first = await resolveLink(request(true), {}, deps);
     const second = await resolveLink(request(true), {}, deps);
     expect(first?.url).toBe('https://web-t-1.example.com/user/reset/1?a=b');
     expect(second).toEqual(first);
     expect(calls).toEqual([]);
+  });
+
+  it('a link without port shares web while only storybook runs', async () => {
+    const storybook = record({
+      key: 'storybook',
+      service: 'https://127.0.0.1:6007',
+      url: 'https://storybook-t-1.example.com',
+    });
+    const web = record({ service: 'https://127.0.0.1:443' });
+    const { deps, calls } = io([storybook], async () => true, web);
+    expect((await resolveLink(request(true), {}, deps))?.url).toBe(
+      'https://web-t-1.example.com/user/reset/1?a=b',
+    );
+    expect(calls).toHaveLength(1);
+  });
+
+  it('a bare host header match stays the link when sharing finds nothing', async () => {
+    const { deps, calls } = io([record()], async () => false);
+    expect((await resolveLink(request(true), {}, deps))?.url).toBe(
+      'https://web-t-1.example.com/user/reset/1?a=b',
+    );
+    expect(calls).toHaveLength(1);
   });
 
   it('a second request reuses the tunnel the first one started', async () => {
