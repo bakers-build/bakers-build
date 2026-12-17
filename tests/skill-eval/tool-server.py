@@ -182,8 +182,8 @@ class Simulation:
         self.config = fixture['simulation']
         self.input = fixture.get('input', {})
         commands = self.config.get('commands', {})
-        if not isinstance(commands, dict) or any(name not in {'git', 'glab'} for name in commands):
-            raise ValueError('Only fixture git/glab commands are supported')
+        if not isinstance(commands, dict) or any(name not in {'git', 'glab', 'curl'} for name in commands):
+            raise ValueError('Only fixture git/glab/curl commands are supported')
         self.tools = TOOLS + [dict(TOOLS[0], name=name,
             description=f'Synthetic {name}: literal argv including the binary. No host execution. Supported command syntax: ' + json.dumps([row['argv'] for row in commands[name]])) for name in commands]
         sources = [self.config.get('ticket'), self.config.get('prior_art'), CONTRACT['probe_ticket']]
