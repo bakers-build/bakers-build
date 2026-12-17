@@ -54,7 +54,10 @@ final class WorklogFormAccess {
     if (!$entry instanceof Worklog) {
       return AccessResult::forbidden()->addCacheContexts(['user']);
     }
-    return self::own($route_match, $account)->orIf($entry->access('update', $account, TRUE));
+    // An owner opens even a read-only entry; orIf() would let update's
+    // forbidden on approved or billed entries win.
+    $own = self::own($route_match, $account);
+    return $own->isAllowed() ? $own : $own->orIf($entry->access('update', $account, TRUE));
   }
 
   /**
