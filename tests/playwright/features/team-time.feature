@@ -49,14 +49,17 @@ Feature: Team leads review the time of their team
     And the overview total is "0:00"
     And the day does not list "Foreign other"
 
-  Scenario: A team lead cannot edit a member's entry
+  Scenario: A team lead corrects a member's entry
     Given I am logged in as the account "fixture-team-lead"
-    When I open the team time view of "North Crew" at "mode=day&date=2026-12-08"
-    Then the day row "Team member Tue" has no Open link
-    When I visit the time entry described as "Team member Tue"
+    When I open the time entry described as "Team member correction"
+    And I fill duration "0:45" and description "Team member corrected"
+    And I save the time entry
+    Then the time form shows duration "0:45" and description "Team member corrected"
+    When I visit the delete form of the time entry described as "Team member corrected"
     Then the page is not found or forbidden
-    When I visit the delete form of the time entry described as "Team member Tue"
-    Then the page is not found or forbidden
+    Given I am logged in as the account "north-contributor"
+    When I open the time entry described as "Team member corrected"
+    Then I see the text "Changes by others"
 
   Scenario: Team data is not reachable through JSON:API
     Given the API client is "north-contributor"
