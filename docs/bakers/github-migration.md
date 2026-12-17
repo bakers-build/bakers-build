@@ -65,7 +65,7 @@ to its WarpBuild label when the variable is unset:
 |---|---|---|---|
 | checks | `RUNNER_CHECKS` | `warp-ubuntu-latest-x64-2x` | every `checks.yml` job except the after-merge jobs, including `required` and `report_failure`; `report_failure` in `release.yml` |
 | image gate | `RUNNER_IMAGE_GATE` | `warp-ubuntu-latest-x64-16x` | `image_gate` in `checks.yml` (PHPUnit with 16 processes, Playwright with 6 workers) |
-| after-merge | `RUNNER_AFTER_MERGE` | `warp-ubuntu-latest-x64-4x` | `tui_musl`, `release_rehearsal` in `checks.yml`; `release` in `release.yml`; `registry` and `transfer` in `registry-rehearsal.yml` |
+| after-merge | `RUNNER_AFTER_MERGE` | `warp-ubuntu-latest-x64-4x` | `tui_musl`, `release_rehearsal` in `checks.yml`; `release` in `release.yml`; `registry` and `transfer` in `registry-rehearsal.yml`; `lifecycle` in `self-host-lifecycle.yml` |
 
 The variable holds a JSON label or label array. To send a tier back to the self-hosted
 `github-runner-1` (Docker via dind, one job at a time), set its variable; deleting it returns the
@@ -78,8 +78,8 @@ gh variable delete RUNNER_CHECKS
 gh variable delete RUNNER_AFTER_MERGE
 ```
 
-`self-host-lifecycle.yml` runs on a fixed `warp-ubuntu-latest-x64-4x` with no fallback: it
-installs, restores and wipes a self-host stack and needs a disposable runner.
+`lifecycle` in `self-host-lifecycle.yml` installs, restores and wipes a self-host stack on that
+shared runner and must clean the stack up itself.
 
 PHPUnit, browser/integration tests and config import continue using the images built
 once by `scripts/ci/github-image-gate.sh` in `image_gate`. `image_gate`, `tui_musl` (musl

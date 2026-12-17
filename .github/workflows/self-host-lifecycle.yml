@@ -1,6 +1,6 @@
 name: Self-host lifecycle
 # Manual check of the operator guide against published images: anonymous
-# install, restart, backup, update and restore on a disposable runner.
+# install, restart, backup, update and restore on the after-merge runner.
 on:
   workflow_dispatch:
     inputs:
@@ -17,8 +17,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   lifecycle:
-    # Installs, restores and wipes a self-host stack: needs a disposable runner, never the persistent self-hosted fallback.
-    runs-on: warp-ubuntu-latest-x64-4x
+    # Installs, restores and wipes a self-host stack on the shared RUNNER_AFTER_MERGE runner; it must clean up that stack itself.
+    runs-on: ${{ fromJSON(vars.RUNNER_AFTER_MERGE || '"warp-ubuntu-latest-x64-4x"') }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
