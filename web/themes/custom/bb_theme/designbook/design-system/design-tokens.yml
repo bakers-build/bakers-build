@@ -1019,6 +1019,15 @@ semantic:
             - '68:119'
             - '68:135'
 component:
+  signpost:
+    turn:
+      $value: 3.2s
+      $type: duration
+      $description: One full turn of a signpost board while the way is being looked for.
+    nod:
+      $value: 1.2s
+      $type: duration
+      $description: One nod of the signpost board that has found its direction.
   empty-state:
     icon:
       $value: 64px

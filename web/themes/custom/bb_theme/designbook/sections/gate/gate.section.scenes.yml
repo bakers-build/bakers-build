@@ -814,6 +814,185 @@ scenes:
                     props:
                       label: Go to home
                       href: /home
+  - name: link waiting
+    group: Gate
+    section: gate
+    items:
+      - scene: design-system:gate
+        with:
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:text
+                    props:
+                      text: Link is being generated
+                      as: h1
+                      size: page-title
+                      align: center
+                main:
+                  - component: bb_theme:empty-state
+                    props:
+                      icon: signpost-seeking
+                      message: Waiting for the runner
+  - name: link starting
+    group: Gate
+    section: gate
+    items:
+      - scene: design-system:gate
+        with:
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:text
+                    props:
+                      text: Link is being generated
+                      as: h1
+                      size: page-title
+                      align: center
+                main:
+                  - component: bb_theme:empty-state
+                    props:
+                      icon: signpost-near
+                      message: Starting the environment and creating the link
+  - name: link runner offline
+    group: Gate
+    section: gate
+    items:
+      - scene: design-system:gate
+        with:
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:text
+                    props:
+                      text: The runner is offline
+                      as: h1
+                      size: page-title
+                      align: center
+                main:
+                  - component: bb_theme:empty-state
+                    props:
+                      icon: signpost-missing
+                      message: >-
+                        Nothing was sent. Start the runner, or ask its owner to,
+                        then open the link again.
+  - name: link refused
+    group: Gate
+    section: gate
+    items:
+      - scene: design-system:gate
+        with:
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:text
+                    props:
+                      text: This link cannot be opened
+                      as: h1
+                      size: page-title
+                      align: center
+                main:
+                  - component: bb_theme:empty-state
+                    props:
+                      icon: signpost-denied
+                      message: >-
+                        Nothing was sent. The address names an account or a value
+                        this link does not accept. Use a link the ticket offers.
+  - name: link failed
+    group: Gate
+    section: gate
+    items:
+      - scene: design-system:gate
+        with:
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:text
+                    props:
+                      text: The runner could not create the link
+                      as: h1
+                      size: page-title
+                      align: center
+                main:
+                  - component: bb_theme:empty-state
+                    props:
+                      icon: signpost-missing
+                      message: >-
+                        The ticket has no worktree on this runner. Fix the cause,
+                        then try again.
+                  - component: bb_theme:button
+                    props:
+                      label: Try again
+                      href: '#'
+                      variant: primary
+  - name: link timed out
+    group: Gate
+    section: gate
+    items:
+      - scene: design-system:gate
+        with:
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:text
+                    props:
+                      text: The runner did not answer in time
+                      as: h1
+                      size: page-title
+                      align: center
+                main:
+                  - component: bb_theme:empty-state
+                    props:
+                      icon: signpost-missing
+                      message: >-
+                        No link arrived within 180 seconds. By now the environment
+                        is often up, so try again.
+                  - component: bb_theme:button
+                    props:
+                      label: Try again
+                      href: '#'
+                      variant: primary
+  - name: link only local
+    group: Gate
+    section: gate
+    items:
+      - scene: design-system:gate
+        with:
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:text
+                    props:
+                      text: This link works only on the runner's machine
+                      as: h1
+                      size: page-title
+                      align: center
+                main:
+                  - component: bb_theme:empty-state
+                    props:
+                      icon: signpost-found
+                      message: >-
+                        The link is ready, but no tunnel shares it, so other
+                        devices cannot reach it. To share it, set tunnel: true in
+                        machine.config.js on that machine, or run bakers ports up
+                        in the ticket's worktree there, then try again.
+                  - component: bb_theme:button
+                    props:
+                      label: Open on this machine
+                      href: '#'
+                      variant: primary
+                  - component: bb_theme:button
+                    props:
+                      label: Try again
+                      href: '#'
+                      variant: neutral
   - name: login
     group: Gate
     section: gate

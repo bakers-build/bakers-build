@@ -1,0 +1,27 @@
+/** @config
+ {
+   "input": "../design-system/design-tokens.yml",
+   "output": "../../css/tokens/component-motion.src.css"
+ }
+ */
+
+(
+  $motion := $$.component.signpost;
+  $turn := $motion.turn."$value";
+  $join([
+    "@theme static {",
+    "  --animate-signpost-turn: signpost-turn " & $turn & " ease-in-out infinite;",
+    /* Half a turn behind, so the two boards never move as one. */
+    "  --animate-signpost-turn-late: signpost-turn " & $turn & " ease-in-out calc(" & $turn & " / -2) infinite;",
+    "  --animate-signpost-nod: signpost-nod " & $motion.nod."$value" & " ease-in-out infinite;",
+    "  @keyframes signpost-turn {",
+    "    0%, 20%, 90%, 100% { transform: scaleX(1); }",
+    "    45%, 65% { transform: scaleX(-1); }",
+    "  }",
+    "  @keyframes signpost-nod {",
+    "    0%, 100% { transform: translateX(0); }",
+    "    50% { transform: translateX(3px); }",
+    "  }",
+    "}"
+  ], "\n") & "\n"
+)

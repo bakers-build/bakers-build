@@ -161,7 +161,9 @@ final class LinkEntryPointTest extends KernelTestBase {
       $page = $this->page($message);
       self::assertSame('Link is being generated', $page->filter('h1')->text());
       self::assertSame($text, $page->filter('[role=status]')->text());
-      self::assertCount(0, $page->filter('ol, p, a, button'), "$status: nothing else to read or press.");
+      self::assertCount(1, $page->filter('[role=status] svg[aria-hidden=true]'), "$status: the signpost is decoration.");
+      self::assertCount(1, $page->filter('p'), "$status: the status is the only text.");
+      self::assertCount(0, $page->filter('ol, a, button'), "$status: nothing else to read or press.");
     }
     self::assertCount(1, $this->messages());
   }
@@ -281,11 +283,22 @@ final class LinkEntryPointTest extends KernelTestBase {
   }
 
   /**
-   * The refusal's reason reads as written, quotes included.
+   * A refusal says what to do, not which schema rule refused it.
    */
-  public function testRefusalReasonIsEscapedOnce(): void {
+  public function testRefusalReadsWithoutSchemaTerms(): void {
     $page = $this->crawl($this->open('login', ['user' => 'admin']));
-    self::assertStringContainsString('"north-lead"', $page->text());
+    self::assertStringContainsString('Use a link the ticket offers', $page->text());
+    self::assertStringNotContainsString('payload', $page->text());
+    self::assertStringNotContainsString('north-lead', $page->text());
+  }
+
+  /**
+   * A link key from the address reads as typed and is never markup.
+   */
+  public function testUnknownKeyIsEscapedOnce(): void {
+    $page = $this->crawl($this->open("a'<b>", []));
+    self::assertStringContainsString("\"a'<b>\"", $page->text());
+    self::assertCount(0, $page->filter('b'));
   }
 
   /**
@@ -303,11 +316,14 @@ final class LinkEntryPointTest extends KernelTestBase {
    * A failed or unusable answer is explained and can be tried again.
    */
   public function testUnusableAnswersOfferTryAgain(): void {
-    $failed = $this->page($this->sent('failed', 'No <b>worktree</b> on this runner.'));
+    $failed = $this->page($this->sent('failed', "No <b>worktree</b> on Kim's runner"));
     $this->assertOutcome('The runner could not create the link', $failed);
-    self::assertStringContainsString('No <b>worktree</b> on this runner.', $failed->text());
+    self::assertSame("No <b>worktree</b> on Kim's runner. Fix the cause, then try again.", $failed->filter('p')->text());
     self::assertCount(0, $failed->filter('b'), 'The reason is text, not markup.');
     $this->assertTryAgain($failed);
+
+    $silent = $this->page($this->sent('failed', ''));
+    self::assertSame("The link's command failed on the runner's machine. Fix the cause, then try again.", $silent->filter('p')->text());
 
     $empty = $this->page($this->sent('done', '[Log in](javascript:alert(1))'));
     $this->assertOutcome('The runner answered without a link', $empty);
@@ -493,12 +509,14 @@ final class LinkEntryPointTest extends KernelTestBase {
   }
 
   /**
-   * The page has the title as its h1, a description and an explanation.
+   * The page has the title as its h1 and one explanation beside its signpost.
    */
   private function assertOutcome(string $title, Crawler $page): void {
     self::assertSame($title, $page->filter('h1')->text());
-    self::assertGreaterThanOrEqual(2, $page->filter('p')->count(), 'Description and explanation.');
-    self::assertCount(0, $page->filter('ol'), 'An outcome shows no progress.');
+    self::assertCount(1, $page->filter('p'), 'One explanation.');
+    self::assertNotSame('', $page->filter('p')->text());
+    self::assertCount(1, $page->filter('svg'));
+    self::assertCount(0, $page->filter('ol, [role=status]'), 'An outcome shows no progress.');
   }
 
   /**
