@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { unprotectedEntryPoints } from '../core/host-commands.js';
+import { hostExecutes } from '../core/host-executes.js';
+import { loadAddonPreset } from '../plugins/discover-addons.js';
 import type {
   ConfigSourceInspection,
   ConfigSourceProperty,
@@ -27,25 +29,85 @@ const staticStrings = (
       typeof p.value === 'string',
   );
 
+/** A runtime addon's preset id and where its commands run, keyed by package spec. */
+export type RuntimeKinds = Readonly<
+  Record<string, { id: string; environment: 'run' | 'host' }>
+>;
+
 /**
- * shortcut: offline cannot import addons to read `isolates`, so any catalog
- * runtime or `addon-runtime-*` addon counts as isolating (every shipped one
- * does); upgrade once runtime addons declare `isolates` in package metadata.
+ * Reads each runtime addon's preset for its id and environment. A spec that
+ * does not load or contributes no runtime is left out, so it counts as running
+ * commands on the host.
  */
-function isolating(
+export async function readRuntimeKinds(
+  specs: readonly string[],
+  bases: string[],
+): Promise<RuntimeKinds> {
+  const kinds: Record<string, { id: string; environment: 'run' | 'host' }> = {};
+  for (const spec of new Set(specs)) {
+    try {
+      const { preset } = await loadAddonPreset(spec, bases, () => {});
+      const runtime = (
+        preset.runtimes?.([], undefined) as
+          | { id: string; environment?: 'run' | 'host' }[]
+          | undefined
+      )?.at(-1);
+      if (runtime)
+        kinds[spec] = {
+          id: runtime.id,
+          environment: runtime.environment ?? 'host',
+        };
+    } catch {
+      // Unknown kind: the host default below protects.
+    }
+  }
+  return kinds;
+}
+
+/** The conductor's rule (`hostExecutes`) on the statically visible runtime settings. */
+function protectsHost(
   project: ConfigSourceInspection,
   machine: ConfigSourceInspection | undefined,
+  kinds: RuntimeKinds,
 ): boolean {
-  const machineRuntime =
-    staticStrings(machine, /^runtime\.catalog\[\d+\]\.use$/).length > 0 ||
-    staticStrings(machine, /^addons\[\d+\](\.use)?$/).some((p) =>
-      String(p.value).includes('addon-runtime-'),
-    );
-  if (!machineRuntime) return false;
-  if (!project.properties.has('runtime.enabled')) return true;
-  return staticStrings(project, /^runtime\.enabled\[\d+\]$/).some(
-    (p) => p.value !== 'system',
+  const kind = (use: unknown) => kinds[String(use)];
+  const presets = staticStrings(machine, /^addons\[\d+\](\.use)?$/)
+    .filter((p) => String(p.value).includes('addon-runtime-'))
+    .map((p) => ({ alias: kind(p.value)?.id, use: p.value }));
+  const catalog = staticStrings(machine, /^runtime\.catalog\[\d+\]\.use$/).map(
+    (p) => ({
+      alias: machine?.properties.get(p.key.replace(/\.use$/, '.alias'))?.value,
+      use: p.value,
+    }),
   );
+  const enabled = project.properties.has('runtime.enabled')
+    ? new Set(
+        staticStrings(project, /^runtime\.enabled\[\d+\]$/).map((p) =>
+          String(p.value),
+        ),
+      )
+    : undefined;
+  // An alias offline cannot tell stays in, so the check never under-protects.
+  const on = (alias: unknown) =>
+    !enabled || alias === undefined || enabled.has(String(alias));
+  const runtimes = [
+    ...(on('system')
+      ? [{ isolates: false, environment: 'host' as const }]
+      : []),
+    ...[...presets, ...catalog]
+      .filter((r) => on(r.alias))
+      .map((r) => ({
+        isolates: true,
+        environment: kind(r.use)?.environment ?? 'host',
+      })),
+  ];
+  const placement = Object.fromEntries(
+    staticStrings(machine, /^runtime\.placement\./).map((p) => [
+      p.key,
+      String(p.value),
+    ]),
+  );
+  return hostExecutes(runtimes, placement);
 }
 
 /** Statically visible faults the conductor would refuse at start or dispatch. */
@@ -53,6 +115,7 @@ export function protectedPathProblems(
   project: ConfigSourceInspection,
   machine: ConfigSourceInspection | undefined,
   projectRoot: string,
+  runtimeKinds: RuntimeKinds = {},
 ): ProtectedPathProblem[] {
   const problems: ProtectedPathProblem[] = [];
   const readOnly = staticStrings(project, /^runtime\.read_only\[\d+\]$/);
@@ -75,7 +138,8 @@ export function protectedPathProblems(
           p.key.startsWith('runtime.enabled')) &&
         !p.staticallyDetermined,
     );
-  if (runtimeComputed || !isolating(project, machine)) return problems;
+  if (runtimeComputed || !protectsHost(project, machine, runtimeKinds))
+    return problems;
   const commands = new Map<string, ConfigSourceProperty>();
   for (const property of staticStrings(
     project,
