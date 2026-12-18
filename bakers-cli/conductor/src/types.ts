@@ -176,8 +176,8 @@ export interface ConductorFileConfig extends ConductorSettings {
   runtime?: RuntimePlugin;
   /** The project's `runtime.read_only`: paths an isolated run sees read-only. */
   readOnly?: string[];
-  /** `false`: no command can run on the host (a VM-only project), so no path is protected. Absent means protected. */
-  protect?: boolean;
+  /** The machine places a command on the host (`runtime.placement`): every isolated run stays protected. */
+  hostPlacement?: boolean;
   /** The project's agent plugin marketplaces; empty when it declares none. */
   marketplaces: MarketplaceDeclaration[];
   /**

@@ -2362,10 +2362,18 @@ describe('slot catalogs for runtime, executor and workspace', () => {
     };
     const hooks = `hooks: { after_create: 'ddev start', provision_exec: { drush: 'ddev drush' } },`;
 
-    it('loads host commands outside a protected path and turns protection off', async () => {
+    it('loads host commands outside a protected path', async () => {
       writeMachine('');
       const cfg = await vmOnly(hooks);
-      expect(cfg.protect).toBe(false);
+      expect(cfg.hostPlacement).toBe(false);
+    });
+
+    it('loads a wrapped command the machine places on the host and marks the placement', async () => {
+      writeMachine(`runtime: { placement: { after_create: 'host' } },`);
+      const cfg = await vmOnly(
+        `hooks: { after_create: 'bash .bakers/init.sh' },`,
+      );
+      expect(cfg.hostPlacement).toBe(true);
     });
 
     it('still requires a protected entry point for a command the machine places on the host', async () => {
@@ -2387,12 +2395,11 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       );
     });
 
-    it('protects a project with a host-executing isolating runtime', async () => {
+    it('refuses a host command outside a protected path when a host runtime is enabled too', async () => {
       writeMachine('');
-      const cfg = await load(
-        `hooks: { after_create: 'bash .bakers/init.sh' },`,
-      );
-      expect(cfg.protect).toBe(true);
+      await expect(
+        load(`hooks: { after_create: 'ddev start' },`),
+      ).rejects.toThrow(/hooks\.after_create.*protected path/);
     });
   });
 

@@ -483,16 +483,29 @@ describe('runtime slot — launch wrapping', () => {
     ]);
   });
 
-  it('protects nothing in a run of a VM-only project', async () => {
+  it('protects nothing in a run whose runtime runs commands in its environment', async () => {
     const rec: Recorded = { wraps: [], cleanups: [] };
-    const s = setup(recordingRuntime([], rec));
+    const s = setup({ ...recordingRuntime([], rec), environment: 'run' });
     s.config.readOnly = ['.ddev'];
-    s.config.protect = false;
     await s.run();
     expect(loadRunClone(worktree)?.unprotected).toBe(true);
     expect(rec.wraps[0]?.readPaths ?? []).toEqual([]);
     expect(s.seen.prompt).toContain('fresh clone of the ticket branch');
     expect(s.seen.prompt).not.toContain('Read-only here');
+  });
+
+  it('protects such a run when the machine places a command on the host', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup({ ...recordingRuntime([], rec), environment: 'run' });
+    s.config.readOnly = ['.ddev'];
+    s.config.hostPlacement = true;
+    await s.run();
+    expect(loadRunClone(worktree)?.unprotected).toBeUndefined();
+    expect(rec.wraps[0]?.readPaths).toEqual([
+      join(worktree, '.bakers'),
+      join(worktree, '.ddev'),
+    ]);
+    expect(s.seen.prompt).toContain('Read-only here: .bakers, .ddev.');
   });
 
   it.each([

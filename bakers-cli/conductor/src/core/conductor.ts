@@ -562,6 +562,18 @@ export class Conductor {
   }
 
   /**
+   * Whether the run gets protected paths: it isolates, and its runtime runs
+   * commands on the host, or the machine places a command there.
+   */
+  private protectsRun(runUuid: string): boolean {
+    const plugin = this.runtimePlugin(runUuid);
+    return (
+      plugin.isolates &&
+      (plugin.environment !== 'run' || this.config.hostPlacement === true)
+    );
+  }
+
+  /**
    * The run's runtime traits. A run this process did not dispatch (before a
    * restart) is read from its worktree's run clone.
    */
@@ -2037,7 +2049,7 @@ export class Conductor {
       saveRunClone({
         ...ws.clone,
         protectedPaths: this.config.readOnly ?? [],
-        ...(this.config.protect === false ? { unprotected: true } : {}),
+        ...(this.protectsRun(run.runUuid) ? {} : { unprotected: true }),
         runtime: runtime.alias,
       });
     if (ws.clone?.stash || ws.clone?.setAside)
@@ -2212,7 +2224,7 @@ export class Conductor {
         '\n\nRuntime context: fresh clone of the ticket branch. ' +
         'Commit before you end; untracked files stay, other uncommitted changes come back as a stash. ' +
         'forge_push transfers and pushes your commits; forge_fetch refreshes origin refs. ' +
-        (this.config.protect === false
+        (!this.protectsRun(run.runUuid)
           ? ''
           : `Read-only here: ${['.bakers', ...(this.config.readOnly ?? [])].filter((path, index, all) => all.indexOf(path) === index).join(', ')}. `) +
         'forge_update_branch merges the target into your branch; follow its sync: in_place, run the returned git merge --ff-only; restart, cancel with bakers_run_cancel; conflict, resolve it in the run if the answer says so, else stop and report it.';
@@ -2340,10 +2352,9 @@ export class Conductor {
       throw new Error(
         'the runtime isolates runs, but the workspace provides no run clone',
       );
-    const protectedPaths =
-      isolates && this.config.protect !== false
-        ? protectedProjectPaths(ws.path, this.config.readOnly ?? [])
-        : [];
+    const protectedPaths = this.protectsRun(run.runUuid)
+      ? protectedProjectPaths(ws.path, this.config.readOnly ?? [])
+      : [];
     const command = chosen.agent.launchCommand(
       prompt,
       identity,

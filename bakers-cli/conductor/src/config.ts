@@ -854,9 +854,8 @@ async function loadEngineConfig(
   });
   const defaultRuntime = runtimes.entries[runtimes.default] as RuntimePlugin;
   const placement = machineCtx.runtime?.placement ?? {};
-  // A VM-only project runs no command on the host, so nothing needs protecting.
-  const protect = hostExecutes(Object.values(runtimes.entries), placement);
-  if (protect) {
+  // Only a command that can run on the host needs a protected entry point.
+  if (hostExecutes(Object.values(runtimes.entries), placement)) {
     try {
       assertProtectedEntryPoints(config.hooks, readOnly ?? []);
     } catch (error) {
@@ -1264,7 +1263,7 @@ async function loadEngineConfig(
     // The host may be a copy carrying the machine's prompt, so compare the alias.
     ...(runtimes.default !== 'system' ? { runtime: defaultRuntime } : {}),
     ...(readOnly ? { readOnly } : {}),
-    protect,
+    hostPlacement: Object.values(placement).includes('host'),
     marketplaces,
     hookListeners,
     ...(inboxAddons.length > 0 ? { inboxAddons } : {}),
