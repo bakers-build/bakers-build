@@ -232,9 +232,19 @@ export async function bringUp(
         message: err instanceof Error ? err.message : String(err),
       };
     }
-    const hostname = ctx.transport.zone
-      ? publicHostname(ctx.ticket, rule.key, ctx.transport.zone)
-      : undefined;
+    let hostname: string | undefined;
+    try {
+      hostname = ctx.transport.hostname
+        ? await ctx.transport.hostname(ctx.ticket, rule.key)
+        : ctx.transport.zone
+          ? publicHostname(ctx.ticket, rule.key, ctx.transport.zone)
+          : undefined;
+    } catch (err) {
+      return {
+        ok: false,
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
     const existing = state.records.find(
       (r) => r.worktree === ctx.worktree && r.key === rule.key,
     );

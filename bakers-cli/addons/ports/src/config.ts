@@ -14,6 +14,7 @@ import {
   resolveModuleEslintStyle,
 } from '@bakers-build/core';
 import type { Claimer } from './claims.js';
+import { managedRunner } from './managed.js';
 import { duplicateServiceKey } from './service-config.js';
 import {
   assertPortsTransport,
@@ -130,7 +131,7 @@ export async function readPortsSettings(worktree: string): Promise<unknown> {
 
 /** `home`, the running `bakers` host install, then `process.cwd()` — see
  *  `loadPortsTransport`. */
-function loadBases(home: string): string[] {
+export function loadBases(home: string): string[] {
   return [
     pathToFileURL(`${home}/`).href,
     ...hostInstallBases(),
@@ -188,6 +189,9 @@ export async function loadPortsTransport(
   home: string,
 ): Promise<PortsTransport> {
   const ports = settings as PortsMachineConfig | undefined;
+  const running = managedRunner();
+  if (running && (ports as { transport?: unknown } | undefined)?.transport === undefined)
+    return running.transport;
   if (
     !ports ||
     typeof ports !== 'object' ||

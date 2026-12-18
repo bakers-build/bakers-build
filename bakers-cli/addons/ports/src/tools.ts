@@ -37,6 +37,7 @@ import {
   unclaimedLine,
 } from './index.js';
 import { type PlacedRun, placedClaimerDeps } from './placed.js';
+import { managedRunner } from './managed.js';
 import { findLinkTarget } from './resolve-link.js';
 import { serviceRules } from './service-config.js';
 import type { OpResult, ReapLiveness, ReapResult } from './tunnel-ops.js';
@@ -504,12 +505,17 @@ export function portsDeps(options: unknown): PortsToolDeps {
         claimers: await loadClaimers(options, homeBbDir()),
       }),
     readRecords: (worktree) =>
-      readMachineTunnelRecords(worktree, homeBbDir(), nodeTunnelOpsDeps),
+      readMachineTunnelRecords(worktree, stateHome(), nodeTunnelOpsDeps),
     bringUp: (rule, ctx) => bringUpTunnel(rule, ctx, nodeTunnelOpsDeps),
     takeDown: (worktree, key, ctx) =>
       takeDownTunnel(worktree, key, ctx, nodeTunnelOpsDeps),
     reap: (ctx, isLive) => reapTunnels(ctx, isLive, nodeTunnelOpsDeps),
     branch: currentBranch,
-    home: () => homeBbDir(),
+    home: stateHome,
   };
+}
+
+/** A managed runner keeps its tunnels apart from the machine's other runners. */
+function stateHome(): string {
+  return managedRunner()?.stateHome ?? homeBbDir();
 }
