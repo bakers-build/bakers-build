@@ -124,3 +124,15 @@ bb_addon.link_follow:
       bb_inbox_message:
         type: 'entity:bb_inbox_message'
         converter: bb_core.paramconverter.entity_uuid
+
+# The frps server plugin (Login, NewProxy, CloseProxy); the secret in the path
+# is shared with frps only. 404 without a preview domain or with a wrong secret.
+bb_addon.preview_plugin:
+  path: '/_preview/frps/{secret}'
+  methods: ['POST']
+  defaults:
+    _controller: '\Drupal\bb_addon\Controller\PreviewPluginController::handle'
+  requirements:
+    _access: 'TRUE'
+  options:
+    no_cache: 'TRUE'

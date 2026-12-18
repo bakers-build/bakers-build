@@ -212,6 +212,11 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
       ->setDescription(new TranslatableMarkup('Whether the machine daemon starts this runner after a boot or login.'))
       ->setDefaultValue(FALSE)
       ->setDisplayConfigurable('form', TRUE);
+    // SHA-256 of the preview server token (drush bb:preview-token); never shown.
+    $fields['preview_token'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Preview token hash'))
+      ->setSetting('max_length', 64)
+      ->setInternal(TRUE);
     $fields['assignment_effective'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('Effective assignment'))
       ->setDescription(new TranslatableMarkup('The assignment setting in force and its source.'))

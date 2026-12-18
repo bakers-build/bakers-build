@@ -38,3 +38,10 @@ services:
     arguments: ['@database']
     tags:
       - { name: bb_core.workspace_transfer_step, priority: 50 }
+  Drupal\bb_addon\Preview\PreviewSettings: {}
+  Drupal\bb_addon\Preview\PreviewNames:
+    autowire: true
+  Drupal\bb_addon\Preview\PreviewRoutes:
+    autowire: true
+  Drupal\bb_addon\Preview\PreviewEntries:
+    autowire: true
