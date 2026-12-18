@@ -134,28 +134,21 @@ COMPOSE_PROFILES=previews
 
 ## Connect a runner
 
-Issue the runner's token on the server; it is shown once, and a new one replaces the old:
+Runners configure themselves: a runner whose [Ports](/addons/ports) entry names no transport gets
+the zone, the frps address and its own token from this server when it starts, and runs `frpc`
+itself ([frp tunnel](/addons/ports-frp#zero-configuration)). Runners reach frps at
+`frp.<PREVIEW_DOMAIN>:443` over `wss`; set `PREVIEW_FRP_ADDR`, `PREVIEW_FRP_PORT` and
+`PREVIEW_FRP_PROTOCOL` when they reach it elsewhere.
+
+A token is issued once per runner. Revoke it, or issue one by hand, on the server; deactivating the
+runner revokes it too:
 
 ```sh
-docker compose exec php drush bb:preview-token <runner ID>
 docker compose exec php drush bb:preview-token <runner ID> --revoke
+docker compose exec php drush bb:preview-token <runner ID>
 ```
 
-The name a ticket's link gets is printed by `drush bb:preview-host <ticket> <link key>`. Until
-runners configure themselves, an `frpc.toml` on the runner's machine looks like this:
-
-```toml
-serverAddr = "frp.previews.example.org"
-serverPort = 443
-transport.protocol = "wss"
-metadatas.token = "<the runner's preview token>"
-
-[[proxies]]
-name = "web"
-type = "http"
-localPort = 3000
-subdomain = "<the name from bb:preview-host, without the domain>"
-```
+The name a ticket's link gets is printed by `drush bb:preview-host <ticket> <link key>`.
 
 ## Your responsibilities
 
