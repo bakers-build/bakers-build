@@ -2344,10 +2344,10 @@ export class Conductor {
       throw new Error(
         'the runtime isolates runs, but the workspace provides no run clone',
       );
-    const protectedPaths = protectedProjectPaths(
-      ws.path,
-      this.lockedOf(run.runUuid),
-    );
+    const locked = this.lockedOf(run.runUuid);
+    // Nothing locked (a host run, or a runtime without a list): no worktree to check.
+    const protectedPaths =
+      locked.length > 0 ? protectedProjectPaths(ws.path, locked) : [];
     const command = chosen.agent.launchCommand(
       prompt,
       identity,
