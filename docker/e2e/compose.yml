@@ -42,6 +42,10 @@ services:
       # small route limit keeps the limit scenario short.
       PREVIEW_APP_URL: http://nginx
       PREVIEW_ROUTE_LIMIT: "2"
+      # Runners in the stack reach frps through nginx without TLS.
+      PREVIEW_FRP_ADDR: nginx
+      PREVIEW_FRP_PORT: "8082"
+      PREVIEW_FRP_PROTOCOL: websocket
 
   mailpit:
     image: axllent/mailpit:v1.27.0

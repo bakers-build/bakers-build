@@ -131,6 +131,10 @@ if (getenv('PREVIEW_DOMAIN')) {
     'app_url' => getenv('PREVIEW_APP_URL') ?: 'https://' . getenv('DOMAIN'),
     'route_limit' => (int) (getenv('PREVIEW_ROUTE_LIMIT') ?: 20),
     'bandwidth' => getenv('PREVIEW_BANDWIDTH') ?: '2MB',
+    // Where runners reach frps; default frp.PREVIEW_DOMAIN:443 over wss.
+    'frp_addr' => getenv('PREVIEW_FRP_ADDR') ?: NULL,
+    'frp_port' => getenv('PREVIEW_FRP_PORT') ? (int) getenv('PREVIEW_FRP_PORT') : NULL,
+    'frp_protocol' => getenv('PREVIEW_FRP_PROTOCOL') ?: NULL,
   ];
   // Without DOMAIN every host is trusted already; adding patterns would narrow that.
   if (isset($settings['trusted_host_patterns'])) {

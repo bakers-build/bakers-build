@@ -49,6 +49,32 @@ final class PreviewSettings {
   }
 
   /**
+   * Where runners reach frps; default `frp.<domain>`.
+   */
+  public function frpAddr(): ?string {
+    $addr = $this->value('frp_addr');
+    if (is_string($addr) && $addr !== '') {
+      return $addr;
+    }
+    $domain = $this->domain();
+    return $domain === NULL ? NULL : "frp.$domain";
+  }
+
+  /**
+   * The port of that address; default 443.
+   */
+  public function frpPort(): int {
+    return (int) ($this->value('frp_port') ?? 443);
+  }
+
+  /**
+   * The frpc transport protocol: `wss` behind TLS, `websocket` without.
+   */
+  public function frpProtocol(): string {
+    return (string) ($this->value('frp_protocol') ?? 'wss');
+  }
+
+  /**
    * Whether the host, without port, is one label under the preview zone.
    */
   public function isPreviewHost(string $host): bool {

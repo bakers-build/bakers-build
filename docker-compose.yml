@@ -67,6 +67,9 @@ services:
       PREVIEW_APP_URL: ${PREVIEW_APP_URL:-}
       PREVIEW_ROUTE_LIMIT: ${PREVIEW_ROUTE_LIMIT:-}
       PREVIEW_BANDWIDTH: ${PREVIEW_BANDWIDTH:-}
+      PREVIEW_FRP_ADDR: ${PREVIEW_FRP_ADDR:-}
+      PREVIEW_FRP_PORT: ${PREVIEW_FRP_PORT:-}
+      PREVIEW_FRP_PROTOCOL: ${PREVIEW_FRP_PROTOCOL:-}
     volumes:
       - public_files:/var/www/html/web/sites/default/files
       - private_files:/var/www/html/private-files
@@ -163,6 +166,9 @@ services:
       PREVIEW_APP_URL: ${PREVIEW_APP_URL:-}
       PREVIEW_ROUTE_LIMIT: ${PREVIEW_ROUTE_LIMIT:-}
       PREVIEW_BANDWIDTH: ${PREVIEW_BANDWIDTH:-}
+      PREVIEW_FRP_ADDR: ${PREVIEW_FRP_ADDR:-}
+      PREVIEW_FRP_PORT: ${PREVIEW_FRP_PORT:-}
+      PREVIEW_FRP_PROTOCOL: ${PREVIEW_FRP_PROTOCOL:-}
       # Outbound SMTP: settings.container.php reads these at runtime (getenv). The
       # values are per-stack Komodo variables declared in komodo/bakers.toml; the
       # stack .env carries them, but Drupal only sees them if the runtime
@@ -236,6 +242,9 @@ services:
       PREVIEW_APP_URL: ${PREVIEW_APP_URL:-}
       PREVIEW_ROUTE_LIMIT: ${PREVIEW_ROUTE_LIMIT:-}
       PREVIEW_BANDWIDTH: ${PREVIEW_BANDWIDTH:-}
+      PREVIEW_FRP_ADDR: ${PREVIEW_FRP_ADDR:-}
+      PREVIEW_FRP_PORT: ${PREVIEW_FRP_PORT:-}
+      PREVIEW_FRP_PROTOCOL: ${PREVIEW_FRP_PROTOCOL:-}
       # Cron sends scheduled mail too, so it needs the same SMTP passthrough.
       MAIL_SMTP_DSN: ${MAIL_SMTP_DSN:-}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
