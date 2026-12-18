@@ -862,6 +862,26 @@ describe('reconcileFrp preview protection', () => {
     expect(written[0].responseHeaders).toEqual(NOINDEX);
   });
 
+  it('behind a preview server gate writes no credentials on any route, still noindex, and drops stored ones', async () => {
+    const { deps, writes } = fakeWorld({ statusSequence: running });
+    const result = await reconcileFrp(
+      [
+        record({ access: { user: 'preview', password: 'old' } }),
+        record({ key: 'docs', hostname: 'bb-99-docs.preview.example' }),
+      ],
+      baseCfg({ gate: true }),
+      deps,
+      noopCheckpoint,
+    );
+    expect(result.records.map((r) => r.access)).toEqual([undefined, undefined]);
+    const written = JSON.parse(writes[0]!.data).proxies;
+    for (const proxy of written) {
+      expect(proxy.httpUser).toBeUndefined();
+      expect(proxy.httpPassword).toBeUndefined();
+      expect(proxy.responseHeaders).toEqual(NOINDEX);
+    }
+  });
+
   it('rewrites a routes.json from before protection instead of refusing it as foreign', async () => {
     const oldProxies = [
       {
@@ -1023,6 +1043,24 @@ describe('validateSettings', () => {
   ])('rejects public given as %j', (value) => {
     expect(() => validateSettings({ ...valid, public: value })).toThrow(
       /public/,
+    );
+  });
+
+  it('reads the preview server gate, off by default', () => {
+    expect(validateSettings(valid).gate).toBe(false);
+    expect(validateSettings({ ...valid, gate: true }).gate).toBe(true);
+  });
+
+  it('rejects a gate that is not a boolean', () => {
+    expect(() => validateSettings({ ...valid, gate: 'yes' })).toThrow(/gate/);
+  });
+
+  it('rejects public keys behind the gate, which covers every host', () => {
+    expect(() =>
+      validateSettings({ ...valid, gate: true, public: ['docs'] }),
+    ).toThrow(/gate.*public|public.*gate/);
+    expect(validateSettings({ ...valid, gate: true, public: [] }).gate).toBe(
+      true,
     );
   });
 });

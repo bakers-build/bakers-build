@@ -28,7 +28,7 @@ Hooks get the 30-minute limit of `provision_up`. Under `runtime-sbx` the shell p
 
 Switching runtimes stays a one-line `runtime.default` change: project config, `WORKFLOW.md` and skills stay the same. The runtime declares where the project environment runs (`environment`); addon tools such as the [DDEV addon](/addons/ddev#agent-tools)'s follow it, so a run under `runtime-sbx` gets the free `ddev` tool and a run with DDEV on the host gets `ddev_status`, `ddev_start` and the fixed `provision_exec` keys. Under a runtime with `envCommand` a command tool never falls back to the host. Before the first dispatch creates the ticket's environment the call fails; after a runner restart the runner places it by the runtime that dispatched the worktree, and fails the call when that runtime is gone or holds no environment for it.
 
-Only the [machine config](/configuration/machine) may move a command tool back to the host, by key: `runtime: { placement: { 'provision_exec.deploy': 'host' } }`. A key is a hook name, `provision_up`, `provision_exec.<key>`, `link.<key>`, an addon command tool's name (not one offered only in the run, such as `ddev`) or a code tool's placement key (`ports` for the ports claimers' discovery); the value is always `host`. An unknown key stops the runner at start, and so does `runtime.placement` in a project config: a project cannot weaken isolation.
+No config moves a command tool back to the host: the machine's former `runtime.placement` is removed, and a leftover key logs a warning and has no effect. `provision_exec` is offered only where commands run on the host (a host runtime or `system`); under `runtime-sbx` use the environment's own tools.
 
 ## Caution
 

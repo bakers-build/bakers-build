@@ -9,6 +9,7 @@ import {
   killRunProcesses,
   layeredEnv,
   loadRunClone,
+  lockedPaths,
   type MachineContext,
   pickSecrets,
   protectedProjectPaths,
@@ -559,6 +560,15 @@ export class Conductor {
     const alias =
       (runUuid && this.runRuntimes.get(runUuid)) || this.runtimes.default;
     return this.runtimes.entries[alias] ?? hostRuntime;
+  }
+
+  /** The worktree-relative paths the run mounts read-only: its own runtime's `locked`, `.bakers` first on a host runtime. */
+  private lockedOf(runUuid: string): string[] {
+    const alias = this.runRuntimes.get(runUuid) || this.runtimes.default;
+    return lockedPaths(
+      this.runtimePlugin(runUuid),
+      this.config.locked?.[alias] ?? [],
+    );
   }
 
   /**
@@ -2032,13 +2042,8 @@ export class Conductor {
       }),
     );
     at.worktree = ws.path;
-    // The transfer checks the project's list; the record is the host's alone.
-    if (ws.clone)
-      saveRunClone({
-        ...ws.clone,
-        protectedPaths: this.config.readOnly ?? [],
-        runtime: runtime.alias,
-      });
+    // The record is the host's alone.
+    if (ws.clone) saveRunClone({ ...ws.clone, runtime: runtime.alias });
     if (ws.clone?.stash || ws.clone?.setAside)
       this.logger.warn(
         {
@@ -2211,8 +2216,10 @@ export class Conductor {
         '\n\nRuntime context: fresh clone of the ticket branch. ' +
         'Commit before you end; untracked files stay, other uncommitted changes come back as a stash. ' +
         'forge_push transfers and pushes your commits; forge_fetch refreshes origin refs. ' +
-        `Read-only here: ${['.bakers', ...(this.config.readOnly ?? [])].filter((path, index, all) => all.indexOf(path) === index).join(', ')}. ` +
-        'forge_update_branch merges the target into your branch; follow its sync: in_place, run the returned git merge --ff-only; restart, cancel with bakers_run_cancel; conflict, resolve it in the run if the answer says so, else stop and report it.';
+        (this.lockedOf(run.runUuid).length === 0
+          ? ''
+          : `Read-only here: ${this.lockedOf(run.runUuid).join(', ')}. `) +
+        'forge_update_branch merges the target into your branch; follow its sync: in_place, run the returned git merge --ff-only; conflict, resolve it in the run; if Git cannot write a read-only path, stop and report it.';
       const stashed = ws.clone.stash?.paths.length;
       if (stashed)
         prompt += `\nstash@{0} holds the previous run's uncommitted changes (${stashed} file${stashed === 1 ? '' : 's'}): review with git stash show -p, then apply or drop it.`;
@@ -2337,9 +2344,10 @@ export class Conductor {
       throw new Error(
         'the runtime isolates runs, but the workspace provides no run clone',
       );
-    const protectedPaths = isolates
-      ? protectedProjectPaths(ws.path, this.config.readOnly ?? [])
-      : [];
+    const locked = this.lockedOf(run.runUuid);
+    // Nothing locked (a host run, or a runtime without a list): no worktree to check.
+    const protectedPaths =
+      locked.length > 0 ? protectedProjectPaths(ws.path, locked) : [];
     const command = chosen.agent.launchCommand(
       prompt,
       identity,

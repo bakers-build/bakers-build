@@ -37,13 +37,10 @@ export interface RunClone {
   expected: string;
   target?: string;
   shared: boolean;
-  protectedPaths?: string[];
   /** The runtime alias that dispatched the run; a restarted runner places its commands by it. */
   runtime?: string;
   /** `false`: the run's files live in its sandbox, and the host copy in {@link workspace} is stale. */
   hostWorkspace?: boolean;
-  /** Set when forge_update_branch changed protected paths the run cannot see: push refuses until a fresh clone. */
-  restartPending?: string;
   /** The previous run's uncommitted changes to tracked files, stored as `stash@{0}` on its tip. */
   stash?: { paths: string[]; patch?: string };
   /** The previous run's uncommitted work copied aside: all of it when its tip could not be transferred, else its untracked files the new tip tracks. */

@@ -7,6 +7,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as core from '../../src/index.js';
 
@@ -828,7 +829,14 @@ describe('offline configuration inventory', () => {
       "export default {schema_version:1,machine_id:'0b6f3c1e-9a2d-4e57-8c41-2f7d9e5a1b30',label:'fixture',runtime:{catalog:[{alias:'sandbox',use:'@bakers-build/addon-runtime-bwrap'}]}};";
     const hostOnly =
       "export default {schema_version:1,machine_id:'0b6f3c1e-9a2d-4e57-8c41-2f7d9e5a1b30',label:'fixture'};";
-    const check = (machine: string, projectConfig: string) => {
+    const check = (
+      machine: string,
+      projectConfig: string,
+      runtimeKinds?: Record<
+        string,
+        { id: string; environment: 'run' | 'host' }
+      >,
+    ) => {
       put(join(home, '.bakers/machine.config.js'), machine);
       const path = put(
         join(project, '.bakers/project.config.js'),
@@ -838,14 +846,17 @@ describe('offline configuration inventory', () => {
         scope: 'project',
         home,
         cwd: project,
+        ...(runtimeKinds ? { runtimeKinds } : {}),
       });
       const findings = report.findings.filter(
         (f) =>
           f.code === 'invalid_value' &&
-          (f.key?.startsWith('hooks.') ||
-            f.key?.startsWith('runtime.read_only')),
+          (f.key?.startsWith('hooks.') || f.key?.startsWith('runtime.')),
       );
-      return { path, findings };
+      const warnings = report.findings.filter(
+        (f) => f.code === 'dead_key' && f.key?.startsWith('hooks.'),
+      );
+      return { path, findings, warnings };
     };
 
     it('reports a bare host binary as a hook entry point under an isolating runtime', () => {
@@ -922,6 +933,169 @@ describe('offline configuration inventory', () => {
     ])('reports no entry point when the runtime settings are computed: %s', (config) => {
       mkdirSync(join(project, '.ddev'));
       expect(check(isolating, config).findings).toEqual([]);
+    });
+
+    describe('a runtime that runs commands in its own environment', () => {
+      const SBX = '@bakers-build/addon-runtime-sbx';
+      const DOCKER = '@bakers-build/addon-runtime-docker';
+      const kinds = {
+        [SBX]: { id: 'sbx', environment: 'run' as const },
+        [DOCKER]: { id: 'docker', environment: 'host' as const },
+      };
+      const machine = (catalog: string, runtime = '') =>
+        `export default {schema_version:1,machine_id:'0b6f3c1e-9a2d-4e57-8c41-2f7d9e5a1b30',label:'fixture',runtime:{catalog:[${catalog}]${runtime}}};`;
+      const vm = `{alias:'vm',use:'${SBX}'}`;
+      const box = `{alias:'box',use:'${DOCKER}'}`;
+      const hooks = "hooks:{after_create:'ddev start'}";
+
+      it('reports nothing when every enabled runtime runs commands in its environment', () => {
+        const { findings } = check(
+          machine(vm),
+          `{runtime:{enabled:['vm']},${hooks}}`,
+          kinds,
+        );
+        expect(findings).toEqual([]);
+      });
+
+      it.each([
+        ['system stays enabled', machine(vm), undefined],
+        [
+          'a leftover placement moves the command to the host',
+          machine(vm, ",placement:{after_create:'host'}"),
+          "['vm']",
+        ],
+      ])('reports nothing when %s', (_name, machineConfig, enabled) => {
+        const runtime = enabled ? `runtime:{enabled:${enabled}},` : '';
+        const { findings } = check(
+          machineConfig,
+          `{${runtime}${hooks}}`,
+          kinds,
+        );
+        expect(findings).toEqual([]);
+      });
+
+      it('reports the entry point when a host runtime is enabled too', () => {
+        const { findings } = check(
+          machine(`${vm},${box}`),
+          `{runtime:{enabled:['vm','box']},${hooks}}`,
+          kinds,
+        );
+        expect(findings.map((f) => f.key)).toEqual(['hooks.after_create']);
+      });
+
+      it('reports the entry point of a host runtime the project adds itself', () => {
+        const { findings } = check(
+          hostOnly,
+          `{addons:['${DOCKER}'],${hooks}}`,
+          kinds,
+        );
+        expect(findings.map((f) => f.key)).toEqual(['hooks.after_create']);
+      });
+
+      it("accepts an entry point in a host runtime's locked path, not in another runtime's", () => {
+        mkdirSync(join(project, '.ddev'));
+        const command = "hooks:{after_create:'bash .ddev/x.sh'}";
+        expect(
+          check(
+            machine(`${vm},${box}`),
+            `{runtime:{box:{locked:['.ddev']}},${command}}`,
+            kinds,
+          ).findings,
+        ).toEqual([]);
+        expect(
+          check(
+            machine(`${vm},${box}`),
+            `{runtime:{vm:{locked:['.ddev']}},${command}}`,
+            kinds,
+          ).findings.map((f) => f.key),
+        ).toEqual(['hooks.after_create']);
+      });
+
+      it('accepts an entry point only in a path every host runtime locks', () => {
+        mkdirSync(join(project, '.ddev'));
+        const bwrap = "{alias:'cage',use:'@bakers-build/addon-runtime-bwrap'}";
+        const command = "hooks:{after_create:'bash .ddev/x.sh'}";
+        expect(
+          check(
+            machine(`${box},${bwrap}`),
+            `{runtime:{box:{locked:['.ddev']}},${command}}`,
+            kinds,
+          ).findings.map((f) => f.key),
+        ).toEqual(['hooks.after_create']);
+        expect(
+          check(
+            machine(`${box},${bwrap}`),
+            `{runtime:{box:{locked:['.ddev']},cage:{locked:['.ddev']}},${command}}`,
+            kinds,
+          ).findings,
+        ).toEqual([]);
+      });
+
+      it('reports read_only together with a locked list, as the loader refuses it', () => {
+        mkdirSync(join(project, '.ddev'));
+        const { findings } = check(
+          machine(`${vm},${box}`),
+          "{runtime:{read_only:['.ddev'],box:{locked:['.ddev']}}}",
+          kinds,
+        );
+        expect(findings.map((f) => f.key)).toEqual(['runtime.read_only']);
+      });
+
+      it('reports a locked path that does not exist', () => {
+        const { findings } = check(
+          machine(`${vm},${box}`),
+          "{runtime:{box:{locked:['.missing']}}}",
+          kinds,
+        );
+        expect(findings).toEqual([
+          expect.objectContaining({
+            key: 'runtime.box.locked[0]',
+            observed: '.missing',
+          }),
+        ]);
+      });
+
+      it('warns about provision_exec when no enabled runtime runs commands on the host', () => {
+        const exec = "hooks:{provision_exec:{drush:'ddev drush'}}";
+        expect(
+          check(machine(vm), `{runtime:{enabled:['vm']},${exec}}`, kinds)
+            .warnings,
+        ).toEqual([
+          expect.objectContaining({
+            key: 'hooks.provision_exec',
+            severity: 'warning',
+          }),
+        ]);
+        expect(
+          check(
+            machine(vm),
+            `{runtime:{enabled:['vm','system']},${exec}}`,
+            kinds,
+          ).warnings,
+        ).toEqual([]);
+      });
+
+      it('counts a runtime of unknown kind as running commands on the host', () => {
+        const { findings } = check(
+          machine(vm),
+          `{runtime:{enabled:['vm']},${hooks}}`,
+        );
+        expect(findings.map((f) => f.key)).toEqual(['hooks.after_create']);
+      });
+
+      it('reads the kind from the runtime preset; an unresolvable one stays unknown', async () => {
+        const dir = mkdtempSync(join(tmpdir(), 'bakers-runtime-kinds-'));
+        put(
+          join(dir, 'rt.js'),
+          "export const runtimes = (acc) => [...acc, { kind: 'runtime', id: 'vm', isolates: true, environment: 'run', requiredModules: [] }];",
+        );
+        expect(
+          await core.readRuntimeKinds(
+            ['./rt.js', '@bakers-build/addon-runtime-nope'],
+            [pathToFileURL(`${dir}/`).href],
+          ),
+        ).toEqual({ './rt.js': { id: 'vm', environment: 'run' } });
+      });
     });
 
     it('skips computed hook commands and read_only paths', () => {

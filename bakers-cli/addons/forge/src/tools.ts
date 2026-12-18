@@ -8,10 +8,8 @@ import type {
   ToolResult,
 } from '@bakers-build/conductor/contract';
 import {
-  changedProtectedPaths,
   homeBbDir,
   loadRunClone,
-  protectedAmong,
   type RunClone,
   refreshRunTarget,
   runCloneTip,
@@ -203,16 +201,11 @@ function ownedBranch(req: ToolRequest, run: Run): string {
   return branch;
 }
 
-const restartRefusal = (sha: string) =>
-  `forge: the branch was updated to ${sha} with protected changes this run cannot see; stop and cancel this run with bakers_run_cancel on its ticket, the next run starts there`;
-
 /**
  * Bring the run's commits into the parent. A run behind its branch (an update
- * it has not synced) or awaiting a restart is refused: it would act on stale files.
+ * it has not synced) is refused: it would act on stale files.
  */
 function transferRun(clone: RunClone): RunClone {
-  if (clone.restartPending)
-    throw new Error(restartRefusal(clone.restartPending));
   const tip = runCloneTip(clone);
   const expected = transferIsolatedCommit(clone, tip);
   if (expected !== tip)
@@ -337,8 +330,6 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         throw new Error(
           'forge_update_branch serves isolated run clones; in this checkout run forge_fetch, then merge origin/<target> locally',
         );
-      if (loaded.restartPending)
-        throw new Error(restartRefusal(loaded.restartPending));
       const target = await currentBase(req, run.branchName, run);
       const b = await backend();
       const auth = await b.gitAuth();
@@ -365,36 +356,18 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         ...(clone.hostWorkspace === false
           ? {}
           : { workspace: { path: clone.workspace, clean: tip } }),
-        conflictAdvice: (paths) => {
-          const locked = protectedAmong(clone, paths);
-          return locked.length > 0
-            ? `The run cannot resolve the protected ${locked.join(', ')}: stop and report it to the developers. A developer with write access merges origin/${target} into '${run.branchName}' outside the run, resolves the conflicts and pushes; the next run starts there`
-            : `The run can resolve this: run git merge origin/${target}, resolve only these paths, leave protected paths as merged, commit, validate and forge_push. If Git cannot write a read-only path, stop and report it to the developers`;
-        },
+        conflictAdvice: () =>
+          `The run can resolve this: run git merge origin/${target}, resolve only these paths, commit, validate and forge_push. If Git cannot write a read-only path, stop and report it to the developers`,
       }).catch((err: unknown) => {
         if (!fork || !/pushed elsewhere/.test(errorText(err))) throw err;
         throw new Error(`${errorText(err)}. ${adoptHint(run, fork)}`);
       });
-      const protectedPaths =
-        u.resulting === tip
-          ? []
-          : changedProtectedPaths(clone, tip, u.resulting);
-      const sync =
-        u.resulting === tip
-          ? 'none'
-          : protectedPaths.length > 0
-            ? 'restart'
-            : 'in_place';
+      const sync = u.resulting === tip ? 'none' : 'in_place';
       if (sync === 'in_place') refreshRunTarget(clone, [target], [u.resulting]);
-      saveRunClone({
-        ...clone,
-        expected: u.resulting,
-        ...(sync === 'restart' ? { restartPending: u.resulting } : {}),
-      });
+      saveRunClone({ ...clone, expected: u.resulting });
       const next = {
         none: `nothing to do: '${run.branchName}' already contains ${u.target}`,
-        in_place: `run git merge --ff-only ${u.resulting} before any further work, then validate and forge_push`,
-        restart: `protected paths changed (${protectedPaths.join(', ')}): do no further work or publication; cancel this run with bakers_run_cancel on its ticket, the next run starts at ${u.resulting}`,
+        in_place: `run git merge --ff-only ${u.resulting} before any further work, then validate and forge_push; if Git cannot write a read-only path, stop and report it to the developers`,
       }[sync];
       return json({
         branch: run.branchName,
