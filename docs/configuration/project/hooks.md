@@ -18,7 +18,7 @@ hooks: {
 },
 ```
 
-These scripts are examples you must supply under `.bakers/scripts/`, including host-side helpers. Under an isolating runtime, every hook and provision command must begin with a script in a protected path, or the config fails to load; see [protect host-executed files](/provision/add-lifecycle-hooks#protect-host-executed-files). Commands run through `sh -c` in the ticket worktree, [where the runtime places them](/provision/tools-and-integrations#where-tools-run). Tools must be on that `PATH`. Keep long-running servers out of blocking hooks. On the host, hooks run worktree code outside the agent sandbox: review it before giving it credentials.
+These scripts are examples you must supply under `.bakers/scripts/`, including host-side helpers. In a project with a host runtime (Docker, Bubblewrap, microsandbox), every hook and provision command must begin with a script in a locked path, or the config fails to load; see [protect host-executed files](/provision/add-lifecycle-hooks#protect-host-executed-files). Commands run through `sh -c` in the ticket worktree, [where the runtime places them](/provision/tools-and-integrations#where-tools-run). Tools must be on that `PATH`. Keep long-running servers out of blocking hooks. On the host, hooks run worktree code outside the agent sandbox: review it before giving it credentials.
 
 A selected variant is a complete file, not an overlay. Local values apply only through explicit JavaScript imports. The herdr addon's former `with.hooks` option is rejected; move commands to the top level. Addon listeners run before the project command, awaited in addon discovery order (children first). Listener failures do not skip later listeners or the command.
 

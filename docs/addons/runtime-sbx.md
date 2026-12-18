@@ -49,7 +49,9 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
   does a sandbox without `node`, or with another workload, mounts or `kits`, naming `sbx rm <name>`.
 - **Runs:** the agent starts with `sbx exec` in a work tree on the sandbox's own disk, at the
   host's branch tip; uncommitted work does not carry over.
-- **Provisioning:** `provision_up` and `provision_exec` run inside the sandbox.
+- **Provisioning:** `provision_up` runs inside the sandbox; `provision_exec` is not offered, use the
+  environment's own tools such as `ddev`. Hooks need no `.bakers/` wrapper in an sbx-only project.
+- **Locked paths:** only `runtime.sbx.locked` (with your alias) is read-only in the run.
 - **Tunnels:** `bakers ports` shares DDEV via `sbx ports`; an older router (before
   `router_bind_all_interfaces`) needs `ddev poweroff`.
 - **Commits:** the Git directory is mounted from the host, so commits survive the sandbox;
@@ -69,6 +71,7 @@ until `sbx rm`. `max_parallel` ≈ usable RAM / 8 GiB. [Details](/addons/runtime
 ## Limits
 
 - A first `ddev start` takes about 6 minutes.
-- After a runner restart, provisioning runs on the host until the ticket's next run.
+- After a runner restart, provisioning is refused until the ticket's next run; it never falls back
+  to the host.
 
 Unverified: the `codex` workload on sbx 0.51, `-t`, and macOS.

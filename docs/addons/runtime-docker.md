@@ -33,7 +33,7 @@ Container `bb-run-<run uuid>`, under your uid, mounts:
 
 - the workspace: a fresh [run clone](/provision/security/shared-settings#isolated-git-delivery) of the ticket branch at the worktree path, made at every run start;
 - the run's Git directory as `.git`. It lives in the runner's cache; the parent repository is not mounted. The option `shared` adds the parent's `objects`, read-only;
-- `.bakers/` and the project's [`runtime.read_only`](/provision/security/shared-settings#host-executed-paths) paths, read-only;
+- `.bakers/` and this runtime's [`runtime.<alias>.locked`](/provision/security/shared-settings#host-executed-paths) paths, read-only;
 - the bakers CLI package, read-only, never the global `node_modules`; a root containing your home
   refuses to start;
 - `$XDG_CACHE_HOME/bakers/runtime/<run uuid>` at its host path;

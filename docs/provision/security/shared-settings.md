@@ -67,37 +67,34 @@ permissions; an unavailable sandbox can still cause a run to fail and consume re
 
 ## Host-executed paths
 
-Under a runtime that runs commands on the host ([Docker](/addons/runtime-docker),
-[Bubblewrap](/addons/runtime-bwrap), `system`), or host `runtime.placement`, one principle holds:
-on the host, only code from protected paths runs; everything else runs in a container; only checked
-commits come back. An [sbx](/addons/runtime-sbx) run gets no protection
-([rules and examples](/provision/add-lifecycle-hooks#when-the-protection-applies)).
+When a project enables a host runtime ([Docker](/addons/runtime-docker),
+[Bubblewrap](/addons/runtime-bwrap), microsandbox), one principle holds: on the host, only code
+from locked paths runs; everything else runs in a container. An [sbx](/addons/runtime-sbx) or
+`system`-only project has no entry-point rule
+([rules, examples and risks](/provision/add-lifecycle-hooks#when-the-protection-applies)).
 
-The protected paths come from the project alone, in `.bakers/project.config.js`:
+Locked paths are set per runtime alias, in `.bakers/project.config.js` alone:
 
 ```js
-runtime: { read_only: ['.ddev', '.github'] },
+runtime: { docker: { locked: ['.ddev', '.github'] }, sbx: { locked: ['.github'] } },
 ```
 
-Paths are relative to the worktree, and `.bakers` is always protected in addition. A listed path
-must exist; otherwise dispatch fails. Symlinks and hardlinked files inside a protected tree also
-fail dispatch. No machine-level key, addon default or runtime-entry option exists.
-bakers.build mounts these paths read-only in the run's container.
+Paths are relative to the worktree; a host runtime's run also locks `.bakers`. A listed path must
+exist; otherwise dispatch fails. Symlinks and hardlinked files inside a locked tree also fail
+dispatch. No machine-level key or addon default exists. bakers.build mounts a runtime's list
+read-only in that runtime's runs only.
 
-Every hook and provision command must begin with a script in a protected path
+In a project with a host runtime every hook and provision command must begin with a script in
+`.bakers` or a host runtime's locked path
 ([entry-point rule](/provision/add-lifecycle-hooks#protect-host-executed-files)); otherwise the
-config fails to load.
-
-Only a maintainer changes protected paths, outside isolated runs. A run merges the target with
-`forge_update_branch` on the host; when that changes a protected path, it answers `sync: restart`,
-refuses `forge_push`, and the next run starts at the merge. When only ordinary files conflict, the
-run merges `origin/<target>` itself. Protected conflicts or blocking read-only mounts need a
-maintainer.
+config fails to load. The forge checks no locked path: `forge_update_branch` merges in place and
+`forge_push` accepts the commit. `runtime.read_only` is a deprecated alias for every isolating
+runtime's list.
 
 ### DDEV tool protection
 
 Your project's own containers must protect the same paths: bakers.build does not propagate
-`runtime.read_only` into them. This repository uses ordinary DDEV Compose configuration in
+the `locked` lists into them. This repository uses ordinary DDEV Compose configuration in
 `.ddev/docker-compose.protection.yaml`. It mounts `.bakers`, `.github`, `.ddev` and the host's
 `.git` stub read-only into the web container, where Git answers nothing. Mount whole directories: protecting only one
 file leaves a writable ancestor that can be renamed and replaced. Apply Compose changes by
@@ -128,8 +125,6 @@ the parent repository:
 - objects are copied without following links and checked with `git fsck`;
 - the commit must descend from the tip the run started from, and the branch moves only if it still
   has that tip;
-- protected changes are rejected, except those merging `origin/<target>` brings without undoing the
-  branch's own;
 - submodules are refused, and the run's Git config and hooks never execute on the host.
 
 `forge_fetch` fetches into the parent repository and refreshes the run's `origin/*` refs.
