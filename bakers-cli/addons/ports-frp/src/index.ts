@@ -100,6 +100,7 @@ export default async function createTransport(
     adminUser: cfg.adminUser,
     adminPassword: cfg.adminPassword,
     publicKeys: cfg.publicKeys,
+    gate: cfg.gate,
   };
 
   // Loaded on first use, so building a transport (validation) writes nothing.

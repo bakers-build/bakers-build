@@ -45,6 +45,11 @@
         "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
       },
       "description": "Service keys shared without credentials; still noindex."
+    },
+    "gate": {
+      "type": "boolean",
+      "default": false,
+      "description": "Behind the preview server's gate: no Basic Auth."
     }
   }
 }
