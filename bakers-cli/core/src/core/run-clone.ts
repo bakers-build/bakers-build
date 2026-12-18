@@ -38,6 +38,8 @@ export interface RunClone {
   target?: string;
   shared: boolean;
   protectedPaths?: string[];
+  /** A VM-only project's run: no command runs on the host, so no path is protected. */
+  unprotected?: boolean;
   /** The runtime alias that dispatched the run; a restarted runner places its commands by it. */
   runtime?: string;
   /** `false`: the run's files live in its sandbox, and the host copy in {@link workspace} is stale. */

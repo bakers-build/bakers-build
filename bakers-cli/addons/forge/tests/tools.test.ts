@@ -1845,6 +1845,44 @@ describe('forge tools for a run clone', () => {
     expect(record.gitDir).toBe(fresh.gitDir);
   });
 
+  describe('a run of a VM-only project (unprotected record)', () => {
+    const unprotected = () => {
+      const ctx = cloned();
+      saveRunClone({ ...loadRunClone(ctx.workspace)!, unprotected: true });
+      return ctx;
+    };
+
+    it('forge_update_branch merges protected target changes in place', async () => {
+      const { f, workspace, tools } = unprotected();
+      moveTarget(f, '.bakers/provision.sh');
+
+      const result = await update(tools, workspace);
+
+      expect(result.sync).toBe('in_place');
+      expect(loadRunClone(workspace)?.restartPending).toBeUndefined();
+    });
+
+    it('forge_push pushes a commit that changes a protected path', async () => {
+      const { f, workspace, commit, tools } = unprotected();
+      const tip = commit('.bakers/provision.sh');
+
+      await tools.forge_push!(request({}, workspace));
+
+      expect(f.remoteSha(RUN.branchName)).toBe(tip);
+    });
+
+    it('forge_update_branch lets the run resolve a conflict in a protected path', async () => {
+      const { f, workspace, commit, tools } = unprotected();
+      commit('.bakers/provision.sh');
+      moveTarget(f, '.bakers/provision.sh');
+
+      const refusal = String(await update(tools, workspace).catch((e) => e));
+
+      expect(refusal).toContain('The run can resolve this');
+      expect(refusal).not.toContain('A developer with write access');
+    });
+  });
+
   it('forge_push still rejects an agent edit of a protected path after an update', async () => {
     const { f, workspace, run, commit, tools } = cloned();
     moveTarget(f);

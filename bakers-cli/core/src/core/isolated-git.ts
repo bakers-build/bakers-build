@@ -65,12 +65,19 @@ function normalizeProtectedPaths(paths: readonly string[]): string[] {
   ];
 }
 
+/** The run's protected roots; none for a VM-only project's run. */
+function protectedRoots(record: RunClone): string[] {
+  return record.unprotected
+    ? []
+    : normalizeProtectedPaths(record.protectedPaths ?? []);
+}
+
 /** Those of `paths` that are, or lie below, a protected path of the run. */
 export function protectedAmong(
   record: RunClone,
   paths: readonly string[],
 ): string[] {
-  const roots = normalizeProtectedPaths(record.protectedPaths ?? []);
+  const roots = protectedRoots(record);
   return paths.filter((path) =>
     roots.some((root) => path === root || path.startsWith(`${root}/`)),
   );
@@ -83,6 +90,9 @@ function protectedDiff(
   from: string,
   to: string,
 ): string[] {
+  const roots = protectedRoots(record);
+  // An empty pathspec would match every path.
+  if (roots.length === 0) return [];
   return run(
     'diff-tree',
     '-r',
@@ -92,9 +102,7 @@ function protectedDiff(
     from,
     to,
     '--',
-    ...normalizeProtectedPaths(record.protectedPaths ?? []).map(
-      (path) => `:(literal)${path}`,
-    ),
+    ...roots.map((path) => `:(literal)${path}`),
   )
     .split('\0')
     .filter(Boolean);
