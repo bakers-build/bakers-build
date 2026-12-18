@@ -301,7 +301,29 @@ final class LinkEntryController implements ContainerInjectionInterface {
         'signpost-found',
       );
     }
+    if ($answer->access !== NULL) {
+      return $this->page($this->t('The preview asks for a password'), [
+        $this->signpost($this->t('Copy the user and password, open the link, then enter them when the browser asks.'), 'signpost-found'),
+        $this->copyable($answer->access['user'], $this->t('Copy user')),
+        $this->copyable($answer->access['password'], $this->t('Copy password')),
+        $this->button($this->t('Open'), $this->url('link_follow', $ticket, $key, $message)),
+      ]);
+    }
     return $this->follow($ticket, $key, $message);
+  }
+
+  /**
+   * A value with its Copy button.
+   *
+   * @return array<string, mixed>
+   *   The render array.
+   */
+  private function copyable(string $value, TranslatableMarkup $label): array {
+    return [
+      '#type' => 'component',
+      '#component' => 'bb_theme:setup_command',
+      '#props' => ['command' => $value, 'label' => $label],
+    ];
   }
 
   /**

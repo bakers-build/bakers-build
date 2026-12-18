@@ -225,19 +225,35 @@ final class LinkEntryPointTest extends KernelTestBase {
    * The status page of a done message opens the link, as often as it is read.
    */
   public function testDoneStatusPageOpensTheLink(): void {
-    $message = $this->sent('done', self::ANSWER, ['user' => 'preview', 'password' => 's3cret-pass']);
+    $message = $this->sent('done', self::ANSWER);
     foreach (['first', 'again'] as $visit) {
-      $this->assertOpens('https://preview:s3cret-pass@preview.example.test/user/reset/1?x=1', $this->statusAnswer($message), $visit);
+      $this->assertOpens(self::TARGET, $this->statusAnswer($message), $visit);
     }
     self::assertCount(1, $this->messages());
   }
 
   /**
-   * Following a done message redirects, uncacheable, with the credentials.
+   * A protected link stops on its page with its access to copy, then opens.
+   *
+   * The credentials never join the URL: a page opened as `user:pass@host`
+   * cannot rewrite its own history, which every htmx click does.
+   */
+  public function testProtectedLinkShowsItsAccess(): void {
+    $message = $this->sent('done', self::ANSWER, ['user' => 'preview', 'password' => 'p@ss:w/rd']);
+    $page = $this->page($message);
+    self::assertSame('The preview asks for a password', $page->filter('h1')->text());
+    self::assertSame(['preview', 'p@ss:w/rd'], $page->filter('pre code')->each(static fn(Crawler $code): string => $code->text()));
+    self::assertStringContainsString('Open', $page->filter('a[href$="/' . $message->uuid() . '/open"]')->text());
+    self::assertStringNotContainsString('@preview.example.test', $page->html());
+    self::assertSame([], $this->refresh($message));
+  }
+
+  /**
+   * Following a done message redirects, uncacheable, without credentials.
    */
   public function testFollowRedirectsToTheLink(): void {
     $message = $this->sent('done', self::ANSWER, ['user' => 'preview', 'password' => 'p@ss:w/rd']);
-    $this->assertOpens('https://preview:p%40ss%3Aw%2Frd@preview.example.test/user/reset/1?x=1', $this->follow($message));
+    $this->assertOpens(self::TARGET, $this->follow($message));
   }
 
   /**
