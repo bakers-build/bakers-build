@@ -67,9 +67,11 @@ permissions; an unavailable sandbox can still cause a run to fail and consume re
 
 ## Host-executed paths
 
-Under an isolating runtime ([Docker](/addons/runtime-docker), [Bubblewrap](/addons/runtime-bwrap)) one
-principle holds: on the host, only code from protected paths runs; everything else runs in a
-container; only checked commits come back.
+Under a runtime that runs commands on the host ([Docker](/addons/runtime-docker),
+[Bubblewrap](/addons/runtime-bwrap), `system`), or host `runtime.placement`, one principle holds:
+on the host, only code from protected paths runs; everything else runs in a container; only checked
+commits come back. A project enabling only [sbx](/addons/runtime-sbx) needs no protection
+([examples](/provision/add-lifecycle-hooks#when-the-protection-applies)).
 
 The protected paths come from the project alone, in `.bakers/project.config.js`:
 
@@ -82,35 +84,15 @@ must exist; otherwise dispatch fails. Symlinks and hardlinked files inside a pro
 fail dispatch. No machine-level key, addon default or runtime-entry option exists.
 bakers.build mounts these paths read-only in the run's container.
 
-Every project hook and every `hooks.provision_up` or `hooks.provision_exec` command must begin with
-a script in a protected path; otherwise the config fails to load. See
-[the entry-point rule](/provision/add-lifecycle-hooks#protect-host-executed-files). The run installs dependencies
-and builds in its own container, not on the host.
+Every hook and provision command must begin with a script in a protected path
+([entry-point rule](/provision/add-lifecycle-hooks#protect-host-executed-files)); otherwise the
+config fails to load.
 
 Only a maintainer changes protected paths, outside isolated runs. A run merges the target with
 `forge_update_branch` on the host; when that changes a protected path, it answers `sync: restart`,
 refuses `forge_push`, and the next run starts at the merge. When only ordinary files conflict, the
 run merges `origin/<target>` itself. Protected conflicts or blocking read-only mounts need a
 maintainer.
-
-The protection applies only where a command can run on the host: when the project enables a runtime
-that runs commands on the host (Docker, Bubblewrap, microsandbox, `system`) or the machine places a
-command on the host with `runtime.placement`. A project that enables only
-[sbx](/addons/runtime-sbx), whose commands run in its microVM, needs none:
-
-```js
-// VM-only: no protection
-runtime: { enabled: ['sbx'] },
-hooks: { after_create: 'ddev start' },
-```
-
-```js
-// host runtime, alone or mixed with sbx: full protection for every run
-runtime: { enabled: ['sbx', 'docker'], read_only: ['.bakers', '.ddev', '.github'] },
-hooks: { after_create: 'bash .bakers/ddev-init.sh' },
-```
-
-See [when the protection applies](/provision/add-lifecycle-hooks#when-the-protection-applies).
 
 ### DDEV tool protection
 
