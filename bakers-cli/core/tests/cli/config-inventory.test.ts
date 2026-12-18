@@ -851,10 +851,12 @@ describe('offline configuration inventory', () => {
       const findings = report.findings.filter(
         (f) =>
           f.code === 'invalid_value' &&
-          (f.key?.startsWith('hooks.') ||
-            f.key?.startsWith('runtime.read_only')),
+          (f.key?.startsWith('hooks.') || f.key?.startsWith('runtime.')),
       );
-      return { path, findings };
+      const warnings = report.findings.filter(
+        (f) => f.code === 'dead_key' && f.key?.startsWith('hooks.'),
+      );
+      return { path, findings, warnings };
     };
 
     it('reports a bare host binary as a hook entry point under an isolating runtime', () => {
@@ -956,25 +958,88 @@ describe('offline configuration inventory', () => {
       });
 
       it.each([
-        [
-          'a host runtime is enabled too',
-          machine(`${vm},${box}`),
-          "['vm','box']",
-        ],
         ['system stays enabled', machine(vm), undefined],
         [
-          'the machine places the command on the host',
+          'a leftover placement moves the command to the host',
           machine(vm, ",placement:{after_create:'host'}"),
           "['vm']",
         ],
-      ])('reports the entry point when %s', (_name, machineConfig, enabled) => {
+      ])('reports nothing when %s', (_name, machineConfig, enabled) => {
         const runtime = enabled ? `runtime:{enabled:${enabled}},` : '';
         const { findings } = check(
           machineConfig,
           `{${runtime}${hooks}}`,
           kinds,
         );
+        expect(findings).toEqual([]);
+      });
+
+      it('reports the entry point when a host runtime is enabled too', () => {
+        const { findings } = check(
+          machine(`${vm},${box}`),
+          `{runtime:{enabled:['vm','box']},${hooks}}`,
+          kinds,
+        );
         expect(findings.map((f) => f.key)).toEqual(['hooks.after_create']);
+      });
+
+      it('reports the entry point of a host runtime the project adds itself', () => {
+        const { findings } = check(
+          hostOnly,
+          `{addons:['${DOCKER}'],${hooks}}`,
+          kinds,
+        );
+        expect(findings.map((f) => f.key)).toEqual(['hooks.after_create']);
+      });
+
+      it("accepts an entry point in a host runtime's locked path, not in another runtime's", () => {
+        mkdirSync(join(project, '.ddev'));
+        const command = "hooks:{after_create:'bash .ddev/x.sh'}";
+        expect(
+          check(
+            machine(`${vm},${box}`),
+            `{runtime:{box:{locked:['.ddev']}},${command}}`,
+            kinds,
+          ).findings,
+        ).toEqual([]);
+        expect(
+          check(
+            machine(`${vm},${box}`),
+            `{runtime:{vm:{locked:['.ddev']}},${command}}`,
+            kinds,
+          ).findings.map((f) => f.key),
+        ).toEqual(['hooks.after_create']);
+      });
+
+      it('reports a locked path that does not exist', () => {
+        const { findings } = check(
+          machine(`${vm},${box}`),
+          "{runtime:{box:{locked:['.missing']}}}",
+          kinds,
+        );
+        expect(findings).toEqual([
+          expect.objectContaining({
+            key: 'runtime.box.locked[0]',
+            observed: '.missing',
+          }),
+        ]);
+      });
+
+      it('warns about provision_exec when no enabled runtime runs commands on the host', () => {
+        const exec = "hooks:{provision_exec:{drush:'ddev drush'}}";
+        expect(
+          check(machine(vm), `{runtime:{enabled:['vm']},${exec}}`, kinds)
+            .warnings,
+        ).toEqual([
+          expect.objectContaining({
+            key: 'hooks.provision_exec',
+            severity: 'warning',
+          }),
+        ]);
+        expect(
+          check(machine(vm), `{runtime:{enabled:['vm','system']},${exec}}`, kinds)
+            .warnings,
+        ).toEqual([]);
       });
 
       it('counts a runtime of unknown kind as running commands on the host', () => {

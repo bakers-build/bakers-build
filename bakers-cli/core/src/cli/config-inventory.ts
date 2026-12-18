@@ -632,12 +632,12 @@ export function inventoryConfig(
       ))
         if (!flagged.has(problem.key))
           add(
-            'invalid_value',
+            problem.severity ? 'dead_key' : 'invalid_value',
             problem.key,
             problem.expected,
             problem.remediation,
             'schema',
-            'error',
+            problem.severity ?? 'error',
             problem.property,
           );
     }

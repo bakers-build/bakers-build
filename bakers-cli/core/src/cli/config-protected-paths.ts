@@ -16,6 +16,8 @@ export interface ProtectedPathProblem {
   expected: string;
   remediation: string;
   property: ConfigSourceProperty;
+  /** Absent: an error the conductor refuses; a warning names a key that has no effect. */
+  severity?: 'warning';
 }
 
 const staticStrings = (
@@ -64,22 +66,38 @@ export async function readRuntimeKinds(
   return kinds;
 }
 
-/** The conductor's rule (`hostExecutes`) on the statically visible runtime settings. */
-function protectsHost(
+type OfflineRuntime = {
+  alias: string | undefined;
+  isolates: boolean;
+  environment: 'run' | 'host';
+};
+
+/**
+ * The enabled runtimes from the statically visible settings: runtime addons
+ * of the project and the machine, the machine catalog and `system`. An alias
+ * or kind offline cannot tell counts as an enabled host runtime, so the check
+ * never under-protects.
+ */
+function enabledRuntimes(
   project: ConfigSourceInspection,
   machine: ConfigSourceInspection | undefined,
   kinds: RuntimeKinds,
-): boolean {
+): OfflineRuntime[] {
   const kind = (use: unknown) => kinds[String(use)];
-  const presets = staticStrings(machine, /^addons\[\d+\](\.use)?$/)
-    .filter((p) => String(p.value).includes('addon-runtime-'))
-    .map((p) => ({ alias: kind(p.value)?.id, use: p.value }));
-  const catalog = staticStrings(machine, /^runtime\.catalog\[\d+\]\.use$/).map(
-    (p) => ({
-      alias: machine?.properties.get(p.key.replace(/\.use$/, '.alias'))?.value,
-      use: p.value,
+  const declared = [project, machine].flatMap((source) => [
+    ...staticStrings(source, /^addons\[\d+\](\.use)?$/)
+      .filter((p) => String(p.value).includes('addon-runtime-'))
+      .map((p) => ({ alias: kind(p.value)?.id, use: p.value })),
+    ...staticStrings(source, /^runtime\.catalog\[\d+\]\.use$/).map((p) => {
+      const alias = source?.properties.get(
+        p.key.replace(/\.use$/, '.alias'),
+      )?.value;
+      return {
+        alias: alias === undefined ? undefined : String(alias),
+        use: p.value,
+      };
     }),
-  );
+  ]);
   const enabled = project.properties.has('runtime.enabled')
     ? new Set(
         staticStrings(project, /^runtime\.enabled\[\d+\]$/).map((p) =>
@@ -87,21 +105,16 @@ function protectsHost(
         ),
       )
     : undefined;
-  // An alias offline cannot tell stays in, so the check never under-protects.
-  const on = (alias: unknown) =>
-    !enabled || alias === undefined || enabled.has(String(alias));
-  const runtimes = [
-    ...(on('system')
-      ? [{ isolates: false, environment: 'host' as const }]
-      : []),
-    ...[...presets, ...catalog]
-      .filter((r) => on(r.alias))
-      .map((r) => ({
-        isolates: true,
-        environment: kind(r.use)?.environment ?? 'host',
-      })),
-  ];
-  return hostExecutes(runtimes);
+  const on = (alias: string | undefined) =>
+    !enabled || alias === undefined || enabled.has(alias);
+  return [
+    { alias: 'system', isolates: false, environment: 'host' as const },
+    ...declared.map((r) => ({
+      alias: r.alias,
+      isolates: true,
+      environment: kind(r.use)?.environment ?? ('host' as const),
+    })),
+  ].filter((r) => on(r.alias));
 }
 
 /** Statically visible faults the conductor would refuse at start or dispatch. */
@@ -113,27 +126,47 @@ export function protectedPathProblems(
 ): ProtectedPathProblem[] {
   const problems: ProtectedPathProblem[] = [];
   const readOnly = staticStrings(project, /^runtime\.read_only\[\d+\]$/);
-  for (const property of readOnly) {
+  const locked = staticStrings(project, /^runtime\.[^.[\]]+\.locked\[\d+\]$/);
+  for (const property of [...readOnly, ...locked]) {
+    const list = property.key.replace(/\[\d+\]$/, '');
     if (!existsSync(join(projectRoot, String(property.value))))
       problems.push({
         key: property.key,
-        expected: `runtime.read_only path ${property.value} exists in ${projectRoot}`,
-        remediation: `Create ${property.value} in ${projectRoot} or remove it from runtime.read_only.`,
+        expected: `${list} path ${property.value} exists in ${projectRoot}`,
+        remediation: `Create ${property.value} in ${projectRoot} or remove it from ${list}.`,
         property,
       });
   }
-  // A computed runtime block hides read_only or enabled: judge no hook against a guess.
+  // A computed runtime block hides a locked list or enabled: judge no hook against a guess.
   const runtimeComputed =
     project.unknownKeys ||
     [...project.properties.values()].some(
       (p) =>
-        (p.key === 'runtime' ||
-          p.key.startsWith('runtime.read_only') ||
-          p.key.startsWith('runtime.enabled')) &&
+        (p.key === 'runtime' || p.key.startsWith('runtime.')) &&
         !p.staticallyDetermined,
     );
-  if (runtimeComputed || !protectsHost(project, machine, runtimeKinds))
-    return problems;
+  if (runtimeComputed) return problems;
+  const runtimes = enabledRuntimes(project, machine, runtimeKinds);
+  const execKey = 'hooks.provision_exec';
+  const exec = project.properties.get(execKey);
+  if (exec && !runtimes.some((r) => r.environment === 'host'))
+    problems.push({
+      key: execKey,
+      expected: `${execKey}: an enabled runtime offers provision_exec (one that runs commands on the host)`,
+      remediation: `provision_exec is offered only where commands run on the host; enable such a runtime, or remove ${execKey} and use the environment's own tool.`,
+      property: exec,
+      severity: 'warning',
+    });
+  const hostAliases = runtimes
+    .filter((r) => hostExecutes([r]))
+    .map((r) => r.alias);
+  if (hostAliases.length === 0) return problems;
+  const roots = [
+    ...readOnly,
+    ...locked.filter((p) =>
+      hostAliases.includes(p.key.split('.')[1] as string),
+    ),
+  ].map((p) => String(p.value));
   const commands = new Map<string, ConfigSourceProperty>();
   for (const property of staticStrings(
     project,
@@ -146,14 +179,14 @@ export function protectedPathProblems(
         : property.key;
     commands.set(key, property);
   }
-  for (const { key, roots } of unprotectedEntryPoints(
+  for (const { key, roots: checked } of unprotectedEntryPoints(
     [...commands].map(([key, p]) => [key, String(p.value)] as const),
-    readOnly.map((p) => String(p.value)),
+    roots,
   ))
     problems.push({
       key,
-      expected: `${key}: under an isolating runtime a host command starts with a script in a protected path (${roots.join(', ')})`,
-      remediation: `Move the command into a script under .bakers (or a runtime.read_only path) and call it with bash; see ${DOCS}.`,
+      expected: `${key}: with a host runtime enabled a host command starts with a script in a protected path (${checked.join(', ')})`,
+      remediation: `Move the command into a script under .bakers (or a host runtime's runtime.<alias>.locked path) and call it with bash; see ${DOCS}.`,
       property: commands.get(key) as ConfigSourceProperty,
     });
   return problems;
