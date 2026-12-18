@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\bb_addon\Preview;
+namespace Drupal\bb_preview;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Site\Settings;

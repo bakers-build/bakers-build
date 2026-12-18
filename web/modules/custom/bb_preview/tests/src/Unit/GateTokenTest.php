@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Drupal\Tests\bb_addon\Unit;
+namespace Drupal\Tests\bb_preview\Unit;
 
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\Tests\UnitTestCase;
-use Drupal\bb_addon\Preview\GateToken;
+use Drupal\bb_preview\GateToken;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
  * The signed, host-bound and expiring gate token.
  */
-#[Group('bb_addon')]
+#[Group('bb_preview')]
 final class GateTokenTest extends UnitTestCase {
 
   private const HOST = 'bakers-1-web-abcdefgh.preview.test';

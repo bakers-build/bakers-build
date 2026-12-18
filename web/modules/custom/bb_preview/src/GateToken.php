@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\bb_addon\Preview;
+namespace Drupal\bb_preview;
 
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Site\Settings;

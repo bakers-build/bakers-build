@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Drupal\Tests\bb_addon\Kernel;
+namespace Drupal\Tests\bb_preview\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\bb_addon\Kernel\AddonFixtureTrait;
 use Drupal\Tests\bb_inbox\Kernel\InboxWorldTrait;
 use Drupal\bb_addon\Controller\LinkEntryController;
-use Drupal\bb_addon\Controller\PreviewGateController;
-use Drupal\bb_addon\Preview\GateToken;
-use Drupal\bb_addon\Preview\PreviewEntries;
-use Drupal\bb_addon\Preview\PreviewNames;
-use Drupal\bb_addon\Preview\PreviewRoutes;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_inbox\Entity\BbInboxMessageInterface;
+use Drupal\bb_preview\Controller\PreviewGateController;
+use Drupal\bb_preview\GateToken;
+use Drupal\bb_preview\PreviewHosts;
+use Drupal\bb_preview\PreviewNames;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,7 +23,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * The preview gate: entry token, host cookie, clean URL and the way back in.
  */
-#[Group('bb_addon')]
+#[Group('bb_preview')]
 #[RunTestsInSeparateProcesses]
 final class PreviewGateTest extends KernelTestBase {
 
@@ -41,7 +41,7 @@ final class PreviewGateTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine',
     'link', 'text', 'field', 'filter', 'og', 'file', 'image',
     'serialization', 'jsonapi', 'jsonapi_resources',
-    'island', 'ui_patterns', 'bb_core', 'bb_inbox', 'bb_addon',
+    'island', 'ui_patterns', 'bb_core', 'bb_inbox', 'bb_addon', 'bb_preview',
   ];
 
   /**
@@ -70,7 +70,7 @@ final class PreviewGateTest extends KernelTestBase {
     $this->host = $names->assigned($this->conductor, $this->ticket, 'web') . '.preview.test';
     // The runner is logged in to frps and shares the host.
     $names->issueToken($this->conductor);
-    $this->container->get(PreviewRoutes::class)->add($this->host, (string) $this->conductor->uuid(), (string) $this->ticket->uuid(), 'web', 'run', 'web');
+    $this->container->get(PreviewHosts::class)->open($this->host, (string) $this->conductor->uuid(), 'run', 'web');
   }
 
   /**
@@ -88,7 +88,7 @@ final class PreviewGateTest extends KernelTestBase {
 
     $this->container->get(PreviewNames::class)->issueToken($this->conductor);
     self::assertSame(200, $this->gate('/', $cookie)->getStatusCode());
-    $this->container->get(PreviewRoutes::class)->close((string) $this->conductor->uuid(), 'run', 'web');
+    $this->container->get(PreviewHosts::class)->close((string) $this->conductor->uuid(), 'run', 'web');
     self::assertSame(403, $this->gate('/', $cookie)->getStatusCode(), 'Closed: the host is not shared.');
   }
 
@@ -99,7 +99,7 @@ final class PreviewGateTest extends KernelTestBase {
     $foreign = $this->container->get(PreviewNames::class)->label('OTHER-1', (string) $this->conductor->uuid(), 'f0f0f0f0-0000-4000-8000-000000000000', 'web') . '.preview.test';
     $location = $this->follow($this->answered("https://$foreign/x"))->headers->get('Location');
     self::assertSame("https://$foreign/x", $location, 'No entry token for a host this link was not assigned.');
-    self::assertNull($this->container->get(PreviewEntries::class)->get($foreign), 'The foreign host keeps its own entry point.');
+    self::assertNull($this->container->get(PreviewHosts::class)->entry($foreign), 'The foreign host keeps its own entry point.');
   }
 
   /**
@@ -209,6 +209,18 @@ final class PreviewGateTest extends KernelTestBase {
     $location = (string) $this->follow($this->answered("https://$this->host/"))->headers->get('Location');
     parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
     self::assertSame('/deep?x=1', $query['to']);
+  }
+
+  /**
+   * A runner that logs in again keeps its visitors' way back in.
+   */
+  public function testEntryOutlivesRunnerRelogin(): void {
+    $this->follow($this->answered("https://$this->host/"));
+    $hosts = $this->container->get(PreviewHosts::class);
+    $hosts->reset((string) $this->conductor->uuid());
+    self::assertNull($hosts->conductorOf($this->host), 'The login frees the route.');
+    $hosts->open($this->host, (string) $this->conductor->uuid(), 'run2', 'web');
+    self::assertStringEndsWith('/link/web', (string) $this->enter($this->host, '/')->headers->get('Location'));
   }
 
   /**

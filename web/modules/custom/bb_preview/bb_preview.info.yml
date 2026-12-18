@@ -1,0 +1,8 @@
+name: bakers.build Preview server
+type: module
+description: 'The shared preview server: the frps plugin, the edge gate and runner preview tokens.'
+package: bakers.build
+core_version_requirement: ^11.3
+dependencies:
+  - bb_addon:bb_addon
+  - bb_core:bb_core

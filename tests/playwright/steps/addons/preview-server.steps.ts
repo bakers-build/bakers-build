@@ -38,7 +38,7 @@ function onRunner(page: Page, code: string): string {
     '$etm = \\Drupal::entityTypeManager();',
     `$c = current($etm->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "${subject(page).conductor}"]));`,
     `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}");`,
-    '$names = \\Drupal::service("Drupal\\bb_addon\\Preview\\PreviewNames");',
+    '$names = \\Drupal::service("Drupal\\bb_preview\\PreviewNames");',
     code,
   ].join(' ')).split('\n').pop()!.trim();
 }

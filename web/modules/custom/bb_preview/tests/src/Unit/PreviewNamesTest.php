@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Drupal\Tests\bb_addon\Unit;
+namespace Drupal\Tests\bb_preview\Unit;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\Tests\UnitTestCase;
-use Drupal\bb_addon\Preview\PreviewNames;
+use Drupal\bb_preview\PreviewNames;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
  * The preview host names the server assigns.
  */
-#[Group('bb_addon')]
+#[Group('bb_preview')]
 final class PreviewNamesTest extends UnitTestCase {
 
   /**

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Drupal\Tests\bb_addon\Kernel;
+namespace Drupal\Tests\bb_preview\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_inbox\Kernel\InboxWorldTrait;
-use Drupal\bb_addon\Controller\PreviewPluginController;
-use Drupal\bb_addon\Preview\PreviewNames;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_preview\Controller\PreviewPluginController;
+use Drupal\bb_preview\PreviewNames;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,7 +18,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * The frps server plugin: who may log in and which proxies frps may open.
  */
-#[Group('bb_addon')]
+#[Group('bb_preview')]
 #[RunTestsInSeparateProcesses]
 final class PreviewPluginTest extends KernelTestBase {
 
@@ -35,7 +35,7 @@ final class PreviewPluginTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine',
     'link', 'text', 'field', 'filter', 'og', 'file', 'image',
     'serialization', 'jsonapi', 'jsonapi_resources',
-    'island', 'ui_patterns', 'bb_core', 'bb_inbox', 'bb_addon',
+    'island', 'ui_patterns', 'bb_core', 'bb_inbox', 'bb_addon', 'bb_preview',
   ];
 
   /**

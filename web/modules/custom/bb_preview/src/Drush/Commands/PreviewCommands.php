@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Drupal\bb_addon\Drush\Commands;
+namespace Drupal\bb_preview\Drush\Commands;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\bb_addon\Preview\PreviewNames;
-use Drupal\bb_addon\Preview\PreviewSettings;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_preview\PreviewNames;
+use Drupal\bb_preview\PreviewSettings;
 use Drush\Attributes as CLI;
 use Drush\Commands\AutowireTrait;
 use Drush\Commands\DrushCommands;

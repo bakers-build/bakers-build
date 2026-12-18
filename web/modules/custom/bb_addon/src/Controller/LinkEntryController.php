@@ -10,13 +10,14 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Htmx\Htmx;
+use Drupal\Core\Routing\TrustedRedirectResponse;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\bb_addon\AddonRepository;
 use Drupal\bb_addon\LinkAnswer;
-use Drupal\bb_addon\Preview\GateEntry;
+use Drupal\bb_addon\LinkAnswerGateInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_inbox\Entity\BbInboxMessageInterface;
 use Drupal\bb_inbox\InboxRejected;
@@ -32,6 +33,10 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Every open sends a new `links.<key>` message; its page follows the message
  * status and no request waits for the runner.
+ *
+ * The entry point owns the whole link flow, hence its many collaborators.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
 final class LinkEntryController implements ContainerInjectionInterface {
 
@@ -58,7 +63,7 @@ final class LinkEntryController implements ContainerInjectionInterface {
     private readonly AddonRepository $repository,
     private readonly AccountInterface $currentUser,
     private readonly TimeInterface $time,
-    private readonly GateEntry $gateEntry,
+    private readonly ?LinkAnswerGateInterface $gate = NULL,
   ) {}
 
   /**
@@ -70,7 +75,7 @@ final class LinkEntryController implements ContainerInjectionInterface {
       $container->get('bb_addon.repository'),
       $container->get('current_user'),
       $container->get('datetime.time'),
-      $container->get(GateEntry::class),
+      $container->has(LinkAnswerGateInterface::class) ? $container->get(LinkAnswerGateInterface::class) : NULL,
     );
   }
 
@@ -175,7 +180,10 @@ final class LinkEntryController implements ContainerInjectionInterface {
     if ($url === NULL) {
       return new RedirectResponse($this->url('link_status', $bb_ticket, $key, $bb_inbox_message)->toString());
     }
-    return $this->gateEntry->redirect($url, $bb_ticket, $key, $bb_inbox_message);
+    $response = new TrustedRedirectResponse($this->gate?->url($url, $bb_ticket, $key, $bb_inbox_message) ?? $url);
+    $response->headers->set('Cache-Control', 'no-store');
+    $response->getCacheableMetadata()->setCacheMaxAge(0);
+    return $response;
   }
 
   /**

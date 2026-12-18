@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Drupal\bb_addon\Controller;
+namespace Drupal\bb_preview\Controller;
 
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
-use Drupal\bb_addon\Preview\PreviewNames;
-use Drupal\bb_addon\Preview\PreviewRoutes;
-use Drupal\bb_addon\Preview\PreviewSettings;
 use Drupal\bb_core\Entity\BbConductorInterface;
+use Drupal\bb_preview\PreviewHosts;
+use Drupal\bb_preview\PreviewNames;
+use Drupal\bb_preview\PreviewSettings;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -25,7 +25,7 @@ final class PreviewPluginController implements ContainerInjectionInterface {
   public function __construct(
     private readonly PreviewSettings $settings,
     private readonly PreviewNames $names,
-    private readonly PreviewRoutes $routes,
+    private readonly PreviewHosts $hosts,
   ) {}
 
   /**
@@ -35,7 +35,7 @@ final class PreviewPluginController implements ContainerInjectionInterface {
     return new static(
       $container->get(PreviewSettings::class),
       $container->get(PreviewNames::class),
-      $container->get(PreviewRoutes::class),
+      $container->get(PreviewHosts::class),
     );
   }
 
@@ -74,7 +74,7 @@ final class PreviewPluginController implements ContainerInjectionInterface {
     if ($conductor === NULL) {
       return self::reject('unknown or revoked token');
     }
-    $this->routes->reset((string) $conductor->uuid());
+    $this->hosts->reset((string) $conductor->uuid());
     return ['reject' => FALSE, 'unchange' => TRUE];
   }
 
@@ -102,8 +102,7 @@ final class PreviewPluginController implements ContainerInjectionInterface {
       return self::reject('the name is not assigned to this runner');
     }
     $host = $label . '.' . $this->settings->domain();
-    $key = (string) preg_replace('/^.+?-\d+-(.+)-[a-z2-7]{8}$/', '$1', (string) $label);
-    if (!$this->routes->add($host, (string) $conductor->uuid(), (string) $ticket->uuid(), $key, (string) ($user['run_id'] ?? ''), (string) ($content['proxy_name'] ?? ''))) {
+    if (!$this->hosts->open($host, (string) $conductor->uuid(), (string) ($user['run_id'] ?? ''), (string) ($content['proxy_name'] ?? ''))) {
       return self::reject('route limit reached');
     }
     $content['bandwidth_limit'] = $this->settings->bandwidth();
@@ -124,7 +123,7 @@ final class PreviewPluginController implements ContainerInjectionInterface {
     $user = is_array($content['user'] ?? NULL) ? $content['user'] : [];
     $conductor = $this->conductor($user['metas'] ?? NULL);
     if ($conductor !== NULL) {
-      $this->routes->close((string) $conductor->uuid(), (string) ($user['run_id'] ?? ''), (string) ($content['proxy_name'] ?? ''));
+      $this->hosts->close((string) $conductor->uuid(), (string) ($user['run_id'] ?? ''), (string) ($content['proxy_name'] ?? ''));
     }
     return ['reject' => FALSE, 'unchange' => TRUE];
   }
