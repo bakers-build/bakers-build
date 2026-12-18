@@ -97,8 +97,10 @@ microVM, so a project that enables only sbx needs no protection:
 ```js
 // VM-only project: no protection
 runtime: { enabled: ['sbx'] },
-hooks: { after_create: 'ddev start' },
-provision_exec: { drush: 'ddev drush "$@"' },
+hooks: {
+  after_create: 'ddev start',
+  provision_exec: { drush: { command: 'ddev drush', args: true } },
+},
 ```
 
 Its runs get no read-only mounts, and `forge_update_branch` and `forge_push` accept changes to
