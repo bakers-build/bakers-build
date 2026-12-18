@@ -95,18 +95,18 @@ final class PreviewGateController implements ContainerInjectionInterface {
     if ($path === self::ENTRY_PATH) {
       parse_str($query, $arguments);
       $to = self::onHost($arguments['to'] ?? NULL);
-      $uid = $this->tokens->verify(is_string($arguments['t'] ?? NULL) ? $arguments['t'] : '', $host);
+      $uid = $this->tokens->verify(is_string($arguments['t'] ?? NULL) ? $arguments['t'] : '', $host, GateToken::ENTRY);
       if ($uid === NULL) {
         return $this->toEntryPoint($host, $to);
       }
-      $cookie = Cookie::create(self::COOKIE, $this->tokens->mint($host, $uid, self::COOKIE_TTL), $this->time->getCurrentTime() + self::COOKIE_TTL, '/', NULL, $request->isSecure(), TRUE, FALSE, Cookie::SAMESITE_LAX);
+      $cookie = Cookie::create(self::COOKIE, $this->tokens->mint($host, $uid, self::COOKIE_TTL, GateToken::COOKIE), $this->time->getCurrentTime() + self::COOKIE_TTL, '/', NULL, $request->isSecure(), TRUE, FALSE, Cookie::SAMESITE_LAX);
       return self::answer(Response::HTTP_UNAUTHORIZED, [
         'X-Gate-Location' => $to,
         'X-Gate-Set-Cookie' => (string) $cookie,
       ]);
     }
     $cookie = $request->cookies->get(self::COOKIE);
-    if (is_string($cookie) && $this->tokens->verify($cookie, $host) !== NULL) {
+    if (is_string($cookie) && $this->tokens->verify($cookie, $host, GateToken::COOKIE) !== NULL) {
       return self::answer(Response::HTTP_OK, ['X-Gate-Cookie' => self::withoutGateCookie((string) $request->headers->get('Cookie', ''))]);
     }
     return $this->toEntryPoint($host, self::onHost($uri));

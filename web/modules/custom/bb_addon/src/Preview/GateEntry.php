@@ -61,7 +61,7 @@ final class GateEntry {
     unset($saved[$host]);
     $session->set(PreviewGateController::SESSION_KEY, $saved);
     $origin = ($parts['scheme'] ?? 'https') . '://' . $host . (isset($parts['port']) ? ':' . $parts['port'] : '');
-    $token = $this->tokens->mint($host, (int) $this->currentUser->id(), self::TOKEN_TTL);
+    $token = $this->tokens->mint($host, (int) $this->currentUser->id(), self::TOKEN_TTL, GateToken::ENTRY);
     return $origin . PreviewGateController::ENTRY_PATH . '?' . http_build_query(['t' => $token, 'to' => $to]);
   }
 

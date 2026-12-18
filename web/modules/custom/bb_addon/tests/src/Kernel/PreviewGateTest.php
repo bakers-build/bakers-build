@@ -77,7 +77,7 @@ final class PreviewGateTest extends KernelTestBase {
    * A revoked runner, or a host it no longer shares, is down at once.
    */
   public function testPreviewWithoutLiveRunnerIsDown(): void {
-    $cookie = 'bakers_preview=' . $this->mint(28800);
+    $cookie = 'bakers_preview=' . $this->mint(28800, GateToken::COOKIE);
     $entry = '/.bakers/gate?t=' . $this->mint(120) . '&to=/';
     self::assertSame(200, $this->gate('/', $cookie)->getStatusCode());
 
@@ -117,7 +117,7 @@ final class PreviewGateTest extends KernelTestBase {
     self::assertStringNotContainsString('domain=', $cookie);
     self::assertStringNotContainsString('secure', $cookie, 'Not on plain http.');
     $value = explode(';', substr((string) $response->headers->get('X-Gate-Set-Cookie'), strlen('bakers_preview=')))[0];
-    self::assertSame((int) $this->contributor->id(), $this->container->get(GateToken::class)->verify(urldecode($value), $this->host));
+    self::assertSame((int) $this->contributor->id(), $this->container->get(GateToken::class)->verify(urldecode($value), $this->host, GateToken::COOKIE));
 
     $secure = $this->gate('/.bakers/gate?t=' . $this->mint(120) . '&to=/', https: TRUE);
     self::assertStringContainsString('; secure', strtolower((string) $secure->headers->get('X-Gate-Set-Cookie')));
@@ -134,11 +134,11 @@ final class PreviewGateTest extends KernelTestBase {
   }
 
   /**
-   * A token of another host, or an expired one, goes back to the entry point.
+   * A token of another host, an expired one or a cookie goes to the entry point.
    */
   public function testRefusedTokenGoesToTheEntryPoint(): void {
-    $other = $this->container->get(GateToken::class)->mint('x-1-web-abcdefgh.preview.test', (int) $this->contributor->id(), 120);
-    foreach ([$other, $this->mint(-1), 'garbage'] as $token) {
+    $other = $this->container->get(GateToken::class)->mint('x-1-web-abcdefgh.preview.test', (int) $this->contributor->id(), 120, GateToken::ENTRY);
+    foreach ([$other, $this->mint(-1), 'garbage', $this->mint(28800, GateToken::COOKIE)] as $token) {
       $response = $this->gate('/.bakers/gate?t=' . $token . '&to=/deep');
       self::assertSame(401, $response->getStatusCode());
       self::assertSame(self::APP . '/_preview/enter/' . $this->host . '?to=' . rawurlencode('/deep'), $response->headers->get('X-Gate-Location'));
@@ -150,7 +150,7 @@ final class PreviewGateTest extends KernelTestBase {
    * A valid cookie passes, and the app never sees it.
    */
   public function testValidCookiePassesWithoutTheGateCookie(): void {
-    $cookie = $this->mint(28800);
+    $cookie = $this->mint(28800, GateToken::COOKIE);
     $response = $this->gate('/page', "a=1; bakers_preview=$cookie; b=2");
     self::assertSame(200, $response->getStatusCode());
     self::assertSame('a=1; b=2', $response->headers->get('X-Gate-Cookie'));
@@ -161,7 +161,7 @@ final class PreviewGateTest extends KernelTestBase {
    * Without a valid cookie the request goes to the entry point with its path.
    */
   public function testMissingOrExpiredCookieGoesToTheEntryPoint(): void {
-    foreach (['', 'bakers_preview=' . $this->mint(-1), 'bakers_preview=x'] as $cookie) {
+    foreach (['', 'bakers_preview=' . $this->mint(-1, GateToken::COOKIE), 'bakers_preview=x', 'bakers_preview=' . $this->mint(120)] as $cookie) {
       $response = $this->gate('/path?q=1', $cookie);
       self::assertSame(401, $response->getStatusCode());
       self::assertSame(self::APP . '/_preview/enter/' . $this->host . '?to=' . rawurlencode('/path?q=1'), $response->headers->get('X-Gate-Location'));
@@ -187,7 +187,7 @@ final class PreviewGateTest extends KernelTestBase {
     parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
     self::assertSame('/some/path?q=1', $query['to']);
     self::assertIsString($query['t']);
-    self::assertSame((int) $this->contributor->id(), $this->container->get(GateToken::class)->verify($query['t'], $this->host));
+    self::assertSame((int) $this->contributor->id(), $this->container->get(GateToken::class)->verify($query['t'], $this->host, GateToken::ENTRY));
     self::assertStringNotContainsString('@', $location, 'No credentials in the URL.');
   }
 
@@ -248,8 +248,8 @@ final class PreviewGateTest extends KernelTestBase {
   /**
    * A token for the contributor on the world host.
    */
-  private function mint(int $ttl): string {
-    return $this->container->get(GateToken::class)->mint($this->host, (int) $this->contributor->id(), $ttl);
+  private function mint(int $ttl, string $purpose = GateToken::ENTRY): string {
+    return $this->container->get(GateToken::class)->mint($this->host, (int) $this->contributor->id(), $ttl, $purpose);
   }
 
   /**
