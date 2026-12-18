@@ -38,6 +38,10 @@ services:
       MAIL_SMTP_DSN: smtp://mailpit:1025
       # Off like SaaS for the browser suite; the gate recreates php with 1 for the conductor suite.
       FEATURE_FLAG_RUN_LOG_STORAGE: ${GATE_RUN_LOG_STORAGE:-0}
+      # The preview server (profile previews): the gate sends visitors back to this app, and a
+      # small route limit keeps the limit scenario short.
+      PREVIEW_APP_URL: http://nginx
+      PREVIEW_ROUTE_LIMIT: "2"
 
   mailpit:
     image: axllent/mailpit:v1.27.0
@@ -52,6 +56,8 @@ services:
       MAILPIT_BASE_URL: http://mailpit:8025
       # docker/e2e/drush runs drush in this container.
       PHP_CONTAINER: "${COMPOSE_PROJECT_NAME}-php-1"
+      # Turns on the @preview-server scenarios; Chromium maps *.PREVIEW_DOMAIN to nginx.
+      PREVIEW_DOMAIN: ${PREVIEW_DOMAIN:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - bakers_test:/bakers-test

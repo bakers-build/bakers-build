@@ -1,0 +1,26 @@
+# Ingress overlay for the shared preview server, layered after docker-compose.traefik.yml by
+# stacks that run the `previews` profile (komodo/bakers.toml: prod):
+#   file_paths = ["docker-compose.yml", "docker-compose.traefik.yml", "docker-compose.previews.yml"]
+# Every *.<PREVIEW_DOMAIN> host goes to the nginx gate (8081); frp.<PREVIEW_DOMAIN> carries the
+# frpc control connection (8082). The wildcard certificate needs a DNS-01 resolver on the
+# host's Traefik, named by PREVIEW_CERTRESOLVER.
+services:
+  nginx:
+    labels:
+      # With more than one service on nginx, every router names its own.
+      - "traefik.http.routers.${STACK_NAME}.service=${STACK_NAME}"
+      - "traefik.http.routers.${STACK_NAME}-previews.rule=HostRegexp(`^[a-z0-9-]+\\.${PREVIEW_DOMAIN:?Set PREVIEW_DOMAIN}$$`)"
+      - "traefik.http.routers.${STACK_NAME}-previews.entrypoints=websecure"
+      - "traefik.http.routers.${STACK_NAME}-previews.service=${STACK_NAME}-previews"
+      - "traefik.http.routers.${STACK_NAME}-previews.tls.certresolver=${PREVIEW_CERTRESOLVER:-letsencrypt-dns}"
+      - "traefik.http.routers.${STACK_NAME}-previews.tls.domains[0].main=${PREVIEW_DOMAIN}"
+      - "traefik.http.routers.${STACK_NAME}-previews.tls.domains[0].sans=*.${PREVIEW_DOMAIN}"
+      - "traefik.http.services.${STACK_NAME}-previews.loadbalancer.server.port=8081"
+      - "traefik.http.routers.${STACK_NAME}-frp.rule=Host(`frp.${PREVIEW_DOMAIN}`)"
+      - "traefik.http.routers.${STACK_NAME}-frp.priority=1000"
+      - "traefik.http.routers.${STACK_NAME}-frp.entrypoints=websecure"
+      - "traefik.http.routers.${STACK_NAME}-frp.service=${STACK_NAME}-frp"
+      - "traefik.http.routers.${STACK_NAME}-frp.tls.certresolver=${PREVIEW_CERTRESOLVER:-letsencrypt-dns}"
+      - "traefik.http.routers.${STACK_NAME}-frp.tls.domains[0].main=${PREVIEW_DOMAIN}"
+      - "traefik.http.routers.${STACK_NAME}-frp.tls.domains[0].sans=*.${PREVIEW_DOMAIN}"
+      - "traefik.http.services.${STACK_NAME}-frp.loadbalancer.server.port=8082"

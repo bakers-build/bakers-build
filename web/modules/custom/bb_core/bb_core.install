@@ -119,3 +119,14 @@ function bb_core_update_11007(): void {
     $manager->installFieldStorageDefinition('base_branch_override', 'bb_ticket', 'bb_core', $definition);
   }
 }
+
+/**
+ * Installs the conductor preview token hash.
+ */
+function bb_core_update_11008(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getFieldStorageDefinition('preview_token', 'bb_conductor') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_conductor')['preview_token'];
+    $manager->installFieldStorageDefinition('preview_token', 'bb_conductor', 'bb_core', $definition);
+  }
+}

@@ -62,6 +62,14 @@ grep -Eq 'DEPLOY_INIT_MODE|DEPLOY_INSTALL_PROFILE' "$TOML" \
   && fail "DEPLOY_INIT_MODE/DEPLOY_INSTALL_PROFILE must be gone from komodo/bakers.toml" \
   || pass "DEPLOY_INIT_MODE/DEPLOY_INSTALL_PROFILE absent from komodo/bakers.toml"
 
+# Scenario: The shared preview server runs only under its own profile.
+echo " $DEFAULT_SVCS " | grep -q ' frps ' \
+  && fail "frps must NOT be in the default profile" \
+  || pass "frps is absent from the default profile"
+dc --profile previews config --services | grep -qx frps \
+  || fail "frps must exist under the previews profile"
+pass "frps is profile-gated under previews"
+
 # Scenario: Compose renders for both profiles.
 [ -n "$DEFAULT_CFG" ]  || fail "default profile did not render"
 [ -n "$INSTALL_CFG" ]  || fail "install profile did not render"

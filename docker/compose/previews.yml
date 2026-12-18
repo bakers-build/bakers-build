@@ -1,0 +1,42 @@
+# The shared preview server behind Traefik: `docker compose -f docker-compose.yml -f traefik.yml
+# -f previews.yml --profile previews up -d`. Every *.PREVIEW_DOMAIN host goes to the nginx gate,
+# frp.PREVIEW_DOMAIN to frps; one wildcard certificate comes from a DNS-01 challenge.
+services:
+  traefik:
+    # traefik.yml's flags plus the DNS-01 resolver; a command replaces, it does not merge.
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:-${ADMIN_EMAIL}}
+      - --certificatesresolvers.le.acme.storage=/acme/acme.json
+      - --certificatesresolvers.le.acme.tlschallenge=true
+      - --certificatesresolvers.dns.acme.email=${ACME_EMAIL:-${ADMIN_EMAIL}}
+      - --certificatesresolvers.dns.acme.storage=/acme/acme-dns.json
+      - --certificatesresolvers.dns.acme.dnschallenge.provider=${PREVIEW_DNS_PROVIDER:?Set PREVIEW_DNS_PROVIDER}
+    # The DNS provider's credentials, e.g. CF_DNS_API_TOKEN=...
+    env_file:
+      - path: preview-dns.env
+        required: false
+  nginx:
+    labels:
+      traefik.http.routers.bakers.service: bakers
+      traefik.http.services.bakers.loadbalancer.server.port: "80"
+      traefik.http.routers.bakers-previews.rule: HostRegexp(`^[a-z0-9-]+\.${PREVIEW_DOMAIN:?Set PREVIEW_DOMAIN}$$`)
+      traefik.http.routers.bakers-previews.entrypoints: websecure
+      traefik.http.routers.bakers-previews.service: bakers-previews
+      traefik.http.routers.bakers-previews.tls.certresolver: dns
+      traefik.http.routers.bakers-previews.tls.domains[0].main: ${PREVIEW_DOMAIN}
+      traefik.http.routers.bakers-previews.tls.domains[0].sans: "*.${PREVIEW_DOMAIN}"
+      traefik.http.services.bakers-previews.loadbalancer.server.port: "8081"
+      traefik.http.routers.bakers-frp.rule: Host(`frp.${PREVIEW_DOMAIN}`)
+      traefik.http.routers.bakers-frp.priority: "1000"
+      traefik.http.routers.bakers-frp.entrypoints: websecure
+      traefik.http.routers.bakers-frp.service: bakers-frp
+      traefik.http.routers.bakers-frp.tls.certresolver: dns
+      traefik.http.routers.bakers-frp.tls.domains[0].main: ${PREVIEW_DOMAIN}
+      traefik.http.routers.bakers-frp.tls.domains[0].sans: "*.${PREVIEW_DOMAIN}"
+      traefik.http.services.bakers-frp.loadbalancer.server.port: "8082"

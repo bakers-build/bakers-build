@@ -11,6 +11,7 @@ module:
   bb_login: 0
   bb_login_oauth: 0
   bb_oauth_device: 0
+  bb_preview: 0
   bb_ticket_trigger: 0
   bb_track: 0
   bb_webhook: 0
