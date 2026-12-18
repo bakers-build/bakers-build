@@ -136,9 +136,9 @@ REGISTRY_IMAGE_DOCS=ghcr.io/bakers-build/bakers-build/docs:main
 # The shared preview server (frps + nginx gate, profile previews). Its zone lies outside
 # bakers.build so previews share no cookies with the app (Public Suffix List request:
 # docs/bakers/public-suffix-request.md). Before the first deploy a person registers the
-# domain, points *.bakers-preview.dev and bakers-preview.dev at this host, and adds the
+# domain, points *.bakers.run and bakers.run at this host, and adds the
 # DNS-01 resolver `letsencrypt-dns` to the host's Traefik for the wildcard certificate.
-PREVIEW_DOMAIN=bakers-preview.dev
+PREVIEW_DOMAIN=bakers.run
 PREVIEW_PLUGIN_SECRET=[[BB_PROD_PREVIEW_PLUGIN_SECRET]]
 PREVIEW_APP_URL=https://app.bakers.build
 # Auto-deploy runs scripts/deploy/site-deploy.sh: drush deploy (Komodo dumps first). It installs
