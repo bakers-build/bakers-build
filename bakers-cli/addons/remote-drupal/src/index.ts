@@ -21,6 +21,7 @@ import type {
   FinalizableRun,
   FrozenTicket,
   InboxSnapshot,
+  PreviewSession,
   RemotePlugin,
   RunMetrics,
   RunWriteAttributes,
@@ -503,6 +504,33 @@ export class DrupalBbRemote implements BbRemote {
     })) as {
       data?: { id?: unknown; attributes?: { status?: unknown } };
     };
+  }
+
+  async previewSession(
+    conductorId: string,
+    issue: boolean,
+  ): Promise<PreviewSession> {
+    const res = (await this.api.post('bakers/preview/session', {
+      data: { attributes: { conductor_id: conductorId, issue } },
+    })) as { data?: { attributes?: PreviewSession } };
+    const session = res.data?.attributes;
+    if (!session || !('zone' in session))
+      throw new Error('bakers/preview/session answered no session');
+    return session;
+  }
+
+  async previewHost(
+    conductorId: string,
+    ticket: string,
+    key: string,
+  ): Promise<string> {
+    const res = (await this.api.post('bakers/preview/host', {
+      data: { attributes: { conductor_id: conductorId, ticket, key } },
+    })) as { data?: { attributes?: { host?: unknown } } };
+    const host = res.data?.attributes?.host;
+    if (typeof host !== 'string' || host === '')
+      throw new Error(`the bakers server assigned no preview host for ${ticket}/${key}`);
+    return host;
   }
 
   async registerConductor(reg: ConductorRegistration): Promise<string> {

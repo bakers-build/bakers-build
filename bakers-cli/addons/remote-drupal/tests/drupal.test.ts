@@ -2125,3 +2125,54 @@ describe('drupalRemote.createRemote', () => {
     );
   });
 });
+
+describe('preview session and host (zero-config previews)', () => {
+  it('previewSession POSTs bakers/preview/session and returns the settings', async () => {
+    const post = vi.fn(async () => ({
+      data: {
+        attributes: {
+          zone: 'preview.test',
+          server_addr: 'frp.preview.test',
+          server_port: 443,
+          protocol: 'wss',
+          token: 'tok',
+        },
+      },
+    }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    expect(await remote.previewSession('runner-1', true)).toEqual({
+      zone: 'preview.test',
+      server_addr: 'frp.preview.test',
+      server_port: 443,
+      protocol: 'wss',
+      token: 'tok',
+    });
+    expect(post).toHaveBeenCalledWith('bakers/preview/session', {
+      data: { attributes: { conductor_id: 'runner-1', issue: true } },
+    });
+  });
+
+  it('previewHost POSTs bakers/preview/host and returns the host', async () => {
+    const post = vi.fn(async () => ({
+      data: { attributes: { host: 'bakers-1-web-abcdefgh.preview.test' } },
+    }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    expect(await remote.previewHost('runner-1', 'BAKERS-1', 'web')).toBe(
+      'bakers-1-web-abcdefgh.preview.test',
+    );
+    expect(post).toHaveBeenCalledWith('bakers/preview/host', {
+      data: {
+        attributes: { conductor_id: 'runner-1', ticket: 'BAKERS-1', key: 'web' },
+      },
+    });
+  });
+
+  it('previewHost refuses an answer without a host', async () => {
+    const remote = new DrupalBbRemote(
+      fakeClient({ post: vi.fn(async () => ({ data: { attributes: {} } })) }),
+    );
+    await expect(remote.previewHost('r', 'T-1', 'web')).rejects.toThrow(
+      /no preview host/,
+    );
+  });
+});

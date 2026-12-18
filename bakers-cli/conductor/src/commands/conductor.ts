@@ -46,7 +46,11 @@ import { resolveBbProjectContext } from '../bakers-project-context.js';
 import { composeConductorConfig, loadConductorConfig } from '../config.js';
 import { Conductor, registrationOf } from '../core/conductor.js';
 import { watchForRestart } from '../core/self-restart.js';
-import type { BbExecutor } from '../plugins/executor.js';
+import type {
+  BbExecutor,
+  HookListener,
+  RunnerContext,
+} from '../plugins/executor.js';
 import {
   type ResolvedAgent,
   selectAgents,
@@ -534,6 +538,64 @@ async function cmdPoll(deps: BbCliDeps, log: LogOpts = {}): Promise<void> {
   await conductor.tick();
 }
 
+/** What runner hooks get: this conductor's id, `~/.bakers` and its server's preview calls. */
+function runnerContext(
+  config: ConductorFileConfig,
+  remote: BbRemote,
+  logger: RunnerContext['logger'],
+): RunnerContext {
+  const id = conductorIdOf(config);
+  const { previewSession, previewHost } = remote;
+  return {
+    conductorId: id,
+    home: homeBbDir(),
+    logger,
+    ...(previewSession && previewHost
+      ? {
+          preview: {
+            session: (issue: boolean) =>
+              previewSession.call(remote, id, issue),
+            host: (ticket: string, key: string) =>
+              previewHost.call(remote, id, ticket, key),
+          },
+        }
+      : {}),
+  };
+}
+
+/** Runs every `runner_started` listener; a failing one is logged, never fatal. Returns the stop of all. */
+async function startRunnerHooks(
+  listeners: readonly HookListener[],
+  ctx: RunnerContext,
+): Promise<() => Promise<void>> {
+  const stops: Array<{ id: string; stop(): Promise<void> }> = [];
+  for (const listener of listeners) {
+    if (!listener.runner_started) continue;
+    const id = listener.id ?? '(unnamed)';
+    try {
+      const started = await listener.runner_started(ctx);
+      if (started) stops.push({ id, stop: () => started.stop() });
+    } catch (err) {
+      ctx.logger.error(
+        { listener: id, err: String(err) },
+        `runner_started listener ${id} failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+  return async () => {
+    for (const { id, stop } of stops.reverse()) {
+      try {
+        await stop();
+      } catch (err) {
+        ctx.logger.warn(
+          { listener: id, err: String(err) },
+          `runner_started listener ${id} did not stop cleanly`,
+        );
+      }
+    }
+  };
+}
+
 /** `bakers conductor check`: whether each enabled agent can start its sandbox. */
 async function cmdCheck(deps: BbCliDeps): Promise<void> {
   const config = await resolveConfig(deps);
@@ -597,6 +659,26 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
     for (const line of failures.length ? failures : [`${name}: sandbox ok`])
       console.log(hideEnvValues(line));
     if (failures.length) process.exitCode = 1;
+  }
+  const checks = (config.hookListeners ?? []).filter((l) => l.runner_check);
+  if (checks.length) {
+    const quiet = { info() {}, warn() {}, error() {} };
+    const ctx = runnerContext(config, await resolveRemote(deps, config), quiet);
+    for (const listener of checks) {
+      try {
+        for (const row of (await listener.runner_check?.(ctx)) ?? []) {
+          console.log(hideEnvValues(row.text));
+          if (!row.ok) process.exitCode = 1;
+        }
+      } catch (err) {
+        console.log(
+          hideEnvValues(
+            `${listener.id ?? 'addon'}: check failed: ${err instanceof Error ? err.message : String(err)}`,
+          ),
+        );
+        process.exitCode = 1;
+      }
+    }
   }
 }
 
@@ -793,6 +875,11 @@ async function cmdStartForeground(
   await conductor.startTools(
     join(homeBbDir(), 'conductors', `${conductor.id}.json`),
   );
+  // What lives as long as this runner, such as the managed preview tunnel.
+  const stopRunnerHooks = await startRunnerHooks(
+    config.hookListeners ?? [],
+    runnerContext(config, remote, logger),
+  );
   const controller = new AbortController();
   let restart = false;
   let reason = 'serve ended';
@@ -981,6 +1068,7 @@ async function cmdStartForeground(
   } finally {
     watcher?.close();
     clearInterval(versionTimer);
+    await stopRunnerHooks();
     await conductor.stopTools();
     for (const [signal, handler] of signalHandlers)
       process.removeListener(signal, handler);
