@@ -15,6 +15,7 @@ import {
   findDefaultExportObject,
   hideEnvValues,
   hideInError,
+  hostExecutes,
   loadAddonPreset,
   loadEnvFiles,
   loadRunClone,
@@ -852,7 +853,10 @@ async function loadEngineConfig(
     throw new Error(`${configPath}: ${error.message}`);
   });
   const defaultRuntime = runtimes.entries[runtimes.default] as RuntimePlugin;
-  if (Object.values(runtimes.entries).some((r) => r.isolates)) {
+  const placement = machineCtx.runtime?.placement ?? {};
+  // A VM-only project runs no command on the host, so nothing needs protecting.
+  const protect = hostExecutes(Object.values(runtimes.entries), placement);
+  if (protect) {
     try {
       assertProtectedEntryPoints(config.hooks, readOnly ?? []);
     } catch (error) {
@@ -876,7 +880,6 @@ async function loadEngineConfig(
   const runtimeEnvProbe: NonNullable<ConductorFileConfig['runtime_env_probe']> =
     {};
   // A miss (a restart) asks the catalog's runtimes; none knowing an isolating worktree refuses.
-  const placement = machineCtx.runtime?.placement ?? {};
   const commandKeys = [
     ...HOOK_SLOTS,
     ...(config.hooks?.provision_up !== undefined ? ['provision_up'] : []),
@@ -1261,6 +1264,7 @@ async function loadEngineConfig(
     // The host may be a copy carrying the machine's prompt, so compare the alias.
     ...(runtimes.default !== 'system' ? { runtime: defaultRuntime } : {}),
     ...(readOnly ? { readOnly } : {}),
+    protect,
     marketplaces,
     hookListeners,
     ...(inboxAddons.length > 0 ? { inboxAddons } : {}),

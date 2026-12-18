@@ -2037,6 +2037,7 @@ export class Conductor {
       saveRunClone({
         ...ws.clone,
         protectedPaths: this.config.readOnly ?? [],
+        ...(this.config.protect === false ? { unprotected: true } : {}),
         runtime: runtime.alias,
       });
     if (ws.clone?.stash || ws.clone?.setAside)
@@ -2211,7 +2212,9 @@ export class Conductor {
         '\n\nRuntime context: fresh clone of the ticket branch. ' +
         'Commit before you end; untracked files stay, other uncommitted changes come back as a stash. ' +
         'forge_push transfers and pushes your commits; forge_fetch refreshes origin refs. ' +
-        `Read-only here: ${['.bakers', ...(this.config.readOnly ?? [])].filter((path, index, all) => all.indexOf(path) === index).join(', ')}. ` +
+        (this.config.protect === false
+          ? ''
+          : `Read-only here: ${['.bakers', ...(this.config.readOnly ?? [])].filter((path, index, all) => all.indexOf(path) === index).join(', ')}. `) +
         'forge_update_branch merges the target into your branch; follow its sync: in_place, run the returned git merge --ff-only; restart, cancel with bakers_run_cancel; conflict, resolve it in the run if the answer says so, else stop and report it.';
       const stashed = ws.clone.stash?.paths.length;
       if (stashed)
@@ -2337,9 +2340,10 @@ export class Conductor {
       throw new Error(
         'the runtime isolates runs, but the workspace provides no run clone',
       );
-    const protectedPaths = isolates
-      ? protectedProjectPaths(ws.path, this.config.readOnly ?? [])
-      : [];
+    const protectedPaths =
+      isolates && this.config.protect !== false
+        ? protectedProjectPaths(ws.path, this.config.readOnly ?? [])
+        : [];
     const command = chosen.agent.launchCommand(
       prompt,
       identity,

@@ -483,6 +483,18 @@ describe('runtime slot — launch wrapping', () => {
     ]);
   });
 
+  it('protects nothing in a run of a VM-only project', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup(recordingRuntime([], rec));
+    s.config.readOnly = ['.ddev'];
+    s.config.protect = false;
+    await s.run();
+    expect(loadRunClone(worktree)?.unprotected).toBe(true);
+    expect(rec.wraps[0]?.readPaths ?? []).toEqual([]);
+    expect(s.seen.prompt).toContain('fresh clone of the ticket branch');
+    expect(s.seen.prompt).not.toContain('Read-only here');
+  });
+
   it.each([
     'missing',
     'escaping',

@@ -2349,6 +2349,53 @@ describe('slot catalogs for runtime, executor and workspace', () => {
     );
   });
 
+  describe('a project whose enabled runtimes all run commands in their environment', () => {
+    const vmOnly = (body: string) => {
+      const path = writeDescriptorConfig(
+        `runtime: { enabled: ['vm'] }, ${body} addons: ['./runtime.js'],`,
+      );
+      writeFileSync(
+        join(dirname(path), 'runtime.js'),
+        `export const runtimes = acc => [...acc, { kind: 'runtime', id: 'vm', isolates: true, environment: 'run', requiredModules: [] }];`,
+      );
+      return loadConductorConfig(path);
+    };
+    const hooks = `hooks: { after_create: 'ddev start', provision_exec: { drush: 'ddev drush' } },`;
+
+    it('loads host commands outside a protected path and turns protection off', async () => {
+      writeMachine('');
+      const cfg = await vmOnly(hooks);
+      expect(cfg.protect).toBe(false);
+    });
+
+    it('still requires a protected entry point for a command the machine places on the host', async () => {
+      writeMachine(`runtime: { placement: { after_create: 'host' } },`);
+      await expect(vmOnly(hooks)).rejects.toThrow(
+        /hooks\.after_create.*protected path/,
+      );
+    });
+
+    it('keeps protection while the host runtime system stays enabled', async () => {
+      writeMachine('');
+      const path = writeDescriptorConfig(`${hooks} addons: ['./runtime.js'],`);
+      writeFileSync(
+        join(dirname(path), 'runtime.js'),
+        `export const runtimes = acc => [...acc, { kind: 'runtime', id: 'vm', isolates: true, environment: 'run', requiredModules: [] }];`,
+      );
+      await expect(loadConductorConfig(path)).rejects.toThrow(
+        /hooks\.after_create.*protected path/,
+      );
+    });
+
+    it('protects a project with a host-executing isolating runtime', async () => {
+      writeMachine('');
+      const cfg = await load(
+        `hooks: { after_create: 'bash .bakers/init.sh' },`,
+      );
+      expect(cfg.protect).toBe(true);
+    });
+  });
+
   describe('runtime.placement', () => {
     const exec = `hooks: { provision_exec: { deploy: 'sh .bakers/deploy.sh', show: 'sh .bakers/show.sh' } },`;
     const call = async (cfg: Awaited<ReturnType<typeof load>>, key: string) => {
