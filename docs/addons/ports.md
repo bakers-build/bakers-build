@@ -8,13 +8,13 @@ The `bakers ports` commands ship with the CLI. The addon entry adds the **Test s
 
 ## Enable it
 
-1. Add the package to `addons` with one tunnel transport in its `with.transport`, usually in `~/.bakers/machine.config.js`: [Named Cloudflare](/addons/ports-cloudflare) and [frp](/addons/ports-frp) give a fixed name (`https://<ticket>-<key>.<zone>`), [Cloudflare Quick](/addons/ports-cloudflare-quick) an allocated `trycloudflare.com` URL. Named Cloudflare and frp also need their connector running there.
+1. Add the package to `addons` with one tunnel transport in its `with.transport`, usually in `~/.bakers/machine.config.js`. Use [frp](/addons/ports-frp) behind the gated [preview server](/self-hosting/previews).
 
    ```js
    addons: [
      {
        use: '@bakers-build/addon-ports',
-       with: { transport: { use: '@bakers-build/addon-ports-cloudflare-quick' } },
+       with: { transport: { use: '@bakers-build/addon-ports-frp', with: { /* see frp tunnel */ } } },
      },
    ],
    ```
@@ -55,6 +55,10 @@ bakers ports reap                         # machine-wide reconciliation
 - Reap is no message: run `bakers ports reap` or wire the [`after_done` hook](/provision/add-lifecycle-hooks#clean-up-a-preview), so finished tickets leave no tunnel.
 - A public URL is reachable from the internet while the tunnel lives. A protecting transport's Basic auth header is ignored on cookie-only routes.
 - A [link](/configuration/project/links) to a shared service's origin opens through its tunnel.
+
+## Alternatives (not recommended)
+
+[Named Cloudflare](/addons/ports-cloudflare) and [Cloudflare Quick](/addons/ports-cloudflare-quick) publish previews **unprotected**: anyone with the URL opens them.
 
 ::: tip Ask your AI
 "Add the ports addon with a transport to my machine file's addons, then run the checks."

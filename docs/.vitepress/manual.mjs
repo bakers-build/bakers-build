@@ -151,9 +151,9 @@ export const SIDEBAR = {
     group("Ports and previews", [
       ["Ports", "/addons/ports"],
       ["Shared processes", "/addons/ports-services"],
+      ["frp tunnel", "/addons/ports-frp"],
       ["Named Cloudflare tunnel", "/addons/ports-cloudflare"],
       ["Cloudflare Quick tunnel", "/addons/ports-cloudflare-quick"],
-      ["frp tunnel", "/addons/ports-frp"],
     ]),
     group("Commands", [
       ["Daemon", "/addons/daemon"],

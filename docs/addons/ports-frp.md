@@ -2,7 +2,7 @@
 
 **A ports transport that shares services through your own frp server under fixed names.**
 
-For teams running their own [frp](https://gofrp.org/en/docs/) server; used by [Ports](/addons/ports).
+The recommended [Ports](/addons/ports) transport; best with the gated [preview server](/self-hosting/previews).
 
 ## Enable it
 
