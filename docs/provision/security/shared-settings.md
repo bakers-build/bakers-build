@@ -70,8 +70,8 @@ permissions; an unavailable sandbox can still cause a run to fail and consume re
 Under a runtime that runs commands on the host ([Docker](/addons/runtime-docker),
 [Bubblewrap](/addons/runtime-bwrap), `system`), or host `runtime.placement`, one principle holds:
 on the host, only code from protected paths runs; everything else runs in a container; only checked
-commits come back. A project enabling only [sbx](/addons/runtime-sbx) needs no protection
-([examples](/provision/add-lifecycle-hooks#when-the-protection-applies)).
+commits come back. An [sbx](/addons/runtime-sbx) run gets no protection
+([rules and examples](/provision/add-lifecycle-hooks#when-the-protection-applies)).
 
 The protected paths come from the project alone, in `.bakers/project.config.js`:
 

@@ -87,12 +87,12 @@ runtime has no such check and no such protection.
 
 ### When the protection applies
 
-The protection applies only where a command can run on the host: when any runtime the project
+The entry-point rule applies only where a command can run on the host: when any runtime the project
 enables (`runtime.enabled`, else every catalog entry and the built-in `system`) runs commands on the
 host, such as [Docker](/addons/runtime-docker), [Bubblewrap](/addons/runtime-bwrap), microsandbox or
 `system`, or when the machine's [`runtime.placement`](/provision/tools-and-integrations#where-tools-run)
 puts a command on the host. [sbx](/addons/runtime-sbx) runs hooks, provision commands and links in its
-microVM, so a project that enables only sbx needs no protection:
+microVM, so a project that enables only sbx needs no wrapper:
 
 ```js
 // VM-only project: no protection
@@ -103,17 +103,16 @@ hooks: {
 },
 ```
 
-Its runs get no read-only mounts, and `forge_update_branch` and `forge_push` accept changes to
-`.bakers/`. A project that also enables a host runtime keeps the full protection for all its runs,
-sbx runs included: otherwise an sbx run could commit a changed `.bakers/` script that the next
-Docker run executes on the host.
+Read-only mounts and the forge checks apply per run: a run on a runtime that runs commands on the
+host gets them, an sbx run never, unless the machine places a command on the host. An sbx run gets
+no read-only mounts, and `forge_update_branch` and `forge_push` accept its changes to `.bakers/`.
+A project with a host runtime keeps the entry-point rule for its hooks:
 
 ```js
-// project with a host runtime, alone or mixed: full protection
-runtime: { enabled: ['sbx', 'docker'], read_only: ['.bakers', '.ddev', '.github'] },
+// project with a host runtime, alone or mixed: docker runs protected, sbx runs not
+runtime: { enabled: ['sbx', 'docker'], read_only: ['.ddev', '.github'] },
 hooks: { after_create: 'bash .bakers/ddev-init.sh' },
 ```
 
-A command the machine places on the host turns the full protection back on, even in a VM-only
-project.
-
+In a mixed project an sbx run may change a `.bakers/` script that the next Docker run of the same
+ticket executes on the host. Enable only sbx, or only host runtimes, when that matters.
