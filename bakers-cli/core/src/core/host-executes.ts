@@ -1,17 +1,23 @@
+type RuntimeKind = { isolates: boolean; environment?: 'run' | 'host' };
+
+/** A host runtime isolates runs but executes their commands on the host; an undeclared environment counts as host. */
+function isHostRuntime(r: RuntimeKind): boolean {
+  return r.isolates && r.environment !== 'run';
+}
+
 /**
- * Whether a project needs the host-execution protection (protected entry
- * points, read-only mounts, forge's protected-path checks): it isolates runs,
- * and a command can still run on the host — an enabled runtime runs commands
- * on the host, or the machine places one there. A runtime that runs commands
- * in its own environment (`'run'`) cannot execute the run's files on the host.
+ * Whether a project needs the host-execution protection (hooks and provision
+ * commands start with a locked script): one of its enabled runtimes is a host
+ * runtime. A runtime that runs commands in its own environment (`'run'`) never
+ * executes the run's files on the host; a non-isolating one has no run files
+ * to protect.
  */
-export function hostExecutes(
-  runtimes: readonly { isolates: boolean; environment?: 'run' | 'host' }[],
-  placement: Readonly<Record<string, string>>,
-): boolean {
-  return (
-    runtimes.some((r) => r.isolates) &&
-    (runtimes.some((r) => r.environment !== 'run') ||
-      Object.values(placement).includes('host'))
-  );
+export function hostExecutes(runtimes: readonly RuntimeKind[]): boolean {
+  return runtimes.some(isHostRuntime);
+}
+
+/** The paths a run of `runtime` mounts read-only: its own `locked` list, with `.bakers` first on a host runtime. */
+export function lockedPaths(runtime: RuntimeKind, own: readonly string[]): string[] {
+  if (!runtime.isolates) return [];
+  return [...new Set(isHostRuntime(runtime) ? ['.bakers', ...own] : own)];
 }

@@ -173,7 +173,7 @@ export {
   hostCommandEntry,
   unprotectedEntryPoints,
 } from './core/host-commands.js';
-export { hostExecutes } from './core/host-executes.js';
+export { hostExecutes, lockedPaths } from './core/host-executes.js';
 export {
   changedProtectedPaths,
   protectedAmong,
