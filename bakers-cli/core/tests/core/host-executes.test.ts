@@ -20,7 +20,10 @@ describe('hostExecutes', () => {
 
 describe('lockedPaths', () => {
   it('puts .bakers first on a host runtime', () => {
-    expect(lockedPaths(docker, ['.ddev', '.bakers'])).toEqual(['.bakers', '.ddev']);
+    expect(lockedPaths(docker, ['.ddev', '.bakers'])).toEqual([
+      '.bakers',
+      '.ddev',
+    ]);
   });
   it('keeps only the own list on a runtime that runs commands in its environment', () => {
     expect(lockedPaths(sbx, ['.github'])).toEqual(['.github']);

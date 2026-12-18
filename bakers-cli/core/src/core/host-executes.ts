@@ -17,7 +17,10 @@ export function hostExecutes(runtimes: readonly RuntimeKind[]): boolean {
 }
 
 /** The paths a run of `runtime` mounts read-only: its own `locked` list, with `.bakers` first on a host runtime. */
-export function lockedPaths(runtime: RuntimeKind, own: readonly string[]): string[] {
+export function lockedPaths(
+  runtime: RuntimeKind,
+  own: readonly string[],
+): string[] {
   if (!runtime.isolates) return [];
   return [...new Set(isHostRuntime(runtime) ? ['.bakers', ...own] : own)];
 }

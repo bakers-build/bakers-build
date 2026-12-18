@@ -64,7 +64,9 @@ it('rejects a redirected built-in .bakers directory', () => {
   const root = fixture();
   rmSync(join(root, '.bakers'), { recursive: true });
   symlinkSync('.ddev', join(root, '.bakers'));
-  expect(() => protectedProjectPaths(root, ['.bakers'])).toThrow(/escapes or redirects/);
+  expect(() => protectedProjectPaths(root, ['.bakers'])).toThrow(
+    /escapes or redirects/,
+  );
 });
 
 it('protects the first worktree component of nested paths and deduplicates roots', () => {

@@ -9,9 +9,9 @@ import {
   killRunProcesses,
   layeredEnv,
   loadRunClone,
+  lockedPaths,
   type MachineContext,
   pickSecrets,
-  lockedPaths,
   protectedProjectPaths,
   saveRunClone,
   secretsFilePath,
@@ -564,8 +564,7 @@ export class Conductor {
 
   /** The worktree-relative paths the run mounts read-only: its own runtime's `locked`, `.bakers` first on a host runtime. */
   private lockedOf(runUuid: string): string[] {
-    const alias =
-      this.runRuntimes.get(runUuid) || this.runtimes.default;
+    const alias = this.runRuntimes.get(runUuid) || this.runtimes.default;
     return lockedPaths(
       this.runtimePlugin(runUuid),
       this.config.locked?.[alias] ?? [],

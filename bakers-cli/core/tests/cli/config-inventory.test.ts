@@ -1037,8 +1037,11 @@ describe('offline configuration inventory', () => {
           }),
         ]);
         expect(
-          check(machine(vm), `{runtime:{enabled:['vm','system']},${exec}}`, kinds)
-            .warnings,
+          check(
+            machine(vm),
+            `{runtime:{enabled:['vm','system']},${exec}}`,
+            kinds,
+          ).warnings,
         ).toEqual([]);
       });
 

@@ -2218,7 +2218,7 @@ describe('protected paths and host commands', () => {
     return loadConductorConfig(path);
   };
 
-  it('keeps the deprecated read_only list as the runtime\'s locked paths', async () => {
+  it("keeps the deprecated read_only list as the runtime's locked paths", async () => {
     const config = await load(`runtime: { read_only: ['.ddev', '.github'] },`);
     expect(config.locked).toEqual({ test: ['.ddev', '.github'] });
     expect(config.runtime?.isolates).toBe(true);
@@ -2388,7 +2388,7 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       expect(cfg.locked).toEqual({ preset: ['.ddev'] });
     });
 
-    it("does not accept a command in a locked path of a runtime that runs commands in its environment", async () => {
+    it('does not accept a command in a locked path of a runtime that runs commands in its environment', async () => {
       await expect(
         project(
           `runtime: { vm: { locked: ['.ddev'] } }, hooks: { after_create: 'bash .ddev/x.sh' },`,
