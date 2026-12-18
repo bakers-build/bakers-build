@@ -335,6 +335,7 @@ pass "komodo/bakers.toml enables the docs host on develop and prod only"
 PREVIEW_DOMAIN=preview.example.test PREVIEW_PLUGIN_SECRET=dummy-plugin-secret \
   RENDER_FORMAT=json render docker-compose.traefik.yml > "${TMPDIR:-/tmp}/bakers-plain.json"
 PREVIEW_DOMAIN=preview.example.test PREVIEW_PLUGIN_SECRET=dummy-plugin-secret \
+  PREVIEW_APP_URL=https://app.example.test PREVIEW_ROUTE_LIMIT=5 PREVIEW_BANDWIDTH=1MB \
   RENDER_FORMAT=json render docker-compose.traefik.yml -f docker-compose.previews.yml --profile previews \
   > "${TMPDIR:-/tmp}/bakers-previews.json"
 PLAIN_JSON="${TMPDIR:-/tmp}/bakers-plain.json" PREVIEWS_JSON="${TMPDIR:-/tmp}/bakers-previews.json" python3 <<'PYTEST'
@@ -361,6 +362,7 @@ for name in ("deploy", "php", "cron"):
     e = s[name]["environment"]
     assert e["PREVIEW_DOMAIN"] == "preview.example.test", name
     assert e["PREVIEW_PLUGIN_SECRET"] == "dummy-plugin-secret", name
+    assert (e["PREVIEW_APP_URL"], e["PREVIEW_ROUTE_LIMIT"], e["PREVIEW_BANDWIDTH"]) == ("https://app.example.test", "5", "1MB"), name
 # `docker compose config` keeps the `$$` escape; the container gets a single `$`.
 labels = {k: v.replace("$$", "$") for k, v in s["nginx"]["labels"].items()}
 r = "traefik.http.routers.dummy-stack"
@@ -406,8 +408,9 @@ values = dict(BAKERS_VERSION="1.2.3", DOMAIN="app.example.test", ADMIN_EMAIL="ad
     DB_PASSWORD="dummy-pw", DB_ROOT_PASSWORD="dummy-root-pw", HASH_SALT="dummy-salt",
     MAIL_SMTP_DSN="smtp://smtp.example.test:587", MAIL_FROM_ADDRESS="sender@example.test",
     PREVIEW_DOMAIN="preview.example.test", PREVIEW_PLUGIN_SECRET="dummy-plugin-secret",
-    PREVIEW_DNS_PROVIDER="cloudflare")
-for key in ("PREVIEW_DOMAIN", "PREVIEW_PLUGIN_SECRET", "PREVIEW_DNS_PROVIDER"):
+    PREVIEW_DNS_PROVIDER="cloudflare", PREVIEW_APP_URL="https://app.example.test", PREVIEW_ROUTE_LIMIT="5",
+    PREVIEW_BANDWIDTH="1MB")
+for key in ("PREVIEW_DOMAIN", "PREVIEW_PLUGIN_SECRET", "PREVIEW_DNS_PROVIDER", "PREVIEW_APP_URL", "PREVIEW_ROUTE_LIMIT", "PREVIEW_BANDWIDTH"):
     assert re.search(rf"^#? ?{key}=", example, re.M), f".env.example does not name {key}"
 lines = [l for l in example.splitlines() if not re.match(r"^[A-Z_][A-Z0-9_]*=", l) or l.split("=")[0] not in values]
 open(f"{work}/.env", "w").write("\n".join(lines + [f"{k}={v}" for k, v in values.items()]) + "\n")
@@ -420,6 +423,8 @@ s = c["services"]
 check_frps(s["frps"], c["configs"]["frps"]["content"], "self-hosted")
 for name in ("deploy", "php", "cron"):
     assert s[name]["environment"]["PREVIEW_DOMAIN"] == "preview.example.test", name
+    e = s[name]["environment"]
+    assert (e["PREVIEW_APP_URL"], e["PREVIEW_ROUTE_LIMIT"], e["PREVIEW_BANDWIDTH"]) == ("https://app.example.test", "5", "1MB"), name
 labels = {k: v.replace("$$", "$") for k, v in s["nginx"]["labels"].items()}
 assert labels["traefik.http.routers.bakers-previews.rule"] == "HostRegexp(`^[a-z0-9-]+\\.preview.example.test$`)"
 assert labels["traefik.http.routers.bakers-frp.rule"] == "Host(`frp.preview.example.test`)"

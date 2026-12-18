@@ -54,6 +54,9 @@ x-env: &env
   # The shared preview server (profile `previews`, docs: self-hosting/previews).
   PREVIEW_DOMAIN: ${PREVIEW_DOMAIN:-}
   PREVIEW_PLUGIN_SECRET: ${PREVIEW_PLUGIN_SECRET:-}
+  PREVIEW_APP_URL: ${PREVIEW_APP_URL:-}
+  PREVIEW_ROUTE_LIMIT: ${PREVIEW_ROUTE_LIMIT:-}
+  PREVIEW_BANDWIDTH: ${PREVIEW_BANDWIDTH:-}
 
 services:
   init-perms:
@@ -201,6 +204,11 @@ PREVIEW_DOMAIN=
 PREVIEW_PLUGIN_SECRET=
 # Traefik's DNS provider for the wildcard certificate, e.g. cloudflare; its credentials go in preview-dns.env.
 PREVIEW_DNS_PROVIDER=
+# Optional: the app URL the gate sends visitors back to (default https://DOMAIN), preview hosts per
+# runner (default 20) and bandwidth per preview (default 2MB).
+# PREVIEW_APP_URL=
+# PREVIEW_ROUTE_LIMIT=
+# PREVIEW_BANDWIDTH=
 ```
 
 | Variable | Value |
