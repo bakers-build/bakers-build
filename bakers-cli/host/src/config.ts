@@ -14,6 +14,7 @@ import {
   homeBbDir,
   inventoryConfig,
   readAddonCapabilities,
+  readRuntimeKinds,
   reportLoadedBbConfigFields,
   resolveBbConnectionSelection,
 } from '@bakers-build/core';
@@ -404,6 +405,7 @@ function buildConfigCommand(
         import.meta.url,
       ];
       planning.capabilities = {};
+      const runtimeKinds = {};
       for (const [path, source] of sources) {
         const specs = [...source.properties]
           .filter(
@@ -412,14 +414,34 @@ function buildConfigCommand(
               typeof property.value === 'string',
           )
           .map(([, property]) => property.value as string);
+        const bases = [
+          pathToFileURL(`${dirname(path)}/`).href,
+          ...projectBases,
+        ];
         Object.assign(
           planning.capabilities,
-          await readAddonCapabilities(specs, [
-            pathToFileURL(`${dirname(path)}/`).href,
-            ...projectBases,
-          ]),
+          await readAddonCapabilities(specs, bases),
+        );
+        // The protected-path check needs to know where each runtime runs commands.
+        const runtimeSpecs = [...source.properties]
+          .filter(
+            ([key, property]) =>
+              /^runtime\.catalog\[\d+\]\.use$/.test(key) &&
+              typeof property.value === 'string',
+          )
+          .map(([, property]) => property.value as string);
+        Object.assign(
+          runtimeKinds,
+          await readRuntimeKinds(
+            [
+              ...specs.filter((spec) => spec.includes('addon-runtime-')),
+              ...runtimeSpecs,
+            ],
+            bases,
+          ),
         );
       }
+      planning.runtimeKinds = runtimeKinds;
       Object.assign(
         planning.capabilities,
         await readAddonCapabilities(

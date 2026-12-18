@@ -174,8 +174,8 @@ export interface ConductorFileConfig extends ConductorSettings {
   workspace: WorkspacePlugin;
   /** The default runtime entry; the workspace reads it. Absent means on the host. */
   runtime?: RuntimePlugin;
-  /** The project's `runtime.read_only`: paths an isolated run sees read-only. */
-  readOnly?: string[];
+  /** The project's `runtime.<alias>.locked` per enabled alias: paths that runtime's runs see read-only. */
+  locked?: Record<string, string[]>;
   /** The project's agent plugin marketplaces; empty when it declares none. */
   marketplaces: MarketplaceDeclaration[];
   /**

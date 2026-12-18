@@ -21,7 +21,7 @@ addons: [
 ],
 ```
 
-For isolated runs, list `.ddev` in the project's `runtime.read_only` and protect it in DDEV's own containers too. See [host-executed files](/provision/add-lifecycle-hooks#protect-host-executed-files).
+On a host runtime, lock `.ddev` and protect it in DDEV's own containers too. See [host-executed files](/provision/add-lifecycle-hooks#protect-host-executed-files).
 
 Existing Ports installations also need this claimer entry.
 

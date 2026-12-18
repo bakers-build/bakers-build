@@ -25,21 +25,21 @@ function fixture() {
   writeFileSync(join(root, 'host.sh'), 'true');
   return root;
 }
-it('always protects .bakers and resolves existing files and directories without duplicates', () => {
+it('resolves exactly the given existing files and directories without duplicates', () => {
   const root = fixture();
-  expect(protectedProjectPaths(root, [])).toEqual([join(root, '.bakers')]);
+  expect(protectedProjectPaths(root, [])).toEqual([]);
   expect(
     protectedProjectPaths(root, ['.ddev', 'host.sh', '.bakers', '.ddev']),
   ).toEqual([
-    join(root, '.bakers'),
     join(root, '.ddev'),
     join(root, 'host.sh'),
+    join(root, '.bakers'),
   ]);
 });
-it('fails when the built-in .bakers directory is missing', () => {
+it('fails when a given .bakers directory is missing', () => {
   const root = fixture();
   rmSync(join(root, '.bakers'), { recursive: true });
-  expect(() => protectedProjectPaths(root, [])).toThrow();
+  expect(() => protectedProjectPaths(root, ['.bakers'])).toThrow();
 });
 it.each([
   'missing',
@@ -64,7 +64,9 @@ it('rejects a redirected built-in .bakers directory', () => {
   const root = fixture();
   rmSync(join(root, '.bakers'), { recursive: true });
   symlinkSync('.ddev', join(root, '.bakers'));
-  expect(() => protectedProjectPaths(root, [])).toThrow(/escapes or redirects/);
+  expect(() => protectedProjectPaths(root, ['.bakers'])).toThrow(
+    /escapes or redirects/,
+  );
 });
 
 it('protects the first worktree component of nested paths and deduplicates roots', () => {
@@ -77,7 +79,7 @@ it('protects the first worktree component of nested paths and deduplicates roots
       'scripts/host.sh',
       './scripts/nested/other.sh',
     ]),
-  ).toEqual([join(root, '.bakers'), join(root, 'scripts')]);
+  ).toEqual([join(root, 'scripts')]);
   expect(() => protectedProjectPaths(root, ['scripts/missing'])).toThrow();
 });
 it('rejects descendant symlinks throughout the effective protected tree without following them', () => {
@@ -101,7 +103,7 @@ it('rejects descendant hardlinks even when the selected file has no aliases', ()
 it('scans the mandatory .bakers tree and selected top-level files for writable aliases', () => {
   const root = fixture();
   linkSync(join(root, 'host.sh'), join(root, '.bakers/alias'));
-  expect(() => protectedProjectPaths(root, [])).toThrow(/hardlink/);
+  expect(() => protectedProjectPaths(root, ['.bakers'])).toThrow(/hardlink/);
   rmSync(join(root, '.bakers/alias'));
   linkSync(join(root, 'host.sh'), join(root, 'host-alias.sh'));
   expect(() => protectedProjectPaths(root, ['host.sh'])).toThrow(/hardlink/);
@@ -112,7 +114,7 @@ it.skipIf(process.platform === 'win32')(
   () => {
     const root = fixture();
     execFileSync('mkfifo', [join(root, '.bakers/host-input')]);
-    expect(() => protectedProjectPaths(root, [])).toThrow(
+    expect(() => protectedProjectPaths(root, ['.bakers'])).toThrow(
       /unsupported.*file type/,
     );
   },
