@@ -134,7 +134,7 @@ final class PreviewGateTest extends KernelTestBase {
   }
 
   /**
-   * A token of another host, an expired one or a cookie goes to the entry point.
+   * A token of another host, an expired one or a cookie goes to the entry.
    */
   public function testRefusedTokenGoesToTheEntryPoint(): void {
     $other = $this->container->get(GateToken::class)->mint('x-1-web-abcdefgh.preview.test', (int) $this->contributor->id(), 120, GateToken::ENTRY);
@@ -161,7 +161,13 @@ final class PreviewGateTest extends KernelTestBase {
    * Without a valid cookie the request goes to the entry point with its path.
    */
   public function testMissingOrExpiredCookieGoesToTheEntryPoint(): void {
-    foreach (['', 'bakers_preview=' . $this->mint(-1, GateToken::COOKIE), 'bakers_preview=x', 'bakers_preview=' . $this->mint(120)] as $cookie) {
+    $cookies = [
+      '',
+      'bakers_preview=' . $this->mint(-1, GateToken::COOKIE),
+      'bakers_preview=x',
+      'bakers_preview=' . $this->mint(120),
+    ];
+    foreach ($cookies as $cookie) {
       $response = $this->gate('/path?q=1', $cookie);
       self::assertSame(401, $response->getStatusCode());
       self::assertSame(self::APP . '/_preview/enter/' . $this->host . '?to=' . rawurlencode('/path?q=1'), $response->headers->get('X-Gate-Location'));
