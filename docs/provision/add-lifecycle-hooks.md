@@ -87,8 +87,8 @@ runtime has no such check and no such protection.
 
 ### When the protection applies
 
-The entry-point rule applies only where a command can run on the host: when any runtime the project
-enables (`runtime.enabled`, else every catalog entry and the built-in `system`) runs commands on the
+The entry-point rule applies to a project with an isolating runtime, and only where a command can
+run on the host: when any runtime the project enables (`runtime.enabled`, else every catalog entry and the built-in `system`) runs commands on the
 host, such as [Docker](/addons/runtime-docker), [Bubblewrap](/addons/runtime-bwrap), microsandbox or
 `system`, or when the machine's [`runtime.placement`](/provision/tools-and-integrations#where-tools-run)
 puts a command on the host. [sbx](/addons/runtime-sbx) runs hooks, provision commands and links in its
