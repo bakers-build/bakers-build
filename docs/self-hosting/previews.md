@@ -36,6 +36,8 @@ Every preview response carries `X-Robots-Tag: noindex, nofollow`.
   are refused.
 - Each runner holds at most 20 preview hosts at once (`PREVIEW_ROUTE_LIMIT`). Each preview is
   limited to 2 MB/s (`PREVIEW_BANDWIDTH`), so a runner can use up to that limit times its hosts.
+- A visitor without access is sent to the app's entry point at `https://DOMAIN`. Set
+  `PREVIEW_APP_URL` when the app is served at another URL.
 - frps has no dashboard and no port of its own: it is reachable only through nginx.
 
 ## The preview domain
