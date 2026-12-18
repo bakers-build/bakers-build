@@ -1,5 +1,9 @@
 # Named Cloudflare tunnel
 
+::: warning Not recommended
+This transport publishes previews unprotected: anyone with the URL opens the service, with no access check. Use [frp](/addons/ports-frp) with the [preview server](/self-hosting/previews) instead; see [alternatives](/addons/ports#alternatives-not-recommended).
+:::
+
 **A ports transport that gives each shared service a fixed name in your own Cloudflare zone.**
 
 For teams that want stable preview URLs such as `https://<ticket>-<key>.<zone>`. It is used by [Ports](/addons/ports).

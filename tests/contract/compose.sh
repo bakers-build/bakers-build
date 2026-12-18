@@ -13,13 +13,15 @@
 #     requires its inputs and is the one the self-hosting docs show
 #   - the `install` profile (site:install, DROPS the DB) is not active on a
 #     normal render
-#   - Traefik is the only ingress overlay, and no removed keytec variable
+#   - Traefik is the only ingress overlay (the preview routes layer on it), and no removed keytec variable
 #     (content recipe, per-user consumer secrets, GitLab token) renders
 #   - `/oauth/register` is rate-limited in the baked nginx config
 #   - the web installer `/core/install.php` (and `/install.php`) answers 404 in the
 #     baked nginx config
 #   - the docs-build image stage copies the bakers-cli files the docs build reads
 #   - the docs image disallows indexing on every DOCS_DOMAIN but bakers.build
+#   - the `previews` profile runs frps for HTTP vhosts only behind the nginx gate, with
+#     wildcard routes in both stacks; only prod enables it, on a zone outside bakers.build
 #   - the merge gate's e2e overlay (docker/e2e/compose.yml) renders, publishes
 #     no port, keeps config/sync out of its recipe world and leaks no secret
 # ---------------------------------------------------------------------------
@@ -263,12 +265,15 @@ assert r.returncode != 0 and "site:install" not in calls and "-y deploy" not in 
 PYTEST
 pass "site-deploy.sh installs only an empty database and updates only an installed site"
 
-# Both stacks use the same Traefik overlay; a second ingress overlay is drift.
-overlays="$(ls docker-compose.*.yml)"
-[ "$overlays" = "docker-compose.traefik.yml" ] \
-  || fail "expected docker-compose.traefik.yml as the only ingress overlay, found: $overlays"
-[ "$(grep -oE 'docker-compose\.[a-z]+\.yml' komodo/bakers.toml | sort -u)" = "docker-compose.traefik.yml" ] \
+# Every stack uses the same Traefik overlay; a second ingress overlay is drift. The preview
+# overlay only adds the preview routes on top of it.
+overlays="$(ls docker-compose.*.yml | tr '\n' ' ')"
+[ "$overlays" = "docker-compose.previews.yml docker-compose.traefik.yml " ] \
+  || fail "expected docker-compose.traefik.yml as the only ingress overlay (plus the preview routes), found: $overlays"
+[ "$(grep -oE 'docker-compose\.[a-z]+\.yml' komodo/bakers.toml | grep -v '^docker-compose.previews.yml$' | sort -u)" = "docker-compose.traefik.yml" ] \
   || fail "komodo/bakers.toml must name docker-compose.traefik.yml as its only ingress overlay"
+grep -oE '"docker-compose\.traefik\.yml", "docker-compose\.previews\.yml"' komodo/bakers.toml >/dev/null \
+  || fail "komodo/bakers.toml layers the preview routes without the Traefik overlay beneath them"
 
 for overlay in docker-compose.traefik.yml; do
   out="$(render "$overlay")"
@@ -318,12 +323,123 @@ done
 for stack in bakers-develop bakers-prod; do
   # grep without -q reads to the end: under pipefail, an early exit can SIGPIPE sed and fail.
   sed -n "/^name = \"$stack\"\$/,/^\[\[stack/p" komodo/bakers.toml \
-    | grep '^COMPOSE_PROFILES=docs$' >/dev/null || fail "komodo/bakers.toml: $stack does not enable the docs profile"
+    | grep -E '^COMPOSE_PROFILES=docs(,previews)?$' >/dev/null || fail "komodo/bakers.toml: $stack does not enable the docs profile"
 done
-[ "$(grep -c '^COMPOSE_PROFILES=docs$' komodo/bakers.toml)" = 2 ] \
+[ "$(grep -cE '^COMPOSE_PROFILES=docs(,previews)?$' komodo/bakers.toml)" = 2 ] \
   || fail "komodo/bakers.toml: a stack other than develop and prod enables the docs profile"
 pass "komodo/bakers.toml enables the docs host on develop and prod only"
 
+
+# The shared preview server: frps under the `previews` profile, gated by nginx (previews.conf),
+# routed by its own Traefik overlay; only prod runs it, on a zone outside bakers.build.
+PREVIEW_DOMAIN=preview.example.test PREVIEW_PLUGIN_SECRET=dummy-plugin-secret \
+  RENDER_FORMAT=json render docker-compose.traefik.yml > "${TMPDIR:-/tmp}/bakers-plain.json"
+PREVIEW_DOMAIN=preview.example.test PREVIEW_PLUGIN_SECRET=dummy-plugin-secret \
+  PREVIEW_APP_URL=https://app.example.test PREVIEW_ROUTE_LIMIT=5 PREVIEW_BANDWIDTH=1MB \
+  RENDER_FORMAT=json render docker-compose.traefik.yml -f docker-compose.previews.yml --profile previews \
+  > "${TMPDIR:-/tmp}/bakers-previews.json"
+PLAIN_JSON="${TMPDIR:-/tmp}/bakers-plain.json" PREVIEWS_JSON="${TMPDIR:-/tmp}/bakers-previews.json" python3 <<'PYTEST'
+import json, os, re, shutil, subprocess, tempfile
+plain = json.load(open(os.environ["PLAIN_JSON"]))["services"]
+assert "frps" not in plain, "frps runs without the previews profile"
+assert not any("previews" in l for l in plain["nginx"].get("labels", {})), "a preview router renders without the overlay"
+c = json.load(open(os.environ["PREVIEWS_JSON"]))
+s = c["services"]
+
+def check_frps(svc, conf, where):
+    assert svc["image"] == "fatedier/frps:v0.72.1", where
+    assert "previews" in svc["profiles"], where
+    assert not svc.get("ports"), f"{where}: frps publishes a port"
+    for line in ('bindPort = 7000', 'vhostHTTPPort = 8080', 'subDomainHost = "preview.example.test"',
+                 'allowPorts = [{ single = 1 }]', 'addr = "nginx:80"',
+                 'path = "/_preview/frps/dummy-plugin-secret"', 'ops = ["Login", "NewProxy", "CloseProxy"]'):
+        assert line in conf, f"{where}: frps config misses {line}"
+    for banned in ("webServer", "vhostHTTPSPort", "auth.token", "tcpmuxHTTPConnectPort", "kcpBindPort", "quicBindPort"):
+        assert banned not in conf, f"{where}: frps config sets {banned}"
+
+check_frps(s["frps"], c["configs"]["frps"]["content"], "hosted")
+for name in ("deploy", "php", "cron"):
+    e = s[name]["environment"]
+    assert e["PREVIEW_DOMAIN"] == "preview.example.test", name
+    assert e["PREVIEW_PLUGIN_SECRET"] == "dummy-plugin-secret", name
+    assert (e["PREVIEW_APP_URL"], e["PREVIEW_ROUTE_LIMIT"], e["PREVIEW_BANDWIDTH"]) == ("https://app.example.test", "5", "1MB"), name
+# `docker compose config` keeps the `$$` escape; the container gets a single `$`.
+labels = {k: v.replace("$$", "$") for k, v in s["nginx"]["labels"].items()}
+r = "traefik.http.routers.dummy-stack"
+assert labels[f"{r}-previews.rule"] == "HostRegexp(`^[a-z0-9-]+\\.preview.example.test$`)", labels.get(f"{r}-previews.rule")
+assert labels[f"{r}-frp.rule"] == "Host(`frp.preview.example.test`)"
+assert int(labels[f"{r}-frp.priority"]) > len(labels[f"{r}-previews.rule"]), "the frp host loses to the wildcard"
+assert labels["traefik.http.services.dummy-stack-previews.loadbalancer.server.port"] == "8081"
+assert labels["traefik.http.services.dummy-stack-frp.loadbalancer.server.port"] == "8082"
+assert labels[f"{r}.service"] == "dummy-stack", "the app router does not name its service"
+for name in ("previews", "frp"):
+    assert labels[f"{r}-{name}.tls.certresolver"] == "letsencrypt-dns", name
+    assert labels[f"{r}-{name}.tls.domains[0].main"] == "preview.example.test", name
+    assert labels[f"{r}-{name}.tls.domains[0].sans"] == "*.preview.example.test", name
+
+conf = open("docker/nginx/previews.conf").read()
+for needle in ("listen 8081;", "listen 8082;", "auth_request /_bakers_gate;", "error_page 401 = @gate_redirect;",
+               'proxy_set_header Authorization "";', "proxy_set_header Cookie $gate_cookie;",
+               # Relative gate redirects: else nginx sends http://host:8081/ behind TLS.
+               "absolute_redirect off;",
+               "proxy_hide_header X-Robots-Tag;", 'add_header X-Robots-Tag "noindex, nofollow" always;',
+               "location = /~!frp", "resolver 127.0.0.11"):
+    assert needle in conf, f"previews.conf misses {needle}"
+assert "COPY --chown=root docker/nginx/previews.conf /etc/nginx/conf.d/previews.conf" in open("Dockerfile").read()
+
+toml = open("komodo/bakers.toml").read()
+stacks = {m.group(1): m.group(0) for m in re.finditer(r'name = "([^"]+)".*?(?=\n\[\[stack|\Z)', toml, re.S)}
+prod = stacks["bakers-prod"]
+assert "COMPOSE_PROFILES=docs,previews" in prod and "docker-compose.previews.yml" in prod
+domain = re.search(r"^PREVIEW_DOMAIN=(\S+)$", prod, re.M).group(1)
+assert domain != "bakers.build" and not domain.endswith(".bakers.build"), f"preview zone {domain} is inside bakers.build"
+assert "PREVIEW_PLUGIN_SECRET=[[" in prod, "the plugin secret is not a Komodo variable"
+for name, stack in stacks.items():
+    if name != "bakers-prod":
+        assert "previews" not in stack, f"{name} runs previews"
+
+# Self-hosted: the same frps under the profile, and a Traefik overlay with a DNS-01 wildcard.
+src = "docker/compose"
+work = tempfile.mkdtemp()
+for f in ("docker-compose.yml", "traefik.yml", "previews.yml", ".env.example"):
+    shutil.copy(f"{src}/{f}", work)
+example = open(f"{work}/.env.example").read()
+values = dict(BAKERS_VERSION="1.2.3", DOMAIN="app.example.test", ADMIN_EMAIL="admin@example.test",
+    DB_PASSWORD="dummy-pw", DB_ROOT_PASSWORD="dummy-root-pw", HASH_SALT="dummy-salt",
+    MAIL_SMTP_DSN="smtp://smtp.example.test:587", MAIL_FROM_ADDRESS="sender@example.test",
+    PREVIEW_DOMAIN="preview.example.test", PREVIEW_PLUGIN_SECRET="dummy-plugin-secret",
+    PREVIEW_DNS_PROVIDER="cloudflare", PREVIEW_APP_URL="https://app.example.test", PREVIEW_ROUTE_LIMIT="5",
+    PREVIEW_BANDWIDTH="1MB")
+for key in ("PREVIEW_DOMAIN", "PREVIEW_PLUGIN_SECRET", "PREVIEW_DNS_PROVIDER", "PREVIEW_APP_URL", "PREVIEW_ROUTE_LIMIT", "PREVIEW_BANDWIDTH"):
+    assert re.search(rf"^#? ?{key}=", example, re.M), f".env.example does not name {key}"
+lines = [l for l in example.splitlines() if not re.match(r"^[A-Z_][A-Z0-9_]*=", l) or l.split("=")[0] not in values]
+open(f"{work}/.env", "w").write("\n".join(lines + [f"{k}={v}" for k, v in values.items()]) + "\n")
+env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", work)}
+cmd = ["docker", "compose", "--project-name", "bakers-operator", "-f", "docker-compose.yml", "-f", "traefik.yml", "-f", "previews.yml"]
+r = subprocess.run(cmd + ["--profile", "previews", "config", "--format", "json"], cwd=work, env=env, capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+c = json.loads(r.stdout)
+s = c["services"]
+check_frps(s["frps"], c["configs"]["frps"]["content"], "self-hosted")
+for name in ("deploy", "php", "cron"):
+    assert s[name]["environment"]["PREVIEW_DOMAIN"] == "preview.example.test", name
+    e = s[name]["environment"]
+    assert (e["PREVIEW_APP_URL"], e["PREVIEW_ROUTE_LIMIT"], e["PREVIEW_BANDWIDTH"]) == ("https://app.example.test", "5", "1MB"), name
+labels = {k: v.replace("$$", "$") for k, v in s["nginx"]["labels"].items()}
+assert labels["traefik.http.routers.bakers-previews.rule"] == "HostRegexp(`^[a-z0-9-]+\\.preview.example.test$`)"
+assert labels["traefik.http.routers.bakers-frp.rule"] == "Host(`frp.preview.example.test`)"
+assert labels["traefik.http.routers.bakers-previews.tls.certresolver"] == "dns"
+assert labels["traefik.http.routers.bakers-previews.tls.domains[0].sans"] == "*.preview.example.test"
+command = s["traefik"]["command"]
+assert "--certificatesresolvers.dns.acme.dnschallenge.provider=cloudflare" in command, command
+base = subprocess.run(["docker", "compose", "--project-name", "bakers-operator", "-f", "docker-compose.yml", "-f", "traefik.yml", "config", "--format", "json"],
+    cwd=work, env=env, capture_output=True, text=True)
+assert base.returncode == 0, base.stderr
+assert set(json.loads(base.stdout)["services"]["traefik"]["command"]) <= set(command), "previews.yml drops a Traefik flag of traefik.yml"
+assert open(f"{src}/previews.yml").read() in open("docs/self-hosting/previews.md").read(), "docs/self-hosting/previews.md does not show previews.yml verbatim"
+shutil.rmtree(work)
+PYTEST
+pass "previews profile: frps http-only behind the nginx gate, wildcard routes, prod on its own zone"
 
 # The merge gate's e2e overlay: no host port anywhere, the recipe world never runs
 # `drush deploy` (it imports config/sync), and the runner is opt-in by profile.
