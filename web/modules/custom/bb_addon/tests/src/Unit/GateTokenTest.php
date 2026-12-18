@@ -45,7 +45,8 @@ final class GateTokenTest extends UnitTestCase {
     $token = $this->tokens()->mint(self::HOST, 7, 120, GateToken::ENTRY);
     self::assertNull($this->tokens()->verify($token, 'other-1-web-abcdefgh.preview.test', GateToken::ENTRY), 'other host');
     [$payload, $signature] = explode('.', $token);
-    $forged = rtrim(strtr(base64_encode((string) json_encode(['h' => self::HOST, 'u' => 1, 'e' => $this->now + 120])), '+/', '-_'), '=');
+    $claims = ['h' => self::HOST, 'u' => 1, 'e' => $this->now + 120, 'p' => GateToken::ENTRY];
+    $forged = rtrim(strtr(base64_encode((string) json_encode($claims)), '+/', '-_'), '=');
     self::assertNull($this->tokens()->verify("$forged.$signature", self::HOST, GateToken::ENTRY), 'tampered payload');
     self::assertNull($this->tokens()->verify("$payload.x$signature", self::HOST, GateToken::ENTRY), 'tampered signature');
     foreach (['', 'garbage', '..', "$payload."] as $broken) {
