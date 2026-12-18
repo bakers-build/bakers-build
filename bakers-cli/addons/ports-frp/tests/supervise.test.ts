@@ -138,11 +138,17 @@ describe('superviseFrpc', () => {
   });
 
   it("kills a crashed runner's frpc only when its cmdline names our config", () => {
-    const ours = harness({ stalePid: 42, staleCmdline: '/bin/frpc\0-c\0/d/frpc.json\0' });
+    const ours = harness({
+      stalePid: 42,
+      staleCmdline: '/bin/frpc\0-c\0/d/frpc.json\0',
+    });
     ours.sup();
     expect(ours.killed).toEqual(['42:SIGKILL']);
 
-    const reused = harness({ stalePid: 42, staleCmdline: '/usr/bin/vim\0notes\0' });
+    const reused = harness({
+      stalePid: 42,
+      staleCmdline: '/usr/bin/vim\0notes\0',
+    });
     reused.sup();
     expect(reused.killed).toEqual([]);
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { hooks, inbox, tools } from '../src/preset.js';
 import { checkManaged, startManaged } from '../src/managed.js';
+import { hooks, inbox, tools } from '../src/preset.js';
 import { resolveLink } from '../src/resolve-link.js';
 
 vi.mock('../src/managed.js', () => ({

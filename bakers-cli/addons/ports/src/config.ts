@@ -190,7 +190,10 @@ export async function loadPortsTransport(
 ): Promise<PortsTransport> {
   const ports = settings as PortsMachineConfig | undefined;
   const running = managedRunner();
-  if (running && (ports as { transport?: unknown } | undefined)?.transport === undefined)
+  if (
+    running &&
+    (ports as { transport?: unknown } | undefined)?.transport === undefined
+  )
     return running.transport;
   if (
     !ports ||

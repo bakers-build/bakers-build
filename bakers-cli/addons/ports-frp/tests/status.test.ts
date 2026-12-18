@@ -26,13 +26,17 @@ const dead = () => false;
 
 describe('tunnelStatus', () => {
   it('ok when frpc runs and its last login succeeded', async () => {
-    expect(await tunnelStatus(dir(1, [START, REFUSED, SUCCESS]), alive)).toEqual({
+    expect(
+      await tunnelStatus(dir(1, [START, REFUSED, SUCCESS]), alive),
+    ).toEqual({
       kind: 'ok',
     });
   });
 
   it('refused with the server reason', async () => {
-    expect(await tunnelStatus(dir(1, [SUCCESS, START, REFUSED]), alive)).toEqual({
+    expect(
+      await tunnelStatus(dir(1, [SUCCESS, START, REFUSED]), alive),
+    ).toEqual({
       kind: 'refused',
       reason: 'unknown or revoked token',
     });
@@ -52,7 +56,9 @@ describe('tunnelStatus', () => {
   });
 
   it('dead when the recorded frpc is gone', async () => {
-    expect(await tunnelStatus(dir(1, [SUCCESS]), dead)).toEqual({ kind: 'dead' });
+    expect(await tunnelStatus(dir(1, [SUCCESS]), dead)).toEqual({
+      kind: 'dead',
+    });
   });
 
   it('stopped without a pid file (the runner is not running)', async () => {

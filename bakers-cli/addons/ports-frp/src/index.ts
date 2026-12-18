@@ -10,13 +10,13 @@ import {
   validateClientConfig,
   validateSettings,
 } from './frp.js';
+import { nodeFrpDeps, validateData } from './node-deps.js';
 import {
   derivePreviewPassword,
   type FrpDeps,
   type FrpReconcileConfig,
   reconcileFrp,
 } from './reconcile.js';
-import { nodeFrpDeps, validateData } from './node-deps.js';
 import { loadPreviewSalt } from './salt.js';
 
 export type { FrpSettings } from './frp.js';

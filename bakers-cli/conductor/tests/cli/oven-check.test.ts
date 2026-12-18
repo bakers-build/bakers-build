@@ -142,7 +142,10 @@ describe('bakers conductor check / start sandbox report', () => {
           runner_check: async (ctx) => {
             seen.push(ctx.conductorId);
             return [
-              { text: 'tunnel: cannot log in: unknown or revoked token', ok: false },
+              {
+                text: 'tunnel: cannot log in: unknown or revoked token',
+                ok: false,
+              },
             ];
           },
         },

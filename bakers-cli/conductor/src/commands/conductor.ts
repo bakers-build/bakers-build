@@ -553,8 +553,7 @@ function runnerContext(
     ...(previewSession && previewHost
       ? {
           preview: {
-            session: (issue: boolean) =>
-              previewSession.call(remote, id, issue),
+            session: (issue: boolean) => previewSession.call(remote, id, issue),
             host: (ticket: string, key: string) =>
               previewHost.call(remote, id, ticket, key),
           },

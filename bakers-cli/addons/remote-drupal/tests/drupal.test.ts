@@ -2162,7 +2162,11 @@ describe('preview session and host (zero-config previews)', () => {
     );
     expect(post).toHaveBeenCalledWith('bakers/preview/host', {
       data: {
-        attributes: { conductor_id: 'runner-1', ticket: 'BAKERS-1', key: 'web' },
+        attributes: {
+          conductor_id: 'runner-1',
+          ticket: 'BAKERS-1',
+          key: 'web',
+        },
       },
     });
   });

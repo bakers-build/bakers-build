@@ -373,7 +373,11 @@ export interface BbRemote {
   /** The preview transport settings, and with `issue` a new token; absent: no previews. */
   previewSession?(conductorId: string, issue: boolean): Promise<PreviewSession>;
   /** The host the server assigns to a ticket's service on this conductor. */
-  previewHost?(conductorId: string, ticket: string, key: string): Promise<string>;
+  previewHost?(
+    conductorId: string,
+    ticket: string,
+    key: string,
+  ): Promise<string>;
   /** POSTs heartbeat registration; returns the Drupal entity uuid. */
   registerConductor(reg: ConductorRegistration): Promise<string>;
   /**

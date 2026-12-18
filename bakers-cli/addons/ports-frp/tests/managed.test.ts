@@ -93,7 +93,13 @@ describe('writeManagedConfig', () => {
 
   it('writes frpc.json mode 600 with token, admin API on loopback and the routes include', async () => {
     const dir = tmp();
-    const path = await writeManagedConfig(dir, SESSION, 'tok', admin, '/ca.pem');
+    const path = await writeManagedConfig(
+      dir,
+      SESSION,
+      'tok',
+      admin,
+      '/ca.pem',
+    );
     expect(path).toBe(join(dir, 'frpc.json'));
     expect(statSync(path).mode & 0o777).toBe(0o600);
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
@@ -118,9 +124,9 @@ describe('writeManagedConfig', () => {
       log: { to: join(dir, 'frpc.log'), level: 'info', maxDays: 3 },
       includes: [join(dir, 'routes.json')],
     });
-    expect(JSON.parse(readFileSync(join(dir, 'routes.json'), 'utf8'))).toEqual(
-      { proxies: [] },
-    );
+    expect(JSON.parse(readFileSync(join(dir, 'routes.json'), 'utf8'))).toEqual({
+      proxies: [],
+    });
   });
 
   it('adds no TLS block for plain websocket', async () => {
@@ -149,8 +155,14 @@ describe('writeManagedConfig', () => {
 describe('managedTransport', () => {
   it('names hosts through the server and stays stable across admin passwords', async () => {
     const p = preview();
-    const a = managedTransport('/d', 'c1', SESSION, p, { port: 1, password: 'a' });
-    const b = managedTransport('/d', 'c1', SESSION, p, { port: 2, password: 'b' });
+    const a = managedTransport('/d', 'c1', SESSION, p, {
+      port: 1,
+      password: 'a',
+    });
+    const b = managedTransport('/d', 'c1', SESSION, p, {
+      port: 2,
+      password: 'b',
+    });
     expect(a.zone).toBe('preview.test');
     expect(a.identity).toBe(b.identity);
     expect(await a.hostname?.('BAKERS-1', 'web')).toBe(

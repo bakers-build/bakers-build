@@ -529,7 +529,9 @@ export class DrupalBbRemote implements BbRemote {
     })) as { data?: { attributes?: { host?: unknown } } };
     const host = res.data?.attributes?.host;
     if (typeof host !== 'string' || host === '')
-      throw new Error(`the bakers server assigned no preview host for ${ticket}/${key}`);
+      throw new Error(
+        `the bakers server assigned no preview host for ${ticket}/${key}`,
+      );
     return host;
   }
 

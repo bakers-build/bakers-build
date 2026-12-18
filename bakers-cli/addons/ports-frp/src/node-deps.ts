@@ -50,4 +50,3 @@ export function validateData(data: unknown): void {
     throw new Error('frp transport data.generation must be a string');
   }
 }
-

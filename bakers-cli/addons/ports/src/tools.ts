@@ -36,8 +36,8 @@ import {
   staleKeys,
   unclaimedLine,
 } from './index.js';
-import { type PlacedRun, placedClaimerDeps } from './placed.js';
 import { managedRunner } from './managed.js';
+import { type PlacedRun, placedClaimerDeps } from './placed.js';
 import { findLinkTarget } from './resolve-link.js';
 import { serviceRules } from './service-config.js';
 import type { OpResult, ReapLiveness, ReapResult } from './tunnel-ops.js';

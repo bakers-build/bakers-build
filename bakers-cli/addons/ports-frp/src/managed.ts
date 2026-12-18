@@ -56,7 +56,9 @@ export function managedDir(home: string, conductorId: string): string {
   return join(home, 'frp', conductorId.replace(/[^A-Za-z0-9._-]/g, '_'));
 }
 
-export function caBundle(exists: (path: string) => boolean = existsSync): string {
+export function caBundle(
+  exists: (path: string) => boolean = existsSync,
+): string {
   const found = CA_BUNDLES.find(exists);
   if (found === undefined)
     throw new Error(
@@ -133,7 +135,9 @@ export async function writeManagedConfig(
     includes: [join(dir, 'routes.json')],
   };
   const path = join(dir, 'frpc.json');
-  await writeFile(path, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
+  await writeFile(path, `${JSON.stringify(config, null, 2)}\n`, {
+    mode: 0o600,
+  });
   await writeFile(join(dir, 'routes.json'), '{"proxies":[]}\n', {
     mode: 0o600,
     flag: 'wx',

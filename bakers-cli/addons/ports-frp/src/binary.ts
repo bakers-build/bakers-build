@@ -4,7 +4,15 @@
 
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { access, chmod, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  access,
+  chmod,
+  mkdir,
+  mkdtemp,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -32,7 +40,11 @@ export interface BinaryDeps {
   fetch(url: string): Promise<Uint8Array>;
 }
 
-const OS: Record<string, string> = { linux: 'linux', darwin: 'darwin', win32: 'windows' };
+const OS: Record<string, string> = {
+  linux: 'linux',
+  darwin: 'darwin',
+  win32: 'windows',
+};
 const ARCH: Record<string, string> = { x64: 'amd64', arm64: 'arm64' };
 
 /** The cached frpc path; downloads and verifies it on first use. */
