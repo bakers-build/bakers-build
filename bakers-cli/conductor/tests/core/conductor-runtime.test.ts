@@ -297,7 +297,7 @@ describe('runtime slot — launch wrapping', () => {
       'forge_update_branch merges the target into your branch; follow its sync',
     );
     expect(isolated.seen.prompt).toContain(
-      'conflict, resolve it in the run if the answer says so, else stop and report it',
+      'conflict, resolve it in the run; if Git cannot write a read-only path, stop and report it',
     );
     expect(isolated.seen.prompt).not.toContain('a maintainer merges');
     expect(isolated.seen.prompt).not.toContain('runtime_transfer_commit');
@@ -1350,7 +1350,16 @@ describe('runtime slot — finalise cleanup', () => {
   });
 
   it('logs a refused transfer and still finalises the run', async () => {
-    const { clone } = commitInClone('.bakers/planted.sh');
+    const clone = createRunClone({
+      parent,
+      workspace: worktree,
+      branch: BRANCH,
+    });
+    const run = (...args: string[]) =>
+      git(worktree, `--git-dir=${clone.gitDir}`, ...args);
+    // A submodule (gitlink) commit: the transfer refuses it.
+    run('update-index', '--add', '--cacheinfo', `160000,${clone.expected},sub`);
+    run(...ident, 'commit', '-qm', 'gitlink');
     const f = finalising(recordingRuntime([], { wraps: [], cleanups: [] }), []);
     await f.conductor.start();
     await f.conductor.tick();

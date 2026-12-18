@@ -798,7 +798,7 @@ describe('tools by where the environment runs', () => {
   const inRun = (w: string): RuntimeTraits =>
     w === '/work/sbx'
       ? { isolates: true, boundary: 'microvm', environment: 'run' }
-      : traits(true);
+      : traits(w !== '/work/system');
   const load = () =>
     loadTools(
       [
@@ -830,13 +830,15 @@ describe('tools by where the environment runs', () => {
   it("lists only the tools offered where the worktree's environment runs", async () => {
     const registry = await load();
     const names = (w?: string) => registry.list(w).map((t) => t.name);
-    expect(names('/work/sbx')).toEqual([
-      'inside',
+    // provision_exec runs a host command: never offered where the environment runs in the run.
+    expect(names('/work/sbx')).toEqual(['inside', 'anywhere', 'provision_up']);
+    expect(names('/work/docker')).toEqual([
+      'outside',
       'anywhere',
       'provision_up',
       'provision_exec',
     ]);
-    expect(names('/work/docker')).toEqual([
+    expect(names('/work/system')).toEqual([
       'outside',
       'anywhere',
       'provision_up',

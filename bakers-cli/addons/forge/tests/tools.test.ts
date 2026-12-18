@@ -1239,7 +1239,7 @@ describe('forge tools for a run clone', () => {
       branch: RUN.branchName,
       target,
     });
-    saveRunClone({ ...record, protectedPaths: ['.bakers'] });
+    saveRunClone(record);
     const run = (...args: string[]) =>
       git(
         workspace,
@@ -1403,15 +1403,14 @@ describe('forge tools for a run clone', () => {
     git(seed, 'push', '-q', remote, `resolve:${RUN.branchName}`);
 
     // The rerun gets a fresh clone, whose target is production again.
-    saveRunClone({
-      ...createRunClone({
+    saveRunClone(
+      createRunClone({
         parent: f.clone,
         workspace,
         branch: RUN.branchName,
         target: 'main',
       }),
-      protectedPaths: ['.bakers'],
-    });
+    );
     await call('forge_fetch', { branches: 'next' });
     expect(run('rev-parse', 'HEAD')).toBe(tip);
     run('merge', '-q', '--ff-only', `origin/${RUN.branchName}`);
@@ -1431,16 +1430,13 @@ describe('forge tools for a run clone', () => {
     expect(leftToMerge()).toBe(false);
   });
 
-  it('forge_push rejects a commit that changes a protected path and pushes nothing', async () => {
-    const { f, workspace, record, commit, tools } = cloned();
-    commit('.bakers/provision.sh');
+  it('forge_push pushes a commit that changes .bakers: no path is protected', async () => {
+    const { f, workspace, commit, tools } = cloned();
+    const tip = commit('.bakers/provision.sh');
 
-    await expect(tools.forge_push!(request({}, workspace))).rejects.toThrow(
-      /protected path/,
-    );
+    await tools.forge_push!(request({}, workspace));
 
-    expect(git(f.clone, 'rev-parse', RUN.branchName)).toBe(record.expected);
-    expect(f.remoteSha(RUN.branchName)).toBeUndefined();
+    expect(f.remoteSha(RUN.branchName)).toBe(tip);
   });
 
   /** A new commit on the remote's target, as another merged ticket would add it. */
@@ -1512,7 +1508,6 @@ describe('forge tools for a run clone', () => {
     const { f, workspace, record, tools } = cloned();
     saveRunClone({
       ...record,
-      protectedPaths: ['.bakers'],
       hostWorkspace: false,
     });
     // As in sbx: the work tree is on the VM disk, only the Git directory is shared.
@@ -1537,7 +1532,7 @@ describe('forge tools for a run clone', () => {
     const result = await update(tools, workspace);
     expect(result.sync).toBe('in_place');
     expect(result.next).toBe(
-      `run git merge --ff-only ${result.resulting} before any further work, then validate and forge_push`,
+      `run git merge --ff-only ${result.resulting} before any further work, then validate and forge_push; if Git cannot write a read-only path, stop and report it to the developers`,
     );
     inside('merge', '--ff-only', '-q', result.resulting);
     expect(inside('show', 'HEAD:moved')).toBe('moved');
@@ -1687,30 +1682,18 @@ describe('forge tools for a run clone', () => {
     expect(loadRunClone(workspace)?.expected).toBe(tip);
   });
 
-  it.each([
-    '.bakers/provision.sh',
-    '.bakers/naïve "x".sh',
-  ])('forge_update_branch sends a conflict in the protected path %s to the developers and changes nothing', async (path) => {
-    const { f, workspace, run, commit, tools } = cloned();
-    // Both sides add the path; the branch side came from a maintainer.
-    const tip = commit(path);
-    commit('clash.txt');
-    git(f.clone, 'fetch', '-q', loadRunClone(workspace)!.gitDir, tip);
-    git(f.clone, 'update-ref', `refs/heads/${RUN.branchName}`, tip);
-    saveRunClone({ ...loadRunClone(workspace)!, expected: tip });
-    moveTarget(f, path);
-    moveTarget(f, 'clash.txt');
-    const head = run('rev-parse', 'HEAD');
+  it('forge_update_branch lets the run resolve a conflict in .bakers, stopping only where Git cannot write', async () => {
+    const { f, workspace, commit, tools } = cloned();
+    commit('.bakers/provision.sh');
+    moveTarget(f, '.bakers/provision.sh');
 
     const refusal = String(await update(tools, workspace).catch((e) => e));
-    expect(refusal).toContain('clash.txt');
-    expect(refusal).toContain(
-      `The run cannot resolve the protected ${path}: stop and report it to the developers. A developer with write access merges origin/next into '${RUN.branchName}' outside the run`,
-    );
-    expect(refusal).not.toContain('resolve only these paths');
 
-    expect(git(f.clone, 'rev-parse', RUN.branchName)).toBe(head);
-    expect(run('rev-parse', 'HEAD')).toBe(head);
+    expect(refusal).toContain('The run can resolve this');
+    expect(refusal).toContain(
+      'If Git cannot write a read-only path, stop and report it to the developers',
+    );
+    expect(refusal).not.toContain('A developer with write access');
   });
 
   it.each([
@@ -1743,7 +1726,6 @@ describe('forge tools for a run clone', () => {
     const { f, workspace, record, tools } = cloned();
     saveRunClone({
       ...record,
-      protectedPaths: ['.bakers'],
       hostWorkspace: false,
     });
     const vm = join(f.root, 'vm');
@@ -1810,90 +1792,20 @@ describe('forge tools for a run clone', () => {
     expect(git(f.clone, 'rev-parse', RUN.branchName)).toBe(moved);
   });
 
-  it('forge_update_branch merges protected target changes, then the run must restart; a fresh run clone pushes them', async () => {
-    const { f, workspace, record, tools } = cloned();
+  it('forge_update_branch merges a target change in .bakers in place', async () => {
+    const { f, workspace, run, tools } = cloned();
     moveTarget(f, '.bakers/provision.sh');
 
     const result = await update(tools, workspace);
 
-    expect(result.sync).toBe('restart');
-    expect(result.next).toMatch(/\.bakers\/provision\.sh.*bakers_run_cancel/);
-    expect(git(f.clone, 'show', `${RUN.branchName}:.bakers/provision.sh`)).toBe(
-      '.bakers/provision.sh',
-    );
-    expect(loadRunClone(workspace)?.restartPending).toBe(result.resulting);
-    for (const call of [
-      tools.forge_push!(request({}, workspace)),
-      update(tools, workspace),
-    ])
-      await expect(call).rejects.toThrow(/bakers_run_cancel/);
-    expect(f.remoteSha(RUN.branchName)).toBeUndefined();
-
-    const fresh = createRunClone({
-      parent: f.clone,
-      workspace,
-      branch: RUN.branchName,
-      target: 'next',
-    });
-    saveRunClone({ ...fresh, protectedPaths: ['.bakers'] });
-    expect(fresh.expected).toBe(result.resulting);
-    expect(fresh.restartPending).toBeUndefined();
+    expect(result.sync).toBe('in_place');
+    expect(result.next).toContain('stop and report');
+    expect(result.next).not.toContain('bakers_run_cancel');
+    run('merge', '-q', '--ff-only', result.resulting);
     const pushed = JSON.parse(
       (await tools.forge_push!(request({}, workspace))).text,
     );
     expect(pushed.sha).toBe(result.resulting);
-    expect(record.gitDir).toBe(fresh.gitDir);
-  });
-
-  describe('a run of a VM-only project (unprotected record)', () => {
-    const unprotected = () => {
-      const ctx = cloned();
-      saveRunClone({ ...loadRunClone(ctx.workspace)!, unprotected: true });
-      return ctx;
-    };
-
-    it('forge_update_branch merges protected target changes in place', async () => {
-      const { f, workspace, tools } = unprotected();
-      moveTarget(f, '.bakers/provision.sh');
-
-      const result = await update(tools, workspace);
-
-      expect(result.sync).toBe('in_place');
-      expect(loadRunClone(workspace)?.restartPending).toBeUndefined();
-    });
-
-    it('forge_push pushes a commit that changes a protected path', async () => {
-      const { f, workspace, commit, tools } = unprotected();
-      const tip = commit('.bakers/provision.sh');
-
-      await tools.forge_push!(request({}, workspace));
-
-      expect(f.remoteSha(RUN.branchName)).toBe(tip);
-    });
-
-    it('forge_update_branch lets the run resolve a conflict in a protected path', async () => {
-      const { f, workspace, commit, tools } = unprotected();
-      commit('.bakers/provision.sh');
-      moveTarget(f, '.bakers/provision.sh');
-
-      const refusal = String(await update(tools, workspace).catch((e) => e));
-
-      expect(refusal).toContain('The run can resolve this');
-      expect(refusal).not.toContain('A developer with write access');
-    });
-  });
-
-  it('forge_push still rejects an agent edit of a protected path after an update', async () => {
-    const { f, workspace, run, commit, tools } = cloned();
-    moveTarget(f);
-    const result = await update(tools, workspace);
-    run('merge', '--ff-only', '-q', result.resulting);
-    commit('.bakers/provision.sh');
-
-    await expect(tools.forge_push!(request({}, workspace))).rejects.toThrow(
-      /protected path/,
-    );
-    expect(f.remoteSha(RUN.branchName)).toBeUndefined();
   });
 
   it('forge_push refuses a run that has not synced an in-place update', async () => {

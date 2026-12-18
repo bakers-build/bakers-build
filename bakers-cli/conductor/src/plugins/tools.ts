@@ -248,6 +248,8 @@ export function provisionTools(
       (key) => typeof exec[key] === 'object' && exec[key].args === true,
     );
     tools.provision_exec = {
+      // A host command: a run whose environment runs in the run uses that environment's own tools.
+      environment: 'host',
       description: `Run one of the project's configured commands (${Object.keys(exec).join(', ')}) for this worktree, such as a command in its site container. Each key is a fixed command; only ${withArgs.length ? withArgs.join(', ') : 'none'} also take \`args\`, passed as separate arguments after \`--\`, never through a shell. Returns the exit code and the output tail.${described(exec)}`,
       input: {
         type: 'object',

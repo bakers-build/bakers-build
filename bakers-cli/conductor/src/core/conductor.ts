@@ -2220,7 +2220,7 @@ export class Conductor {
         (this.lockedOf(run.runUuid).length === 0
           ? ''
           : `Read-only here: ${this.lockedOf(run.runUuid).join(', ')}. `) +
-        'forge_update_branch merges the target into your branch; follow its sync: in_place, run the returned git merge --ff-only; restart, cancel with bakers_run_cancel; conflict, resolve it in the run if the answer says so, else stop and report it.';
+        'forge_update_branch merges the target into your branch; follow its sync: in_place, run the returned git merge --ff-only; conflict, resolve it in the run; if Git cannot write a read-only path, stop and report it.';
       const stashed = ws.clone.stash?.paths.length;
       if (stashed)
         prompt += `\nstash@{0} holds the previous run's uncommitted changes (${stashed} file${stashed === 1 ? '' : 's'}): review with git stash show -p, then apply or drop it.`;
