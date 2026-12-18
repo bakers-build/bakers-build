@@ -11,7 +11,8 @@ use Drupal\Core\KeyValueStore\KeyValueStoreInterface;
  * The preview hosts: the proxy frps serves on each, and the link that made it.
  *
  * The route counts towards the conductor's limit and ends with the proxy; the
- * entry is how the gate sends visitors back in and outlives the proxy.
+ * entry is how the gate sends visitors back in and outlives the proxy, so the
+ * two live in their own collections.
  */
 final class PreviewHosts {
 
@@ -31,7 +32,7 @@ final class PreviewHosts {
     if (!isset($held[$host]) && count($held) >= $this->settings->routeLimit()) {
       return FALSE;
     }
-    $this->write($host, ['route' => ['conductor' => $conductorUuid, 'run' => $run, 'proxy' => $proxy]]);
+    $this->routes()->set($host, ['conductor' => $conductorUuid, 'run' => $run, 'proxy' => $proxy]);
     return TRUE;
   }
 
@@ -39,7 +40,7 @@ final class PreviewHosts {
    * The conductor that shares the host, if any.
    */
   public function conductorOf(string $host): ?string {
-    return $this->store()->get($host)['route']['conductor'] ?? NULL;
+    return $this->routes()->get($host)['conductor'] ?? NULL;
   }
 
   /**
@@ -48,7 +49,7 @@ final class PreviewHosts {
   public function close(string $conductorUuid, string $run, string $proxy): void {
     foreach ($this->routesOf($conductorUuid) as $host => $route) {
       if ($route['run'] === $run && $route['proxy'] === $proxy) {
-        $this->write($host, ['route' => NULL]);
+        $this->routes()->delete($host);
       }
     }
   }
@@ -57,9 +58,7 @@ final class PreviewHosts {
    * Frees every host of a conductor; a new login means the old session is gone.
    */
   public function reset(string $conductorUuid): void {
-    foreach (array_keys($this->routesOf($conductorUuid)) as $host) {
-      $this->write($host, ['route' => NULL]);
-    }
+    $this->routes()->deleteMultiple(array_keys($this->routesOf($conductorUuid)));
   }
 
   /**
@@ -75,7 +74,7 @@ final class PreviewHosts {
    *   The link's arguments.
    */
   public function setEntry(string $host, string $ticketUuid, string $key, array $query): void {
-    $this->write($host, ['entry' => ['ticket' => $ticketUuid, 'key' => $key, 'query' => $query]]);
+    $this->keyValue->get('bb_preview.entries')->set($host, ['ticket' => $ticketUuid, 'key' => $key, 'query' => $query]);
   }
 
   /**
@@ -85,24 +84,7 @@ final class PreviewHosts {
    *   The entry.
    */
   public function entry(string $host): ?array {
-    return $this->store()->get($host)['entry'] ?? NULL;
-  }
-
-  /**
-   * Replaces parts of a host's record; a record with nothing left goes.
-   *
-   * @param string $host
-   *   The preview host.
-   * @param array<string, array<string, mixed>|null> $parts
-   *   The parts to set, NULL to drop one.
-   */
-  private function write(string $host, array $parts): void {
-    $record = array_filter($parts + (array) $this->store()->get($host, []));
-    if ($record === []) {
-      $this->store()->delete($host);
-      return;
-    }
-    $this->store()->set($host, $record);
+    return $this->keyValue->get('bb_preview.entries')->get($host);
   }
 
   /**
@@ -112,18 +94,16 @@ final class PreviewHosts {
    *   The routes.
    */
   private function routesOf(string $conductorUuid): array {
-    // shortcut: reads every host, fine for hundreds; index by conductor
+    // shortcut: reads every live route, fine for hundreds; index by conductor
     // when it grows.
-    /** @var array<string, array{conductor: string, run: string, proxy: string}> $routes */
-    $routes = array_filter(array_map(static fn (array $record): ?array => $record['route'] ?? NULL, $this->store()->getAll()));
-    return array_filter($routes, static fn (array $route): bool => $route['conductor'] === $conductorUuid);
+    return array_filter($this->routes()->getAll(), static fn (array $route): bool => $route['conductor'] === $conductorUuid);
   }
 
   /**
-   * The store.
+   * The live routes, keyed by host.
    */
-  private function store(): KeyValueStoreInterface {
-    return $this->keyValue->get('bb_preview.hosts');
+  private function routes(): KeyValueStoreInterface {
+    return $this->keyValue->get('bb_preview.routes');
   }
 
 }
