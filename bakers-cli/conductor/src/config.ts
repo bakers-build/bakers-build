@@ -188,6 +188,45 @@ function warnProjectLoosening(
     );
 }
 
+/**
+ * The project's locked paths per enabled runtime alias (`runtime.<alias>.locked`).
+ * The deprecated `runtime.read_only` stands for the list of every isolating runtime.
+ */
+function lockedByRuntime(
+  project: Record<string, unknown> | undefined,
+  entries: Record<string, { isolates: boolean }>,
+  configPath: string,
+): Record<string, string[]> {
+  const lists = Object.entries(project ?? {}).flatMap(([alias, block]) =>
+    isRecord(block) && Array.isArray(block.locked)
+      ? [[alias, block.locked as string[]] as const]
+      : [],
+  );
+  const readOnly = project?.read_only as string[] | undefined;
+  if (readOnly !== undefined) {
+    if (lists[0])
+      throw new Error(
+        `${configPath}: runtime.read_only cannot be combined with runtime.${lists[0][0]}.locked; move its paths into each runtime's locked list`,
+      );
+    console.warn(
+      `warning: ${configPath}: runtime.read_only is deprecated; set runtime.<alias>.locked per runtime`,
+    );
+    return Object.fromEntries(
+      Object.entries(entries)
+        .filter(([, runtime]) => runtime.isolates)
+        .map(([alias]) => [alias, readOnly]),
+    );
+  }
+  const locked: Record<string, string[]> = {};
+  for (const [alias, paths] of lists)
+    if (Object.hasOwn(entries, alias)) locked[alias] = paths;
+    else
+      console.warn(
+        `warning: ${configPath}: runtime.${alias}.locked is ignored: runtime ${alias} is not enabled`,
+      );
+  return locked;
+}
+
 /** One deprecation warning per config file with a top-level `permissions` block. */
 function warnPermissionsDeprecated(path: string, block: unknown): void {
   if (block !== undefined)
@@ -727,11 +766,6 @@ async function loadEngineConfig(
     throw new Error(`${configPath}: default export must be an object`);
   }
   assertSchemaVersion(configPath, raw);
-  // A project cannot weaken isolation: only the machine moves a command to the host.
-  if (isRecord(raw.runtime) && raw.runtime.placement !== undefined)
-    throw new Error(
-      `${configPath}: runtime.placement may only be set in the machine config (${machineContextPath()})`,
-    );
   // The same schema config check applies.
   assertValidConfig('project', raw, configPath);
   const config = raw as RawConfig;
@@ -835,11 +869,14 @@ async function loadEngineConfig(
     await discoverScoped(slotted, 'conductor', { agentGlobals }),
   );
   const wired = resolveConductorSlots(discovered);
-  // The schema has checked the shape; the list is the project's alone.
+  // The schema has checked the shape; the lists are the project's alone.
   const projectRuntime = config.runtime as
-    | { read_only?: string[]; enabled?: string[]; default?: string }
+    | (Record<string, unknown> & {
+        read_only?: string[];
+        enabled?: string[];
+        default?: string;
+      })
     | undefined;
-  const readOnly = projectRuntime?.read_only;
   const catalogHooks: unknown[] = [];
   const runtimes = await loadRuntimeCatalog(
     wired.runtime,
@@ -853,11 +890,21 @@ async function loadEngineConfig(
     throw new Error(`${configPath}: ${error.message}`);
   });
   const defaultRuntime = runtimes.entries[runtimes.default] as RuntimePlugin;
-  const placement = machineCtx.runtime?.placement ?? {};
-  // Only a command that can run on the host needs a protected entry point.
-  if (hostExecutes(Object.values(runtimes.entries), placement)) {
+  const locked = lockedByRuntime(projectRuntime, runtimes.entries, configPath);
+  if (machineCtx.runtime?.placement !== undefined)
+    console.warn(
+      `warning: ${machineContextPath()}: runtime.placement is removed and has no effect; commands run where their runtime places them`,
+    );
+  // Only a host runtime executes the run's files on the host: its locked paths hold the entry points.
+  const hostRuntimes = Object.keys(runtimes.entries).filter((alias) =>
+    hostExecutes([runtimes.entries[alias] as RuntimePlugin]),
+  );
+  if (hostRuntimes.length > 0) {
     try {
-      assertProtectedEntryPoints(config.hooks, readOnly ?? []);
+      assertProtectedEntryPoints(
+        config.hooks,
+        hostRuntimes.flatMap((alias) => locked[alias] ?? []),
+      );
     } catch (error) {
       throw new Error(`${configPath}: ${(error as Error).message}`);
     }
@@ -879,39 +926,12 @@ async function loadEngineConfig(
   const runtimeEnvProbe: NonNullable<ConductorFileConfig['runtime_env_probe']> =
     {};
   // A miss (a restart) asks the catalog's runtimes; none knowing an isolating worktree refuses.
-  const commandKeys = [
-    ...HOOK_SLOTS,
-    ...(config.hooks?.provision_up !== undefined ? ['provision_up'] : []),
-    ...Object.keys(config.hooks?.provision_exec ?? {}).map(
-      (key) => `provision_exec.${key}`,
-    ),
-    ...Object.keys(config.hooks?.links ?? {}).map((key) => `link.${key}`),
-    ...discovered.addonTools.flatMap((addon) =>
-      Object.entries(addon.tools.tools)
-        // A tool offered only inside the run must never run unwrapped on the host.
-        .filter(
-          ([, def]) => def.kind === 'command' && def.environment !== 'run',
-        )
-        .map(([name]) => name),
-    ),
-    ...discovered.addonTools.flatMap((addon) =>
-      Object.values(addon.tools.tools).flatMap((def) =>
-        def.placement ? [def.placement] : [],
-      ),
-    ),
-  ];
-  for (const key of Object.keys(placement))
-    if (!commandKeys.includes(key))
-      throw new Error(
-        `${machineContextPath()}: runtime.placement: unknown command ${key}; one of ${commandKeys.join(', ')}`,
-      );
   const commands = commandRunner({
     envCommand: (worktreePath) =>
       runtimeEnvCommand.has(worktreePath)
         ? runtimeEnvCommand.get(worktreePath)
         : runtimeEnvProbe.find?.(worktreePath),
     runtime: runtimeAt,
-    placement,
   });
   const exposeHooks = {
     exposePort: exposePortWith(hookListeners, undefined, (worktreePath) =>
@@ -1262,8 +1282,7 @@ async function loadEngineConfig(
     workspace,
     // The host may be a copy carrying the machine's prompt, so compare the alias.
     ...(runtimes.default !== 'system' ? { runtime: defaultRuntime } : {}),
-    ...(readOnly ? { readOnly } : {}),
-    hostPlacement: Object.values(placement).includes('host'),
+    locked,
     marketplaces,
     hookListeners,
     ...(inboxAddons.length > 0 ? { inboxAddons } : {}),

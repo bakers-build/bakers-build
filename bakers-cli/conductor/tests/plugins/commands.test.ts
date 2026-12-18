@@ -75,20 +75,6 @@ describe('commandRunner', () => {
     expect(keys).toEqual(['provision_up']);
   });
 
-  it('runs a key the machine placement moves to the host unwrapped', async () => {
-    const runner = commandRunner({
-      envCommand: () => marking,
-      placement: { 'provision_exec.deploy': 'host' },
-    });
-    const dir = await tempDir();
-    expect(
-      (await runner.run('provision_exec.deploy', dir, 'echo d')).output,
-    ).toBe('d\n');
-    expect((await runner.run('provision_up', dir, 'echo u')).output).toMatch(
-      /^MARK /,
-    );
-  });
-
   it('runs on the host when the runtime has no envCommand', async () => {
     const runner = commandRunner({
       envCommand: () => null,
@@ -187,12 +173,6 @@ describe('commandRunner wraps', () => {
     expect(
       await commandRunner({ envCommand: () => marking }).wraps('ports', dir),
     ).toBe(true);
-    expect(
-      await commandRunner({
-        envCommand: () => marking,
-        placement: { ports: 'host' },
-      }).wraps('ports', dir),
-    ).toBe(false);
   });
 
   it('refuses an isolating worktree whose runtime is unknown', async () => {

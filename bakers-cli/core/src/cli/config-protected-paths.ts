@@ -101,13 +101,7 @@ function protectsHost(
         environment: kind(r.use)?.environment ?? 'host',
       })),
   ];
-  const placement = Object.fromEntries(
-    staticStrings(machine, /^runtime\.placement\./).map((p) => [
-      p.key,
-      String(p.value),
-    ]),
-  );
-  return hostExecutes(runtimes, placement);
+  return hostExecutes(runtimes);
 }
 
 /** Statically visible faults the conductor would refuse at start or dispatch. */

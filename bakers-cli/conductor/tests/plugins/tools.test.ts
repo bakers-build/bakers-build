@@ -710,7 +710,6 @@ describe('command tools', () => {
         where.push(worktree);
         return `echo MARK; ${command}`;
       },
-      placement: {},
     });
     const spy: typeof placing = {
       ...placing,

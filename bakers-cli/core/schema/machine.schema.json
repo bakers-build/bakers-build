@@ -106,7 +106,8 @@
         },
         "placement": {
           "type": "object",
-          "description": "Command tools that run on the host instead of where the runtime places them, by key: a hook name, provision_up, provision_exec.<key>, link.<key> or an addon command tool. Machine config only.",
+          "deprecated": true,
+          "description": "Removed: ignored with a load warning. Commands run where their runtime places them.",
           "additionalProperties": { "const": "host" }
         }
       },

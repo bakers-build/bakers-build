@@ -60,8 +60,8 @@ export interface ToolDefinition {
   kind?: 'command';
   /**
    * A code tool that runs commands where a worktree's environment lives: it
-   * gets `request.run` under this placement key (`runtime.placement` may move
-   * it to the host), for its bound worktree or a named one.
+   * gets `request.run` under this placement key, for its bound worktree or a
+   * named one.
    */
   placement?: string;
   /** Offered only where the worktree's environment runs there (`RuntimePlugin.environment`); absent: everywhere. */
