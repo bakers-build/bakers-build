@@ -27,6 +27,7 @@ final class GateEntry {
     private readonly GateToken $tokens,
     private readonly RequestStack $requestStack,
     private readonly AccountInterface $currentUser,
+    private readonly PreviewNames $names,
   ) {}
 
   /**
@@ -49,7 +50,7 @@ final class GateEntry {
   private function url(string $url, BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message): string {
     $parts = parse_url($url);
     $host = strtolower((string) ($parts['host'] ?? ''));
-    if (!$this->settings->isPreviewHost($host)) {
+    if (!$this->settings->isPreviewHost($host) || $host !== $this->assignedHost($ticket, $key)) {
       return $url;
     }
     $this->entries->set($host, (string) $ticket->uuid(), $key, $message->payload());
@@ -62,6 +63,24 @@ final class GateEntry {
     $origin = ($parts['scheme'] ?? 'https') . '://' . $host . (isset($parts['port']) ? ':' . $parts['port'] : '');
     $token = $this->tokens->mint($host, (int) $this->currentUser->id(), self::TOKEN_TTL);
     return $origin . PreviewGateController::ENTRY_PATH . '?' . http_build_query(['t' => $token, 'to' => $to]);
+  }
+
+  /**
+   * The host the server assigned to this ticket's link, if any.
+   *
+   * A runner answers with any URL; only its own assigned host gets a token.
+   */
+  private function assignedHost(BbTicketInterface $ticket, string $key): ?string {
+    $conductor = $ticket->getConductor();
+    if ($conductor === NULL) {
+      return NULL;
+    }
+    try {
+      return $this->names->assigned($conductor, $ticket, $key) . '.' . $this->settings->domain();
+    }
+    catch (\LengthException) {
+      return NULL;
+    }
   }
 
 }

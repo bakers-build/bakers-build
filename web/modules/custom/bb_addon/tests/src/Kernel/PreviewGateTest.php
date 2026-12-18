@@ -9,7 +9,9 @@ use Drupal\Tests\bb_inbox\Kernel\InboxWorldTrait;
 use Drupal\bb_addon\Controller\LinkEntryController;
 use Drupal\bb_addon\Controller\PreviewGateController;
 use Drupal\bb_addon\Preview\GateToken;
+use Drupal\bb_addon\Preview\PreviewEntries;
 use Drupal\bb_addon\Preview\PreviewNames;
+use Drupal\bb_addon\Preview\PreviewRoutes;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_inbox\Entity\BbInboxMessageInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -64,7 +66,40 @@ final class PreviewGateTest extends KernelTestBase {
       'label' => 'Links',
       'messages' => ['web' => ['label' => 'Open the preview', 'access' => 'update']],
     ], [$this->conductor]);
-    $this->host = $this->container->get(PreviewNames::class)->assigned($this->conductor, $this->ticket, 'web') . '.preview.test';
+    $names = $this->container->get(PreviewNames::class);
+    $this->host = $names->assigned($this->conductor, $this->ticket, 'web') . '.preview.test';
+    // The runner is logged in to frps and shares the host.
+    $names->issueToken($this->conductor);
+    $this->container->get(PreviewRoutes::class)->add($this->host, (string) $this->conductor->uuid(), (string) $this->ticket->uuid(), 'web', 'run', 'web');
+  }
+
+  /**
+   * A revoked runner, or a host it no longer shares, is down at once.
+   */
+  public function testPreviewWithoutLiveRunnerIsDown(): void {
+    $cookie = 'bakers_preview=' . $this->mint(28800);
+    $entry = '/.bakers/gate?t=' . $this->mint(120) . '&to=/';
+    self::assertSame(200, $this->gate('/', $cookie)->getStatusCode());
+
+    $this->container->get(PreviewNames::class)->revokeToken($this->conductor);
+    self::assertSame(403, $this->gate('/', $cookie)->getStatusCode(), 'Revoked: the cookie no longer passes.');
+    self::assertSame(403, $this->gate($entry)->getStatusCode(), 'Revoked: no new cookie.');
+    self::assertSame(403, $this->gate('/')->getStatusCode(), 'Revoked: no way back in.');
+
+    $this->container->get(PreviewNames::class)->issueToken($this->conductor);
+    self::assertSame(200, $this->gate('/', $cookie)->getStatusCode());
+    $this->container->get(PreviewRoutes::class)->close((string) $this->conductor->uuid(), 'run', 'web');
+    self::assertSame(403, $this->gate('/', $cookie)->getStatusCode(), 'Closed: the host is not shared.');
+  }
+
+  /**
+   * A runner cannot send its ticket's visitors to another ticket's preview.
+   */
+  public function testFollowLeavesForeignPreviewHostsAlone(): void {
+    $foreign = $this->container->get(PreviewNames::class)->label('OTHER-1', (string) $this->conductor->uuid(), 'f0f0f0f0-0000-4000-8000-000000000000', 'web') . '.preview.test';
+    $location = $this->follow($this->answered("https://$foreign/x"))->headers->get('Location');
+    self::assertSame("https://$foreign/x", $location, 'No entry token for a host this link was not assigned.');
+    self::assertNull($this->container->get(PreviewEntries::class)->get($foreign), 'The foreign host keeps its own entry point.');
   }
 
   /**

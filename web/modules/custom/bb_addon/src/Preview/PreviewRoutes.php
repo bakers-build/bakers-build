@@ -39,6 +39,14 @@ final class PreviewRoutes {
   }
 
   /**
+   * The conductor that shares the host, if any.
+   */
+  public function conductorOf(string $host): ?string {
+    $route = $this->store()->get($host);
+    return is_array($route) ? $route['conductor'] : NULL;
+  }
+
+  /**
    * Frees the host of a closed proxy; frps names only the proxy, not its host.
    */
   public function close(string $conductorUuid, string $run, string $proxy): void {

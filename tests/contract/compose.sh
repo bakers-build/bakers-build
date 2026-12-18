@@ -378,6 +378,8 @@ for name in ("previews", "frp"):
 conf = open("docker/nginx/previews.conf").read()
 for needle in ("listen 8081;", "listen 8082;", "auth_request /_bakers_gate;", "error_page 401 = @gate_redirect;",
                'proxy_set_header Authorization "";', "proxy_set_header Cookie $gate_cookie;",
+               # Relative gate redirects: else nginx sends http://host:8081/ behind TLS.
+               "absolute_redirect off;",
                "proxy_hide_header X-Robots-Tag;", 'add_header X-Robots-Tag "noindex, nofollow" always;',
                "location = /~!frp", "resolver 127.0.0.11"):
     assert needle in conf, f"previews.conf misses {needle}"

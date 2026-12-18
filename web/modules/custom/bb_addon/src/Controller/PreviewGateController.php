@@ -10,6 +10,8 @@ use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Url;
 use Drupal\bb_addon\Preview\GateToken;
 use Drupal\bb_addon\Preview\PreviewEntries;
+use Drupal\bb_addon\Preview\PreviewNames;
+use Drupal\bb_addon\Preview\PreviewRoutes;
 use Drupal\bb_addon\Preview\PreviewSettings;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -55,6 +57,8 @@ final class PreviewGateController implements ContainerInjectionInterface {
     private readonly EntityRepositoryInterface $entityRepository,
     private readonly RequestStack $requestStack,
     private readonly TimeInterface $time,
+    private readonly PreviewRoutes $routes,
+    private readonly PreviewNames $names,
   ) {}
 
   /**
@@ -68,6 +72,8 @@ final class PreviewGateController implements ContainerInjectionInterface {
       $container->get('entity.repository'),
       $container->get('request_stack'),
       $container->get('datetime.time'),
+      $container->get(PreviewRoutes::class),
+      $container->get(PreviewNames::class),
     );
   }
 
@@ -77,6 +83,11 @@ final class PreviewGateController implements ContainerInjectionInterface {
   public function gate(Request $request): Response {
     $host = strtolower($request->getHost());
     if (!$this->settings->isPreviewHost($host)) {
+      return self::answer(Response::HTTP_FORBIDDEN);
+    }
+    // Down at once when the runner's token is revoked or the proxy is gone.
+    $conductor = $this->routes->conductorOf($host);
+    if ($conductor === NULL || !$this->names->isServing($conductor)) {
       return self::answer(Response::HTTP_FORBIDDEN);
     }
     $uri = (string) $request->headers->get('X-Original-URI', '/');

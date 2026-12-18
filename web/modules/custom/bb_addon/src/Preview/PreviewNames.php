@@ -88,6 +88,19 @@ final class PreviewNames {
   }
 
   /**
+   * Whether the conductor is active and still holds a token.
+   */
+  public function isServing(string $conductorUuid): bool {
+    return $this->entityTypeManager->getStorage('bb_conductor')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('uuid', $conductorUuid)
+      ->condition('active', 1)
+      ->exists('preview_token')
+      ->count()
+      ->execute() > 0;
+  }
+
+  /**
    * RFC 4648 base32, lowercase, without padding.
    */
   private static function base32(string $bytes): string {
