@@ -132,10 +132,13 @@ Then('the preview app received no credentials and no gate cookie', async ({ page
 });
 
 Then('the preview is marked noindex', async ({ page }) => {
-  // The page's own context carries the gate cookie.
-  const response = await page.request.get(page.url(), { maxRedirects: 0 });
-  expect(response.status()).toBe(200);
-  expect(response.headers()['x-robots-tag']).toContain('noindex');
+  // From the page: Chromium resolves the preview host, and the request carries the gate cookie.
+  const [status, robots] = await page.evaluate(async () => {
+    const response = await fetch(location.href, { redirect: 'manual' });
+    return [response.status, response.headers.get('x-robots-tag')] as const;
+  });
+  expect(status).toBe(200);
+  expect(robots).toContain('noindex');
 });
 
 When('I open the preview at {string} without signing in', async ({ page }, path: string) => {
