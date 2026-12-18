@@ -89,7 +89,7 @@ final class PreviewGateTest extends KernelTestBase {
   }
 
   /**
-   * `to` never leaves the host.
+   * The `to` path never leaves the host.
    */
   public function testToStaysOnTheHost(): void {
     foreach (['//evil.test/x', 'https://evil.test/', '/\\evil.test', 'relative', "/a\r\nSet-Cookie: x=1", ''] as $to) {
@@ -145,12 +145,13 @@ final class PreviewGateTest extends KernelTestBase {
   /**
    * A preview answer goes through the gate with a fresh, host-bound token.
    */
-  public function testFollowSendsAPreviewAnswerThroughTheGate(): void {
+  public function testFollowSendsPreviewAnswersThroughTheGate(): void {
     $message = $this->answered("http://$this->host:8081/some/path?q=1", ['user' => 'u', 'password' => 'p']);
     $location = (string) $this->follow($message)->headers->get('Location');
     self::assertStringStartsWith("http://$this->host:8081/.bakers/gate?", $location);
     parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
     self::assertSame('/some/path?q=1', $query['to']);
+    self::assertIsString($query['t']);
     self::assertSame((int) $this->contributor->id(), $this->container->get(GateToken::class)->verify($query['t'], $this->host));
     self::assertStringNotContainsString('@', $location, 'No credentials in the URL.');
   }

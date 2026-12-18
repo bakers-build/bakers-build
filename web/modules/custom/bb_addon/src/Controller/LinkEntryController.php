@@ -10,16 +10,13 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Htmx\Htmx;
-use Drupal\Core\Routing\TrustedRedirectResponse;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\bb_addon\AddonRepository;
 use Drupal\bb_addon\LinkAnswer;
-use Drupal\bb_addon\Preview\GateToken;
-use Drupal\bb_addon\Preview\PreviewEntries;
-use Drupal\bb_addon\Preview\PreviewSettings;
+use Drupal\bb_addon\Preview\GateEntry;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_inbox\Entity\BbInboxMessageInterface;
 use Drupal\bb_inbox\InboxRejected;
@@ -28,7 +25,6 @@ use Drupal\bb_inbox\Resource\InboxPendingResource;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -62,10 +58,7 @@ final class LinkEntryController implements ContainerInjectionInterface {
     private readonly AddonRepository $repository,
     private readonly AccountInterface $currentUser,
     private readonly TimeInterface $time,
-    private readonly PreviewSettings $preview,
-    private readonly PreviewEntries $entries,
-    private readonly GateToken $gateToken,
-    private readonly RequestStack $requestStack,
+    private readonly GateEntry $gateEntry,
   ) {}
 
   /**
@@ -77,10 +70,7 @@ final class LinkEntryController implements ContainerInjectionInterface {
       $container->get('bb_addon.repository'),
       $container->get('current_user'),
       $container->get('datetime.time'),
-      $container->get(PreviewSettings::class),
-      $container->get(PreviewEntries::class),
-      $container->get(GateToken::class),
-      $container->get('request_stack'),
+      $container->get(GateEntry::class),
     );
   }
 
@@ -185,33 +175,7 @@ final class LinkEntryController implements ContainerInjectionInterface {
     if ($url === NULL) {
       return new RedirectResponse($this->url('link_status', $bb_ticket, $key, $bb_inbox_message)->toString());
     }
-    $host = strtolower((string) parse_url($url, PHP_URL_HOST));
-    if ($this->preview->isPreviewHost($host)) {
-      $url = $this->throughGate($bb_ticket, $key, $bb_inbox_message, $url, $host);
-    }
-    $response = new TrustedRedirectResponse($url);
-    $response->headers->set('Cache-Control', 'no-store');
-    $response->getCacheableMetadata()->setCacheMaxAge(0);
-    return $response;
-  }
-
-  /**
-   * The preview's gate entry: a short, host-bound token and the path to open.
-   *
-   * The path is the one a visitor was on when the gate sent them back in,
-   * else the answer's own; credentials in the answer never reach the URL.
-   */
-  private function throughGate(BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message, string $url, string $host): string {
-    $this->entries->set($host, (string) $ticket->uuid(), $key, $message->payload());
-    $session = $this->requestStack->getSession();
-    $saved = (array) $session->get(PreviewGateController::SESSION_KEY, []);
-    $parts = parse_url($url);
-    $to = $saved[$host] ?? PreviewGateController::onHost(($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : ''));
-    unset($saved[$host]);
-    $session->set(PreviewGateController::SESSION_KEY, $saved);
-    $origin = ($parts['scheme'] ?? 'https') . '://' . $host . (isset($parts['port']) ? ':' . $parts['port'] : '');
-    $token = $this->gateToken->mint($host, (int) $this->currentUser->id(), 120);
-    return $origin . PreviewGateController::ENTRY_PATH . '?' . http_build_query(['t' => $token, 'to' => $to]);
+    return $this->gateEntry->redirect($url, $bb_ticket, $key, $bb_inbox_message);
   }
 
   /**

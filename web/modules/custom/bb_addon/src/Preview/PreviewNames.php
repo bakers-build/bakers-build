@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_addon\Preview;
 
-use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\bb_core\Entity\BbConductorInterface;
@@ -27,7 +26,7 @@ final class PreviewNames {
   }
 
   /**
-   * `<ticket>-<key>-<hash>`; the hash binds conductor, ticket and key.
+   * Builds `<ticket>-<key>-<hash>`; the hash binds conductor, ticket and key.
    *
    * @throws \LengthException
    *   When the label exceeds the 63 bytes of a DNS label.
@@ -98,7 +97,7 @@ final class PreviewNames {
     }
     $out = '';
     foreach (str_split($bits, 5) as $chunk) {
-      $out .= 'abcdefghijklmnopqrstuvwxyz234567'[bindec(str_pad($chunk, 5, '0'))];
+      $out .= 'abcdefghijklmnopqrstuvwxyz234567'[(int) bindec(str_pad($chunk, 5, '0'))];
     }
     return $out;
   }

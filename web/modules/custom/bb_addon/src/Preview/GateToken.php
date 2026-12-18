@@ -20,7 +20,11 @@ final class GateToken {
    * Signs a token for one user on one host, valid for $ttl seconds.
    */
   public function mint(string $host, int $uid, int $ttl): string {
-    $payload = self::encode((string) json_encode(['h' => strtolower($host), 'u' => $uid, 'e' => $this->time->getCurrentTime() + $ttl]));
+    $payload = self::encode((string) json_encode([
+      'h' => strtolower($host),
+      'u' => $uid,
+      'e' => $this->time->getCurrentTime() + $ttl,
+    ]));
     return $payload . '.' . self::encode(self::mac($payload));
   }
 

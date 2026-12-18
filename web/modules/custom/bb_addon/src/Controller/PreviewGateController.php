@@ -89,7 +89,10 @@ final class PreviewGateController implements ContainerInjectionInterface {
         return $this->toEntryPoint($host, $to);
       }
       $cookie = Cookie::create(self::COOKIE, $this->tokens->mint($host, $uid, self::COOKIE_TTL), $this->time->getCurrentTime() + self::COOKIE_TTL, '/', NULL, $request->isSecure(), TRUE, FALSE, Cookie::SAMESITE_LAX);
-      return self::answer(Response::HTTP_UNAUTHORIZED, ['X-Gate-Location' => $to, 'X-Gate-Set-Cookie' => (string) $cookie]);
+      return self::answer(Response::HTTP_UNAUTHORIZED, [
+        'X-Gate-Location' => $to,
+        'X-Gate-Set-Cookie' => (string) $cookie,
+      ]);
     }
     $cookie = $request->cookies->get(self::COOKIE);
     if (is_string($cookie) && $this->tokens->verify($cookie, $host) !== NULL) {

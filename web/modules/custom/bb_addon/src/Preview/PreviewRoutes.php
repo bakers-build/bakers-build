@@ -63,7 +63,8 @@ final class PreviewRoutes {
    *   The routes.
    */
   private function ofConductor(string $conductorUuid): array {
-    // shortcut: reads every route, fine for hundreds; index by conductor when it grows.
+    // shortcut: reads every route, fine for hundreds; index by conductor
+    // when it grows.
     return array_filter($this->store()->getAll(), static fn (array $route): bool => $route['conductor'] === $conductorUuid);
   }
 

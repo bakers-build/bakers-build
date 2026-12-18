@@ -133,6 +133,7 @@ bb_addon.preview_plugin:
   defaults:
     _controller: '\Drupal\bb_addon\Controller\PreviewPluginController::handle'
   requirements:
+    # frps has no account; the secret in the path is the check.
     _access: 'TRUE'
   options:
     no_cache: 'TRUE'
@@ -144,6 +145,8 @@ bb_addon.preview_gate:
   defaults:
     _controller: '\Drupal\bb_addon\Controller\PreviewGateController::gate'
   requirements:
+    # The gate decides itself: it answers only for preview hosts and grants
+    # nothing but a signed, host-bound cookie.
     _access: 'TRUE'
   options:
     no_cache: 'TRUE'

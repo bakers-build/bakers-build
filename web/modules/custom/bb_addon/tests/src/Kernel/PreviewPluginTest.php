@@ -91,7 +91,8 @@ final class PreviewPluginTest extends KernelTestBase {
     self::assertTrue($this->newProxy(['subdomain' => 'my-free-name'])['reject'], 'free name');
     self::assertTrue($this->newProxy(['subdomain' => substr($own, 0, -1) . 'a'])['reject'], 'forged hash');
     self::assertTrue($this->newProxy([])['reject'], 'no name');
-    self::assertTrue($this->newProxy(['subdomain' => $own, 'custom_domains' => ["$own.preview.test"]])['reject'], 'two names');
+    $two = ['subdomain' => $own, 'custom_domains' => ["$own.preview.test"]];
+    self::assertTrue($this->newProxy($two)['reject'], 'two names');
     self::assertTrue($this->newProxy(['custom_domains' => ["$own.elsewhere.test"]])['reject'], 'outside the zone');
 
     $other = $this->createConductor('node-other', $this->conductorOwner);
@@ -121,7 +122,8 @@ final class PreviewPluginTest extends KernelTestBase {
    * The route limit counts hosts; CloseProxy and a new login free them.
    */
   public function testRouteLimit(): void {
-    $names = array_map(fn (string $key): string => $this->label($this->conductor, $this->ticket, $key), ['a', 'b', 'c', 'd']);
+    $label = fn (string $key): string => $this->label($this->conductor, $this->ticket, $key);
+    $names = array_map($label, ['a', 'b', 'c', 'd']);
     foreach (array_slice($names, 0, 3) as $index => $name) {
       self::assertFalse($this->newProxy(['subdomain' => $name], proxy: "p$index")['reject']);
     }

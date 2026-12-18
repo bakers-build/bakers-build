@@ -10,7 +10,7 @@ use Drupal\bb_core\Conductor\ConductorDeactivationReassigner;
 use Drupal\bb_core\Entity\BbConductorInterface;
 
 /**
- * Reassigns tickets and drops the preview token when a conductor is deactivated.
+ * Reassigns tickets and drops the preview token of a deactivated conductor.
  */
 final class ConductorDeactivationHooks {
 

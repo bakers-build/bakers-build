@@ -59,7 +59,8 @@ final class PreviewCommands extends DrushCommands {
   public function host(string $ticket, string $key): string {
     $tickets = $this->entityTypeManager->getStorage('bb_ticket')->loadByProperties(['identifier' => strtoupper($ticket)]);
     $entity = reset($tickets);
-    if (!$entity instanceof BbTicketInterface || ($conductor = $entity->getConductor()) === NULL) {
+    $conductor = $entity instanceof BbTicketInterface ? $entity->getConductor() : NULL;
+    if ($conductor === NULL) {
       throw new \InvalidArgumentException("Ticket $ticket does not exist or has no runner.");
     }
     $domain = $this->settings->domain() ?? throw new \RuntimeException('No preview domain is set (PREVIEW_DOMAIN).');
